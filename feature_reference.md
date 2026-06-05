@@ -1,6 +1,6 @@
-# 🔧 BengkelPro v2.0 — Complete Feature Reference
+# BengkelPro v2.0 — Complete Feature Reference
 
-> Consolidated from [feature-mapping-bengkel-v2.pdf](file:///media/neverphile/Local%20Disk/Clone/laravelbengkel/feature-mapping-bengkel-v2.pdf) and [POS Bengkel.pdf](file:///media/neverphile/Local%20Disk/Clone/laravelbengkel/POS%20Bengkel.pdf)
+> Consolidated from [feature-mapping-bengkel-v2.pdf](feature-mapping-bengkel-v2.pdf) and [POS Bengkel.pdf](POS%20Bengkel.pdf)
 
 **Total: 76 features across 10 modules**
 

@@ -1,4 +1,4 @@
-# 🔧 BengkelPro v2.0 — Project Analysis
+# BengkelPro v2.0 — Project Analysis
 
 ## Overview
 
@@ -13,7 +13,7 @@
 
 | Layer | Technology |
 |-------|-----------|
-| **Backend Framework** | Laravel 13.8 (PHP 8.5) |
+| **Backend Framework** | Laravel 13.8 (PHP 8.3+) |
 | **Database** | SQLite (exists but mostly unused — only default Laravel tables) |
 | **Frontend CSS** | TailwindCSS v4 via Vite |
 | **Frontend JS** | Vanilla JavaScript (no framework) |
@@ -81,51 +81,51 @@ flowchart LR
 
 ### Authentication Method
 - **Client-side only** — login validation happens in JavaScript against `localStorage` data
-- Role guard in [head.blade.php](file:///d:/Clone/laravelbengkel/resources/views/partials/head.blade.php) checks `localStorage.bengkel_role` on page load
+- Role guard in [partials/head.blade.php](resources/views/partials/head.blade.php) checks `localStorage.bengkel_role` on page load
 - No server-side auth, sessions, or middleware
 
 ---
 
 ## Module Breakdown
 
-### 1. 🏠 Role Selection & Login
+### 1. Role Selection & Login
 | File | Purpose |
 |------|---------|
-| [pilih-peran.blade.php](file:///d:/Clone/laravelbengkel/resources/views/pilih-peran.blade.php) | Role selection screen with 4 role cards |
-| [masuk.blade.php](file:///d:/Clone/laravelbengkel/resources/views/masuk.blade.php) | Login form, validates credentials via JS/localStorage |
+| [pilih-peran.blade.php](resources/views/pilih-peran.blade.php) | Role selection screen with 4 role cards |
+| [masuk.blade.php](resources/views/masuk.blade.php) | Login form, validates credentials via JS/localStorage |
 
-### 2. 📊 Admin Dashboard & Management
+### 2. Admin Dashboard & Management
 | File | Purpose |
 |------|---------|
-| [dasbor.blade.php](file:///d:/Clone/laravelbengkel/resources/views/dasbor.blade.php) | Admin overview: revenue, OPEX, salary stats, financial chart, approval feed |
-| [admin/pegawai.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/pegawai.blade.php) | Employee management & payroll (34KB) |
-| [admin/pengeluaran.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/pengeluaran.blade.php) | OPEX expense management with approval workflow (22KB) |
-| [admin/master-data.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/master-data.blade.php) | Master product/spare parts CRUD with 4-tier pricing (37KB) |
-| [admin/pelanggan.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/pelanggan.blade.php) | Customer management (14KB) |
-| [admin/laporan.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/laporan.blade.php) | Financial reports & P/L statements (37KB) |
-| [admin/pengaturan.blade.php](file:///d:/Clone/laravelbengkel/resources/views/admin/pengaturan.blade.php) | System settings (20KB) |
+| [dasbor.blade.php](resources/views/dasbor.blade.php) | Admin overview: revenue, OPEX, salary stats, financial chart, approval feed |
+| [admin/pegawai.blade.php](resources/views/admin/pegawai.blade.php) | Employee management & payroll (34KB) |
+| [admin/pengeluaran.blade.php](resources/views/admin/pengeluaran.blade.php) | OPEX expense management with approval workflow (22KB) |
+| [admin/master-data.blade.php](resources/views/admin/master-data.blade.php) | Master product/spare parts CRUD with 4-tier pricing (37KB) |
+| [admin/pelanggan.blade.php](resources/views/admin/pelanggan.blade.php) | Customer management (14KB) |
+| [admin/laporan.blade.php](resources/views/admin/laporan.blade.php) | Financial reports & P/L statements (37KB) |
+| [admin/pengaturan.blade.php](resources/views/admin/pengaturan.blade.php) | System settings (20KB) |
 
-### 3. 💰 Kasir (Cashier) Module
+### 3. Kasir (Cashier) Module
 | File | Purpose |
 |------|---------|
-| [dasbor-kasir.blade.php](file:///d:/Clone/laravelbengkel/resources/views/dasbor-kasir.blade.php) | Cashier dashboard overview |
-| [transaksi-pos.blade.php](file:///d:/Clone/laravelbengkel/resources/views/transaksi-pos.blade.php) | **Full POS system** (72KB) — the largest and most complex view |
-| [kasir/absensi.blade.php](file:///d:/Clone/laravelbengkel/resources/views/kasir/absensi.blade.php) | Employee attendance management (30KB) |
-| [kasir/pengeluaran.blade.php](file:///d:/Clone/laravelbengkel/resources/views/kasir/pengeluaran.blade.php) | Cashier expense submission (27KB) |
+| [dasbor-kasir.blade.php](resources/views/dasbor-kasir.blade.php) | Cashier dashboard overview |
+| [transaksi-pos.blade.php](resources/views/transaksi-pos.blade.php) | **Full POS system** (72KB) — the largest and most complex view |
+| [kasir/absensi.blade.php](resources/views/kasir/absensi.blade.php) | Employee attendance management (30KB) |
+| [kasir/pengeluaran.blade.php](resources/views/kasir/pengeluaran.blade.php) | Cashier expense submission (27KB) |
 
-### 4. 📦 Gudang (Warehouse) Module
+### 4. Gudang (Warehouse) Module
 | File | Purpose |
 |------|---------|
-| [dasbor-gudang.blade.php](file:///d:/Clone/laravelbengkel/resources/views/dasbor-gudang.blade.php) | Warehouse dashboard |
-| [gudang/penerimaan.blade.php](file:///d:/Clone/laravelbengkel/resources/views/gudang/penerimaan.blade.php) | Goods receiving / purchase order intake (26KB) |
-| [gudang/rak.blade.php](file:///d:/Clone/laravelbengkel/resources/views/gudang/rak.blade.php) | Rack/shelf location management (12KB) |
-| [gudang/stock-opname.blade.php](file:///d:/Clone/laravelbengkel/resources/views/gudang/stock-opname.blade.php) | Stock opname / inventory audit (14KB) |
+| [dasbor-gudang.blade.php](resources/views/dasbor-gudang.blade.php) | Warehouse dashboard |
+| [gudang/penerimaan.blade.php](resources/views/gudang/penerimaan.blade.php) | Goods receiving / purchase order intake (26KB) |
+| [gudang/rak.blade.php](resources/views/gudang/rak.blade.php) | Rack/shelf location management (12KB) |
+| [gudang/stock-opname.blade.php](resources/views/gudang/stock-opname.blade.php) | Stock opname / inventory audit (14KB) |
 
 ---
 
 ## POS System (Point of Sale) — Key Feature
 
-The POS at [transaksi-pos.blade.php](file:///d:/Clone/laravelbengkel/resources/views/transaksi-pos.blade.php) is the core module (~72KB, 1200+ lines):
+The POS at [transaksi-pos.blade.php](resources/views/transaksi-pos.blade.php) is the core module (~72KB, 1200+ lines):
 
 ### Features:
 - **Customer selection** with 4-tier pricing (Eceran → Grosir → Agen → Dealer)
@@ -175,7 +175,7 @@ All business data lives in **browser `localStorage`** under these keys:
 
 ## Route Structure
 
-All routes in [web.php](file:///d:/Clone/laravelbengkel/routes/web.php) are **closure-based** (no controllers):
+All routes in [routes/web.php](routes/web.php) are **closure-based** (no controllers):
 
 ```
 /                     → pilih-peran (Role Selection)

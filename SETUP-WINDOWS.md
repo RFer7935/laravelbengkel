@@ -223,14 +223,14 @@ sail down
 
 ## 3. Production
 
-For production deployment on Windows Server or cloud VMs, we recommend deploying to a **Linux VPS** (Ubuntu). See [SETUP-LINUX.md](SETUP-LINUX.md) Section 3 for the full production deployment guide.
+For production deployment on Windows Server or cloud VMs, we recommend deploying to a **Linux VPS** (Ubuntu). See [Linux Setup](SETUP-LINUX.md) Section 3 for the full production deployment guide.
 
 If you must deploy on Windows:
 - Use **Docker Desktop** in production mode
 - Or use **IIS with PHP** (not recommended for this project)
 - Cloud options: **Laravel Forge**, **DigitalOcean App Platform**, **AWS Lightsail**
 
-> **Recommendation:** Deploy to a cheap Indonesian VPS (IDCloudHost, Dewaweb, Niagahoster VPS) running Ubuntu. Prices start from Rp 50,000/month. See [SETUP-LINUX.md](SETUP-LINUX.md) for the full guide.
+> **Recommendation:** Deploy to a cheap Indonesian VPS (IDCloudHost, Dewaweb, Niagahoster VPS) running Ubuntu. Prices start from Rp 50,000/month. See [Linux Setup](SETUP-LINUX.md) for the full guide.
 
 ---
 

@@ -4,8 +4,8 @@ Choose the guide for your operating system:
 
 | OS | Guide |
 |----|-------|
-| **Linux** (Ubuntu, Debian, Fedora, openSUSE, Arch) | [SETUP-LINUX.md](SETUP-LINUX.md) |
-| **Windows** (with WSL 2) | [SETUP-WINDOWS.md](SETUP-WINDOWS.md) |
+| **Linux** (Ubuntu, Debian, Fedora, openSUSE, Arch) | [Linux Setup](SETUP-LINUX.md) |
+| **Windows** (with WSL 2) | [Windows Setup](SETUP-WINDOWS.md) |
 
 Both guides cover:
 1. **First Time Clone** — from `git clone` to running app

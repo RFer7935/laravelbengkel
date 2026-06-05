@@ -87,10 +87,10 @@ laravelbengkel/
 
 | Document | Description |
 |----------|-------------|
-| [SETUP.md](SETUP.md) | Setup overview & quick reference |
-| [SETUP-LINUX.md](SETUP-LINUX.md) | Full setup guide for Linux (Ubuntu, Debian, Fedora, openSUSE, Arch) |
-| [SETUP-WINDOWS.md](SETUP-WINDOWS.md) | Full setup guide for Windows (WSL 2) |
-| [project_analysis.md](project_analysis.md) | Technical analysis of current codebase |
+| [Quick Overwiew Setup](SETUP.md) | Setup overview & quick reference |
+| [Setup Linux](SETUP-LINUX.md) | Full setup guide for Linux (Ubuntu, Debian, Fedora, openSUSE, Arch) |
+| [Setup Windows](SETUP-WINDOWS.md) | Full setup guide for Windows (WSL 2) |
+| [Technical analysis of current codebase](project_analysis.md) | Technical analysis of current codebase |
 
 ## License
 
