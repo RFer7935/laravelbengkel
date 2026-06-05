@@ -1,0 +1,58 @@
+<header class="bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between shrink-0">
+    <!-- Date Title / POS Title -->
+    @if(isset($is_pos) && $is_pos)
+    <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Point of Sale</h1>
+    @else
+    <div class="text-slate-600 font-semibold text-sm header-date-text">
+        Senin, 25 Mei 2026
+    </div>
+    @endif
+
+    @if(isset($is_pos) && $is_pos)
+    <div class="flex items-center gap-4">
+        <!-- DateTime badge -->
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold select-none border border-slate-200/40">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75" />
+            </svg>
+            <span class="header-date-text">24 Okt 2023 | 10:45 WIB</span>
+        </div>
+
+        <!-- Last History Button -->
+        <button class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/15 cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            </svg>
+            <span>Riwayat Terakhir</span>
+        </button>
+    </div>
+    @else
+    <!-- Shop Status Badge -->
+    <div>
+        <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#006341] text-white text-[11px] font-bold tracking-wider uppercase shadow-inner">
+            <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            Bengkel Buka
+        </span>
+    </div>
+
+    <!-- Profile and Notifications -->
+    <div class="flex items-center gap-4">
+        <!-- Notification Bell -->
+        <button class="relative p-2 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a9.013 9.013 0 0 1-5.1-.51C7.53 15.9 7 14.17 7 12.3V9.8a5 5 0 0 1 10 0v2.5c0 1.87-.53 3.6-1.757 4.282M14.857 17.082a23.19 23.19 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0M3.124 7.5A10.74 10.74 0 0 1 12 3c3.5 0 6.64 1.67 8.876 4.3" />
+            </svg>
+            <span class="absolute top-1.5 right-1.5 flex h-2 w-2">
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+            </span>
+        </button>
+
+        <div class="w-9 h-9 rounded-full overflow-hidden border border-slate-200">
+            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-full h-full object-cover">
+        </div>
+    </div>
+    @endif
+</header>
