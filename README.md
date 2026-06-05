@@ -1,6 +1,6 @@
 # BengkelPro v2.0
 
-**Sistem Manajemen Bengkel Motor** — ERP & POS terintegrasi untuk bengkel motor dengan multi-entitas, FIFO inventory, dan multi-role dashboard.
+Integrated ERP & POS for motorcycle repair shops with multi-entity support, FIFO inventory, and multi-role dashboards.
 
 ## Tech Stack
 
