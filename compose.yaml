@@ -24,6 +24,7 @@ services:
         depends_on:
             mysql:
                 condition: service_healthy
+
     mysql:
         image: 'mysql:8.4'
         ports:
@@ -44,9 +45,25 @@ services:
             test: ["CMD", "mysqladmin", "ping", "-p${DB_PASSWORD}"]
             retries: 3
             timeout: 5s
+
+    phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        platform: linux/amd64
+        ports:
+            - "8080:80"
+        environment:
+            PMA_HOST: mysql
+            PMA_PORT: 3306
+            MYSQL_ROOT_PASSWORD: '${DB_PASSWORD}'
+        networks:
+            - sail
+        depends_on:
+            - mysql
+
 networks:
     sail:
         driver: bridge
+
 volumes:
     sail-mysql:
         driver: local
