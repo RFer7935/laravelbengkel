@@ -1,0 +1,614 @@
+@include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro', 'allowedRoles' => ['admin']])
+<body class="h-full bg-slate-50 flex overflow-hidden">
+
+    <!-- LEFT SIDEBAR -->
+    @include('partials.sidebar-admin', ['active' => 'pengaturan'])
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <!-- Top Bar Header -->
+        @include('partials.header-admin')
+
+        <!-- Content Body -->
+        <div class="p-8 space-y-8">
+            <!-- Toast notification -->
+            <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span id="toast-message" class="text-sm font-semibold">Tindakan berhasil!</span>
+            </div>
+
+            <!-- Page Title -->
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Pengaturan Sistem & Keamanan</h2>
+                    <p class="text-slate-500 text-sm mt-1">Kelola data akun pengguna (RBAC) dan pantau log audit aktivitas keamanan sistem.</p>
+                </div>
+            </div>
+
+            <!-- Split Layout -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
+                
+                <!-- Left: User Accounts Management (Col Span 2) -->
+                <div class="xl:col-span-2 space-y-6">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
+                        <div class="flex justify-between items-center border-b border-slate-50 pb-4">
+                            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
+                            <button onclick="openUserModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                </svg>
+                                <span>Tambah Pengguna</span>
+                            </button>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-slate-600">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                        <th class="px-4 py-3">Nama Lengkap</th>
+                                        <th class="px-4 py-3">Nama Pengguna</th>
+                                        <th class="px-4 py-3">Peran Akses (Role)</th>
+                                        <th class="px-4 py-3 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body" class="divide-y divide-slate-100 font-medium">
+                                    <!-- Dynamic Rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Quick Stats & Audit Summary -->
+                <div class="space-y-6">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ringkasan Sistem</h3>
+                        <div class="divide-y divide-slate-50 text-xs font-semibold text-slate-600">
+                            <div class="py-3 flex justify-between"><span>Jumlah Akun Aktif:</span> <span id="stat-user-count" class="text-slate-800 font-bold">3</span></div>
+                            <div class="py-3 flex justify-between"><span>Status Sinkronisasi:</span> <span class="text-emerald-600 font-bold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping"></span>Sinkron (Local)</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Full Width Section: Entity / Pemilik Management (M1-1) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Entitas / Pemilik (Multi-Entity)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola entitas pemilik bengkel: Andi, Budi, Ceci. Digunakan untuk alokasi stok FIFO, OPEX, dan laporan laba/rugi.</p>
+                    </div>
+                    <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        <span>Tambah Entitas</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-4">Nama Entitas</th>
+                                <th class="px-6 py-4">Deskripsi</th>
+                                <th class="px-6 py-4 text-center">Status</th>
+                                <th class="px-6 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="entity-table-body" class="divide-y divide-slate-100 font-medium">
+                            <!-- Dynamic Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Full Width Section: Audit Logs -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem.</p>
+                    </div>
+                    <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-4">Waktu</th>
+                                <th class="px-6 py-4">Pengguna</th>
+                                <th class="px-6 py-4">Aksi / Tindakan</th>
+                                <th class="px-6 py-4">Detail Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-table-body" class="divide-y divide-slate-100 font-medium">
+                            <!-- Dynamic Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- User Form Modal -->
+    <div id="user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <div class="flex justify-between items-center border-b border-slate-50 pb-3">
+                <h4 class="text-base font-bold text-slate-800" id="modal-title">Tambah Pengguna Baru</h4>
+                <button onclick="closeUserModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <form onsubmit="saveUserAccount(event)" class="space-y-4">
+                <input type="hidden" id="edit-user-idx" value="">
+                <div>
+                    <label for="usr-fullname" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Lengkap</label>
+                    <input type="text" id="usr-fullname" placeholder="Contoh: Rian Hidayat" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="usr-username" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pengguna (Username)</label>
+                    <input type="text" id="usr-username" placeholder="Contoh: rian_bengkel" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="usr-password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Sandi</label>
+                    <input type="password" id="usr-password" placeholder="Min. 6 karakter" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="usr-role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Peran Akses (Role)</label>
+                    <select id="usr-role" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="admin">Super Admin / Owner</option>
+                        <option value="kasir">Kasir / Frontdesk</option>
+                        <option value="gudang">Staf Gudang</option>
+                    </select>
+                </div>
+
+                <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
+                    <button type="button" onclick="closeUserModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Akun</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Entity Form Modal (M1-1) -->
+    <div id="entity-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <div class="flex justify-between items-center border-b border-slate-50 pb-3">
+                <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Entitas Baru</h4>
+                <button onclick="closeEntityModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form onsubmit="saveEntity(event)" class="space-y-4">
+                <input type="hidden" id="edit-entity-idx" value="">
+                <div>
+                    <label for="entity-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Entitas</label>
+                    <input type="text" id="entity-name" placeholder="Contoh: Andi" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi (Opsional)</label>
+                    <input type="text" id="entity-description" placeholder="Contoh: Pemilik bengkel utama"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+
+                <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
+                    <button type="button" onclick="closeEntityModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Entitas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JS Pengaturan & User management -->
+    <script>
+        let users = [];
+        let auditLogs = [];
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadUsersData();
+            loadEntitiesData();
+            loadAuditData();
+        });
+
+        function loadUsersData() {
+            fetch('/admin/users')
+                .then(res => res.json())
+                .then(data => {
+                    users = data;
+                    renderUsersTable();
+                })
+                .catch(err => console.error("Gagal memuat data pengguna:", err));
+        }
+
+        function loadAuditData() {
+            fetch('/audit-logs')
+                .then(res => res.json())
+                .then(data => {
+                    auditLogs = data;
+                    renderAuditTable();
+                })
+                .catch(err => console.error("Gagal memuat log audit:", err));
+        }
+
+        function renderUsersTable() {
+            const tbody = document.getElementById("users-table-body");
+            tbody.innerHTML = "";
+
+            users.forEach((u, idx) => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+
+                const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+                const roleBadge = roleName === 'super_admin' 
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>'
+                    : (roleName === 'kasir'
+                        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>'
+                        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>');
+
+                // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
+                const actionsHtml = u.username === 'admin_bengkel'
+                    ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
+                    : `<div class="flex justify-center gap-3">
+                        <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
+                        <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
+                       </div>`;
+
+                const nameDisplay = u.is_active 
+                    ? u.name 
+                    : `${u.name} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
+
+                tr.innerHTML = `
+                    <td class="px-4 py-4 text-slate-800 font-bold">${nameDisplay}</td>
+                    <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
+                    <td class="px-4 py-4">${roleBadge}</td>
+                    <td class="px-4 py-4 text-center">${actionsHtml}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update stats
+            const activeUsers = users.filter(u => u.is_active).length;
+            document.getElementById("stat-user-count").innerText = `${activeUsers} Akun`;
+        }
+
+        function renderAuditTable() {
+            const tbody = document.getElementById("audit-table-body");
+            tbody.innerHTML = "";
+
+            if (auditLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-6 py-10 text-center text-slate-400 font-medium">Log Audit Kosong</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            auditLogs.forEach(log => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+
+                const timestamp = log.formatted_timestamp;
+                const actor = log.actor_name;
+                const details = log.details;
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 text-slate-400 font-normal text-xs whitespace-nowrap">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-700">${actor}</td>
+                    <td class="px-6 py-4"><span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] uppercase">${log.action}</span></td>
+                    <td class="px-6 py-4 text-slate-500 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openUserModal() {
+            document.getElementById("modal-title").innerText = "Tambah Pengguna Baru";
+            document.getElementById("edit-user-idx").value = "";
+            document.getElementById("usr-fullname").value = "";
+            document.getElementById("usr-username").value = "";
+            document.getElementById("usr-password").value = "";
+            document.getElementById("usr-role").value = "kasir";
+            
+            document.getElementById("usr-username").removeAttribute("disabled");
+            document.getElementById("user-modal").classList.remove("hidden");
+        }
+
+        function closeUserModal() {
+            document.getElementById("user-modal").classList.add("hidden");
+        }
+
+        function saveUserAccount(e) {
+            e.preventDefault();
+            const fullname = document.getElementById("usr-fullname").value.trim();
+            const username = document.getElementById("usr-username").value.trim();
+            const password = document.getElementById("usr-password").value;
+            let roleVal = document.getElementById("usr-role").value;
+            if (roleVal === 'admin') roleVal = 'super_admin';
+
+            const idxVal = document.getElementById("edit-user-idx").value;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            if (idxVal === "") {
+                // ADD NEW USER
+                fetch('/admin/users', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        name: fullname,
+                        username: username,
+                        password: password,
+                        role: roleVal
+                    })
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(data => {
+                    showToast("Pengguna baru berhasil ditambahkan!");
+                    closeUserModal();
+                    loadUsersData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    showToast(err.message || "Gagal menambahkan pengguna.");
+                });
+            } else {
+                // EDIT EXISTING USER
+                const idx = parseInt(idxVal);
+                const userObj = users[idx];
+
+                fetch(`/admin/users/${userObj.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        name: fullname,
+                        password: password || undefined,
+                        role: roleVal,
+                        is_active: userObj.is_active
+                    })
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(data => {
+                    showToast("Data pengguna berhasil diperbarui!");
+                    closeUserModal();
+                    loadUsersData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    showToast(err.message || "Gagal memperbarui pengguna.");
+                });
+            }
+        }
+
+        function editUserAccount(idx) {
+            const u = users[idx];
+            document.getElementById("modal-title").innerText = "Ubah Data Pengguna";
+            document.getElementById("edit-user-idx").value = idx;
+            document.getElementById("usr-fullname").value = u.name;
+            document.getElementById("usr-username").value = u.username;
+            document.getElementById("usr-password").value = ""; // Don't show password hash
+            document.getElementById("usr-role").value = u.role && typeof u.role === 'object' ? (u.role.name === 'super_admin' ? 'admin' : u.role.name) : u.role;
+
+            document.getElementById("usr-username").setAttribute("disabled", "true");
+            document.getElementById("user-modal").classList.remove("hidden");
+        }
+
+        function deleteUserAccount(idx) {
+            const u = users[idx];
+            if (confirm(`Apakah Anda yakin ingin menonaktifkan akun "${u.username}"?`)) {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                
+                fetch(`/admin/users/${u.id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    }
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(data => {
+                    showToast("Akun berhasil dinonaktifkan.");
+                    loadUsersData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    showToast(err.message || "Gagal menonaktifkan pengguna.");
+                });
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            const toastMsg = document.getElementById("toast-message");
+            toastMsg.innerText = message;
+            toast.classList.remove("hidden");
+            setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 3000);
+        }
+
+        // ===== ENTITY MANAGEMENT (M1-1) =====
+        let entities = [];
+
+        function loadEntitiesData() {
+            fetch('/admin/entities')
+                .then(res => res.json())
+                .then(data => {
+                    entities = data;
+                    renderEntityTable();
+                })
+                .catch(err => console.error("Gagal memuat data entitas:", err));
+        }
+
+        function renderEntityTable() {
+            const tbody = document.getElementById("entity-table-body");
+            tbody.innerHTML = "";
+
+            entities.forEach((e, idx) => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+
+                const statusBadge = e.is_active
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Aktif</span>'
+                    : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-bold">Nonaktif</span>';
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 text-slate-800 font-bold">${e.name}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs">${e.description || '-'}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex justify-center gap-3">
+                            <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
+                            <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openEntityModal() {
+            document.getElementById("entity-modal-title").innerText = "Tambah Entitas Baru";
+            document.getElementById("edit-entity-idx").value = "";
+            document.getElementById("entity-name").value = "";
+            document.getElementById("entity-description").value = "";
+            document.getElementById("entity-modal").classList.remove("hidden");
+        }
+
+        function closeEntityModal() {
+            document.getElementById("entity-modal").classList.add("hidden");
+        }
+
+        function saveEntity(e) {
+            e.preventDefault();
+            const name = document.getElementById("entity-name").value.trim();
+            const description = document.getElementById("entity-description").value.trim();
+            const idxVal = document.getElementById("edit-entity-idx").value;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            if (idxVal === "") {
+                // CREATE
+                fetch('/admin/entities', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ name, description })
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(() => {
+                    showToast("Entitas baru berhasil ditambahkan!");
+                    closeEntityModal();
+                    loadEntitiesData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal menambahkan entitas.";
+                    showToast(msg);
+                });
+            } else {
+                // UPDATE
+                const idx = parseInt(idxVal);
+                const entity = entities[idx];
+
+                fetch(`/admin/entities/${entity.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ name, description, is_active: entity.is_active })
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(() => {
+                    showToast("Entitas berhasil diperbarui!");
+                    closeEntityModal();
+                    loadEntitiesData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal memperbarui entitas.";
+                    showToast(msg);
+                });
+            }
+        }
+
+        function editEntity(idx) {
+            const e = entities[idx];
+            document.getElementById("entity-modal-title").innerText = "Ubah Entitas";
+            document.getElementById("edit-entity-idx").value = idx;
+            document.getElementById("entity-name").value = e.name;
+            document.getElementById("entity-description").value = e.description || "";
+            document.getElementById("entity-modal").classList.remove("hidden");
+        }
+
+        function deactivateEntity(idx) {
+            const e = entities[idx];
+            if (!e.is_active) {
+                showToast("Entitas sudah nonaktif.");
+                return;
+            }
+            if (confirm(`Apakah Anda yakin ingin menonaktifkan entitas "${e.name}"? Entitas yang nonaktif tidak dapat digunakan untuk transaksi baru.`)) {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+                fetch(`/admin/entities/${e.id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    }
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(() => {
+                    showToast("Entitas berhasil dinonaktifkan.");
+                    loadEntitiesData();
+                    loadAuditData();
+                })
+                .catch(err => {
+                    showToast(err.message || "Gagal menonaktifkan entitas.");
+                });
+            }
+        }
+
+        function clearAuditLogs() {
+            alert("Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).");
+        }
+    </script>
+    @include('partials.footer-scripts')
+</body>
+</html>

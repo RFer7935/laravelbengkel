@@ -11,8 +11,42 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
-        //
+    ->withMiddleware(function ($middleware) {
+        $middleware->alias([
+            'role' => \App\Http\Middleware\EnsureRole::class,
+            'audit' => \App\Http\Middleware\TrackAudit::class,
+            'hide.hpp' => \App\Http\Middleware\HideHpp::class,
+        ]);
+        $middleware->redirectGuestsTo('/login');
+
+        $middleware->redirectUsersTo(function (Request $request) {
+            $user = $request->user();
+            if ($user && $user->role) {
+                $peran = $request->query('peran');
+                if ($peran) {
+                    if ($peran === 'admin' && $user->hasRole('super_admin')) {
+                        return route('dashboard.admin');
+                    }
+                    if ($peran === 'kasir' && $user->hasRole(['super_admin', 'kasir'])) {
+                        return route('dashboard.cashier');
+                    }
+                    if ($peran === 'gudang' && $user->hasRole(['super_admin', 'gudang'])) {
+                        return route('dashboard.warehouse');
+                    }
+                    if ($peran === 'montir' && $user->hasRole(['super_admin', 'montir'])) {
+                        return route('dashboard.montir');
+                    }
+                }
+
+                return match($user->role->name) {
+                    'super_admin' => route('dashboard.admin'),
+                    'kasir'       => route('dashboard.cashier'),
+                    'gudang'      => route('dashboard.warehouse'),
+                    'montir'      => route('dashboard.montir'),
+                };
+            }
+            return route('choose-role');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

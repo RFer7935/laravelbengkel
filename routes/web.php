@@ -1,87 +1,148 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\EntityController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Inventory\ProductController;
+use App\Http\Controllers\Inventory\StockController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\Api\NotificationController;
 
 Route::get('/', function () {
-    return view('pilih-peran');
+    return view('choose-role');
 });
 
-Route::get('/pilih-peran', function () {
-    return view('pilih-peran');
-})->name('pilih-peran');
+Route::get('/choose-role', function () {
+    return view('choose-role');
+})->name('choose-role');
 
-Route::get('/masuk', function () {
-    return view('masuk');
-})->name('masuk');
+Route::middleware(['auth'])->group(function () {
+    Route::get('/dashboard-admin', function () {
+        return view('dashboard-admin');
+    })->name('dashboard.admin');
 
-Route::redirect('/login', '/masuk');
+    Route::get('/dashboard-cashier', function () {
+        return view('dashboard-cashier');
+    })->name('dashboard.cashier');
 
-Route::get('/dasbor', function () {
-    return view('dasbor');
-})->name('dasbor');
+    Route::get('/dashboard-montir', function () {
+        return view('dashboard-montir');
+    })->name('dashboard.montir');
 
-Route::get('/dasbor-kasir', function () {
-    return view('dasbor-kasir');
-})->name('dasbor-kasir');
+    // Modul Montir
+    Route::middleware('role:super_admin,montir')->group(function () {
+        Route::get('/montir/antrean', function () {
+            return view('montir.antrean', ['moduleName' => 'Antrean Servis', 'eta' => 'Juli 2026']);
+        })->name('montir.antrean');
 
-Route::get('/transaksi-pos', function () {
-    return view('transaksi-pos');
-})->name('transaksi-pos');
+        Route::get('/montir/riwayat', function () {
+            return view('montir.riwayat', ['moduleName' => 'Riwayat Pengerjaan', 'eta' => 'Juli 2026']);
+        })->name('montir.riwayat');
 
-// Modul Staf Gudang
-Route::get('/dasbor-gudang', function () {
-    return view('dasbor-gudang');
-})->name('dasbor-gudang');
+        Route::get('/montir/stok', function () {
+            return view('montir.stok', ['moduleName' => 'Cek Stok', 'eta' => 'Juli 2026']);
+        })->name('montir.stok');
+    });
 
-Route::get('/gudang/penerimaan', function () {
-    return view('gudang.penerimaan');
-})->name('gudang.penerimaan');
+    // Modul Staf Gudang
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::get('/dashboard-warehouse', function () {
+            return view('dashboard-warehouse');
+        })->name('dashboard.warehouse');
 
-Route::get('/gudang/rak', function () {
-    return view('gudang.rak');
-})->name('gudang.rak');
+        Route::get('/warehouse/receiving', function () {
+            return view('warehouse.receiving');
+        })->name('warehouse.receiving');
 
-Route::get('/gudang/stock-opname', function () {
-    return view('gudang.stock-opname');
-})->name('gudang.stock-opname');
+        Route::get('/warehouse/rack', function () {
+            return view('warehouse.rack');
+        })->name('warehouse.rack');
 
-// Modul Kasir - HR & OPEX
-Route::get('/kasir/absensi', function () {
-    return view('kasir.absensi');
-})->name('kasir.absensi');
+        Route::get('/warehouse/stock-opname', function () {
+            return view('warehouse.stock-opname');
+        })->name('warehouse.stock-opname');
+    });
 
-Route::get('/kasir/pengeluaran', function () {
-    return view('kasir.pengeluaran');
-})->name('kasir.pengeluaran');
+    // Modul Kasir - HR & OPEX
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('/pos-transaction', function () {
+            return view('pos-transaction');
+        })->name('pos.transaction');
 
-// Modul Admin - HR & OPEX
-Route::get('/admin/pegawai', function () {
-    return view('admin.pegawai');
-})->name('admin.pegawai');
+        Route::get('/cashier/attendance', function () {
+            return view('cashier.attendance');
+        })->name('cashier.attendance');
 
-Route::get('/admin/pengeluaran', function () {
-    return view('admin.pengeluaran');
-})->name('admin.pengeluaran');
+        Route::get('/cashier/expense', function () {
+            return view('cashier.expense');
+        })->name('cashier.expense');
+    });
 
-// Modul Admin - Master Data & Pelanggan
-Route::get('/admin/master-data', function () {
-    return view('admin.master-data');
-})->name('admin.master-data');
+    // Modul Admin - HR & OPEX
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/admin/employee', function () {
+            return view('admin.employee');
+        })->name('admin.employee');
 
-Route::get('/admin/pelanggan', function () {
-    return view('admin.pelanggan');
-})->name('admin.pelanggan');
+        Route::get('/admin/expense', function () {
+            return view('admin.expense');
+        })->name('admin.expense');
 
-Route::get('/admin/laporan', function () {
-    return view('admin.laporan');
-})->name('admin.laporan');
+        // Modul Admin - Master Data & Pelanggan
+        Route::get('/admin/master-data', function () {
+            return view('admin.master-data');
+        })->name('admin.master-data');
 
-Route::get('/admin/pengaturan', function () {
-    return view('admin.pengaturan');
-})->name('admin.pengaturan');
+        Route::get('/admin/customer', function () {
+            return view('admin.customer');
+        })->name('admin.customer');
 
+        Route::get('/admin/report', function () {
+            return view('admin.report');
+        })->name('admin.report');
 
+        Route::get('/admin/settings', function () {
+            return view('admin.settings');
+        })->name('admin.settings');
 
+        Route::resource('/admin/users', UserController::class);
+        Route::resource('/admin/entities', EntityController::class);
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    });
 
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::resource('/products', ProductController::class)->only(['index', 'show']);
+    });
 
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::post('/stock/move', [StockController::class, 'move'])->name('stock.move');
+        Route::post('/stock/opname', [StockController::class, 'opname'])->name('stock.opname');
+    });
 
+    // API alerts (accessible to all authenticated roles)
+    Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock');
+});
+
+// ===== M2-M3 API Routes: Master Data & Price Engine =====
+// Note: No auth middleware — your partner adds that later (Phase 2 plan).
+Route::prefix('api')->group(function () {
+    Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
+    Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
+    Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
+    Route::apiResource('rack-locations', \App\Http\Controllers\Api\RackLocationController::class);
+    Route::apiResource('suppliers', \App\Http\Controllers\Api\SupplierController::class);
+    Route::apiResource('units', \App\Http\Controllers\Api\UnitController::class);
+    Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
+    Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
+    Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
+
+    // ===== M4: Customer Management =====
+    Route::apiResource('customers', \App\Http\Controllers\Api\CustomerController::class);
+    Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
+
+    // ===== M1 & POS: Transaction & FIFO =====
+    Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
+    Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+});
+
+require __DIR__.'/auth.php';

@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Models;
+
+use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+
+class Product extends Model
+{
+    use SoftDeletes, Auditable;
+
+    protected $fillable = [
+        'sku', 'name',
+        'category_id', 'brand_id', 'base_unit_id', 'rack_location_id',
+        'product_type',
+        'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
+        'min_stock_threshold', 'is_flagged_for_alert',
+        'hpp_encrypted', 'notes', 'search_text',
+    ];
+
+    protected $casts = [
+        'price_tier_1' => 'decimal:2',
+        'price_tier_2' => 'decimal:2',
+        'price_tier_3' => 'decimal:2',
+        'price_tier_4' => 'decimal:2',
+        'min_stock_threshold' => 'integer',
+        'is_flagged_for_alert' => 'boolean',
+    ];
+
+    protected $appends = ['formatted_price_tiers', 'total_stock'];
+
+    // ========== Relationships ==========
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function baseUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'base_unit_id');
+    }
+
+    public function rackLocation(): BelongsTo
+    {
+        return $this->belongsTo(RackLocation::class);
+    }
+
+    public function barcodes(): HasMany
+    {
+        return $this->hasMany(ProductBarcode::class);
+    }
+
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(ProductAlias::class);
+    }
+
+    public function motorcycleTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(MotorcycleType::class, 'product_motorcycle_types');
+    }
+
+    public function substitutes(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Product::class,
+            'product_substitutes',
+            'product_id',
+            'substitute_product_id'
+        );
+    }
+
+    public function suppliers(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplier::class, 'product_suppliers')
+            ->withPivot(['last_purchase_price', 'last_purchased_at'])
+            ->withTimestamps();
+    }
+
+    public function bundle(): HasOne
+    {
+        return $this->hasOne(Bundle::class);
+    }
+
+    public function serviceBom(): HasMany
+    {
+        return $this->hasMany(ServiceBom::class, 'service_product_id');
+    }
+
+    public function stockBatches(): HasMany
+    {
+        return $this->hasMany(StockBatch::class);
+    }
+
+    // ========== Accessors ==========
+
+    public function getFormattedPriceTiersAttribute(): array
+    {
+        return [
+            'tier_1' => (float) $this->price_tier_1,
+            'tier_2' => (float) $this->price_tier_2,
+            'tier_3' => (float) $this->price_tier_3,
+            'tier_4' => (float) $this->price_tier_4,
+        ];
+    }
+
+    public function getTotalStockAttribute(): float
+    {
+        return (float) $this->stockBatches()->sum('quantity_remaining');
+    }
+
+    // ========== HPP Encryption ==========
+
+    public function setHppAttribute($value): void
+    {
+        $this->attributes['hpp_encrypted'] = $value === null
+            ? null
+            : Crypt::encryptString((string) $value);
+    }
+
+    public function getHppAttribute(): ?string
+    {
+        $value = $this->attributes['hpp_encrypted'] ?? null;
+        return $value ? Crypt::decryptString($value) : null;
+    }
+
+    public function getHppForRole(?string $roleName): ?string
+    {
+        if ($roleName === 'super_admin') {
+            return $this->hpp;
+        }
+        return null;
+    }
+
+    // ========== Scopes ==========
+
+    /**
+     * FULLTEXT search across name, aliases, barcodes, and brand.
+     */
+    public function scopeSearch($query, string $term): void
+    {
+        if (empty(trim($term))) {
+            return;
+        }
+
+        $query->where(function ($q) use ($term) {
+            // MySQL FULLTEXT on search_text
+            $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
+
+            // Fallback LIKE for partial matches
+            $q->orWhere('products.name', 'like', "%{$term}%");
+            $q->orWhere('products.sku', 'like', "%{$term}%");
+            $q->orWhereHas('aliases', fn($a) => $a->where('alias', 'like', "%{$term}%"));
+            $q->orWhereHas('barcodes', fn($b) => $b->where('barcode', 'like', "%{$term}%"));
+        });
+    }
+
+    // ========== Boot ==========
+
+    protected static function booted(): void
+    {
+        // Auto-generate SKU if empty (M2-B3)
+        static::creating(function (Product $product) {
+            if (empty($product->sku)) {
+                $product->sku = 'SKU-' . strtoupper(uniqid());
+            }
+            $product->rebuildSearchText();
+        });
+
+        static::updating(function (Product $product) {
+            $product->rebuildSearchText();
+        });
+    }
+
+    /**
+     * Rebuild the denormalized search_text column for FULLTEXT index (M2-B8).
+     */
+    public function rebuildSearchText(): void
+    {
+        $parts = [
+            $this->name,
+            $this->sku,
+            $this->brand?->name,
+            $this->category?->name,
+        ];
+
+        // Include aliases
+        if ($this->relationLoaded('aliases')) {
+            foreach ($this->aliases as $alias) {
+                $parts[] = $alias->alias;
+            }
+        }
+
+        // Include barcodes
+        if ($this->relationLoaded('barcodes')) {
+            foreach ($this->barcodes as $barcode) {
+                $parts[] = $barcode->barcode;
+            }
+        }
+
+        $this->attributes['search_text'] = implode(' ', array_filter($parts));
+    }
+}

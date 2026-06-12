@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class GoodsReceivingItem extends Model
+{
+    protected $fillable = [
+        'receiving_id',
+        'product_id',
+        'quantity',
+        'unit_id',
+        'quantity_in_base_unit',
+        'purchase_price',
+    ];
+
+    protected $casts = [
+        'quantity' => 'decimal:4',
+        'quantity_in_base_unit' => 'decimal:4',
+        'purchase_price' => 'decimal:2',
+    ];
+
+    public function receiving(): BelongsTo
+    {
+        return $this->belongsTo(GoodsReceiving::class, 'receiving_id');
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+}

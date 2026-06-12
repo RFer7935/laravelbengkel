@@ -43,10 +43,7 @@
                             <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                         </div>
                         <ul id="list-kategori" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                            <li class="py-2.5 flex justify-between"><span>Oli Mesin</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Ban & Velg</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Kampas Rem</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Transmisi & Rantai</span> <span class="text-slate-400 font-normal">Lookup</span></li>
+                            <li class="py-2.5 text-slate-400">Memuat...</li>
                         </ul>
                         <form onsubmit="addLookup(event, 'kategori')" class="flex gap-2">
                             <input type="text" id="add-kategori" placeholder="Tambah kategori..." required class="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600">
@@ -61,10 +58,7 @@
                             <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                         </div>
                         <ul id="list-rak" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                            <li class="py-2.5 flex justify-between"><span>Rak A-1 (Oli)</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Rak A-2 (Rem)</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Rak B-1 (Ban)</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Rak C-1 (Aksesoris)</span> <span class="text-slate-400 font-normal">Lookup</span></li>
+                            <li class="py-2.5 text-slate-400">Memuat...</li>
                         </ul>
                         <form onsubmit="addLookup(event, 'rak')" class="flex gap-2">
                             <input type="text" id="add-rak" placeholder="Tambah lokasi rak..." required class="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600">
@@ -79,9 +73,7 @@
                             <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 3</span>
                         </div>
                         <ul id="list-supplier" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                            <li class="py-2.5 flex justify-between"><span>PT Astra Otoparts</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Sinar Jaya Motor</span> <span class="text-slate-400 font-normal">Lookup</span></li>
-                            <li class="py-2.5 flex justify-between"><span>Yamaha Genuine Parts</span> <span class="text-slate-400 font-normal">Lookup</span></li>
+                            <li class="py-2.5 text-slate-400">Memuat...</li>
                         </ul>
                         <form onsubmit="addLookup(event, 'supplier')" class="flex gap-2">
                             <input type="text" id="add-supplier" placeholder="Tambah supplier..." required class="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600">
@@ -117,7 +109,7 @@
                             <!-- SKU -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">SKU Internal</label>
-                                <input type="text" id="prod-sku" placeholder="Misal: SKU-SHELL-01" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <input type="text" id="prod-sku" placeholder="Opsional (auto-generated)" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
 
                             <!-- Barcode -->
@@ -128,33 +120,31 @@
                             <!-- Kategori -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori</label>
-                                <select id="prod-category" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                    <option value="Oli Mesin">Oli Mesin</option>
-                                    <option value="Ban & Velg">Ban & Velg</option>
-                                    <option value="Kampas Rem">Kampas Rem</option>
-                                    <option value="Transmisi">Transmisi</option>
+                                <select id="prod-category" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <option value="">Memuat...</option>
                                 </select>
                             </div>
+                            <!-- Merk / Brand -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Merk / Brand</label>
+                                <select id="prod-brand" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <option value="">Memuat...</option>
+                                </select>
+                            </div>
+
                             <!-- Rak -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak Gudang</label>
                                 <select id="prod-rak" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                    <option value="Rak A-1">Rak A-1 (Oli)</option>
-                                    <option value="Rak A-2">Rak A-2 (Rem)</option>
-                                    <option value="Rak B-1">Rak B-1 (Ban)</option>
-                                    <option value="Rak C-1">Rak C-1 (Aksesoris)</option>
+                                    <option value="">Memuat...</option>
                                 </select>
                             </div>
-
-                            <!-- Stok Awal -->
+                            <!-- Satuan / Unit -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Stok Awal</label>
-                                <input type="number" id="prod-stock" value="10" min="0" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                            </div>
-                            <!-- Kompatibilitas Motor -->
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kompatibilitas Motor</label>
-                                <input type="text" id="prod-motor" placeholder="Misal: Honda Vario 150, Beat" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Satuan (Unit)</label>
+                                <select id="prod-unit" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <option value="">Memuat...</option>
+                                </select>
                             </div>
                             <!-- Alias / Kata Kunci -->
                             <div>
@@ -167,9 +157,9 @@
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
                                 <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
-                            <!-- Harga Beli -->
+                            <!-- Harga Beli (HPP) -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal (Rp)</label>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
                                 <input type="number" id="prod-buy-price" placeholder="Contoh: 120000" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
                         </div>
@@ -249,26 +239,23 @@
                                     </div>
                                     <div>
                                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">SKU Virtual Paket</label>
-                                        <input type="text" id="bundle-sku" placeholder="Misal: BND-VARIO-01" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                        <input type="text" id="bundle-sku" placeholder="Opsional (auto-generated)" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     </div>
+                                </div>
+
+                                <!-- Category for bundle -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori Paket</label>
+                                    <select id="bundle-category" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                        <option value="">Pilih Kategori...</option>
+                                    </select>
                                 </div>
 
                                 <!-- Component Selection Grid -->
                                 <div class="space-y-4">
                                     <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Komponen & Jasa Servis Penyusun</h4>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div class="flex items-center gap-2">
-                                            <input type="checkbox" id="comp-oli" value="Oli Shell" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4" onchange="calculateBundleTotal()">
-                                            <label for="comp-oli" class="text-xs font-semibold text-slate-600">Oli Shell (Rp165.000)</label>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <input type="checkbox" id="comp-pad" value="Brake Pad" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4" onchange="calculateBundleTotal()">
-                                            <label for="comp-pad" class="text-xs font-semibold text-slate-600">Brake Pad Honda (Rp55.000)</label>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <input type="checkbox" id="comp-jasa" value="Jasa Servis" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4" onchange="calculateBundleTotal()">
-                                            <label for="comp-jasa" class="text-xs font-semibold text-slate-600">Jasa Servis Ringan (Rp35.000)</label>
-                                        </div>
+                                    <div id="bundle-component-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <p class="text-xs text-slate-400 col-span-2">Memuat produk...</p>
                                     </div>
                                 </div>
 
@@ -290,13 +277,6 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
                         <ul id="list-bundling" class="divide-y divide-slate-100 text-xs font-medium text-slate-600">
                             <!-- Populated dynamically -->
-                            <li class="py-3 flex justify-between items-center">
-                                <div>
-                                    <span class="text-slate-800 font-bold block">Paket Tune Up Shell (BND-01)</span>
-                                    <span class="text-[10px] text-slate-400 mt-0.5 block">Oli Shell + Jasa Ganti Oli</span>
-                                </div>
-                                <span class="font-extrabold text-[#12A26A]">Rp190.000</span>
-                            </li>
                         </ul>
                     </div>
                 </div>
@@ -305,233 +285,444 @@
         </div>
     </main>
 
-    <!-- JS Master Data & Storage Sync Logic -->
+    <!-- JS Master Data — API Backed (MySQL) -->
     <script>
-        // Default catalog datastore (Syncs with LocalStorage)
-        const defaultProducts = [
-            { id: "shell", name: "Oli Shell Advance 10W-40", sku: "SKU-SHELL-01", barcode: "88012345", category: "Oli Mesin", rak: "Rak A-1", stock: 24, min: 2, motor: "Vario 150, Beat", alias: "oli shell, pelumas shell", buyPrice: 120000, t1: 165000, t2: 155000, t3: 145000, t4: 135000 },
-            { id: "pad", name: "Brake Pad Honda Vario Depan", sku: "SKU-HON-PAD01", barcode: "88056789", category: "Kampas Rem", rak: "Rak A-2", stock: 12, min: 2, motor: "Vario 125, Vario 150", alias: "rem vario, kampas rem depan", buyPrice: 350000, t1: 55000, t2: 50000, t3: 45000, t4: 40000 },
-            { id: "rantai", name: "Rantai Motor Honda Tiger", sku: "SKU-HON-RNT01", barcode: "88022334", category: "Transmisi", rak: "Rak C-1", stock: 2, min: 1, motor: "Tiger, GL Pro", alias: "rantai tiger, chain tiger", buyPrice: 200000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-            { id: "aki", name: "Aki GS Astra Dry MF", sku: "SKU-GS-ASTRA01", barcode: "88077889", category: "Kelistrikan", rak: "Rak B-1", stock: 0, min: 1, motor: "NMax, PCX", alias: "aki gs, aki kering nmax", buyPrice: 220000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-            { id: "pirelli", name: "Ban Pirelli Diablo Rosso 90/80", sku: "SKU-PIR- Rosso01", barcode: "88099887", category: "Ban & Velg", rak: "Rak B-1", stock: 8, min: 2, motor: "Vario, Mio, Beat", alias: "ban pirelli, ban balap rosso", buyPrice: 260000, t1: 340000, t2: 320000, t3: 300000, t4: 280000 },
-            { id: "filter", name: "Filter Udara Honda Genuine", sku: "SKU-HON-FLT01", barcode: "88044556", category: "Suku Cadang", rak: "Rak A-2", stock: 15, min: 3, motor: "Vario 150, PCX 150", alias: "saringan udara, filter vario", buyPrice: 28000, t1: 45000, t2: 40000, t3: 36000, t4: 32000 }
-        ];
+        // CSRF token for all AJAX calls
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const apiHeaders = {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrfToken,
+            'Accept': 'application/json',
+        };
 
         let products = [];
-        let activeTab = "referensi";
+        let categories = [];
+        let rackLocations = [];
+        let suppliers = [];
+        let brands = [];
+        let units = [];
+        let motorcycleTypes = [];
+        let activeTab = 'referensi';
 
-        // Load data on start
-        document.addEventListener("DOMContentLoaded", () => {
-            const stored = localStorage.getItem("bengkel_products");
-            if (stored) {
-                products = JSON.parse(stored);
-            } else {
-                products = defaultProducts;
-                localStorage.setItem("bengkel_products", JSON.stringify(products));
-            }
-            renderProductTable();
+        // ========== Formatting ==========
+        const formatRp = val => new Intl.NumberFormat('id-ID', {
+            style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+        }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+        // ========== Toast ==========
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2500);
+        }
+
+        // ========== Init ==========
+        document.addEventListener('DOMContentLoaded', async () => {
+            await Promise.all([
+                loadCategories(),
+                loadRackLocations(),
+                loadSuppliers(),
+                loadBrands(),
+                loadUnits(),
+                loadMotorcycleTypes(),
+                loadProducts(),
+            ]);
+            populateDropdowns();
+            renderLookupLists();
         });
 
+        // ========== API Loaders ==========
+        async function loadCategories() {
+            const res = await fetch('/api/categories', { headers: apiHeaders });
+            categories = await res.json();
+        }
+
+        async function loadRackLocations() {
+            const res = await fetch('/api/rack-locations', { headers: apiHeaders });
+            rackLocations = await res.json();
+        }
+
+        async function loadSuppliers() {
+            const res = await fetch('/api/suppliers', { headers: apiHeaders });
+            suppliers = await res.json();
+        }
+
+        async function loadBrands() {
+            const res = await fetch('/api/brands', { headers: apiHeaders });
+            brands = await res.json();
+        }
+
+        async function loadUnits() {
+            const res = await fetch('/api/units', { headers: apiHeaders });
+            units = await res.json();
+        }
+
+        async function loadMotorcycleTypes() {
+            const res = await fetch('/api/motorcycle-types', { headers: apiHeaders });
+            motorcycleTypes = await res.json();
+        }
+
+        async function loadProducts() {
+            const res = await fetch('/api/products', { headers: apiHeaders });
+            products = await res.json();
+            renderProductTable();
+        }
+
+        // ========== Populate Dropdowns ==========
+        function populateDropdowns() {
+            // Category dropdown
+            const catSelect = document.getElementById('prod-category');
+            catSelect.innerHTML = '<option value="">Pilih Kategori...</option>' +
+                categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+            // Rack dropdown
+            const rakSelect = document.getElementById('prod-rak');
+            rakSelect.innerHTML = '<option value="">Pilih Rak...</option>' +
+                rackLocations.map(r => `<option value="${r.id}">${r.code} (${r.description || ''})</option>`).join('');
+
+            // Brand dropdown
+            const brandSelect = document.getElementById('prod-brand');
+            brandSelect.innerHTML = '<option value="">Pilih Merk...</option>' +
+                brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+
+            // Unit dropdown
+            const unitSelect = document.getElementById('prod-unit');
+            unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
+        }
+
+        // ========== Tab Switching ==========
         function switchTab(tabName) {
             activeTab = tabName;
-            
-            // Hide all tab content
-            document.getElementById("tab-content-referensi").classList.add("hidden");
-            document.getElementById("tab-content-produk").classList.add("hidden");
-            document.getElementById("tab-content-bundling").classList.add("hidden");
-            
-            // Remove active classes
-            document.getElementById("tab-btn-referensi").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none";
-            document.getElementById("tab-btn-produk").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none";
-            document.getElementById("tab-btn-bundling").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none";
-            
-            // Show active content
-            document.getElementById(`tab-content-${tabName}`).classList.remove("hidden");
-            
-            // Set active class
-            document.getElementById(`tab-btn-${tabName}`).className = "pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none";
+            ['referensi', 'produk', 'bundling'].forEach(t => {
+                document.getElementById(`tab-content-${t}`).classList.toggle('hidden', t !== tabName);
+                document.getElementById(`tab-btn-${t}`).className =
+                    t === tabName
+                        ? 'pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none'
+                        : 'pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none';
+            });
+
+            if (tabName === 'bundling') {
+                loadBundles();
+            }
         }
 
         function toggleProductForm() {
-            const card = document.getElementById("add-product-card");
-            card.classList.toggle("hidden");
+            document.getElementById('add-product-card').classList.toggle('hidden');
         }
 
-        function renderProductTable() {
-            const tbody = document.getElementById("product-table-body");
-            tbody.innerHTML = "";
+        // ========== TAB 1: Lookup Lists ==========
+        function renderLookupLists() {
+            renderList('list-kategori', categories, 'name');
+            renderList('list-rak', rackLocations, 'code');
+            renderList('list-supplier', suppliers, 'name');
+        }
 
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        function renderList(listId, items, field) {
+            const list = document.getElementById(listId);
+            list.innerHTML = items.map(item =>
+                `<li class="py-2.5 flex justify-between">
+                    <span>${item[field]}</span>
+                    <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-400 hover:text-rose-600 text-[10px]">Hapus</button>
+                </li>`
+            ).join('');
+            // Update count
+            const parent = list.closest('.space-y-4');
+            if (parent) {
+                const badge = parent.querySelector('span.rounded-full');
+                if (badge) badge.innerText = `Total: ${items.length}`;
+            }
+        }
+
+        async function addLookup(e, type) {
+            e.preventDefault();
+            const input = document.getElementById(`add-${type}`);
+            const val = input.value.trim();
+            if (!val) return;
+
+            const endpoints = {
+                'kategori': { url: '/api/categories', body: { name: val }, list: loadCategories, listId: 'list-kategori' },
+                'rak': { url: '/api/rack-locations', body: { code: val }, list: loadRackLocations, listId: 'list-rak' },
+                'supplier': { url: '/api/suppliers', body: { name: val }, list: loadSuppliers, listId: 'list-supplier' },
+            };
+
+            const cfg = endpoints[type];
+            if (!cfg) return;
+
+            const res = await fetch(cfg.url, {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify(cfg.body),
+            });
+
+            if (res.ok) {
+                await cfg.list();
+                renderLookupLists();
+                populateDropdowns();
+                input.value = '';
+                showToast(`${type.charAt(0).toUpperCase() + type.slice(1)} "${val}" ditambahkan!`);
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Gagal menambahkan.');
+            }
+        }
+
+        async function deleteLookup(listId, id) {
+            const typeMap = {
+                'list-kategori': '/api/categories/',
+                'list-rak': '/api/rack-locations/',
+                'list-supplier': '/api/suppliers/',
+            };
+            const url = typeMap[listId];
+            if (!url) return;
+
+            if (!confirm('Hapus data ini?')) return;
+
+            const res = await fetch(url + id, {
+                method: 'DELETE',
+                headers: apiHeaders,
+            });
+
+            if (res.ok) {
+                await loadCategories();
+                await loadRackLocations();
+                await loadSuppliers();
+                renderLookupLists();
+                populateDropdowns();
+                showToast('Data berhasil dihapus.');
+            }
+        }
+
+        // ========== TAB 2: Product CRUD ==========
+        function renderProductTable() {
+            const tbody = document.getElementById('product-table-body');
+            tbody.innerHTML = '';
 
             products.forEach(p => {
-                const tr = document.createElement("tr");
-                tr.className = `hover:bg-slate-50/40 transition-colors ${p.stock <= p.min ? 'bg-rose-50/20' : ''}`;
-                
+                const catName = p.category?.name || '-';
+                const rakName = p.rack_location?.code || '-';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/40 transition-colors';
+
+                const barcodeStr = (p.barcodes && p.barcodes.length > 0)
+                    ? p.barcodes.map(b => b.barcode).join(', ')
+                    : '-';
+
                 tr.innerHTML = `
                     <td class="px-6 py-4">
                         <span class="text-slate-800 font-semibold block">${p.name}</span>
-                        <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${p.sku} | Barcode: ${p.barcode}</span>
+                        <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${p.sku} | Barcode: ${barcodeStr}</span>
                     </td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${p.category}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${p.rak}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal">${catName}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal">${rakName}</td>
                     <td class="px-6 py-4 text-center">
-                        <span class="text-xs font-bold block ${p.stock <= p.min ? 'text-rose-600 font-extrabold' : 'text-slate-700'}">${p.stock} Pcs</span>
-                        ${p.stock <= p.min ? '<span class="text-[8px] font-bold text-rose-700 bg-rose-50 border border-rose-100 rounded px-1.5 uppercase mt-1 inline-block">Kritis</span>' : ''}
+                        <span class="text-xs font-bold text-slate-700">-</span>
                     </td>
-                    <td class="px-6 py-4 text-right text-slate-800">${(localStorage.getItem("bengkel_role") === "kasir" || localStorage.getItem("bengkel_role") === "gudang") ? '***' : formatRp(p.buyPrice)}</td>
+                    <td class="px-6 py-4 text-right text-slate-800">***</td>
                     <td class="px-6 py-4 text-center">
                         <div class="text-[10px] text-slate-500 grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono">
-                            <div>T1: <b>${formatRp(p.t1)}</b></div>
-                            <div>T2: <b>${formatRp(p.t2)}</b></div>
-                            <div>T3: <b>${formatRp(p.t3)}</b></div>
-                            <div>T4: <b>${formatRp(p.t4)}</b></div>
+                            <div>T1: <b>${formatRp(p.price_tier_1)}</b></div>
+                            <div>T2: <b>${formatRp(p.price_tier_2)}</b></div>
+                            <div>T3: <b>${formatRp(p.price_tier_3)}</b></div>
+                            <div>T4: <b>${formatRp(p.price_tier_4)}</b></div>
                         </div>
                     </td>
                     <td class="px-6 py-4 text-center text-xs">
-                        <button onclick="deleteProduct('${p.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
+                        <button onclick="deleteProduct(${p.id})" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
         }
 
-        function saveProduct(e) {
+        async function saveProduct(e) {
             e.preventDefault();
-            const name = document.getElementById("prod-name").value;
-            const sku = document.getElementById("prod-sku").value || `SKU-${Date.now()}`;
-            const barcode = document.getElementById("prod-barcode").value || `BC-${Date.now()}`;
-            const category = document.getElementById("prod-category").value;
-            const rak = document.getElementById("prod-rak").value;
-            const stock = parseInt(document.getElementById("prod-stock").value);
-            const motor = document.getElementById("prod-motor").value;
-            const alias = document.getElementById("prod-alias").value;
-            const min = parseInt(document.getElementById("prod-min-stock").value);
-            const buyPrice = parseInt(document.getElementById("prod-buy-price").value);
-            const t1 = parseInt(document.getElementById("prod-t1").value);
-            const t2 = parseInt(document.getElementById("prod-t2").value);
-            const t3 = parseInt(document.getElementById("prod-t3").value);
-            const t4 = parseInt(document.getElementById("prod-t4").value);
+            const name = document.getElementById('prod-name').value;
+            const sku = document.getElementById('prod-sku').value || null;
+            const barcode = document.getElementById('prod-barcode').value;
+            const categoryId = document.getElementById('prod-category').value;
+            const rakId = document.getElementById('prod-rak').value || null;
+            const brandId = document.getElementById('prod-brand').value || null;
+            const unitId = document.getElementById('prod-unit').value;
+            const alias = document.getElementById('prod-alias').value;
+            const hpp = document.getElementById('prod-buy-price').value;
+            const t1 = document.getElementById('prod-t1').value;
+            const t2 = document.getElementById('prod-t2').value;
+            const t3 = document.getElementById('prod-t3').value;
+            const t4 = document.getElementById('prod-t4').value;
+            const minStock = document.getElementById('prod-min-stock').value;
 
-            const newProduct = {
-                id: `prod_${Date.now()}`,
-                name: name,
-                sku: sku,
-                barcode: barcode,
-                category: category,
-                rak: rak,
-                stock: stock,
-                min: min,
-                motor: motor,
-                alias: alias,
-                buyPrice: buyPrice,
-                t1: t1,
-                t2: t2,
-                t3: t3,
-                t4: t4
+            const body = {
+                name,
+                sku: sku || undefined,
+                category_id: parseInt(categoryId),
+                brand_id: brandId ? parseInt(brandId) : null,
+                base_unit_id: parseInt(unitId),
+                rack_location_id: rakId ? parseInt(rakId) : null,
+                product_type: 'product',
+                price_tier_1: parseFloat(t1),
+                price_tier_2: parseFloat(t2),
+                price_tier_3: parseFloat(t3),
+                price_tier_4: parseFloat(t4),
+                min_stock_threshold: parseInt(minStock) || 0,
+                is_flagged_for_alert: false,
+                hpp: parseFloat(hpp) || null,
+                barcodes: barcode ? [barcode] : [],
+                aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
             };
 
-            products.push(newProduct);
-            localStorage.setItem("bengkel_products", JSON.stringify(products));
+            const res = await fetch('/api/products', {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify(body),
+            });
 
-            renderProductTable();
-            toggleProductForm();
-            showToast(`Suku cadang "${name}" berhasil terdaftar!`);
-            document.getElementById("add-product-card").querySelector("form").reset();
+            if (res.ok) {
+                await loadProducts();
+                toggleProductForm();
+                showToast(`Produk "${name}" berhasil terdaftar!`);
+                e.target.reset();
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Gagal menyimpan produk.');
+            }
         }
 
-        function deleteProduct(id) {
-            products = products.filter(p => p.id !== id);
-            localStorage.setItem("bengkel_products", JSON.stringify(products));
-            renderProductTable();
-            showToast("Produk dihapus.");
+        async function deleteProduct(id) {
+            if (!confirm('Hapus produk ini?')) return;
+            const res = await fetch(`/api/products/${id}`, {
+                method: 'DELETE',
+                headers: apiHeaders,
+            });
+            if (res.ok) {
+                await loadProducts();
+                showToast('Produk dihapus (soft delete).');
+            }
         }
 
-        function addLookup(e, type) {
+        // ========== TAB 3: Bundling ==========
+        async function loadBundles() {
+            // Populate category dropdown from loaded categories
+            const bundleCatSelect = document.getElementById('bundle-category');
+            if (bundleCatSelect && bundleCatSelect.options.length <= 1) {
+                bundleCatSelect.innerHTML = '<option value="">Pilih Kategori...</option>' +
+                    categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            }
+
+            // Populate component checkboxes from loaded products
+            const grid = document.getElementById('bundle-component-grid');
+            grid.innerHTML = products
+                .filter(p => p.product_type === 'product')
+                .map(p => `
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="comp-${p.id}" value="${p.name}"
+                            data-product-id="${p.id}" data-price="${p.price_tier_1}"
+                            class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                            onchange="calculateBundleTotal()">
+                        <label for="comp-${p.id}" class="text-xs font-semibold text-slate-600">
+                            ${p.name} (${formatRp(p.price_tier_1)})
+                        </label>
+                    </div>
+                `).join('');
+
+            // Load existing bundles list
+            const res = await fetch('/api/bundles', { headers: apiHeaders });
+            const bundles = await res.json();
+            renderBundleList(bundles);
+        }
+
+        function renderBundleList(bundles) {
+            const list = document.getElementById('list-bundling');
+            list.innerHTML = bundles.map(b => {
+                const compNames = (b.components || []).map(c =>
+                    c.component_product?.name || '?'
+                ).join(' + ');
+                return `
+                    <li class="py-3 flex justify-between items-center">
+                        <div>
+                            <span class="text-slate-800 font-bold block">${b.name} (${b.product?.sku || ''})</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5 block">${compNames || 'No components'}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-[#12A26A]">${formatRp(b.product?.price_tier_1 || 0)}</span>
+                            <button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-[10px]">Hapus</button>
+                        </div>
+                    </li>`;
+            }).join('');
+        }
+
+        async function saveBundling(e) {
             e.preventDefault();
-            const input = document.getElementById(`add-${type}`);
-            const val = input.value;
-            if (!val) return;
+            const name = document.getElementById('bundle-name').value;
+            const sku = document.getElementById('bundle-sku').value;
+            const categoryId = document.getElementById('bundle-category')?.value;
 
-            const list = document.getElementById(`list-${type}`);
-            const li = document.createElement("li");
-            li.className = "py-2.5 flex justify-between animate-pulse";
-            li.innerHTML = `<span>${val}</span> <span class="text-slate-400 font-normal">Lookup baru</span>`;
-            list.appendChild(li);
+            if (!categoryId) {
+                showToast('Pilih kategori terlebih dahulu.');
+                return;
+            }
 
-            input.value = "";
-            showToast(`${type.charAt(0).toUpperCase() + type.slice(1)} "${val}" ditambahkan!`);
+            // Gather checked components
+            const checkboxes = document.querySelectorAll('#tab-content-bundling input[type="checkbox"][data-product-id]:checked');
+            if (checkboxes.length === 0) {
+                showToast('Pilih minimal satu komponen penyusun!');
+                return;
+            }
+
+            const components = Array.from(checkboxes).map(cb => ({
+                product_id: parseInt(cb.dataset.productId),
+                quantity: 1,
+            }));
+
+            const body = {
+                name,
+                sku: sku || undefined,
+                category_id: parseInt(categoryId),
+                components,
+            };
+
+            const res = await fetch('/api/bundles', {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify(body),
+            });
+
+            if (res.ok) {
+                await loadBundles();
+                await loadProducts();
+                renderProductTable();
+                document.getElementById('bundle-name').value = '';
+                document.getElementById('bundle-sku').value = '';
+                checkboxes.forEach(cb => cb.checked = false);
+                document.getElementById('bundle-total').innerText = 'Rp 0';
+                showToast(`Paket "${name}" berhasil terdaftar!`);
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Gagal menyimpan paket.');
+            }
+        }
+
+        async function deleteBundle(id) {
+            if (!confirm('Hapus paket bundling ini?')) return;
+            const res = await fetch(`/api/bundles/${id}`, {
+                method: 'DELETE',
+                headers: apiHeaders,
+            });
+            if (res.ok) {
+                await loadBundles();
+                await loadProducts();
+                renderProductTable();
+                showToast('Paket bundling dihapus.');
+            }
         }
 
         function calculateBundleTotal() {
             let total = 0;
-            if (document.getElementById("comp-oli").checked) total += 165000;
-            if (document.getElementById("comp-pad").checked) total += 55000;
-            if (document.getElementById("comp-jasa").checked) total += 35000;
-
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-
-            document.getElementById("bundle-total").innerText = formatRp(total);
-        }
-
-        function saveBundling(e) {
-            e.preventDefault();
-            const name = document.getElementById("bundle-name").value;
-            const sku = document.getElementById("bundle-sku").value;
-            const total = document.getElementById("bundle-total").innerText;
-
-            if (total === "Rp 0") {
-                showToast("Pilih minimal satu komponen penyusun!");
-                return;
-            }
-
-            const list = document.getElementById("list-bundling");
-            const li = document.createElement("li");
-            li.className = "py-3 flex justify-between items-center animate-pulse";
-            li.innerHTML = `
-                <div>
-                    <span class="text-slate-800 font-bold block">${name} (${sku})</span>
-                    <span class="text-[10px] text-slate-400 mt-0.5 block">Paket Bundling Virtual</span>
-                </div>
-                <span class="font-extrabold text-[#12A26A]">${total}</span>
-            `;
-            list.appendChild(li);
-
-            // Add virtual product to local db catalog
-            const val = parseInt(total.replace(/[^0-9]/g, ''));
-            const newVirtualProduct = {
-                id: `bundle_${Date.now()}`,
-                name: name,
-                sku: sku,
-                barcode: `BND-${sku}`,
-                category: "Paket Bundling",
-                rak: "Rak A-1",
-                stock: 99, // Virtual SKU
-                min: 0,
-                motor: "Vario, Tiger, Beat",
-                alias: "paket, bundling, paket hemat",
-                buyPrice: val * 0.8,
-                t1: val, t2: val * 0.95, t3: val * 0.9, t4: val * 0.85
-            };
-
-            products.push(newVirtualProduct);
-            localStorage.setItem("bengkel_products", JSON.stringify(products));
-            renderProductTable();
-
-            // Clear form
-            document.getElementById("bundle-name").value = "";
-            document.getElementById("bundle-sku").value = "";
-            document.getElementById("comp-oli").checked = false;
-            document.getElementById("comp-pad").checked = false;
-            document.getElementById("comp-jasa").checked = false;
-            document.getElementById("bundle-total").innerText = "Rp 0";
-
-            showToast(`Paket "${name}" berhasil terdaftar di katalog!`);
-        }
-
+            const checkboxes = document.querySelectorAll('#tab-content-bundling input[type="checkbox"][data-product-id]:checked');
+            checkboxes.forEach(cb => {
+                total += parseInt(cb.dataset.price || '0');
+            });
+            document.getElementById('bundle-total').innerText = formatRp(total);
         }
     </script>
     @include('partials.footer-scripts')
