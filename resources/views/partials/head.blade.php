@@ -16,28 +16,20 @@
             font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         }
     </style>
-    <!-- Security & Role Guard -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
     <script>
-        (function() {
-            const role = localStorage.getItem("bengkel_role");
-            const allowedRoles = @json($allowedRoles ?? ['admin']);
-            if (!role) {
-                alert("Sesi berakhir atau Anda belum masuk. Silakan masuk terlebih dahulu.");
-                window.location.href = "{{ route('pilih-peran') }}";
-                return;
-            }
-            if (!allowedRoles.includes(role)) {
-                alert("Akses Ditolak! Anda tidak memiliki izin untuk mengakses halaman ini.");
-                if (role === 'kasir') {
-                    window.location.href = "{{ route('dasbor-kasir') }}";
-                } else if (role === 'gudang') {
-                    window.location.href = "{{ route('dasbor-gudang') }}";
-                } else if (role === 'admin') {
-                    window.location.href = "{{ route('dasbor') }}";
-                } else {
-                    window.location.href = "{{ route('pilih-peran') }}";
-                }
-            }
-        })();
+        window.BengkelPro = {
+            user: @json(auth()->user()->only(['id', 'name', 'username'])),
+            role: '{{ auth()->user()->role ? auth()->user()->role->name : "" }}',
+            csrfToken: '{{ csrf_token() }}'
+        };
+        localStorage.setItem("bengkel_role", window.BengkelPro.role);
+        localStorage.setItem("bengkel_current_user", JSON.stringify({
+            username: window.BengkelPro.user.username,
+            name: window.BengkelPro.user.name,
+            role: window.BengkelPro.role
+        }));
     </script>
+    @endauth
 </head>

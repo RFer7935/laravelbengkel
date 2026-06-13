@@ -2,40 +2,65 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use App\Models\Role;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class BengkelRoutesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected User $adminUser;
+    protected User $kasirUser;
+    protected User $gudangUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        
+        $this->seed(RoleSeeder::class);
+
+        $superAdminRole = Role::where('name', 'super_admin')->first();
+        $kasirRole = Role::where('name', 'kasir')->first();
+        $gudangRole = Role::where('name', 'gudang')->first();
+
+        $this->adminUser = User::factory()->create(['role_id' => $superAdminRole->id]);
+        $this->kasirUser = User::factory()->create(['role_id' => $kasirRole->id]);
+        $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
+    }
+
     /**
      * Test that all core ERP & POS pages return 200 OK.
      */
     public function test_pos_page_returns_successful_response(): void
     {
-        $response = $this->get('/transaksi-pos');
+        $response = $this->actingAs($this->kasirUser)->get('/pos-transaction');
         $response->assertStatus(200);
     }
 
     public function test_master_data_page_returns_successful_response(): void
     {
-        $response = $this->get('/admin/master-data');
+        $response = $this->actingAs($this->adminUser)->get('/admin/master-data');
         $response->assertStatus(200);
     }
 
     public function test_pelanggan_page_returns_successful_response(): void
     {
-        $response = $this->get('/admin/pelanggan');
+        $response = $this->actingAs($this->adminUser)->get('/admin/customer');
         $response->assertStatus(200);
     }
 
     public function test_laporan_page_returns_successful_response(): void
     {
-        $response = $this->get('/admin/laporan');
+        $response = $this->actingAs($this->adminUser)->get('/admin/report');
         $response->assertStatus(200);
     }
 
     public function test_pengaturan_page_returns_successful_response(): void
     {
-        $response = $this->get('/admin/pengaturan');
+        $response = $this->actingAs($this->adminUser)->get('/admin/settings');
         $response->assertStatus(200);
     }
 }

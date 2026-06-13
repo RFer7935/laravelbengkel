@@ -87,10 +87,12 @@ laravelbengkel/
 
 | Document | Description |
 |----------|-------------|
-| [Quick Overwiew Setup](SETUP.md) | Setup overview & quick reference |
+| [Quick Overview Setup](SETUP.md) | Setup overview & quick reference |
 | [Setup Linux](SETUP-LINUX.md) | Full setup guide for Linux (Ubuntu, Debian, Fedora, openSUSE, Arch) |
 | [Setup Windows](SETUP-WINDOWS.md) | Full setup guide for Windows (WSL 2) |
-| [Technical analysis of current codebase](project_analysis.md) | Technical analysis of current codebase |
+| [Project Technical Analysis](docs/project_analysis.md) | Technical analysis of codebase and initial state |
+| [Architecture & Design Details](docs/architecture_analysis.md) | MySQL schema decisions, FIFO deduction algorithm details |
+| [Feature Reference Guide](docs/feature_reference.md) | Comprehensive 76-feature functional specification |
 
 ## License
 

@@ -2,7 +2,11 @@
 <script>
     document.addEventListener("DOMContentLoaded", () => {
         // Profile dynamic sync
-        const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
+        const currentUser = window.BengkelPro ? {
+            name: window.BengkelPro.user.name,
+            username: window.BengkelPro.user.username,
+            role: window.BengkelPro.role === 'super_admin' ? 'admin' : window.BengkelPro.role
+        } : JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
         
         // Sidebar footer update
         const footerName = document.querySelector("aside h4");

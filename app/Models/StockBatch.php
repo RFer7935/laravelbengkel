@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class StockBatch extends Model
+{
+    protected $fillable = [
+        'product_id',
+        'entity_id',
+        'supplier_id',
+        'receiving_id',
+        'purchase_price',
+        'quantity_received',
+        'quantity_remaining',
+        'unit_id',
+        'received_at',
+    ];
+
+    protected $casts = [
+        'purchase_price' => 'decimal:2',
+        'quantity_received' => 'decimal:4',
+        'quantity_remaining' => 'decimal:4',
+        'received_at' => 'datetime',
+    ];
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function entity(): BelongsTo
+    {
+        return $this->belongsTo(Entity::class);
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function receiving(): BelongsTo
+    {
+        return $this->belongsTo(GoodsReceiving::class, 'receiving_id');
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+}

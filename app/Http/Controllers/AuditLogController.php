@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class AuditLogController extends Controller
+{
+    /**
+     * Display a paginated list of audit logs, newest first.
+     *
+     * Query params:
+     *   - per_page  (int, default 25)
+     *   - user_id   (int, optional filter)
+     *   - action    (string, optional filter: login, logout, create, update, delete)
+     *   - module    (string, optional filter: user, product, etc.)
+     *   - from      (date Y-m-d, optional)
+     *   - to        (date Y-m-d, optional)
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = AuditLog::with('user:id,name,username,role_id')
+            ->orderBy('created_at', 'desc');
+
+        if ($userId = $request->query('user_id')) {
+            $query->where('user_id', $userId);
+        }
+
+        if ($action = $request->query('action')) {
+            $query->where('action', $action);
+        }
+
+        if ($module = $request->query('module')) {
+            $query->where('module', $module);
+        }
+
+        if ($from = $request->query('from')) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+
+        if ($to = $request->query('to')) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+
+        $perPage = min((int) $request->query('per_page', 25), 100);
+
+        $logs = $query->paginate($perPage);
+
+        return response()->json($logs);
+    }
+}
