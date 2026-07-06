@@ -8,9 +8,7 @@ use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Api\NotificationController;
 
-Route::get('/', function () {
-    return view('choose-role');
-});
+Route::redirect('/', '/choose-role')->name('dashboard');
 
 Route::get('/choose-role', function () {
     return view('choose-role');
@@ -61,6 +59,26 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/warehouse/stock-opname', function () {
             return view('warehouse.stock-opname');
         })->name('warehouse.stock-opname');
+
+        Route::get('/warehouse/stock-report', function () {
+            return view('warehouse.stock-report');
+        })->name('warehouse.stock-report');
+
+        // ═════ M6 Warehouse API ═════
+        Route::prefix('api/warehouse')->group(function () {
+            Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
+            Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
+            Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
+            Route::get('/rack-locations',  [\App\Http\Controllers\WarehouseController::class, 'getRackLocations']);
+            Route::get('/rack-history',    [\App\Http\Controllers\WarehouseController::class, 'getRackHistory']);
+            Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);
+            Route::get('/purchase-summary',[\App\Http\Controllers\WarehouseController::class, 'getPurchaseSummary']);
+            Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
+            Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
+            Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
+            Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
+            Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
+        });
     });
 
     // Modul Kasir - HR & OPEX

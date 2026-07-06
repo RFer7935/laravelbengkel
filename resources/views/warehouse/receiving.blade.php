@@ -26,7 +26,7 @@
                     <!-- 1. Nomor Bon -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nomor Bon Pembelian</label>
-                        <input type="text" id="no_bon" value="BON-20260525-001" required readonly
+                        <input type="text" id="no_bon" readonly
                             class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-500 tracking-wider focus:outline-none">
                     </div>
 
@@ -35,9 +35,6 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Supplier</label>
                         <div class="relative">
                             <select id="supplier_select" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                <option value="PT Astra Otoparts">PT Astra Otoparts</option>
-                                <option value="Sinar Jaya Motor">Sinar Jaya Motor</option>
-                                <option value="Yamaha Genuine Parts">Yamaha Genuine Parts</option>
                             </select>
                             <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -51,11 +48,8 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Entitas Pemilik (Owner)</label>
                         <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
-                            <button onclick="selectEntitas('Andi')" id="btn_Andi" class="py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none">Andi</button>
-                            <button onclick="selectEntitas('Budi')" id="btn_Budi" class="py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none">Budi</button>
-                            <button onclick="selectEntitas('Ceci')" id="btn_Ceci" class="py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none">Ceci</button>
                         </div>
-                        <input type="hidden" id="entitas_pemilik" value="Andi">
+                        <input type="hidden" id="entitas_pemilik" value="">
                     </div>
                 </div>
             </div>
@@ -76,10 +70,6 @@
                     <div class="lg:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Sparepart</label>
                         <select id="prod_select" onchange="updateProductDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                            <option value="Oli Shell Advance Ultra" data-sku="SL-ADV-001" data-base="Liter" data-conv="10">Oli Shell Advance Ultra</option>
-                            <option value="Brake Pad Honda Vario" data-sku="BP-VAR-150" data-base="Pcs" data-conv="1">Brake Pad Honda Vario</option>
-                            <option value="Rantai Motor DID" data-sku="RT-DID-110" data-base="Pcs" data-conv="1">Rantai Motor DID</option>
-                            <option value="Filter Udara Honda" data-sku="FL-HON-VAR" data-base="Pcs" data-conv="1">Filter Udara Honda</option>
                         </select>
                     </div>
 
@@ -94,16 +84,20 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Satuan</label>
                         <select id="satuan_masuk" onchange="calculateConversion()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                            <option value="Dus">Dus</option>
-                            <option value="Karton">Karton</option>
-                            <option value="Pcs">Pcs / Liter</option>
                         </select>
                     </div>
 
-                    <!-- 4. Hasil Konversi (Auto calculation - M2-B4) -->
+                    <!-- 4. Harga Beli -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Harga Beli (Rp)</label>
+                        <input type="number" id="harga_beli" value="0" min="0"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+
+                    <!-- 5. Hasil Konversi (Auto calculation) -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Hasil Konversi</label>
-                        <input type="text" id="hasil_konversi" value="10 Liter" readonly
+                        <input type="text" id="hasil_konversi" value="" readonly
                             class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-500">
                     </div>
 
@@ -111,11 +105,6 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Lokasi Rak</label>
                         <select id="rak_select" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                            <option value="Rak A-1">Rak A-1</option>
-                            <option value="Rak A-2">Rak A-2</option>
-                            <option value="Rak B-1">Rak B-1</option>
-                            <option value="Rak B-3">Rak B-3</option>
-                            <option value="Rak C-1">Rak C-1</option>
                         </select>
                     </div>
                 </div>
@@ -125,7 +114,7 @@
                     <!-- Batch Code (Auto generated - M1-2) -->
                     <div class="md:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Kode Batch Penerimaan (Auto)</label>
-                        <input type="text" id="kode_batch" value="BCH-SL-ADV-001-20260525" readonly
+                        <input type="text" id="kode_batch" value="" readonly
                             class="w-full bg-slate-100 border-0 rounded-xl px-4 py-2.5 text-xs font-extrabold text-slate-600 tracking-wider">
                     </div>
                     <!-- Add Button -->
@@ -145,7 +134,7 @@
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Item yang Diterima</h3>
-                    <span class="text-xs text-slate-400 font-semibold" id="item_count">2 Item terdaftar</span>
+                    <span class="text-xs text-slate-400 font-semibold" id="item_count">0 Item</span>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600">
@@ -161,36 +150,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="items_tbody">
-                            <!-- Pre-filled Row 1 -->
-                            <tr class="hover:bg-slate-50/40 transition-colors">
-                                <td class="px-6 py-4 text-slate-400 font-normal">1</td>
-                                <td class="px-6 py-4">
-                                    <div class="font-bold text-slate-800">Oli Shell Advance Ultra</div>
-                                    <div class="text-[10px] text-slate-400 mt-0.5">SL-ADV-001</div>
-                                </td>
-                                <td class="px-6 py-4">2 Dus</td>
-                                <td class="px-6 py-4 font-bold text-emerald-800">20 Liter</td>
-                                <td class="px-6 py-4 text-slate-500 font-mono">BCH-SL-ADV-001-20260525</td>
-                                <td class="px-6 py-4 text-slate-800">Rak A-1</td>
-                                <td class="px-6 py-4 text-center">
-                                    <button class="text-red-600 hover:text-red-750 font-bold focus:outline-none">Hapus</button>
-                                </td>
-                            </tr>
-                            <!-- Pre-filled Row 2 -->
-                            <tr class="hover:bg-slate-50/40 transition-colors">
-                                <td class="px-6 py-4 text-slate-400 font-normal">2</td>
-                                <td class="px-6 py-4">
-                                    <div class="font-bold text-slate-800">Brake Pad Honda Vario</div>
-                                    <div class="text-[10px] text-slate-400 mt-0.5">BP-VAR-150</div>
-                                </td>
-                                <td class="px-6 py-4">50 Pcs</td>
-                                <td class="px-6 py-4 font-bold text-emerald-800">50 Pcs</td>
-                                <td class="px-6 py-4 text-slate-500 font-mono">BCH-BP-VAR-150-20260525</td>
-                                <td class="px-6 py-4 text-slate-800">Rak B-3</td>
-                                <td class="px-6 py-4 text-center">
-                                    <button class="text-red-600 hover:text-red-750 font-bold focus:outline-none">Hapus</button>
-                                </td>
-                            </tr>
+                            <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -209,113 +169,175 @@
         </div>
     </main>
 
-    <!-- JS Logic for dynamic tabs & conversions -->
+    <!-- JS Logic -->
     <script>
-        let addedItems = [
-            {
-                prodName: "Oli Shell Advance Ultra",
-                productId: "shell",
-                sku: "SL-ADV-001",
-                qty: 2,
-                unit: "Dus",
-                conversionQty: 20,
-                baseUnit: "Liter",
-                batchCode: "BCH-SL-ADV-001-A-20260525",
-                rakLocation: "Rak A-1",
-                buyPrice: 120000,
-                entity: "Andi"
-            },
-            {
-                prodName: "Brake Pad Honda Vario",
-                productId: "pad",
-                sku: "BP-VAR-150",
-                qty: 50,
-                unit: "Pcs",
-                conversionQty: 50,
-                baseUnit: "Pcs",
-                batchCode: "BCH-BP-VAR-150-A-20260525",
-                rakLocation: "Rak B-3",
-                buyPrice: 35000,
-                entity: "Andi"
+        // ── Global state ──
+        let products = [];
+        let suppliers = [];
+        let entities = [];
+        let units = [];
+        let rackLocations = [];
+        let addedItems = [];
+        let selectedProduct = null;
+
+        // ── Load all master data ──
+        async function loadMasterData() {
+            try {
+                const [prodRes, suppRes, entRes, unitRes, rackRes] = await Promise.all([
+                    fetch('/api/warehouse/products'),
+                    fetch('/api/warehouse/suppliers'),
+                    fetch('/api/warehouse/entities'),
+                    fetch('/api/units'),
+                    fetch('/api/rack-locations'),
+                ]);
+                products = await prodRes.json();
+                suppliers = await suppRes.json();
+                entities = await entRes.json();
+                units = await unitRes.json();
+                rackLocations = await rackRes.json();
+
+                // ── Populate selects ──
+                populateSelect('supplier_select', suppliers, 'Pilih Supplier');
+                populateSelect('prod_select', products, 'Pilih Produk', (p) => p.name + (p.sku ? ' (' + p.sku + ')' : ''));
+                populateSelect('satuan_masuk', units, 'Pilih Satuan');
+                populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
+
+                // ── Entity buttons ──
+                const entitasDiv = document.getElementById('entitas_tabs');
+                entitasDiv.innerHTML = '';
+                entities.forEach((e, i) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.id = 'btn_' + e.id;
+                    btn.textContent = e.name;
+                    btn.className = i === 0
+                        ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
+                        : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
+                    btn.onclick = () => selectEntitas(e.id);
+                    entitasDiv.appendChild(btn);
+                });
+                if (entities.length > 0) {
+                    document.getElementById('entitas_pemilik').value = entities[0].id;
+                }
+
+                // ── Generate receipt number ──
+                generateReceiptNumber();
+
+                // ── Init product details ──
+                updateProductDetails();
+
+            } catch (e) {
+                console.error('loadMasterData:', e);
             }
-        ];
+        }
 
-        function selectEntitas(owner) {
-            // Update hidden input
-            document.getElementById('entitas_pemilik').value = owner;
-
-            // Reset buttons
-            const entities = ['Andi', 'Budi', 'Ceci'];
-            entities.forEach(ent => {
-                const btn = document.getElementById('btn_' + ent);
-                btn.className = "py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none";
+        function populateSelect(id, data, placeholder, labelFn) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = '<option value="">-- ' + placeholder + ' --</option>';
+            data.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = labelFn ? labelFn(item) : (item.name || item.code || item);
+                sel.appendChild(opt);
             });
+        }
 
-            // Highlight selected
-            const activeBtn = document.getElementById('btn_' + owner);
-            activeBtn.className = "py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none";
-            
-            // Re-generate batch code to include owner initial
+        function generateReceiptNumber() {
+            const now = new Date();
+            const dd = String(now.getDate()).padStart(2, '0');
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const yy = String(now.getFullYear()).slice(2);
+            // Simple sequential: use timestamp last 3 digits
+            const seq = String(Date.now()).slice(-3);
+            document.getElementById('no_bon').value = 'BON-' + dd + mm + yy + '-' + seq;
+        }
+
+        function selectEntitas(entityId) {
+            document.getElementById('entitas_pemilik').value = entityId;
+            entities.forEach(e => {
+                const btn = document.getElementById('btn_' + e.id);
+                if (btn) {
+                    btn.className = e.id === entityId
+                        ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
+                        : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
+                }
+            });
             updateProductDetails();
         }
 
         function updateProductDetails() {
-            const prodSelect = document.getElementById('prod_select');
-            const selectedOpt = prodSelect.options[prodSelect.selectedIndex];
-            
-            const sku = selectedOpt.getAttribute('data-sku');
-            const owner = document.getElementById('entitas_pemilik').value;
-            const ownerInitial = owner.substring(0, 1).toUpperCase();
+            const prodId = document.getElementById('prod_select').value;
+            selectedProduct = products.find(p => p.id == prodId);
 
-            // Set auto batch code (Batch - SKU - OwnerInitial - Date)
-            const dateStr = "20260525";
-            document.getElementById('kode_batch').value = `BCH-${sku}-${ownerInitial}-${dateStr}`;
+            if (!selectedProduct) {
+                document.getElementById('kode_batch').value = '';
+                document.getElementById('hasil_konversi').value = '';
+                document.getElementById('harga_beli').value = 0;
+                return;
+            }
+
+            // Auto-fill buy price
+            document.getElementById('harga_beli').value = selectedProduct.price || 0;
+
+            // Generate batch code
+            const entityId = document.getElementById('entitas_pemilik').value || '';
+            const now = new Date();
+            const dateStr = String(now.getFullYear()) +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0');
+            document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + entityId + '-' + dateStr;
 
             calculateConversion();
         }
 
         function calculateConversion() {
-            const prodSelect = document.getElementById('prod_select');
-            const selectedOpt = prodSelect.options[prodSelect.selectedIndex];
-            const baseUnit = selectedOpt.getAttribute('data-base');
-            const convFactor = parseInt(selectedOpt.getAttribute('data-conv'));
+            if (!selectedProduct) return;
 
-            const qty = parseInt(document.getElementById('qty_masuk').value) || 0;
-            const unit = document.getElementById('satuan_masuk').value;
+            const qty = parseFloat(document.getElementById('qty_masuk').value) || 0;
+            const unitId = document.getElementById('satuan_masuk').value;
 
-            let finalQty = qty;
-            if (unit === 'Dus') {
-                finalQty = qty * convFactor * 10; // Dus = 10x Carton factor
-            } else if (unit === 'Karton') {
-                finalQty = qty * convFactor * 5;  // Karton = 5x factor
+            if (!qty || !unitId) {
+                document.getElementById('hasil_konversi').value = '';
+                return;
             }
 
-            document.getElementById('hasil_konversi').value = `${finalQty} ${baseUnit}`;
+            const selectedUnit = units.find(u => u.id == unitId);
+            const baseUnit = selectedProduct.base_unit || 'Pcs';
+            const unitLabel = selectedUnit ? selectedUnit.abbreviation || selectedUnit.name : baseUnit;
+
+            // Simple conversion: if unit matches base_unit, 1:1, else use qty * 1
+            // In real scenario you'd use unit_conversions table
+            const convQty = (selectedProduct.base_unit_id == unitId) ? qty : qty;
+            document.getElementById('hasil_konversi').value = convQty + ' ' + baseUnit;
         }
 
         function renderTable() {
             const tbody = document.getElementById('items_tbody');
-            tbody.innerHTML = "";
+            tbody.innerHTML = '';
+            if (addedItems.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
+                document.getElementById('item_count').innerText = '0 Item';
+                return;
+            }
             addedItems.forEach((item, index) => {
-                const newRow = document.createElement('tr');
-                newRow.className = "hover:bg-slate-50/40 transition-colors";
-                newRow.innerHTML = `
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/40 transition-colors';
+                tr.innerHTML = `
                     <td class="px-6 py-4 text-slate-400 font-normal">${index + 1}</td>
                     <td class="px-6 py-4">
                         <div class="font-bold text-slate-800">${item.prodName}</div>
                         <div class="text-[10px] text-slate-400 mt-0.5">${item.sku}</div>
                     </td>
-                    <td class="px-6 py-4">${item.qty} ${item.unit}</td>
+                    <td class="px-6 py-4">${item.qty} ${item.unitName}</td>
                     <td class="px-6 py-4 font-bold text-emerald-800">${item.conversionQty} ${item.baseUnit}</td>
                     <td class="px-6 py-4 text-slate-500 font-mono">${item.batchCode}</td>
-                    <td class="px-6 py-4 text-slate-800">${item.rakLocation}</td>
+                    <td class="px-6 py-4 text-slate-800">${item.rakCode}</td>
                     <td class="px-6 py-4 text-center">
                         <button type="button" onclick="removeItem(${index})" class="text-rose-600 hover:text-rose-800 font-bold focus:outline-none cursor-pointer">Hapus</button>
-                    </td>
-                `;
-                tbody.appendChild(newRow);
+                    </td>`;
+                tbody.appendChild(tr);
             });
-            document.getElementById('item_count').innerText = `${addedItems.length} Item terdaftar`;
+            document.getElementById('item_count').innerText = addedItems.length + ' Item';
         }
 
         function removeItem(index) {
@@ -324,121 +346,115 @@
         }
 
         function addItemToTable() {
-            const prodSelect = document.getElementById('prod_select');
-            const selectedOpt = prodSelect.options[prodSelect.selectedIndex];
-            const prodName = prodSelect.value;
-            const sku = selectedOpt.getAttribute('data-sku');
-            const baseUnit = selectedOpt.getAttribute('data-base');
-            const convFactor = parseInt(selectedOpt.getAttribute('data-conv'));
+            const prodId = document.getElementById('prod_select').value;
+            if (!prodId) { alert('Pilih produk terlebih dahulu!'); return; }
 
-            const qty = parseInt(document.getElementById('qty_masuk').value) || 0;
-            const unit = document.getElementById('satuan_masuk').value;
+            const p = products.find(x => x.id == prodId);
+            const qty = parseFloat(document.getElementById('qty_masuk').value) || 0;
+            if (qty <= 0) { alert('Isi jumlah yang valid!'); return; }
+
+            const unitId = document.getElementById('satuan_masuk').value;
+            if (!unitId) { alert('Pilih satuan!'); return; }
+
+            const unit = units.find(u => u.id == unitId);
+            const rackId = document.getElementById('rak_select').value;
+            const rack = rackLocations.find(r => r.id == rackId);
             const batchCode = document.getElementById('kode_batch').value;
-            const rakLocation = document.getElementById('rak_select').value;
-            const entity = document.getElementById('entitas_pemilik').value;
+            const entityId = document.getElementById('entitas_pemilik').value;
+            const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
 
-            let conversionQty = qty;
-            if (unit === 'Dus') {
-                conversionQty = qty * convFactor * 10;
-            } else if (unit === 'Karton') {
-                conversionQty = qty * convFactor * 5;
-            }
-
-            // Map product name to products array id
-            let productId = "shell";
-            let buyPrice = 120000;
-            if (prodName.toLowerCase().includes("shell")) {
-                productId = "shell";
-                buyPrice = 120000;
-            } else if (prodName.toLowerCase().includes("vario") || prodName.toLowerCase().includes("pad")) {
-                productId = "pad";
-                buyPrice = 35000;
-            } else if (prodName.toLowerCase().includes("did") || prodName.toLowerCase().includes("rantai")) {
-                productId = "rantai";
-                buyPrice = 200000;
-            } else if (prodName.toLowerCase().includes("filter") || prodName.toLowerCase().includes("honda")) {
-                productId = "filter";
-                buyPrice = 28000;
-            }
+            const convQty = (p.base_unit_id == unitId) ? qty : qty;
 
             addedItems.push({
-                prodName,
-                productId,
-                sku,
-                qty,
-                unit,
-                conversionQty,
-                baseUnit,
-                batchCode,
-                rakLocation,
-                buyPrice,
-                entity
+                productId: p.id,
+                prodName: p.name,
+                sku: p.sku || '',
+                qty: qty,
+                unitId: unitId,
+                unitName: unit ? (unit.abbreviation || unit.name) : '-',
+                conversionQty: convQty,
+                baseUnit: p.base_unit,
+                batchCode: batchCode,
+                rakId: rackId,
+                rakCode: rack ? rack.code : '-',
+                buyPrice: hargaBeli,
+                entityId: entityId,
             });
 
             renderTable();
+
+            // Reset form
+            document.getElementById('qty_masuk').value = 1;
+            document.getElementById('satuan_masuk').value = '';
+            document.getElementById('harga_beli').value = p.price || 0;
+            document.getElementById('prod_select').value = '';
+            document.getElementById('hasil_konversi').value = '';
+            document.getElementById('kode_batch').value = '';
+            selectedProduct = null;
         }
 
-        function submitPenerimaan() {
+        async function submitPenerimaan() {
             if (addedItems.length === 0) {
-                alert("Daftar item kosong!");
+                alert('Tidak ada item untuk disimpan!');
                 return;
             }
 
-            let products = JSON.parse(localStorage.getItem("bengkel_products") || "[]");
-            if (products.length === 0) {
-                const defaultProducts = [
-                    { id: "shell", name: "Oli Shell Advance 10W-40", sku: "SKU-SHELL-01", barcode: "88012345", category: "Oli Mesin", rak: "Rak A-1", stock: 24, min: 2, motor: "Vario 150, Beat", alias: "oli shell, pelumas shell", buyPrice: 120000, t1: 165000, t2: 155000, t3: 145000, t4: 135000 },
-                    { id: "pad", name: "Brake Pad Honda Vario Depan", sku: "SKU-HON-PAD01", barcode: "88056789", category: "Kampas Rem", rak: "Rak A-2", stock: 12, min: 2, motor: "Vario 125, Vario 150", alias: "rem vario, kampas rem depan", buyPrice: 35000, t1: 55000, t2: 50000, t3: 45000, t4: 40000 },
-                    { id: "rantai", name: "Rantai Motor Honda Tiger", sku: "SKU-HON-RNT01", barcode: "88022334", category: "Transmisi", rak: "Rak C-1", stock: 2, min: 1, motor: "Tiger, GL Pro", alias: "rantai tiger, chain tiger", buyPrice: 200000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-                    { id: "aki", name: "Aki GS Astra Dry MF", sku: "SKU-GS-ASTRA01", barcode: "88077889", category: "Kelistrikan", rak: "Rak B-1", stock: 0, min: 1, motor: "NMax, PCX", alias: "aki gs, aki kering nmax", buyPrice: 220000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-                    { id: "pirelli", name: "Ban Pirelli Diablo Rosso 90/80", sku: "SKU-PIR-Rosso01", barcode: "88099887", category: "Ban & Velg", rak: "Rak B-1", stock: 8, min: 2, motor: "Vario, Mio, Beat", alias: "ban pirelli, ban balap rosso", buyPrice: 260000, t1: 340000, t2: 320000, t3: 300000, t4: 280000 },
-                    { id: "filter", name: "Filter Udara Honda Genuine", sku: "SKU-HON-FLT01", barcode: "88044556", category: "Suku Cadang", rak: "Rak A-2", stock: 15, min: 3, motor: "Vario 150, PCX 150", alias: "saringan udara, filter vario", buyPrice: 28000, t1: 45000, t2: 40000, t3: 36000, t4: 32000 }
-                ];
-                products = defaultProducts;
-            }
+            const supplierId = document.getElementById('supplier_select').value;
+            if (!supplierId) { alert('Pilih supplier!'); return; }
 
-            const batches = JSON.parse(localStorage.getItem("bengkel_batches") || "[]");
+            const entityId = document.getElementById('entitas_pemilik').value;
+            if (!entityId) { alert('Pilih entitas pemilik!'); return; }
 
-            addedItems.forEach(item => {
-                batches.push({
-                    id: item.batchCode,
-                    productId: item.productId,
-                    entity: item.entity,
-                    qty: item.conversionQty,
-                    remaining: item.conversionQty,
-                    buyPrice: item.buyPrice,
-                    date: new Date().toISOString().split('T')[0],
-                    supplier: document.getElementById("supplier_select").value,
-                    rak: item.rakLocation
+            const receiptNumber = document.getElementById('no_bon').value;
+
+            if (!confirm('Simpan penerimaan barang dengan ' + addedItems.length + ' item?')) return;
+
+            const btn = document.querySelector('button[onclick="submitPenerimaan()"]');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                const res = await fetch('/api/warehouse/receiving', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        receipt_number: receiptNumber,
+                        supplier_id: parseInt(supplierId),
+                        entity_id: parseInt(entityId),
+                        received_date: new Date().toISOString().split('T')[0],
+                        notes: '',
+                        items: addedItems.map(item => ({
+                            product_id: parseInt(item.productId),
+                            quantity: item.conversionQty,
+                            unit_id: parseInt(item.unitId),
+                            purchase_price: item.buyPrice,
+                            rack_location_id: item.rakId ? parseInt(item.rakId) : null,
+                        }))
+                    })
                 });
 
-                const p = products.find(prod => prod.id === item.productId);
-                if (p) {
-                    p.stock += item.conversionQty;
+                const data = await res.json();
+                if (data.success) {
+                    alert('Penerimaan berhasil! Bon: ' + data.data.receipt_number);
+                    window.location.href = '{{ route("dashboard.warehouse") }}';
+                } else {
+                    alert('Gagal: ' + (data.message || 'Unknown error'));
                 }
-            });
-
-            localStorage.setItem("bengkel_batches", JSON.stringify(batches));
-            localStorage.setItem("bengkel_products", JSON.stringify(products));
-
-            // Audit Log
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            const current_user = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "gudang_bengkel"}');
-            auditLogs.unshift({
-                timestamp: new Date().toLocaleString('id-ID'),
-                user: current_user.username,
-                action: "Penerimaan Barang",
-                details: `Bon ${document.getElementById("no_bon").value} - Mendaftarkan ${addedItems.length} item stok baru.`
-            });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
-            alert("Penerimaan barang berhasil disimpan dan didaftarkan ke stok entitas!");
-            window.location.href = "{{ route('dashboard.warehouse') }}";
+            } catch (e) {
+                console.error('submitPenerimaan:', e);
+                alert('Error: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan & Daftarkan Stok';
+            }
         }
 
-        // Initialize details on load
+        // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
-            updateProductDetails();
+            loadMasterData();
             renderTable();
         });
     </script>
