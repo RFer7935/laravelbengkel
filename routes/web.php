@@ -110,6 +110,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
         })->name('admin.master-data');
+        // Modul Admin - Master Data & Pelanggan
+        Route::get('/admin/master-data', function () {
+            return view('admin.master-data');
+        })->name('admin.master-data');
 
         Route::get('/admin/customer', function () {
             return view('admin.customer');
