@@ -239,19 +239,22 @@
             }
 
             try {
-                const [kasbonRes, payrollRes] = await Promise.all([
+                const [kasbonRes, payrollRes, opexRes] = await Promise.all([
                     fetch('/api/kasbons?status=approved'),
-                    fetch('/api/payrolls')
+                    fetch('/api/payrolls'),
+                    fetch('/api/expenses/stats')
                 ]);
 
                 const kasbons = await kasbonRes.json();
                 const payrolls = await payrollRes.json();
+                const opexStats = await opexRes.json();
 
                 const totalKasbon = Array.isArray(kasbons) ? kasbons.reduce((s, k) => s + parseFloat(k.amount || 0), 0) : 0;
                 const totalGaji = Array.isArray(payrolls) ? payrolls.reduce((s, p) => s + parseFloat(p.net_salary || p.amount || 0), 0) : 0;
+                const totalOpex = opexStats?.total || 0;
 
                 document.getElementById('stat-omset').innerText = formatRp(0);
-                document.getElementById('stat-opex').innerText = formatRp(0);
+                document.getElementById('stat-opex').innerText = formatRp(totalOpex);
                 const gajiEl = document.getElementById('stat-gaji');
                 if (gajiEl) gajiEl.innerText = formatRp(totalGaji);
                 const kasbonEl = document.getElementById('stat-kasbon');

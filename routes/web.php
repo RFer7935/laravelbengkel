@@ -173,6 +173,12 @@ Route::prefix('api')->group(function () {
     Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
     Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
     Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
+
+    // ===== M8: OPEX / Expense Management =====
+    Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
+    Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
+    Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
+    Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
 });
 
 require __DIR__.'/auth.php';

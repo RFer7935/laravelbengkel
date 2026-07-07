@@ -43,11 +43,9 @@ class Entity extends Model
 
     /**
      * OPEX expenses allocated to this entity (M8).
-     * FK placeholder.
      */
     public function opexExpenses(): HasMany
     {
-        // return $this->hasMany(OpexExpense::class);
-        throw new \RuntimeException('OpexExpense relation not yet implemented (M8).');
+        return $this->hasMany(Expense::class, 'entity_id');
     }
 }
