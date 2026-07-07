@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models;
+
+use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Employee extends Model
+{
+    use SoftDeletes, Auditable;
+
+    protected $fillable = [
+        'name',
+        'position',
+        'base_salary',
+        'commission_percent',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'base_salary' => 'decimal:2',
+        'commission_percent' => 'decimal:2',
+        'is_active' => 'boolean',
+    ];
+
+    protected $appends = ['total_kasbon', 'total_debt'];
+
+    public function getTotalKasbonAttribute(): float
+    {
+        return (float) $this->kasbons()
+            ->whereIn('status', ['pending', 'approved'])
+            ->sum('amount');
+    }
+
+    public function getTotalDebtAttribute(): float
+    {
+        return (float) $this->debts()
+            ->where('status', 'active')
+            ->sum('remaining_amount');
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    public function commissions(): HasMany
+    {
+        return $this->hasMany(Commission::class);
+    }
+
+    public function payrolls(): HasMany
+    {
+        return $this->hasMany(Payroll::class);
+    }
+
+    public function kasbons(): HasMany
+    {
+        return $this->hasMany(Kasbon::class);
+    }
+
+    public function debts(): HasMany
+    {
+        return $this->hasMany(Debt::class);
+    }
+}

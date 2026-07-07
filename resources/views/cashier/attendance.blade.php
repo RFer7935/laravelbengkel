@@ -54,121 +54,7 @@
 
                         <!-- Attendance Table -->
                         <div class="divide-y divide-slate-100" id="attendance-list">
-                            <!-- Staf 1: Montir Andi -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="1">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        AN
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Andi Pratama</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Montir Utama (Tier 1)</span>
-                                    </div>
-                                </div>
-                                
-                                <!-- Status Selector Button Groups -->
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(1, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-[#12A26A] text-white shadow-sm" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(1, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(1, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(1, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
-
-                            <!-- Staf 2: Montir Budi -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="2">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        BS
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Budi Setiawan</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Montir Roda Dua (Tier 2)</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(2, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-[#12A26A] text-white shadow-sm" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(2, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(2, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(2, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
-
-                            <!-- Staf 3: Montir Ceci -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="3">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        CL
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Ceci Lestari</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Montir Kelistrikan (Tier 2)</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(3, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-[#12A26A] text-white shadow-sm" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(3, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(3, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(3, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
-
-                            <!-- Staf 4: Montir Doni -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="4">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        DN
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Doni Nugroho</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Asisten Montir (Tier 3)</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(4, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(4, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(4, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-amber-500 text-white shadow-sm" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(4, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
-
-                            <!-- Staf 5: Montir Eko -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="5">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        EK
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Eko Prasetyo</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Asisten Montir (Tier 3)</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(5, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(5, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-sky-500 text-white shadow-sm" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(5, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(5, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
-
-                            <!-- Staf 6: Staf Gudang Slamet -->
-                            <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-id="6">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">
-                                        SR
-                                    </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800">Slamet Riadi</h4>
-                                        <span class="text-xs text-slate-400 block mt-0.5">Staf Gudang Utama</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
-                                    <button onclick="setStatus(6, 'Hadir')" class="status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-[#12A26A] text-white shadow-sm" data-status="Hadir">Hadir</button>
-                                    <button onclick="setStatus(6, 'Izin')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Izin">Izin</button>
-                                    <button onclick="setStatus(6, 'Sakit')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Sakit">Sakit</button>
-                                    <button onclick="setStatus(6, 'Alfa')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="Alfa">Alfa</button>
-                                </div>
-                            </div>
+                            <!-- Dynamic from API -->
                         </div>
 
                         <!-- Submit Button -->
@@ -195,12 +81,6 @@
                                 <label for="kasbon-pegawai" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pegawai</label>
                                 <select id="kasbon-pegawai" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="" disabled selected>Pilih Pegawai...</option>
-                                    <option value="Andi Pratama">Andi Pratama (Montir)</option>
-                                    <option value="Budi Setiawan">Budi Setiawan (Montir)</option>
-                                    <option value="Ceci Lestari">Ceci Lestari (Montir)</option>
-                                    <option value="Doni Nugroho">Doni Nugroho (Montir)</option>
-                                    <option value="Eko Prasetyo">Eko Prasetyo (Montir)</option>
-                                    <option value="Slamet Riadi">Slamet Riadi (Gudang)</option>
                                 </select>
                             </div>
 
@@ -255,30 +135,7 @@
                             </tr>
                         </thead>
                         <tbody id="kasbon-table-body" class="divide-y divide-slate-50 font-medium">
-                            <!-- Row 1 -->
-                            <tr class="hover:bg-slate-50/30 transition-colors">
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Andi Pratama</td>
-                                <td class="px-6 py-4 text-slate-400 font-normal">Hari ini, 09:30 WIB</td>
-                                <td class="px-6 py-4 text-slate-800 font-bold">Rp 70.000</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Membeli makan siang & bensin urgent</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                        Menunggu Persetujuan
-                                    </span>
-                                </td>
-                            </tr>
-                            <!-- Row 2 -->
-                            <tr class="hover:bg-slate-50/30 transition-colors">
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Doni Nugroho</td>
-                                <td class="px-6 py-4 text-slate-400 font-normal">Hari ini, 08:15 WIB</td>
-                                <td class="px-6 py-4 text-slate-800 font-bold">Rp 50.000</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Isi kuota internet hp montir</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                        Menunggu Persetujuan
-                                    </span>
-                                </td>
-                            </tr>
+                            <!-- Loaded from API -->
                         </tbody>
                     </table>
                 </div>
@@ -287,159 +144,210 @@
         </div>
     </main>
 
-    <!-- JS Logic for Attendance status toggling and Kasbon Form Submission -->
+    <!-- JS Logic: Attendance + Kasbon from DB -->
     <script>
-        // Track stats
-        let presentCount = 4;
-        let totalStaf = 6;
-        let totalKasbonPending = 120000;
+        let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
+        let employees = [];
+
+        function csrfHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            };
+        }
+
+        function formatRp(val) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3000);
+        }
 
         function setStatus(employeeId, status) {
             const row = document.querySelector(`[data-id="${employeeId}"]`);
+            if (!row) return;
             const buttons = row.querySelectorAll('.status-btn');
-            
             buttons.forEach(btn => {
-                const btnStatus = btn.getAttribute('data-status');
-                btn.className = "status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all";
-                
-                if (btnStatus === status) {
-                    if (status === 'Hadir') {
-                        btn.className = "status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-[#12A26A] text-white shadow-sm";
-                    } else if (status === 'Sakit') {
-                        btn.className = "status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-amber-500 text-white shadow-sm";
-                    } else if (status === 'Izin') {
-                        btn.className = "status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-sky-500 text-white shadow-sm";
-                    } else if (status === 'Alfa') {
-                        btn.className = "status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-rose-500 text-white shadow-sm";
-                    }
+                const bs = btn.getAttribute('data-status');
+                btn.className = 'status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+                if (bs === status) {
+                    const colors = { Hadir: 'bg-[#12A26A] text-white shadow-sm', Sakit: 'bg-amber-500 text-white shadow-sm', Izin: 'bg-sky-500 text-white shadow-sm', Alfa: 'bg-rose-500 text-white shadow-sm' };
+                    btn.className = `status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${colors[status] || ''}`;
                 }
             });
-
-            // Recalculate present count
-            recalculatePresentStats();
+            window.recalculatePresentStats();
         }
 
-        function recalculatePresentStats() {
-            let present = 0;
-            const rows = document.querySelectorAll('#attendance-list > div');
-            rows.forEach(row => {
-                const activeBtn = row.querySelector('.bg-\\[\\#12A26A\\]');
-                if (activeBtn) {
-                    present++;
-                }
+        window.recalculatePresentStats = function() {
+            let p = 0;
+            document.querySelectorAll('#attendance-list > div').forEach(row => {
+                const active = row.querySelector('.bg-\\[\\#12A26A\\]');
+                if (active) p++;
             });
-            presentCount = present;
+            presentCount = p;
             document.getElementById('total-present').innerText = `${presentCount} / ${totalStaf}`;
+        };
+
+        function renderEmployeeRow(emp) {
+            const initials = (emp.name || '').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+            const div = document.createElement('div');
+            div.className = 'py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+            div.dataset.id = emp.id;
+            div.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[#12A26A] text-sm uppercase shrink-0">${initials}</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800">${emp.name}</h4>
+                        <span class="text-xs text-slate-400 block mt-0.5">${emp.position || ''}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
+                    ${['Hadir','Izin','Sakit','Alfa'].map(s => `
+                        <button onclick="window.setStatus(${emp.id}, '${s}')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="${s}">${s}</button>
+                    `).join('')}
+                </div>
+            `;
+            return div;
         }
 
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 3000);
-        }
+        async function loadEmployees() {
+            try {
+                const res = await fetch('/api/employees');
+                employees = await res.json();
+                const list = document.getElementById('attendance-list');
+                list.innerHTML = '';
+                const select = document.getElementById('kasbon-pegawai');
+                select.innerHTML = '<option value="" disabled selected>Pilih Pegawai...</option>';
 
-        document.addEventListener("DOMContentLoaded", () => {
-            const stored = localStorage.getItem("bengkel_attendance");
-            if (stored) {
-                const attendance = JSON.parse(stored);
-                attendance.forEach(item => {
-                    let id = null;
-                    if (item.name === "Andi Pratama") id = 1;
-                    else if (item.name === "Budi Setiawan") id = 2;
-                    else if (item.name === "Ceci Lestari") id = 3;
-                    else if (item.name === "Doni Nugroho") id = 4;
-                    else if (item.name === "Eko Prasetyo") id = 5;
-                    else if (item.name === "Slamet Riadi") id = 6;
-                    
-                    if (id) {
-                        setStatus(id, item.status);
-                    }
+                totalStaf = employees.length;
+                employees.forEach(emp => {
+                    list.appendChild(renderEmployeeRow(emp));
+                    const opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = `${emp.name} (${emp.position || 'Staf'})`;
+                    select.appendChild(opt);
                 });
-            } else {
-                // Initialize default attendance
-                const defaultAttendance = [
-                    { name: "Andi Pratama", status: "Hadir" },
-                    { name: "Budi Setiawan", status: "Hadir" },
-                    { name: "Ceci Lestari", status: "Hadir" },
-                    { name: "Doni Nugroho", status: "Sakit" },
-                    { name: "Eko Prasetyo", status: "Izin" },
-                    { name: "Slamet Riadi", status: "Hadir" }
-                ];
-                localStorage.setItem("bengkel_attendance", JSON.stringify(defaultAttendance));
+            } catch (e) {
+                console.error('Load employees fail:', e);
             }
-            recalculatePresentStats();
+        }
+
+        async function loadTodayAttendance() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const res = await fetch(`/api/attendances?date=${today}`);
+                const data = await res.json();
+                // data is array of attendance records
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(a => {
+                        if (a.employee_id) {
+                            window.setStatus(a.employee_id, a.status);
+                        }
+                    });
+                } else {
+                    // Set default: all Hadir
+                    employees.forEach(e => window.setStatus(e.id, 'Hadir'));
+                }
+            } catch (e) {
+                console.error('Load attendance fail:', e);
+                // Default all Hadir on error
+                employees.forEach(e => window.setStatus(e.id, 'Hadir'));
+            }
+        }
+
+        async function loadKasbonPending() {
+            try {
+                const res = await fetch('/api/kasbons?status=pending');
+                const data = await res.json();
+                const tbody = document.getElementById('kasbon-table-body');
+                tbody.innerHTML = '';
+
+                let total = 0;
+                let count = 0;
+                if (Array.isArray(data)) {
+                    data.forEach(k => {
+                        total += parseFloat(k.amount || 0);
+                        count++;
+                        const empName = k.employee?.name || k.employee_name || '-';
+                        const timeStr = k.created_at ? new Date(k.created_at).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-slate-50/30 transition-colors';
+                        tr.innerHTML = `
+                            <td class="px-6 py-4 text-slate-800 font-semibold">${empName}</td>
+                            <td class="px-6 py-4 text-slate-400 font-normal">${timeStr}</td>
+                            <td class="px-6 py-4 text-slate-800 font-bold">${formatRp(k.amount)}</td>
+                            <td class="px-6 py-4 text-slate-500 font-normal">${k.reason || '-'}</td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">Menunggu Persetujuan</span>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+                totalKasbonPending = total;
+                document.getElementById('total-kasbon-pending').innerText = formatRp(total);
+            } catch (e) {
+                console.error('Load kasbon fail:', e);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadEmployees();
+            await loadTodayAttendance();
+            await loadKasbonPending();
         });
 
-        function saveAttendance() {
-            const attendance = [];
+        window.saveAttendance = async function() {
             const rows = document.querySelectorAll('#attendance-list > div');
+            const data = [];
             rows.forEach(row => {
-                const name = row.querySelector('h4').innerText.trim();
+                const eid = parseInt(row.dataset.id);
                 let status = 'Alfa';
-                const activeBtn = row.querySelector('.bg-\\[\\#12A26A\\], .bg-amber-500, .bg-sky-500, .bg-rose-500');
-                if (activeBtn) {
-                    status = activeBtn.getAttribute('data-status');
-                }
-                attendance.push({ name, status });
+                const active = row.querySelector('.bg-\\[\\#12A26A\\], .bg-amber-500, .bg-sky-500, .bg-rose-500');
+                if (active) status = active.getAttribute('data-status');
+                data.push({ employee_id: eid, status, date: new Date().toISOString().split('T')[0] });
             });
-            localStorage.setItem('bengkel_attendance', JSON.stringify(attendance));
-            showToast("Absensi berhasil disimpan untuk seluruh staf hari ini!");
-        }
 
-        function submitKasbon(e) {
+            try {
+                const res = await fetch('/api/attendances/bulk', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({ attendances: data })
+                });
+                if (!res.ok) throw new Error('Save failed');
+                showToast('Absensi berhasil disimpan untuk seluruh staf hari ini!');
+            } catch (e) {
+                showToast('Gagal menyimpan absensi: ' + e.message);
+            }
+        };
+
+        window.submitKasbon = async function(e) {
             e.preventDefault();
-            const pegawai = document.getElementById('kasbon-pegawai').value;
-            const nominal = parseInt(document.getElementById('kasbon-nominal').value);
-            const alasan = document.getElementById('kasbon-alasan').value;
+            const employee_id = parseInt(document.getElementById('kasbon-pegawai').value);
+            const amount = parseInt(document.getElementById('kasbon-nominal').value);
+            const reason = document.getElementById('kasbon-alasan').value;
 
-            if (!pegawai || isNaN(nominal) || !alasan) return;
+            if (!employee_id || isNaN(amount) || !reason) return;
 
-            // Formatter Rp
-            const formattedNominal = new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0
-            }).format(nominal).replace(/,00$/, '').replace('IDR', 'Rp');
+            try {
+                const res = await fetch('/api/kasbons', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({ employee_id, amount, reason, status: 'pending' })
+                });
+                if (!res.ok) throw new Error('Submit failed');
 
-            // Add row to table
-            const tbody = document.getElementById('kasbon-table-body');
-            const newRow = document.createElement('tr');
-            newRow.className = "hover:bg-slate-50/30 transition-colors animate-pulse";
-            
-            const timeStr = "Hari ini, " + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
-
-            newRow.innerHTML = `
-                <td class="px-6 py-4 text-slate-800 font-semibold">${pegawai}</td>
-                <td class="px-6 py-4 text-slate-400 font-normal">${timeStr}</td>
-                <td class="px-6 py-4 text-slate-800 font-bold">${formattedNominal}</td>
-                <td class="px-6 py-4 text-slate-500 font-normal">${alasan}</td>
-                <td class="px-6 py-4 text-center">
-                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                        Menunggu Persetujuan
-                    </span>
-                </td>
-            `;
-
-            tbody.insertBefore(newRow, tbody.firstChild);
-
-            // Update stats
-            totalKasbonPending += nominal;
-            const formattedTotal = new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0
-            }).format(totalKasbonPending).replace(/,00$/, '').replace('IDR', 'Rp');
-            document.getElementById('total-kasbon-pending').innerText = formattedTotal;
-
-            // Clear form
-            document.getElementById('kasbon-form').reset();
-
-            // Toast
-            showToast(`Kasbon sebesar ${formattedNominal} untuk ${pegawai} diajukan!`);
-        }
+                document.getElementById('kasbon-form').reset();
+                showToast(`Kasbon sebesar ${formatRp(amount)} diajukan!`);
+                await loadKasbonPending();
+            } catch (e) {
+                showToast('Gagal mengajukan kasbon: ' + e.message);
+            }
+        };
     </script>
     @include('partials.footer-scripts')
 </body>

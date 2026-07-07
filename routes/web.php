@@ -161,6 +161,18 @@ Route::prefix('api')->group(function () {
     // ===== M1 & POS: Transaction & FIFO =====
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+
+    // ===== M7: Human Resource (HRIS) =====
+    Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+    Route::apiResource('attendances', \App\Http\Controllers\Api\AttendanceController::class);
+    Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+    Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
+    Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
+    Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
+    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class);
+    Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
+    Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+    Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
 });
 
 require __DIR__.'/auth.php';

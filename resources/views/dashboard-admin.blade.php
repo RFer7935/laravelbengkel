@@ -33,8 +33,8 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Omzet Bulan Ini</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 48.700.000</span>
-                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+8.5%</span>
+                        <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
+                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+0%</span>
                     </div>
                 </div>
 
@@ -42,8 +42,8 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pengeluaran OPEX</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-opex" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 2.450.000</span>
-                        <span class="text-xs font-semibold text-slate-400 ml-1">Mei</span>
+                        <span id="stat-opex" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
+                        <span class="text-xs font-semibold text-slate-400 ml-1">Bulan Ini</span>
                     </div>
                 </div>
 
@@ -51,7 +51,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Total Gaji Dibayar</span>
                     <div class="flex items-baseline gap-1.5 mt-2">
-                        <span class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 18.200.000</span>
+                        <span id="stat-gaji" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
                     </div>
                 </div>
 
@@ -59,7 +59,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-col justify-between">
                     <div>
                         <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Kasbon Berjalan</span>
-                        <span class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2 block">Rp 680.000</span>
+                        <span id="stat-kasbon" class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2 block">Rp 0</span>
                     </div>
                 </div>
             </section>
@@ -225,29 +225,40 @@
         </div>
     </main>
 
-    <!-- Live Stats & Profile Synchronization -->
+    <!-- Live Stats from DB (M7) -->
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Welcome message update
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
-            const welcomeTitle = document.querySelector("h2.text-2xl.font-extrabold.tracking-tight");
-            if (welcomeTitle) welcomeTitle.innerText = `Selamat Datang Kembali, ${currentUser.name || currentUser.username}!`;
+        function formatRp(val) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        }
 
-            // Sync dynamic statistics
-            const sales = JSON.parse(localStorage.getItem("bengkel_sales") || "[]");
-            const salesTotal = sales.reduce((acc, s) => acc + parseFloat(s.grandTotal || 0), 0);
-            const totalOmset = 48700000 + salesTotal;
+        document.addEventListener('DOMContentLoaded', async () => {
+            const metaName = document.querySelector('meta[name="user-name"]');
+            if (metaName) {
+                const el = document.querySelector('h2.text-2xl.font-extrabold.tracking-tight');
+                if (el) el.innerText = `Selamat Datang Kembali, ${metaName.content}!`;
+            }
 
-            const opex = JSON.parse(localStorage.getItem("bengkel_opex") || "[]");
-            const opexApproved = opex.filter(o => o.status === 'approved').reduce((acc, o) => acc + parseFloat(o.amount || 0), 0);
-            const totalOpex = 2450000 + opexApproved;
+            try {
+                const [kasbonRes, payrollRes] = await Promise.all([
+                    fetch('/api/kasbons?status=approved'),
+                    fetch('/api/payrolls')
+                ]);
 
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+                const kasbons = await kasbonRes.json();
+                const payrolls = await payrollRes.json();
 
-            document.getElementById("stat-omset").innerText = formatRp(totalOmset);
-            document.getElementById("stat-opex").innerText = formatRp(totalOpex);
+                const totalKasbon = Array.isArray(kasbons) ? kasbons.reduce((s, k) => s + parseFloat(k.amount || 0), 0) : 0;
+                const totalGaji = Array.isArray(payrolls) ? payrolls.reduce((s, p) => s + parseFloat(p.net_salary || p.amount || 0), 0) : 0;
+
+                document.getElementById('stat-omset').innerText = formatRp(0);
+                document.getElementById('stat-opex').innerText = formatRp(0);
+                const gajiEl = document.getElementById('stat-gaji');
+                if (gajiEl) gajiEl.innerText = formatRp(totalGaji);
+                const kasbonEl = document.getElementById('stat-kasbon');
+                if (kasbonEl) kasbonEl.innerText = formatRp(totalKasbon);
+            } catch (e) {
+                console.error('Load dashboard stats fail:', e);
+            }
         });
     </script>
     @include('partials.footer-scripts')

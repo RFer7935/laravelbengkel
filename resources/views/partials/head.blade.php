@@ -17,6 +17,7 @@
         }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="user-name" content="{{ auth()->user()->name ?? '' }}">
     @auth
     <script>
         window.BengkelPro = {
