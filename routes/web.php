@@ -159,8 +159,11 @@ Route::prefix('api')->group(function () {
     Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
 
     // ===== M1 & POS: Transaction & FIFO =====
+    Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
+    Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+    Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
     Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
