@@ -179,6 +179,11 @@ Route::prefix('api')->group(function () {
     Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
     Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
     Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
+
+    // ===== M9: Reports & Analytics =====
+    Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
+    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
+    Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
 });
 
 require __DIR__.'/auth.php';

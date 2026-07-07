@@ -251,9 +251,10 @@
         </div>
     </main>
 
-    <!-- JS Report Engine: Real DB data for M7 (Komisi Montir), localStorage fallback for other tabs -->
+    <!-- JS Report Engine: All 4 tabs load from real DB API -->
     <script>
         let currentTab = "laba-rugi";
+        let stockData = null; // cached stock data for search
 
         function formatRp(val) {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
@@ -267,6 +268,11 @@
             });
             document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
             document.getElementById(`tab-btn-${tabName}`).className = 'pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
+
+            // Load data when tab is first shown
+            if (tabName === 'laba-rugi') loadLabaRugi();
+            if (tabName === 'stok') loadStokTable();
+            if (tabName === 'void') loadVoidTable();
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -274,16 +280,152 @@
             const dateEl = document.querySelector('.header-date-text');
             if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            // Load Komisi Montir from DB (M7)
+            // Load default tab (laba-rugi) and montir
+            loadLabaRugi();
             loadMontirTable();
         });
 
+        // ══════════ TAB 1: LABA/RUGI ══════════
+        async function loadLabaRugi() {
+            try {
+                const res = await fetch('/api/reports/profit-loss');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                renderLabaRugi(data);
+            } catch (e) {
+                console.error('Load Laba/Rugi fail:', e);
+            }
+        }
+
+        function renderLabaRugi(data) {
+            const entities = data.entities || [];
+            const totals = data.totals || {};
+            // entity name → slug for IDs
+            const slugMap = {};
+            entities.forEach(e => {
+                const name = (e.entity_name || '').toLowerCase();
+                if (name.includes('andi')) slugMap[e.entity_id] = 'andi';
+                else if (name.includes('budi')) slugMap[e.entity_id] = 'budi';
+                else if (name.includes('ceci')) slugMap[e.entity_id] = 'ceci';
+            });
+
+            // Helper to set element text
+            const setId = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = formatRp(val || 0);
+            };
+
+            // Set entity cards
+            entities.forEach(e => {
+                const slug = slugMap[e.entity_id];
+                if (!slug) return;
+                setId(`lr-net-${slug}`, e.net_profit);
+                setId(`lr-oms-${slug}`, e.total_revenue);
+                setId(`lr-hpp-${slug}`, e.hpp);
+                setId(`lr-opex-${slug}`, e.opex);
+
+                // Ledger rows
+                setId(`row-omsprod-${slug}`, e.prod_revenue);
+                setId(`row-omsjasa-${slug}`, 0); // service rev per-entity not allocatable yet
+                setId(`row-oms-${slug}`, e.total_revenue);
+                setId(`row-hpp-${slug}`, e.hpp);
+                setId(`row-gross-${slug}`, e.gross_profit);
+                setId(`row-opex-${slug}`, e.opex);
+                setId(`row-net-${slug}`, e.net_profit);
+            });
+
+            // Total card
+            const totalRev = (totals.revenue || 0) + (parseFloat(data.service_revenue) || 0);
+            setId('lr-net-total', totals.net);
+            setId('lr-oms-total', totalRev);
+            setId('lr-hpp-total', totals.hpp);
+            setId('lr-opex-total', totals.opex);
+
+            // Total ledger rows
+            setId('row-omsprod-total', totals.prod_revenue);
+            setId('row-omsjasa-total', data.service_revenue);
+            setId('row-oms-total', totalRev);
+            setId('row-hpp-total', totals.hpp);
+            setId('row-gross-total', totals.gross_profit);
+            setId('row-opex-total', totals.opex);
+            setId('row-net-total', totals.net);
+        }
+
+        // ══════════ TAB 2: STOK AKTUAL ══════════
+        async function loadStokTable() {
+            const tbody = document.getElementById('stok-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
+
+            try {
+                const res = await fetch('/api/reports/stock-actual');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                stockData = data.products || [];
+                renderStockTable();
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500">Gagal memuat data stok</td></tr>';
+                console.error('Load stok fail:', e);
+            }
+        }
+
+        window.renderStockTable = function() {
+            const tbody = document.getElementById('stok-table-body');
+            if (!tbody || !stockData) return;
+
+            const search = (document.getElementById('stok-search')?.value || '').toLowerCase();
+            const lowStockOnly = document.getElementById('filter-low-stock')?.checked || false;
+
+            let filtered = stockData;
+            if (search) {
+                filtered = filtered.filter(p => p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search));
+            }
+            if (lowStockOnly) {
+                filtered = filtered.filter(p => p.is_critical);
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Tidak ada data stok ditemukan</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '';
+            filtered.forEach(p => {
+                const byEntity = p.by_entity || [];
+                const qtyAndi = byEntity[0]?.qty ?? 0;
+                const qtyBudi = byEntity[1]?.qty ?? 0;
+                const qtyCeci = byEntity[2]?.qty ?? 0;
+
+                let statusBadge = '<span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">Aman</span>';
+                if (p.is_critical) {
+                    statusBadge = '<span class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full">Kritis</span>';
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-6 py-4"><span class="font-bold text-slate-800">${p.name}</span><br><span class="text-[10px] text-slate-400 font-mono">${p.sku}</span></td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyAndi)}</td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyBudi)}</td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyCeci)}</td>
+                    <td class="px-6 py-4 text-center font-extrabold text-slate-850">${formatFloat(p.total_qty)}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        };
+
+        function formatFloat(val) {
+            const n = parseFloat(val) || 0;
+            return Number.isInteger(n) ? n.toString() : n.toFixed(2);
+        }
+
+        // ══════════ TAB 3: PERFORM MONTIR ══════════
         async function loadMontirTable() {
             const tbody = document.getElementById('montir-table-body');
             tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
 
             try {
-                // Get employees (mechanics) + commissions
                 const [empRes, commRes] = await Promise.all([
                     fetch('/api/employees'),
                     fetch('/api/commissions')
@@ -291,7 +433,6 @@
                 const employees = await empRes.json();
                 const commissions = await commRes.json();
 
-                // Aggregate commission per employee
                 const perf = {};
                 (employees || []).forEach(e => { perf[e.id] = { name: e.name, count: 0, revenue: 0, commission: 0 }; });
                 (commissions || []).forEach(c => {
@@ -324,6 +465,47 @@
             } catch (e) {
                 tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
                 console.error('Load montir fail:', e);
+            }
+        }
+
+        // ══════════ TAB 4: VOID TRANSACTIONS ══════════
+        async function loadVoidTable() {
+            const tbody = document.getElementById('void-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
+
+            try {
+                const res = await fetch('/api/reports/void-transactions');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const voids = data.voids || [];
+
+                tbody.innerHTML = '';
+                if (voids.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Belum ada transaksi void</td></tr>';
+                    return;
+                }
+
+                voids.forEach(v => {
+                    const itemsHtml = (v.items || []).map(item =>
+                        `${item.product_name} x${formatFloat(item.quantity)} @ ${formatRp(item.unit_price)}`
+                    ).join('<br>') || 'Tidak ada item';
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-xs text-slate-500 font-mono">${v.voided_at}</td>
+                        <td class="px-6 py-4 font-bold text-slate-800 font-mono text-xs">${v.invoice_number}</td>
+                        <td class="px-6 py-4 text-slate-700">${v.cashier_name}</td>
+                        <td class="px-6 py-4 text-xs text-slate-600 max-w-[200px]">${itemsHtml}</td>
+                        <td class="px-6 py-4 text-right font-bold text-rose-600">${formatRp(v.grand_total)}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500 italic max-w-[150px]">${v.void_reason}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500">Gagal memuat data void</td></tr>';
+                console.error('Load void fail:', e);
             }
         }
     </script>
