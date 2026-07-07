@@ -184,6 +184,7 @@ Route::prefix('api')->group(function () {
     Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
 
     // ===== M9: Reports & Analytics =====
+    Route::get('reports/dashboard-stats', [\App\Http\Controllers\Api\ReportController::class, 'dashboardStats']);
     Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
     Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
     Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);

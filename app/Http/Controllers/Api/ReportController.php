@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
 use App\Models\Expense;
+use App\Models\Kasbon;
+use App\Models\Payroll;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockBatch;
@@ -207,6 +209,64 @@ class ReportController extends Controller
         return response()->json([
             'voids' => $voids,
             'count' => $voids->count(),
+        ]);
+    }
+
+    /**
+     * Dashboard stats for admin.
+     * Returns: omzet bulan ini, opex bulan ini, total gaji dibayar, kasbon berjalan,
+     *          monthly chart data (last 5 months).
+     */
+    public function dashboardStats(): JsonResponse
+    {
+        $now = now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $endOfMonth = $now->copy()->endOfMonth();
+
+        // 1. Omzet bulan ini
+        $monthlyOmset = Sale::where('status', 'completed')
+            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
+            ->sum('grand_total');
+
+        // 2. OPEX bulan ini
+        $monthlyOpex = Expense::where('status', 'approved')
+            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
+            ->sum('amount');
+
+        // 3. Total gaji dibayar
+        $totalGaji = Payroll::sum('net_salary');
+
+        // 4. Kasbon berjalan (approved or paid, not rejected)
+        $kasbonBerjalan = Kasbon::whereIn('status', ['approved', 'paid'])->sum('amount');
+
+        // 5. Monthly chart data (last 5 months)
+        $chartData = [];
+        for ($i = 4; $i >= 0; $i--) {
+            $monthStart = $now->copy()->subMonths($i)->startOfMonth();
+            $monthEnd = $now->copy()->subMonths($i)->endOfMonth();
+            $monthLabel = $monthStart->format('M');
+
+            $revenue = Sale::where('status', 'completed')
+                ->whereBetween('created_at', [$monthStart, $monthEnd])
+                ->sum('grand_total');
+
+            $opex = Expense::where('status', 'approved')
+                ->whereBetween('created_at', [$monthStart, $monthEnd])
+                ->sum('amount');
+
+            $chartData[] = [
+                'month'   => $monthLabel,
+                'revenue' => (float) $revenue,
+                'opex'    => (float) $opex,
+            ];
+        }
+
+        return response()->json([
+            'omzet_bulan_ini' => (float) $monthlyOmset,
+            'opex_bulan_ini' => (float) $monthlyOpex,
+            'total_gaji'      => (float) $totalGaji,
+            'kasbon_berjalan' => (float) $kasbonBerjalan,
+            'chart'           => $chartData,
         ]);
     }
 }
