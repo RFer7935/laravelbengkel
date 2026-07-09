@@ -1,0 +1,401 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Entity;
+use App\Models\GoodsReceiving;
+use App\Models\GoodsReceivingItem;
+use App\Models\Product;
+use App\Models\RackLocation;
+use App\Models\StockBatch;
+use App\Models\Supplier;
+use App\Models\AuditLog;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+class WarehouseController extends Controller
+{
+    // ── GET: products ──
+    public function getProducts()
+    {
+        $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
+            ->where('product_type', 'product')
+            ->with('baseUnit:id,name,abbreviation')
+            ->with('rackLocation:id,code')
+            ->orderBy('name')
+            ->get()
+            ->map(fn($p) => [
+                'id'               => $p->id,
+                'name'             => $p->name,
+                'sku'              => $p->sku,
+                'base_unit'        => $p->baseUnit?->name ?? 'Pcs',
+                'base_unit_id'     => $p->base_unit_id,
+                'rack_location'    => $p->rackLocation?->code ?? '-',
+                'rack_location_id' => $p->rack_location_id,
+                'stock'            => (float) $p->total_stock,
+                'price'            => (float) ($p->price_tier_1 ?? 0),
+            ]);
+
+        return response()->json($products);
+    }
+
+    // ── GET: suppliers ──
+    public function getSuppliers()
+    {
+        return response()->json(Supplier::select('id', 'name')->orderBy('name')->get());
+    }
+
+    // ── GET: entities ──
+    public function getEntities()
+    {
+        return response()->json(Entity::select('id', 'name')->orderBy('name')->get());
+    }
+
+    // ── GET: rack locations ──
+    public function getRackLocations()
+    {
+        return response()->json(RackLocation::select('id', 'code', 'description')->orderBy('code')->get());
+    }
+
+    // ── POST: goods receiving ──
+    public function storeReceiving(Request $request)
+    {
+        $request->validate([
+            'receipt_number'         => 'required|string',
+            'supplier_id'            => 'required|exists:suppliers,id',
+            'entity_id'              => 'required|exists:entities,id',
+            'received_date'          => 'required|date',
+            'items'                  => 'required|array|min:1',
+            'items.*.product_id'     => 'required|exists:products,id',
+            'items.*.quantity'       => 'required|numeric|min:0.0001',
+            'items.*.unit_id'        => 'required|exists:units,id',
+            'items.*.purchase_price' => 'required|numeric|min:0',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $receiving = GoodsReceiving::create([
+                'receipt_number' => $request->receipt_number,
+                'supplier_id'    => $request->supplier_id,
+                'entity_id'      => $request->entity_id,
+                'received_by'    => Auth::id() ?? 1,
+                'received_date'  => $request->received_date,
+                'notes'          => $request->notes,
+            ]);
+
+            foreach ($request->items as $item) {
+                $qty = (float) $item['quantity'];
+
+                GoodsReceivingItem::create([
+                    'receiving_id'          => $receiving->id,
+                    'product_id'            => $item['product_id'],
+                    'quantity'              => $qty,
+                    'unit_id'               => $item['unit_id'],
+                    'quantity_in_base_unit' => $qty,
+                    'purchase_price'        => $item['purchase_price'],
+                ]);
+
+                StockBatch::create([
+                    'product_id'         => $item['product_id'],
+                    'entity_id'          => $request->entity_id,
+                    'supplier_id'        => $request->supplier_id,
+                    'receiving_id'       => $receiving->id,
+                    'purchase_price'     => $item['purchase_price'],
+                    'quantity_received'  => $qty,
+                    'quantity_remaining' => $qty,
+                    'unit_id'            => $item['unit_id'],
+                    'received_at'        => now(),
+                ]);
+
+                // Update rack location if provided
+                if (!empty($item['rack_location_id'])) {
+                    Product::where('id', $item['product_id'])
+                        ->update(['rack_location_id' => $item['rack_location_id']]);
+                }
+            }
+
+            AuditLog::create([
+                'user_id'      => Auth::id() ?? 1,
+                'action'       => 'Penerimaan Barang',
+                'module'       => 'Warehouse',
+                'subject_type' => GoodsReceiving::class,
+                'subject_id'   => $receiving->id,
+                'old_values'   => null,
+                'new_values'   => json_encode([
+                    'receipt_number' => $request->receipt_number,
+                    'items'          => count($request->items),
+                ]),
+                'ip_address' => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Penerimaan barang berhasil disimpan',
+                'data'    => [
+                    'receiving_id'   => $receiving->id,
+                    'receipt_number' => $receiving->receipt_number,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('storeReceiving: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── POST: rack transfer ──
+    public function storeRackTransfer(Request $request)
+    {
+        $request->validate([
+            'product_id'     => 'required|exists:products,id',
+            'to_rack_id'     => 'required|exists:rack_locations,id',
+        ]);
+
+        try {
+            $product = Product::with('baseUnit:id,name')->findOrFail($request->product_id);
+            $toRack  = RackLocation::findOrFail($request->to_rack_id);
+            $oldRack = RackLocation::find($product->rack_location_id)?->code ?? '-';
+            $oldRackId = $product->rack_location_id;
+
+            $product->rack_location_id = $toRack->id;
+            $product->save();
+
+            AuditLog::create([
+                'user_id'      => Auth::id() ?? 1,
+                'action'       => 'Perpindahan Rak',
+                'module'       => 'Warehouse',
+                'subject_type' => Product::class,
+                'subject_id'   => $product->id,
+                'old_values'   => json_encode(['rack' => $oldRack, 'rack_id' => $oldRackId]),
+                'new_values'   => json_encode([
+                    'rack'     => $toRack->code,
+                    'rack_id'  => $toRack->id,
+                    'reason'   => $request->input('reason', 'Penataan gudang'),
+                ]),
+                'ip_address'   => $request->ip(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "{$product->name} dipindahkan dari {$oldRack} ke {$toRack->code}",
+                'data'    => [
+                    'product_name' => $product->name,
+                    'from_rack'    => $oldRack,
+                    'to_rack'      => $toRack->code,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('storeRackTransfer: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── GET: rack history ──
+    public function getRackHistory(Request $request)
+    {
+        $q = AuditLog::where('action', 'Perpindahan Rak')
+            ->where('module', 'Warehouse')
+            ->with('user:id,name')
+            ->orderByDesc('created_at');
+
+        if ($request->date_from) $q->whereDate('created_at', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('created_at', '<=', $request->date_to);
+
+        return response()->json($q->limit(50)->get()->map(fn($l) => [
+            'id'         => $l->id,
+            'old_rack'   => json_decode($l->old_values ?? '{}', true)['rack'] ?? '-',
+            'new_rack'   => json_decode($l->new_values ?? '{}', true)['rack'] ?? '-',
+            'reason'     => json_decode($l->new_values ?? '{}', true)['reason'] ?? '-',
+            'product_name' => $l->subject_type === Product::class
+                ? (Product::find($l->subject_id)?->name ?? '-')
+                : '-',
+            'actor'      => $l->user?->name ?? 'System',
+            'created_at' => $l->created_at->format('d/m/Y H:i'),
+        ]));
+    }
+
+    // ── POST: stock opname ──
+    public function storeStockOpname(Request $request)
+    {
+        $request->validate([
+            'adjustments'                 => 'required|array|min:1',
+            'adjustments.*.product_id'    => 'required|exists:products,id',
+            'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+        ]);
+
+        try {
+            $userId = Auth::id() ?? 1;
+            $count  = 0;
+
+            foreach ($request->adjustments as $adj) {
+                $product  = Product::find($adj['product_id']);
+                $oldStock = (float) $product->total_stock;
+                $newStock = (float) $adj['actual_stock'];
+                $diff     = $newStock - $oldStock;
+
+                if (abs($diff) < 0.0001) continue;
+
+                if ($diff > 0) {
+                    // Surplus: add new stock batch
+                    StockBatch::create([
+                        'product_id'         => $product->id,
+                        'entity_id'          => $adj['entity_id'] ?? 1,
+                        'supplier_id'        => 1,
+                        'purchase_price'     => 0,
+                        'quantity_received'  => $diff,
+                        'quantity_remaining' => $diff,
+                        'unit_id'            => $product->base_unit_id,
+                        'received_at'        => now(),
+                    ]);
+                } else {
+                    // Shortage: FIFO deduction
+                    $toReduce = abs($diff);
+                    $batches  = StockBatch::where('product_id', $product->id)
+                        ->where('quantity_remaining', '>', 0)
+                        ->orderBy('received_at')
+                        ->get();
+                    foreach ($batches as $batch) {
+                        if ($toReduce <= 0) break;
+                        $deduct = min($batch->quantity_remaining, $toReduce);
+                        $batch->decrement('quantity_remaining', $deduct);
+                        $toReduce -= $deduct;
+                    }
+                }
+
+                AuditLog::create([
+                    'user_id'      => $userId,
+                    'action'       => 'Stock Opname',
+                    'module'       => 'Warehouse',
+                    'subject_type' => Product::class,
+                    'subject_id'   => $product->id,
+                    'old_values'   => json_encode(['stock' => $oldStock]),
+                    'new_values'   => json_encode(['stock' => $newStock, 'diff' => $diff]),
+                    'ip_address'   => $request->ip(),
+                ]);
+                $count++;
+            }
+
+            return response()->json(['success' => true, 'message' => "Stock opname selesai. $count produk disesuaikan."]);
+        } catch (\Exception $e) {
+            Log::error('storeStockOpname: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── GET: receiving history ──
+    public function getReceivingHistory(Request $request)
+    {
+        $q = GoodsReceiving::with(['supplier:id,name', 'entity:id,name']);
+
+        if ($request->date_from) $q->whereDate('received_date', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
+        if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
+
+        return response()->json($q->orderByDesc('created_at')->limit(50)->get()->map(fn($gr) => [
+            'id'             => $gr->id,
+            'receipt_number' => $gr->receipt_number,
+            'supplier'       => $gr->supplier?->name ?? '-',
+            'entity'         => $gr->entity?->name ?? '-',
+            'received_date'  => $gr->received_date?->format('d/m/Y'),
+            'created_at'     => $gr->created_at->format('d/m/Y H:i'),
+        ]));
+    }
+
+    // ── GET: purchase summary ──
+    public function getPurchaseSummary(Request $request)
+    {
+        $q = DB::table('goods_receiving_items as gri')
+            ->join('goods_receivings as gr', 'gri.receiving_id', '=', 'gr.id')
+            ->join('suppliers as s', 'gr.supplier_id', '=', 's.id')
+            ->select('s.id', 's.name',
+                DB::raw('COUNT(DISTINCT gr.id) as total_receipts'),
+                DB::raw('SUM(gri.quantity) as total_items'),
+                DB::raw('SUM(gri.quantity * gri.purchase_price) as total_value'))
+            ->groupBy('s.id', 's.name');
+
+        if ($request->date_from) $q->whereDate('gr.received_date', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('gr.received_date', '<=', $request->date_to);
+
+        return response()->json($q->orderByDesc('total_value')->get());
+    }
+
+    // ── GET: stock report ──
+    public function getStockReport()
+    {
+        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
+            ->where('product_type', 'product')
+            ->orderBy('name')
+            ->get()
+            ->map(fn($p) => [
+                'id'          => $p->id,
+                'sku'         => $p->sku,
+                'name'        => $p->name,
+                'category'    => $p->category?->name ?? '-',
+                'brand'       => $p->brand?->name ?? '-',
+                'unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
+                'stock'       => (float) $p->total_stock,
+                'min_stock'   => $p->min_stock_threshold ?? 0,
+                'price'       => (float) ($p->price_tier_1 ?? 0),
+                'rack'        => $p->rackLocation?->code ?? '-',
+            ]);
+
+        $summary = [
+            'total_products' => $products->count(),
+            'total_stock'    => $products->sum('stock'),
+            'total_value'    => $products->sum(fn($p) => $p['stock'] * $p['price']),
+            'low_stock'      => $products->filter(fn($p) => $p['stock'] <= $p['min_stock'] && $p['min_stock'] > 0)->count(),
+        ];
+
+        return response()->json([
+            'products' => $products,
+            'summary'  => $summary,
+        ]);
+    }
+
+    // ── GET: dashboard stats ──
+    public function getDashboardStats()
+    {
+        $totalProducts = Product::where('product_type', 'product')->count();
+
+        $totalStock = (float) StockBatch::sum('quantity_remaining');
+
+        $lowStockCount = Product::where('product_type', 'product')
+            ->get()
+            ->filter(fn($p) => $p->total_stock <= ($p->min_stock_threshold ?: 5))
+            ->count();
+
+        $rackTotal = \App\Models\RackLocation::count();
+        $rackFilled = Product::where('product_type', 'product')
+            ->whereNotNull('rack_location_id')
+            ->count();
+
+        $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
+            ->orderByDesc('id')
+            ->take(5)
+            ->get()
+            ->map(fn($gr) => [
+                'id'             => $gr->id,
+                'receipt_number' => $gr->receipt_number,
+                'supplier_name'  => $gr->supplier?->name ?? '-',
+                'received_at'    => $gr->created_at->format('H:i') . ' WIB',
+                'received_date'  => $gr->received_date?->format('d/m/Y'),
+                'item_count'     => $gr->items->sum('quantity'),
+                'item_label'     => $gr->items->count() . ' item',
+                'status'         => 'Selesai',
+            ]);
+
+        return response()->json([
+            'total_products'  => $totalProducts,
+            'total_stock'     => $totalStock,
+            'low_stock_count' => $lowStockCount,
+            'rack_total'      => $rackTotal,
+            'rack_filled'     => $rackFilled,
+            'recent_receivings' => $recentReceivings,
+        ]);
+    }
+}

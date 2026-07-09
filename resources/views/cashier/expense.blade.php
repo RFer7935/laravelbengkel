@@ -201,57 +201,7 @@
                             </tr>
                         </thead>
                         <tbody id="expense-table-body" class="divide-y divide-slate-50 font-medium">
-                            <!-- Row 1 -->
-                            <tr class="hover:bg-slate-50/30 transition-colors">
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Bensin Pertamax (Motor Operasional)</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Utilitas</td>
-                                <td class="px-6 py-4 text-slate-600 font-medium">Entitas Budi</td>
-                                <td class="px-6 py-4 text-right text-slate-850 font-bold">Rp 150.000</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none cursor-pointer">
-                                        Ada Struk
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                        Disetujui
-                                    </span>
-                                </td>
-                            </tr>
-                            <!-- Row 2 -->
-                            <tr class="hover:bg-slate-50/30 transition-colors">
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Sapu, Alat Pel & Cairan Karbol</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Kebersihan</td>
-                                <td class="px-6 py-4 text-slate-600 font-medium">Dibagi Rata</td>
-                                <td class="px-6 py-4 text-right text-slate-850 font-bold">Rp 75.000</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none cursor-pointer">
-                                        Ada Struk
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                        Disetujui
-                                    </span>
-                                </td>
-                            </tr>
-                            <!-- Row 3 -->
-                            <tr class="hover:bg-slate-50/30 transition-colors">
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Makan Siang & Es Teh (Rapat Mingguan)</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Konsumsi</td>
-                                <td class="px-6 py-4 text-slate-600 font-medium">Dibagi Rata</td>
-                                <td class="px-6 py-4 text-right text-slate-850 font-bold">Rp 150.000</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none cursor-pointer">
-                                        Ada Struk
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                        Disetujui
-                                    </span>
-                                </td>
-                            </tr>
+                            <!-- Dynamic rows rendered by JS -->
                         </tbody>
                     </table>
                 </div>
@@ -262,30 +212,18 @@
 
     <!-- JS Form Logic -->
     <script>
-        let opexList = [];
-        let isReceiptUploaded = false;
+        let expenses = [];
 
         document.addEventListener("DOMContentLoaded", () => {
-            loadOpexData();
+            loadExpenses();
         });
 
-        function loadOpexData() {
-            const defaultOpex = [
-                { id: 1, date: "2026-05-24", desc: "Token Listrik Bengkel", category: "Utilitas", amount: 300000, allocation: "Dibagi Rata", status: "approved", timestamp: "24/05/2026, 16:30" },
-                { id: 2, date: "2026-05-24", desc: "Air Minum Galon Staf (Aqua)", category: "Konsumsi", amount: 40000, allocation: "Andi", status: "approved", timestamp: "24/05/2026, 11:00" },
-                { id: 3, date: "2026-05-25", desc: "Bensin Pertamax (Motor Kurir)", category: "Utilitas", amount: 150000, allocation: "Budi", status: "pending", timestamp: "25/05/2026, 14:20" },
-                { id: 4, date: "2026-05-25", desc: "Sapu & Alat Pel (Gudang Baru)", category: "Kebersihan", amount: 60000, allocation: "Dibagi Rata", status: "pending", timestamp: "25/05/2026, 10:15" }
-            ];
-
-            const stored = localStorage.getItem("bengkel_opex");
-            if (stored) {
-                opexList = JSON.parse(stored);
-            } else {
-                opexList = defaultOpex;
-                localStorage.setItem("bengkel_opex", JSON.stringify(opexList));
-            }
-
-            renderOpexTable();
+        function csrfHeaders() {
+            return {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+            };
         }
 
         function formatRp(val) {
@@ -294,133 +232,140 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function renderOpexTable() {
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
+        }
+
+        async function loadExpenses() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const res = await fetch(`/api/expenses?date=${today}`, { headers: csrfHeaders() });
+                expenses = await res.json();
+                renderExpenseTable();
+            } catch (e) {
+                console.error('loadExpenses error:', e);
+                document.getElementById('expense-table-body').innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Gagal memuat data pengeluaran.</td></tr>';
+            }
+        }
+
+        async function renderExpenseTable() {
             const tbody = document.getElementById("expense-table-body");
             tbody.innerHTML = "";
 
-            let totalExpenseVal = 0;
-            opexList.forEach(op => {
+            let totalApproved = 0;
+            expenses.forEach(exp => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/30 transition-colors";
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
-                if (op.status === "approved") {
+                let badgeText = "Pending";
+                if (exp.status === "approved") {
                     badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-100/50";
-                    totalExpenseVal += parseFloat(op.amount || 0);
-                } else if (op.status === "rejected") {
+                    badgeText = "Disetujui";
+                    totalApproved += parseFloat(exp.amount || 0);
+                } else if (exp.status === "rejected") {
                     badgeClass = "bg-rose-50 text-rose-700 border-rose-100/50";
+                    badgeText = "Ditolak";
                 }
 
+                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-semibold">${op.desc}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${op.category}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium">${op.allocation === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + op.allocation}</td>
-                    <td class="px-6 py-4 text-right text-slate-850 font-bold">${formatRp(op.amount)}</td>
+                    <td class="px-6 py-4 text-slate-800 font-semibold">${escHtml(exp.description)}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal">${escHtml(exp.category)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium">${escHtml(allocLabel)}</td>
+                    <td class="px-6 py-4 text-right text-slate-850 font-bold">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
-                            Ada Struk
+                            ${exp.receipt_image ? 'Ada Struk' : 'Tanpa Struk'}
                         </span>
                     </td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center px-3 py-1 rounded-full ${badgeClass} text-[10px] font-extrabold uppercase tracking-wide">
-                            ${op.status === 'approved' ? 'Disetujui' : (op.status === 'rejected' ? 'Ditolak' : 'Pending')}
+                            ${badgeText}
                         </span>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
 
-            document.getElementById('total-expense').innerText = formatRp(totalExpenseVal);
+            document.getElementById('total-expense').innerText = formatRp(totalApproved);
+
+            if (expenses.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
+            }
         }
 
-        function previewReceipt(e) {
+        function escHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        window.previewReceipt = function(e) {
             const file = e.target.files[0];
             if (!file) return;
-
-            // Update label
             document.getElementById('upload-label').innerText = file.name;
-
-            // Mock values based on form input or default
             const itemName = document.getElementById('desc').value || "PENGELUARAN KHUSUS";
             const itemPrice = parseInt(document.getElementById('amount').value) || 120000;
-
             const formattedPrice = formatRp(itemPrice);
-
-            // Set to preview mockup
             document.getElementById('preview-item-name').innerText = itemName.toUpperCase();
             document.getElementById('preview-item-price').innerText = formattedPrice;
             document.getElementById('preview-total-price').innerText = formattedPrice;
             document.getElementById('preview-total-paid').innerText = formattedPrice;
-
-            // Toggle view
             document.getElementById('preview-empty').classList.add('hidden');
             document.getElementById('preview-mockup').classList.remove('hidden');
-            isReceiptUploaded = true;
-        }
+        };
 
-        function resetForm() {
+        window.resetForm = function() {
             document.getElementById('upload-label').innerText = "Pilih Foto Struk...";
             document.getElementById('preview-empty').classList.remove('hidden');
             document.getElementById('preview-mockup').classList.add('hidden');
-            isReceiptUploaded = false;
-        }
+        };
 
-        function saveExpense(e) {
+        window.saveExpense = async function(e) {
             e.preventDefault();
             const desc = document.getElementById('desc').value.trim();
             const category = document.getElementById('category').value;
             const amount = parseInt(document.getElementById('amount').value);
-            const allocation = document.getElementById('allocation').value;
+            const allocation_type = document.getElementById('allocation').value;
 
-            if (!desc || !category || isNaN(amount) || !allocation) return;
+            if (!desc || !category || isNaN(amount) || !allocation_type) {
+                showToast('Harap isi semua field!');
+                return;
+            }
 
-            const formattedAmount = formatRp(amount);
+            try {
+                const res = await fetch('/api/expenses', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({
+                        description: desc,
+                        category: category,
+                        amount: amount,
+                        allocation_type: allocation_type,
+                        expense_date: new Date().toISOString().split('T')[0],
+                    }),
+                });
 
-            // Save to localStorage
-            const now = new Date();
-            const newExpense = {
-                id: Date.now(),
-                date: now.toISOString().split('T')[0],
-                desc: desc,
-                category: category,
-                amount: amount,
-                allocation: allocation,
-                status: "pending",
-                timestamp: now.toLocaleString('id-ID')
-            };
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'Gagal menyimpan');
+                }
 
-            opexList.unshift(newExpense);
-            localStorage.setItem("bengkel_opex", JSON.stringify(opexList));
-
-            // Audit log
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "kasir_bengkel"}');
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            auditLogs.unshift({
-                timestamp: now.toLocaleString('id-ID'),
-                user: currentUser.username,
-                action: "Pengajuan OPEX",
-                details: `Mengajukan opex "${desc}" senilai ${formattedAmount} (Pending)`
-            });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
-            renderOpexTable();
-
-            // Reset form
-            document.getElementById('expense-form').reset();
-            resetForm();
-
-            // Toast message
-            showToast(`Pengeluaran sebesar ${formattedAmount} berhasil diajukan & berstatus PENDING!`);
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 3000);
-        }
+                await loadExpenses();
+                document.getElementById('expense-form').reset();
+                window.resetForm();
+                showToast(`Pengeluaran sebesar ${formatRp(amount)} berhasil diajukan & berstatus PENDING!`);
+            } catch (e) {
+                console.error('saveExpense error:', e);
+                showToast('Gagal menyimpan pengeluaran: ' + e.message);
+            }
+        };
     </script>
     @include('partials.footer-scripts')
 </body>

@@ -62,79 +62,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="opex-table-body" class="divide-y divide-slate-50 font-medium">
-                                    <!-- Pending 1 -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-opex-id="1">
-                                        <td class="px-4 py-4 text-slate-400 font-normal">Hari ini, 14:20</td>
-                                        <td class="px-4 py-4">
-                                            <span class="text-slate-800 font-semibold block">Bensin Pertamax (Motor Kurir)</span>
-                                            <span class="text-[10px] text-slate-400">Kategori: Utilitas</span>
-                                        </td>
-                                        <td class="px-4 py-4 text-slate-600 font-semibold">Entitas Budi</td>
-                                        <td class="px-4 py-4 text-right text-slate-800 font-bold" data-amount-val="150000">Rp 150.000</td>
-                                        <td class="px-4 py-4 text-center">
-                                            <span class="status-badge inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                                Pending
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-4 text-center space-x-1">
-                                            <button onclick="approveOpex(1, 'Budi', 150000)" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
-                                            <button onclick="rejectOpex(1)" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
-                                        </td>
-                                    </tr>
-
-                                    <!-- Pending 2 -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-opex-id="2">
-                                        <td class="px-4 py-4 text-slate-400 font-normal">Hari ini, 10:15</td>
-                                        <td class="px-4 py-4">
-                                            <span class="text-slate-800 font-semibold block">Sapu & Alat Pel (Gudang Baru)</span>
-                                            <span class="text-[10px] text-slate-400">Kategori: Kebersihan</span>
-                                        </td>
-                                        <td class="px-4 py-4 text-slate-600 font-semibold">Dibagi Rata</td>
-                                        <td class="px-4 py-4 text-right text-slate-800 font-bold" data-amount-val="60000">Rp 60.000</td>
-                                        <td class="px-4 py-4 text-center">
-                                            <span class="status-badge inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                                Pending
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-4 text-center space-x-1">
-                                            <button onclick="approveOpex(2, 'Dibagi Rata', 60000)" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
-                                            <button onclick="rejectOpex(2)" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
-                                        </td>
-                                    </tr>
-
-                                    <!-- Pre-Approved 1 -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors opacity-70">
-                                        <td class="px-4 py-4 text-slate-400 font-normal">Kemarin, 16:30</td>
-                                        <td class="px-4 py-4">
-                                            <span class="text-slate-800 font-semibold block">Token Listrik Bengkel</span>
-                                            <span class="text-[10px] text-slate-400">Kategori: Utilitas</span>
-                                        </td>
-                                        <td class="px-4 py-4 text-slate-600 font-semibold">Dibagi Rata</td>
-                                        <td class="px-4 py-4 text-right text-slate-800 font-bold">Rp 300.000</td>
-                                        <td class="px-4 py-4 text-center">
-                                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                                Disetujui
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-4 text-center text-slate-400 text-xs">-</td>
-                                    </tr>
-
-                                    <!-- Pre-Approved 2 -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors opacity-70">
-                                        <td class="px-4 py-4 text-slate-400 font-normal">Kemarin, 11:00</td>
-                                        <td class="px-4 py-4">
-                                            <span class="text-slate-800 font-semibold block">Air Minum Galon Staf (Aqua)</span>
-                                            <span class="text-[10px] text-slate-400">Kategori: Konsumsi</span>
-                                        </td>
-                                        <td class="px-4 py-4 text-slate-600 font-semibold">Entitas Andi</td>
-                                        <td class="px-4 py-4 text-right text-slate-800 font-bold">Rp 40.000</td>
-                                        <td class="px-4 py-4 text-center">
-                                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                                Disetujui
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-4 text-center text-slate-400 text-xs">-</td>
-                                    </tr>
+                                    <!-- Dynamic rows rendered by JS -->
                                 </tbody>
                             </table>
                         </div>
@@ -191,30 +119,18 @@
 
     <!-- JS Approval Logic -->
     <script>
-        let opexList = [];
-        const allocations = { "Andi": 0, "Budi": 0, "Ceci": 0 };
+        let expenses = [];
 
         document.addEventListener("DOMContentLoaded", () => {
-            loadOpexData();
+            loadExpenses();
         });
 
-        function loadOpexData() {
-            const defaultOpex = [
-                { id: 1, date: "2026-05-24", desc: "Token Listrik Bengkel", category: "Utilitas", amount: 300000, allocation: "Dibagi Rata", status: "approved", timestamp: "24/05/2026, 16:30" },
-                { id: 2, date: "2026-05-24", desc: "Air Minum Galon Staf (Aqua)", category: "Konsumsi", amount: 40000, allocation: "Andi", status: "approved", timestamp: "24/05/2026, 11:00" },
-                { id: 3, date: "2026-05-25", desc: "Bensin Pertamax (Motor Kurir)", category: "Utilitas", amount: 150000, allocation: "Budi", status: "pending", timestamp: "25/05/2026, 14:20" },
-                { id: 4, date: "2026-05-25", desc: "Sapu & Alat Pel (Gudang Baru)", category: "Kebersihan", amount: 60000, allocation: "Dibagi Rata", status: "pending", timestamp: "25/05/2026, 10:15" }
-            ];
-
-            const stored = localStorage.getItem("bengkel_opex");
-            if (stored) {
-                opexList = JSON.parse(stored);
-            } else {
-                opexList = defaultOpex;
-                localStorage.setItem("bengkel_opex", JSON.stringify(opexList));
-            }
-
-            renderOpex();
+        function csrfHeaders() {
+            return {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+            };
         }
 
         function formatRp(val) {
@@ -223,63 +139,87 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function renderOpex() {
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
+        }
+
+        function escHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        async function loadExpenses() {
+            try {
+                const res = await fetch('/api/expenses', { headers: csrfHeaders() });
+                expenses = await res.json();
+                renderOpex();
+            } catch (e) {
+                console.error('loadExpenses error:', e);
+                document.getElementById('opex-table-body').innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Gagal memuat data OPEX.</td></tr>';
+            }
+        }
+
+        async function renderOpex() {
             const tbody = document.getElementById("opex-table-body");
             tbody.innerHTML = "";
 
             let totalOpexVal = 0;
             let pendingCountVal = 0;
+            const allocations = { "Andi": 0, "Budi": 0, "Ceci": 0 };
 
-            // Reset allocations
-            allocations["Andi"] = 0;
-            allocations["Budi"] = 0;
-            allocations["Ceci"] = 0;
-
-            opexList.forEach(op => {
+            expenses.forEach(exp => {
                 const tr = document.createElement("tr");
-                const isPending = op.status === "pending";
+                const isPending = exp.status === "pending";
                 tr.className = `hover:bg-slate-50/30 transition-colors ${!isPending ? 'opacity-70' : ''}`;
-                
+
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
-                if (op.status === "approved") {
+                let badgeText = "Pending";
+                if (exp.status === "approved") {
                     badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-100/50";
-                    
-                    // Accumulate allocations for approved OPEX
-                    const amt = parseFloat(op.amount || 0);
+                    badgeText = "Disetujui";
+                    const amt = parseFloat(exp.amount || 0);
                     totalOpexVal += amt;
-                    
-                    if (op.allocation === "Dibagi Rata") {
+                    if (exp.allocation_type === "Dibagi Rata") {
                         allocations["Andi"] += amt / 3;
                         allocations["Budi"] += amt / 3;
                         allocations["Ceci"] += amt / 3;
-                    } else if (allocations[op.allocation] !== undefined) {
-                        allocations[op.allocation] += amt;
+                    } else if (allocations[exp.allocation_type] !== undefined) {
+                        allocations[exp.allocation_type] += amt;
                     }
-                } else if (op.status === "rejected") {
+                } else if (exp.status === "rejected") {
                     badgeClass = "bg-rose-50 text-rose-700 border-rose-100/50";
+                    badgeText = "Ditolak";
                 } else {
                     pendingCountVal++;
                 }
 
-                let actionsHtml = "-";
+                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+                const createdDate = exp.created_at ? new Date(exp.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (exp.expense_date || 'Hari ini');
+
+                let actionsHtml = `<span class="text-slate-400 text-xs">-</span>`;
                 if (isPending) {
                     actionsHtml = `
-                        <button onclick="approveOpex(${op.id}, '${op.allocation}', ${op.amount})" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
-                        <button onclick="rejectOpex(${op.id})" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
+                        <button onclick="approveOpex(${exp.id})" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
+                        <button onclick="rejectOpex(${exp.id})" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
                     `;
                 }
 
                 tr.innerHTML = `
-                    <td class="px-4 py-4 text-slate-400 font-normal">${op.timestamp || op.date || 'Hari ini'}</td>
+                    <td class="px-4 py-4 text-slate-400 font-normal">${escHtml(createdDate)}</td>
                     <td class="px-4 py-4">
-                        <span class="text-slate-800 font-semibold block">${op.desc}</span>
-                        <span class="text-[10px] text-slate-400">Kategori: ${op.category}</span>
+                        <span class="text-slate-800 font-semibold block">${escHtml(exp.description)}</span>
+                        <span class="text-[10px] text-slate-400">Kategori: ${escHtml(exp.category)}</span>
                     </td>
-                    <td class="px-4 py-4 text-slate-600 font-semibold">${op.allocation === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + op.allocation}</td>
-                    <td class="px-4 py-4 text-right text-slate-800 font-bold">${formatRp(op.amount)}</td>
+                    <td class="px-4 py-4 text-slate-600 font-semibold">${escHtml(allocLabel)}</td>
+                    <td class="px-4 py-4 text-right text-slate-800 font-bold">${formatRp(exp.amount)}</td>
                     <td class="px-4 py-4 text-center">
                         <span class="status-badge inline-flex items-center px-3 py-1 rounded-full ${badgeClass} text-[10px] font-extrabold uppercase tracking-wide">
-                            ${op.status === 'approved' ? 'Disetujui' : (op.status === 'rejected' ? 'Ditolak' : 'Pending')}
+                            ${badgeText}
                         </span>
                     </td>
                     <td class="px-4 py-4 text-center space-x-1">${actionsHtml}</td>
@@ -292,61 +232,54 @@
             document.getElementById('pending-count').innerText = `${pendingCountVal} Pengajuan`;
 
             // Update allocation progress bars
-            const grandTotal = allocations["Andi"] + allocations["Budi"] + allocations["Ceci"] || 1; // avoid divide by zero
+            const grandTotal = allocations["Andi"] + allocations["Budi"] + allocations["Ceci"] || 1;
             for (let entity in allocations) {
                 const val = allocations[entity];
                 const pct = ((val / grandTotal) * 100).toFixed(1);
-                
                 document.getElementById(`alloc-val-${entity}`).innerText = `${formatRp(Math.round(val))} (${pct}%)`;
                 document.getElementById(`alloc-bar-${entity}`).style.width = `${pct}%`;
             }
+
+            if (expenses.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Belum ada data OPEX.</td></tr>';
+            }
         }
 
-        function approveOpex(opexId, allocEntity, amount) {
-            const op = opexList.find(o => o.id === opexId);
-            if (!op) return;
+        window.approveOpex = async function(expenseId) {
+            try {
+                const res = await fetch(`/api/expenses/${expenseId}/approve`, {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'Gagal menyetujui');
+                }
+                await loadExpenses();
+                showToast("Pengeluaran disetujui & alokasi finansial diperbarui!");
+            } catch (e) {
+                console.error('approveOpex error:', e);
+                showToast('Gagal: ' + e.message);
+            }
+        };
 
-            op.status = "approved";
-            localStorage.setItem("bengkel_opex", JSON.stringify(opexList));
-
-            // Audit log
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "admin_bengkel"}');
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            auditLogs.unshift({
-                timestamp: new Date().toLocaleString('id-ID'),
-                user: currentUser.username,
-                action: "Persetujuan OPEX",
-                details: `Menyetujui pengeluaran "${op.desc}" senilai ${formatRp(amount)}`
-            });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
-            renderOpex();
-            showToast("Pengeluaran disetujui & alokasi finansial diperbarui!");
-        }
-
-        function rejectOpex(opexId) {
-            const op = opexList.find(o => o.id === opexId);
-            if (!op) return;
-
-            op.status = "rejected";
-            localStorage.setItem("bengkel_opex", JSON.stringify(opexList));
-
-            // Audit log
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "admin_bengkel"}');
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            auditLogs.unshift({
-                timestamp: new Date().toLocaleString('id-ID'),
-                user: currentUser.username,
-                action: "Penolakan OPEX",
-                details: `Menolak pengeluaran "${op.desc}" senilai ${formatRp(op.amount)}`
-            });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
-            renderOpex();
-            showToast("Pengeluaran ditolak.");
-        }
-
-        }
+        window.rejectOpex = async function(expenseId) {
+            try {
+                const res = await fetch(`/api/expenses/${expenseId}/reject`, {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'Gagal menolak');
+                }
+                await loadExpenses();
+                showToast("Pengeluaran ditolak.");
+            } catch (e) {
+                console.error('rejectOpex error:', e);
+                showToast('Gagal: ' + e.message);
+            }
+        };
     </script>
     @include('partials.footer-scripts')
 </body>

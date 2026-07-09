@@ -33,8 +33,8 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Omzet Bulan Ini</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 48.700.000</span>
-                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+8.5%</span>
+                        <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
+                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+0%</span>
                     </div>
                 </div>
 
@@ -42,8 +42,8 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pengeluaran OPEX</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-opex" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 2.450.000</span>
-                        <span class="text-xs font-semibold text-slate-400 ml-1">Mei</span>
+                        <span id="stat-opex" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
+                        <span class="text-xs font-semibold text-slate-400 ml-1">Bulan Ini</span>
                     </div>
                 </div>
 
@@ -51,7 +51,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Total Gaji Dibayar</span>
                     <div class="flex items-baseline gap-1.5 mt-2">
-                        <span class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 18.200.000</span>
+                        <span id="stat-gaji" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
                     </div>
                 </div>
 
@@ -59,7 +59,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-col justify-between">
                     <div>
                         <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Kasbon Berjalan</span>
-                        <span class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2 block">Rp 680.000</span>
+                        <span id="stat-kasbon" class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2 block">Rp 0</span>
                     </div>
                 </div>
             </section>
@@ -85,38 +85,9 @@
                         </div>
                     </div>
 
-                    <!-- SVG Chart -->
+                    <!-- Canvas Chart -->
                     <div class="w-full h-64 bg-slate-50 rounded-2xl flex items-center justify-center p-4">
-                        <svg class="w-full h-full" viewBox="0 0 600 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <!-- Grid lines -->
-                            <line x1="40" y1="20" x2="580" y2="20" stroke="#E2E8F0" stroke-dasharray="4 4" />
-                            <line x1="40" y1="70" x2="580" y2="70" stroke="#E2E8F0" stroke-dasharray="4 4" />
-                            <line x1="40" y1="120" x2="580" y2="120" stroke="#E2E8F0" stroke-dasharray="4 4" />
-                            <line x1="40" y1="170" x2="580" y2="170" stroke="#E2E8F0" />
-                            
-                            <!-- X Axis labels -->
-                            <text x="50" y="190" fill="#94A3B8" font-size="10" font-family="sans-serif">Jan</text>
-                            <text x="160" y="190" fill="#94A3B8" font-size="10" font-family="sans-serif">Feb</text>
-                            <text x="270" y="190" fill="#94A3B8" font-size="10" font-family="sans-serif">Mar</text>
-                            <text x="380" y="190" fill="#94A3B8" font-size="10" font-family="sans-serif">Apr</text>
-                            <text x="490" y="190" fill="#94A3B8" font-size="10" font-family="sans-serif">Mei</text>
-                            
-                            <!-- Revenue Line (Green) -->
-                            <path d="M 50 140 Q 160 110 270 90 T 490 30" fill="none" stroke="#12A26A" stroke-width="4" stroke-linecap="round" />
-                            <circle cx="50" cy="140" r="4" fill="#12A26A" />
-                            <circle cx="160" cy="120" r="4" fill="#12A26A" />
-                            <circle cx="270" cy="90" r="4" fill="#12A26A" />
-                            <circle cx="380" cy="80" r="4" fill="#12A26A" />
-                            <circle cx="490" cy="30" r="4" fill="#12A26A" />
-
-                            <!-- Expenses Line (Red) -->
-                            <path d="M 50 160 Q 160 150 270 145 T 490 135" fill="none" stroke="#EF4444" stroke-width="3" stroke-linecap="round" />
-                            <circle cx="50" cy="160" r="3.5" fill="#EF4444" />
-                            <circle cx="160" cy="152" r="3.5" fill="#EF4444" />
-                            <circle cx="270" cy="145" r="3.5" fill="#EF4444" />
-                            <circle cx="380" cy="140" r="3.5" fill="#EF4444" />
-                            <circle cx="490" cy="135" r="3.5" fill="#EF4444" />
-                        </svg>
+                        <canvas id="dashboard-chart" class="w-full h-full"></canvas>
                     </div>
                 </div>
 
@@ -225,30 +196,141 @@
         </div>
     </main>
 
-    <!-- Live Stats & Profile Synchronization -->
+    <!-- Live Stats from DB -->
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Welcome message update
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
-            const welcomeTitle = document.querySelector("h2.text-2xl.font-extrabold.tracking-tight");
-            if (welcomeTitle) welcomeTitle.innerText = `Selamat Datang Kembali, ${currentUser.name || currentUser.username}!`;
+        function formatRp(val) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        }
 
-            // Sync dynamic statistics
-            const sales = JSON.parse(localStorage.getItem("bengkel_sales") || "[]");
-            const salesTotal = sales.reduce((acc, s) => acc + parseFloat(s.grandTotal || 0), 0);
-            const totalOmset = 48700000 + salesTotal;
+        document.addEventListener('DOMContentLoaded', async () => {
+            const metaName = document.querySelector('meta[name="user-name"]');
+            if (metaName) {
+                const el = document.querySelector('h2.text-2xl.font-extrabold.tracking-tight');
+                if (el) el.innerText = `Selamat Datang Kembali, ${metaName.content}!`;
+            }
 
-            const opex = JSON.parse(localStorage.getItem("bengkel_opex") || "[]");
-            const opexApproved = opex.filter(o => o.status === 'approved').reduce((acc, o) => acc + parseFloat(o.amount || 0), 0);
-            const totalOpex = 2450000 + opexApproved;
+            try {
+                const res = await fetch('/api/reports/dashboard-stats');
+                const data = await res.json();
 
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+                // ── Stats Cards ──
+                document.getElementById('stat-omset').innerText = formatRp(data.omzet_bulan_ini || 0);
+                document.getElementById('stat-opex').innerText = formatRp(data.opex_bulan_ini || 0);
+                const gajiEl = document.getElementById('stat-gaji');
+                if (gajiEl) gajiEl.innerText = formatRp(data.total_gaji || 0);
+                const kasbonEl = document.getElementById('stat-kasbon');
+                if (kasbonEl) kasbonEl.innerText = formatRp(data.kasbon_berjalan || 0);
 
-            document.getElementById("stat-omset").innerText = formatRp(totalOmset);
-            document.getElementById("stat-opex").innerText = formatRp(totalOpex);
+                // ── Chart ──
+                const chartData = data.chart || [];
+                if (chartData.length > 0) {
+                    renderChart(chartData);
+                }
+            } catch (e) {
+                console.error('Dashboard load fail:', e);
+            }
         });
+
+        function renderChart(months) {
+            const canvas = document.getElementById('dashboard-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // Set canvas logical size
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            const pad = { top: 20, right: 20, bottom: 30, left: 50 };
+            const chartW = W - pad.left - pad.right;
+            const chartH = H - pad.top - pad.bottom;
+
+            // Find max value for scale
+            const maxVal = Math.max(1, ...months.flatMap(m => [m.revenue, m.opex]));
+            const yMax = Math.ceil(maxVal / 100000) * 100000; // round up to nearest 100k
+
+            // Grid lines (4 horizontal)
+            const gridSteps = 4;
+            ctx.clearRect(0, 0, W, H);
+
+            for (let i = 0; i <= gridSteps; i++) {
+                const y = pad.top + (chartH / gridSteps) * i;
+                const val = yMax - (yMax / gridSteps) * i;
+
+                ctx.beginPath();
+                ctx.strokeStyle = '#E2E8F0';
+                ctx.setLineDash([4, 4]);
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(W - pad.right, y);
+                ctx.stroke();
+
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = '9px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(formatRp(val), pad.left - 5, y + 3);
+            }
+            ctx.setLineDash([]);
+
+            // X labels
+            const stepX = chartW / (months.length - 1 || 1);
+            months.forEach((m, i) => {
+                const x = pad.left + stepX * i;
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(m.month, x, H - pad.bottom + 15);
+            });
+
+            // Draw revenue line (green)
+            ctx.beginPath();
+            ctx.strokeStyle = '#12A26A';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            months.forEach((m, i) => {
+                const x = pad.left + stepX * i;
+                const y = pad.top + chartH - (m.revenue / yMax) * chartH;
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Revenue dots
+            months.forEach((m, i) => {
+                const x = pad.left + stepX * i;
+                const y = pad.top + chartH - (m.revenue / yMax) * chartH;
+                ctx.beginPath();
+                ctx.fillStyle = '#12A26A';
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw opex line (red)
+            ctx.beginPath();
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 2.5;
+            ctx.lineJoin = 'round';
+            months.forEach((m, i) => {
+                const x = pad.left + stepX * i;
+                const y = pad.top + chartH - (m.opex / yMax) * chartH;
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Opex dots
+            months.forEach((m, i) => {
+                const x = pad.left + stepX * i;
+                const y = pad.top + chartH - (m.opex / yMax) * chartH;
+                ctx.beginPath();
+                ctx.fillStyle = '#EF4444';
+                ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
     </script>
     @include('partials.footer-scripts')
 </body>

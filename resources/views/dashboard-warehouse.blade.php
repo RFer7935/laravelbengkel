@@ -48,11 +48,11 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-col justify-between">
                     <div>
                         <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Lokasi Rak Terisi</span>
-                        <span class="text-3xl font-extrabold text-slate-800 tracking-tight mt-2 block">18/24</span>
+                        <span id="stat-rack-filled" class="text-3xl font-extrabold text-slate-800 tracking-tight mt-2 block">18/24</span>
                     </div>
                     <!-- Capacity bar -->
                     <div class="w-full bg-slate-100 rounded-full h-2 mt-4 overflow-hidden">
-                        <div class="bg-[#13B077] h-2 rounded-full" style="width: 75%"></div>
+                        <div id="rack-bar" class="bg-[#13B077] h-2 rounded-full" style="width: 75%"></div>
                     </div>
                 </div>
             </section>
@@ -96,7 +96,7 @@
                     </a>
 
                     <!-- 4. Laporan Stok -->
-                    <button class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
+                    <a href="{{ route('warehouse.stock-report') }}" class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
                         <div class="w-11 h-11 bg-emerald-50 rounded-full flex items-center justify-center mb-3 text-[#12A26A]">
                             <!-- Chart Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
@@ -104,7 +104,7 @@
                             </svg>
                         </div>
                         <span class="text-sm font-bold">Laporan Stok</span>
-                    </button>
+                    </a>
 
                 </div>
             </section>
@@ -134,43 +134,8 @@
                                     <th class="px-6 py-4 text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-50 font-medium">
-                                <!-- Row 1 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">10:30 WIB</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">BON-20260605-001</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">PT Astra Otoparts</td>
-                                    <td class="px-6 py-4 text-slate-850">120 Pcs (Oli Shell & Kampas)</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Selesai
-                                        </span>
-                                    </td>
-                                </tr>
-                                <!-- Row 2 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">09:15 WIB</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">BON-20260605-002</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">Sinar Jaya Motor</td>
-                                    <td class="px-6 py-4 text-slate-850">50 Pcs (Aki GS & Rantai)</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Selesai
-                                        </span>
-                                    </td>
-                                </tr>
-                                <!-- Row 3 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">Kemarin, 14:00</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">BON-20260604-005</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">Yamaha Genuine Parts</td>
-                                    <td class="px-6 py-4 text-slate-850">80 Pcs (Filter Udara & V-Belt)</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Selesai
-                                        </span>
-                                    </td>
-                                </tr>
+                            <tbody class="divide-y divide-slate-50 font-medium" id="recent-table-body">
+                                <tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -180,34 +145,53 @@
         </div>
     </main>
 
-    <!-- Profile & Stats Synchronization -->
+    <!-- Dashboard Data dari Database -->
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Sync statistics
-            const products = JSON.parse(localStorage.getItem("bengkel_products") || "[]");
-            const batches = JSON.parse(localStorage.getItem("bengkel_batches") || "[]");
+        document.addEventListener("DOMContentLoaded", async () => {
+            try {
+                const res = await fetch('/api/warehouse/dashboard-stats');
+                const data = await res.json();
 
-            let lowStockCount = 0;
-            let totalSpareparts = 0;
-            if (products.length > 0) {
-                products.forEach(p => {
-                    const matchedBatches = batches.filter(b => b.product === p.name || b.name === p.name);
-                    const totalRemaining = matchedBatches.reduce((acc, b) => acc + parseFloat(b.remaining || b.qty || 0), 0);
-                    totalSpareparts += totalRemaining;
-                    if (totalRemaining <= 5) {
-                        lowStockCount++;
+                // ── Stat cards ──
+                const totalEl = document.getElementById("stat-total-sparepart");
+                const lowEl   = document.getElementById("stat-stok-rendah");
+                const rackEl  = document.querySelector("#stat-rack-filled");
+
+                if (totalEl) totalEl.innerText = new Intl.NumberFormat('id-ID').format(data.total_stock || 0);
+                if (lowEl)   lowEl.innerText   = data.low_stock_count ?? 0;
+
+                // Rack capacity bar - if id exists
+                if (rackEl) {
+                    rackEl.innerText = data.rack_filled + '/' + data.rack_total;
+                    const bar = document.querySelector('#rack-bar');
+                    if (bar) {
+                        bar.style.width = (data.rack_total > 0 ? (data.rack_filled / data.rack_total * 100) : 0) + '%';
                     }
-                });
-            } else {
-                lowStockCount = 3;
-                totalSpareparts = 1240;
-            }
+                }
 
-            const totalSparepartEl = document.getElementById("stat-total-sparepart");
-            const lowStockEl = document.getElementById("stat-stok-rendah");
-            
-            if (totalSparepartEl && products.length > 0) totalSparepartEl.innerText = new Intl.NumberFormat('id-ID').format(totalSpareparts);
-            if (lowStockEl) lowStockEl.innerText = lowStockCount;
+                // ── Recent receivings table ──
+                const tbody = document.getElementById('recent-table-body');
+                if (!data.recent_receivings || data.recent_receivings.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Belum ada penerimaan</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.recent_receivings.map(r => `
+                    <tr class="hover:bg-slate-50/40 transition-colors">
+                        <td class="px-6 py-4 text-slate-400 font-normal">${r.received_at}</td>
+                        <td class="px-6 py-4 text-slate-800 font-semibold">${r.receipt_number}</td>
+                        <td class="px-6 py-4 text-slate-500 font-normal">${r.supplier_name}</td>
+                        <td class="px-6 py-4 text-slate-850">${r.item_count} Pcs (${r.item_label})</td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">${r.status}</span>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('Dashboard load:', e);
+                document.getElementById('recent-table-body').innerHTML =
+                    '<tr><td colspan="5" class="px-6 py-8 text-center text-rose-500">Gagal memuat data</td></tr>';
+            }
         });
     </script>
     @include('partials.footer-scripts')

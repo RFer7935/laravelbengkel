@@ -8,9 +8,7 @@ use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Api\NotificationController;
 
-Route::get('/', function () {
-    return view('choose-role');
-});
+Route::redirect('/', '/choose-role')->name('dashboard');
 
 Route::get('/choose-role', function () {
     return view('choose-role');
@@ -61,6 +59,26 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/warehouse/stock-opname', function () {
             return view('warehouse.stock-opname');
         })->name('warehouse.stock-opname');
+
+        Route::get('/warehouse/stock-report', function () {
+            return view('warehouse.stock-report');
+        })->name('warehouse.stock-report');
+
+        // ═════ M6 Warehouse API ═════
+        Route::prefix('api/warehouse')->group(function () {
+            Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
+            Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
+            Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
+            Route::get('/rack-locations',  [\App\Http\Controllers\WarehouseController::class, 'getRackLocations']);
+            Route::get('/rack-history',    [\App\Http\Controllers\WarehouseController::class, 'getRackHistory']);
+            Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);
+            Route::get('/purchase-summary',[\App\Http\Controllers\WarehouseController::class, 'getPurchaseSummary']);
+            Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
+            Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
+            Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
+            Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
+            Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
+        });
     });
 
     // Modul Kasir - HR & OPEX
@@ -88,6 +106,10 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.expense');
         })->name('admin.expense');
 
+        // Modul Admin - Master Data & Pelanggan
+        Route::get('/admin/master-data', function () {
+            return view('admin.master-data');
+        })->name('admin.master-data');
         // Modul Admin - Master Data & Pelanggan
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
@@ -141,8 +163,35 @@ Route::prefix('api')->group(function () {
     Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
 
     // ===== M1 & POS: Transaction & FIFO =====
+    Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
+    Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+    Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
+
+    // ===== M7: Human Resource (HRIS) =====
+    Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+    Route::apiResource('attendances', \App\Http\Controllers\Api\AttendanceController::class);
+    Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+    Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
+    Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
+    Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
+    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class);
+    Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
+    Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+    Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
+
+    // ===== M8: OPEX / Expense Management =====
+    Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
+    Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
+    Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
+    Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
+
+    // ===== M9: Reports & Analytics =====
+    Route::get('reports/dashboard-stats', [\App\Http\Controllers\Api\ReportController::class, 'dashboardStats']);
+    Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
+    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
+    Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
 });
 
 require __DIR__.'/auth.php';

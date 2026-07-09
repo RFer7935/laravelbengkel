@@ -251,347 +251,262 @@
         </div>
     </main>
 
-    <!-- JS Report Engine -->
+    <!-- JS Report Engine: All 4 tabs load from real DB API -->
     <script>
-        let products = [];
-        let sales = [];
-        let opex = [];
-        let voids = [];
         let currentTab = "laba-rugi";
-
-        document.addEventListener("DOMContentLoaded", () => {
-            // Sync user details in footer
-            const currentUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
-            const footerName = document.querySelector("aside h4");
-            const footerRole = document.querySelector("aside span.text-emerald-100\\/70");
-            if (footerName) footerName.textContent = currentUser.name || currentUser.username;
-            if (footerRole) {
-                const roleNames = {
-                    admin: "Super Admin / Owner",
-                    kasir: "Kasir / Frontdesk",
-                    gudang: "Staf Gudang"
-                };
-                footerRole.textContent = roleNames[currentUser.role] || currentUser.role;
-            }
-
-            // Set Date
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            document.getElementById("header-date").innerText = dateStr;
-
-            // Load Data
-            loadAllData();
-            calculateAndRenderLabaRugi();
-            renderStockTable();
-            renderMontirTable();
-            renderVoidTable();
-        });
-
-        function loadAllData() {
-            products = JSON.parse(localStorage.getItem("bengkel_products") || "[]");
-            sales = JSON.parse(localStorage.getItem("bengkel_sales") || "[]");
-            voids = JSON.parse(localStorage.getItem("bengkel_voids") || "[]");
-
-            // Seed mock opex if empty
-            const storedOpex = localStorage.getItem("bengkel_opex");
-            if (storedOpex) {
-                opex = JSON.parse(storedOpex);
-            } else {
-                opex = [
-                    { id: 1, date: "2026-05-24", desc: "Token Listrik Bengkel", category: "Utilitas", amount: 300000, allocation: "Dibagi Rata", status: "approved", timestamp: "24/05/2026, 16:30" },
-                    { id: 2, date: "2026-05-24", desc: "Air Minum Galon Staf (Aqua)", category: "Konsumsi", amount: 40000, allocation: "Andi", status: "approved", timestamp: "24/05/2026, 11:00" },
-                    { id: 3, date: "2026-05-25", desc: "Bensin Pertamax (Motor Kurir)", category: "Utilitas", amount: 150000, allocation: "Budi", status: "pending", timestamp: "25/05/2026, 14:20" },
-                    { id: 4, date: "2026-05-25", desc: "Sapu & Alat Pel (Gudang Baru)", category: "Kebersihan", amount: 60000, allocation: "Dibagi Rata", status: "pending", timestamp: "25/05/2026, 10:15" }
-                ];
-                localStorage.setItem("bengkel_opex", JSON.stringify(opex));
-            }
-        }
+        let stockData = null; // cached stock data for search
 
         function formatRp(val) {
-            return new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
         function switchTab(tabName) {
             currentTab = tabName;
-            
-            // Hide all contents
-            document.getElementById("tab-content-laba-rugi").classList.add("hidden");
-            document.getElementById("tab-content-stok").classList.add("hidden");
-            document.getElementById("tab-content-montir").classList.add("hidden");
-            document.getElementById("tab-content-void").classList.add("hidden");
+            ['laba-rugi','stok','montir','void'].forEach(t => {
+                document.getElementById(`tab-content-${t}`).classList.add('hidden');
+                document.getElementById(`tab-btn-${t}`).className = 'pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
+            });
+            document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tabName}`).className = 'pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
 
-            // Reset tab styles
-            document.getElementById("tab-btn-laba-rugi").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all";
-            document.getElementById("tab-btn-stok").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all";
-            document.getElementById("tab-btn-montir").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all";
-            document.getElementById("tab-btn-void").className = "pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all";
-
-            // Show current content & tab active style
-            document.getElementById(`tab-content-${tabName}`).classList.remove("hidden");
-            document.getElementById(`tab-btn-${tabName}`).className = "pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold";
+            // Load data when tab is first shown
+            if (tabName === 'laba-rugi') loadLabaRugi();
+            if (tabName === 'stok') loadStokTable();
+            if (tabName === 'void') loadVoidTable();
         }
 
-        // Helper to check if item is service/jasa
-        function isServiceItem(item) {
-            const name = (item.name || "").toLowerCase();
-            const category = (item.category || "").toLowerCase();
-            return category === "jasa" || category === "jasa servis" || category === "paket bundling" || name.includes("jasa") || name.includes("servis") || (item.id && item.id.startsWith("bundle_")) || item.id === "jasa";
+        document.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            const dateEl = document.querySelector('.header-date-text');
+            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+            // Load default tab (laba-rugi) and montir
+            loadLabaRugi();
+            loadMontirTable();
+        });
+
+        // ══════════ TAB 1: LABA/RUGI ══════════
+        async function loadLabaRugi() {
+            try {
+                const res = await fetch('/api/reports/profit-loss');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                renderLabaRugi(data);
+            } catch (e) {
+                console.error('Load Laba/Rugi fail:', e);
+            }
         }
 
-        function calculateAndRenderLabaRugi() {
-            // Financial components per entity
-            const fin = {
-                Andi: { omsProd: 0, omsJasa: 0, hpp: 0, opex: 0 },
-                Budi: { omsProd: 0, omsJasa: 0, hpp: 0, opex: 0 },
-                Ceci: { omsProd: 0, omsJasa: 0, hpp: 0, opex: 0 }
+        function renderLabaRugi(data) {
+            const entities = data.entities || [];
+            const totals = data.totals || {};
+            // entity name → slug for IDs
+            const slugMap = {};
+            entities.forEach(e => {
+                const name = (e.entity_name || '').toLowerCase();
+                if (name.includes('andi')) slugMap[e.entity_id] = 'andi';
+                else if (name.includes('budi')) slugMap[e.entity_id] = 'budi';
+                else if (name.includes('ceci')) slugMap[e.entity_id] = 'ceci';
+            });
+
+            // Helper to set element text
+            const setId = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = formatRp(val || 0);
             };
 
-            // 1. Process Sales (Omset & HPP using FIFO splits)
-            sales.forEach(sale => {
-                const splits = sale.splits || [];
-                splits.forEach(split => {
-                    const isJasa = isServiceItem(split);
-                    
-                    // Split entity HPP and Revenue
-                    const entity = split.entity || "Andi";
-                    const revenue = parseFloat(split.revenue || 0);
-                    const qty = parseFloat(split.qty || 0);
-                    const buyPrice = parseFloat(split.buyPrice || 0);
-                    const hppVal = qty * buyPrice;
+            // Set entity cards
+            entities.forEach(e => {
+                const slug = slugMap[e.entity_id];
+                if (!slug) return;
+                setId(`lr-net-${slug}`, e.net_profit);
+                setId(`lr-oms-${slug}`, e.total_revenue);
+                setId(`lr-hpp-${slug}`, e.hpp);
+                setId(`lr-opex-${slug}`, e.opex);
 
-                    if (isJasa) {
-                        // Shared service split equally
-                        fin["Andi"].omsJasa += revenue / 3;
-                        fin["Budi"].omsJasa += revenue / 3;
-                        fin["Ceci"].omsJasa += revenue / 3;
-                    } else {
-                        if (fin[entity]) {
-                            fin[entity].omsProd += revenue;
-                            fin[entity].hpp += hppVal;
-                        }
-                    }
-                });
-
-                // Also check if sale has items not properly split (e.g. services that are not in splits)
-                // In transaksi-pos.blade.php, all cart items are processed into splits, so splits will have them.
+                // Ledger rows
+                setId(`row-omsprod-${slug}`, e.prod_revenue);
+                setId(`row-omsjasa-${slug}`, 0); // service rev per-entity not allocatable yet
+                setId(`row-oms-${slug}`, e.total_revenue);
+                setId(`row-hpp-${slug}`, e.hpp);
+                setId(`row-gross-${slug}`, e.gross_profit);
+                setId(`row-opex-${slug}`, e.opex);
+                setId(`row-net-${slug}`, e.net_profit);
             });
 
-            // 2. Process OPEX (Approved only)
-            opex.forEach(op => {
-                if (op.status === "approved") {
-                    const amount = parseFloat(op.amount || 0);
-                    if (op.allocation === "Dibagi Rata") {
-                        fin["Andi"].opex += amount / 3;
-                        fin["Budi"].opex += amount / 3;
-                        fin["Ceci"].opex += amount / 3;
-                    } else if (fin[op.allocation]) {
-                        fin[op.allocation].opex += amount;
-                    }
-                }
-            });
+            // Total card
+            const totalRev = (totals.revenue || 0) + (parseFloat(data.service_revenue) || 0);
+            setId('lr-net-total', totals.net);
+            setId('lr-oms-total', totalRev);
+            setId('lr-hpp-total', totals.hpp);
+            setId('lr-opex-total', totals.opex);
 
-            // Calculate Totals and Net
-            const total = {
-                omsProd: fin["Andi"].omsProd + fin["Budi"].omsProd + fin["Ceci"].omsProd,
-                omsJasa: fin["Andi"].omsJasa + fin["Budi"].omsJasa + fin["Ceci"].omsJasa,
-                hpp: fin["Andi"].hpp + fin["Budi"].hpp + fin["Ceci"].hpp,
-                opex: fin["Andi"].opex + fin["Budi"].opex + fin["Ceci"].opex
-            };
-
-            // Render into comparative table
-            const entities = ["Andi", "Budi", "Ceci"];
-            entities.forEach(ent => {
-                const entOms = fin[ent].omsProd + fin[ent].omsJasa;
-                const entGross = entOms - fin[ent].hpp;
-                const entNet = entGross - fin[ent].opex;
-
-                document.getElementById(`row-omsprod-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].omsProd);
-                document.getElementById(`row-omsjasa-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].omsJasa);
-                document.getElementById(`row-oms-${ent.toLowerCase()}`).innerText = formatRp(entOms);
-                document.getElementById(`row-hpp-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].hpp);
-                document.getElementById(`row-gross-${ent.toLowerCase()}`).innerText = formatRp(entGross);
-                document.getElementById(`row-opex-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].opex);
-                document.getElementById(`row-net-${ent.toLowerCase()}`).innerText = formatRp(entNet);
-
-                // Update Cards
-                document.getElementById(`lr-net-${ent.toLowerCase()}`).innerText = formatRp(entNet);
-                document.getElementById(`lr-oms-${ent.toLowerCase()}`).innerText = formatRp(entOms);
-                document.getElementById(`lr-hpp-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].hpp);
-                document.getElementById(`lr-opex-${ent.toLowerCase()}`).innerText = formatRp(fin[ent].opex);
-
-                // Set card styling based on positive/negative
-                const cardNet = document.getElementById(`lr-net-${ent.toLowerCase()}`);
-                if (entNet < 0) {
-                    cardNet.className = "text-xl font-extrabold text-rose-600";
-                } else {
-                    cardNet.className = "text-xl font-extrabold text-emerald-600";
-                }
-            });
-
-            // Render Totals
-            const omsTotal = total.omsProd + total.omsJasa;
-            const grossTotal = omsTotal - total.hpp;
-            const netTotal = grossTotal - total.opex;
-
-            document.getElementById(`row-omsprod-total`).innerText = formatRp(total.omsProd);
-            document.getElementById(`row-omsjasa-total`).innerText = formatRp(total.omsJasa);
-            document.getElementById(`row-oms-total`).innerText = formatRp(omsTotal);
-            document.getElementById(`row-hpp-total`).innerText = formatRp(total.hpp);
-            document.getElementById(`row-gross-total`).innerText = formatRp(grossTotal);
-            document.getElementById(`row-opex-total`).innerText = formatRp(total.opex);
-            document.getElementById(`row-net-total`).innerText = formatRp(netTotal);
-
-            // Update Total Card
-            document.getElementById(`lr-net-total`).innerText = formatRp(netTotal);
-            document.getElementById(`lr-oms-total`).innerText = formatRp(omsTotal);
-            document.getElementById(`lr-hpp-total`).innerText = formatRp(total.hpp);
-            document.getElementById(`lr-opex-total`).innerText = formatRp(total.opex);
+            // Total ledger rows
+            setId('row-omsprod-total', totals.prod_revenue);
+            setId('row-omsjasa-total', data.service_revenue);
+            setId('row-oms-total', totalRev);
+            setId('row-hpp-total', totals.hpp);
+            setId('row-gross-total', totals.gross_profit);
+            setId('row-opex-total', totals.opex);
+            setId('row-net-total', totals.net);
         }
 
-        function renderStockTable() {
-            const searchQuery = document.getElementById("stok-search").value.toLowerCase();
-            const showOnlyLow = document.getElementById("filter-low-stock").checked;
-            const tbody = document.getElementById("stok-table-body");
-            tbody.innerHTML = "";
+        // ══════════ TAB 2: STOK AKTUAL ══════════
+        async function loadStokTable() {
+            const tbody = document.getElementById('stok-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
 
-            // Get current batches for breakdown
-            const batches = JSON.parse(localStorage.getItem("bengkel_batches") || "[]");
+            try {
+                const res = await fetch('/api/reports/stock-actual');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                stockData = data.products || [];
+                renderStockTable();
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500">Gagal memuat data stok</td></tr>';
+                console.error('Load stok fail:', e);
+            }
+        }
 
-            // Filter products
-            const filteredProducts = products.filter(p => {
-                // Ignore service virtual products
-                if (p.category === "Paket Bundling" || p.category === "Jasa" || p.id.startsWith("bundle_")) return false;
+        window.renderStockTable = function() {
+            const tbody = document.getElementById('stok-table-body');
+            if (!tbody || !stockData) return;
 
-                const nameMatch = (p.name || "").toLowerCase().includes(searchQuery) || (p.sku || "").toLowerCase().includes(searchQuery);
-                const lowMatch = !showOnlyLow || p.stock <= p.min;
-                return nameMatch && lowMatch;
-            });
+            const search = (document.getElementById('stok-search')?.value || '').toLowerCase();
+            const lowStockOnly = document.getElementById('filter-low-stock')?.checked || false;
 
-            if (filteredProducts.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">
-                            Produk tidak ditemukan atau tidak memenuhi filter
-                        </td>
-                    </tr>
-                `;
+            let filtered = stockData;
+            if (search) {
+                filtered = filtered.filter(p => p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search));
+            }
+            if (lowStockOnly) {
+                filtered = filtered.filter(p => p.is_critical);
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Tidak ada data stok ditemukan</td></tr>';
                 return;
             }
 
-            filteredProducts.forEach(p => {
-                // Calculate breakdown from batches
-                const productBatches = batches.filter(b => b.productId === p.id && b.remaining > 0);
-                const entStock = { Andi: 0, Budi: 0, Ceci: 0 };
-                productBatches.forEach(b => {
-                    const ent = b.entity || "Andi";
-                    if (entStock[ent] !== undefined) {
-                        entStock[ent] += parseFloat(b.remaining || 0);
-                    }
-                });
+            tbody.innerHTML = '';
+            filtered.forEach(p => {
+                const byEntity = p.by_entity || [];
+                const qtyAndi = byEntity[0]?.qty ?? 0;
+                const qtyBudi = byEntity[1]?.qty ?? 0;
+                const qtyCeci = byEntity[2]?.qty ?? 0;
 
-                const tr = document.createElement("tr");
-                tr.className = `hover:bg-slate-50/50 transition-colors ${p.stock <= p.min ? 'bg-rose-50/20' : ''}`;
-                
-                tr.innerHTML = `
-                    <td class="px-6 py-4">
-                        <span class="text-slate-800 font-bold block">${p.name}</span>
-                        <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${p.sku} | Kategori: ${p.category}</span>
-                    </td>
-                    <td class="px-6 py-4 text-center font-semibold text-slate-700">${entStock.Andi} Pcs</td>
-                    <td class="px-6 py-4 text-center font-semibold text-slate-700">${entStock.Budi} Pcs</td>
-                    <td class="px-6 py-4 text-center font-semibold text-slate-700">${entStock.Ceci} Pcs</td>
-                    <td class="px-6 py-4 text-center font-extrabold text-slate-850">${p.stock} Pcs</td>
-                    <td class="px-6 py-4 text-center">
-                        ${p.stock <= p.min 
-                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded border border-rose-100 bg-rose-50 text-rose-700 font-extrabold text-[8px] uppercase tracking-wide">Kritis (Min: ${p.min})</span>`
-                            : `<span class="inline-flex items-center px-2 py-0.5 rounded border border-emerald-100 bg-emerald-50 text-emerald-700 font-extrabold text-[8px] uppercase tracking-wide">Aman</span>`
-                        }
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function renderMontirTable() {
-            const tbody = document.getElementById("montir-table-body");
-            tbody.innerHTML = "";
-
-            // Init performance metrics for all known montirs
-            const perf = {
-                "Andi Pratama": { count: 0, revenue: 0 },
-                "Budi Setiawan": { count: 0, revenue: 0 },
-                "Ceci Lestari": { count: 0, revenue: 0 },
-                "Doni Nugroho": { count: 0, revenue: 0 },
-                "Eko Prasetyo": { count: 0, revenue: 0 }
-            };
-
-            // Loop sales and aggregate
-            sales.forEach(sale => {
-                const mechName = sale.mechanic || "Agus Supriatno";
-                // If not in performance map, add it
-                if (!perf[mechName]) {
-                    perf[mechName] = { count: 0, revenue: 0 };
+                let statusBadge = '<span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">Aman</span>';
+                if (p.is_critical) {
+                    statusBadge = '<span class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full">Kritis</span>';
                 }
 
-                perf[mechName].count++;
-
-                // Sum up service revenue in this sale
-                const splits = sale.splits || [];
-                splits.forEach(split => {
-                    if (isServiceItem(split)) {
-                        perf[mechName].revenue += parseFloat(split.revenue || 0);
-                    }
-                });
-            });
-
-            // Sort by commission desc
-            const sortedMontirs = Object.keys(perf).sort((a, b) => perf[b].revenue - perf[a].revenue);
-
-            sortedMontirs.forEach(m => {
-                const data = perf[m];
-                const comm = data.revenue * 0.10; // 10% commission
-
-                const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-50/50 transition-colors";
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/50 transition-colors';
                 tr.innerHTML = `
-                    <td class="px-6 py-4 font-bold text-slate-800">${m}</td>
-                    <td class="px-6 py-4 text-center font-bold text-slate-700">${data.count} Antrean</td>
-                    <td class="px-6 py-4 text-right text-slate-700">${formatRp(data.revenue)}</td>
-                    <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(comm)}</td>
+                    <td class="px-6 py-4"><span class="font-bold text-slate-800">${p.name}</span><br><span class="text-[10px] text-slate-400 font-mono">${p.sku}</span></td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyAndi)}</td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyBudi)}</td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyCeci)}</td>
+                    <td class="px-6 py-4 text-center font-extrabold text-slate-850">${formatFloat(p.total_qty)}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
                 `;
                 tbody.appendChild(tr);
             });
+        };
+
+        function formatFloat(val) {
+            const n = parseFloat(val) || 0;
+            return Number.isInteger(n) ? n.toString() : n.toFixed(2);
         }
 
-        function renderVoidTable() {
-            const tbody = document.getElementById("void-table-body");
-            tbody.innerHTML = "";
+        // ══════════ TAB 3: PERFORM MONTIR ══════════
+        async function loadMontirTable() {
+            const tbody = document.getElementById('montir-table-body');
+            tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
 
-            if (voids.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">
-                            Tidak ada transaksi void terdaftar
-                        </td>
-                    </tr>
-                `;
-                return;
+            try {
+                const [empRes, commRes] = await Promise.all([
+                    fetch('/api/employees'),
+                    fetch('/api/commissions')
+                ]);
+                const employees = await empRes.json();
+                const commissions = await commRes.json();
+
+                const perf = {};
+                (employees || []).forEach(e => { perf[e.id] = { name: e.name, count: 0, revenue: 0, commission: 0 }; });
+                (commissions || []).forEach(c => {
+                    const eid = c.employee_id || c.employee?.id;
+                    if (perf[eid]) {
+                        perf[eid].count++;
+                        const rev = parseFloat(c.service_revenue || c.amount || 0);
+                        perf[eid].revenue += rev;
+                        perf[eid].commission += parseFloat(c.commission_amount || c.commission || 0);
+                    }
+                });
+
+                const sorted = Object.values(perf).sort((a, b) => b.commission - a.commission);
+                tbody.innerHTML = '';
+                if (sorted.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Belum ada data komisi</td></tr>';
+                    return;
+                }
+                sorted.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 font-bold text-slate-800">${p.name}</td>
+                        <td class="px-6 py-4 text-center font-bold text-slate-700">${p.count} Antrean</td>
+                        <td class="px-6 py-4 text-right text-slate-700">${formatRp(p.revenue)}</td>
+                        <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.commission)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
+                console.error('Load montir fail:', e);
             }
+        }
 
-            voids.forEach(v => {
-                const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-50/50 transition-colors";
-                tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-400 font-normal text-xs whitespace-nowrap">${v.timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800 font-mono text-xs">${v.invoice}</td>
-                    <td class="px-6 py-4 font-semibold text-slate-600">${v.cashier}</td>
-                    <td class="px-6 py-4 text-xs text-slate-500 max-w-xs truncate" title="${v.items || ''}">${v.items || '-'}</td>
-                    <td class="px-6 py-4 text-right font-extrabold text-rose-600 whitespace-nowrap">${formatRp(v.amount)}</td>
-                    <td class="px-6 py-4 text-xs text-slate-500 font-medium italic">${v.reason || '-'}</td>
-                `;
-                tbody.appendChild(tr);
+        // ══════════ TAB 4: VOID TRANSACTIONS ══════════
+        async function loadVoidTable() {
+            const tbody = document.getElementById('void-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
+
+            try {
+                const res = await fetch('/api/reports/void-transactions');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const voids = data.voids || [];
+
+                tbody.innerHTML = '';
+                if (voids.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Belum ada transaksi void</td></tr>';
+                    return;
+                }
+
+                voids.forEach(v => {
+                    const itemsHtml = (v.items || []).map(item =>
+                        `${item.product_name} x${formatFloat(item.quantity)} @ ${formatRp(item.unit_price)}`
+                    ).join('<br>') || 'Tidak ada item';
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-xs text-slate-500 font-mono">${v.voided_at}</td>
+                        <td class="px-6 py-4 font-bold text-slate-800 font-mono text-xs">${v.invoice_number}</td>
+                        <td class="px-6 py-4 text-slate-700">${v.cashier_name}</td>
+                        <td class="px-6 py-4 text-xs text-slate-600 max-w-[200px]">${itemsHtml}</td>
+                        <td class="px-6 py-4 text-right font-bold text-rose-600">${formatRp(v.grand_total)}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500 italic max-w-[150px]">${v.void_reason}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500">Gagal memuat data void</td></tr>';
+                console.error('Load void fail:', e);
+            }
         }
     </script>
     @include('partials.footer-scripts')
