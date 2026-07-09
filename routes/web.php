@@ -7,6 +7,11 @@ use App\Http\Controllers\Inventory\ProductController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\ServerHealthController;
+use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\ExportController;
+use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\ScheduleSettingController;
 
 Route::redirect('/', '/choose-role')->name('dashboard');
 
@@ -127,6 +132,16 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.settings');
         })->name('admin.settings');
 
+        // M11: Backup & Export page
+        Route::get('/admin/backup', function () {
+            return view('admin.backup');
+        })->name('admin.backup');
+
+        // M11: Catalog page
+        Route::get('/admin/catalog', function () {
+            return view('admin.catalog');
+        })->name('admin.catalog');
+
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
@@ -143,6 +158,40 @@ Route::middleware(['auth'])->group(function () {
 
     // API alerts (accessible to all authenticated roles)
     Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock');
+
+    // ═══════════ M11: Server Health & Online Users ═══════════
+    Route::get('/api/server/health', [ServerHealthController::class, 'health']);
+    Route::get('/api/server/online-users', [ServerHealthController::class, 'onlineUsers']);
+    Route::post('/api/server/heartbeat', [ServerHealthController::class, 'heartbeat']);
+
+    // ═══════════ M11: Backup Management (admin only via middleware on page) ═══════════
+    Route::get('/api/backups', [BackupController::class, 'index']);
+    Route::post('/api/backups/create', [BackupController::class, 'create']);
+    Route::get('/api/backups/status', [BackupController::class, 'status']);
+    Route::get('/api/backups/{filename}/download', [BackupController::class, 'download']);
+    Route::post('/api/backups/{filename}/restore', [BackupController::class, 'restore']);
+    Route::delete('/api/backups/{filename}', [BackupController::class, 'destroy']);
+
+    // ═══════════ M11: Export Management ═══════════
+    Route::get('/api/export/all', [ExportController::class, 'exportAll']);
+    Route::get('/api/export/products', [ExportController::class, 'exportProducts']);
+    Route::get('/api/export/sales', [ExportController::class, 'exportSales']);
+    Route::get('/api/export/customers', [ExportController::class, 'exportCustomers']);
+    Route::get('/api/export/inventory', [ExportController::class, 'exportInventory']);
+    Route::get('/api/export/expenses', [ExportController::class, 'exportExpenses']);
+    Route::get('/api/export/payroll', [ExportController::class, 'exportPayroll']);
+    Route::get('/api/exports', [ExportController::class, 'index']);
+    Route::get('/api/exports/{filename}/download', [ExportController::class, 'download']);
+        Route::delete('/api/exports/{filename}', [ExportController::class, 'destroy']);
+
+        // ═══════════ M11: Schedule Settings ═══════════
+        Route::get('/api/settings/schedule', [ScheduleSettingController::class, 'index']);
+        Route::put('/api/settings/schedule', [ScheduleSettingController::class, 'update']);
+
+    // ═══════════ M11: Catalog ═══════════
+    Route::get('/api/catalog/preview', [CatalogController::class, 'preview']);
+    Route::get('/api/catalog/pdf', [CatalogController::class, 'generatePdf']);
+    Route::get('/api/catalog/excel', [CatalogController::class, 'generateExcel']);
 });
 
 // ===== M2-M3 API Routes: Master Data & Price Engine =====

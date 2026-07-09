@@ -1133,7 +1133,7 @@
                 body: JSON.stringify(payload),
             })
             .then(r => {
-                if (!r.ok) throw new Error('Server error');
+                if (!r.ok) throw new Error('Kesalahan server');
                 return r.json();
             })
             .then(result => {

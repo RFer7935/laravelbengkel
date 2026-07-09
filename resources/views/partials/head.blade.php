@@ -11,9 +11,16 @@
     
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     <style>
         body {
             font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        }
+        body.swal2-shown,
+        body.swal2-toast-shown {
+            padding-right: 0 !important;
         }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">

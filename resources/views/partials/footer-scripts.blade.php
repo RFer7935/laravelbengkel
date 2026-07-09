@@ -1,3 +1,55 @@
+<!-- Swal Helper -->
+<script>
+    const Swal = window.Swal.mixin({
+        heightAuto: false,
+        scrollbarPadding: false,
+    });
+
+    window.SwalConfirm = function(title, text, icon = 'warning', confirmText = 'Ya, Lanjutkan', danger = false) {
+        return Swal.fire({
+            title: title,
+            text: text || '',
+            icon: icon,
+            showCancelButton: true,
+            confirmButtonColor: danger ? '#d33' : '#13B077',
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: confirmText,
+            cancelButtonText: 'Batal',
+        }).then((result) => result.isConfirmed);
+    };
+
+    window.SwalToast = function(icon, title) {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true,
+        });
+        return Toast.fire({ icon, title });
+    };
+
+    window.SwalError = function(title, text) {
+        return Swal.fire({
+            icon: 'error',
+            title: title,
+            text: text || '',
+            confirmButtonColor: '#13B077',
+        });
+    };
+
+    window.SwalSuccess = async function(title, text) {
+        await Swal.fire({
+            icon: 'success',
+            title: title,
+            text: text || '',
+            confirmButtonColor: '#13B077',
+            timer: 2000,
+            showConfirmButton: false,
+        });
+    };
+</script>
+
 <!-- Profile & Avatar Synchronization -->
 <script>
     document.addEventListener("DOMContentLoaded", () => {

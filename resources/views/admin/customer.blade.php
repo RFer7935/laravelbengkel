@@ -195,7 +195,8 @@
         }
 
         async function deleteCustomer(id) {
-            if (!confirm('Yakin ingin menghapus pelanggan ini?')) return;
+            const confirmed = await SwalConfirm('Hapus Pelanggan?', 'Pelanggan ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
 
             try {
                 const res = await fetch(`${API_BASE}/${id}`, {

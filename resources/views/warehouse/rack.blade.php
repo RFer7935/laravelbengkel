@@ -219,22 +219,23 @@
 
         async function submitPerpindahan() {
             if (!selectedProduct) {
-                alert('Pilih produk terlebih dahulu!');
+                SwalError('Kesalahan', 'Pilih produk terlebih dahulu!');
                 return;
             }
 
             const toRackId = document.getElementById('rak_tujuan').value;
             if (!toRackId) {
-                alert('Pilih rak tujuan!');
+                SwalError('Kesalahan', 'Pilih rak tujuan!');
                 return;
             }
 
             if (selectedProduct.rack_location_id == toRackId) {
-                alert('Rak tujuan tidak boleh sama dengan rak asal!');
+                SwalError('Kesalahan', 'Rak tujuan tidak boleh sama dengan rak asal!');
                 return;
             }
 
-            if (!confirm('Pindahkan ' + selectedProduct.name + ' ke rak tujuan?')) return;
+            const confirmed = await SwalConfirm('Pindahkan Produk?', `Pindahkan ${selectedProduct.name} ke rak tujuan?`, 'question', 'Pindahkan');
+            if (!confirmed) return;
 
             try {
                 const res = await fetch('/api/warehouse/rack-transfer', {
@@ -251,7 +252,7 @@
 
                 const data = await res.json();
                 if (data.success) {
-                    alert(data.message);
+                    SwalSuccess('Berhasil', data.message);
                     loadHistory();
                     loadProducts();
                     document.getElementById('prod_select').value = '';
@@ -259,11 +260,11 @@
                     document.getElementById('alasan_pindah').value = '';
                     document.getElementById('info_stok_asal').value = 'Pilih produk terlebih dahulu';
                 } else {
-                    alert('Gagal: ' + (data.message || 'Unknown error'));
+                    SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
                 }
             } catch (e) {
                 console.error('submitPerpindahan:', e);
-                alert('Error: ' + e.message);
+                SwalError('Kesalahan', e.message);
             }
         }
 
