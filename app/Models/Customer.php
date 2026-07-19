@@ -48,8 +48,7 @@ class Customer extends Model
      */
     public function sales(): HasMany
     {
-        // return $this->hasMany(Sale::class, 'customer_id');
-        throw new \RuntimeException('Sale relation not yet implemented (M5 POS).');
+        return $this->hasMany(Sale::class, 'customer_id');
     }
 
     // ========== Accessors ==========

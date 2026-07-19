@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 
 use App\Traits\Auditable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active', 'last_activity_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -57,7 +57,24 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_activity_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Scope: users active within the last N minutes.
+     */
+    public function scopeOnline($query, int $minutes = 5)
+    {
+        return $query->where('last_activity_at', '>=', now()->subMinutes($minutes));
+    }
+
+    /**
+     * Accessor: is the user currently online?
+     */
+    public function getIsOnlineAttribute(): bool
+    {
+        return $this->last_activity_at && $this->last_activity_at >= now()->subMinutes(5);
     }
 }

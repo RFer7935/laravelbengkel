@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+
+class BackupDatabaseCommand extends Command
+{
+    protected $signature = 'app:backup-database
+                            {--compress : Compress the backup with gzip (default: true)}
+                            {--filename= : Custom filename for the backup}';
+
+    protected $description = 'Backup MySQL database to a compressed SQL file in storage/app/backups/';
+
+    public function handle(): int
+    {
+        $this->info('Starting database backup...');
+
+        // Ensure backup directory exists
+        $backupDir = storage_path('app/backups');
+        if (!is_dir($backupDir)) {
+            mkdir($backupDir, 0755, true);
+        }
+
+        $filename = $this->option('filename')
+            ?: 'bengkelpro_' . now()->format('Y-m-d_H-i-s') . '.sql';
+
+        $dbHost = config('database.connections.mysql.host');
+        $dbPort = config('database.connections.mysql.port', '3306');
+        $dbName = config('database.connections.mysql.database');
+        $dbUser = config('database.connections.mysql.username');
+        $dbPass = config('database.connections.mysql.password');
+
+        $sqlPath = $backupDir . '/' . $filename;
+        $gzPath = $sqlPath . '.gz';
+
+        // Build mysqldump command
+        $command = sprintf(
+            'mysqldump --host=%s --port=%s --user=%s --password=%s --single-transaction --routines --triggers --no-tablespaces %s',
+            escapeshellarg($dbHost),
+            escapeshellarg($dbPort),
+            escapeshellarg($dbUser),
+            escapeshellarg($dbPass),
+            escapeshellarg($dbName)
+        );
+
+        // Execute mysqldump
+        $this->info("Dumping database '{$dbName}'...");
+
+        $output = [];
+        $exitCode = 0;
+        exec($command . ' 2>&1', $output, $exitCode);
+
+        if ($exitCode !== 0) {
+            $errorMsg = implode("\n", $output);
+            $this->error("mysqldump failed (exit code {$exitCode}): {$errorMsg}");
+            Log::error("Database backup failed", ['error' => $errorMsg, 'exit_code' => $exitCode]);
+
+            // Log ke audit_logs jika tabel ada
+            $this->logAudit('backup_failed', $errorMsg);
+
+            return Command::FAILURE;
+        }
+
+        // Write SQL content
+        $sqlContent = implode("\n", $output);
+        file_put_contents($sqlPath, $sqlContent);
+
+        // Compress to gzip
+        $compressed = gzencode($sqlContent, 9);
+        file_put_contents($gzPath, $compressed);
+
+        // Remove uncompressed SQL file
+        @unlink($sqlPath);
+
+        $sizeBytes = filesize($gzPath);
+        $sizeMb = round($sizeBytes / 1048576, 2);
+
+        $this->info("✅ Backup berhasil: {$filename}.gz ({$sizeMb} MB)");
+        $this->info("📁 Lokasi: {$gzPath}");
+
+        // Log ke audit_logs
+        $this->logAudit('backup_success', "Backup created: {$filename}.gz ({$sizeMb} MB)");
+
+        // Store last backup timestamp for catch-up mechanism
+        $this->storeLastBackupTimestamp();
+
+        // Run cleanup of old backups (> 7 days)
+        $this->call('app:cleanup-backups');
+
+        return Command::SUCCESS;
+    }
+
+    private function logAudit(string $action, string $details): void
+    {
+        try {
+            DB::table('audit_logs')->insert([
+                'user_id'      => null,
+                'action'       => $action,
+                'module'       => 'backup',
+                'subject_type' => 'System',
+                'subject_id'   => null,
+                'old_values'   => null,
+                'new_values'   => json_encode(['details' => $details]),
+                'ip_address'   => '127.0.0.1',
+                'user_agent'   => 'Artisan CLI',
+                'created_at'   => now(),
+                'updated_at'   => now(),
+            ]);
+        } catch (\Exception $e) {
+            // Silently fail if audit_logs table doesn't exist
+        }
+    }
+
+    private function storeLastBackupTimestamp(): void
+    {
+        $metaFile = storage_path('app/backups/.last_backup');
+        file_put_contents($metaFile, now()->toIso8601String());
+    }
+}

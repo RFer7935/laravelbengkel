@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Models\Category;
+use App\Models\Brand;
+use App\Models\StockBatch;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class CatalogController extends Controller
+{
+    /**
+     * Preview catalog data (JSON).
+     * GET /api/catalog/preview
+     */
+    public function preview(Request $request): JsonResponse
+    {
+        $products = $this->getFilteredProducts($request);
+
+        return response()->json([
+            'products'   => $products,
+            'total'      => $products->count(),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'brands'     => Brand::orderBy('name')->get(['id', 'name']),
+            'filters'    => [
+                'category_id' => $request->category_id,
+                'brand_id'    => $request->brand_id,
+                'in_stock'    => $request->boolean('in_stock', false),
+                'price_tier'  => $request->input('price_tier', 1),
+            ],
+        ]);
+    }
+
+    /**
+     * Generate catalog as PDF.
+     * GET /api/catalog/pdf
+     */
+    public function generatePdf(Request $request)
+    {
+        $products = $this->getFilteredProducts($request);
+        $priceTier = (int) $request->input('price_tier', 1);
+
+        $data = [
+            'products'    => $products,
+            'price_tier'  => $priceTier,
+            'bengkel_name' => $request->input('bengkel_name', 'BengkelPro'),
+            'bengkel_address' => $request->input('bengkel_address', ''),
+            'bengkel_phone'   => $request->input('bengkel_phone', ''),
+            'generated_at'    => now()->format('d F Y, H:i'),
+            'filters'         => [
+                'category' => $request->category_id ? Category::find($request->category_id)?->name : 'Semua',
+                'brand'    => $request->brand_id ? Brand::find($request->brand_id)?->name : 'Semua',
+                'in_stock' => $request->boolean('in_stock') ? 'Ya' : 'Semua',
+            ],
+        ];
+
+        $pdf = Pdf::loadView('exports.catalog-pdf', $data)
+            ->setPaper('a4', 'portrait')
+            ->setOption('isRemoteEnabled', false)
+            ->setOption('defaultFont', 'sans-serif');
+
+        $filename = 'katalog_bengkelpro_' . now()->format('Y-m-d') . '.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Generate catalog as Excel.
+     * GET /api/catalog/excel
+     */
+    public function generateExcel(Request $request): BinaryFileResponse
+    {
+        $products = $this->getFilteredProducts($request);
+        $priceTier = (int) $request->input('price_tier', 1);
+        $bengkelName = $request->input('bengkel_name', 'BengkelPro');
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Katalog Produk');
+
+        // Title row
+        $sheet->setCellValue('A1', 'KATALOG PRODUK - ' . strtoupper($bengkelName));
+        $sheet->mergeCells('A1:G1');
+        $sheet->getStyle('A1')->applyFromArray([
+            'font'      => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '13B077']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
+        // Info row
+        $sheet->setCellValue('A2', 'Dicetak: ' . now()->format('d F Y, H:i') . ' | Tier Harga: ' . $priceTier);
+        $sheet->mergeCells('A2:G2');
+        $sheet->getStyle('A2')->applyFromArray([
+            'font'      => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '666666']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
+        // Headers
+        $headers = ['No', 'SKU', 'Nama Produk', 'Kategori', 'Brand', 'Harga Jual', 'Stok'];
+        $sheet->fromArray($headers, null, 'A4');
+        $sheet->getStyle('A4:G4')->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 11],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '13B077']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ]);
+
+        $row = 5;
+        foreach ($products as $i => $p) {
+            $sheet->fromArray([
+                $i + 1,
+                $p['sku'],
+                $p['name'],
+                $p['category'],
+                $p['brand'],
+                $p['price'],
+                $p['stock'],
+            ], null, "A{$row}");
+
+            // Alternate row color
+            if ($i % 2 === 1) {
+                $sheet->getStyle("A{$row}:G{$row}")->applyFromArray([
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F0FDF4']],
+                ]);
+            }
+
+            $row++;
+        }
+
+        // Auto-size columns
+        foreach (range('A', 'G') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        // Footer
+        $sheet->setCellValue("A{$row}", '');
+        $row++;
+        $sheet->setCellValue("A{$row}", "Total: {$products->count()} produk | Generated by BengkelPro v2.0");
+        $sheet->mergeCells("A{$row}:G{$row}");
+        $sheet->getStyle("A{$row}")->applyFromArray([
+            'font'      => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '999999']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
+        $filename = 'katalog_bengkelpro_' . now()->format('Y-m-d') . '.xlsx';
+        $tempPath = storage_path('app/exports/' . $filename);
+
+        if (!is_dir(dirname($tempPath))) {
+            mkdir(dirname($tempPath), 0755, true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($tempPath);
+
+        return response()->download($tempPath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
+     * Get filtered products for catalog.
+     */
+    private function getFilteredProducts(Request $request)
+    {
+        $priceTier = (int) $request->input('price_tier', 1);
+        $priceField = 'price_tier_' . min(max($priceTier, 1), 4);
+
+        $query = Product::with(['category', 'brand', 'baseUnit'])
+            ->where('product_type', '!=', 'service')
+            ->orderBy('name');
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', $request->brand_id);
+        }
+
+        $products = $query->get()->map(function ($p) use ($priceField) {
+            $totalStock = StockBatch::where('product_id', $p->id)
+                ->where('quantity_remaining', '>', 0)
+                ->sum('quantity_remaining');
+
+            return [
+                'id'       => $p->id,
+                'sku'      => $p->sku,
+                'name'     => $p->name,
+                'category' => $p->category?->name ?? '-',
+                'brand'    => $p->brand?->name ?? '-',
+                'unit'     => $p->baseUnit?->abbreviation ?? '-',
+                'price'    => (float) $p->{$priceField},
+                'stock'    => (float) $totalStock,
+            ];
+        });
+
+        // Filter in-stock only
+        if ($request->boolean('in_stock', false)) {
+            $products = $products->filter(fn ($p) => $p['stock'] > 0)->values();
+        }
+
+        return $products;
+    }
+}

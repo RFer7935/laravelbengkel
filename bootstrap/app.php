@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'audit' => \App\Http\Middleware\TrackAudit::class,
             'hide.hpp' => \App\Http\Middleware\HideHpp::class,
         ]);
+        $middleware->web(append: [
+            \App\Http\Middleware\TrackUserActivity::class,
+        ]);
         $middleware->redirectGuestsTo('/login');
 
         $middleware->redirectUsersTo(function (Request $request) {

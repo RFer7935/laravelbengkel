@@ -22,12 +22,82 @@ class SaleController extends Controller
     }
 
     /**
+     * List sales with optional date filter.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = Sale::with(['customer', 'cashier', 'items.product', 'items.itemBatches'])
+            ->orderByDesc('created_at');
+
+        if ($request->filled('date')) {
+            $query->whereDate('created_at', $request->input('date'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        $sales = $query->get()->map(function ($sale) {
+            $items = $sale->items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'product_name' => $item->product?->name ?? $item->custom_print_name ?? 'Produk Dihapus',
+                    'quantity' => (float) $item->quantity,
+                    'unit_price' => (float) $item->unit_price,
+                    'discount_amount' => (float) $item->discount_amount,
+                    'subtotal' => (float) $item->subtotal,
+                ];
+            });
+            return [
+                'id' => $sale->id,
+                'invoice_number' => $sale->invoice_number,
+                'customer_name' => $sale->customer?->name ?? 'Umum',
+                'cashier_name' => $sale->cashier?->name ?? 'Tidak diketahui',
+                'mechanic_id' => $sale->mechanic_id,
+                'plate_number' => $sale->plate_number,
+                'motorcycle_type' => $sale->motorcycle_type,
+                'items' => $items,
+                'subtotal' => (float) $sale->subtotal,
+                'discount_amount' => (float) $sale->discount_amount,
+                'tax_amount' => (float) $sale->tax_amount,
+                'grand_total' => (float) $sale->grand_total,
+                'payment_method' => $sale->payment_method,
+                'cash_received' => (float) $sale->cash_received,
+                'change_amount' => (float) $sale->change_amount,
+                'status' => $sale->status,
+                'void_reason' => $sale->void_reason,
+                'created_at' => $sale->created_at->format('Y-m-d H:i:s'),
+            ];
+        });
+
+        return response()->json($sales);
+    }
+
+    /**
+     * Show single sale with full detail.
+     */
+    public function show(Sale $sale): JsonResponse
+    {
+        $sale->load(['customer', 'cashier', 'voidedBy', 'items.product', 'items.itemBatches.stockBatch.entity']);
+        return response()->json($sale);
+    }
+
+    /**
      * Record a new sale transaction and deduct stock using FIFO.
      */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'nullable|exists:customers,id',
             'mechanic_id' => 'nullable|integer',
             'plate_number' => 'nullable|string|max:50',
             'motorcycle_type' => 'nullable|string|max:100',

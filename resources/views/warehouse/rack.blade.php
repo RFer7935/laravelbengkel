@@ -28,9 +28,7 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Suku Cadang</label>
                         <div class="relative">
                             <select id="prod_select" onchange="updateStockDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                <option value="Oli Shell Advance Ultra" data-rak="Rak A-1" data-batch="BCH-SL-ADV-001-A-20260525" data-stok="20" data-unit="Liter">Oli Shell Advance Ultra</option>
-                                <option value="Brake Pad Honda Vario" data-rak="Rak B-3" data-batch="BCH-BP-VAR-150-A-20260525" data-stok="50" data-unit="Pcs">Brake Pad Honda Vario</option>
-                                <option value="Rantai Motor DID" data-rak="Rak A-2" data-batch="BCH-RT-DID-110-B-20260525" data-stok="15" data-unit="Pcs">Rantai Motor DID</option>
+
                             </select>
                             <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -43,7 +41,7 @@
                     <!-- 2. Informasi Stok Asal (Read-only) -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Lokasi Asal & Stok Aktif</label>
-                        <input type="text" id="info_stok_asal" value="Rak A-1 (Batch: BCH-SL-ADV-001-A-20260525) - Stok: 20 Liter" readonly
+                        <input type="text" id="info_stok_asal" value="Pilih produk terlebih dahulu" readonly
                             class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-500">
                     </div>
 
@@ -62,11 +60,6 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Lokasi Rak Tujuan</label>
                         <div class="relative">
                             <select id="rak_tujuan" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                <option value="Rak B-1">Rak B-1</option>
-                                <option value="Rak B-3">Rak B-3</option>
-                                <option value="Rak C-1">Rak C-1</option>
-                                <option value="Rak C-2">Rak C-2</option>
-                                <option value="Rak A-2">Rak A-2</option>
                             </select>
                             <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -115,26 +108,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="history_tbody">
-                            <!-- Pre-filled Row 1 -->
-                            <tr class="hover:bg-slate-50/40 transition-colors">
-                                <td class="px-6 py-4 text-slate-400 font-normal">09:30 WIB</td>
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Oli Shell Advance Ultra</td>
-                                <td class="px-6 py-4 text-slate-500">Rak A-1</td>
-                                <td class="px-6 py-4 text-emerald-800 font-bold">Rak B-1</td>
-                                <td class="px-6 py-4">5 Liter</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Merapikan baris depan display</td>
-                                <td class="px-6 py-4 text-slate-700">Slamet Riadi</td>
-                            </tr>
-                            <!-- Pre-filled Row 2 -->
-                            <tr class="hover:bg-slate-50/40 transition-colors">
-                                <td class="px-6 py-4 text-slate-400 font-normal">Kemarin, 15:45</td>
-                                <td class="px-6 py-4 text-slate-800 font-semibold">Brake Pad Honda Vario</td>
-                                <td class="px-6 py-4 text-slate-500">Rak B-3</td>
-                                <td class="px-6 py-4 text-emerald-800 font-bold">Rak C-1</td>
-                                <td class="px-6 py-4">10 Pcs</td>
-                                <td class="px-6 py-4 text-slate-500 font-normal">Penyelarasan jenis item sejenis</td>
-                                <td class="px-6 py-4 text-slate-700">Slamet Riadi</td>
-                            </tr>
+                            <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -145,50 +119,160 @@
 
     <!-- JS Logic -->
     <script>
-        function updateStockDetails() {
-            const prodSelect = document.getElementById('prod_select');
-            const selectedOpt = prodSelect.options[prodSelect.selectedIndex];
+        // ── Global state ──
+        let products = [];
+        let rackLocations = [];
+        let selectedProduct = null;
 
-            const rak = selectedOpt.getAttribute('data-rak');
-            const batch = selectedOpt.getAttribute('data-batch');
-            const stok = selectedOpt.getAttribute('data-stok');
-            const unit = selectedOpt.getAttribute('data-unit');
-
-            // Update read-only stock info
-            document.getElementById('info_stok_asal').value = `${rak} (Batch: ${batch}) - Stok: ${stok} ${unit}`;
-            
-            // Update qty inputs limits
-            const qtyInput = document.getElementById('qty_pindah');
-            qtyInput.value = 1;
-            qtyInput.max = stok;
-
-            // Update unit labels
-            document.getElementById('unit_label').innerText = unit;
+        // ── Load products ──
+        async function loadProducts() {
+            try {
+                const res = await fetch('/api/warehouse/products');
+                products = await res.json();
+                const sel = document.getElementById('prod_select');
+                sel.innerHTML = '<option value="">-- Pilih Produk --</option>';
+                products.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
+                    sel.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('loadProducts:', e);
+            }
         }
 
-        function submitPerpindahan() {
+        // ── Load rack locations ──
+        async function loadRackLocations() {
+            try {
+                const res = await fetch('/api/warehouse/rack-locations');
+                rackLocations = await res.json();
+                const sel = document.getElementById('rak_tujuan');
+                sel.innerHTML = '<option value="">-- Pilih Rak Tujuan --</option>';
+                rackLocations.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = r.code + (r.description ? ' - ' + r.description : '');
+                    sel.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('loadRackLocations:', e);
+            }
+        }
+
+        // ── Load rack history ──
+        async function loadHistory() {
+            try {
+                const res = await fetch('/api/warehouse/rack-history');
+                const data = await res.json();
+                const tbody = document.getElementById('history_tbody');
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat perpindahan</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = '';
+                data.forEach(h => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/40 transition-colors';
+                    tr.innerHTML =
+                        '<td class="px-6 py-4 text-slate-400 font-normal">' + h.created_at + '</td>' +
+                        '<td class="px-6 py-4 text-slate-800 font-semibold">' + (h.product_name || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-500">' + h.old_rack + '</td>' +
+                        '<td class="px-6 py-4 text-emerald-800 font-bold">' + h.new_rack + '</td>' +
+                        '<td class="px-6 py-4">' + (h.quantity || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-500 font-normal">' + (h.reason || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-700">' + (h.actor || '-') + '</td>';
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                console.error('loadHistory:', e);
+            }
+        }
+
+        function updateStockDetails() {
             const prodSelect = document.getElementById('prod_select');
-            const prodName = prodSelect.value;
-            const selectedOpt = prodSelect.options[prodSelect.selectedIndex];
-            const rakAsal = selectedOpt.getAttribute('data-rak');
-            const unit = selectedOpt.getAttribute('data-unit');
+            const id = prodSelect.value;
+            selectedProduct = products.find(p => p.id == id);
 
-            const qty = document.getElementById('qty_pindah').value;
-            const rakTujuan = document.getElementById('rak_tujuan').value;
-            const alasan = document.getElementById('alasan_pindah').value || "Penataan gudang";
+            const infoEl = document.getElementById('info_stok_asal');
+            const qtyInput = document.getElementById('qty_pindah');
+            const unitLabel = document.getElementById('unit_label');
 
-            if (rakAsal === rakTujuan) {
-                alert("Kesalahan: Lokasi tujuan tidak boleh sama dengan lokasi asal!");
+            if (!selectedProduct) {
+                infoEl.value = 'Pilih produk terlebih dahulu';
+                if (qtyInput) qtyInput.value = 1;
+                if (unitLabel) unitLabel.textContent = 'Pcs';
                 return;
             }
 
-            alert(`Stok ${qty} ${unit} ${prodName} berhasil dipindahkan dari ${rakAsal} ke ${rakTujuan}!`);
-            window.location.href = "{{ route('dashboard.warehouse') }}";
+            const stok = selectedProduct.stock || 0;
+            const unit = selectedProduct.base_unit || 'Pcs';
+            const rak = selectedProduct.rack_location || '-';
+            infoEl.value = rak + ' — Stok: ' + stok + ' ' + unit;
+
+            if (qtyInput) {
+                qtyInput.value = 1;
+                qtyInput.max = Math.max(stok, 1);
+            }
+            if (unitLabel) unitLabel.textContent = unit;
         }
 
-        // Initialize details on load
+        async function submitPerpindahan() {
+            if (!selectedProduct) {
+                SwalError('Kesalahan', 'Pilih produk terlebih dahulu!');
+                return;
+            }
+
+            const toRackId = document.getElementById('rak_tujuan').value;
+            if (!toRackId) {
+                SwalError('Kesalahan', 'Pilih rak tujuan!');
+                return;
+            }
+
+            if (selectedProduct.rack_location_id == toRackId) {
+                SwalError('Kesalahan', 'Rak tujuan tidak boleh sama dengan rak asal!');
+                return;
+            }
+
+            const confirmed = await SwalConfirm('Pindahkan Produk?', `Pindahkan ${selectedProduct.name} ke rak tujuan?`, 'question', 'Pindahkan');
+            if (!confirmed) return;
+
+            try {
+                const res = await fetch('/api/warehouse/rack-transfer', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        product_id: selectedProduct.id,
+                        to_rack_id: parseInt(toRackId),
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    SwalSuccess('Berhasil', data.message);
+                    loadHistory();
+                    loadProducts();
+                    document.getElementById('prod_select').value = '';
+                    document.getElementById('rak_tujuan').value = '';
+                    document.getElementById('alasan_pindah').value = '';
+                    document.getElementById('info_stok_asal').value = 'Pilih produk terlebih dahulu';
+                } else {
+                    SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
+                }
+            } catch (e) {
+                console.error('submitPerpindahan:', e);
+                SwalError('Kesalahan', e.message);
+            }
+        }
+
+        // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
-            updateStockDetails();
+            loadProducts();
+            loadRackLocations();
+            loadHistory();
         });
     </script>
     @include('partials.footer-scripts')

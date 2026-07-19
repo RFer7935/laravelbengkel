@@ -64,7 +64,7 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Plat Nomor</label>
-                            <input type="text" id="pos-plate-number" value="B 1234 ABC" required
+                            <input type="text" id="pos-plate-number" placeholder="Contoh: B 1234 ABC" required
                                 class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 tracking-wider">
                         </div>
                         <div>
@@ -235,6 +235,43 @@
             </div>
 
         </div>
+
+        <!-- ═══════════ Sales History (Today's Transactions) ═══════════ -->
+        <div class="p-8 pt-0" id="sales-history-section">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
+                        </svg>
+                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transaksi Hari Ini</h2>
+                    </div>
+                    <button onclick="loadTodaySales()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
+                        </svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+                <div id="sales-history-table" class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-2">Invoice</th>
+                                <th class="text-left pb-3 pr-2">Pelanggan</th>
+                                <th class="text-left pb-3 pr-2">Items</th>
+                                <th class="text-right pb-3 pr-2">Total</th>
+                                <th class="text-center pb-3 pr-2">Status</th>
+                                <th class="text-right pb-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-today-body">
+                            <tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
@@ -367,37 +404,138 @@
 
     <!-- JS POS Dynamic engine -->
     <script>
-        const defaultProducts = [
-            { id: "shell", name: "Oli Shell Advance 10W-40", sku: "SKU-SHELL-01", barcode: "88012345", category: "Oli Mesin", rak: "Rak A-1", stock: 24, min: 2, motor: "Vario 150, Beat", alias: "oli shell, pelumas shell", buyPrice: 120000, t1: 165000, t2: 155000, t3: 145000, t4: 135000 },
-            { id: "pad", name: "Brake Pad Honda Vario Depan", sku: "SKU-HON-PAD01", barcode: "88056789", category: "Kampas Rem", rak: "Rak A-2", stock: 12, min: 2, motor: "Vario 125, Vario 150", alias: "rem vario, kampas rem depan", buyPrice: 35000, t1: 55000, t2: 50000, t3: 45000, t4: 40000 },
-            { id: "rantai", name: "Rantai Motor Honda Tiger", sku: "SKU-HON-RNT01", barcode: "88022334", category: "Transmisi", rak: "Rak C-1", stock: 2, min: 1, motor: "Tiger, GL Pro", alias: "rantai tiger, chain tiger", buyPrice: 200000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-            { id: "aki", name: "Aki GS Astra Dry MF", sku: "SKU-GS-ASTRA01", barcode: "88077889", category: "Kelistrikan", rak: "Rak B-1", stock: 0, min: 1, motor: "NMax, PCX", alias: "aki gs, aki kering nmax", buyPrice: 220000, t1: 285000, t2: 270000, t3: 255000, t4: 240000 },
-            { id: "pirelli", name: "Ban Pirelli Diablo Rosso 90/80", sku: "SKU-PIR- Rosso01", barcode: "88099887", category: "Ban & Velg", rak: "Rak B-1", stock: 8, min: 2, motor: "Vario, Mio, Beat", alias: "ban pirelli, ban balap rosso", buyPrice: 260000, t1: 340000, t2: 320000, t3: 300000, t4: 280000 },
-            { id: "filter", name: "Filter Udara Honda Genuine", sku: "SKU-HON-FLT01", barcode: "88044556", category: "Suku Cadang", rak: "Rak A-2", stock: 15, min: 3, motor: "Vario 150, PCX 150", alias: "saringan udara, filter vario", buyPrice: 28000, t1: 45000, t2: 40000, t3: 36000, t4: 32000 }
-        ];
-
-        const defaultCustomers = [
-            { id: "1", name: "Budi Santoso", phone: "0812998877", address: "Jl. Merdeka No. 10", tier: 1, history: [
-                { date: "24/05/2026", invoice: "INV-99271", total: 165000, items: "Oli Shell Advance" }
-            ]},
-            { id: "2", name: "Doni Nugroho", phone: "0857112233", address: "Jl. Pemuda No. 4", tier: 1, history: [] },
-            { id: "3", name: "CV Motor Mandiri", phone: "021776655", address: "Kawasan Industri BSD Blok D", tier: 4, history: [
-                { date: "22/05/2026", invoice: "INV-99150", total: 1140000, items: "12 Pcs Oli Shell, 6 Pcs Kampas Rem" }
-            ]},
-            { id: "4", name: "Sinar Abadi Motor", phone: "0811224455", address: "Jl. Raya Serpong Ruko 3B", tier: 2, history: [
-                { date: "20/05/2026", invoice: "INV-98920", total: 320000, items: "Ban Pirelli Rosso" }
-            ]},
-            { id: "5", name: "PT Sentosa Jaya", phone: "0818223344", address: "Gd. Sentosa Lt. 4, Karawaci", tier: 3, history: [] }
-        ];
-
         let products = [];
         let customers = [];
+        let stockMap = {}; // product_id → total_stock
         let cart = [];
         let selectedCustomer = null;
         let selectedMechanic = "";
         let selectedCategory = "Semua";
         let searchQuery = "";
         let paymentMethod = "Tunai";
+
+        // ── API Data Loader ──
+        async function loadPosData() {
+            try {
+                const [prodRes, custRes, stockRes] = await Promise.all([
+                    fetch('/api/products'),
+                    fetch('/api/customers'),
+                    fetch('/api/stock-batches/available')
+                ]);
+                const apiProducts = await prodRes.json();
+                const rawCustomers = await custRes.json();
+                const stockData = await stockRes.json();
+
+                // Build stock map
+                stockMap = {};
+                (stockData || []).forEach(s => { stockMap[s.product_id] = s.total_stock; });
+
+                // Transform API customers → POS format (price_tier → tier)
+                customers = (rawCustomers || []).map(c => ({
+                    id: c.id,
+                    name: c.name,
+                    phone: c.phone || '',
+                    address: c.address || '',
+                    business_type: c.business_type || 'retail',
+                    tier: parseInt(c.price_tier) || 1,
+                    created_at: c.created_at,
+                }));
+
+                // Transform API products → POS format
+                products = (apiProducts || []).map(p => ({
+                    id: p.id,
+                    name: p.name,
+                    sku: p.sku || '',
+                    barcode: (p.barcodes && p.barcodes.length > 0) ? p.barcodes[0].barcode : '',
+                    category: p.category ? p.category.name : 'Umum',
+                    rak: p.rack_location ? p.rack_location.name : '-',
+                    stock: stockMap[p.id] || 0,
+                    min: p.min_stock_threshold || 0,
+                    motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
+                    alias: (p.aliases || []).map(a => a.alias).join(', '),
+                    buyPrice: 0, // HPP hidden for kasir
+                    t1: parseFloat(p.price_tier_1) || 0,
+                    t2: parseFloat(p.price_tier_2) || 0,
+                    t3: parseFloat(p.price_tier_3) || 0,
+                    t4: parseFloat(p.price_tier_4) || 0,
+                }));
+
+                initUI();
+            } catch (e) {
+                console.error('Gagal muat data POS:', e);
+                showToast('Gagal memuat data dari server');
+            }
+        }
+
+        function initUI() {
+            initCustomerSelect();
+            renderMechanics();
+            renderCategoryPills();
+            renderCatalog();
+            renderCart();
+            loadTodaySales();
+        }
+
+        // ── Load Today's Sales History ──
+        function loadTodaySales() {
+            const today = new Date().toISOString().split('T')[0];
+            const tbody = document.getElementById('sales-today-body');
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+
+            fetch(`/api/sales?date=${today}`)
+                .then(r => r.json())
+                .then(sales => {
+                    if (!sales || sales.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
+                        return;
+                    }
+
+                    const formatRp = val => new Intl.NumberFormat('id-ID', {
+                        style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+                    }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+                    tbody.innerHTML = sales.map(s => `
+                        <tr class="border-b border-slate-50 hover:bg-slate-50/50">
+                            <td class="py-3 pr-2 font-bold text-slate-800">${s.invoice_number || s.id}</td>
+                            <td class="py-3 pr-2 text-slate-600">${s.customer_name || 'Umum'}</td>
+                            <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
+                            <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
+                            <td class="py-3 pr-2 text-center">
+                                <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
+                                    ${s.status === 'void' ? 'Void' : 'Selesai'}
+                                </span>
+                            </td>
+                            <td class="py-3 text-right">
+                                ${s.status !== 'void' ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
+                            </td>
+                        </tr>
+                    `).join('');
+                })
+                .catch(() => {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
+                });
+        }
+
+        // ── Void Past Sale ──
+        function voidPastSale(saleId) {
+            const reason = prompt('Alasan void transaksi ini:');
+            if (!reason) return;
+
+            fetch(`/api/sales/${saleId}/void`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ reason })
+            })
+            .then(r => r.json())
+            .then(() => {
+                showToast('Transaksi berhasil di-void');
+                loadTodaySales();
+            })
+            .catch(() => showToast('Gagal void transaksi'));
+        }
 
         document.addEventListener("DOMContentLoaded", () => {
             // Check active session & role
@@ -413,38 +551,8 @@
                 document.getElementById("sidebar-kasir-wrapper").classList.remove("hidden");
             }
 
-            // Load products
-            const storedProds = localStorage.getItem("bengkel_products");
-            if (storedProds) {
-                products = JSON.parse(storedProds);
-            } else {
-                products = defaultProducts;
-                localStorage.setItem("bengkel_products", JSON.stringify(products));
-            }
-
-            // Load customers
-            const storedCusts = localStorage.getItem("bengkel_customers");
-            if (storedCusts) {
-                customers = JSON.parse(storedCusts);
-            } else {
-                customers = defaultCustomers;
-                localStorage.setItem("bengkel_customers", JSON.stringify(customers));
-            }
-
-            // Init customer select
-            initCustomerSelect();
-
-            // Init mechanics list
-            renderMechanics();
-
-            // Init category pills
-            renderCategoryPills();
-
-            // Init catalog grid
-            renderCatalog();
-
-            // Init empty cart
-            renderCart();
+            // Load data from API
+            loadPosData();
         });
 
         function renderSidebar() {
@@ -474,7 +582,7 @@
 
         function onCustomerSelectChange() {
             const custId = document.getElementById("pos-customer-select").value;
-            selectedCustomer = customers.find(c => c.id === custId);
+            selectedCustomer = customers.find(c => String(c.id) === custId);
             
             // Update badge
             const badge = document.getElementById("pos-tier-badge");
@@ -521,47 +629,60 @@
 
         function renderMechanics() {
             const list = document.getElementById("pos-mechanic-list");
-            list.innerHTML = "";
-            
-            const stored = localStorage.getItem("bengkel_attendance");
-            let activeMechs = [];
-            if (stored) {
-                const attendance = JSON.parse(stored);
-                activeMechs = attendance.filter(item => {
-                    const isMech = ["Andi Pratama", "Budi Setiawan", "Ceci Lestari", "Doni Nugroho", "Eko Prasetyo"].includes(item.name);
-                    return item.status === "Hadir" && isMech;
+            list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Memuat mekanik...</div>";
+
+            fetch('/api/attendances?date=' + new Date().toISOString().split('T')[0])
+                .then(r => r.json())
+                .then(attendance => {
+                    list.innerHTML = "";
+                    // Filter employees who are mechanics (employee type, not cashier)
+                    const activeMechs = (attendance || []).filter(a => a.status === 'present' || a.status === 'Hadir');
+                    
+                    if (activeMechs.length === 0) {
+                        // Fallback: show all employees
+                        fetch('/api/employees')
+                            .then(r => r.json())
+                            .then(emps => {
+                                renderMechanicCards(emps);
+                            })
+                            .catch(() => renderMechanicCards([]));
+                        return;
+                    }
+                    renderMechanicCards(activeMechs.map(a => ({
+                        name: a.employee?.name || a.name || 'Mekanik',
+                        status: 'Hadir'
+                    })));
+                })
+                .catch(() => {
+                    list.innerHTML = "<div class='col-span-2 text-center text-xs text-rose-400 py-4'>Gagal muat data mekanik</div>";
                 });
-            }
-            
-            if (activeMechs.length === 0) {
-                activeMechs = [
-                    { name: "Andi Pratama", status: "Hadir" },
-                    { name: "Budi Setiawan", status: "Hadir" },
-                    { name: "Ceci Lestari", status: "Hadir" }
-                ];
-            }
-            
-            activeMechs.forEach((m, idx) => {
+        }
+
+        function renderMechanicCards(mechs) {
+            const list = document.getElementById("pos-mechanic-list");
+            list.innerHTML = "";
+
+            mechs.forEach((m, idx) => {
                 const isSelected = selectedMechanic === m.name || (idx === 0 && !selectedMechanic);
                 if (idx === 0 && !selectedMechanic) {
                     selectedMechanic = m.name;
                 }
-                
+
                 let imgUrl = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80";
                 if (m.name.includes("Budi")) {
                     imgUrl = "https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&w=100&q=80";
-                } else if (m.name.includes("Ceci")) {
+                } else if (m.name.includes("Ceci") || m.name.includes("ceci")) {
                     imgUrl = "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80";
-                } else if (m.name.includes("Doni")) {
+                } else if (m.name.includes("Doni") || m.name.includes("doni")) {
                     imgUrl = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80";
                 }
-                
+
                 const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20' : 'border border-slate-200 bg-white hover:border-slate-300';
-                
+
                 const card = document.createElement("div");
                 card.className = `${activeClass} rounded-2xl p-3 text-center flex flex-col items-center select-none cursor-pointer transition-all`;
                 card.onclick = () => selectMechanic(m.name);
-                
+
                 card.innerHTML = `
                     <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-100 mb-2">
                         <img src="${imgUrl}" alt="${m.name}" class="w-full h-full object-cover">
@@ -978,158 +1099,62 @@
                 paid = grandTotal;
             }
 
-            // FIFO stock deduction
-            let batches = JSON.parse(localStorage.getItem("bengkel_batches") || "[]");
-            if (batches.length === 0) {
-                batches = [
-                    { id: "BCH-SHELL-A-20260520", productId: "shell", entity: "Andi", qty: 14, remaining: 14, buyPrice: 120000, date: "2026-05-20", supplier: "PT Astra Otoparts", rak: "Rak A-1" },
-                    { id: "BCH-SHELL-B-20260522", productId: "shell", entity: "Budi", qty: 10, remaining: 10, buyPrice: 125000, date: "2026-05-22", supplier: "Sinar Jaya Motor", rak: "Rak A-1" },
-                    
-                    { id: "BCH-PAD-A-20260518", productId: "pad", entity: "Andi", qty: 8, remaining: 8, buyPrice: 35000, date: "2026-05-18", supplier: "PT Astra Otoparts", rak: "Rak A-2" },
-                    { id: "BCH-PAD-C-20260521", productId: "pad", entity: "Ceci", qty: 4, remaining: 4, buyPrice: 38000, date: "2026-05-21", supplier: "PT Astra Otoparts", rak: "Rak A-2" },
-                    
-                    { id: "BCH-RANTAI-B-20260515", productId: "rantai", entity: "Budi", qty: 2, remaining: 2, buyPrice: 200000, date: "2026-05-15", supplier: "Yamaha Genuine Parts", rak: "Rak C-1" },
-                    { id: "BCH-PIRELLI-C-20260510", productId: "pirelli", entity: "Ceci", qty: 8, remaining: 8, buyPrice: 260000, date: "2026-05-10", supplier: "Sinar Jaya Motor", rak: "Rak B-1" },
-                    { id: "BCH-FILTER-A-20260505", productId: "filter", entity: "Andi", qty: 15, remaining: 15, buyPrice: 28000, date: "2026-05-05", supplier: "PT Astra Otoparts", rak: "Rak A-2" }
-                ];
-            }
-
-            const itemSalesLogs = [];
-            let subtotal = 0;
-
-            cart.forEach(item => {
-                const prod = products.find(p => p.id === item.product.id);
-                if (prod) {
-                    prod.stock = Math.max(0, prod.stock - item.qty);
-                }
-
-                let qtyNeeded = item.qty;
-                const itemSub = (item.price * item.qty) - item.discount;
-                subtotal += itemSub;
-
-                const productBatches = batches
-                    .filter(b => b.productId === item.product.id && b.remaining > 0)
-                    .sort((a, b) => new Date(a.date) - new Date(b.date));
-
-                productBatches.forEach(batch => {
-                    if (qtyNeeded <= 0) return;
-                    const deducted = Math.min(qtyNeeded, batch.remaining);
-                    batch.remaining -= deducted;
-                    
-                    const ratio = deducted / item.qty;
-                    const itemRev = ratio * (item.price * item.qty - item.discount);
-
-                    itemSalesLogs.push({
-                        batchId: batch.id,
-                        productId: item.product.id,
-                        productName: item.product.name,
-                        category: item.product.category,
-                        entity: batch.entity,
-                        qty: deducted,
-                        buyPrice: batch.buyPrice,
-                        salePrice: item.price,
-                        discount: item.discount * ratio,
-                        revenue: itemRev
-                    });
-
-                    qtyNeeded -= deducted;
-                });
-
-                if (qtyNeeded > 0) {
-                    itemSalesLogs.push({
-                        batchId: "BCH-FALLBACK",
-                        productId: item.product.id,
-                        productName: item.product.name,
-                        category: item.product.category,
-                        entity: "Andi",
-                        qty: qtyNeeded,
-                        buyPrice: item.product.buyPrice || 0,
-                        salePrice: item.price,
-                        discount: item.discount * (qtyNeeded / item.qty),
-                        revenue: qtyNeeded * (item.price - (item.discount / item.qty))
-                    });
-                }
-            });
-
-            localStorage.setItem("bengkel_products", JSON.stringify(products));
-            localStorage.setItem("bengkel_batches", JSON.stringify(batches));
-
-            const invNum = document.getElementById("rec-invoice").innerText;
-            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
-            const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
-            const afterDiscount = subtotal - discountAmt;
-            const taxAmt = Math.round(afterDiscount * 0.11);
-
-            const cashierUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "kasir_bengkel"}');
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value;
 
-            const saleRecord = {
-                invoice: invNum,
-                date: new Date().toISOString().split('T')[0],
-                timestamp: new Date().toLocaleString('id-ID'),
-                customer: selectedCustomer ? selectedCustomer.name : "Umum",
-                plateNumber: plate,
-                motorType: motor,
-                mechanic: selectedMechanic || "Agus Supriatno",
-                items: cart.map(c => ({
-                    id: c.product.id,
-                    name: c.product.name,
-                    qty: c.qty,
-                    price: c.price,
-                    discount: c.discount
-                })),
-                splits: itemSalesLogs,
-                subtotal: subtotal,
-                discountAmt: discountAmt,
-                taxAmt: taxAmt,
-                grandTotal: grandTotal,
-                cashPaid: paid,
-                changeAmt: paid - grandTotal,
-                paymentMethod: paymentMethod,
-                cashier: cashierUser.username
+            // Build payload for API
+            const items = cart.map(item => ({
+                product_id: item.product.id,
+                quantity: item.qty,
+                unit_price: item.price,
+                discount: item.discount,
+            }));
+
+            const payload = {
+                customer_id: selectedCustomer ? selectedCustomer.id : null,
+                plate_number: plate,
+                motorcycle_type: motor,
+                items: items,
+                payment_method: paymentMethod === 'Tunai' ? 'cash' : 'qris',
+                cash_received: paid,
             };
 
-            const sales = JSON.parse(localStorage.getItem("bengkel_sales") || "[]");
-            sales.unshift(saleRecord);
-            localStorage.setItem("bengkel_sales", JSON.stringify(sales));
-
-            if (selectedCustomer) {
-                const now = new Date();
-                const dateStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
-                const itemsSummary = cart.map(item => `${item.qty} Pcs ${item.product.name}`).join(", ");
-                
-                const customerObj = customers.find(c => c.id === selectedCustomer.id);
-                if (customerObj) {
-                    if (!customerObj.history) customerObj.history = [];
-                    customerObj.history.unshift({
-                        date: dateStr,
-                        invoice: invNum,
-                        total: grandTotal,
-                        items: itemsSummary
-                    });
-                    localStorage.setItem("bengkel_customers", JSON.stringify(customers));
-                }
+            // Add global discount if set
+            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
+            if (globalDiscountPct > 0) {
+                payload.discount_amount = globalDiscountPct;
+                payload.discount_type = 'percentage';
             }
 
-            // Audit Log
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            auditLogs.unshift({
-                timestamp: new Date().toLocaleString('id-ID'),
-                user: cashierUser.username,
-                action: "Transaksi POS",
-                details: `Berhasil memproses invoice ${invNum} - Total: ${formatRp(grandTotal)}`
+            // Send to server
+            fetch('/api/sales', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify(payload),
+            })
+            .then(r => {
+                if (!r.ok) throw new Error('Kesalahan server');
+                return r.json();
+            })
+            .then(result => {
+                showToast("Transaksi Berhasil Diproses!");
+                cart = [];
+                renderCart();
+                renderCatalog();
+                closeReceiptModal();
+                loadTodaySales();
+                // Reload stock data
+                loadPosData();
+            })
+            .catch(err => {
+                console.error('Checkout gagal:', err);
+                showToast('Gagal memproses transaksi!');
             });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
-            showToast("Transaksi Berhasil Diproses!");
-            cart = [];
-            renderCart();
-            renderCatalog();
-            closeReceiptModal();
         }
 
         function triggerVoid() {
+            // Void the current sale = clear cart (no local pending sale)
+            // For voiding past transactions, use sales history list
             if (cart.length === 0) {
                 showToast("Tidak ada transaksi berjalan untuk di-void!");
                 return;
@@ -1144,52 +1169,17 @@
         }
 
         function submitVoidTransaction() {
-            const pin = document.getElementById("void-pin").value;
             const reason = document.getElementById("void-reason").value.trim();
-            
-            if (pin !== "1234") {
-                showToast("PIN Otorisasi Salah!");
-                return;
-            }
+
             if (!reason) {
                 showToast("Harap isi alasan void!");
                 return;
             }
 
-            const cashierUser = JSON.parse(localStorage.getItem("bengkel_current_user") || '{"username": "kasir_bengkel"}');
-            const subtotal = cart.reduce((acc, c) => acc + (c.price * c.qty - c.discount), 0);
-            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
-            const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
-            const afterDiscount = subtotal - discountAmt;
-            const taxAmt = Math.round(afterDiscount * 0.11);
-            const grandTotal = afterDiscount + taxAmt;
-
-            const voidRecord = {
-                invoice: `INV-VOID-${Date.now().toString().slice(-6)}`,
-                timestamp: new Date().toLocaleString('id-ID'),
-                cashier: cashierUser.username,
-                reason: reason,
-                amount: grandTotal,
-                items: cart.map(c => `${c.qty} Pcs ${c.product.name}`).join(", ")
-            };
-
-            const voids = JSON.parse(localStorage.getItem("bengkel_voids") || "[]");
-            voids.unshift(voidRecord);
-            localStorage.setItem("bengkel_voids", JSON.stringify(voids));
-
-            // Audit Log
-            const auditLogs = JSON.parse(localStorage.getItem("bengkel_audit_logs") || "[]");
-            auditLogs.unshift({
-                timestamp: new Date().toLocaleString('id-ID'),
-                user: cashierUser.username,
-                action: "Void Transaksi",
-                details: `Membatalkan keranjang POS senilai ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(grandTotal).replace(/,00$/, '').replace('IDR', 'Rp')} - Alasan: ${reason}`
-            });
-            localStorage.setItem("bengkel_audit_logs", JSON.stringify(auditLogs));
-
+            // For the current cart, we just cancel it (no sale created yet)
             cart = [];
             renderCart();
-            showToast("Transaksi Berhasil Dibatalkan (Void)!");
+            showToast("Transaksi Dibatalkan!");
             closeVoidModal();
         }
 

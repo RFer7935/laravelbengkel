@@ -1,0 +1,259 @@
+@include('partials.head', ['title' => 'Katalog Produk - Bengkel Pro', 'allowedRoles' => ['admin']])
+
+<body class="h-full bg-slate-50 flex overflow-hidden">
+
+    @include('partials.sidebar-admin', ['active' => 'katalog'])
+
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        @include('partials.header-admin')
+
+        <div class="p-8 space-y-8">
+
+            <!-- Page Title -->
+            <div>
+                <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Katalog Harga & Stok</h2>
+                <p class="text-slate-400 text-sm mt-1">Generate katalog produk dalam format PDF atau Excel. Bisa difilter per kategori dan brand.</p>
+            </div>
+
+            <!-- Configuration Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Filters -->
+                <div class="lg:col-span-2 bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                    <div class="flex items-center gap-2 mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                        </svg>
+                        <h3 class="text-sm font-bold text-slate-800">Filter & Konfigurasi</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Kategori</label>
+                            <select id="filter-category" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="">Semua Kategori</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Brand</label>
+                            <select id="filter-brand" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="">Semua Brand</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Tier Harga Tampil</label>
+                            <select id="filter-tier" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="1">Tier 1 — Umum / Retail</option>
+                                <option value="2">Tier 2 — Bengkel</option>
+                                <option value="3">Tier 3 — Langganan</option>
+                                <option value="4">Tier 4 — Dealer</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Stok</label>
+                            <select id="filter-instock" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="0">Tampilkan Semua</option>
+                                <option value="1">Hanya Stok Tersedia</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Bengkel Info -->
+                    <div class="mt-5 pt-5 border-t border-slate-100">
+                        <div class="flex items-center gap-2 mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-emerald-600">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6h16.5M3.75 12h16.5m-16.5 6h16.5" />
+                            </svg>
+                            <h4 class="text-xs font-semibold text-slate-500">Info Header Katalog (untuk PDF)</h4>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-400 block mb-1">Nama Bengkel</label>
+                                <input type="text" id="bengkel-name" value="BengkelPro" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-400 block mb-1">Alamat</label>
+                                <input type="text" id="bengkel-address" placeholder="Jl. Contoh No. 123" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-400 block mb-1">Telepon</label>
+                                <input type="text" id="bengkel-phone" placeholder="0812-xxxx-xxxx" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap justify-end gap-3">
+                        <button onclick="previewCatalog()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-sm transition-all flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                            Preview
+                        </button>
+                        <button onclick="downloadCatalog('pdf')" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                            </svg>
+                            Download PDF
+                        </button>
+                        <button onclick="downloadCatalog('excel')" class="bg-[#13B077] hover:bg-[#0f9966] text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            Download Excel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Produk</span>
+                        <span id="stat-total-products" class="text-3xl font-extrabold text-slate-800 block mt-1">-</span>
+                    </div>
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Hasil Filter</span>
+                        <span id="stat-filtered-products" class="text-3xl font-extrabold text-[#13B077] block mt-1">-</span>
+                    </div>
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kategori</span>
+                        <span id="stat-categories" class="text-3xl font-extrabold text-slate-800 block mt-1">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Table -->
+            <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-slate-800">Preview Katalog</h3>
+                    <span id="preview-count" class="text-xs text-slate-400"></span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="pb-3 pr-4">No</th>
+                                <th class="pb-3 pr-4">SKU</th>
+                                <th class="pb-3 pr-4">Nama Produk</th>
+                                <th class="pb-3 pr-4">Kategori</th>
+                                <th class="pb-3 pr-4">Brand</th>
+                                <th class="pb-3 pr-4 text-right">Harga</th>
+                                <th class="pb-3 text-center">Stok</th>
+                            </tr>
+                        </thead>
+                        <tbody id="catalog-tbody">
+                            <tr><td colspan="7" class="py-8 text-center text-slate-400">Klik "Preview" untuk melihat data katalog.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+        function formatRp(val) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace('IDR', 'Rp');
+        }
+
+        function getFilterParams() {
+            const params = new URLSearchParams();
+            const cat = document.getElementById('filter-category').value;
+            const brand = document.getElementById('filter-brand').value;
+            const tier = document.getElementById('filter-tier').value;
+            const inStock = document.getElementById('filter-instock').value;
+            const name = document.getElementById('bengkel-name').value;
+            const address = document.getElementById('bengkel-address').value;
+            const phone = document.getElementById('bengkel-phone').value;
+
+            if (cat) params.append('category_id', cat);
+            if (brand) params.append('brand_id', brand);
+            params.append('price_tier', tier);
+            if (inStock === '1') params.append('in_stock', '1');
+            if (name) params.append('bengkel_name', name);
+            if (address) params.append('bengkel_address', address);
+            if (phone) params.append('bengkel_phone', phone);
+
+            return params.toString();
+        }
+
+        window.previewCatalog = async function() {
+            try {
+                const res = await fetch('/api/catalog/preview?' + getFilterParams());
+                const data = await res.json();
+
+                // Update stats
+                document.getElementById('stat-total-products').textContent = data.total;
+                document.getElementById('stat-filtered-products').textContent = data.products.length;
+                document.getElementById('stat-categories').textContent = data.categories.length;
+                document.getElementById('preview-count').textContent = data.products.length + ' produk ditemukan';
+
+                // Populate filter dropdowns (only first time)
+                const catSelect = document.getElementById('filter-category');
+                if (catSelect.options.length <= 1) {
+                    data.categories.forEach(c => {
+                        const opt = document.createElement('option');
+                        opt.value = c.id;
+                        opt.textContent = c.name;
+                        catSelect.appendChild(opt);
+                    });
+                }
+
+                const brandSelect = document.getElementById('filter-brand');
+                if (brandSelect.options.length <= 1) {
+                    data.brands.forEach(b => {
+                        const opt = document.createElement('option');
+                        opt.value = b.id;
+                        opt.textContent = b.name;
+                        brandSelect.appendChild(opt);
+                    });
+                }
+
+                // Render table
+                const tbody = document.getElementById('catalog-tbody');
+                if (data.products.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Tidak ada produk yang sesuai filter.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.products.map((p, i) => {
+                    const stockClass = p.stock > 10 ? 'text-emerald-600 font-semibold' : (p.stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
+                    return `
+                    <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}">
+                        <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
+                        <td class="py-2.5 pr-4 font-mono text-xs text-slate-600">${p.sku}</td>
+                        <td class="py-2.5 pr-4 font-medium text-slate-800">${p.name}</td>
+                        <td class="py-2.5 pr-4 text-slate-500">${p.category}</td>
+                        <td class="py-2.5 pr-4 text-slate-500">${p.brand}</td>
+                        <td class="py-2.5 pr-4 text-right font-semibold text-slate-800">${formatRp(p.price)}</td>
+                        <td class="py-2.5 text-center ${stockClass}">${p.stock}</td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {
+                console.error('Preview failed:', e);
+            }
+        };
+
+        window.downloadCatalog = function(format) {
+            const params = getFilterParams();
+            if (format === 'pdf') {
+                window.location.href = '/api/catalog/pdf?' + params;
+            } else {
+                window.location.href = '/api/catalog/excel?' + params;
+            }
+        };
+
+        // ── Init: auto-preview ──
+        document.addEventListener('DOMContentLoaded', () => {
+            previewCatalog();
+        });
+    </script>
+
+    @include('partials.footer-scripts')
+</body>
+</html>

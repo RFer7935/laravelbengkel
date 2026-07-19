@@ -90,72 +90,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="employee-table-body" class="divide-y divide-slate-50 font-medium">
-                                    <!-- Andi -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="andi">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Andi Pratama</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Montir Utama (Tier 1)</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 3.500.000</td>
-                                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">15%</td>
-                                        <td class="px-4 py-4 text-center text-rose-600 font-bold" data-kasbon-val="70000">Rp 70.000</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('andi')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
-                                    <!-- Budi -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="budi">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Budi Setiawan</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Montir Roda Dua (Tier 2)</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 3.000.000</td>
-                                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">10%</td>
-                                        <td class="px-4 py-4 text-center text-slate-400 font-normal" data-kasbon-val="0">-</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('budi')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
-                                    <!-- Ceci -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="ceci">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Ceci Lestari</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Montir Kelistrikan (Tier 2)</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 3.200.000</td>
-                                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">10%</td>
-                                        <td class="px-4 py-4 text-center text-slate-400 font-normal" data-kasbon-val="0">-</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('ceci')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
-                                    <!-- Doni -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="doni">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Doni Nugroho</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Asisten Montir (Tier 3)</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 2.200.000</td>
-                                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">5%</td>
-                                        <td class="px-4 py-4 text-center text-rose-600 font-bold" data-kasbon-val="50000">Rp 50.000</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('doni')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
-                                    <!-- Eko -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="eko">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Eko Prasetyo</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Asisten Montir (Tier 3)</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 2.200.000</td>
-                                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">5%</td>
-                                        <td class="px-4 py-4 text-center text-slate-400 font-normal" data-kasbon-val="0">-</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('eko')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
-                                    <!-- Slamet -->
-                                    <tr class="hover:bg-slate-50/30 transition-colors" data-emp-id="slamet">
-                                        <td class="px-4 py-4 text-slate-800 font-semibold">Slamet Riadi</td>
-                                        <td class="px-4 py-4 text-slate-500 font-normal">Staf Gudang</td>
-                                        <td class="px-4 py-4 text-right text-slate-800">Rp 2.800.000</td>
-                                        <td class="px-4 py-4 text-center text-slate-400">-</td>
-                                        <td class="px-4 py-4 text-center text-slate-400 font-normal" data-kasbon-val="0">-</td>
-                                        <td class="px-4 py-4 text-center text-xs">
-                                            <button onclick="deleteEmployee('slamet')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                                        </td>
-                                    </tr>
+                                    <!-- Populated from API -->
                                 </tbody>
                             </table>
                         </div>
@@ -174,12 +109,6 @@
                                 <label for="payroll-emp-select" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Pilih Pegawai</label>
                                 <select id="payroll-emp-select" onchange="loadPayrollStats()" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="" disabled selected>Pilih Pegawai...</option>
-                                    <option value="Andi Pratama">Andi Pratama (Montir Utama)</option>
-                                    <option value="Budi Setiawan">Budi Setiawan (Montir Biasa)</option>
-                                    <option value="Ceci Lestari">Ceci Lestari (Montir Biasa)</option>
-                                    <option value="Doni Nugroho">Doni Nugroho (Asisten)</option>
-                                    <option value="Eko Prasetyo">Eko Prasetyo (Asisten)</option>
-                                    <option value="Slamet Riadi">Slamet Riadi (Staf Gudang)</option>
                                 </select>
                             </div>
 
@@ -341,182 +270,280 @@
         </div>
     </div>
 
-    <!-- JS Logic for CRUD and Calculations -->
+    <!-- JS Logic for CRUD and Calculations (API-backed) -->
     <script>
-        // Employee database mock
-        const employees = {
-            "Andi Pratama": { base: 3500000, commRate: 0.15, commVal: 500000, kasbon: 70000, role: "Montir Utama" },
-            "Budi Setiawan": { base: 3000000, commRate: 0.10, commVal: 350000, kasbon: 0, role: "Montir Biasa" },
-            "Ceci Lestari": { base: 3200000, commRate: 0.10, commVal: 400000, kasbon: 0, role: "Montir Biasa" },
-            "Doni Nugroho": { base: 2200000, commRate: 0.05, commVal: 180000, kasbon: 50000, role: "Asisten Montir" },
-            "Eko Prasetyo": { base: 2200000, commRate: 0.05, commVal: 150000, kasbon: 0, role: "Asisten Montir" },
-            "Slamet Riadi": { base: 2800000, commRate: 0, commVal: 0, kasbon: 0, role: "Staf Gudang" }
-        };
-
+        let employees = {};
         let selectedEmployee = "";
 
-        function toggleEmployeeForm() {
-            const card = document.getElementById('add-employee-card');
-            card.classList.toggle('hidden');
+        // ========== Toast helper ==========
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3000);
         }
 
-        function addEmployee(e) {
-            e.preventDefault();
-            const name = document.getElementById('emp-name').value;
-            const role = document.getElementById('emp-role').value;
-            const salary = parseInt(document.getElementById('emp-salary').value);
-            const commission = parseInt(document.getElementById('emp-commission').value);
-
-            if (!name || isNaN(salary) || isNaN(commission)) return;
-
-            // Formatter Rp
-            const formattedSalary = new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0
-            }).format(salary).replace(/,00$/, '').replace('IDR', 'Rp');
-
-            // Generate clean ID
-            const newId = name.toLowerCase().replace(/[^a-z]/g, '');
-
-            // Store in mock db
-            employees[name] = { base: salary, commRate: commission / 100, commVal: 0, kasbon: 0, role: role };
-
-            // Append row
-            const tbody = document.getElementById('employee-table-body');
-            const newRow = document.createElement('tr');
-            newRow.className = "hover:bg-slate-50/30 transition-colors animate-pulse";
-            newRow.setAttribute('data-emp-id', newId);
-            newRow.innerHTML = `
-                <td class="px-4 py-4 text-slate-800 font-semibold">${name}</td>
-                <td class="px-4 py-4 text-slate-500 font-normal">${role}</td>
-                <td class="px-4 py-4 text-right text-slate-800">${formattedSalary}</td>
-                <td class="px-4 py-4 text-center text-emerald-600 font-bold">${commission}%</td>
-                <td class="px-4 py-4 text-center text-slate-400 font-normal">-</td>
-                <td class="px-4 py-4 text-center text-xs">
-                    <button onclick="deleteEmployee('${newId}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
-                </td>
-            `;
-            tbody.appendChild(newRow);
-
-            // Add option to calculator select
-            const select = document.getElementById('payroll-emp-select');
-            const option = document.createElement('option');
-            option.value = name;
-            option.text = `${name} (${role === 'Kasir' ? 'Kasir' : 'Staf'})`;
-            select.appendChild(option);
-
-            // Toast
-            showToast(`Pegawai ${name} berhasil ditambahkan!`);
-
-            // Clear & Hide Form
-            document.getElementById('emp-name').value = "";
-            document.getElementById('emp-salary').value = "";
-            document.getElementById('emp-commission').value = "";
-            toggleEmployeeForm();
+        // ========== Format Rupiah ==========
+        function formatRp(val) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function deleteEmployee(empId) {
-            const row = document.querySelector(`[data-emp-id="${empId}"]`);
-            if (row) {
-                const name = row.querySelector('td').innerText;
-                row.remove();
-                
-                // Remove from option list
+        // ========== CSRF header helper ==========
+        function csrfHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content,
+                'Accept': 'application/json',
+            };
+        }
+
+        // ========== Fetch & render employees ==========
+        async function fetchEmployees() {
+            try {
+                const res = await fetch('/api/employees');
+                if (!res.ok) throw new Error('Gagal mengambil data');
+                employees = {};
+                const data = await res.json();
+                const tbody = document.getElementById('employee-table-body');
                 const select = document.getElementById('payroll-emp-select');
-                for (let i=0; i<select.options.length; i++) {
-                    if (select.options[i].value === name) {
-                        select.remove(i);
-                        break;
-                    }
-                }
+                // Keep placeholder
+                select.innerHTML = '<option value="" disabled selected>Pilih Pegawai...</option>';
+                tbody.innerHTML = '';
 
-                // Delete from db
-                delete employees[name];
+                data.forEach(emp => {
+                    employees[emp.id] = emp;
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50/30 transition-colors";
+                    tr.dataset.empId = emp.id;
+                    const kasbonDisplay = emp.total_kasbon > 0
+                        ? `<span class="text-rose-600 font-bold">${formatRp(emp.total_kasbon)}</span>`
+                        : `<span class="text-slate-400 font-normal">-</span>`;
+                    tr.innerHTML = `
+                        <td class="px-4 py-4 text-slate-800 font-semibold">${emp.name}</td>
+                        <td class="px-4 py-4 text-slate-500 font-normal">${emp.position}</td>
+                        <td class="px-4 py-4 text-right text-slate-800">${formatRp(emp.base_salary)}</td>
+                        <td class="px-4 py-4 text-center text-emerald-600 font-bold">${emp.commission_percent}%</td>
+                        <td class="px-4 py-4 text-center" data-kasbon-cell>${kasbonDisplay}</td>
+                        <td class="px-4 py-4 text-center text-xs">
+                            <button onclick="deleteEmployee(${emp.id})" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
 
-                showToast(`Staf ${name} berhasil dihapus.`);
+                    const opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = `${emp.name} (${emp.position})`;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                showToast('Gagal memuat data pegawai: ' + err.message);
             }
         }
 
-        function loadPayrollStats() {
-            selectedEmployee = document.getElementById('payroll-emp-select').value;
-            const payBtn = document.getElementById('pay-btn');
+        // ========== Toggle form ==========
+        window.toggleEmployeeForm = function() {
+            document.getElementById('add-employee-card').classList.toggle('hidden');
+        };
 
-            if (!selectedEmployee) {
+        // ========== Add employee ==========
+        window.addEmployee = async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('emp-name').value.trim();
+            const position = document.getElementById('emp-role').value;
+            const base_salary = parseInt(document.getElementById('emp-salary').value);
+            const commission_percent = parseInt(document.getElementById('emp-commission').value);
+
+            if (!name || isNaN(base_salary) || isNaN(commission_percent)) return;
+
+            try {
+                const res = await fetch('/api/employees', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({ name, position, base_salary, commission_percent, is_active: true })
+                });
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.message || Object.values(errData.errors || {}).flat().join(', '));
+                }
+                const emp = await res.json();
+                employees[emp.id] = emp;
+
+                // Append row
+                const tbody = document.getElementById('employee-table-body');
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/30 transition-colors";
+                tr.dataset.empId = emp.id;
+                tr.innerHTML = `
+                    <td class="px-4 py-4 text-slate-800 font-semibold">${emp.name}</td>
+                    <td class="px-4 py-4 text-slate-500 font-normal">${emp.position}</td>
+                    <td class="px-4 py-4 text-right text-slate-800">${formatRp(emp.base_salary)}</td>
+                    <td class="px-4 py-4 text-center text-emerald-600 font-bold">${emp.commission_percent}%</td>
+                    <td class="px-4 py-4 text-center text-slate-400 font-normal">-</td>
+                    <td class="px-4 py-4 text-center text-xs">
+                        <button onclick="deleteEmployee(${emp.id})" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                // Add option to calculator select
+                const select = document.getElementById('payroll-emp-select');
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.position})`;
+                select.appendChild(opt);
+
+                showToast(`Pegawai ${emp.name} berhasil ditambahkan!`);
+
+                // Clear form
+                document.getElementById('emp-name').value = "";
+                document.getElementById('emp-salary').value = "";
+                document.getElementById('emp-commission').value = "";
+                window.toggleEmployeeForm();
+            } catch (err) {
+                showToast('Gagal menambah: ' + err.message);
+            }
+        };
+
+        // ========== Delete employee ==========
+        window.deleteEmployee = async function(id) {
+            const confirmed = await SwalConfirm('Hapus Pegawai?', 'Pegawai ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
+            try {
+                const res = await fetch(`/api/employees/${id}`, {
+                    method: 'DELETE',
+                    headers: csrfHeaders()
+                });
+                if (!res.ok) throw new Error('Gagal menghapus');
+                const row = document.querySelector(`[data-emp-id="${id}"]`);
+                if (row) {
+                    row.remove();
+                    // Remove from select
+                    const select = document.getElementById('payroll-emp-select');
+                    for (let i = 0; i < select.options.length; i++) {
+                        if (parseInt(select.options[i].value) === id) {
+                            select.remove(i);
+                            break;
+                        }
+                    }
+                }
+                delete employees[id];
+                showToast('Pegawai berhasil dihapus.');
+            } catch (err) {
+                showToast('Gagal menghapus: ' + err.message);
+            }
+        };
+
+        // ========== Load payroll preview from API ==========
+        window.loadPayrollStats = async function() {
+            const empId = parseInt(document.getElementById('payroll-emp-select').value);
+            const payBtn = document.getElementById('pay-btn');
+            selectedEmployee = empId;
+
+            if (!empId) {
                 payBtn.disabled = true;
                 payBtn.className = "w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all text-sm";
                 return;
             }
 
-            const data = employees[selectedEmployee];
-            const netSalary = data.base + data.commVal - data.kasbon;
+            const now = new Date();
+            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
 
-            // Formatter helper
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            try {
+                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}`, {
+                    headers: csrfHeaders()
+                });
+                if (!res.ok) throw new Error('Gagal pratinjau');
+                const data = await res.json();
 
-            document.getElementById('calc-base').innerText = formatRp(data.base);
-            document.getElementById('calc-commission').innerText = formatRp(data.commVal);
-            document.getElementById('calc-kasbon').innerText = data.kasbon > 0 ? `-${formatRp(data.kasbon)}` : "Rp 0";
-            document.getElementById('calc-net').innerText = formatRp(netSalary);
+                document.getElementById('calc-base').innerText = formatRp(data.base_salary);
+                document.getElementById('calc-commission').innerText = formatRp(data.commission_amount);
+                document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('calc-net').innerText = formatRp(data.net_salary);
 
-            // Enable pay button
-            payBtn.disabled = false;
-            payBtn.className = "w-full bg-[#006341] hover:bg-[#005034] text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm cursor-pointer";
-        }
-
-        function openSlipModal() {
-            const data = employees[selectedEmployee];
-            const netSalary = data.base + data.commVal - data.kasbon;
-
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-
-            // Populate slip details
-            document.getElementById('modal-emp-name').innerText = selectedEmployee;
-            document.getElementById('modal-emp-role').innerText = data.role;
-            document.getElementById('modal-base-salary').innerText = formatRp(data.base);
-            document.getElementById('modal-commission').innerText = formatRp(data.commVal);
-            document.getElementById('modal-kasbon').innerText = data.kasbon > 0 ? `-${formatRp(data.kasbon)}` : "Rp 0";
-            document.getElementById('modal-net-salary').innerText = formatRp(netSalary);
-            document.getElementById('modal-emp-sign').innerText = selectedEmployee;
-
-            // Show modal
-            const modal = document.getElementById('slip-modal');
-            modal.classList.remove('hidden');
-        }
-
-        function closeSlipModal() {
-            const modal = document.getElementById('slip-modal');
-            modal.classList.add('hidden');
-        }
-
-        function printSlip() {
-            // Mock printing action
-            showToast(`Slip gaji ${selectedEmployee} berhasil dicetak!`);
-            
-            // Set kasbon to 0 in UI table
-            const row = document.querySelector(`[data-emp-id="${selectedEmployee.toLowerCase().split(' ')[0]}"]`);
-            if (row) {
-                const kasbonCell = row.querySelector('[data-kasbon-val]');
-                if (kasbonCell) {
-                    kasbonCell.innerText = "-";
-                    kasbonCell.className = "px-4 py-4 text-center text-slate-400 font-normal";
-                    kasbonCell.setAttribute('data-kasbon-val', '0');
-                }
+                // Enable pay button
+                payBtn.disabled = false;
+                payBtn.className = "w-full bg-[#006341] hover:bg-[#005034] text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm cursor-pointer";
+            } catch (err) {
+                showToast('Gagal hitung payroll: ' + err.message);
             }
+        };
 
-            // Set kasbon to 0 in local db
-            employees[selectedEmployee].kasbon = 0;
+        // ========== Open slip modal (via API) ==========
+        window.openSlipModal = async function() {
+            if (!selectedEmployee) return;
+            const now = new Date();
+            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
 
-            // Reload calculator stats
-            loadPayrollStats();
-            
-            // Close modal
-            closeSlipModal();
-        }
+            try {
+                const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}`, {
+                    headers: csrfHeaders()
+                });
+                if (!res.ok) throw new Error('Gagal pratinjau');
+                const data = await res.json();
+                const emp = data.employee;
+
+                document.getElementById('modal-emp-name').innerText = emp.name;
+                document.getElementById('modal-emp-role').innerText = emp.position;
+                document.getElementById('modal-base-salary').innerText = formatRp(data.base_salary);
+                document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
+                document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
+                document.getElementById('modal-emp-sign').innerText = emp.name;
+
+                document.getElementById('slip-modal').classList.remove('hidden');
+            } catch (err) {
+                showToast('Gagal buka slip: ' + err.message);
+            }
+        };
+
+        // ========== Close modal ==========
+        window.closeSlipModal = function() {
+            document.getElementById('slip-modal').classList.add('hidden');
+        };
+
+        // ========== Print / Pay salary ==========
+        window.printSlip = async function() {
+            if (!selectedEmployee) return;
+            const now = new Date();
+            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+
+            try {
+                const res = await fetch('/api/payrolls', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({ employee_id: selectedEmployee, month })
+                });
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.message || 'Gagal bayar');
+                }
+                showToast(`Slip gaji berhasil dicetak & dibayarkan!`);
+                // Reset display
+                document.getElementById('calc-base').innerText = 'Rp 0';
+                document.getElementById('calc-commission').innerText = 'Rp 0';
+                document.getElementById('calc-kasbon').innerText = 'Rp 0';
+                document.getElementById('calc-net').innerText = 'Rp 0';
+                document.getElementById('pay-btn').disabled = true;
+                document.getElementById('pay-btn').className = "w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all text-sm";
+
+                // Reset kasbon display for this employee
+                const row = document.querySelector(`[data-emp-id="${selectedEmployee}"]`);
+                if (row) {
+                    const cell = row.querySelector('[data-kasbon-cell]');
+                    if (cell) cell.innerHTML = `<span class="text-slate-400 font-normal">-</span>`;
+                }
+                window.closeSlipModal();
+                // Refresh employee list to update total_kasbon
+                fetchEmployees();
+            } catch (err) {
+                showToast('Gagal bayar: ' + err.message);
+            }
+        };
+
+        // ========== Init ==========
+        document.addEventListener('DOMContentLoaded', fetchEmployees);
     </script>
     @include('partials.footer-scripts')
 </body>
