@@ -42,25 +42,9 @@
                     <!-- Inputs -->
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Pelanggan / Toko</label>
-                            <div class="relative">
-                                <select id="pos-customer-select" onchange="onCustomerSelectChange()"
-                                    class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                    <!-- Populated dynamically -->
-                                </select>
-                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                                    </svg>
-                                </span>
-                            </div>
-                            <!-- Price Tier Badge -->
-                            <div class="mt-2 flex items-center justify-between">
-                                <span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Tier Harga Aktif</span>
-                                <span id="pos-tier-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[9px] font-extrabold uppercase tracking-wide bg-slate-50 text-slate-600 border-slate-200">
-                                    Tier 1 - Eceran Aktif
-                                </span>
-                            </div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Pelanggan</label>
+                            <input type="text" id="pos-customer-name" placeholder="Contoh: Budi Santoso" 
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Plat Nomor</label>
@@ -68,20 +52,14 @@
                                 class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 tracking-wider">
                         </div>
                         <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Telepon <span class="text-slate-300 font-normal normal-case">(opsional)</span></label>
+                            <input type="tel" id="pos-phone" placeholder="Contoh: 0812-3456-7890"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor</label>
-                            <div class="relative">
-                                <select id="pos-motor-type" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                    <option value="Honda Vario 150" selected>Honda Vario 150</option>
-                                    <option value="Yamaha NMax 155">Yamaha NMax 155</option>
-                                    <option value="Suzuki Satria F150">Suzuki Satria F150</option>
-                                    <option value="Honda Beat">Honda Beat</option>
-                                </select>
-                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                                    </svg>
-                                </span>
-                            </div>
+                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" 
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                     </div>
                 </div>
@@ -198,24 +176,63 @@
                         </div>
                     </div>
 
-                    <!-- Payment Methods (2 items row) -->
-                    <div class="grid grid-cols-2 gap-3 mt-6 font-sans">
-                        <!-- Tunai (Active with green border) -->
+                    <!-- Payment Methods (4 items + split) -->
+                    <div class="grid grid-cols-2 gap-2 mt-6 font-sans">
                         <div id="pay-tunai" onclick="setPaymentMethod('Tunai')" class="border-2 border-emerald-600 bg-emerald-50/20 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
-                            <!-- Money Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700 mb-1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5h16.5M5.25 7.5h13.5m-12 9h10.5M5.25 10.5h13.5m-13.5 3h13.5m-6 3h.008v.008H12v-.008Z" />
                             </svg>
                             <span class="text-xs font-bold text-slate-800">Tunai</span>
                         </div>
-
-                        <!-- QRIS (Inactive) -->
                         <div id="pay-qris" onclick="setPaymentMethod('QRIS')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
-                            <!-- QR code Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
                             </svg>
                             <span class="text-xs font-bold text-slate-600">QRIS</span>
+                        </div>
+                        <div id="pay-debit" onclick="setPaymentMethod('Debit')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3Z" />
+                            </svg>
+                            <span class="text-xs font-bold text-slate-600">Debit</span>
+                        </div>
+                        <div id="pay-kredit" onclick="setPaymentMethod('Kredit')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-5.625-12h14.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125H4.125c-.621 0-1.125-.504-1.125-1.125V3.375c0-.621.504-1.125 1.125-1.125Z" />
+                            </svg>
+                            <span class="text-xs font-bold text-slate-600">Kredit</span>
+                        </div>
+                    </div>
+
+                    <!-- Split Payment Button -->
+                    <button type="button" onclick="openSplitPayment()" class="w-full mt-2 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                        <span>Split Pembayaran</span>
+                    </button>
+                    <div id="split-summary" class="hidden mt-2 text-[10px] font-semibold text-slate-500 p-2 bg-slate-50 rounded-xl"></div>
+
+                    <!-- Bon Status & Catatan -->
+                    <div class="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Status Bon</label>
+                                <select id="pos-bon-status" onchange="onBonStatusChange()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                    <option value="lunas">Lunas</option>
+                                    <option value="dp">DP / Kurang Bayar</option>
+                                    <option value="hutang">Hutang</option>
+                                    <option value="pending">Pending</option>
+                                </select>
+                            </div>
+                            <div id="pos-dp-group" class="hidden">
+                                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Uang Muka (Rp)</label>
+                                <input type="number" id="pos-down-payment" value="0" min="0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Catatan Bon</label>
+                            <textarea id="pos-notes" rows="2" placeholder="Catatan tambahan..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"></textarea>
                         </div>
                     </div>
 
@@ -274,6 +291,43 @@
         </div>
     </main>
 
+    <!-- SPLIT PAYMENT MODAL -->
+    <div id="split-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="text-sm font-extrabold text-slate-800">Split Pembayaran</h3>
+                <button onclick="closeSplitPayment()" class="text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="text-xs text-slate-500 font-semibold">Total: <span id="split-total-display" class="font-black text-slate-800">Rp0</span></div>
+                <div class="space-y-2" id="split-entries">
+                    <div class="split-entry flex items-center gap-2 bg-slate-50 p-3 rounded-xl">
+                        <select class="split-method bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-600">
+                            <option value="cash">Tunai</option>
+                            <option value="debit">Debit</option>
+                            <option value="kredit">Kredit</option>
+                        </select>
+                        <input type="number" class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0" min="0">
+                        <button onclick="removeSplitEntry(this)" class="text-rose-500 hover:text-rose-700 shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <button onclick="addSplitEntry()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                    Tambah metode bayar
+                </button>
+                <div id="split-remaining" class="text-xs font-bold text-center"></div>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeSplitPayment()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">Batal</button>
+                <button onclick="applySplitPayment()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer">Terapkan Split</button>
+            </div>
+        </div>
+    </div>
+
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
     <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col scale-95 transition-all duration-300">
@@ -300,6 +354,7 @@
                         <div class="flex justify-between"><span>Tanggal:</span><span id="rec-date">24 Okt 2023 10:45</span></div>
                         <div class="flex justify-between"><span>Kasir:</span><span>Budi Santoso</span></div>
                         <div class="flex justify-between"><span>Pelanggan:</span><span id="rec-customer" class="font-bold">Umum (Eceran)</span></div>
+                        <div class="flex justify-between"><span>No. Telp:</span><span id="rec-phone" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Plat Nomor:</span><span id="rec-plate" class="font-bold uppercase">B 1234 ABC</span></div>
                         <div class="flex justify-between"><span>Jenis Motor:</span><span id="rec-motor">Honda Vario 150</span></div>
                         <div class="flex justify-between"><span>Montir:</span><span id="rec-mechanic" class="font-bold">Agus Supriatno</span></div>
@@ -323,6 +378,11 @@
                             <span>Metode:</span>
                             <span class="font-bold animate-pulse text-emerald-800" id="rec-payment-method">Tunai</span>
                         </div>
+                        <div id="rec-split-detail" class="hidden text-[9px] text-slate-500 space-y-0.5"></div>
+                        <div class="flex justify-between items-center">
+                            <span>Status Bon:</span>
+                            <span id="rec-bon-status" class="font-bold text-slate-800">Lunas</span>
+                        </div>
                         <div class="flex justify-between items-center" id="rec-cash-paid-row">
                             <span>Bayar (Rp):</span>
                             <input type="number" id="receipt-cash-paid" oninput="calculateReceiptChange()" placeholder="Contoh: 150000" class="w-24 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600">
@@ -330,6 +390,10 @@
                         <div class="flex justify-between items-center text-xs font-bold text-slate-800" id="rec-change-row">
                             <span>Kembalian:</span>
                             <span id="receipt-change" class="text-emerald-700">Rp0</span>
+                        </div>
+                        <div id="rec-notes-row" class="hidden border-t border-dashed border-slate-200 pt-2">
+                            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Catatan</span>
+                            <p id="rec-notes" class="text-[10px] text-slate-600 mt-1 italic"></p>
                         </div>
                     </div>
 
@@ -340,10 +404,16 @@
                 </div>
             </div>
             <!-- Modal Actions -->
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
-                <button onclick="closeReceiptModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">
-                    Batal
-                </button>
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-between gap-2">
+                <div class="flex gap-2">
+                    <button onclick="closeReceiptModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button onclick="reprintReceipt()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.02 48.02 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+                        Cetak Ulang
+                    </button>
+                </div>
                 <button onclick="submitReceiptCheckout()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -377,6 +447,10 @@
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Otorisasi Kasir / Owner</label>
                     <input type="password" id="void-pin" placeholder="PIN Otorisasi (Default: 1234)"
                         class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-600 text-center tracking-widest">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Item & Status Kerusakan</label>
+                    <div id="void-items-container" class="space-y-2"></div>
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Alasan Pembatalan (Void Reason)</label>
@@ -453,6 +527,7 @@
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
+                    price_code: p.price_code || '',
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -468,7 +543,6 @@
         }
 
         function initUI() {
-            initCustomerSelect();
             renderMechanics();
             renderCategoryPills();
             renderCatalog();
@@ -505,7 +579,10 @@
                                     ${s.status === 'void' ? 'Void' : 'Selesai'}
                                 </span>
                             </td>
-                            <td class="py-3 text-right">
+                            <td class="py-3 text-right flex gap-1 justify-end">
+                                <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.02 48.02 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+                                </button>
                                 ${s.status !== 'void' ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                             </td>
                         </tr>
@@ -516,25 +593,332 @@
                 });
         }
 
-        // ── Void Past Sale ──
-        function voidPastSale(saleId) {
-            const reason = prompt('Alasan void transaksi ini:');
-            if (!reason) return;
+        // ── Void Past Sale with Damaged Flag ──
+        let voidTargetSaleId = null;
 
-            fetch(`/api/sales/${saleId}/void`, {
+        function voidPastSale(saleId) {
+            voidTargetSaleId = saleId;
+            document.getElementById("void-pin").value = "";
+            document.getElementById("void-reason").value = "";
+            
+            // Fetch sale items to show checklist
+            fetch(`/api/sales/${saleId}`)
+                .then(r => r.json())
+                .then(sale => {
+                    const container = document.getElementById("void-items-container");
+                    container.innerHTML = '';
+                    if (sale.items && sale.items.length > 0) {
+                        sale.items.forEach(item => {
+                            const div = document.createElement("div");
+                            div.className = "flex items-center justify-between bg-white border border-slate-100 rounded-xl px-4 py-2.5";
+                            div.innerHTML = `
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xs font-semibold text-slate-700">${item.product_name || item.product?.name || 'Produk'}</span>
+                                    <span class="text-[10px] text-slate-400">x${item.quantity}</span>
+                                </div>
+                                <label class="flex items-center gap-1.5 text-[10px] text-slate-500 cursor-pointer select-none">
+                                    <input type="checkbox" class="damaged-checkbox rounded border-slate-300 text-rose-600 focus:ring-rose-600" data-item-id="${item.id}">
+                                    <span>Rusak</span>
+                                </label>
+                            `;
+                            container.appendChild(div);
+                        });
+                    } else {
+                        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">Tidak ada item ditemukan</div>';
+                    }
+                    document.getElementById("void-modal").classList.remove("hidden");
+                })
+                .catch(() => {
+                    document.getElementById("void-items-container").innerHTML = '<div class="text-xs text-rose-400 text-center py-2">Gagal memuat item</div>';
+                    document.getElementById("void-modal").classList.remove("hidden");
+                });
+        }
+
+        function submitVoidTransaction() {
+            const reason = document.getElementById("void-reason").value.trim();
+            const pin = document.getElementById("void-pin").value.trim();
+
+            if (!reason) {
+                showToast("Harap isi alasan void!");
+                return;
+            }
+            if (!pin) {
+                showToast("Harap masukkan PIN otorisasi!");
+                return;
+            }
+
+            // Collect damaged items
+            const damagedItems = [];
+            document.querySelectorAll(".damaged-checkbox").forEach(cb => {
+                if (cb.checked) {
+                    damagedItems.push(parseInt(cb.dataset.itemId));
+                }
+            });
+
+            fetch(`/api/sales/${voidTargetSaleId}/void`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
-                body: JSON.stringify({ reason })
+                body: JSON.stringify({ reason, pin, damaged_items: damagedItems })
             })
             .then(r => r.json())
-            .then(() => {
+            .then(result => {
+                if (result.error) {
+                    showToast(result.error);
+                    return;
+                }
                 showToast('Transaksi berhasil di-void');
+                closeVoidModal();
                 loadTodaySales();
             })
             .catch(() => showToast('Gagal void transaksi'));
+        }
+
+        // ── Split Payment ──
+        let splitPaymentAmounts = [];
+
+        function openSplitPayment() {
+            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
+            const total = parseInt(totalStr) || 0;
+            document.getElementById("split-total-display").innerText = new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(total).replace(/,00$/, '').replace('IDR', 'Rp');
+
+            // Reset entries
+            const container = document.getElementById("split-entries");
+            container.innerHTML = '';
+            splitPaymentAmounts = [];
+            
+            // Pre-fill entries from existing splits if any
+            if (splitPaymentAmounts.length > 0) {
+                splitPaymentAmounts.forEach(s => addSplitEntry(s.method, s.amount));
+            } else {
+                addSplitEntry('cash', total);
+            }
+            updateSplitRemaining();
+            document.getElementById("split-modal").classList.remove("hidden");
+        }
+
+        function closeSplitPayment() {
+            document.getElementById("split-modal").classList.add("hidden");
+        }
+
+        function addSplitEntry(method, amount) {
+            const container = document.getElementById("split-entries");
+            const div = document.createElement("div");
+            div.className = "split-entry flex items-center gap-2 bg-slate-50 p-3 rounded-xl";
+            div.innerHTML = `
+                <select class="split-method bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-600" onchange="updateSplitRemaining()">
+                    <option value="cash" ${method === 'cash' ? 'selected' : ''}>Tunai</option>
+                    <option value="debit" ${method === 'debit' ? 'selected' : ''}>Debit</option>
+                    <option value="kredit" ${method === 'kredit' ? 'selected' : ''}>Kredit</option>
+                </select>
+                <input type="number" class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0" min="0" value="${amount || 0}" oninput="updateSplitRemaining()">
+                <button onclick="removeSplitEntry(this)" class="text-rose-500 hover:text-rose-700 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+            `;
+            container.appendChild(div);
+            updateSplitRemaining();
+        }
+
+        function removeSplitEntry(btn) {
+            const entry = btn.closest('.split-entry');
+            entry.remove();
+            updateSplitRemaining();
+        }
+
+        function updateSplitRemaining() {
+            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
+            const total = parseInt(totalStr) || 0;
+            let sum = 0;
+            document.querySelectorAll("#split-entries .split-amount").forEach(inp => {
+                sum += parseInt(inp.value) || 0;
+            });
+            const remaining = total - sum;
+            const el = document.getElementById("split-remaining");
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+            if (remaining === 0) {
+                el.className = "text-xs font-bold text-emerald-700 text-center";
+                el.innerText = "✅ Pas!";
+            } else if (remaining > 0) {
+                el.className = "text-xs font-bold text-rose-600 text-center";
+                el.innerText = `Kurang: ${formatRp(remaining)}`;
+            } else {
+                el.className = "text-xs font-bold text-amber-600 text-center";
+                el.innerText = `Lebih: ${formatRp(Math.abs(remaining))}`;
+            }
+        }
+
+        function applySplitPayment() {
+            splitPaymentAmounts = [];
+            document.querySelectorAll("#split-entries .split-entry").forEach(entry => {
+                const method = entry.querySelector(".split-method").value;
+                const amount = parseInt(entry.querySelector(".split-amount").value) || 0;
+                if (amount > 0) {
+                    splitPaymentAmounts.push({ method, amount });
+                }
+            });
+
+            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
+            const total = parseInt(totalStr) || 0;
+            const sum = splitPaymentAmounts.reduce((a, s) => a + s.amount, 0);
+            if (sum < total) {
+                showToast("Total split pembayaran kurang dari total!");
+                return;
+            }
+
+            // Update payment method display
+            const methods = splitPaymentAmounts.map(s => {
+                const labels = { cash: 'Tunai', debit: 'Debit', kredit: 'Kredit' };
+                return labels[s.method] || s.method;
+            });
+            document.getElementById("rec-payment-method").innerText = methods.join(' + ');
+            
+            // Show split summary below split button
+            const summary = document.getElementById("split-summary");
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            summary.classList.remove("hidden");
+            summary.innerHTML = splitPaymentAmounts
+                .filter(s => s.amount > 0)
+                .map(s => {
+                    const labels = { cash: 'Tunai', debit: 'Debit', kredit: 'Kredit' };
+                    return `<span>${labels[s.method]}: ${formatRp(s.amount)}</span>`;
+                }).join(' <span class="text-slate-300">|</span> ');
+
+            closeSplitPayment();
+        }
+
+        // ── Bon Status Change ──
+        function onBonStatusChange() {
+            const val = document.getElementById("pos-bon-status").value;
+            const dpGroup = document.getElementById("pos-dp-group");
+            if (val === 'dp') {
+                dpGroup.classList.remove("hidden");
+            } else {
+                dpGroup.classList.add("hidden");
+                document.getElementById("pos-down-payment").value = 0;
+            }
+        }
+
+        // ── Reprint Receipt ──
+        function reprintReceipt() {
+            // Trigger browser print
+            const receiptContent = document.getElementById("receipt-modal").querySelector(".bg-white.w-full.max-w-sm");
+            const originalDisplay = receiptContent.style.display;
+            receiptContent.style.display = 'block';
+            
+            const printWin = window.open('', '_blank', 'width=400,height=600');
+            printWin.document.write(`
+                <html><head><title>Cetak Ulang Struk</title>
+                <style>
+                    body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                    table { width: 100%; border-collapse: collapse; }
+                    td { padding: 2px 0; }
+                    .text-right { text-align: right; }
+                    .font-bold { font-weight: bold; }
+                    .border-t { border-top: 1px dashed #000; }
+                    .mt-2 { margin-top: 8px; }
+                    .pt-2 { padding-top: 8px; }
+                </style></head><body>
+                <div style="text-align:center;margin-bottom:10px">
+                    <h2 style="margin:0">Bengkel Pro</h2>
+                    <p style="margin:2px 0">${document.getElementById('rec-invoice').innerText}</p>
+                    <p style="margin:2px 0">${document.getElementById('rec-date').innerText}</p>
+                </div>
+                <table>
+                    <tr><td colspan="2"><b>Pelanggan:</b> ${document.getElementById('rec-customer').innerText}</td></tr>
+                    <tr><td colspan="2"><b>No. Telp:</b> ${document.getElementById('rec-phone').innerText}</td></tr>
+                    <tr><td colspan="2"><b>Plat:</b> ${document.getElementById('rec-plate').innerText}</td></tr>
+                    <tr><td colspan="2"><b>Motor:</b> ${document.getElementById('rec-motor').innerText}</td></tr>
+                    <tr><td colspan="2"><b>Montir:</b> ${document.getElementById('rec-mechanic').innerText}</td></tr>
+                </table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table>
+                    ${document.getElementById('rec-items-list').innerHTML.replace(/<div class="space-y-0\.5">/g, '<tr><td colspan="2">').replace(/<\/div>/g, '</td></tr>').replace(/<div class="flex justify-between font-bold text-slate-800">/g, '').replace(/<div class="flex justify-between text-\[9px\] text-slate-500">/g, '<tr><td style="font-size:10px;color:#666" colspan="2">').replace(/<span>/g, '<td>').replace(/<\/span>/g, '</td>')}
+                </table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table>
+                    <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
+                    <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
+                    <tr><td>PPN 11%</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
+                    <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
+                    <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
+                    <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
+                </table>
+                <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
+            </body></html>`);
+            printWin.document.close();
+            printWin.focus();
+            printWin.print();
+            
+            receiptContent.style.display = originalDisplay;
+        }
+
+        // ── Cetak Ulang Existing Sale ──
+        function printExistingSale(saleId) {
+            fetch(`/api/sales/${saleId}`)
+                .then(r => r.json())
+                .then(sale => {
+                    const formatRp = val => new Intl.NumberFormat('id-ID', {
+                        style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+                    }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+                    const printWin = window.open('', '_blank', 'width=400,height=600');
+                    const itemsHtml = (sale.items || []).map(item => `
+                        <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
+                        <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
+                    `).join('');
+
+                    const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
+
+                    printWin.document.write(`
+                        <html><head><title>Cetak Ulang - ${sale.invoice_number || sale.id}</title>
+                        <style>
+                            body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                            table { width: 100%; border-collapse: collapse; }
+                            td { padding: 2px 0; }
+                            .text-right { text-align: right; }
+                            .font-bold { font-weight: bold; }
+                            hr { border-top: 1px dashed #000; margin: 8px 0; }
+                        </style></head><body>
+                        <div style="text-align:center;margin-bottom:10px">
+                            <h2 style="margin:0">Bengkel Pro</h2>
+                            <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
+                            <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
+                        </div>
+                        <table>
+                            <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
+                            ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
+                            <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
+                            ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
+                        </table>
+                        <hr>
+                        <table>${itemsHtml}</table>
+                        <hr>
+                        <table>
+                            <tr><td>Subtotal</td><td class="text-right">${formatRp(sale.subtotal || 0)}</td></tr>
+                            ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
+                            <tr><td>PPN 11%</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
+                            <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
+                            <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
+                            <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                        </table>
+                        ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
+                        <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
+                    </body></html>`);
+                    printWin.document.close();
+                    printWin.focus();
+                    printWin.print();
+                })
+                .catch(() => showToast('Gagal memuat data transaksi'));
         }
 
         document.addEventListener("DOMContentLoaded", () => {
@@ -560,56 +944,7 @@
         }
 
 
-        function initCustomerSelect() {
-            const select = document.getElementById("pos-customer-select");
-            select.innerHTML = "";
-
-            customers.forEach(c => {
-                const option = document.createElement("option");
-                option.value = c.id;
-                const tierLabel = c.tier === 4 ? "Dealer" : (c.tier === 3 ? "Agen" : (c.tier === 2 ? "Grosir" : "Eceran"));
-                option.text = `${c.name} (${tierLabel})`;
-                select.appendChild(option);
-            });
-
-            // Set default customer
-            if (customers.length > 0) {
-                selectedCustomer = customers[0];
-                select.value = selectedCustomer.id;
-                onCustomerSelectChange();
-            }
-        }
-
-        function onCustomerSelectChange() {
-            const custId = document.getElementById("pos-customer-select").value;
-            selectedCustomer = customers.find(c => String(c.id) === custId);
-            
-            // Update badge
-            const badge = document.getElementById("pos-tier-badge");
-            const tier = selectedCustomer ? parseInt(selectedCustomer.tier) : 1;
-            
-            let tierName = "Tier 1 - Eceran Aktif";
-            let tierColor = "bg-slate-50 text-slate-600 border-slate-200";
-            if (tier === 4) {
-                tierName = "Tier 4 - Dealer Aktif";
-                tierColor = "bg-indigo-50 text-indigo-700 border-indigo-100";
-            } else if (tier === 3) {
-                tierName = "Tier 3 - Agen Aktif";
-                tierColor = "bg-sky-50 text-sky-700 border-sky-100";
-            } else if (tier === 2) {
-                tierName = "Tier 2 - Grosir Aktif";
-                tierColor = "bg-amber-50 text-amber-700 border-amber-100";
-            }
-            
-            badge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full border text-[9px] font-extrabold uppercase tracking-wide ${tierColor}`;
-            badge.innerText = tierName;
-            
-            // Recalculate cart prices
-            recalculateCartPrices();
-            
-            // Rerender catalog to show tier-specific prices
-            renderCatalog();
-        }
+        // No customer dropdown — using free-text input. Default tier 1 (Eceran).
 
         function getProductPriceForActiveTier(p) {
             if (!selectedCustomer) return p.t1;
@@ -797,6 +1132,7 @@
                     <div class="p-3 text-left">
                         <h4 class="text-xs font-bold text-slate-800 leading-tight truncate">${p.name}</h4>
                         <span class="text-[9px] text-slate-400 font-bold block mt-0.5">${p.category}</span>
+                        ${p.price_code ? `<span class="text-[10px] font-bold text-indigo-500 block mt-1">${p.price_code}</span>` : ''}
                         <span class="text-xs font-extrabold text-emerald-700 block mt-2">${formatRp(price)}</span>
                     </div>
                 `;
@@ -860,6 +1196,7 @@
                     imgUrl = "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=100&q=80";
                 }
                 
+                const customName = item.customPrintName || item.product.name;
                 const itemSubtotal = (item.price * item.qty) - item.discount;
                 const div = document.createElement("div");
                 div.className = "flex flex-col py-3 border-b border-slate-50 space-y-2";
@@ -871,9 +1208,11 @@
                                 <img src="${imgUrl}" alt="${item.product.name}" class="h-full object-contain rounded">
                             </div>
                             <div class="text-left">
-                                <h4 class="text-xs font-bold text-slate-800 leading-tight max-w-[130px] truncate">${item.product.name}</h4>
+                                <input type="text" value="${customName}" oninput="updateCustomPrintName(${index}, this.value)"
+                                    class="text-xs font-bold text-slate-800 leading-tight max-w-[130px] bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">
                                 <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
-                                    @ ${formatRp(item.price)}
+                                    @ <input type="number" value="${item.price}" oninput="updateCustomPrice(${index}, this.value)" min="0"
+                                        class="w-16 inline-block bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none text-[9px] font-semibold text-slate-400 focus:text-slate-800 px-1 py-0.5">
                                 </span>
                             </div>
                         </div>
@@ -904,6 +1243,16 @@
             });
             
             updateTotals();
+        }
+
+        function updateCustomPrintName(index, val) {
+            cart[index].customPrintName = val;
+        }
+
+        function updateCustomPrice(index, val) {
+            const price = parseInt(val) || 0;
+            cart[index].price = price;
+            renderCart();
         }
 
         function updateItemDiscount(index, val) {
@@ -970,16 +1319,16 @@
 
         function setPaymentMethod(method) {
             paymentMethod = method;
-            const btnTunai = document.getElementById("pay-tunai");
-            const btnQris = document.getElementById("pay-qris");
-            
-            if (method === "Tunai") {
-                btnTunai.className = "border-2 border-emerald-600 bg-emerald-50/20 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
-                btnQris.className = "border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
-            } else {
-                btnTunai.className = "border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
-                btnQris.className = "border-2 border-emerald-600 bg-emerald-50/20 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
-            }
+            const methods = ['Tunai', 'QRIS', 'Debit', 'Kredit'];
+            methods.forEach(m => {
+                const el = document.getElementById('pay-' + m.toLowerCase());
+                if (!el) return;
+                if (m === method) {
+                    el.className = "border-2 border-emerald-600 bg-emerald-50/20 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
+                } else {
+                    el.className = "border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all";
+                }
+            });
         }
 
         function processCheckout() {
@@ -994,14 +1343,19 @@
                 return;
             }
             
-            const motor = document.getElementById("pos-motor-type").value;
+            const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
+            const motor = document.getElementById("pos-motor-type").value.trim();
+            const phone = document.getElementById("pos-phone").value.trim();
+            const bonStatus = document.getElementById("pos-bon-status").value;
+            const notes = document.getElementById("pos-notes").value.trim();
             const invNumber = `INV-${Date.now().toString().slice(-6)}`;
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
             
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
-            document.getElementById("rec-customer").innerText = selectedCustomer ? `${selectedCustomer.name} (${selectedCustomer.tier === 4 ? 'Dealer' : (selectedCustomer.tier === 3 ? 'Agen' : (selectedCustomer.tier === 2 ? 'Grosir' : 'Eceran'))})` : "Umum";
+            document.getElementById("rec-customer").innerText = customerName;
+            document.getElementById("rec-phone").innerText = phone || '-';
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
             document.getElementById("rec-mechanic").innerText = selectedMechanic || "Agus Supriatno";
@@ -1022,7 +1376,7 @@
                 row.className = "space-y-0.5";
                 row.innerHTML = `
                     <div class="flex justify-between font-bold text-slate-800">
-                        <span>${item.product.name}</span>
+                        <span>${item.customPrintName || item.product.name}</span>
                         <span>${formatRp(itemSub)}</span>
                     </div>
                     <div class="flex justify-between text-[9px] text-slate-500">
@@ -1047,10 +1401,36 @@
             
             document.getElementById("rec-payment-method").innerText = paymentMethod;
             
+            // Bon status display
+            const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
+            document.getElementById("rec-bon-status").innerText = bonLabels[bonStatus] || 'Lunas';
+            
+            // Split payment summary
+            const splitSummary = document.getElementById("rec-split-detail");
+            if (splitPaymentAmounts.length > 0) {
+                splitSummary.classList.remove("hidden");
+                splitSummary.innerHTML = splitPaymentAmounts
+                    .filter(s => parseInt(s.amount) > 0)
+                    .map(s => `<div class="flex justify-between"><span>${s.method}:</span><span>${formatRp(parseInt(s.amount))}</span></div>`)
+                    .join('');
+            } else {
+                splitSummary.classList.add("hidden");
+            }
+            
+            // Notes display
+            const notesRow = document.getElementById("rec-notes-row");
+            const notesEl = document.getElementById("rec-notes");
+            if (notes) {
+                notesRow.classList.remove("hidden");
+                notesEl.innerText = notes;
+            } else {
+                notesRow.classList.add("hidden");
+            }
+            
             const cashRow = document.getElementById("rec-cash-paid-row");
             const changeRow = document.getElementById("rec-change-row");
             
-            if (paymentMethod === "Tunai") {
+            if (paymentMethod === "Tunai" && splitPaymentAmounts.length === 0) {
                 cashRow.classList.remove("hidden");
                 changeRow.classList.remove("hidden");
                 document.getElementById("receipt-cash-paid").value = grandTotal;
@@ -1089,7 +1469,19 @@
             const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
             const grandTotal = parseInt(totalStr) || 0;
 
-            if (paymentMethod === "Tunai") {
+            const bonStatus = document.getElementById("pos-bon-status").value;
+            const downPayment = parseInt(document.getElementById("pos-down-payment").value) || 0;
+            const notes = document.getElementById("pos-notes").value.trim();
+
+            // For split payment, total from split entries
+            let isSplit = splitPaymentAmounts.length > 0;
+            if (isSplit) {
+                paid = splitPaymentAmounts.reduce((sum, s) => sum + (parseInt(s.amount) || 0), 0);
+                if (paid < grandTotal) {
+                    showToast("Total split pembayaran kurang!");
+                    return;
+                }
+            } else if (paymentMethod === "Tunai") {
                 paid = parseInt(document.getElementById("receipt-cash-paid").value) || 0;
                 if (paid < grandTotal) {
                     showToast("Uang yang dibayarkan kurang!");
@@ -1100,23 +1492,42 @@
             }
 
             const plate = document.getElementById("pos-plate-number").value.trim();
-            const motor = document.getElementById("pos-motor-type").value;
+            const motor = document.getElementById("pos-motor-type").value.trim();
+            const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
+            const phone = document.getElementById("pos-phone").value.trim();
 
-            // Build payload for API
+            // Map payment method for API
+            let apiPaymentMethod = paymentMethod.toLowerCase();
+            if (apiPaymentMethod === 'qris') apiPaymentMethod = 'qris';
+            else if (apiPaymentMethod === 'debit') apiPaymentMethod = 'debit';
+            else if (apiPaymentMethod === 'kredit') apiPaymentMethod = 'kredit';
+            else apiPaymentMethod = 'cash';
+
+            // Build items with custom print names + prices
             const items = cart.map(item => ({
                 product_id: item.product.id,
                 quantity: item.qty,
                 unit_price: item.price,
                 discount: item.discount,
+                custom_print_name: item.customPrintName || item.product.name,
             }));
 
             const payload = {
-                customer_id: selectedCustomer ? selectedCustomer.id : null,
+                customer_id: null,
+                customer_name: customerName,
+                customer_phone: phone,
                 plate_number: plate,
                 motorcycle_type: motor,
                 items: items,
-                payment_method: paymentMethod === 'Tunai' ? 'cash' : 'qris',
+                payment_method: apiPaymentMethod,
                 cash_received: paid,
+                bon_status: bonStatus,
+                down_payment: downPayment,
+                notes: notes,
+                split_payments: isSplit ? splitPaymentAmounts.filter(s => parseInt(s.amount) > 0).map(s => ({
+                    method: s.method,
+                    amount: parseInt(s.amount)
+                })) : [],
             };
 
             // Add global discount if set
@@ -1139,11 +1550,12 @@
             .then(result => {
                 showToast("Transaksi Berhasil Diproses!");
                 cart = [];
+                splitPaymentAmounts = [];
+                document.getElementById("split-summary").classList.add("hidden");
                 renderCart();
                 renderCatalog();
                 closeReceiptModal();
                 loadTodaySales();
-                // Reload stock data
                 loadPosData();
             })
             .catch(err => {
@@ -1153,34 +1565,17 @@
         }
 
         function triggerVoid() {
-            // Void the current sale = clear cart (no local pending sale)
-            // For voiding past transactions, use sales history list
             if (cart.length === 0) {
                 showToast("Tidak ada transaksi berjalan untuk di-void!");
                 return;
             }
-            document.getElementById("void-pin").value = "";
-            document.getElementById("void-reason").value = "";
-            document.getElementById("void-modal").classList.remove("hidden");
+            cart = [];
+            renderCart();
+            showToast("Transaksi dibatalkan.");
         }
 
         function closeVoidModal() {
             document.getElementById("void-modal").classList.add("hidden");
-        }
-
-        function submitVoidTransaction() {
-            const reason = document.getElementById("void-reason").value.trim();
-
-            if (!reason) {
-                showToast("Harap isi alasan void!");
-                return;
-            }
-
-            // For the current cart, we just cancel it (no sale created yet)
-            cart = [];
-            renderCart();
-            showToast("Transaksi Dibatalkan!");
-            closeVoidModal();
         }
 
         function clearCart() {

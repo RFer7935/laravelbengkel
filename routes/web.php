@@ -81,19 +81,19 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    // Modul Kasir - HR & OPEX
+    // Modul Kasir - HR & OPEX + Customer Management
     Route::middleware('role:super_admin,kasir')->group(function () {
         Route::get('/pos-transaction', function () {
             return view('pos-transaction');
         })->name('pos.transaction');
 
-        Route::get('/cashier/attendance', function () {
-            return view('cashier.attendance');
-        })->name('cashier.attendance');
-
         Route::get('/cashier/expense', function () {
             return view('cashier.expense');
         })->name('cashier.expense');
+
+        Route::get('/admin/customer', function () {
+            return view('admin.customer');
+        })->name('admin.customer');
     });
 
     // Modul Admin - HR & OPEX
@@ -106,18 +106,14 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.expense');
         })->name('admin.expense');
 
-        // Modul Admin - Master Data & Pelanggan
+        // Modul Admin - Master Data
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
         })->name('admin.master-data');
-        // Modul Admin - Master Data & Pelanggan
+        // Modul Admin - Master Data
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
         })->name('admin.master-data');
-
-        Route::get('/admin/customer', function () {
-            return view('admin.customer');
-        })->name('admin.customer');
 
         Route::get('/admin/report', function () {
             return view('admin.report');

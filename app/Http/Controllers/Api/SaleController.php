@@ -60,7 +60,8 @@ class SaleController extends Controller
             return [
                 'id' => $sale->id,
                 'invoice_number' => $sale->invoice_number,
-                'customer_name' => $sale->customer?->name ?? 'Umum',
+                'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
+                'customer_phone' => $sale->customer_phone,
                 'cashier_name' => $sale->cashier?->name ?? 'Tidak diketahui',
                 'mechanic_id' => $sale->mechanic_id,
                 'plate_number' => $sale->plate_number,
@@ -74,6 +75,10 @@ class SaleController extends Controller
                 'cash_received' => (float) $sale->cash_received,
                 'change_amount' => (float) $sale->change_amount,
                 'status' => $sale->status,
+                'bon_status' => $sale->bon_status,
+                'down_payment' => (float) $sale->down_payment,
+                'notes' => $sale->notes,
+                'split_payments' => $sale->split_payments,
                 'void_reason' => $sale->void_reason,
                 'created_at' => $sale->created_at->format('Y-m-d H:i:s'),
             ];
@@ -98,6 +103,8 @@ class SaleController extends Controller
     {
         $validated = $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
+            'customer_name' => 'nullable|string|max:255',
+            'customer_phone' => 'nullable|string|max:50',
             'mechanic_id' => 'nullable|integer',
             'plate_number' => 'nullable|string|max:50',
             'motorcycle_type' => 'nullable|string|max:100',
@@ -109,10 +116,17 @@ class SaleController extends Controller
             'items.*.discount_type' => 'nullable|in:fixed,percentage',
             'items.*.custom_print_name' => 'nullable|string|max:255',
             'items.*.price_tier_used' => 'nullable|integer|between:1,4',
+            'items.*.is_damaged' => 'nullable|boolean',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'payment_method' => 'required|in:cash,qris',
             'cash_received' => 'nullable|numeric|min:0',
+            'bon_status' => 'nullable|in:pending,hutang,dp,lunas',
+            'down_payment' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:2000',
+            'split_payments' => 'nullable|array',
+            'split_payments.*.method' => 'required|in:cash,debit,kredit',
+            'split_payments.*.amount' => 'required|numeric|min:0',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
@@ -145,6 +159,7 @@ class SaleController extends Controller
                     'discount_type' => $item['discount_type'] ?? 'fixed',
                     'custom_print_name' => $item['custom_print_name'] ?? null,
                     'price_tier_used' => $item['price_tier_used'] ?? null,
+                    'is_damaged' => $item['is_damaged'] ?? false,
                     'subtotal' => $itemSubtotal,
                 ];
             }
@@ -174,7 +189,9 @@ class SaleController extends Controller
             $sale = Sale::create([
                 'invoice_number' => $invoiceNumber,
                 'customer_id' => $validated['customer_id'],
-                'cashier_id' => Auth::id() ?? 1, // Fallback to 1 for tests/seeder if no auth session
+                'customer_name' => $validated['customer_name'] ?? null,
+                'customer_phone' => $validated['customer_phone'] ?? null,
+                'cashier_id' => Auth::id() ?? 1,
                 'mechanic_id' => $validated['mechanic_id'] ?? null,
                 'plate_number' => $validated['plate_number'] ?? null,
                 'motorcycle_type' => $validated['motorcycle_type'] ?? null,
@@ -187,6 +204,10 @@ class SaleController extends Controller
                 'cash_received' => $cashReceived,
                 'change_amount' => $changeAmount,
                 'status' => 'completed',
+                'bon_status' => $validated['bon_status'] ?? 'lunas',
+                'down_payment' => $validated['down_payment'] ?? 0,
+                'notes' => $validated['notes'] ?? null,
+                'split_payments' => $validated['split_payments'] ?? null,
             ]);
 
             // Save sale items and deduct stock using FIFO
@@ -211,6 +232,8 @@ class SaleController extends Controller
     {
         $validated = $request->validate([
             'reason' => 'required|string|max:1000',
+            'damaged_items' => 'nullable|array',
+            'damaged_items.*' => 'integer|exists:sale_items,id',
         ]);
 
         if ($sale->status === 'voided') {
@@ -220,10 +243,16 @@ class SaleController extends Controller
         }
 
         DB::transaction(function () use ($sale, $validated) {
+            // Mark items as damaged if specified
+            if (!empty($validated['damaged_items'])) {
+                SaleItem::whereIn('id', $validated['damaged_items'])
+                    ->update(['is_damaged' => true]);
+            }
+
             $sale->update([
                 'status' => 'voided',
                 'void_reason' => $validated['reason'],
-                'voided_by' => Auth::id() ?? 1, // Fallback to 1 if no auth session
+                'voided_by' => Auth::id() ?? 1,
                 'voided_at' => now(),
             ]);
 

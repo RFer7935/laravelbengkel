@@ -14,6 +14,8 @@ class Sale extends Model
     protected $fillable = [
         'invoice_number',
         'customer_id',
+        'customer_name',
+        'customer_phone',
         'cashier_id',
         'mechanic_id',
         'plate_number',
@@ -27,6 +29,10 @@ class Sale extends Model
         'cash_received',
         'change_amount',
         'status',
+        'bon_status',
+        'down_payment',
+        'notes',
+        'split_payments',
         'void_reason',
         'voided_by',
         'voided_at',
@@ -39,6 +45,8 @@ class Sale extends Model
         'grand_total' => 'decimal:2',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
+        'down_payment' => 'decimal:2',
+        'split_payments' => 'array',
         'voided_at' => 'datetime',
     ];
 

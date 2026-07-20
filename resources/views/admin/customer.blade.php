@@ -1,13 +1,21 @@
-@include('partials.head', ['title' => 'Data Pelanggan - Bengkel Pro', 'allowedRoles' => ['admin']])
+@include('partials.head', ['title' => 'Data Pelanggan - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-admin', ['active' => 'pelanggan'])
+    @if(auth()->user()->hasRole('super_admin'))
+        @include('partials.sidebar-admin', ['active' => 'pelanggan'])
+    @else
+        @include('partials.sidebar-cashier', ['active' => 'pelanggan'])
+    @endif
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
-        @include('partials.header-admin')
+        @if(auth()->user()->hasRole('super_admin'))
+            @include('partials.header-admin')
+        @else
+            @include('partials.header-cashier')
+        @endif
 
         <!-- Content Body -->
         <div class="p-8 space-y-8">
