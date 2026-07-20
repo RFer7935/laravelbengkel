@@ -347,14 +347,14 @@
 
         function addItemToTable() {
             const prodId = document.getElementById('prod_select').value;
-            if (!prodId) { alert('Pilih produk terlebih dahulu!'); return; }
+            if (!prodId) { SwalError('Kesalahan', 'Pilih produk terlebih dahulu!'); return; }
 
             const p = products.find(x => x.id == prodId);
             const qty = parseFloat(document.getElementById('qty_masuk').value) || 0;
-            if (qty <= 0) { alert('Isi jumlah yang valid!'); return; }
+            if (qty <= 0) { SwalError('Kesalahan', 'Isi jumlah yang valid!'); return; }
 
             const unitId = document.getElementById('satuan_masuk').value;
-            if (!unitId) { alert('Pilih satuan!'); return; }
+            if (!unitId) { SwalError('Kesalahan', 'Pilih satuan!'); return; }
 
             const unit = units.find(u => u.id == unitId);
             const rackId = document.getElementById('rak_select').value;
@@ -395,19 +395,20 @@
 
         async function submitPenerimaan() {
             if (addedItems.length === 0) {
-                alert('Tidak ada item untuk disimpan!');
+                SwalError('Kesalahan', 'Tidak ada item untuk disimpan!');
                 return;
             }
 
             const supplierId = document.getElementById('supplier_select').value;
-            if (!supplierId) { alert('Pilih supplier!'); return; }
+            if (!supplierId) { SwalError('Kesalahan', 'Pilih supplier!'); return; }
 
             const entityId = document.getElementById('entitas_pemilik').value;
-            if (!entityId) { alert('Pilih entitas pemilik!'); return; }
+            if (!entityId) { SwalError('Kesalahan', 'Pilih entitas pemilik!'); return; }
 
             const receiptNumber = document.getElementById('no_bon').value;
 
-            if (!confirm('Simpan penerimaan barang dengan ' + addedItems.length + ' item?')) return;
+            const confirmed = await SwalConfirm('Simpan Penerimaan?', `Simpan penerimaan barang dengan ${addedItems.length} item?`, 'question', 'Simpan');
+            if (!confirmed) return;
 
             const btn = document.querySelector('button[onclick="submitPenerimaan()"]');
             btn.disabled = true;
@@ -438,14 +439,14 @@
 
                 const data = await res.json();
                 if (data.success) {
-                    alert('Penerimaan berhasil! Bon: ' + data.data.receipt_number);
+                    SwalSuccess('Berhasil', 'Penerimaan berhasil! Bon: ' + data.data.receipt_number);
                     window.location.href = '{{ route("dashboard.warehouse") }}';
                 } else {
-                    alert('Gagal: ' + (data.message || 'Unknown error'));
+                    SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
                 }
             } catch (e) {
                 console.error('submitPenerimaan:', e);
-                alert('Error: ' + e.message);
+                SwalError('Kesalahan', e.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Simpan & Daftarkan Stok';

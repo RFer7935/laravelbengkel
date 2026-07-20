@@ -408,7 +408,8 @@
 
         // ========== Delete employee ==========
         window.deleteEmployee = async function(id) {
-            if (!confirm('Hapus pegawai ini?')) return;
+            const confirmed = await SwalConfirm('Hapus Pegawai?', 'Pegawai ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
             try {
                 const res = await fetch(`/api/employees/${id}`, {
                     method: 'DELETE',
@@ -453,7 +454,7 @@
                 const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}`, {
                     headers: csrfHeaders()
                 });
-                if (!res.ok) throw new Error('Gagal preview');
+                if (!res.ok) throw new Error('Gagal pratinjau');
                 const data = await res.json();
 
                 document.getElementById('calc-base').innerText = formatRp(data.base_salary);
@@ -479,7 +480,7 @@
                 const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}`, {
                     headers: csrfHeaders()
                 });
-                if (!res.ok) throw new Error('Gagal preview');
+                if (!res.ok) throw new Error('Gagal pratinjau');
                 const data = await res.json();
                 const emp = data.employee;
 

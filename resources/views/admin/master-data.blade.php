@@ -490,8 +490,8 @@
             const url = typeMap[listId];
             if (!url) return;
 
-            if (!confirm('Hapus data ini?')) return;
-
+            const confirmed = await SwalConfirm('Hapus Data?', 'Data ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
             const res = await fetch(url + id, {
                 method: 'DELETE',
                 headers: apiHeaders,
@@ -615,7 +615,8 @@
         }
 
         async function deleteProduct(id) {
-            if (!confirm('Hapus produk ini?')) return;
+            const confirmed = await SwalConfirm('Hapus Produk?', 'Produk ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
             const res = await fetch(`/api/products/${id}`, {
                 method: 'DELETE',
                 headers: apiHeaders,
@@ -729,7 +730,8 @@
         }
 
         async function deleteBundle(id) {
-            if (!confirm('Hapus paket bundling ini?')) return;
+            const confirmed = await SwalConfirm('Hapus Bundling?', 'Paket bundling ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
             const res = await fetch(`/api/bundles/${id}`, {
                 method: 'DELETE',
                 headers: apiHeaders,

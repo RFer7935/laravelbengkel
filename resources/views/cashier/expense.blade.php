@@ -360,7 +360,7 @@
                 await loadExpenses();
                 document.getElementById('expense-form').reset();
                 window.resetForm();
-                showToast(`Pengeluaran sebesar ${formatRp(amount)} berhasil diajukan & berstatus PENDING!`);
+                showToast(`Pengeluaran sebesar ${formatRp(amount)} berhasil diajukan & berstatus MENUNGGU!`);
             } catch (e) {
                 console.error('saveExpense error:', e);
                 showToast('Gagal menyimpan pengeluaran: ' + e.message);

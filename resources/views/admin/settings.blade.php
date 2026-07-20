@@ -417,7 +417,8 @@
 
         function deleteUserAccount(idx) {
             const u = users[idx];
-            if (confirm(`Apakah Anda yakin ingin menonaktifkan akun "${u.username}"?`)) {
+            const confirmed = await SwalConfirm('Nonaktifkan Akun?', `Akun "${u.username}" akan dinonaktifkan.`, 'warning', 'Nonaktifkan', true);
+            if (!confirmed) return;
                 const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
                 
                 fetch(`/admin/users/${u.id}`, {
@@ -580,7 +581,8 @@
                 showToast("Entitas sudah nonaktif.");
                 return;
             }
-            if (confirm(`Apakah Anda yakin ingin menonaktifkan entitas "${e.name}"? Entitas yang nonaktif tidak dapat digunakan untuk transaksi baru.`)) {
+            const confirmed = await SwalConfirm('Nonaktifkan Entitas?', `Entitas "${e.name}" akan dinonaktifkan. Entitas nonaktif tidak dapat digunakan untuk transaksi baru.`, 'warning', 'Nonaktifkan', true);
+            if (!confirmed) return;
                 const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
                 fetch(`/admin/entities/${e.id}`, {
@@ -606,7 +608,12 @@
         }
 
         function clearAuditLogs() {
-            alert("Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).");
+            Swal.fire({
+                icon: 'info',
+                title: 'Log Audit',
+                text: 'Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).',
+                confirmButtonColor: '#13B077',
+            });
         }
     </script>
     @include('partials.footer-scripts')

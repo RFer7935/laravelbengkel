@@ -147,13 +147,12 @@ async function submitStockOpname() {
     }
 
     if (adjustments.length === 0) {
-        alert('Tidak ada perubahan stok yang perlu disesuaikan.');
+        Swal.fire({ icon: 'info', title: 'Info', text: 'Tidak ada perubahan stok yang perlu disesuaikan.', confirmButtonColor: '#13B077' });
         return;
     }
 
-    if (!confirm('Akan menyesuaikan ' + adjustments.length + ' produk. Lanjutkan?')) {
-        return;
-    }
+    const confirmed = await SwalConfirm('Sesuaikan Stok?', `Akan menyesuaikan ${adjustments.length} produk. Lanjutkan?`, 'question', 'Sesuaikan');
+    if (!confirmed) return;
 
     const btn = document.getElementById('btn_submit');
     btn.disabled = true;
@@ -171,14 +170,14 @@ async function submitStockOpname() {
 
         const data = await res.json();
         if (data.success) {
-            alert(data.message);
+            SwalSuccess('Berhasil', data.message);
             loadProducts(); // reload fresh data
         } else {
-            alert('Gagal: ' + (data.message || 'Unknown error'));
+            SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
         }
     } catch (e) {
         console.error('submitStockOpname:', e);
-        alert('Error: ' + e.message);
+        SwalError('Kesalahan', e.message);
     } finally {
         btn.disabled = false;
         btn.textContent = 'Proses Penyesuaian';

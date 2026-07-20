@@ -318,7 +318,7 @@
                     headers: csrfHeaders(),
                     body: JSON.stringify({ attendances: data })
                 });
-                if (!res.ok) throw new Error('Save failed');
+                if (!res.ok) throw new Error('Gagal menyimpan');
                 showToast('Absensi berhasil disimpan untuk seluruh staf hari ini!');
             } catch (e) {
                 showToast('Gagal menyimpan absensi: ' + e.message);
@@ -339,7 +339,7 @@
                     headers: csrfHeaders(),
                     body: JSON.stringify({ employee_id, amount, reason, status: 'pending' })
                 });
-                if (!res.ok) throw new Error('Submit failed');
+                if (!res.ok) throw new Error('Gagal mengirim');
 
                 document.getElementById('kasbon-form').reset();
                 showToast(`Kasbon sebesar ${formatRp(amount)} diajukan!`);
