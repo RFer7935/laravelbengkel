@@ -102,6 +102,40 @@
                 </div>
             </section>
 
+            <!-- Full Width Section: Chart of Accounts (M10) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Tipe: Asset, Liabilitas, Ekuitas, Revenue, Expense.</p>
+                    </div>
+                    <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        <span>Tambah Akun</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-4">Kode</th>
+                                <th class="px-6 py-4">Nama Akun</th>
+                                <th class="px-6 py-4">Tipe</th>
+                                <th class="px-6 py-4 text-center">Saldo Normal</th>
+                                <th class="px-6 py-4 text-center">Entitas</th>
+                                <th class="px-6 py-4 text-center">Status</th>
+                                <th class="px-6 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coa-table-body" class="divide-y divide-slate-100 font-medium">
+                            <!-- Dynamic Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
             <!-- Full Width Section: Audit Logs -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
@@ -210,16 +244,84 @@
         </div>
     </div>
 
+    <!-- COA Form Modal (M10) -->
+    <div id="coa-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <div class="flex justify-between items-center border-b border-slate-50 pb-3">
+                <h4 class="text-base font-bold text-slate-800" id="coa-modal-title">Tambah Akun Baru</h4>
+                <button onclick="closeCoaModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form onsubmit="saveCoa(event)" class="space-y-4">
+                <input type="hidden" id="edit-coa-idx" value="">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="coa-code" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kode Akun</label>
+                        <input type="text" id="coa-code" placeholder="Contoh: 1101" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                    </div>
+                    <div>
+                        <label for="coa-type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe</label>
+                        <select id="coa-type" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="asset">Asset</option>
+                            <option value="liability">Liabilitas</option>
+                            <option value="equity">Ekuitas</option>
+                            <option value="revenue">Pendapatan (Revenue)</option>
+                            <option value="expense">Beban (Expense)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="coa-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Akun</label>
+                    <input type="text" id="coa-name" placeholder="Contoh: Kas Tunai" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="coa-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi (Opsional)</label>
+                    <input type="text" id="coa-description" placeholder="Deskripsi akun"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="coa-normal" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Saldo Normal</label>
+                        <select id="coa-normal" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="debit">Debit</option>
+                            <option value="credit">Kredit</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="coa-entity" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Entitas</label>
+                        <select id="coa-entity"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="">Semua Entitas (Shared)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
+                    <button type="button" onclick="closeCoaModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Akun</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- JS Pengaturan & User management -->
     <script>
         let users = [];
         let auditLogs = [];
 
-        document.addEventListener("DOMContentLoaded", () => {
-            loadUsersData();
-            loadEntitiesData();
-            loadAuditData();
-        });
+        // Script runs at bottom of body, DOM already ready
+        loadUsersData();
+        loadEntitiesData();
+        loadCoaData();
+        loadAuditData();
 
         function loadUsersData() {
             fetch('/admin/users')
@@ -233,9 +335,13 @@
 
         function loadAuditData() {
             fetch('/audit-logs')
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
                 .then(data => {
-                    auditLogs = data;
+                    // API returns paginated: { data: [...], ... }
+                    auditLogs = data.data || data;
                     renderAuditTable();
                 })
                 .catch(err => console.error("Gagal memuat log audit:", err));
@@ -415,32 +521,32 @@
             document.getElementById("user-modal").classList.remove("hidden");
         }
 
-        function deleteUserAccount(idx) {
+        async function deleteUserAccount(idx) {
             const u = users[idx];
             const confirmed = await SwalConfirm('Nonaktifkan Akun?', `Akun "${u.username}" akan dinonaktifkan.`, 'warning', 'Nonaktifkan', true);
             if (!confirmed) return;
-                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                
-                fetch(`/admin/users/${u.id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    }
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw err; });
-                    return res.json();
-                })
-                .then(data => {
-                    showToast("Akun berhasil dinonaktifkan.");
-                    loadUsersData();
-                    loadAuditData();
-                })
-                .catch(err => {
-                    showToast(err.message || "Gagal menonaktifkan pengguna.");
-                });
-            }
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            fetch(`/admin/users/${u.id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                }
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(data => {
+                showToast("Akun berhasil dinonaktifkan.");
+                loadUsersData();
+                loadAuditData();
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menonaktifkan pengguna.");
+            });
         }
 
         function showToast(message) {
@@ -575,7 +681,7 @@
             document.getElementById("entity-modal").classList.remove("hidden");
         }
 
-        function deactivateEntity(idx) {
+        async function deactivateEntity(idx) {
             const e = entities[idx];
             if (!e.is_active) {
                 showToast("Entitas sudah nonaktif.");
@@ -583,28 +689,28 @@
             }
             const confirmed = await SwalConfirm('Nonaktifkan Entitas?', `Entitas "${e.name}" akan dinonaktifkan. Entitas nonaktif tidak dapat digunakan untuk transaksi baru.`, 'warning', 'Nonaktifkan', true);
             if (!confirmed) return;
-                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-                fetch(`/admin/entities/${e.id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    }
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw err; });
-                    return res.json();
-                })
-                .then(() => {
-                    showToast("Entitas berhasil dinonaktifkan.");
-                    loadEntitiesData();
-                    loadAuditData();
-                })
-                .catch(err => {
-                    showToast(err.message || "Gagal menonaktifkan entitas.");
-                });
-            }
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            fetch(`/admin/entities/${e.id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                }
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(() => {
+                showToast("Entitas berhasil dinonaktifkan.");
+                loadEntitiesData();
+                loadAuditData();
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menonaktifkan entitas.");
+            });
         }
 
         function clearAuditLogs() {
@@ -613,6 +719,210 @@
                 title: 'Log Audit',
                 text: 'Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).',
                 confirmButtonColor: '#13B077',
+            });
+        }
+
+        // ===== COA MANAGEMENT (M10) =====
+        let coaList = [];
+
+        function loadCoaData() {
+            fetch('/api/accounting/accounts/all')
+                .then(res => res.json())
+                .then(data => {
+                    coaList = data.accounts || [];
+                    renderCoaTable();
+                })
+                .catch(err => console.error("Gagal memuat COA:", err));
+        }
+
+        function renderCoaTable() {
+            const tbody = document.getElementById("coa-table-body");
+            if (!tbody) return;
+            tbody.innerHTML = "";
+
+            coaList.forEach((a, idx) => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+
+                const typeBadge = {
+                    'asset': '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold">Asset</span>',
+                    'liability': '<span class="px-2 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-100 text-[10px] font-bold">Liabilitas</span>',
+                    'equity': '<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold">Ekuitas</span>',
+                    'revenue': '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">Revenue</span>',
+                    'expense': '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Expense</span>',
+                }[a.type] || a.type;
+
+                const normalBadge = a.normal_balance === 'debit'
+                    ? '<span class="text-rose-600 font-bold text-xs">Debit</span>'
+                    : '<span class="text-emerald-600 font-bold text-xs">Kredit</span>';
+
+                const entityName = a.entity ? a.entity.name : '<span class="text-slate-400 italic text-xs">Shared</span>';
+                const isActive = a.is_active !== false;
+
+                const statusBadge = isActive
+                    ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">Aktif</span>'
+                    : '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Nonaktif</span>';
+
+                const actionsHtml = isActive
+                    ? `<div class="flex justify-center gap-3">
+                        <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
+                        <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
+                       </div>`
+                    : '<span class="text-slate-400 italic text-xs">Nonaktif</span>';
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600">${a.code}</td>
+                    <td class="px-6 py-4 text-slate-800 font-bold">${a.name}</td>
+                    <td class="px-6 py-4">${typeBadge}</td>
+                    <td class="px-6 py-4 text-center">${normalBadge}</td>
+                    <td class="px-6 py-4 text-center text-xs">${entityName}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-6 py-4 text-center">${actionsHtml}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openCoaModal() {
+            document.getElementById("coa-modal-title").innerText = "Tambah Akun Baru";
+            document.getElementById("edit-coa-idx").value = "";
+            document.getElementById("coa-code").value = "";
+            document.getElementById("coa-name").value = "";
+            document.getElementById("coa-description").value = "";
+            document.getElementById("coa-type").value = "asset";
+            document.getElementById("coa-normal").value = "debit";
+
+            // Populate entity dropdown
+            const entitySel = document.getElementById("coa-entity");
+            const currentVal = entitySel.value;
+            entitySel.innerHTML = '<option value="">Semua Entitas (Shared)</option>';
+            if (typeof entities !== 'undefined' && Array.isArray(entities)) {
+                entities.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = e.name;
+                    entitySel.appendChild(opt);
+                });
+            }
+            if (currentVal) entitySel.value = currentVal;
+
+            document.getElementById("coa-modal").classList.remove("hidden");
+        }
+
+        function closeCoaModal() {
+            document.getElementById("coa-modal").classList.add("hidden");
+        }
+
+        function saveCoa(e) {
+            e.preventDefault();
+            const code = document.getElementById("coa-code").value.trim();
+            const name = document.getElementById("coa-name").value.trim();
+            const description = document.getElementById("coa-description").value.trim();
+            const type = document.getElementById("coa-type").value;
+            const normalBalance = document.getElementById("coa-normal").value;
+            const entityId = document.getElementById("coa-entity").value || null;
+            const idxVal = document.getElementById("edit-coa-idx").value;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            const payload = { code, name, description, type, normal_balance: normalBalance, entity_id: entityId };
+
+            if (idxVal === "") {
+                // CREATE
+                fetch('/api/accounting/accounts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(() => {
+                    showToast("Akun baru berhasil ditambahkan!");
+                    closeCoaModal();
+                    loadCoaData();
+                })
+                .catch(err => {
+                    const msg = err.errors?.code?.[0] || err.errors?.name?.[0] || err.message || "Gagal menambahkan akun.";
+                    showToast(msg);
+                });
+            } else {
+                // UPDATE
+                const idx = parseInt(idxVal);
+                const account = coaList[idx];
+
+                fetch(`/api/accounting/accounts/${account.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw err; });
+                    return res.json();
+                })
+                .then(() => {
+                    showToast("Akun berhasil diperbarui!");
+                    closeCoaModal();
+                    loadCoaData();
+                })
+                .catch(err => {
+                    const msg = err.errors?.code?.[0] || err.errors?.name?.[0] || err.message || "Gagal memperbarui akun.";
+                    showToast(msg);
+                });
+            }
+        }
+
+        function editCoa(idx) {
+            const a = coaList[idx];
+            document.getElementById("coa-modal-title").innerText = "Ubah Akun";
+            document.getElementById("edit-coa-idx").value = idx;
+            document.getElementById("coa-code").value = a.code;
+            document.getElementById("coa-name").value = a.name;
+            document.getElementById("coa-description").value = a.description || "";
+            document.getElementById("coa-type").value = a.type;
+            document.getElementById("coa-normal").value = a.normal_balance;
+
+            // Populate entity dropdown
+            const entitySel = document.getElementById("coa-entity");
+            entitySel.innerHTML = '<option value="">Semua Entitas (Shared)</option>';
+            if (typeof entities !== 'undefined' && Array.isArray(entities)) {
+                entities.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = e.name;
+                    if (a.entity_id === e.id) opt.selected = true;
+                    entitySel.appendChild(opt);
+                });
+            }
+
+            document.getElementById("coa-modal").classList.remove("hidden");
+        }
+
+        async function deactivateCoa(idx) {
+            const a = coaList[idx];
+            if (a.is_active === false) {
+                showToast("Akun sudah nonaktif.");
+                return;
+            }
+            const confirmed = await SwalConfirm('Nonaktifkan Akun?', `Akun "${a.code} - ${a.name}" akan dinonaktifkan.`, 'warning', 'Nonaktifkan', true);
+            if (!confirmed) return;
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            fetch(`/api/accounting/accounts/${a.id}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(() => {
+                showToast("Akun berhasil dinonaktifkan.");
+                loadCoaData();
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menonaktifkan akun.");
             });
         }
     </script>

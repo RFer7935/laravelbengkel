@@ -22,7 +22,7 @@ class Product extends Model
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert',
-        'hpp_encrypted', 'notes', 'search_text',
+        'hpp_encrypted', 'notes', 'search_text', 'image_path',
     ];
 
     protected $casts = [

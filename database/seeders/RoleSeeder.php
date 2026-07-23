@@ -19,6 +19,6 @@ class RoleSeeder extends Seeder
         Role::updateOrCreate(['name' => 'super_admin'], ['label' => 'Super Admin']);
         Role::updateOrCreate(['name' => 'kasir'], ['label' => 'Kasir / Frontdesk']);
         Role::updateOrCreate(['name' => 'gudang'], ['label' => 'Staf Gudang']);
-        Role::updateOrCreate(['name' => 'montir'], ['label' => 'Montir']);
+        Role::updateOrCreate(['name' => 'pegawai'], ['label' => 'Pegawai']);
     }
 }

@@ -28,12 +28,14 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             // M4: Customer Management
             CustomerSeeder::class,
+            // M10: Accounting
+            AccountingSeeder::class,
         ]);
 
         $superAdmin = Role::where('name', 'super_admin')->first();
         $kasir = Role::where('name', 'kasir')->first();
         $gudang = Role::where('name', 'gudang')->first();
-        $montir = Role::where('name', 'montir')->first();
+        $pegawai = Role::where('name', 'pegawai')->first();
 
         User::updateOrCreate(
             ['username' => 'admin_bengkel'],
@@ -69,12 +71,12 @@ class DatabaseSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['username' => 'montir_bengkel'],
+            ['username' => 'pegawai_bengkel'],
             [
-                'name' => 'Andi Pratama',
-                'email' => 'montir@bengkelpro.local',
+                'name' => 'Pegawai Bengkel',
+                'email' => 'pegawai@bengkelpro.local',
                 'password' => Hash::make('password123'),
-                'role_id' => $montir->id,
+                'role_id' => $pegawai->id,
                 'is_active' => true,
             ]
         );

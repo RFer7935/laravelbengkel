@@ -41,10 +41,10 @@
                     </div>
                 </div>
 
-                <!-- 4. Montir Hadir -->
+                <!-- 4. Pegawai Hadir -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-col justify-between">
                     <div>
-                        <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Montir Hadir</span>
+                        <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pegawai Hadir</span>
                         <span class="text-3xl font-extrabold text-slate-800 tracking-tight mt-2 block">4/5</span>
                     </div>
                     <!-- Avatars stack (identical plain color placeholders matching the screenshot exactly) -->

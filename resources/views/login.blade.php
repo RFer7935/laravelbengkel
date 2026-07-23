@@ -76,14 +76,14 @@
                 
                 $peranTitle = match($peran) {
                     'kasir' => 'Kasir/Frontdesk',
-                    'montir' => 'Montir',
+                    'pegawai' => 'Pegawai',
                     'gudang' => 'Staf Gudang',
                     default => 'Admin/Super Admin'
                 };
 
                 $peranSubtitle = match($peran) {
                     'kasir' => 'Silakan masukkan akun kasir/frontdesk Anda',
-                    'montir' => 'Silakan masukkan akun montir Anda',
+                    'pegawai' => 'Silakan masukkan akun pegawai Anda',
                     'gudang' => 'Silakan masukkan akun staf gudang Anda',
                     default => 'Silakan masukkan akun administratif Anda'
                 };

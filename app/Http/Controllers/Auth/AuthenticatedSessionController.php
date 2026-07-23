@@ -21,10 +21,10 @@ class AuthenticatedSessionController extends Controller
         $peran = request()->get('peran', 'admin');
 
         $roleName = match ($peran) {
-            'kasir'  => 'kasir',
-            'montir' => 'montir',
-            'gudang' => 'gudang',
-            default  => 'super_admin',
+            'kasir'   => 'kasir',
+            'pegawai' => 'pegawai',
+            'gudang'  => 'gudang',
+            default   => 'super_admin',
         };
 
         $users = User::whereHas('role', function ($q) use ($roleName) {
@@ -58,7 +58,7 @@ class AuthenticatedSessionController extends Controller
             'super_admin' => redirect()->route('dashboard.admin'),
             'kasir'       => redirect()->route('dashboard.cashier'),
             'gudang'      => redirect()->route('dashboard.warehouse'),
-            'montir'      => redirect()->route('dashboard.montir'),
+            'pegawai'     => redirect()->route('dashboard.pegawai'),
         };
     }
 

@@ -123,7 +123,7 @@
                                 <div class="flex gap-3">
                                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
                                     <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Pengajuan Kasbon Montir</h4>
+                                        <h4 class="text-xs font-bold text-slate-800">Pengajuan Kasbon Pegawai</h4>
                                         <p class="text-[11px] text-slate-500 mt-0.5">Andi Pratama mengajukan kasbon Rp 70.000.</p>
                                     </div>
                                 </div>

@@ -55,7 +55,7 @@
                                         <option value="Utilitas">Utilitas (Listrik/Air/Internet)</option>
                                         <option value="Kebersihan">Alat & Bahan Kebersihan</option>
                                         <option value="Alat Tulis">Alat Tulis Kantor (ATK)</option>
-                                        <option value="Konsumsi">Konsumsi Staf & Montir</option>
+                                        <option value="Konsumsi">Konsumsi Staf & Pegawai</option>
                                         <option value="Suku Cadang Urgent">Suku Cadang Urgent (Beli Eceran)</option>
                                         <option value="Lainnya">Lain-lain</option>
                                     </select>

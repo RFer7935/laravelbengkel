@@ -357,7 +357,7 @@
                         <div class="flex justify-between"><span>No. Telp:</span><span id="rec-phone" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Plat Nomor:</span><span id="rec-plate" class="font-bold uppercase">B 1234 ABC</span></div>
                         <div class="flex justify-between"><span>Jenis Motor:</span><span id="rec-motor">Honda Vario 150</span></div>
-                        <div class="flex justify-between"><span>Montir:</span><span id="rec-mechanic" class="font-bold">Agus Supriatno</span></div>
+                        <div class="flex justify-between"><span>Pegawai:</span><span id="rec-mechanic" class="font-bold">Agus Supriatno</span></div>
                     </div>
                     
                     <div class="border-t border-b border-dashed border-slate-300 py-3 space-y-2" id="rec-items-list">
@@ -838,7 +838,7 @@
                     <tr><td colspan="2"><b>No. Telp:</b> ${document.getElementById('rec-phone').innerText}</td></tr>
                     <tr><td colspan="2"><b>Plat:</b> ${document.getElementById('rec-plate').innerText}</td></tr>
                     <tr><td colspan="2"><b>Motor:</b> ${document.getElementById('rec-motor').innerText}</td></tr>
-                    <tr><td colspan="2"><b>Montir:</b> ${document.getElementById('rec-mechanic').innerText}</td></tr>
+                    <tr><td colspan="2"><b>Pegawai:</b> ${document.getElementById('rec-mechanic').innerText}</td></tr>
                 </table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table>
@@ -1544,7 +1544,7 @@
                 body: JSON.stringify(payload),
             })
             .then(r => {
-                if (!r.ok) throw new Error('Kesalahan server');
+                if (!r.ok) throw new Error('Server error');
                 return r.json();
             })
             .then(result => {

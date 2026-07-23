@@ -10,7 +10,7 @@ class RackLocation extends Model
 {
     use Auditable;
 
-    protected $fillable = ['code', 'description'];
+    protected $fillable = ['code', 'description', 'image_path'];
 
     public function products(): HasMany
     {

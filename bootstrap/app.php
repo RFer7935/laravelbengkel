@@ -37,8 +37,8 @@ return Application::configure(basePath: dirname(__DIR__))
                     if ($peran === 'gudang' && $user->hasRole(['super_admin', 'gudang'])) {
                         return route('dashboard.warehouse');
                     }
-                    if ($peran === 'montir' && $user->hasRole(['super_admin', 'montir'])) {
-                        return route('dashboard.montir');
+                    if ($peran === 'pegawai' && $user->hasRole(['super_admin', 'pegawai'])) {
+                        return route('dashboard.pegawai');
                     }
                 }
 
@@ -46,7 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'super_admin' => route('dashboard.admin'),
                     'kasir'       => route('dashboard.cashier'),
                     'gudang'      => route('dashboard.warehouse'),
-                    'montir'      => route('dashboard.montir'),
+                    'pegawai'      => route('dashboard.pegawai'),
                 };
             }
             return route('choose-role');

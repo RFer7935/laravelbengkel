@@ -7,11 +7,6 @@ use App\Http\Controllers\Inventory\ProductController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Api\NotificationController;
-use App\Http\Controllers\Api\ServerHealthController;
-use App\Http\Controllers\Api\BackupController;
-use App\Http\Controllers\Api\ExportController;
-use App\Http\Controllers\Api\CatalogController;
-use App\Http\Controllers\Api\ScheduleSettingController;
 
 Route::redirect('/', '/choose-role')->name('dashboard');
 
@@ -28,24 +23,9 @@ Route::middleware(['auth'])->group(function () {
         return view('dashboard-cashier');
     })->name('dashboard.cashier');
 
-    Route::get('/dashboard-montir', function () {
-        return view('dashboard-montir');
-    })->name('dashboard.montir');
-
-    // Modul Montir
-    Route::middleware('role:super_admin,montir')->group(function () {
-        Route::get('/montir/antrean', function () {
-            return view('montir.antrean', ['moduleName' => 'Antrean Servis', 'eta' => 'Juli 2026']);
-        })->name('montir.antrean');
-
-        Route::get('/montir/riwayat', function () {
-            return view('montir.riwayat', ['moduleName' => 'Riwayat Pengerjaan', 'eta' => 'Juli 2026']);
-        })->name('montir.riwayat');
-
-        Route::get('/montir/stok', function () {
-            return view('montir.stok', ['moduleName' => 'Cek Stok', 'eta' => 'Juli 2026']);
-        })->name('montir.stok');
-    });
+    Route::get('/dashboard-pegawai', function () {
+        return view('dashboard-pegawai');
+    })->name('dashboard.pegawai');
 
     // Modul Staf Gudang
     Route::middleware('role:super_admin,gudang')->group(function () {
@@ -83,6 +63,13 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
+            // ═════ M9 Warehouse Enhanced ═════
+            Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
+            Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
+            Route::post('/product-notes',  [\App\Http\Controllers\WarehouseController::class, 'storeProductNote']);
+            Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
+            Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
+            Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
         });
     });
 
@@ -111,15 +98,6 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.expense');
         })->name('admin.expense');
 
-        // Modul Admin - Master Data
-        Route::get('/admin/master-data', function () {
-            return view('admin.master-data');
-        })->name('admin.master-data');
-        // Modul Admin - Master Data
-        Route::get('/admin/master-data', function () {
-            return view('admin.master-data');
-        })->name('admin.master-data');
-
         Route::get('/admin/report', function () {
             return view('admin.report');
         })->name('admin.report');
@@ -128,12 +106,10 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.settings');
         })->name('admin.settings');
 
-        // M11: Backup & Export page
         Route::get('/admin/backup', function () {
             return view('admin.backup');
         })->name('admin.backup');
 
-        // M11: Catalog page
         Route::get('/admin/catalog', function () {
             return view('admin.catalog');
         })->name('admin.catalog');
@@ -141,6 +117,13 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    });
+
+    // Modul Admin & Gudang - Master Data
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::get('/admin/master-data', function () {
+            return view('admin.master-data');
+        })->name('admin.master-data');
     });
 
     Route::middleware('role:super_admin,kasir')->group(function () {
@@ -154,40 +137,6 @@ Route::middleware(['auth'])->group(function () {
 
     // API alerts (accessible to all authenticated roles)
     Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock');
-
-    // ═══════════ M11: Server Health & Online Users ═══════════
-    Route::get('/api/server/health', [ServerHealthController::class, 'health']);
-    Route::get('/api/server/online-users', [ServerHealthController::class, 'onlineUsers']);
-    Route::post('/api/server/heartbeat', [ServerHealthController::class, 'heartbeat']);
-
-    // ═══════════ M11: Backup Management (admin only via middleware on page) ═══════════
-    Route::get('/api/backups', [BackupController::class, 'index']);
-    Route::post('/api/backups/create', [BackupController::class, 'create']);
-    Route::get('/api/backups/status', [BackupController::class, 'status']);
-    Route::get('/api/backups/{filename}/download', [BackupController::class, 'download']);
-    Route::post('/api/backups/{filename}/restore', [BackupController::class, 'restore']);
-    Route::delete('/api/backups/{filename}', [BackupController::class, 'destroy']);
-
-    // ═══════════ M11: Export Management ═══════════
-    Route::get('/api/export/all', [ExportController::class, 'exportAll']);
-    Route::get('/api/export/products', [ExportController::class, 'exportProducts']);
-    Route::get('/api/export/sales', [ExportController::class, 'exportSales']);
-    Route::get('/api/export/customers', [ExportController::class, 'exportCustomers']);
-    Route::get('/api/export/inventory', [ExportController::class, 'exportInventory']);
-    Route::get('/api/export/expenses', [ExportController::class, 'exportExpenses']);
-    Route::get('/api/export/payroll', [ExportController::class, 'exportPayroll']);
-    Route::get('/api/exports', [ExportController::class, 'index']);
-    Route::get('/api/exports/{filename}/download', [ExportController::class, 'download']);
-        Route::delete('/api/exports/{filename}', [ExportController::class, 'destroy']);
-
-        // ═══════════ M11: Schedule Settings ═══════════
-        Route::get('/api/settings/schedule', [ScheduleSettingController::class, 'index']);
-        Route::put('/api/settings/schedule', [ScheduleSettingController::class, 'update']);
-
-    // ═══════════ M11: Catalog ═══════════
-    Route::get('/api/catalog/preview', [CatalogController::class, 'preview']);
-    Route::get('/api/catalog/pdf', [CatalogController::class, 'generatePdf']);
-    Route::get('/api/catalog/excel', [CatalogController::class, 'generateExcel']);
 });
 
 // ===== M2-M3 API Routes: Master Data & Price Engine =====
@@ -215,6 +164,8 @@ Route::prefix('api')->group(function () {
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
+    Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
+    Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
     Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
     Route::apiResource('attendances', \App\Http\Controllers\Api\AttendanceController::class);
     Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
@@ -237,6 +188,32 @@ Route::prefix('api')->group(function () {
     Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
     Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
     Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
+
+    // ===== Server Health Monitoring =====
+    Route::get('server/health', [\App\Http\Controllers\Api\ServerHealthController::class, 'health']);
+    Route::get('server/online-users', [\App\Http\Controllers\Api\ServerHealthController::class, 'onlineUsers']);
+    Route::post('server/heartbeat', [\App\Http\Controllers\Api\ServerHealthController::class, 'heartbeat']);
+
+    // ===== Backup Management =====
+    Route::get('backups', [\App\Http\Controllers\Api\BackupController::class, 'index']);
+    Route::get('backups/status', [\App\Http\Controllers\Api\BackupController::class, 'status']);
+    Route::post('backups/create', [\App\Http\Controllers\Api\BackupController::class, 'create']);
+    Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download']);
+    Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
+    Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore']);
+
+    // ===== M10: Accounting & Tax Reports =====
+    Route::get('accounting/chart-of-accounts', [\App\Http\Controllers\Api\AccountingController::class, 'chartOfAccounts']);
+    Route::get('accounting/trial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'trialBalance']);
+    Route::get('accounting/general-ledger', [\App\Http\Controllers\Api\AccountingController::class, 'generalLedger']);
+    Route::get('accounting/tax-report', [\App\Http\Controllers\Api\AccountingController::class, 'taxReport']);
+    Route::get('accounting/initial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'initialBalance']);
+
+    // ===== M10b: COA Management CRUD =====
+    Route::get('accounting/accounts/all', [\App\Http\Controllers\Api\AccountingController::class, 'allAccounts']);
+    Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
+    Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
+    Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
 });
 
 require __DIR__.'/auth.php';
