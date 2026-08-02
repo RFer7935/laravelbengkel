@@ -214,6 +214,10 @@ Route::prefix('api')->group(function () {
     Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
     Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
     Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
+
+    // ===== Tax Settings (global PPN rate) =====
+    Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);
+    Route::put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update']);
 });
 
 require __DIR__.'/auth.php';

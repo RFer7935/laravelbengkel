@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Services\FifoStockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -119,6 +120,7 @@ class SaleController extends Controller
             'items.*.is_damaged' => 'nullable|boolean',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
+            'tax_mode' => 'nullable|in:include,exclude,none',
             'payment_method' => 'required|in:cash,qris,debit,kredit',
             'cash_received' => 'nullable|numeric|min:0',
             'bon_status' => 'nullable|in:pending,hutang,dp,lunas',
@@ -134,7 +136,10 @@ class SaleController extends Controller
 
             // Calculate totals
             $subtotal = 0;
+            $taxableBase = 0;
             $itemsData = [];
+            $taxRate = (float) Setting::get('tax_rate', 11);
+            $taxMode = $validated['tax_mode'] ?? 'exclude';
 
             foreach ($validated['items'] as $item) {
                 $itemSubtotal = $item['quantity'] * $item['unit_price'];
@@ -151,6 +156,15 @@ class SaleController extends Controller
                 $itemSubtotal -= $itemDiscount;
                 $subtotal += $itemSubtotal;
 
+                // Per-item tax (PPN): exempt products & "none" mode = 0
+                $product = Product::find($item['product_id']);
+                $isExempt = $product && $product->is_tax_exempt;
+                $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                if ($itemTaxRate > 0) {
+                    $taxableBase += $itemSubtotal;
+                }
+
                 $itemsData[] = [
                     'product_id' => $item['product_id'],
                     'quantity' => $item['quantity'],
@@ -161,6 +175,8 @@ class SaleController extends Controller
                     'price_tier_used' => $item['price_tier_used'] ?? null,
                     'is_damaged' => $item['is_damaged'] ?? false,
                     'subtotal' => $itemSubtotal,
+                    'tax_amount' => round($itemTaxAmount, 2),
+                    'tax_rate' => $itemTaxRate,
                 ];
             }
 
@@ -174,10 +190,20 @@ class SaleController extends Controller
                 }
             }
 
-            $taxableAmount = max(0, $subtotal - $globalDiscount);
-            // 11% PPN calculation
-            $taxAmount = $taxableAmount * 0.11;
-            $grandTotal = $taxableAmount + $taxAmount;
+            $taxableAmount = max(0, $taxableBase - $globalDiscount);
+            $nonTaxableAmount = max(0, $subtotal - $taxableBase);
+            $taxAmount = 0;
+            if ($taxMode === 'include') {
+                // Price already includes tax: tax = portion inside the price, grand total = taxable amount
+                $taxAmount = $taxableAmount * ($taxRate / (100 + $taxRate));
+                $grandTotal = $taxableAmount + $nonTaxableAmount;
+            } else {
+                // exclude (or none): tax added on top of taxable amount
+                $taxAmount = $taxableAmount * ($taxRate / 100);
+                $grandTotal = $taxableAmount + $taxAmount + $nonTaxableAmount;
+            }
+            $taxAmount = round($taxAmount, 2);
+            $grandTotal = round($grandTotal, 2);
 
             $cashReceived = $validated['cash_received'] ?? 0;
             $changeAmount = 0;
@@ -198,6 +224,8 @@ class SaleController extends Controller
                 'subtotal' => $subtotal,
                 'discount_amount' => $validated['discount_amount'] ?? 0,
                 'discount_type' => $validated['discount_type'] ?? 'fixed',
+                'tax_mode' => $taxMode,
+                'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
                 'grand_total' => $grandTotal,
                 'payment_method' => $validated['payment_method'],

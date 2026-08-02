@@ -165,8 +165,16 @@
                                 <span class="text-slate-400 font-medium">%</span>
                             </div>
                         </div>
+                        <div class="flex justify-between items-center">
+                            <span>Pajak</span>
+                            <select id="cart-tax-mode" onchange="setTaxMode(this.value)" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="exclude">Exclude (tambah)</option>
+                                <option value="include">Include (sudah termasuk)</option>
+                                <option value="none">Tanpa Pajak</option>
+                            </select>
+                        </div>
                         <div class="flex justify-between">
-                            <span>Pajak (11%)</span>
+                            <span id="cart-tax-label">Pajak (11%)</span>
                             <span id="cart-tax" class="text-slate-800 font-bold">Rp0</span>
                         </div>
                         
@@ -367,7 +375,7 @@
                     <div class="space-y-1 text-right">
                         <div class="flex justify-between"><span>Subtotal:</span><span id="rec-subtotal">Rp0</span></div>
                         <div class="flex justify-between text-rose-600"><span id="rec-discount-label">Diskon:</span><span id="rec-discount">Rp0</span></div>
-                        <div class="flex justify-between"><span>Pajak (11%):</span><span id="rec-tax">Rp0</span></div>
+                        <div class="flex justify-between"><span id="rec-tax-label">Pajak (11%):</span><span id="rec-tax">Rp0</span></div>
                         <div class="flex justify-between text-xs font-black text-slate-800 pt-1 border-t border-slate-200">
                             <span>TOTAL:</span><span id="rec-total" class="text-emerald-800">Rp0</span>
                         </div>
@@ -487,18 +495,25 @@
         let selectedCategory = "Semua";
         let searchQuery = "";
         let paymentMethod = "Tunai";
+        let taxRate = 11;
+        let taxMode = "exclude"; // include | exclude | none
 
         // ── API Data Loader ──
         async function loadPosData() {
             try {
-                const [prodRes, custRes, stockRes] = await Promise.all([
+                const [prodRes, custRes, stockRes, taxRes] = await Promise.all([
                     fetch('/api/products'),
                     fetch('/api/customers'),
-                    fetch('/api/stock-batches/available')
+                    fetch('/api/stock-batches/available'),
+                    fetch('/api/tax-settings')
                 ]);
                 const apiProducts = await prodRes.json();
                 const rawCustomers = await custRes.json();
                 const stockData = await stockRes.json();
+                const taxData = await taxRes.json();
+
+                // Global tax rate from settings (default 11%)
+                taxRate = parseFloat(taxData.tax_rate) || 11;
 
                 // Build stock map
                 stockMap = {};
@@ -528,6 +543,7 @@
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
                     price_code: p.price_code || '',
+                    is_tax_exempt: !!p.is_tax_exempt,
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -848,7 +864,7 @@
                 <table>
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
-                    <tr><td>PPN 11%</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
+                    <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
@@ -906,7 +922,7 @@
                         <table>
                             <tr><td>Subtotal</td><td class="text-right">${formatRp(sale.subtotal || 0)}</td></tr>
                             ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
-                            <tr><td>PPN 11%</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
+                            <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
                             <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
                             <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
                             <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
@@ -1289,10 +1305,40 @@
             showToast(`"${itemName}" dihapus dari keranjang.`);
         }
 
+        function setTaxMode(mode) {
+            taxMode = mode;
+            updateTotals();
+        }
+
+        // Tax calc for a single item's taxable amount
+        function itemTaxable(item) {
+            return (item.price * item.qty) - item.discount;
+        }
+
+        // Per-item tax: exempt products or "none" mode = 0
+        function itemTaxAmount(item) {
+            if (taxMode === 'none' || item.product.is_tax_exempt) return 0;
+            return Math.round(itemTaxable(item) * (taxRate / 100));
+        }
+
+        // Transaction-level tax based on mode
+        function calcTax(afterDiscount) {
+            if (taxMode === 'none') return 0;
+            if (taxMode === 'include') {
+                return Math.round(afterDiscount * (taxRate / (100 + taxRate)));
+            }
+            return Math.round(afterDiscount * (taxRate / 100));
+        }
+
+        function taxLabelText() {
+            if (taxMode === 'none') return 'Pajak:';
+            return `Pajak (${taxRate}%):`;
+        }
+
         function updateTotals() {
             let subtotal = 0;
             cart.forEach(item => {
-                subtotal += (item.price * item.qty) - item.discount;
+                subtotal += itemTaxable(item);
             });
             
             const globalDiscountPctInput = document.getElementById("cart-global-discount");
@@ -1305,14 +1351,17 @@
             
             const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
             const afterDiscount = subtotal - discountAmt;
-            const taxAmt = Math.round(afterDiscount * 0.11);
-            const grandTotal = afterDiscount + taxAmt;
+            const taxAmt = calcTax(afterDiscount);
+            // include: price already contains tax -> total = afterDiscount; else tax added on top
+            const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
             
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
+            const taxLabel = document.getElementById("cart-tax-label");
+            if (taxLabel) taxLabel.innerText = taxLabelText();
             document.getElementById("cart-tax").innerText = formatRp(taxAmt);
             document.getElementById("cart-total").innerText = formatRp(grandTotal);
         }
@@ -1390,12 +1439,14 @@
             const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
             const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
             const afterDiscount = subtotal - discountAmt;
-            const taxAmt = Math.round(afterDiscount * 0.11);
-            const grandTotal = afterDiscount + taxAmt;
+            const taxAmt = calcTax(afterDiscount);
+            // include: price already contains tax -> total = afterDiscount; else tax added on top
+            const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
             
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
             document.getElementById("rec-discount-label").innerText = `Diskon (${globalDiscountPct}%):`;
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
+            document.getElementById("rec-tax-label").innerText = taxLabelText();
             document.getElementById("rec-tax").innerText = formatRp(taxAmt);
             document.getElementById("rec-total").innerText = formatRp(grandTotal);
             
@@ -1518,6 +1569,7 @@
                 customer_phone: phone,
                 plate_number: plate,
                 motorcycle_type: motor,
+                tax_mode: taxMode,
                 items: items,
                 payment_method: apiPaymentMethod,
                 cash_received: paid,

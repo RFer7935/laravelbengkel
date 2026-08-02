@@ -10,6 +10,7 @@ use App\Models\Expense;
 use App\Models\GoodsReceiving;
 use App\Models\StockBatch;
 use App\Models\SaleItemBatch;
+use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +150,7 @@ class AccountingController extends Controller
             : Entity::all();
 
         $result = [];
+        $taxRate = (float) Setting::get('tax_rate', 11);
 
         foreach ($entities as $entity) {
             $monthlyData = [];
@@ -176,8 +178,8 @@ class AccountingController extends Controller
                     'month_name'       => date('F', mktime(0, 0, 0, $m, 1)),
                     'omzet'            => (float) $monthlyOmzet,
                     'pembelian'        => (float) $monthlyPembelian,
-                    'ppn_omzet'        => round((float) $monthlyOmzet * 0.11, 2), // PPN 11%
-                    'ppn_pembelian'    => round((float) $monthlyPembelian * 0.11, 2),
+                    'ppn_omzet'        => round((float) $monthlyOmzet * $taxRate / 100, 2), // PPN rate dinamis
+                    'ppn_pembelian'    => round((float) $monthlyPembelian * $taxRate / 100, 2),
                 ];
             }
 
@@ -191,8 +193,8 @@ class AccountingController extends Controller
                 'monthly'            => $monthlyData,
                 'year_total_omzet'   => $yearTotalOmzet,
                 'year_total_pembelian' => $yearTotalPembelian,
-                'ppn_terutang'       => round($yearTotalOmzet * 0.11, 2),
-                'ppn_masukan'        => round($yearTotalPembelian * 0.11, 2),
+                'ppn_terutang'       => round($yearTotalOmzet * $taxRate / 100, 2),
+                'ppn_masukan'        => round($yearTotalPembelian * $taxRate / 100, 2),
             ];
         }
 

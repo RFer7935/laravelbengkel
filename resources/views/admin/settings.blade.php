@@ -136,6 +136,41 @@
                 </div>
             </section>
 
+            <!-- Full Width Section: Pajak (PPN) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Pajak (PPN)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Tarif pajak global dipakai kalkulasi POS (mode Exclude/Include) dan laporan pajak akuntansi. Berlaku untuk transaksi baru; transaksi lama tetap pakai tarif saat itu.</p>
+                    </div>
+                    <button onclick="saveTaxSetting()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                        </svg>
+                        <span>Simpan Tarif</span>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="flex items-end gap-4 max-w-xl">
+                        <div class="flex-1">
+                            <label for="tax-rate-input" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Tarif Pajak (%)</label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="tax-rate-input" value="11" min="0" max="100" step="0.01" placeholder="Contoh: 11"
+                                    class="w-32 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <span class="text-xs font-bold text-slate-500">%</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-2 font-medium">Default: 11% (PPN). Rentang valid 0–100.</p>
+                        </div>
+                        <div class="pb-1">
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                                <span id="tax-rate-status">Memuat...</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Full Width Section: Audit Logs -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
@@ -322,6 +357,7 @@
         loadEntitiesData();
         loadCoaData();
         loadAuditData();
+        loadTaxSetting();
 
         function loadUsersData() {
             fetch('/admin/users')
@@ -923,6 +959,54 @@
             })
             .catch(err => {
                 showToast(err.message || "Gagal menonaktifkan akun.");
+            });
+        }
+
+        // ===== TAX SETTING (PPN) =====
+        function loadTaxSetting() {
+            fetch('/api/tax-settings')
+                .then(r => {
+                    if (!r.ok) throw new Error('Gagal memuat tarif pajak');
+                    return r.json();
+                })
+                .then(data => {
+                    const rate = parseFloat(data.tax_rate) || 11;
+                    document.getElementById("tax-rate-input").value = rate;
+                    const status = document.getElementById("tax-rate-status");
+                    if (status) status.innerText = `Tarif aktif: ${rate}%`;
+                })
+                .catch(err => {
+                    console.error('Gagal memuat tarif pajak:', err);
+                    const status = document.getElementById("tax-rate-status");
+                    if (status) status.innerText = 'Gagal dimuat';
+                });
+        }
+
+        function saveTaxSetting() {
+            const rate = parseFloat(document.getElementById("tax-rate-input").value);
+            if (isNaN(rate) || rate < 0 || rate > 100) {
+                showToast("Tarif pajak harus antara 0 dan 100.");
+                return;
+            }
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            fetch('/api/tax-settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ tax_rate: rate })
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(data => {
+                showToast("Tarif pajak berhasil disimpan.");
+                const status = document.getElementById("tax-rate-status");
+                if (status) status.innerText = `Tarif aktif: ${data.tax_rate}%`;
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menyimpan tarif pajak.");
             });
         }
     </script>

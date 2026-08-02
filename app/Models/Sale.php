@@ -23,6 +23,8 @@ class Sale extends Model
         'subtotal',
         'discount_amount',
         'discount_type',
+        'tax_mode',
+        'tax_rate',
         'tax_amount',
         'grand_total',
         'payment_method',
@@ -41,6 +43,7 @@ class Sale extends Model
     protected $casts = [
         'subtotal' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
         'cash_received' => 'decimal:2',

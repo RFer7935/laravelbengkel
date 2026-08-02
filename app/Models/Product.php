@@ -21,7 +21,7 @@ class Product extends Model
         'category_id', 'brand_id', 'base_unit_id', 'rack_location_id',
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
-        'min_stock_threshold', 'is_flagged_for_alert',
+        'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
         'hpp_encrypted', 'notes', 'search_text', 'image_path',
     ];
 
@@ -32,6 +32,7 @@ class Product extends Model
         'price_tier_4' => 'decimal:2',
         'min_stock_threshold' => 'integer',
         'is_flagged_for_alert' => 'boolean',
+        'is_tax_exempt' => 'boolean',
     ];
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp'];

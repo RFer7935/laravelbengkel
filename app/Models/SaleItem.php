@@ -17,6 +17,8 @@ class SaleItem extends Model
         'discount_amount',
         'discount_type',
         'subtotal',
+        'tax_amount',
+        'tax_rate',
         'price_tier_used',
         'is_damaged',
     ];
@@ -26,6 +28,8 @@ class SaleItem extends Model
         'unit_price' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'subtotal' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
         'is_damaged' => 'boolean',
     ];
 
