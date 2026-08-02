@@ -119,7 +119,7 @@ class SaleController extends Controller
             'items.*.is_damaged' => 'nullable|boolean',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
-            'payment_method' => 'required|in:cash,qris',
+            'payment_method' => 'required|in:cash,qris,debit,kredit',
             'cash_received' => 'nullable|numeric|min:0',
             'bon_status' => 'nullable|in:pending,hutang,dp,lunas',
             'down_payment' => 'nullable|numeric|min:0',

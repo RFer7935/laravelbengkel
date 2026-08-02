@@ -1,7 +1,7 @@
 @include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    @include('partials.sidebar-warehouse', ['active' => 'dasbor'])
+    @include('partials.sidebar-universal', ['active' => 'dasbor'])
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-warehouse')

@@ -2,7 +2,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-cashier', ['active' => 'absensi'])
+    @include('partials.sidebar-universal', ['active' => 'absensi'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">

@@ -929,7 +929,7 @@
                 return;
             }
 
-            if (role === "admin") {
+            if (role === "super_admin" || role === "admin") {
                 document.getElementById("sidebar-admin-wrapper").classList.remove("hidden");
             } else {
                 document.getElementById("sidebar-kasir-wrapper").classList.remove("hidden");
