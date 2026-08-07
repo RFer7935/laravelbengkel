@@ -2,7 +2,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-cashier', ['active' => 'absensi'])
+    @include('partials.sidebar-universal', ['active' => 'absensi'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
@@ -45,10 +45,10 @@
                         <div class="flex justify-between items-center mb-6">
                             <div>
                                 <h3 class="text-lg font-bold text-slate-800">Daftar Kehadiran Staf</h3>
-                                <p class="text-slate-400 text-xs mt-0.5">Atur status kehadiran masing-masing montir & kasir hari ini.</p>
+                                <p class="text-slate-400 text-xs mt-0.5">Atur status kehadiran masing-masing pegawai & kasir hari ini.</p>
                             </div>
                             <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full">
-                                Target: 5 Montir, 1 Kasir
+                                Target: 5 Pegawai, 1 Kasir
                             </span>
                         </div>
 
@@ -73,7 +73,7 @@
                 <div class="space-y-6">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                         <h3 class="text-lg font-bold text-slate-800 mb-2">Pencatatan Kasbon Cepat</h3>
-                        <p class="text-slate-400 text-xs mb-5">Ajukan pinjaman one-time untuk montir/staf yang bertugas.</p>
+                        <p class="text-slate-400 text-xs mb-5">Ajukan pinjaman one-time untuk pegawai/staf yang bertugas.</p>
 
                         <form id="kasbon-form" onsubmit="submitKasbon(event)" class="space-y-4">
                             <!-- Select Employee -->

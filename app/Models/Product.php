@@ -21,8 +21,8 @@ class Product extends Model
         'category_id', 'brand_id', 'base_unit_id', 'rack_location_id',
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
-        'min_stock_threshold', 'is_flagged_for_alert',
-        'hpp_encrypted', 'notes', 'search_text',
+        'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
+        'hpp_encrypted', 'notes', 'search_text', 'image_path',
     ];
 
     protected $casts = [
@@ -32,9 +32,10 @@ class Product extends Model
         'price_tier_4' => 'decimal:2',
         'min_stock_threshold' => 'integer',
         'is_flagged_for_alert' => 'boolean',
+        'is_tax_exempt' => 'boolean',
     ];
 
-    protected $appends = ['formatted_price_tiers', 'total_stock'];
+    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp'];
 
     // ========== Relationships ==========
 
@@ -120,6 +121,60 @@ class Product extends Model
     public function getTotalStockAttribute(): float
     {
         return (float) $this->stockBatches()->sum('quantity_remaining');
+    }
+
+    // ========== Price Code (Sandi Harga) ==========
+
+    /**
+     * Generate price code from HPP (average modal price).
+     * Formula from Google Spreadsheet "Generator Sandi Harga":
+     * Round up to nearest 1000 → divide by appropriate magnitude
+     * → map digits 0-9 to letters (0→H,1→L,2→A,3→K,4→U,5→B,6→E,7→R,8→S,9→I)
+     * → compress double letters (LL→L2, etc.) → append magnitude suffix (6/5/4).
+     */
+    public function getPriceCodeAttribute(): ?string
+    {
+        $value = $this->hpp;
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $price = (float) $value;
+        if ($price <= 0) {
+            return null;
+        }
+
+        // Round UP to nearest 1000 (ceiling)
+        $rounded = ceil($price / 1000) * 1000;
+
+        // Determine number and magnitude
+        if (fmod($rounded, 1000000) == 0) {
+            $num = $rounded / 1000000;
+            $suffix = '6';
+        } elseif (fmod($rounded, 100000) == 0) {
+            $num = $rounded / 100000;
+            $suffix = '5';
+        } elseif (fmod($rounded, 10000) == 0 && ($rounded / 10000) < 100) {
+            $num = $rounded / 10000;
+            $suffix = '4';
+        } else {
+            $num = $rounded / 1000;
+            $suffix = '';
+        }
+
+        // Digit-to-letter mapping
+        $map = ['H', 'L', 'A', 'K', 'U', 'B', 'E', 'R', 'S', 'I'];
+        $code = '';
+        foreach (str_split((string) $num) as $digit) {
+            $code .= $map[(int) $digit];
+        }
+
+        // Compress double letters (LL→L2, AA→A2, etc.)
+        $pairs = ['LL', 'AA', 'KK', 'UU', 'BB', 'EE', 'RR', 'SS', 'II', 'HH'];
+        $replacements = ['L2', 'A2', 'K2', 'U2', 'B2', 'E2', 'R2', 'S2', 'I2', 'H2'];
+        $code = str_replace($pairs, $replacements, $code);
+
+        return 'KODE ' . $code . $suffix;
     }
 
     // ========== HPP Encryption ==========

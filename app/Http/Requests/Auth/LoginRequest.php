@@ -42,19 +42,37 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt([
+        $credentials = [
             'username' => $this->username,
             'password' => $this->password,
             'is_active' => true,
-        ], $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+        ];
 
-            throw ValidationException::withMessages([
-                'username' => __('auth.failed'),
-            ]);
+        if (Auth::attempt($credentials, $this->boolean('remember'))) {
+            RateLimiter::clear($this->throttleKey());
+            return;
         }
 
-        RateLimiter::clear($this->throttleKey());
+        // Fallback: case-insensitive password check
+        $user = \App\Models\User::where('username', $this->username)
+            ->where('is_active', true)
+            ->first();
+
+        if ($user) {
+            $password = $this->password;
+            if (\Illuminate\Support\Facades\Hash::check(strtolower($password), $user->password) ||
+                \Illuminate\Support\Facades\Hash::check(strtoupper($password), $user->password)) {
+                Auth::login($user, $this->boolean('remember'));
+                RateLimiter::clear($this->throttleKey());
+                return;
+            }
+        }
+
+        RateLimiter::hit($this->throttleKey());
+
+        throw ValidationException::withMessages([
+            'username' => __('auth.failed'),
+        ]);
     }
 
     /**

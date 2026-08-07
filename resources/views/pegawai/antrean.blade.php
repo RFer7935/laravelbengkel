@@ -1,9 +1,9 @@
-@include('partials.head', ['title' => 'Antrean Servis - Bengkel Pro', 'allowedRoles' => ['admin', 'montir']])
+@include('partials.head', ['title' => 'Antrean Servis - Bengkel Pro', 'allowedRoles' => ['admin', 'pegawai']])
 
 <body class="h-full bg-slate-50 flex flex-col">
-    @include('partials.header-montir', ['title' => 'Antrean Servis'])
+    @include('partials.header-pegawai', ['title' => 'Antrean Servis'])
     <div class="flex flex-1 overflow-hidden">
-        @include('partials.sidebar-montir', ['active' => 'antrean'])
+        @include('partials.sidebar-pegawai', ['active' => 'antrean'])
         <main class="flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center relative">
             <!-- Background Blur Decorative Elements -->
             <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -37,7 +37,7 @@
                 <div class="w-16 h-px bg-slate-200 mx-auto mb-6"></div>
 
                 <!-- Back Button -->
-                <a href="{{ route('dashboard.montir') }}" 
+                <a href="{{ route('dashboard.pegawai') }}" 
                    class="inline-flex items-center gap-2 bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all shadow-md">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />

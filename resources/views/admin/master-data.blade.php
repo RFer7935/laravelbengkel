@@ -3,12 +3,20 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-admin', ['active' => 'master-data'])
+    @if(auth()->user()?->hasRole('gudang'))
+        @include('partials.sidebar-warehouse', ['active' => 'master-data'])
+    @else
+        @include('partials.sidebar-admin', ['active' => 'master-data'])
+    @endif
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
-        @include('partials.header-admin')
+        @if(auth()->user()?->hasRole('gudang'))
+            @include('partials.header-warehouse', ['title' => 'Data Master'])
+        @else
+            @include('partials.header-admin')
+        @endif
 
         <!-- Content Body -->
         <div class="p-8 space-y-8">
@@ -210,7 +218,10 @@
                                     <th class="px-6 py-4">Rak Gudang</th>
                                     <th class="px-6 py-4 text-center">Stok</th>
                                     <th class="px-6 py-4 text-right">Harga Modal</th>
+                                    <th class="px-6 py-4 text-right">HET (T1)</th>
+                                    <th class="px-6 py-4">Kode Harga</th>
                                     <th class="px-6 py-4 text-center">Harga Jual (T1 - T4)</th>
+                                    <th class="px-6 py-4">Catatan</th>
                                     <th class="px-6 py-4 text-center">Aksi</th>
                                 </tr>
                             </thead>
@@ -308,6 +319,17 @@
         const formatRp = val => new Intl.NumberFormat('id-ID', {
             style: 'currency', currency: 'IDR', minimumFractionDigits: 0
         }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+        // ========== Eye toggle for Harga Modal ==========
+        window.toggleHpp = function(btn) {
+            const td = btn.closest('td');
+            const masked = td.querySelector('.hpp-masked');
+            const value = td.querySelector('.hpp-value');
+            const isHidden = !value.classList.contains('hidden');
+            masked.classList.toggle('hidden', !isHidden);
+            value.classList.toggle('hidden', isHidden);
+            btn.querySelector('svg').classList.toggle('text-slate-700');
+        };
 
         // ========== Toast ==========
         function showToast(msg) {
@@ -476,8 +498,8 @@
             const url = typeMap[listId];
             if (!url) return;
 
-            const confirmed = await SwalConfirm('Hapus Data?', 'Data ini akan dihapus permanen.', 'warning', 'Hapus', true);
-            if (!confirmed) return;
+            if (!confirm('Hapus data ini?')) return;
+
             const res = await fetch(url + id, {
                 method: 'DELETE',
                 headers: apiHeaders,
@@ -516,9 +538,20 @@
                     <td class="px-6 py-4 text-slate-500 font-normal">${catName}</td>
                     <td class="px-6 py-4 text-slate-500 font-normal">${rakName}</td>
                     <td class="px-6 py-4 text-center">
-                        <span class="text-xs font-bold text-slate-700">-</span>
+                        <span class="text-xs font-bold text-slate-700">${p.total_stock ?? '-'}</span>
                     </td>
-                    <td class="px-6 py-4 text-right text-slate-800">***</td>
+                    <td class="px-6 py-4 text-right font-mono">
+                        <span class="hpp-masked">***</span>
+                        <span class="hpp-value hidden font-semibold text-slate-800">${p.hpp ? formatRp(p.hpp) : '-'}</span>
+                        <button onclick="toggleHpp(this)" type="button" class="ml-1.5 align-middle text-slate-300 hover:text-slate-500 transition-colors cursor-pointer" title="Lihat harga modal">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 inline">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </button>
+                    </td>
+                    <td class="px-6 py-4 text-right font-mono font-semibold text-slate-800">${formatRp(p.price_tier_1)}</td>
+                    <td class="px-6 py-4 font-mono text-xs text-slate-700">${p.price_code || '-'}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="text-[10px] text-slate-500 grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono">
                             <div>T1: <b>${formatRp(p.price_tier_1)}</b></div>
@@ -527,6 +560,7 @@
                             <div>T4: <b>${formatRp(p.price_tier_4)}</b></div>
                         </div>
                     </td>
+                    <td class="px-6 py-4 text-xs text-slate-500 italic max-w-[200px] truncate" title="${p.notes || ''}">${p.notes || '-'}</td>
                     <td class="px-6 py-4 text-center text-xs">
                         <button onclick="deleteProduct(${p.id})" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
@@ -589,8 +623,7 @@
         }
 
         async function deleteProduct(id) {
-            const confirmed = await SwalConfirm('Hapus Produk?', 'Produk ini akan dihapus permanen.', 'warning', 'Hapus', true);
-            if (!confirmed) return;
+            if (!confirm('Hapus produk ini?')) return;
             const res = await fetch(`/api/products/${id}`, {
                 method: 'DELETE',
                 headers: apiHeaders,
@@ -704,8 +737,7 @@
         }
 
         async function deleteBundle(id) {
-            const confirmed = await SwalConfirm('Hapus Bundling?', 'Paket bundling ini akan dihapus permanen.', 'warning', 'Hapus', true);
-            if (!confirmed) return;
+            if (!confirm('Hapus paket bundling ini?')) return;
             const res = await fetch(`/api/bundles/${id}`, {
                 method: 'DELETE',
                 headers: apiHeaders,

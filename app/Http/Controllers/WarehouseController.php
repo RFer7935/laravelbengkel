@@ -10,10 +10,14 @@ use App\Models\RackLocation;
 use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\AuditLog;
+use App\Models\ProductNote;
+use App\Models\Unit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class WarehouseController extends Controller
 {
@@ -144,6 +148,114 @@ class WarehouseController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── POST: batch receiving (M9 enhanced with discount_percent, total_price, receipt_image) ──
+    public function storeReceivingBatch(Request $request)
+    {
+        $request->validate([
+            'receipt_number'         => 'required|string|max:255',
+            'supplier_id'            => 'required|exists:suppliers,id',
+            'entity_id'              => 'required|exists:entities,id',
+            'received_date'          => 'required|date',
+            'items'                  => 'required|array|min:1',
+            'items.*.product_id'     => 'required|exists:products,id',
+            'items.*.quantity'       => 'required|numeric|min:0.0001',
+            'items.*.unit_id'        => 'required|exists:units,id',
+            'items.*.purchase_price' => 'required|numeric|min:0',
+            'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
+            'items.*.description'    => 'nullable|string|max:500',
+            'items.*.order_qty'      => 'nullable|numeric|min:0',
+            'items.*.type'           => 'nullable|string|in:produk,jasa',
+            'receipt_image'          => 'nullable|image|max:2048',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            // Handle photo upload
+            $receiptImagePath = null;
+            if ($request->hasFile('receipt_image')) {
+                $receiptImagePath = $request->file('receipt_image')->store('receipts', 'public');
+            }
+
+            $receiving = GoodsReceiving::create([
+                'receipt_number' => $request->receipt_number,
+                'supplier_id'    => $request->supplier_id,
+                'entity_id'      => $request->entity_id,
+                'received_by'    => Auth::id() ?? 1,
+                'received_date'  => $request->received_date,
+                'notes'          => $request->notes,
+                'receipt_image'  => $receiptImagePath,
+            ]);
+
+            foreach ($request->items as $item) {
+                $qty = (float) $item['quantity'];
+                $price = (float) $item['purchase_price'];
+                $discPercent = (float) ($item['discount_percent'] ?? 0);
+                $totalPrice = $qty * $price * (1 - $discPercent / 100);
+
+                GoodsReceivingItem::create([
+                    'receiving_id'          => $receiving->id,
+                    'product_id'            => $item['product_id'],
+                    'quantity'              => $qty,
+                    'unit_id'               => $item['unit_id'],
+                    'quantity_in_base_unit' => $qty,
+                    'purchase_price'        => $price,
+                    'discount_percent'      => $discPercent,
+                    'total_price'           => round($totalPrice, 2),
+                    'description'           => $item['description'] ?? null,
+                    'order_qty'             => $item['order_qty'] ?? 0,
+                ]);
+
+                StockBatch::create([
+                    'product_id'         => $item['product_id'],
+                    'entity_id'          => $request->entity_id,
+                    'supplier_id'        => $request->supplier_id,
+                    'receiving_id'       => $receiving->id,
+                    'purchase_price'     => $price,
+                    'quantity_received'  => $qty,
+                    'quantity_remaining' => $qty,
+                    'unit_id'            => $item['unit_id'],
+                    'received_at'        => now(),
+                ]);
+
+                // Update rack location if provided
+                if (!empty($item['rack_location_id'])) {
+                    Product::where('id', $item['product_id'])
+                        ->update(['rack_location_id' => $item['rack_location_id']]);
+                }
+            }
+
+            AuditLog::create([
+                'user_id'      => Auth::id() ?? 1,
+                'action'       => 'Penerimaan Barang (Batch)',
+                'module'       => 'Warehouse',
+                'subject_type' => GoodsReceiving::class,
+                'subject_id'   => $receiving->id,
+                'old_values'   => null,
+                'new_values'   => json_encode([
+                    'receipt_number' => $request->receipt_number,
+                    'items'          => count($request->items),
+                ]),
+                'ip_address'   => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Penerimaan batch berhasil — ' . count($request->items) . ' item',
+                'data'    => [
+                    'receiving_id'   => $receiving->id,
+                    'receipt_number' => $receiving->receipt_number,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('storeReceivingBatch: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
@@ -389,13 +501,358 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
+        $totalValue = (float) StockBatch::selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
+
         return response()->json([
             'total_products'  => $totalProducts,
             'total_stock'     => $totalStock,
             'low_stock_count' => $lowStockCount,
             'rack_total'      => $rackTotal,
             'rack_filled'     => $rackFilled,
+            'total_value'     => $totalValue,
             'recent_receivings' => $recentReceivings,
+        ]);
+    }
+
+    // ══════════════════════════════════════════
+    //  M9: WAREHOUSE ENHANCED
+    // ══════════════════════════════════════════
+
+    // ── GET: search products with full details ──
+    public function searchProducts(Request $request)
+    {
+        $query = $request->get('q', '');
+
+        $products = Product::with([
+                'category:id,name',
+                'brand:id,name',
+                'baseUnit:id,name,abbreviation',
+                'rackLocation:id,code,description,image_path',
+                'stockBatches' => fn($q) => $q->select('id', 'product_id', 'entity_id', 'quantity_remaining', 'purchase_price')
+                    ->with('entity:id,name'),
+            ])
+            ->where('product_type', 'product');
+
+        if (!empty(trim($query))) {
+            $products->search($query);
+        }
+
+        $products = $products->orderBy('name')
+            ->limit(50)
+            ->get()
+            ->map(fn($p) => [
+                'id'               => $p->id,
+                'name'             => $p->name,
+                'sku'              => $p->sku,
+                'image_url'        => $p->image_path ? Storage::url($p->image_path) : null,
+                'category'         => $p->category?->name ?? '-',
+                'brand'            => $p->brand?->name ?? '-',
+                'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
+                'rack_code'        => $p->rackLocation?->code ?? '-',
+                'rack_image'       => $p->rackLocation?->image_path ? Storage::url($p->rackLocation->image_path) : null,
+                'total_stock'      => (float) $p->total_stock,
+                'stock_per_entity' => $p->stockBatches
+                    ->groupBy(fn($sb) => $sb->entity?->name ?? 'Umum')
+                    ->map(fn($batches, $entityName) => [
+                        'entity' => $entityName,
+                        'stock'  => (float) $batches->sum('quantity_remaining'),
+                    ])
+                    ->values(),
+                'notes'            => $p->notes,
+            ]);
+
+        return response()->json($products);
+    }
+
+    // ── GET: product notes ──
+    public function getProductNotes(Request $request)
+    {
+        $productId = $request->get('product_id');
+        if (!$productId) {
+            return response()->json([]);
+        }
+
+        $notes = ProductNote::where('product_id', $productId)
+            ->with('user:id,name')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn($n) => [
+                'id'         => $n->id,
+                'note'       => $n->note,
+                'role'       => $n->role,
+                'user_name'  => $n->user?->name ?? '-',
+                'created_at' => $n->created_at->diffForHumans(),
+            ]);
+
+        return response()->json($notes);
+    }
+
+    // ── POST: store product note ──
+    public function storeProductNote(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'note'       => 'required|string|max:1000',
+        ]);
+
+        $user = Auth::user();
+        $role = $user?->role?->name ?? 'gudang';
+
+        $note = ProductNote::create([
+            'product_id' => $request->product_id,
+            'user_id'    => $user?->id,
+            'role'       => $role,
+            'note'       => $request->note,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Catatan berhasil ditambahkan',
+            'data'    => [
+                'id'         => $note->id,
+                'note'       => $note->note,
+                'role'       => $note->role,
+                'user_name'  => $user?->name ?? '-',
+                'created_at' => $note->created_at->diffForHumans(),
+            ],
+        ]);
+    }
+
+    // ── GET: product stock detail per entity ──
+    public function getProductStockDetail(Request $request)
+    {
+        $productId = $request->get('product_id');
+        if (!$productId) {
+            return response()->json([]);
+        }
+
+        $batches = StockBatch::where('product_id', $productId)
+            ->where('quantity_remaining', '>', 0)
+            ->with('entity:id,name')
+            ->with('supplier:id,name')
+            ->orderBy('received_at')
+            ->get()
+            ->map(fn($sb) => [
+                'batch_id'         => $sb->id,
+                'entity'           => $sb->entity?->name ?? 'Umum',
+                'supplier'         => $sb->supplier?->name ?? '-',
+                'quantity'         => (float) $sb->quantity_remaining,
+                'purchase_price'   => (float) $sb->purchase_price,
+                'received_at'      => $sb->received_at?->format('d/m/Y'),
+            ]);
+
+        return response()->json($batches);
+    }
+
+    // ── POST: unified stock movement ──
+    // type: 'in' (item masuk), 'out' (item keluar), 'transfer' (pindah gudang),
+    //       'opname' (stock opname), 'move_rack' (pindah rak)
+    public function storeStockMove(Request $request)
+    {
+        $request->validate([
+            'type'              => 'required|in:in,out,transfer,opname,move_rack',
+            'product_id'        => 'required|exists:products,id',
+            'quantity'          => 'required|numeric|min:0.0001',
+            'from_entity_id'    => 'nullable|exists:entities,id',
+            'to_entity_id'      => 'nullable|exists:entities,id',
+            'from_rack_id'      => 'nullable|exists:rack_locations,id',
+            'to_rack_id'        => 'nullable|exists:rack_locations,id',
+            'purchase_price'    => 'nullable|numeric|min:0',
+            'notes'             => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::beginTransaction();
+            $user = Auth::user();
+            $product = Product::findOrFail($request->product_id);
+            $qty = (float) $request->quantity;
+
+            match ($request->type) {
+                'in' => $this->executeStockIn($product, $qty, $request, $user),
+                'out' => $this->executeStockOut($product, $qty, $request, $user),
+                'transfer' => $this->executeStockTransfer($product, $qty, $request, $user),
+                'opname' => $this->executeStockOpnameSingle($product, $qty, $request, $user),
+                'move_rack' => $this->executeMoveRack($product, $request, $user),
+            };
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pergerakan stok berhasil',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('storeStockMove: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    private function executeStockIn(Product $product, float $qty, Request $request, $user): void
+    {
+        $entityId = $request->to_entity_id ?? 1;
+
+        StockBatch::create([
+            'product_id'         => $product->id,
+            'entity_id'          => $entityId,
+            'supplier_id'        => 1,
+            'purchase_price'     => $request->purchase_price ?? 0,
+            'quantity_received'  => $qty,
+            'quantity_remaining' => $qty,
+            'unit_id'            => $product->base_unit_id,
+            'received_at'        => now(),
+        ]);
+
+        if ($request->to_rack_id) {
+            $product->rack_location_id = $request->to_rack_id;
+            $product->save();
+        }
+
+        AuditLog::create([
+            'user_id' => $user?->id ?? 1, 'action' => 'Item Masuk', 'module' => 'Warehouse',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
+            'ip_address' => $request->ip(),
+        ]);
+    }
+
+    private function executeStockOut(Product $product, float $qty, Request $request, $user): void
+    {
+        $remaining = $qty;
+        $batches = StockBatch::where('product_id', $product->id)
+            ->where('quantity_remaining', '>', 0)
+            ->orderBy('received_at')
+            ->get();
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) break;
+            $deduct = min($batch->quantity_remaining, $remaining);
+            $batch->decrement('quantity_remaining', $deduct);
+            $remaining -= $deduct;
+        }
+
+        if ($remaining > 0) {
+            $unitLabel = $product->baseUnit?->abbreviation ?? 'Pcs';
+            throw new \Exception("Stok tidak mencukupi. Kurang {$remaining} {$unitLabel}");
+        }
+
+        AuditLog::create([
+            'user_id' => $user?->id ?? 1, 'action' => 'Item Keluar', 'module' => 'Warehouse',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
+            'ip_address' => $request->ip(),
+        ]);
+    }
+
+    private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
+    {
+        $fromEntityId = $request->from_entity_id;
+        $toEntityId = $request->to_entity_id;
+
+        if (!$fromEntityId || !$toEntityId) {
+            throw new \Exception('Entity asal dan tujuan wajib diisi');
+        }
+        if ($fromEntityId === $toEntityId) {
+            throw new \Exception('Entity asal dan tujuan tidak boleh sama');
+        }
+
+        // Take from source entity (FIFO)
+        $remaining = $qty;
+        $batches = StockBatch::where('product_id', $product->id)
+            ->where('entity_id', $fromEntityId)
+            ->where('quantity_remaining', '>', 0)
+            ->orderBy('received_at')
+            ->get();
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) break;
+            $deduct = min($batch->quantity_remaining, $remaining);
+            $batch->decrement('quantity_remaining', $deduct);
+            $remaining -= $deduct;
+        }
+
+        if ($remaining > 0) {
+            throw new \Exception("Stok di entity asal tidak mencukupi. Kurang {$remaining}");
+        }
+
+        // Add to destination entity
+        StockBatch::create([
+            'product_id'         => $product->id,
+            'entity_id'          => $toEntityId,
+            'supplier_id'        => 1,
+            'purchase_price'     => 0,
+            'quantity_received'  => $qty,
+            'quantity_remaining' => $qty,
+            'unit_id'            => $product->base_unit_id,
+            'received_at'        => now(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'new_values' => json_encode(['qty' => $qty, 'from_entity' => $fromEntityId, 'to_entity' => $toEntityId]),
+            'ip_address' => $request->ip(),
+        ]);
+    }
+
+    private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): void
+    {
+        $currentStock = (float) $product->total_stock;
+        $diff = $actualQty - $currentStock;
+
+        if (abs($diff) < 0.0001) return;
+
+        if ($diff > 0) {
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $request->to_entity_id ?? 1,
+                'supplier_id'        => 1,
+                'purchase_price'     => 0,
+                'quantity_received'  => $diff,
+                'quantity_remaining' => $diff,
+                'unit_id'            => $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
+        } else {
+            $toReduce = abs($diff);
+            $batches = StockBatch::where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('received_at')
+                ->get();
+            foreach ($batches as $batch) {
+                if ($toReduce <= 0) break;
+                $deduct = min($batch->quantity_remaining, $toReduce);
+                $batch->decrement('quantity_remaining', $deduct);
+                $toReduce -= $deduct;
+            }
+        }
+
+        AuditLog::create([
+            'user_id' => $user?->id ?? 1, 'action' => 'Stock Opname', 'module' => 'Warehouse',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'old_values' => json_encode(['stock' => $currentStock]),
+            'new_values' => json_encode(['stock' => $actualQty, 'diff' => $diff]),
+            'ip_address' => $request->ip(),
+        ]);
+    }
+
+    private function executeMoveRack(Product $product, Request $request, $user): void
+    {
+        $toRackId = $request->to_rack_id;
+        if (!$toRackId) {
+            throw new \Exception('Rak tujuan wajib diisi');
+        }
+
+        $oldRack = RackLocation::find($product->rack_location_id)?->code ?? '-';
+        $product->rack_location_id = $toRackId;
+        $product->save();
+
+        AuditLog::create([
+            'user_id' => $user?->id ?? 1, 'action' => 'Pindah Rak', 'module' => 'Warehouse',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'old_values' => json_encode(['rack' => $oldRack]),
+            'new_values' => json_encode(['rack' => RackLocation::find($toRackId)?->code ?? '-']),
+            'ip_address' => $request->ip(),
         ]);
     }
 }

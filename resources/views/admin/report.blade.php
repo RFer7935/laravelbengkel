@@ -15,7 +15,7 @@
             <div class="flex justify-between items-center">
                 <div>
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Pelaporan & Analitik</h2>
-                    <p class="text-slate-500 text-sm mt-1">Pantau kinerja finansial multi-entitas, kondisi stok FIFO, komisi montir, dan transaksi dibatalkan.</p>
+                    <p class="text-slate-500 text-sm mt-1">Pantau kinerja finansial multi-entitas, kondisi stok FIFO, komisi pegawai, dan transaksi dibatalkan.</p>
                 </div>
             </div>
 
@@ -23,8 +23,9 @@
             <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400">
                 <button onclick="switchTab('laba-rugi')" id="tab-btn-laba-rugi" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Laba / Rugi per Entitas</button>
                 <button onclick="switchTab('stok')" id="tab-btn-stok" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Kondisi Stok Aktual</button>
-                <button onclick="switchTab('montir')" id="tab-btn-montir" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Performa & Komisi Montir</button>
+                <button onclick="switchTab('pegawai')" id="tab-btn-pegawai" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Performa & Komisi Pegawai</button>
                 <button onclick="switchTab('void')" id="tab-btn-void" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">4. Transaksi Void</button>
+                <button onclick="switchTab('akuntansi')" id="tab-btn-akuntansi" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">5. Akuntansi & SPT</button>
             </div>
 
             <!-- TAB 1: LABA RUGI PER ENTITAS -->
@@ -197,8 +198,8 @@
                 </div>
             </div>
 
-            <!-- TAB 3: PERFORMA & KOMISI MONTIR -->
-            <div id="tab-content-montir" class="hidden space-y-6">
+            <!-- TAB 3: PERFORMA & KOMISI PEGAWAI -->
+            <div id="tab-content-pegawai" class="hidden space-y-6">
                 <!-- Leaderboard Table -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100">
@@ -208,13 +209,13 @@
                         <table class="w-full text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                    <th class="px-6 py-4">Nama Montir</th>
+                                    <th class="px-6 py-4">Nama Pegawai</th>
                                     <th class="px-6 py-4 text-center">Kendaraan Ditangani</th>
                                     <th class="px-6 py-4 text-right">Pendapatan Jasa Servis</th>
-                                    <th class="px-6 py-4 text-right text-emerald-800 font-bold">Komisi Montir (10%)</th>
+                                    <th class="px-6 py-4 text-right text-emerald-800 font-bold">Komisi Pegawai (10%)</th>
                                 </tr>
                             </thead>
-                            <tbody id="montir-table-body" class="divide-y divide-slate-100 font-medium">
+                            <tbody id="pegawai-table-body" class="divide-y divide-slate-100 font-medium">
                                 <!-- Loaded dynamically via JS -->
                             </tbody>
                         </table>
@@ -248,6 +249,102 @@
                 </div>
             </div>
 
+            <!-- ════════════════════════════════════════════════ -->
+            <!-- TAB 5: AKUNTANSI & SPT                         -->
+            <!-- ════════════════════════════════════════════════ -->
+            <div id="tab-content-akuntansi" class="hidden space-y-6">
+
+                <!-- Sub-tab navigation -->
+                <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400">
+                    <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
+                    <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
+                    <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
+                    <button onclick="switchSubTab('saldo-awal')" id="subtab-btn-saldo-awal" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Saldo & Modal Awal</button>
+                </div>
+
+                <!-- Sub-tab: BUKU BESAR -->
+                <div id="subtab-content-buku-besar" class="space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <select id="akun-select" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="">Pilih Akun</option>
+                            </select>
+                            <select id="bulan-buku-besar" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="1">Januari</option>
+                                <option value="2">Februari</option>
+                                <option value="3">Maret</option>
+                                <option value="4">April</option>
+                                <option value="5">Mei</option>
+                                <option value="6">Juni</option>
+                                <option value="7">Juli</option>
+                                <option value="8">Agustus</option>
+                                <option value="9">September</option>
+                                <option value="10">Oktober</option>
+                                <option value="11">November</option>
+                                <option value="12">Desember</option>
+                            </select>
+                            <button onclick="loadBukuBesar()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
+                        </div>
+                        <span class="text-[10px] text-slate-400 font-semibold">Buku Besar per Akun</span>
+                    </div>
+
+                    <div id="buku-besar-container" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                        <div class="p-10 text-center text-slate-400 text-sm">Pilih akun dan bulan, lalu klik Tampilkan.</div>
+                    </div>
+                </div>
+
+                <!-- Sub-tab: NERACA SALDO -->
+                <div id="subtab-content-neraca-saldo" class="hidden space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <select id="entity-neraca" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Entitas</option>
+                            </select>
+                            <select id="periode-neraca" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="monthly">Bulanan</option>
+                                <option value="yearly">Tahunan</option>
+                            </select>
+                            <button onclick="loadNeracaSaldo()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
+                        </div>
+                    </div>
+                    <div id="neraca-saldo-container">
+                        <!-- Dynamic content -->
+                    </div>
+                </div>
+
+                <!-- Sub-tab: LAPORAN SPT -->
+                <div id="subtab-content-spt" class="hidden space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <select id="entity-spt" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Entitas</option>
+                            </select>
+                            <button onclick="loadLaporanSPT()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
+                        </div>
+                        <span class="text-[10px] text-slate-400 font-semibold">Data untuk SPT Tahunan PPh Final PP 55/2022</span>
+                    </div>
+                    <div id="spt-container">
+                        <!-- Dynamic content -->
+                    </div>
+                </div>
+
+                <!-- Sub-tab: SALDO & MODAL AWAL -->
+                <div id="subtab-content-saldo-awal" class="hidden space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <select id="entity-saldo" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Entitas</option>
+                            </select>
+                            <button onclick="loadSaldoAwal()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
+                        </div>
+                    </div>
+                    <div id="saldo-awal-container">
+                        <!-- Dynamic content -->
+                    </div>
+                </div>
+
+            </div>
+
         </div>
     </main>
 
@@ -262,7 +359,7 @@
 
         function switchTab(tabName) {
             currentTab = tabName;
-            ['laba-rugi','stok','montir','void'].forEach(t => {
+            ['laba-rugi','stok','pegawai','void'].forEach(t => {
                 document.getElementById(`tab-content-${t}`).classList.add('hidden');
                 document.getElementById(`tab-btn-${t}`).className = 'pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
             });
@@ -280,9 +377,9 @@
             const dateEl = document.querySelector('.header-date-text');
             if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            // Load default tab (laba-rugi) and montir
+            // Load default tab (laba-rugi) and pegawai
             loadLabaRugi();
-            loadMontirTable();
+            loadPegawaiTable();
         });
 
         // ══════════ TAB 1: LABA/RUGI ══════════
@@ -420,9 +517,9 @@
             return Number.isInteger(n) ? n.toString() : n.toFixed(2);
         }
 
-        // ══════════ TAB 3: PERFORM MONTIR ══════════
-        async function loadMontirTable() {
-            const tbody = document.getElementById('montir-table-body');
+        // ══════════ TAB 3: PERFORM PEGAWAI ══════════
+        async function loadPegawaiTable() {
+            const tbody = document.getElementById('pegawai-table-body');
             tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
 
             try {
@@ -464,7 +561,7 @@
                 });
             } catch (e) {
                 tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
-                console.error('Load montir fail:', e);
+                console.error('Load pegawai fail:', e);
             }
         }
 
@@ -508,6 +605,395 @@
                 console.error('Load void fail:', e);
             }
         }
+
+        // ════════════════════════════════════════════════
+        // TAB 5: AKUNTANSI & SPT
+        // ════════════════════════════════════════════════
+        let currentSubTab = 'buku-besar';
+
+        function switchSubTab(tab) {
+            currentSubTab = tab;
+            ['buku-besar','neraca-saldo','spt','saldo-awal'].forEach(t => {
+                const content = document.getElementById(`subtab-content-${t}`);
+                const btn = document.getElementById(`subtab-btn-${t}`);
+                if (content) content.classList.add('hidden');
+                if (btn) btn.className = 'pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
+            });
+            const showContent = document.getElementById(`subtab-content-${tab}`);
+            const showBtn = document.getElementById(`subtab-btn-${tab}`);
+            if (showContent) showContent.classList.remove('hidden');
+            if (showBtn) showBtn.className = 'pb-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
+
+            if (tab === 'buku-besar') loadAkunSelect();
+            if (tab === 'neraca-saldo') loadNeracaSaldo();
+            if (tab === 'spt') loadLaporanSPT();
+            if (tab === 'saldo-awal') loadSaldoAwal();
+        }
+
+        // Load entity selects
+        async function loadEntitySelects() {
+            try {
+                const res = await fetch('/api/reports/profit-loss');
+                const data = await res.json();
+                const entities = data.entities || [];
+
+                ['entity-neraca', 'entity-spt', 'entity-saldo'].forEach(id => {
+                    const sel = document.getElementById(id);
+                    if (!sel) return;
+                    const currentVal = sel.value;
+                    sel.innerHTML = '<option value="">Semua Entitas</option>';
+                    entities.forEach(e => {
+                        const opt = document.createElement('option');
+                        opt.value = e.entity_id;
+                        opt.textContent = e.entity_name;
+                        sel.appendChild(opt);
+                    });
+                    if (currentVal) sel.value = currentVal;
+                });
+            } catch (e) {
+                console.error('Load entities fail:', e);
+            }
+        }
+
+        // Load chart of accounts into select
+        async function loadAkunSelect() {
+            const sel = document.getElementById('akun-select');
+            if (!sel || sel.options.length > 1) return;
+            try {
+                const res = await fetch('/api/accounting/chart-of-accounts');
+                const data = await res.json();
+                const accounts = data.accounts || [];
+                sel.innerHTML = '<option value="">Pilih Akun</option>';
+                accounts.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `[${a.code}] ${a.name} (${a.type})`;
+                    sel.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Load akun fail:', e);
+            }
+        }
+
+        // Load Buku Besar (General Ledger)
+        async function loadBukuBesar() {
+            const container = document.getElementById('buku-besar-container');
+            if (!container) return;
+
+            const accountId = document.getElementById('akun-select')?.value;
+            if (!accountId) {
+                container.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm">Silakan pilih akun terlebih dahulu.</div>';
+                return;
+            }
+
+            container.innerHTML = '<div class="p-10 text-center text-slate-400">Memuat...</div>';
+
+            const month = document.getElementById('bulan-buku-besar')?.value || new Date().getMonth() + 1;
+            const year = new Date().getFullYear();
+
+            try {
+                const res = await fetch(`/api/accounting/general-ledger?account_id=${accountId}&month=${month}&year=${year}`);
+                const data = await res.json();
+                const entries = data.entries || [];
+                const account = data.account || {};
+
+                let html = `
+                    <div class="p-6 border-b border-slate-100">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Buku Besar: ${account.name}</h3>
+                        <p class="text-xs text-slate-400 mt-1">Kode: ${account.code} | Tipe: ${account.type} | Saldo Normal: ${account.normal_balance}</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-600">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                    <th class="px-4 py-3">Tanggal</th>
+                                    <th class="px-4 py-3">Referensi</th>
+                                    <th class="px-4 py-3">Deskripsi</th>
+                                    <th class="px-4 py-3 text-right">Debit</th>
+                                    <th class="px-4 py-3 text-right">Kredit</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">`;
+
+                if (entries.length === 0) {
+                    html += '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Tidak ada entri untuk periode ini.</td></tr>';
+                } else {
+                    entries.forEach(e => {
+                        html += `<tr class="hover:bg-slate-50/50">
+                            <td class="px-4 py-3 text-xs text-slate-500">${e.date}</td>
+                            <td class="px-4 py-3 text-xs font-mono font-bold text-slate-700">${e.reference}</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">${e.description}</td>
+                            <td class="px-4 py-3 text-right text-xs font-bold ${e.debit > 0 ? 'text-rose-600' : 'text-slate-400'}">${e.debit > 0 ? formatRp(e.debit) : '-'}</td>
+                            <td class="px-4 py-3 text-right text-xs font-bold ${e.credit > 0 ? 'text-emerald-600' : 'text-slate-400'}">${e.credit > 0 ? formatRp(e.credit) : '-'}</td>
+                        </tr>`;
+                    });
+                }
+
+                html += `</tbody>
+                            <tfoot class="bg-slate-50 border-t-2 border-slate-200">
+                                <tr class="font-bold text-slate-800">
+                                    <td colspan="3" class="px-4 py-3 text-xs uppercase">Total</td>
+                                    <td class="px-4 py-3 text-right text-xs text-rose-700">${formatRp(data.total_debit)}</td>
+                                    <td class="px-4 py-3 text-right text-xs text-emerald-700">${formatRp(data.total_credit)}</td>
+                                </tr>
+                                <tr class="text-xs text-slate-500">
+                                    <td colspan="5" class="px-4 py-2">Saldo Akhir: <span class="font-bold text-slate-800">${formatRp(data.balance)}</span></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>`;
+
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<div class="p-10 text-center text-rose-500">Gagal memuat Buku Besar.</div>';
+                console.error('Load buku besar fail:', e);
+            }
+        }
+
+        // Load Neraca Saldo (Trial Balance)
+        async function loadNeracaSaldo() {
+            const container = document.getElementById('neraca-saldo-container');
+            if (!container) return;
+
+            container.innerHTML = '<div class="p-6 text-center text-slate-400">Memuat...</div>';
+
+            const entityId = document.getElementById('entity-neraca')?.value || '';
+            const period = document.getElementById('periode-neraca')?.value || 'monthly';
+            const month = new Date().getMonth() + 1;
+            const year = new Date().getFullYear();
+
+            try {
+                const res = await fetch(`/api/accounting/trial-balance?entity_id=${entityId}&period=${period}&month=${month}&year=${year}`);
+                const data = await res.json();
+                const entities = data.entities || [];
+
+                let html = '';
+                entities.forEach(entity => {
+                    const accounts = entity.accounts || [];
+                    html += `
+                        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                                <h3 class="text-sm font-bold text-slate-800">Neraca Saldo - ${entity.entity_name}</h3>
+                                <span class="text-[10px] text-slate-400">${period === 'yearly' ? 'Tahunan' : 'Bulanan'} ${data.month}/${data.year}</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm text-slate-600">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                            <th class="px-4 py-3">Kode</th>
+                                            <th class="px-4 py-3">Nama Akun</th>
+                                            <th class="px-4 py-3">Tipe</th>
+                                            <th class="px-4 py-3 text-right">Debit</th>
+                                            <th class="px-4 py-3 text-right">Kredit</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">`;
+
+                    if (accounts.length === 0) {
+                        html += '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
+                    } else {
+                        accounts.forEach(a => {
+                            const isDebit = a.normal_balance === 'debit';
+                            html += `<tr class="hover:bg-slate-50/50">
+                                <td class="px-4 py-2.5 text-xs font-mono font-bold text-slate-500">${a.code}</td>
+                                <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${a.name}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-500">${a.type}</td>
+                                <td class="px-4 py-2.5 text-right text-xs ${isDebit ? 'font-bold text-rose-600' : 'text-slate-400'}">${isDebit ? formatRp(a.balance) : '-'}</td>
+                                <td class="px-4 py-2.5 text-right text-xs ${!isDebit ? 'font-bold text-emerald-600' : 'text-slate-400'}">${!isDebit ? formatRp(a.balance) : '-'}</td>
+                            </tr>`;
+                        });
+                    }
+
+                    html += `</tbody>
+                                    <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                        <tr class="text-xs text-slate-800">
+                                            <td colspan="3" class="px-4 py-3 uppercase">Total</td>
+                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.total_debit)}</td>
+                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.total_credit)}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>`;
+                });
+
+                container.innerHTML = html || '<div class="p-6 text-center text-slate-400">Tidak ada data entitas.</div>';
+            } catch (e) {
+                container.innerHTML = '<div class="p-6 text-center text-rose-500">Gagal memuat Neraca Saldo.</div>';
+                console.error('Load neraca saldo fail:', e);
+            }
+        }
+
+        // Load Laporan SPT
+        async function loadLaporanSPT() {
+            const container = document.getElementById('spt-container');
+            if (!container) return;
+
+            container.innerHTML = '<div class="p-6 text-center text-slate-400">Memuat...</div>';
+
+            const entityId = document.getElementById('entity-spt')?.value || '';
+            const year = new Date().getFullYear();
+
+            try {
+                const res = await fetch(`/api/accounting/tax-report?entity_id=${entityId}&year=${year}`);
+                const data = await res.json();
+                const entities = data.entities || [];
+
+                let html = '';
+
+                // Summary Cards
+                let allOmzet = 0, allPembelian = 0, allPpnTerutang = 0, allPpnMasukan = 0;
+                entities.forEach(e => {
+                    allOmzet += e.year_total_omzet;
+                    allPembelian += e.year_total_pembelian;
+                    allPpnTerutang += e.ppn_terutang;
+                    allPpnMasukan += e.ppn_masukan;
+                });
+
+                html += `
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Total Omset ${year}</span>
+                            <div class="text-lg font-extrabold text-emerald-600 mt-1">${formatRp(allOmzet)}</div>
+                        </div>
+                        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Total Pembelian ${year}</span>
+                            <div class="text-lg font-extrabold text-slate-800 mt-1">${formatRp(allPembelian)}</div>
+                        </div>
+                        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">PPN Terutang (11%)</span>
+                            <div class="text-lg font-extrabold text-rose-600 mt-1">${formatRp(allPpnTerutang)}</div>
+                        </div>
+                        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">PPN Masukan (11%)</span>
+                            <div class="text-lg font-extrabold text-emerald-600 mt-1">${formatRp(allPpnMasukan)}</div>
+                        </div>
+                    </div>`;
+
+                entities.forEach(entity => {
+                    const monthly = entity.monthly || [];
+                    html += `
+                        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                                <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} - Tahun ${entity.year}</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm text-slate-600">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                            <th class="px-4 py-3">Bulan</th>
+                                            <th class="px-4 py-3 text-right">Omset</th>
+                                            <th class="px-4 py-3 text-right">Pembelian</th>
+                                            <th class="px-4 py-3 text-right">PPN Omset (11%)</th>
+                                            <th class="px-4 py-3 text-right">PPN Pembelian (11%)</th>
+                                            <th class="px-4 py-3 text-right">Selisih PPN</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">`;
+
+                    monthly.forEach(m => {
+                        const selisih = m.ppn_omzet - m.ppn_pembelian;
+                        html += `<tr class="hover:bg-slate-50/50">
+                            <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${m.month_name}</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-slate-700">${formatRp(m.omzet)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-slate-700">${formatRp(m.pembelian)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-rose-600">${formatRp(m.ppn_omzet)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-emerald-600">${formatRp(m.ppn_pembelian)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs font-bold ${selisih >= 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatRp(selisih)}</td>
+                        </tr>`;
+                    });
+
+                    html += `</tbody>
+                                    <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs">
+                                        <tr class="text-slate-800">
+                                            <td class="px-4 py-3 uppercase">Total</td>
+                                            <td class="px-4 py-3 text-right">${formatRp(entity.year_total_omzet)}</td>
+                                            <td class="px-4 py-3 text-right">${formatRp(entity.year_total_pembelian)}</td>
+                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.ppn_terutang)}</td>
+                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.ppn_masukan)}</td>
+                                            <td class="px-4 py-3 text-right">${formatRp(entity.ppn_terutang - entity.ppn_masukan)}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>`;
+                });
+
+                container.innerHTML = html || '<div class="p-6 text-center text-slate-400">Tidak ada data.</div>';
+            } catch (e) {
+                container.innerHTML = '<div class="p-6 text-center text-rose-500">Gagal memuat data SPT.</div>';
+                console.error('Load SPT fail:', e);
+            }
+        }
+
+        // Load Saldo Awal & Modal
+        async function loadSaldoAwal() {
+            const container = document.getElementById('saldo-awal-container');
+            if (!container) return;
+
+            container.innerHTML = '<div class="p-6 text-center text-slate-400">Memuat...</div>';
+
+            const entityId = document.getElementById('entity-saldo')?.value || '';
+
+            try {
+                const res = await fetch(`/api/accounting/initial-balance?entity_id=${entityId}`);
+                const data = await res.json();
+                const entities = data.entities || [];
+
+                let html = '';
+                entities.forEach(entity => {
+                    html += `
+                        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                                <h3 class="text-sm font-bold text-slate-800">${entity.entity_name}</h3>
+                            </div>
+                            <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div class="bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-2xl p-5 border border-emerald-200/50">
+                                    <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">Nilai Persediaan</span>
+                                    <div class="text-xl font-extrabold text-emerald-800 mt-2">${formatRp(entity.inventory_value)}</div>
+                                    <p class="text-[10px] text-emerald-500 mt-1">Total stok aktif</p>
+                                </div>
+                                <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-5 border border-blue-200/50">
+                                    <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Estimasi Kas</span>
+                                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(entity.cash_from_sales)}</div>
+                                    <p class="text-[10px] text-blue-500 mt-1">Dari penjualan completed</p>
+                                </div>
+                                <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-2xl p-5 border border-indigo-200/50">
+                                    <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">Estimasi Modal</span>
+                                    <div class="text-xl font-extrabold text-indigo-800 mt-2">${formatRp(entity.estimated_net_worth)}</div>
+                                    <p class="text-[10px] text-indigo-500 mt-1">Total aset diperkirakan</p>
+                                </div>
+                            </div>
+                            <div class="border-t border-slate-100 p-4">
+                                <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Akun Modal / Ekuitas</h4>
+                                <div class="grid gap-2">
+                                    ${(entity.equity_accounts || []).map(a =>
+                                        `<div class="flex justify-between items-center px-4 py-2 bg-slate-50 rounded-xl">
+                                            <span class="text-xs font-semibold text-slate-700">[${a.code}] ${a.name}</span>
+                                            <span class="text-xs font-bold text-indigo-600">${a.normal_balance === 'credit' ? 'Kredit' : 'Debit'}</span>
+                                        </div>`
+                                    ).join('')}
+                                </div>
+                            </div>
+                        </div>`;
+                });
+
+                container.innerHTML = html || '<div class="p-6 text-center text-slate-400">Tidak ada data.</div>';
+            } catch (e) {
+                container.innerHTML = '<div class="p-6 text-center text-rose-500">Gagal memuat data saldo awal.</div>';
+                console.error('Load saldo awal fail:', e);
+            }
+        }
+
+        // Load entity selects when accounting tab is shown
+        const origSwitchTab = window.switchTab;
+        window.switchTab = function(tabName) {
+            origSwitchTab(tabName);
+            if (tabName === 'akuntansi') {
+                loadEntitySelects();
+                switchSubTab('buku-besar');
+            }
+        };
     </script>
     @include('partials.footer-scripts')
 </body>

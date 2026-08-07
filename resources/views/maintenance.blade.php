@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Modul Dalam Pengembangan - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir', 'gudang', 'montir']])
+@include('partials.head', ['title' => 'Modul Dalam Pengembangan - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir', 'gudang', 'pegawai']])
 
 <body class="h-full bg-slate-50 flex items-center justify-center relative overflow-hidden">
 
@@ -36,7 +36,7 @@
         <div class="w-16 h-px bg-slate-200 mx-auto mb-6"></div>
 
         <!-- Back Button -->
-        <a href="{{ auth()->check() ? (auth()->user()->hasRole('super_admin') ? route('dashboard.admin') : (auth()->user()->hasRole('kasir') ? route('dashboard.cashier') : (auth()->user()->hasRole('montir') ? route('dashboard.montir') : route('dashboard.warehouse')))) : route('choose-role') }}" 
+        <a href="{{ auth()->check() ? (auth()->user()->hasRole('super_admin') ? route('dashboard.admin') : (auth()->user()->hasRole('kasir') ? route('dashboard.cashier') : (auth()->user()->hasRole('pegawai') ? route('dashboard.pegawai') : route('dashboard.warehouse')))) : route('choose-role') }}" 
            class="inline-flex items-center gap-2 bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all shadow-md">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
