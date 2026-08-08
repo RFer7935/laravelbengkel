@@ -70,6 +70,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
+            Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
+            Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
         });
     });
 
