@@ -32,6 +32,9 @@ class Sale extends Model
         'change_amount',
         'status',
         'bon_status',
+        'mode',
+        'service_fee',
+        'service_name',
         'down_payment',
         'notes',
         'split_payments',
@@ -46,12 +49,23 @@ class Sale extends Model
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'service_fee' => 'decimal:2',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'down_payment' => 'decimal:2',
         'split_payments' => 'array',
         'voided_at' => 'datetime',
     ];
+
+    // Mode constants
+    public const MODE_PURCHASE = 'purchase';
+    public const MODE_INSTALL  = 'install';
+
+    // Status constants
+    public const STATUS_DRAFT       = 'draft';
+    public const STATUS_IN_PROGRESS = 'in_progress';
+    public const STATUS_COMPLETED   = 'completed';
+    public const STATUS_CANCELLED   = 'cancelled';
 
     public function customer(): BelongsTo
     {

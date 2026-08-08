@@ -65,7 +65,7 @@
                 </div>
 
                 <!-- Card 2: Mekanik Bertugas -->
-                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                <div id="pos-mechanic-card" class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <div class="flex items-center gap-2 mb-6">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.002-.001a1.56 1.56 0 0 1 1.883 1.882l-.001.002c-.14.468-.382.89-.766 1.208l-3.03 2.496ZM11.42 15.17 9.17 11.42m0 0L3.75 6a2.652 2.652 0 0 1 3.75-3.75l5.42 5.42" />
@@ -123,6 +123,7 @@
                 
                 <!-- Shopping Cart Card -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                    <div id="tab-headers" class="flex items-center gap-1 mb-4 overflow-x-auto"></div>
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
@@ -177,6 +178,12 @@
                             <span id="cart-tax-label">Pajak (11%)</span>
                             <span id="cart-tax" class="text-slate-800 font-bold">Rp0</span>
                         </div>
+
+                        <!-- Service fee row (toggle hidden) -->
+                        <div id="cart-service-row" class="hidden flex justify-between">
+                            <span id="cart-service-label" class="text-slate-600">Biaya Jasa:</span>
+                            <span id="cart-service" class="text-slate-800 font-bold">Rp0</span>
+                        </div>
                         
                         <div class="border-t border-slate-100 pt-4 flex justify-between items-baseline">
                             <span class="text-sm font-bold text-slate-800">Total</span>
@@ -220,6 +227,30 @@
                         <span>Split Pembayaran</span>
                     </button>
                     <div id="split-summary" class="hidden mt-2 text-[10px] font-semibold text-slate-500 p-2 bg-slate-50 rounded-xl"></div>
+
+                    <!-- Mode Beli / Pasang Sekalian -->
+                    <div class="mt-4">
+                        <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Mode Transaksi</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="setMode('purchase')" id="btn-mode-purchase" class="mode-btn bg-white border-2 border-slate-200 hover:border-emerald-600 text-slate-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 inline mb-1 mr-1"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2z"/></svg>
+                                Beli Langsung
+                            </button>
+                            <button type="button" onclick="setMode('install')" id="btn-mode-install" class="mode-btn bg-white border-2 border-slate-200 hover:border-emerald-600 text-slate-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 inline mb-1 mr-1"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877m0 0A1.56 1.56 0 0113.5 10.12L9.3 5.92a2.25 2.25 0 00-.624 1.1L7.5 14.25a3 3 0 003.14 3.14l.78-1.02z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.17 15.17L13.5 11.25a1.5 1.5 0 112.12 2.12l-4.35 4.35"/></svg>
+                                Pasang Sekalian
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
+                    <div id="pos-service-group" class="hidden mt-3">
+                        <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="pos-service-name" placeholder="Nama jasa" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        </div>
+                    </div>
 
                     <!-- Bon Status & Catatan -->
                     <div class="mt-4 space-y-3 border-t border-slate-100 pt-4">
@@ -376,6 +407,7 @@
                         <div class="flex justify-between"><span>Subtotal:</span><span id="rec-subtotal">Rp0</span></div>
                         <div class="flex justify-between text-rose-600"><span id="rec-discount-label">Diskon:</span><span id="rec-discount">Rp0</span></div>
                         <div class="flex justify-between"><span id="rec-tax-label">Pajak (11%):</span><span id="rec-tax">Rp0</span></div>
+                        <div id="rec-service-row" class="hidden flex justify-between"><span id="rec-service-label">Biaya Jasa:</span><span id="rec-service" class="text-emerald-600">Rp0</span></div>
                         <div class="flex justify-between text-xs font-black text-slate-800 pt-1 border-t border-slate-200">
                             <span>TOTAL:</span><span id="rec-total" class="text-emerald-800">Rp0</span>
                         </div>
@@ -491,12 +523,15 @@
         let stockMap = {}; // product_id → total_stock
         let cart = [];
         let selectedCustomer = null;
-        let selectedMechanic = "";
+        let selectedMechanic = "Agus Supriatno";
         let selectedCategory = "Semua";
         let searchQuery = "";
         let paymentMethod = "Tunai";
         let taxRate = 11;
         let taxMode = "exclude"; // include | exclude | none
+        let posMode = "purchase"; // purchase | install
+        let posServiceFee = 0;
+        let posServiceName = "";
 
         // ── API Data Loader ──
         async function loadPosData() {
@@ -865,6 +900,7 @@
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
+                    ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa</td><td class="text-right">$${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
@@ -1014,8 +1050,8 @@
             list.innerHTML = "";
 
             mechs.forEach((m, idx) => {
-                const isSelected = selectedMechanic === m.name || (idx === 0 && !selectedMechanic);
-                if (idx === 0 && !selectedMechanic) {
+                const isSelected = selectedMechanic === m.name || (idx === 0 && (!selectedMechanic || selectedMechanic === "Agus Supriatno" || selectedMechanic === ""));
+                if (idx === 0 && (!selectedMechanic || selectedMechanic === "Agus Supriatno")) {
                     selectedMechanic = m.name;
                 }
 
@@ -1310,6 +1346,37 @@
             updateTotals();
         }
 
+        window.setMode = function(mode) {
+            posMode = mode;
+            const purchaseBtn = document.getElementById("btn-mode-purchase");
+            const installBtn  = document.getElementById("btn-mode-install");
+            if (mode === 'purchase') {
+                purchaseBtn.className = "mode-btn border-2 border-emerald-600 bg-emerald-50/20 text-emerald-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all";
+                installBtn.className  = "mode-btn bg-white border-2 border-slate-200 hover:border-emerald-600 text-slate-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all";
+            } else {
+                purchaseBtn.className = "mode-btn bg-white border-2 border-slate-200 hover:border-emerald-600 text-slate-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all";
+                installBtn.className  = "mode-btn border-2 border-emerald-600 bg-emerald-50/20 text-emerald-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all";
+            }
+            // Toggle service group
+            const grp = document.getElementById("pos-service-group");
+            if (grp) grp.classList.toggle("hidden", mode !== 'install');
+            // Toggle mechanic card: only show for install mode
+            const mc = document.getElementById("pos-mechanic-card");
+            if (mc) mc.classList.toggle("hidden", mode !== 'install');
+            updateTotals();
+        };
+
+        // Sync service fee to global for receipt/calculation
+        document.getElementById("pos-service-fee").addEventListener("input", function() {
+            posServiceFee = parseFloat(this.value) || 0;
+            posServiceName = document.getElementById("pos-service-name").value.trim();
+            updateTotals();
+        });
+        document.getElementById("pos-service-name").addEventListener("input", function() {
+            posServiceName = this.value.trim();
+            updateTotals();
+        });
+
         // Tax calc for a single item's taxable amount
         function itemTaxable(item) {
             return (item.price * item.qty) - item.discount;
@@ -1354,16 +1421,24 @@
             const taxAmt = calcTax(afterDiscount);
             // include: price already contains tax -> total = afterDiscount; else tax added on top
             const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
-            
+            // Service fee always added on top
+            const recTotal = grandTotal + (parseFloat(window.posServiceFee) || 0);
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
+            if (window.posServiceFee && window.posServiceFee > 0) {
+                document.getElementById("cart-service-row").classList.remove("hidden");
+                document.getElementById("cart-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "Pasang") + "):";
+                document.getElementById("cart-service").innerText = formatRp(parseFloat(window.posServiceFee));
+            } else {
+                document.getElementById("cart-service-row").classList.add("hidden");
+            }
             const taxLabel = document.getElementById("cart-tax-label");
             if (taxLabel) taxLabel.innerText = taxLabelText();
-            document.getElementById("cart-tax").innerText = formatRp(taxAmt);
-            document.getElementById("cart-total").innerText = formatRp(grandTotal);
+            const cartTotal = grandTotal + posServiceFee;
+            document.getElementById("cart-total").innerText = formatRp(cartTotal);
         }
 
         function setPaymentMethod(method) {
@@ -1407,7 +1482,7 @@
             document.getElementById("rec-phone").innerText = phone || '-';
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
-            document.getElementById("rec-mechanic").innerText = selectedMechanic || "Agus Supriatno";
+            document.getElementById("rec-mechanic").innerText = selectedMechanic || "-";
             
             const itemsList = document.getElementById("rec-items-list");
             itemsList.innerHTML = "";
@@ -1448,7 +1523,14 @@
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
             document.getElementById("rec-tax-label").innerText = taxLabelText();
             document.getElementById("rec-tax").innerText = formatRp(taxAmt);
-            document.getElementById("rec-total").innerText = formatRp(grandTotal);
+            if (window.posServiceFee && window.posServiceFee > 0) {
+                document.getElementById("rec-service-row").classList.remove("hidden");
+                document.getElementById("rec-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "") + "):";
+                document.getElementById("rec-service").innerText = formatRp(parseFloat(window.posServiceFee));
+            } else {
+                document.getElementById("rec-service-row").classList.add("hidden");
+            }
+            document.getElementById("rec-total").innerText = formatRp(recTotal);
             
             document.getElementById("rec-payment-method").innerText = paymentMethod;
             
@@ -1544,6 +1626,9 @@
 
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value.trim();
+            const serviceName = document.getElementById("pos-service-name").value.trim();
+            const serviceFee  = parseFloat(document.getElementById("pos-service-fee").value) || 0;
+            const currentMode = posMode; // 'purchase' | 'install'
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
@@ -1564,6 +1649,9 @@
             }));
 
             const payload = {
+                mode: currentMode,
+                service_fee: serviceFee,
+                service_name: serviceName || null,
                 customer_id: null,
                 customer_name: customerName,
                 customer_phone: phone,
@@ -1601,12 +1689,14 @@
             })
             .then(result => {
                 showToast("Transaksi Berhasil Diproses!");
+                if (typeof window.saveTab === "function") window.saveTab();
                 cart = [];
                 splitPaymentAmounts = [];
                 document.getElementById("split-summary").classList.add("hidden");
                 renderCart();
                 renderCatalog();
                 closeReceiptModal();
+                if (typeof window.resetActiveTab === "function") window.resetActiveTab();
                 loadTodaySales();
                 loadPosData();
             })
@@ -1635,6 +1725,140 @@
             renderCart();
             showToast("Keranjang dibersihkan.");
         }
+
+        /* ===========================
+           Multi-Tab Engine (#17)
+           - max 10 tabs, sessionStorage
+           - sync globals: window.posMode / posServiceFee / posServiceName
+           - auto-close tab on submit (processCheckout)
+        =========================== */
+        (function () {
+            const MAX_TABS = 10;
+            const STORAGE_KEY = "pos_tabs";
+            const ACTIVE_KEY = "pos_active_tab";
+            let tabs = [];
+            let activeTabId = null;
+
+            function _syncGlobals(t) {
+                window.posMode = t.mode;
+                window.posServiceFee = t.serviceFee;
+                window.posServiceName = t.serviceName;
+                window.POS = Object.assign(window.POS || {}, {
+                    cart: t.cart.slice(), mode: t.mode, taxMode: t.taxMode,
+                    serviceFee: t.serviceFee, serviceName: t.serviceName,
+                    selectedMechanic: t.selectedMechanic, notes: t.notes
+                });
+            }
+            function _collect() {
+                const t = tabs.find(x => x.id === activeTabId);
+                if (!t) return;
+                t.cart = (window.POS && window.POS.cart) ? window.POS.cart.slice() : [];
+                t.mode = window.posMode || "purchase";
+                t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
+                t.serviceFee = parseFloat(window.posServiceFee) || 0;
+                t.serviceName = window.posServiceName || "";
+                t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || "";
+                t.notes = (window.POS && window.POS.notes) || "";
+            }
+            function _persist() {
+                const payload = { tabs: tabs, active: activeTabId };
+                sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            }
+            function _load() {
+                const raw = sessionStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                try { const d = JSON.parse(raw); tabs = d.tabs || []; activeTabId = d.active || null; } catch { }
+            }
+            function _resetGlobals() {
+                window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
+                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
+            }
+            function _counter() { return tabs.length + 1; }
+
+            function openTab(label) {
+                if (tabs.length >= MAX_TABS) { showToast("Maksimal " + MAX_TABS + " tab."); return null; }
+                const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
+                tabs.push(t);
+                switchTab(id);
+                renderTabHeaders();
+                return id;
+            }
+            function switchTab(id) {
+                const t = tabs.find(x => x.id === id);
+                if (!t && tabs.length) return switchTab(tabs[0].id);
+                if (!t) { activeTabId = null; _resetGlobals(); renderTabHeaders(); return; }
+                _collect(); _persist();
+                activeTabId = id;
+                _syncGlobals(t);
+                renderTabHeaders();
+                if (typeof updateTotals === "function") updateTotals();
+            }
+            function closeTab(id) {
+                const idx = tabs.findIndex(x => x.id === id);
+                if (idx === -1) return;
+                if (tabs.length === 1) { /* keep at least one blank tab */ return; }
+                tabs.splice(idx, 1);
+                if (activeTabId === id) switchTab(tabs[idx > 0 ? idx - 1 : 0].id);
+                else if (activeTabId && !tabs.find(x => x.id === activeTabId)) switchTab(tabs[0].id);
+                _persist();
+                renderTabHeaders();
+            }
+            function saveTab() { _collect(); _persist(); }
+            function submitOrder() { if (activeTabId) { /* persist before close */ _collect(); _persist(); } }
+            function closeActiveTab() { if (!activeTabId) return; if (tabs.length <= 1) { /* reset instead */ resetActiveTab(); return; } closeTab(activeTabId); }
+            function resetActiveTab() {
+                const t = tabs.find(x => x.id === activeTabId);
+                if (!t) return;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = ""; t.notes = "";
+                _resetGlobals();
+                renderTabHeaders();
+                if (typeof clearCart === "function") clearCart();
+                if (typeof updateTotals === "function") updateTotals();
+            }
+            function renderTabHeaders() {
+                const box = document.getElementById("tab-headers");
+                if (!box) return;
+                box.innerHTML = "";
+                tabs.forEach(t => {
+                    const btn = document.createElement("button");
+                    btn.textContent = t.name;
+                    btn.className = (t.id === activeTabId) ? "tab-btn tab-active" : "tab-btn";
+                    btn.onclick = () => switchTab(t.id);
+                    btn.style.cssText = "margin-right:2px;";
+                    const span = document.createElement("span");
+                    span.textContent = "×";
+                    span.style.cssText = "float:right;cursor:pointer;";
+                    span.onclick = (e) => { e.stopPropagation(); if (t.id === activeTabId) { } else { closeTab(t.id); } };
+                    btn.appendChild(span);
+                    box.appendChild(btn);
+                });
+            }
+            function addTabButton() {
+                const box = document.getElementById("tab-headers");
+                if (!box) return;
+                const b = document.createElement("button");
+                b.textContent = "+";
+                b.className = "tab-btn";
+                b.onclick = () => { const id = openTab(); if (id) { switchTab(id); if (typeof clearCart === "function") clearCart(); if (typeof updateTotals === "function") updateTotals(); } };
+                box.appendChild(b);
+            }
+
+            _load();
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" });
+            if (!activeTabId) activeTabId = tabs[0].id;
+            switchTab(activeTabId);
+            renderTabHeaders(); addTabButton();
+
+            window.openTab = openTab;
+            window.switchTab = switchTab;
+            window.closeTab = closeTab;
+            window.saveTab = saveTab;
+            window.submitOrder = submitOrder;
+            window.closeActiveTab = closeActiveTab;
+            window.resetActiveTab = resetActiveTab;
+            window.renderTabHeaders = renderTabHeaders;
+        })();
 
         function showToast(message) {
             const toast = document.getElementById('toast');

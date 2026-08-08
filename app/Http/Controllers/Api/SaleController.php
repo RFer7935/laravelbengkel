@@ -8,9 +8,10 @@ use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\FifoStockService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
 class SaleController extends Controller
@@ -120,6 +121,9 @@ class SaleController extends Controller
             'items.*.is_damaged' => 'nullable|boolean',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
+            'mode' => 'nullable|in:purchase,install',
+            'service_fee' => 'nullable|numeric|min:0',
+            'service_name' => 'nullable|string|max:255',
             'tax_mode' => 'nullable|in:include,exclude,none',
             'payment_method' => 'required|in:cash,qris,debit,kredit',
             'cash_received' => 'nullable|numeric|min:0',
@@ -211,10 +215,37 @@ class SaleController extends Controller
                 $changeAmount = max(0, $cashReceived - $grandTotal);
             }
 
+            // Resolve mode-specific fields
+            $mode           = $validated['mode'] ?? Sale::MODE_PURCHASE;
+            $serviceFee     = (float) ($validated['service_fee'] ?? 0);
+            $serviceName    = $validated['service_name'] ?? null;
+
+            // Install mode requires mechanic + plate + motorcycle type
+            if ($mode === Sale::MODE_INSTALL) {
+                if (empty($validated['mechanic_id'])) {
+                    throw ValidationException::withMessages(['mechanic_id' => ['Mode Pasang Sekalian wajib memilih mekanik.']]);
+                }
+                if (empty($validated['plate_number'])) {
+                    throw ValidationException::withMessages(['plate_number' => ['Mode Pasang Sekalian wajib nomor plat.']]);
+                }
+                if (empty($validated['motorcycle_type'])) {
+                    throw ValidationException::withMessages(['motorcycle_type' => ['Mode Pasang Sekalian wajib jenis motor.']]);
+                }
+                // Install: goods not yet taken ⇒ in_progress
+                $saleStatus = Sale::STATUS_IN_PROGRESS;
+            } else {
+                // Purchase (Beli Langsung): langsung completed
+                $saleStatus = Sale::STATUS_COMPLETED;
+            }
+
+            // Add service fee to grand total
+            $grandTotal += $serviceFee;
+            $grandTotal = round($grandTotal, 2);
+
             // Create sale record
             $sale = Sale::create([
                 'invoice_number' => $invoiceNumber,
-                'customer_id' => $validated['customer_id'],
+                'customer_id' => $validated['customer_id'] ?? null,
                 'customer_name' => $validated['customer_name'] ?? null,
                 'customer_phone' => $validated['customer_phone'] ?? null,
                 'cashier_id' => Auth::id() ?? 1,
@@ -231,7 +262,10 @@ class SaleController extends Controller
                 'payment_method' => $validated['payment_method'],
                 'cash_received' => $cashReceived,
                 'change_amount' => $changeAmount,
-                'status' => 'completed',
+                'mode' => $mode,
+                'service_fee' => $serviceFee,
+                'service_name' => $serviceName,
+                'status' => $saleStatus,
                 'bon_status' => $validated['bon_status'] ?? 'lunas',
                 'down_payment' => $validated['down_payment'] ?? 0,
                 'notes' => $validated['notes'] ?? null,
@@ -251,6 +285,30 @@ class SaleController extends Controller
                 'data' => $sale->load('items.product'),
             ], 201);
         });
+    }
+
+    /**
+     * Update status of a sale (in_progress → completed / cancelled).
+     */
+    public function updateStatus(Request $request, Sale $sale): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:' . Sale::STATUS_IN_PROGRESS . ',' . Sale::STATUS_COMPLETED . ',' . Sale::STATUS_CANCELLED,
+        ]);
+
+        // Only allow forward transitions from active states
+        if (!in_array($sale->status, [Sale::STATUS_DRAFT, Sale::STATUS_IN_PROGRESS])) {
+            return response()->json([
+                'message' => 'Status transaksi ini tidak dapat diubah.',
+            ], 422);
+        }
+
+        $sale->update(['status' => $validated['status']]);
+
+        return response()->json([
+            'message' => 'Status diperbarui.',
+            'data' => $sale->fresh(),
+        ]);
     }
 
     /**

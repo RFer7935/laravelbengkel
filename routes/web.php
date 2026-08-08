@@ -160,6 +160,7 @@ Route::prefix('api')->group(function () {
     Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
     Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
+    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
