@@ -205,6 +205,15 @@ Route::prefix('api')->group(function () {
     Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
     Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore']);
 
+    // ===== Export (Excel) =====
+    Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);
+    Route::get('export/products', [\App\Http\Controllers\Api\ExportController::class, 'exportProducts']);
+    Route::get('export/sales', [\App\Http\Controllers\Api\ExportController::class, 'exportSales']);
+    Route::get('export/customers', [\App\Http\Controllers\Api\ExportController::class, 'exportCustomers']);
+    Route::get('export/inventory', [\App\Http\Controllers\Api\ExportController::class, 'exportInventory']);
+    Route::get('export/expenses', [\App\Http\Controllers\Api\ExportController::class, 'exportExpenses']);
+    Route::get('export/payroll', [\App\Http\Controllers\Api\ExportController::class, 'exportPayroll']);
+
     // ===== M10: Accounting & Tax Reports =====
     Route::get('accounting/chart-of-accounts', [\App\Http\Controllers\Api\AccountingController::class, 'chartOfAccounts']);
     Route::get('accounting/trial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'trialBalance']);
