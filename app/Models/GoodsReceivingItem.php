@@ -14,12 +14,24 @@ class GoodsReceivingItem extends Model
         'unit_id',
         'quantity_in_base_unit',
         'purchase_price',
+        'discount_percent',
+        'second_discount_percent',
+        'discount_amount',
+        'total_price',
+        'description',
+        'order_qty',
+        'type',
     ];
 
     protected $casts = [
-        'quantity' => 'decimal:4',
-        'quantity_in_base_unit' => 'decimal:4',
-        'purchase_price' => 'decimal:2',
+        'quantity'              => 'decimal:4',
+        'quantity_in_base_unit'   => 'decimal:4',
+        'purchase_price'          => 'decimal:2',
+        'discount_percent'        => 'decimal:2',
+        'second_discount_percent' => 'decimal:2',
+        'discount_amount'         => 'decimal:2',
+        'total_price'             => 'decimal:2',
+        'order_qty'               => 'decimal:4',
     ];
 
     public function receiving(): BelongsTo

@@ -165,11 +165,12 @@ class WarehouseController extends Controller
             'items.*.quantity'       => 'required|numeric|min:0.0001',
             'items.*.unit_id'        => 'required|exists:units,id',
             'items.*.purchase_price' => 'required|numeric|min:0',
-            'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
-            'items.*.description'    => 'nullable|string|max:500',
-            'items.*.order_qty'      => 'nullable|numeric|min:0',
-            'items.*.type'           => 'nullable|string|in:produk,jasa',
-            'receipt_image'          => 'nullable|image|max:2048',
+            'items.*.discount_percent'         => 'nullable|numeric|min:0|max:100',
+            'items.*.second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'items.*.description'              => 'nullable|string|max:500',
+            'items.*.order_qty'                => 'nullable|numeric|min:0',
+            'items.*.type'                     => 'nullable|string|in:produk,jasa',
+            'receipt_image'                    => 'nullable|image|max:2048',
         ]);
 
         try {
@@ -194,8 +195,14 @@ class WarehouseController extends Controller
             foreach ($request->items as $item) {
                 $qty = (float) $item['quantity'];
                 $price = (float) $item['purchase_price'];
-                $discPercent = (float) ($item['discount_percent'] ?? 0);
-                $totalPrice = $qty * $price * (1 - $discPercent / 100);
+                $disc1 = (float) ($item['discount_percent'] ?? 0);
+                $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+
+                // Stacking discount: disc1 applied first, then disc2 of remaining
+                $subtotal = $qty * $price;
+                $afterDisc1 = $subtotal * (1 - $disc1 / 100);
+                $totalPrice = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
 
                 GoodsReceivingItem::create([
                     'receiving_id'          => $receiving->id,
@@ -204,10 +211,13 @@ class WarehouseController extends Controller
                     'unit_id'               => $item['unit_id'],
                     'quantity_in_base_unit' => $qty,
                     'purchase_price'        => $price,
-                    'discount_percent'      => $discPercent,
+                    'discount_percent'         => $disc1,
+                    'second_discount_percent'  => $disc2,
+                    'discount_amount'          => round($discountAmount, 2),
                     'total_price'           => round($totalPrice, 2),
                     'description'           => $item['description'] ?? null,
                     'order_qty'             => $item['order_qty'] ?? 0,
+                    'type'                  => $item['type'] ?? 'produk',
                 ]);
 
                 StockBatch::create([
@@ -216,6 +226,7 @@ class WarehouseController extends Controller
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
                     'unit_id'            => $item['unit_id'],
@@ -408,7 +419,14 @@ class WarehouseController extends Controller
         if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
         if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
 
-        return response()->json($q->orderByDesc('created_at')->limit(50)->get()->map(fn($gr) => [
+        // Sort params: sort_by, sort_dir (asc|desc)
+        $sortBy = $request->get('sort_by', 'created_at');
+        $sortDir = $request->get('sort_dir', 'desc');
+        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id'];
+        if (!in_array($sortBy, $allowedSort, true)) $sortBy = 'created_at';
+        if (!in_array(strtolower($sortDir), ['asc', 'desc'], true)) $sortDir = 'desc';
+
+        return response()->json($q->orderBy($sortBy, $sortDir)->limit(50)->get()->map(fn($gr) => [
             'id'             => $gr->id,
             'receipt_number' => $gr->receipt_number,
             'supplier'       => $gr->supplier?->name ?? '-',
@@ -854,5 +872,212 @@ class WarehouseController extends Controller
             'new_values' => json_encode(['rack' => RackLocation::find($toRackId)?->code ?? '-']),
             'ip_address' => $request->ip(),
         ]);
+    }
+
+    // ── POST: preview Excel file before save (STAGE 3 #25) ──
+    // Returns parsed rows mapped by the expected Excel headers.
+    public function previewExcel(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
+        ]);
+
+        $rows = $this->parseExcelFile($request->file('file'));
+
+        if (empty($rows)) {
+            return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
+        }
+
+        return response()->json([
+            'success'      => true,
+            'row_count'    => count($rows),
+            'headers'      => $this->excelHeaderMap(),
+            'rows'         => $rows,
+        ]);
+    }
+
+    // ── POST: import Excel → upsert products (STAGE 3 #25) ──
+    public function importExcel(Request $request)
+    {
+        $request->validate([
+            'file'  => 'required|file|mimes:xlsx,xls,csv|max:5120',
+            'apply' => 'boolean',
+        ]);
+
+        $rows = $this->parseExcelFile($request->file('file'));
+
+        if (empty($rows)) {
+            return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+
+            foreach ($rows as $row) {
+                $sku = trim((string) ($row['sku'] ?? ''));
+                if ($sku === '') {
+                    $stats['skipped']++;
+                    continue;
+                }
+
+                $product = Product::where('sku', $sku)->first();
+
+                $payload = [
+                    'sku'         => $sku,
+                    'name'        => $row['name'] ?? $product?->name ?? $sku,
+                    'price_tier_1'=> (float) ($row['price_tier_1'] ?? $row['hpp'] ?? $product?->price_tier_1 ?? 0),
+                    'price_tier_2'=> (float) ($row['price_tier_2'] ?? $row['het'] ?? $product?->price_tier_2 ?? 0),
+                    'price_tier_3'=> (float) ($row['price_tier_3'] ?? $row['sell'] ?? $product?->price_tier_3 ?? 0),
+                    'price_tier_4'=> (float) ($row['price_tier_4'] ?? $row['cost'] ?? $product?->price_tier_4 ?? 0),
+                    'product_type'=> $row['type'] === 'jasa' ? 'service' : ($product?->product_type ?? 'product'),
+                ];
+
+                if (!empty($row['brand'])) {
+                    $payload['brand_id'] = \App\Models\Brand::firstOrCreate(['name' => $row['brand']])->id;
+                }
+                if (!empty($row['category_id'])) {
+                    $payload['category_id'] = $row['category_id'];
+                }
+
+                if ($product) {
+                    $product->update($payload);
+                    $stats['updated']++;
+                } else {
+                    // Ensure base_unit & category defaults exist
+                    $payload['base_unit_id'] = $payload['base_unit_id'] ?? \App\Models\Unit::first()?->id;
+                    if (!isset($payload['category_id'])) {
+                        $payload['category_id'] = \App\Models\Category::first()?->id;
+                    }
+                    $product = Product::create($payload);
+                    $stats['created']++;
+                }
+
+                // Store remaining text fields in notes
+                $extraRows = [];
+                foreach (['barcode','spec','match_key','keyword','notes'] as $key) {
+                    if (!empty($row[$key])) $extraRows[] = ucfirst($key) . ': ' . $row[$key];
+                }
+                $product->notes = trim(($product->notes ?? '') . PHP_EOL . implode(PHP_EOL, $extraRows));
+                $product->search_text = $product->search_text ?? ($row['name'] . ' ' . $sku);
+                $product->save();
+            }
+
+            AuditLog::create([
+                'user_id'    => Auth::id() ?? 1,
+                'action'     => 'Impor Excel Produk',
+                'module'     => 'Warehouse',
+                'new_values' => json_encode($stats),
+                'ip_address' => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati",
+                'data'    => $stats,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('importExcel: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Parse an uploaded Excel/CSV file into a normalized array of rows.
+     * Supports PhpSpreadsheet (xlsx/xls) when available; falls back to fgetcsv for CSV.
+     */
+    private function parseExcelFile($file): array
+    {
+        $spreadsheet = null;
+        $class = 'PhpOffice\\PhpSpreadsheet\\IOFactory';
+        if (class_exists($class)) {
+            $spreadsheet = $class::load($file->getRealPath());
+            $rows = $spreadsheet->getActiveSheet()->toArray();
+        } else {
+            $handle = fopen($file->getRealPath(), 'r');
+            if ($handle === false) return [];
+            $rows = [];
+            while (($data = fgetcsv($handle, 0, ';')) !== false) {
+                $rows[] = $data;
+            }
+            fclose($handle);
+        }
+
+        if (empty($rows)) return [];
+
+        $header = array_shift($rows);
+        $header = array_map(fn($h) => strtoupper(trim((string) $h)), $header);
+
+        // Build header index map: canonicalKey => column position
+        $map = $this->excelHeaderMap();
+        $idx = [];
+        foreach ($map as $canonical => $aliases) {
+            foreach ($aliases as $alias) {
+                $pos = array_search($alias, $header);
+                if ($pos !== false) {
+                    $idx[$canonical] = $pos;
+                    break;
+                }
+            }
+        }
+
+        $parsed = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) continue;
+
+            $parsed[] = [
+                'sku'          => $this->val($row, $idx, 'sku'),
+                'name'         => $this->val($row, $idx, 'name'),
+                'brand'        => $this->val($row, $idx, 'brand'),
+                'spec'         => $this->val($row, $idx, 'spec'),
+                'type'         => strtolower((string) $this->val($row, $idx, 'type')),
+                'price_tier_1' => (float) $this->val($row, $idx, 'price_tier_1'),
+                'price_tier_2' => (float) $this->val($row, $idx, 'price_tier_2'),
+                'price_tier_3' => (float) $this->val($row, $idx, 'price_tier_3'),
+                'price_tier_4' => (float) $this->val($row, $idx, 'price_tier_4'),
+                'barcode'      => $this->val($row, $idx, 'barcode'),
+                'match_key'    => $this->val($row, $idx, 'match_key'),
+                'keyword'      => $this->val($row, $idx, 'keyword'),
+                'notes'        => $this->val($row, $idx, 'notes'),
+                'hpp'          => (float) ($this->val($row, $idx, 'hpp') ?: $this->val($row, $idx, 'price_tier_1')),
+                'het'          => (float) ($this->val($row, $idx, 'het') ?: $this->val($row, $idx, 'price_tier_2')),
+                'sell'         => (float) ($this->val($row, $idx, 'sell') ?: $this->val($row, $idx, 'price_tier_3')),
+                'cost'         => (float) ($this->val($row, $idx, 'cost') ?: $this->val($row, $idx, 'price_tier_4')),
+            ];
+        }
+
+        return $parsed;
+    }
+
+    /** Canonical header aliases matching Indonesian Excel column names (#25). */
+    private function excelHeaderMap(): array
+    {
+        return [
+            'sku'          => ['KODE ITEM', 'SKU', 'KODE'],
+            'name'         => ['NAMA ITEM', 'NAMA', 'NAMA PRODUK'],
+            'brand'        => ['MERK', 'BRAND'],
+            'spec'         => ['SPESIFIKASI', 'SPEC'],
+            'type'         => ['JENIS ITEM', 'TIPE', 'TYPE'],
+            'price_tier_1' => ['HARGA MODAL (T1)', 'HARGA MODAL', 'HPP'],
+            'price_tier_2' => ['HARGA HET (T2)', 'HARGA HET'],
+            'price_tier_3' => ['HARGA JUAL (T3)', 'HARGA JUAL'],
+            'price_tier_4' => ['HARGA LANGGANAN (T4)', 'HARGA LANGGANAN'],
+            'barcode'      => ['BARCODE'],
+            'match_key'    => ['PERSAMAAN'],
+            'keyword'      => ['KATA KUNCI'],
+        ];
+    }
+
+    /** Get cell value at row by canonical key. */
+    private function val(array $row, array $idx, string $canonical): string
+    {
+        if (isset($idx[$canonical]) && isset($row[$idx[$canonical]])) {
+            return trim((string) $row[$idx[$canonical]]);
+        }
+        return '';
     }
 }

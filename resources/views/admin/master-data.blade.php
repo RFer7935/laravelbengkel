@@ -122,8 +122,19 @@
 
                             <!-- Barcode -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Barcode Eceran</label>
-                                <input type="text" id="prod-barcode" placeholder="Misal: 8801234567" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Barcode</label>
+                                <input type="text" id="prod-barcode-0" placeholder="Misal: 8801234567" class="barcode-input w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <div id="barcode-list" class="mt-2 space-y-1"></div>
+                                <button onclick="addBarcodeField()" class="mt-2 text-xs font-bold text-emerald-700 hover:text-emerald-900">+\u2003 Tambah Barcode</button>
+                            </div>
+
+                            <!-- ORIGINAL -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Original Pabrikan</label>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" id="prod-original" class="w-4 h-4 text-emerald-600 border-slate-300 rounded">
+                                    <span class="text-sm text-slate-700">Ya, barang ini original</span>
+                                </label>
                             </div>
                             <!-- Kategori -->
                             <div>
@@ -569,11 +580,26 @@
             });
         }
 
+        let barcodeCounter = 1;
+        function addBarcodeField() {
+            const list = document.getElementById('barcode-list');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.id = 'prod-barcode-' + barcodeCounter;
+            input.className = 'barcode-input w-full px-3 py-2 mt-1 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600';
+            input.placeholder = 'Barcode tambahan';
+            list.appendChild(input);
+            barcodeCounter++;
+        }
+
         async function saveProduct(e) {
             e.preventDefault();
             const name = document.getElementById('prod-name').value;
             const sku = document.getElementById('prod-sku').value || null;
-            const barcode = document.getElementById('prod-barcode').value;
+            const barcode = document.getElementById('prod-barcode-0').value;
+            const barcodeInputs = document.querySelectorAll('.barcode-input');
+            const barcodes = Array.from(barcodeInputs).map(i => i.value).filter(v => v);
+            const isOriginal = document.getElementById('prod-original').checked;
             const categoryId = document.getElementById('prod-category').value;
             const rakId = document.getElementById('prod-rak').value || null;
             const brandId = document.getElementById('prod-brand').value || null;
@@ -601,7 +627,8 @@
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: false,
                 hpp: parseFloat(hpp) || null,
-                barcodes: barcode ? [barcode] : [],
+                barcodes: barcodes.length ? barcodes : [],
+                is_original: isOriginal,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
             };
 

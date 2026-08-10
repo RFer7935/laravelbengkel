@@ -76,6 +76,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
+            'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
@@ -90,8 +91,9 @@ class ProductController extends Controller
         $aliases = $validated['aliases'] ?? [];
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? [];
         $hpp = $validated['hpp'] ?? null;
+        $isOriginal = $validated['is_original'] ?? false;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original']);
 
         $product = Product::create($validated);
 
@@ -99,6 +101,8 @@ class ProductController extends Controller
         if ($hpp !== null) {
             $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
         }
+        $product->is_original = $isOriginal;
+        $product->save();
 
         // Create barcodes
         foreach ($barcodes as $barcode) {
@@ -143,6 +147,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
+            'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
@@ -157,8 +162,9 @@ class ProductController extends Controller
         $aliases = $validated['aliases'] ?? null;
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? null;
         $hpp = $validated['hpp'] ?? null;
+        $isOriginal = $validated['is_original'] ?? null;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original']);
 
         if (!empty($validated)) {
             $product->update($validated);
@@ -167,6 +173,10 @@ class ProductController extends Controller
         // Update HPP
         if ($hpp !== null) {
             $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
+            $product->save();
+        }
+        if ($isOriginal !== null) {
+            $product->is_original = $isOriginal;
             $product->save();
         }
 

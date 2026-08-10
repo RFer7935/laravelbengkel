@@ -109,16 +109,28 @@
                     </div>
                 </div>
 
-                <!-- Input Row 2 (Batch Code & Add Button) -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2 items-end">
+                <!-- Input Row 2 (Discount fields, Batch Code & Add Button) -->
+                <div class="grid grid-cols-1 sm:grid-cols-6 gap-4 pt-2 items-end">
+                    <!-- Discount 1 -->
+                    <div class="sm:col-span-1">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Diskon 1 (%)</label>
+                        <input type="number" id="disc1" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <!-- Discount 2 -->
+                    <div class="sm:col-span-1">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Diskon 2 (%)</label>
+                        <input type="number" id="disc2" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
                     <!-- Batch Code (Auto generated - M1-2) -->
-                    <div class="md:col-span-2">
+                    <div class="sm:col-span-3">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Kode Batch Penerimaan (Auto)</label>
                         <input type="text" id="kode_batch" value="" readonly
                             class="w-full bg-slate-100 border-0 rounded-xl px-4 py-2.5 text-xs font-extrabold text-slate-600 tracking-wider">
                     </div>
                     <!-- Add Button -->
-                    <div>
+                    <div class="sm:col-span-1">
                         <button type="button" onclick="addItemToTable()"
                             class="w-full bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -146,11 +158,12 @@
                                 <th class="px-6 py-4">Hasil Konversi</th>
                                 <th class="px-6 py-4">Kode Batch</th>
                                 <th class="px-6 py-4">Lokasi Rak</th>
+                                <th class="px-6 py-4 text-center">Diskon</th>
                                 <th class="px-6 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="items_tbody">
-                            <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
+                            <tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -315,7 +328,7 @@
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
             if (addedItems.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
                 document.getElementById('item_count').innerText = '0 Item';
                 return;
             }
@@ -332,6 +345,7 @@
                     <td class="px-6 py-4 font-bold text-emerald-800">${item.conversionQty} ${item.baseUnit}</td>
                     <td class="px-6 py-4 text-slate-500 font-mono">${item.batchCode}</td>
                     <td class="px-6 py-4 text-slate-800">${item.rakCode}</td>
+                    <td class="px-6 py-4 text-center text-xs font-semibold text-slate-700">${item.discountPercent ?? 0}% + ${item.secondDiscountPercent ?? 0}%</td>
                     <td class="px-6 py-4 text-center">
                         <button type="button" onclick="removeItem(${index})" class="text-rose-600 hover:text-rose-800 font-bold focus:outline-none cursor-pointer">Hapus</button>
                     </td>`;
@@ -362,6 +376,8 @@
             const batchCode = document.getElementById('kode_batch').value;
             const entityId = document.getElementById('entitas_pemilik').value;
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
+            const discountPercent = parseFloat(document.getElementById('disc1').value) || 0;
+            const secondDiscountPercent = parseFloat(document.getElementById('disc2').value) || 0;
 
             const convQty = (p.base_unit_id == unitId) ? qty : qty;
 
@@ -379,6 +395,8 @@
                 rakCode: rack ? rack.code : '-',
                 buyPrice: hargaBeli,
                 entityId: entityId,
+                discountPercent: discountPercent,
+                secondDiscountPercent: secondDiscountPercent,
             });
 
             renderTable();
@@ -387,6 +405,8 @@
             document.getElementById('qty_masuk').value = 1;
             document.getElementById('satuan_masuk').value = '';
             document.getElementById('harga_beli').value = p.price || 0;
+            document.getElementById('disc1').value = 0;
+            document.getElementById('disc2').value = 0;
             document.getElementById('prod_select').value = '';
             document.getElementById('hasil_konversi').value = '';
             document.getElementById('kode_batch').value = '';
@@ -432,6 +452,8 @@
                             quantity: item.conversionQty,
                             unit_id: parseInt(item.unitId),
                             purchase_price: item.buyPrice,
+                            discount_percent: item.discountPercent ?? 0,
+                            second_discount_percent: item.secondDiscountPercent ?? 0,
                             rack_location_id: item.rakId ? parseInt(item.rakId) : null,
                         }))
                     })

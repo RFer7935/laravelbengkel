@@ -70,6 +70,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
+            Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
+            Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
         });
     });
 
@@ -160,6 +162,7 @@ Route::prefix('api')->group(function () {
     Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
     Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
+    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
@@ -201,6 +204,15 @@ Route::prefix('api')->group(function () {
     Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download']);
     Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
     Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore']);
+
+    // ===== Export (Excel) =====
+    Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);
+    Route::get('export/products', [\App\Http\Controllers\Api\ExportController::class, 'exportProducts']);
+    Route::get('export/sales', [\App\Http\Controllers\Api\ExportController::class, 'exportSales']);
+    Route::get('export/customers', [\App\Http\Controllers\Api\ExportController::class, 'exportCustomers']);
+    Route::get('export/inventory', [\App\Http\Controllers\Api\ExportController::class, 'exportInventory']);
+    Route::get('export/expenses', [\App\Http\Controllers\Api\ExportController::class, 'exportExpenses']);
+    Route::get('export/payroll', [\App\Http\Controllers\Api\ExportController::class, 'exportPayroll']);
 
     // ===== M10: Accounting & Tax Reports =====
     Route::get('accounting/chart-of-accounts', [\App\Http\Controllers\Api\AccountingController::class, 'chartOfAccounts']);

@@ -209,33 +209,85 @@ class ExportController extends Controller
         ]);
     }
 
+    /**
+     * Generate kode harga modal — mirrors Product::getPriceCodeAttribute().
+     * Used to populate "KODE HARGA MODAL" column for export without model accessor.
+     */
+    private function generateKodeHargaModal($hpp): string
+    {
+        $value = $hpp;
+        if ($value === null || $value === '') {
+            return '-';
+        }
+        $price = (float) $value;
+        if ($price <= 0) {
+            return '-';
+        }
+        $rounded = ceil($price / 1000) * 1000;
+        $map = ['H','L','A','K','U','B','E','R','S','I'];
+        if (fmod($rounded, 1000000) == 0) {
+            $num = $rounded / 1000000; $suffix = '6';
+        } elseif (fmod($rounded, 100000) == 0) {
+            $num = $rounded / 100000; $suffix = '5';
+        } elseif (fmod($rounded, 10000) == 0 && ($rounded / 10000) < 100) {
+            $num = $rounded / 10000; $suffix = '4';
+        } else {
+            $num = $rounded / 1000; $suffix = '3';
+        }
+        $digits = str_split((string) (int) $num);
+        $code = '';
+        foreach ($digits as $d) {
+            $code .= $map[(int) $d];
+        }
+        // Compress double letters
+        $compressed = '';
+        $prev = ''; $count = 1;
+        for ($i = 0; $i < strlen($code); $i++) {
+            if ($code[$i] === $prev && $count < 2) {
+                $count++;
+            } else {
+                $compressed .= $prev . ($count > 1 ? '2' : '');
+                $prev = $code[$i]; $count = 1;
+            }
+        }
+        $compressed .= $prev . ($count > 1 ? '2' : '');
+        return $compressed . $suffix;
+    }
+
     private function addProductsSheet(Spreadsheet $spreadsheet): void
     {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Produk');
 
-        $headers = ['No', 'SKU', 'Nama Produk', 'Kategori', 'Brand', 'Satuan', 'Lokasi Rak', 'Tipe', 'Harga Tier 1', 'Harga Tier 2', 'Harga Tier 3', 'Harga Tier 4', 'Stok Total', 'Min Stok'];
+        $headers = ['No', 'SKU', 'KODE ITEM (GENERATE)', 'ORIGINAL', 'NAMA ITEM', 'BARCODE', 'MERK', 'SPESIFIKASI', 'JENIS ITEM', 'HARGA MODAL (T1)', 'KODE HARGA MODAL', 'HARGA HET (T2)', 'HARGA JUAL (T3)', 'HARGA LANGGANAN (T4)', 'PERSAMAAN', 'KATA KUNCI', 'Stok Total', 'Min Stok'];
         $sheet->fromArray($headers, null, 'A1');
-        $this->applyHeaderStyle($sheet, 'A1:N1');
+        $this->applyHeaderStyle($sheet, 'A1:R1');
 
-        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation'])->orderBy('name')->get();
+        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases'])->orderBy('name')->get();
 
         $row = 2;
         foreach ($products as $i => $p) {
             $totalStock = StockBatch::where('product_id', $p->id)->where('quantity_remaining', '>', 0)->sum('quantity_remaining');
+            $barcodes = $p->barcodes->pluck('barcode')->join(', ');
+            $aliases = $p->aliases->pluck('alias')->join(', ');
+            $hargaModalCode = $this->generateKodeHargaModal($p->hpp);
+            $persamaan = $p->substitutes?->pluck('substitute_product_id')->map(fn($id) => Product::find($id)?->sku ?? $id)->join(', ');
+            $kataKunci = $aliases;
 
             $sheet->fromArray([
-                $i + 1, $p->sku, $p->name,
-                $p->category?->name ?? '-', $p->brand?->name ?? '-',
-                $p->baseUnit?->abbreviation ?? '-', $p->rackLocation?->code ?? '-',
+                $i + 1, $p->sku, $p->price_code ?? '-', $p->is_original ? 'Ya' : 'Tidak',
+                $p->name, $barcodes,
+                $p->brand?->name ?? '-', $p->notes ?? '-',
                 $p->product_type ?? 'standard',
-                $p->price_tier_1, $p->price_tier_2, $p->price_tier_3, $p->price_tier_4,
+                $p->price_tier_1, $hargaModalCode,
+                $p->price_tier_2, $p->price_tier_3, $p->price_tier_4,
+                $persamaan ?? '-', $kataKunci ?? '-',
                 $totalStock, $p->min_stock_threshold,
             ], null, "A{$row}");
             $row++;
         }
 
-        foreach (range('A', 'N') as $col) {
+        foreach (range('A', 'R') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
