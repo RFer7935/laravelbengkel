@@ -32,10 +32,10 @@
             <div id="tab-content-laba-rugi" class="space-y-6">
                 <!-- Entity Comparison Grid -->
                 <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                    <!-- Andi Card -->
+                    <!-- Gudang A Card -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
                         <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Andi</span>
+                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang A</span>
                             <span id="lr-net-andi" class="text-xl font-extrabold text-emerald-600">Rp 0</span>
                         </div>
                         <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
@@ -44,10 +44,10 @@
                             <div class="flex justify-between"><span>OPEX:</span> <span id="lr-opex-andi" class="text-rose-500">Rp 0</span></div>
                         </div>
                     </div>
-                    <!-- Budi Card -->
+                    <!-- Gudang B Card -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
                         <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Budi</span>
+                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang B</span>
                             <span id="lr-net-budi" class="text-xl font-extrabold text-[#12A26A]">Rp 0</span>
                         </div>
                         <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
@@ -56,10 +56,10 @@
                             <div class="flex justify-between"><span>OPEX:</span> <span id="lr-opex-budi" class="text-rose-500">Rp 0</span></div>
                         </div>
                     </div>
-                    <!-- Ceci Card -->
+                    <!-- Gudang C Card -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
                         <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Ceci</span>
+                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang C</span>
                             <span id="lr-net-ceci" class="text-xl font-extrabold text-teal-600">Rp 0</span>
                         </div>
                         <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
@@ -93,9 +93,9 @@
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Komponen Keuangan</th>
-                                    <th class="px-6 py-4 text-right">Andi (Entitas A)</th>
-                                    <th class="px-6 py-4 text-right">Budi (Entitas B)</th>
-                                    <th class="px-6 py-4 text-right">Ceci (Entitas C)</th>
+                                    <th class="px-6 py-4 text-right">Gudang A</th>
+                                    <th class="px-6 py-4 text-right">Gudang B</th>
+                                    <th class="px-6 py-4 text-right">Gudang C</th>
                                     <th class="px-6 py-4 text-right font-extrabold text-slate-800">Total Konsolidasi</th>
                                 </tr>
                             </thead>
@@ -183,9 +183,9 @@
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Nama Suku Cadang / SKU</th>
-                                    <th class="px-6 py-4 text-center">Stok Andi (Entitas A)</th>
-                                    <th class="px-6 py-4 text-center">Stok Budi (Entitas B)</th>
-                                    <th class="px-6 py-4 text-center">Stok Ceci (Entitas C)</th>
+                                    <th class="px-6 py-4 text-center">Stok Gudang A</th>
+                                    <th class="px-6 py-4 text-center">Stok Gudang B</th>
+                                    <th class="px-6 py-4 text-center">Stok Gudang C</th>
                                     <th class="px-6 py-4 text-center font-bold text-slate-800">Total Stok</th>
                                     <th class="px-6 py-4 text-center">Status</th>
                                 </tr>

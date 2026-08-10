@@ -15,12 +15,12 @@ class StockBatchSeeder extends Seeder
 {
     public function run(): void
     {
-        $andi = Entity::where('name', 'Andi')->first();
-        $budi = Entity::where('name', 'Budi')->first();
-        $ceci = Entity::where('name', 'Ceci')->first();
+        $gudangA = Entity::where('name', 'Gudang A')->first();
+        $gudangB = Entity::where('name', 'Gudang B')->first();
+        $gudangC = Entity::where('name', 'Gudang C')->first();
 
         // Fallback to EntitySeeder if they are not found
-        if (!$andi || !$budi || !$ceci) {
+        if (!$gudangA || !$gudangB || !$gudangC) {
             return;
         }
 
@@ -43,7 +43,7 @@ class StockBatchSeeder extends Seeder
         $receiving = GoodsReceiving::firstOrCreate(
             ['receipt_number' => 'GR-INIT-001'],
             [
-                'entity_id' => $budi->id,
+                'entity_id' => $gudangB->id,
                 'supplier_id' => $supplier->id,
                 'received_by' => $user->id,
                 'received_date' => now()->subDays(10),
@@ -64,7 +64,7 @@ class StockBatchSeeder extends Seeder
             // Batch 1 (Oldest, owned by Budi)
             StockBatch::create([
                 'product_id' => $product->id,
-                'entity_id' => $budi->id,
+                'entity_id' => $gudangB->id,
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
                 'purchase_price' => $hpp,
@@ -74,10 +74,10 @@ class StockBatchSeeder extends Seeder
                 'received_at' => now()->subDays(10),
             ]);
 
-            // Batch 2 (Newer, owned by Andi)
+            // Batch 2 (Newer, owned by Gudang A)
             StockBatch::create([
                 'product_id' => $product->id,
-                'entity_id' => $andi->id,
+                'entity_id' => $gudangA->id,
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
                 'purchase_price' => $hpp * 1.05,
@@ -87,17 +87,17 @@ class StockBatchSeeder extends Seeder
                 'received_at' => now()->subDays(5),
             ]);
 
-            // Batch 3 (Newest, owned by Ceci)
+            // Batch 3 (Newest, owned by Gudang C)
             StockBatch::create([
                 'product_id' => $product->id,
-                'entity_id' => $ceci->id,
+                'entity_id' => $gudangC->id,
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
-                'purchase_price' => $hpp * 1.10,
+                'purchase_price' => $hpp * 1.1,
                 'quantity_received' => 10,
                 'quantity_remaining' => 10,
                 'unit_id' => $pcs->id,
-                'received_at' => now()->subDays(2),
+                'received_at' => now(),
             ]);
         }
     }

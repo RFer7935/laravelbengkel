@@ -77,10 +77,10 @@
                                     <select id="allocation" required
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                         <option value="" disabled selected>Pilih Alokasi...</option>
-                                        <option value="Andi">Entitas Andi</option>
-                                        <option value="Budi">Entitas Budi</option>
-                                        <option value="Ceci">Entitas Ceci</option>
-                                        <option value="Dibagi Rata">Dibagi Rata (3 Entitas)</option>
+                                        <option value="Gudang A">Gudang A</option>
+                                        <option value="Gudang B">Gudang B</option>
+                                        <option value="Gudang C">Gudang C</option>
+                                        <option value="Dibagi Rata">Dibagi Rata (3 Gudang)</option>
                                     </select>
                                 </div>
 

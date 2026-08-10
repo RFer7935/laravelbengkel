@@ -75,21 +75,21 @@
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Entitas / Pemilik (Multi-Entity)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola entitas pemilik bengkel: Andi, Budi, Ceci. Digunakan untuk alokasi stok FIFO, OPEX, dan laporan laba/rugi.</p>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang: Gudang A, Gudang B, Gudang C. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
                     <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
-                        <span>Tambah Entitas</span>
+                        <span>Tambah Gudang</span>
                     </button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-6 py-4">Nama Entitas</th>
+                                <th class="px-6 py-4">Nama Gudang</th>
                                 <th class="px-6 py-4">Deskripsi</th>
                                 <th class="px-6 py-4 text-center">Status</th>
                                 <th class="px-6 py-4 text-center">Aksi</th>
@@ -354,7 +354,7 @@
     <div id="entity-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
             <div class="flex justify-between items-center border-b border-slate-50 pb-3">
-                <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Entitas Baru</h4>
+                <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Gudang Baru</h4>
                 <button onclick="closeEntityModal()" class="text-slate-400 hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -365,19 +365,19 @@
             <form onsubmit="saveEntity(event)" class="space-y-4">
                 <input type="hidden" id="edit-entity-idx" value="">
                 <div>
-                    <label for="entity-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Entitas</label>
-                    <input type="text" id="entity-name" placeholder="Contoh: Andi" required
+                    <label for="entity-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Gudang</label>
+                    <input type="text" id="entity-name" placeholder="Contoh: Gudang A" required
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
                 <div>
-                    <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi (Opsional)</label>
-                    <input type="text" id="entity-description" placeholder="Contoh: Pemilik bengkel utama"
+                    <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi Gudang (Opsional)</label>
+                    <input type="text" id="entity-description" placeholder="Contoh: Gudang Utama Sparepart"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
                     <button type="button" onclick="closeEntityModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
-                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Entitas</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Gudang</button>
                 </div>
             </form>
         </div>
@@ -846,7 +846,7 @@
         }
 
         function openEntityModal() {
-            document.getElementById("entity-modal-title").innerText = "Tambah Entitas Baru";
+            document.getElementById("entity-modal-title").innerText = "Tambah Gudang Baru";
             document.getElementById("edit-entity-idx").value = "";
             document.getElementById("entity-name").value = "";
             document.getElementById("entity-description").value = "";
@@ -879,13 +879,13 @@
                     return res.json();
                 })
                 .then(() => {
-                    showToast("Entitas baru berhasil ditambahkan!");
+                    showToast("Gudang baru berhasil ditambahkan!");
                     closeEntityModal();
                     loadEntitiesData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    const msg = err.errors?.name?.[0] || err.message || "Gagal menambahkan entitas.";
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal menambahkan gudang.";
                     showToast(msg);
                 });
             } else {
@@ -906,13 +906,13 @@
                     return res.json();
                 })
                 .then(() => {
-                    showToast("Entitas berhasil diperbarui!");
+                    showToast("Data gudang berhasil diperbarui!");
                     closeEntityModal();
                     loadEntitiesData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    const msg = err.errors?.name?.[0] || err.message || "Gagal memperbarui entitas.";
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal memperbarui gudang.";
                     showToast(msg);
                 });
             }
@@ -920,7 +920,7 @@
 
         function editEntity(idx) {
             const e = entities[idx];
-            document.getElementById("entity-modal-title").innerText = "Ubah Entitas";
+            document.getElementById("entity-modal-title").innerText = "Ubah Data Gudang";
             document.getElementById("edit-entity-idx").value = idx;
             document.getElementById("entity-name").value = e.name;
             document.getElementById("entity-description").value = e.description || "";
@@ -930,7 +930,7 @@
         async function deactivateEntity(idx) {
             const e = entities[idx];
             if (!e.is_active) {
-                showToast("Entitas sudah nonaktif.");
+                showToast("Gudang sudah nonaktif.");
                 return;
             }
             const confirmed = await SwalConfirm('Nonaktifkan Entitas?', `Entitas "${e.name}" akan dinonaktifkan. Entitas nonaktif tidak dapat digunakan untuk transaksi baru.`, 'warning', 'Nonaktifkan', true);

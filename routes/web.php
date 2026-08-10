@@ -211,9 +211,11 @@ Route::prefix('api')->group(function () {
     Route::get('backups/status', [\App\Http\Controllers\Api\BackupController::class, 'status']);
     Route::post('backups/create', [\App\Http\Controllers\Api\BackupController::class, 'create']);
     Route::post('backups/create-media', [\App\Http\Controllers\Api\BackupController::class, 'createMediaBackup']);
-    Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download']);
-    Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
-    Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore']);
+    Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
+    Route::get('backups/{filename}/download', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
+    Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy'])->where('filename', '.*');
+    Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
+    Route::post('backups/{filename}/restore', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
 
     // ===== Export (Excel) =====
     Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);

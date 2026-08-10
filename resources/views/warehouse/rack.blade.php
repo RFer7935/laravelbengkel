@@ -89,6 +89,22 @@
                 </div>
             </div>
 
+            <!-- Card: Daftar & Galeri Foto Lokasi Rak (Revisi #8 & #9) -->
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                        </svg>
+                        <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Lokasi Rak & Foto Gudang</h3>
+                    </div>
+                    <a href="{{ route('admin.master-data') }}" class="text-xs font-bold text-emerald-600 hover:underline">+ Edit / Tambah Rak</a>
+                </div>
+                <div id="rack_gallery_grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <div class="col-span-full text-center text-xs text-slate-400 py-6">Memuat daftar rak...</div>
+                </div>
+            </div>
+
             <!-- Table: History of Rack Movements -->
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
                 <div class="p-6 border-b border-slate-100">
@@ -156,6 +172,34 @@
                     opt.textContent = r.code + entityLabel + (r.description ? ' - ' + r.description : '');
                     sel.appendChild(opt);
                 });
+
+                // Render Rack Gallery Grid
+                const grid = document.getElementById('rack_gallery_grid');
+                if (grid) {
+                    if (rackLocations.length === 0) {
+                        grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-6">Belum ada lokasi rak terdaftar.</div>';
+                        return;
+                    }
+                    grid.innerHTML = rackLocations.map(r => {
+                        const imgUrl = r.image_url || r.image_path;
+                        const imgHtml = imgUrl
+                            ? `<img src="${imgUrl}" alt="${r.code}" class="w-full h-28 object-cover rounded-xl border border-slate-100" onerror="this.outerHTML='<div class=\'w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs\'>[Tanpa Foto]</div>'">`
+                            : `<div class="w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs">[Tanpa Foto]</div>`;
+                        const entityLabel = r.entity ? r.entity.name : 'Gudang Umum';
+                        return `
+                            <div class="bg-slate-50 border border-slate-200/60 rounded-2xl p-3 flex flex-col justify-between space-y-2">
+                                ${imgHtml}
+                                <div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-800">${r.code}</span>
+                                        <span class="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">${entityLabel}</span>
+                                    </div>
+                                    ${r.description ? `<p class="text-[10px] text-slate-500 font-medium mt-1 truncate">${r.description}</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
             } catch (e) {
                 console.error('loadRackLocations:', e);
             }

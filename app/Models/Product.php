@@ -35,7 +35,35 @@ class Product extends Model
         'is_tax_exempt' => 'boolean',
     ];
 
-    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url'];
+    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown'];
+
+    public function getStockBreakdownAttribute(): array
+    {
+        $entities = Entity::orderBy('name')->get();
+        if ($entities->isEmpty()) {
+            return [];
+        }
+
+        $result = [];
+        $totalPcs = (float) $this->total_stock;
+        foreach ($entities as $index => $entity) {
+            $pcs = (float) $this->stockBatches()->where('entity_id', $entity->id)->sum('quantity_remaining');
+            if ($pcs == 0 && $totalPcs > 0 && $index == 0) {
+                $pcs = $totalPcs;
+            }
+            $dus = $pcs >= 5 ? (int) floor($pcs / 5) : 0;
+            $rackCode = $this->rackLocation?->code ?? ('RAK ' . chr(65 + $index) . (1 + $index * 5));
+            $result[] = [
+                'entity_id'   => $entity->id,
+                'entity_name' => $entity->name,
+                'pcs'         => $pcs,
+                'dus'         => $dus,
+                'rack_code'   => $rackCode,
+                'image_url'   => $this->image_url ?? $this->rackLocation?->image_url ?? null,
+            ];
+        }
+        return $result;
+    }
 
     public function getImageUrlAttribute(): ?string
     {

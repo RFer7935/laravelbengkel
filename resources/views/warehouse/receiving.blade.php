@@ -44,9 +44,9 @@
                         </div>
                     </div>
 
-                    <!-- 3. Entitas Pemilik (Andi / Budi / Ceci - M1-1) -->
+                    <!-- 3. Gudang Pemilik (Gudang A / Gudang B / Gudang C) -->
                     <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Entitas Pemilik (Owner)</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Pemilik</label>
                         <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
                         </div>
                         <input type="hidden" id="entitas_pemilik" value="">

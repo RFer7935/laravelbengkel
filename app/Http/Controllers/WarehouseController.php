@@ -60,7 +60,7 @@ class WarehouseController extends Controller
     // ── GET: rack locations ──
     public function getRackLocations()
     {
-        return response()->json(RackLocation::select('id', 'code', 'description')->orderBy('code')->get());
+        return response()->json(RackLocation::with('entity')->orderBy('code')->get());
     }
 
     // ── POST: goods receiving ──

@@ -267,7 +267,9 @@
                                         <div class="flex items-center gap-1 justify-end">
                                             <button type="button" title="Pindah Atas" onclick="moveTrRowUp(this)" class="p-1 text-slate-400 hover:text-slate-800 transition-colors text-[10px]">▲</button>
                                             <button type="button" title="Pindah Bawah" onclick="moveTrRowDown(this)" class="p-1 text-slate-400 hover:text-slate-800 transition-colors text-[10px]">▼</button>
-                                            <button type="button" title="Quick Edit Master Data" onclick="quickEditTrProduct(this)" class="p-1 text-slate-400 hover:text-emerald-700 transition-colors text-xs">✏️</button>
+                                            <button type="button" title="Quick Edit Master Data" onclick="quickEditTrProduct(this)" class="p-1 text-slate-400 hover:text-emerald-700 transition-colors">
+                                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
+                                             </button>
                                             <button type="button" title="Hapus Baris" onclick="removeTrRow(this)" class="p-1 text-slate-400 hover:text-rose-600 transition-colors text-sm">&times;</button>
                                         </div>
                                     </td>
@@ -362,7 +364,38 @@
                     </div>
                     <div id="wh-log-list" class="px-6 py-4 space-y-0">
                         <div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>
+            <!-- Quick Edit Product Master Modal (Revisi #24) -->
+            <div id="quick-edit-product-modal" class="fixed inset-0 z-[100] hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeQuickEditProductModal()">
+                <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Edit Master Data dari Pesanan</h4>
+                        <button onclick="closeQuickEditProductModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-xl font-bold">&times;</button>
                     </div>
+                    <form onsubmit="saveQuickEditProduct(event)" class="space-y-4">
+                        <input type="hidden" id="quick-edit-prod-id" value="">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Produk</label>
+                            <input type="text" id="quick-edit-prod-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kode Barcode / SKU</label>
+                            <input type="text" id="quick-edit-prod-sku" placeholder="Misal: BRG-001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Supplier Produk</label>
+                            <select id="quick-edit-prod-supplier" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                <option value="">-- Tanpa Supplier --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
+                            <input type="number" id="quick-edit-prod-hpp" min="0" step="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Master Data</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
@@ -576,25 +609,67 @@
         </div>`;
     }
 
-    // ── Product Detail Modal ──
+    // ── Product Detail Modal (Format Rincian Stok & Rak Gambar 1 & 2) ──
     window.showProductDetail = async function(productId) {
         const modal = document.getElementById('product-detail-modal');
         document.getElementById('detail-title').textContent = 'Loading...';
         document.getElementById('detail-content').innerHTML = '<div class="text-center py-8 text-slate-400">Memuat...</div>';
         modal.classList.remove('hidden');
         try {
-            const res = await fetch('/api/warehouse/search-products?q=' + products.find(p => p.id == productId)?.name || '');
+            const res = await fetch('/api/warehouse/search-products?q=' + (products.find(p => p.id == productId)?.name || ''));
             const data = await res.json();
-            const p = data.find(d => d.id == productId);
+            const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
-            const stockRows = p.stock_per_entity.map(s => `<tr><td class="px-4 py-2 text-xs font-bold">${s.entity}</td><td class="px-4 py-2 text-xs text-right font-bold">${s.stock}</td></tr>`).join('');
+
+            const totalPcs = p.total_stock || 0;
+            const totalDus = totalPcs >= 5 ? Math.floor(totalPcs / 5) : 0;
+
+            let breakdownHtml = `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 font-mono text-xs space-y-2">
+                <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${totalPcs} PCS / ${totalDus} DUS</div>`;
+
+            if (p.stock_per_entity && p.stock_per_entity.length > 0) {
+                p.stock_per_entity.forEach(s => {
+                    const stPcs = s.stock || 0;
+                    const stDus = stPcs >= 5 ? Math.floor(stPcs / 5) : 0;
+                    const rackLabel = p.rack_code || 'RAK A1';
+                    const imgLink = p.rack_image
+                        ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${p.rack_image}', 'Foto Rak ${rackLabel}')" class="text-emerald-600 hover:underline font-bold ml-1">(GAMBAR/LINK)</a>`
+                        : `<span class="text-slate-400 font-normal ml-1">(GAMBAR/LINK)</span>`;
+                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${s.entity.toUpperCase()}</span> : ${stPcs} PCS / ${stDus} DUS (${rackLabel}) ${imgLink}</div>`;
+                });
+            } else {
+                const imgLink = p.rack_image
+                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${p.rack_image}', 'Foto Rak')" class="text-emerald-600 hover:underline font-bold ml-1">(GAMBAR/LINK)</a>`
+                    : `<span class="text-slate-400 font-normal ml-1">(GAMBAR/LINK)</span>`;
+                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} PCS / ${totalDus} DUS (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
+            }
+
+            breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
+            breakdownHtml += `</div>`;
+
             const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-4xl text-slate-400">🔧</div>';
-            const rackImgHtml = p.rack_image ? `<div><span class="text-[10px] font-bold text-slate-400 block mb-1">Foto Rak</span><img src="${p.rack_image}" class="w-24 h-24 object-cover rounded-lg border"></div>` : '';
+
             document.getElementById('detail-title').textContent = p.name;
             document.getElementById('detail-content').innerHTML = `
-                <div class="flex gap-6">${imgHtml}<div class="flex-1 space-y-2"><div class="grid grid-cols-2 gap-3 text-xs"><div><span class="text-slate-400">SKU</span><p class="font-bold">${p.sku}</p></div><div><span class="text-slate-400">Kategori</span><p class="font-bold">${p.category}</p></div><div><span class="text-slate-400">Brand</span><p class="font-bold">${p.brand}</p></div><div><span class="text-slate-400">Satuan</span><p class="font-bold">${p.base_unit}</p></div></div></div>${rackImgHtml}</div>
-                <div class="border-t border-slate-100 pt-4"><h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Stok per Gudang</h4><table class="w-full text-xs"><thead><tr class="border-b text-[10px] text-slate-400"><th class="px-4 py-2 text-left">Gudang</th><th class="px-4 py-2 text-right">Stok</th></tr></thead><tbody>${stockRows}</tbody></table></div>
-                <div class="border-t border-slate-100 pt-4"><h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Catatan Produk</h4><div id="product-notes-list" class="text-xs text-slate-500">Memuat...</div><div class="flex gap-2 mt-2"><input type="text" id="product-note-input" placeholder="Tambah catatan..." class="flex-1 bg-slate-50 border-0 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"><button onclick="addProductNote(${productId})" class="px-3 py-2 bg-emerald-700 text-white font-bold rounded-lg text-xs">Kirim</button></div></div>`;
+                <div class="flex gap-6 items-start">${imgHtml}
+                    <div class="flex-1 space-y-2">
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800">${p.sku}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="font-bold text-slate-800">${p.barcode || '-'}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800">${p.brand || '-'}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800">${p.category || '-'}</p></div>
+                        </div>
+                    </div>
+                </div>
+                ${breakdownHtml}
+                <div class="border-t border-slate-100 pt-4">
+                    <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">CATATAN / KOMENTAR PRODUK</h4>
+                    <div id="product-notes-list" class="text-xs text-slate-500">Memuat...</div>
+                    <div class="flex gap-2 mt-3">
+                        <input type="text" id="product-note-input" placeholder="Tambah catatan/komentar..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-600">
+                        <button onclick="addProductNote(${productId})" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm cursor-pointer">Kirim</button>
+                    </div>
+                </div>`;
             loadProductNotes(productId);
         } catch(e) { document.getElementById('detail-content').innerHTML = '<div class="text-center py-8 text-rose-500">Gagal: ' + e.message + '</div>'; }
     };
@@ -775,28 +850,65 @@
     window.quickEditTrProduct = function(btn) {
         const row = btn.closest('tr');
         const prodId = row.querySelector('.tr-prod')?.value;
-        if (!prodId) { SwalToast('warning', 'Pilih produk dulu'); return; }
+        if (!prodId) { showToast('Pilih produk terlebih dahulu!', 'warning'); return; }
         const p = products.find(x => x.id == prodId);
-        if (!p) { SwalToast('warning', 'Produk tidak ditemukan'); return; }
-        const newName = prompt('Nama Produk:', p.name);
-        if (newName === null) return;
-        const newSku = prompt('Barcode/SKU:', p.sku || '');
-        if (newSku === null) return;
-        const newHpp = prompt('Harga Modal (HPP):', p.hpp || '');
-        if (newHpp === null) return;
-        const body = {};
-        if (newName && newName !== p.name) body.name = newName;
-        if (newSku !== (p.sku || '')) body.sku = newSku;
-        if (newHpp !== String(p.hpp || '')) body.hpp = newHpp;
-        if (Object.keys(body).length === 0) return;
-        fetch('/api/products/' + prodId, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
-            body: JSON.stringify(body)
-        }).then(r => r.json()).then(d => {
-            if (d.id) { SwalToast('success', 'Produk diperbarui'); performSearch(); }
-            else SwalError('Gagal', 'Gagal menyimpan produk.');
-        }).catch(e => SwalError('Error', e.message));
+        if (!p) { showToast('Produk tidak ditemukan!', 'warning'); return; }
+
+        document.getElementById('quick-edit-prod-id').value = p.id;
+        document.getElementById('quick-edit-prod-name').value = p.name || '';
+        document.getElementById('quick-edit-prod-sku').value = p.sku || '';
+        document.getElementById('quick-edit-prod-hpp').value = p.hpp || 0;
+
+        const supplierSelect = document.getElementById('quick-edit-prod-supplier');
+        supplierSelect.innerHTML = '<option value="">-- Tanpa Supplier --</option>' +
+            suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        supplierSelect.value = p.supplier_id || '';
+
+        document.getElementById('quick-edit-product-modal').classList.remove('hidden');
+    };
+
+    window.closeQuickEditProductModal = function() {
+        document.getElementById('quick-edit-product-modal').classList.add('hidden');
+    };
+
+    window.saveQuickEditProduct = async function(e) {
+        e.preventDefault();
+        const prodId = document.getElementById('quick-edit-prod-id').value;
+        const name = document.getElementById('quick-edit-prod-name').value.trim();
+        const sku = document.getElementById('quick-edit-prod-sku').value.trim();
+        const supplierId = document.getElementById('quick-edit-prod-supplier').value;
+        const hpp = document.getElementById('quick-edit-prod-hpp').value;
+
+        if (!name) { showToast('Nama produk tidak boleh kosong!', 'warning'); return; }
+
+        try {
+            const res = await fetch(`/api/products/${prodId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                    name: name,
+                    sku: sku,
+                    supplier_id: supplierId ? supplierId : null,
+                    hpp: hpp
+                })
+            });
+
+            if (res.ok) {
+                closeQuickEditProductModal();
+                showToast('Master data produk berhasil diperbarui!', 'success');
+                await loadMasterData();
+                performSearch();
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Gagal memperbarui master data.', 'error');
+            }
+        } catch(ex) {
+            showToast('Error: ' + ex.message, 'error');
+        }
     };
 
     function updateTrItemCount() {

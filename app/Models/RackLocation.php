@@ -13,6 +13,19 @@ class RackLocation extends Model
 
     protected $fillable = ['code', 'description', 'image_path', 'entity_id'];
 
+    protected $appends = ['image_url'];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (!$this->image_path) {
+            return null;
+        }
+        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
+            return $this->image_path;
+        }
+        return asset(ltrim($this->image_path, '/'));
+    }
+
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
