@@ -6,6 +6,7 @@
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        @include('partials.announcement-banner')
         <!-- Top Bar Header -->
         @include('partials.header-pegawai')
 

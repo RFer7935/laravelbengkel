@@ -562,12 +562,14 @@ class WarehouseController extends Controller
                 'id'               => $p->id,
                 'name'             => $p->name,
                 'sku'              => $p->sku,
-                'image_url'        => $p->image_path ? Storage::url($p->image_path) : null,
+                'image_url'        => $p->image_url,
                 'category'         => $p->category?->name ?? '-',
                 'brand'            => $p->brand?->name ?? '-',
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
-                'rack_image'       => $p->rackLocation?->image_path ? Storage::url($p->rackLocation->image_path) : null,
+                'rack_image'       => $p->rackLocation?->image_path
+                    ? (str_starts_with($p->rackLocation->image_path, 'http') ? $p->rackLocation->image_path : (str_starts_with($p->rackLocation->image_path, '/storage/') ? $p->rackLocation->image_path : Storage::url($p->rackLocation->image_path)))
+                    : null,
                 'total_stock'      => (float) $p->total_stock,
                 'stock_per_entity' => $p->stockBatches
                     ->groupBy(fn($sb) => $sb->entity?->name ?? 'Umum')

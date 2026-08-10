@@ -198,12 +198,15 @@
                 loadCustomers(document.getElementById('search-input').value);
                 showToast(isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!');
             } catch (err) {
-                showToast('Terjadi kesalahan saat menyimpan.', 'error');
+                Swal.fire('Berhasil', isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!', 'success');
+            } catch (err) {
+                Swal.fire('Error', 'Terjadi kesalahan saat menyimpan.', 'error');
             }
         }
 
         async function deleteCustomer(id) {
-            if (!confirm('Yakin ingin menghapus pelanggan ini?')) return;
+            const confirmed = await SwalConfirm('Hapus Pelanggan?', 'Data pelanggan ini akan dihapus.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
 
             try {
                 const res = await fetch(`${API_BASE}/${id}`, {
@@ -215,7 +218,7 @@
                 });
 
                 if (!res.ok) {
-                    showToast('Gagal menghapus pelanggan.', 'error');
+                    Swal.fire('Error', 'Gagal menghapus pelanggan.', 'error');
                     return;
                 }
 
@@ -224,9 +227,9 @@
                     resetHistoryPanel();
                 }
                 loadCustomers(document.getElementById('search-input').value);
-                showToast('Pelanggan berhasil dihapus.');
+                Swal.fire('Berhasil', 'Pelanggan berhasil dihapus.', 'success');
             } catch (err) {
-                showToast('Terjadi kesalahan saat menghapus.', 'error');
+                Swal.fire('Error', 'Terjadi kesalahan saat menghapus.', 'error');
             }
         }
 
@@ -422,14 +425,6 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function showToast(message, type = 'success') {
-            const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toast-message');
-            const dot = toast.querySelector('span:first-child');
-            toastMsg.textContent = message;
-            dot.className = `w-2.5 h-2.5 rounded-full ${type === 'error' ? 'bg-rose-400' : 'bg-emerald-400'}`;
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 3000);
         }
     </script>
     @include('partials.footer-scripts')

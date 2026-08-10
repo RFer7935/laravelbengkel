@@ -5,6 +5,7 @@
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-warehouse')
+        @include('partials.announcement-banner')
 
         <div class="p-6 space-y-6">
             <!-- ═══ STATS ROW ═══ -->
@@ -36,11 +37,24 @@
                 </div>
             </section>
 
-            <!-- ═══ 3-IN-1 TAB SYSTEM ═══ -->
-            <div class="flex gap-1 bg-slate-100 rounded-xl p-1 w-fit">
-                <button onclick="switchWarehouseTab('cari')" id="wh-tab-cari" class="px-5 py-2.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-800 shadow-sm">🔍 Cari Barang</button>
-                <button onclick="switchWarehouseTab('pindah')" id="wh-tab-pindah" class="px-5 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700">📦 Perpindahan Stok</button>
-                <button onclick="switchWarehouseTab('terima')" id="wh-tab-terima" class="px-5 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700">📥 Penerimaan Barang</button>
+            <!-- ═══ 4-IN-1 TAB SYSTEM ═══ -->
+            <div class="flex gap-1 bg-slate-100 rounded-xl p-1 w-fit flex-wrap">
+                <button onclick="switchWarehouseTab('cari')" id="wh-tab-cari" class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-800 shadow-sm cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+                    <span>Cari Barang</span>
+                </button>
+                <button onclick="switchWarehouseTab('pindah')" id="wh-tab-pindah" class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700 cursor-pointer">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 7.5h-.75A2.25 2.25 0 0 0 4.5 9.75v7.5a2.25 2.25 0 0 0 2.25 2.25h7.5a2.25 2.25 0 0 0 2.25-2.25v-.75M9 15l3-3m0 0l3 3m-3-3v8.25m-3-12.75h7.5a2.25 2.25 0 0 1 2.25 2.25v7.5a2.25 2.25 0 0 1-2.25 2.25H15"/></svg>
+                    <span>Perpindahan Stok</span>
+                </button>
+                <button onclick="switchWarehouseTab('terima')" id="wh-tab-terima" class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700 cursor-pointer">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3"/></svg>
+                    <span>Penerimaan Barang</span>
+                </button>
+                <button onclick="switchWarehouseTab('bundling')" id="wh-tab-bundling" class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700 cursor-pointer">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H4.5a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0v11.25"/></svg>
+                    <span>Paket Bundling</span>
+                </button>
             </div>
 
             <!-- ═══════════════════════════════════════ -->
@@ -51,7 +65,10 @@
                     <div class="flex items-center gap-3">
                         <div class="relative flex-1">
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
-                            <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <input type="text" id="search-input" oninput="debouncedSearch();debouncedAutocomplete()" onkeydown="handleAutocompleteKey(event)" onfocus="showAutocompleteDropdown()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
+                            <!-- Autocomplete Dropdown (Revisi #12) -->
+                            <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
+                            </div>
                         </div>
                         <button onclick="clearSearch()" class="px-4 py-3 text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Reset</button>
                     </div>
@@ -246,7 +263,14 @@
                                     <td class="px-3 py-2"><input type="number" class="tr-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" min="0" oninput="calcTrRowTotal(this)"></td>
                                     <td class="px-3 py-2"><input type="number" class="tr-disc w-16 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" min="0" max="100" oninput="calcTrRowTotal(this)"></td>
                                     <td class="px-3 py-2 text-right"><span class="tr-total text-[11px] font-bold text-slate-800">Rp 0</span></td>
-                                    <td class="px-3 py-2"><button onclick="removeTrRow(this)" class="p-1 text-slate-300 hover:text-rose-500 transition-all">&times;</button></td>
+                                    <td class="px-3 py-2 text-right">
+                                        <div class="flex items-center gap-1 justify-end">
+                                            <button type="button" title="Pindah Atas" onclick="moveTrRowUp(this)" class="p-1 text-slate-400 hover:text-slate-800 transition-colors text-[10px]">▲</button>
+                                            <button type="button" title="Pindah Bawah" onclick="moveTrRowDown(this)" class="p-1 text-slate-400 hover:text-slate-800 transition-colors text-[10px]">▼</button>
+                                            <button type="button" title="Quick Edit Master Data" onclick="quickEditTrProduct(this)" class="p-1 text-slate-400 hover:text-emerald-700 transition-colors text-xs">✏️</button>
+                                            <button type="button" title="Hapus Baris" onclick="removeTrRow(this)" class="p-1 text-slate-400 hover:text-rose-600 transition-colors text-sm">&times;</button>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -278,6 +302,69 @@
                     </div>
                 </div>
             </div>
+
+            <!-- ═══════════════════════════════════════ -->
+            <!-- TAB 4: PAKET BUNDLING (Revisi #10)     -->
+            <!-- ═══════════════════════════════════════ -->
+            <div id="wh-panel-bundling" class="hidden space-y-4">
+                <!-- Search Bundling -->
+                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="relative flex-1">
+                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+                            <input type="text" id="bundling-search-input" oninput="filterBundlings()" placeholder="Cari paket bundling..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <span id="bundling-count" class="text-xs font-bold text-slate-400">0 paket</span>
+                    </div>
+                </div>
+
+                <!-- Bundling Grid -->
+                <div id="bundling-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Memuat paket bundling...</div>
+                </div>
+            </div>
+
+            <!-- Bundling Edit Modal -->
+            <div id="bundling-edit-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBundlingEditModal()">
+                <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+                    <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                        <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Edit Paket Bundling</h3>
+                        <button onclick="closeBundlingEditModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+                    </div>
+                    <div class="p-6 space-y-5">
+                        <input type="hidden" id="be-bundle-id">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nama Paket</label>
+                            <input type="text" id="be-name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Komponen</label>
+                            <div id="be-components" class="space-y-2"></div>
+                            <button onclick="addBundleComponentRow()" class="mt-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all">+ Tambah Komponen</button>
+                        </div>
+                        <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                            <button onclick="closeBundlingEditModal()" class="px-5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                            <button onclick="saveBundleEdit()" class="px-6 py-2.5 bg-[#006341] hover:bg-[#005034] text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer">Simpan Perubahan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Log Modal for Warehouse (Revisi #18) -->
+            <div id="wh-product-log-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeWhLogModal()">
+                <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+                    <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Aktivitas Produk</h3>
+                            <p class="text-xs text-slate-500 font-medium mt-0.5" id="wh-log-subtitle">Produk</p>
+                        </div>
+                        <button onclick="closeWhLogModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+                    </div>
+                    <div id="wh-log-list" class="px-6 py-4 space-y-0">
+                        <div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </main>
 
@@ -292,12 +379,25 @@
     //  TAB SWITCHING
     // ══════════════════════════════════════════════
     window.switchWarehouseTab = function(tab) {
-        ['cari','pindah','terima'].forEach(t => {
-            document.getElementById('wh-panel-' + t).classList.add('hidden');
-            document.getElementById('wh-tab-' + t).className = 'px-5 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500';
+        ['cari','pindah','terima','bundling'].forEach(t => {
+            const panel = document.getElementById('wh-panel-' + t);
+            const tabBtn = document.getElementById('wh-tab-' + t);
+            if (panel) panel.classList.add('hidden');
+            if (tabBtn) {
+                tabBtn.className = 'flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700 cursor-pointer';
+                const svg = tabBtn.querySelector('svg');
+                if (svg) svg.className = 'w-4 h-4 text-slate-400';
+            }
         });
-        document.getElementById('wh-panel-' + tab).classList.remove('hidden');
-        document.getElementById('wh-tab-' + tab).className = 'px-5 py-2.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-800 shadow-sm';
+        const activePanel = document.getElementById('wh-panel-' + tab);
+        const activeBtn = document.getElementById('wh-tab-' + tab);
+        if (activePanel) activePanel.classList.remove('hidden');
+        if (activeBtn) {
+            activeBtn.className = 'flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-800 shadow-sm cursor-pointer';
+            const svg = activeBtn.querySelector('svg');
+            if (svg) svg.className = 'w-4 h-4 text-emerald-700';
+        }
+        if (tab === 'bundling') loadBundlesWarehouse();
     };
 
     // ══════════════════════════════════════════════
@@ -361,6 +461,15 @@
             // ── Load history ──
             loadMovementHistory();
             loadReceivingHistory();
+
+            // ── Close autocomplete when clicking outside ──
+            document.addEventListener('click', (e) => {
+                const dropdown = document.getElementById('autocomplete-dropdown');
+                const input = document.getElementById('search-input');
+                if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
+                    dropdown.classList.add('hidden');
+                }
+            });
         } catch(e) { console.error('Init error:', e); }
     });
 
@@ -392,6 +501,30 @@
         searchTimer = setTimeout(performSearch, 350);
     };
 
+    function renderCardThumb(p) {
+        if (!p.image_url) {
+            return `<div class="w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 shrink-0"><svg class="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
+        }
+        return `<div class="relative w-16 h-16 shrink-0">
+            <img src="${p.image_url}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-16 h-16 object-cover rounded-xl border border-slate-100">
+            <div class="hidden w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">
+                <svg class="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg>
+            </div>
+        </div>`;
+    }
+
+    function renderAutocompleteThumb(p) {
+        if (!p.image_url) {
+            return `<div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
+        }
+        return `<div class="relative w-10 h-10 shrink-0">
+            <img src="${p.image_url}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-10 h-10 object-cover rounded-lg border border-slate-100">
+            <div class="hidden w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400">
+                <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg>
+            </div>
+        </div>`;
+    }
+
     async function performSearch() {
         const q = document.getElementById('search-input').value.trim();
         const container = document.getElementById('search-results');
@@ -412,7 +545,7 @@
     };
 
     function renderProductCard(p) {
-        const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-16 h-16 object-cover rounded-xl border border-slate-100">` : `<div class="w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 text-[20px]">🔧</div>`;
+        const imgHtml = renderCardThumb(p);
         const rackImgHtml = p.rack_image ? `<img src="${p.rack_image}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer" onclick="showRackImage('${p.rack_image}')" title="Lihat gambar rak">` : '';
         const stockHtml = p.stock_per_entity.map(s => `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${s.entity}:</span> ${s.stock}</span>`).join('');
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
@@ -435,9 +568,10 @@
                 </div>
             </div>
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
-                <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all">Detail</button>
-                <button onclick="event.stopPropagation();switchWarehouseTab('pindah');document.getElementById('mv-product').value=${p.id}" class="text-[10px] font-bold text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-all">Pindahkan</button>
-                <button onclick="event.stopPropagation();showProductNotes(${p.id})" class="text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all">Catatan</button>
+                <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
+                <button onclick="event.stopPropagation();switchWarehouseTab('pindah');document.getElementById('mv-product').value=${p.id}" class="text-[10px] font-bold text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Pindahkan</button>
+                <button onclick="event.stopPropagation();showProductNotes(${p.id})" class="text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Catatan</button>
+                <button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>
             </div>
         </div>`;
     }
@@ -489,7 +623,7 @@
             await fetch('/api/warehouse/product-notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content }, body: JSON.stringify({ product_id: productId, note: note }) });
             input.value = '';
             loadProductNotes(productId);
-        } catch(e) { alert('Gagal: ' + e.message); }
+        } catch(e) { showToast('Gagal: ' + e.message, 'error'); }
     };
 
     window.showRackImage = function(url) {
@@ -528,7 +662,7 @@
             purchase_price: document.getElementById('mv-price')?.value || 0,
             notes: document.getElementById('mv-notes').value,
         };
-        if (!payload.product_id) return alert('Pilih produk');
+        if (!payload.product_id) return showToast('Pilih produk dulu', 'warning');
         try {
             const res = await fetch('/api/warehouse/stock-move', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
@@ -536,8 +670,8 @@
             });
             const data = await res.json();
             if (data.success) { loadMovementHistory(); document.getElementById('mv-notes').value = ''; }
-            alert(data.message || (data.success ? 'Berhasil' : 'Gagal'));
-        } catch(e) { alert('Error: ' + e.message); }
+            showToast(data.message || (data.success ? 'Stok berhasil diperbarui' : 'Gagal memproses pergerakan stok'), data.success ? 'success' : 'error');
+        } catch(e) { showToast('Error: ' + e.message, 'error'); }
     };
 
     async function loadMovementHistory() {
@@ -619,10 +753,50 @@
 
     window.removeTrRow = function(btn) {
         const row = btn.closest('tr');
-        if (document.querySelectorAll('#tr-items-tbody tr:not(.hidden)').length <= 1) return alert('Minimal 1 baris');
+        if (document.querySelectorAll('#tr-items-tbody tr:not(.hidden)').length <= 1) return showToast('Minimal 1 baris item', 'warning');
         row.remove();
         updateTrItemCount();
         updateTrGrandTotal();
+    };
+
+    // Revisi #28: Reorder rows
+    window.moveTrRowUp = function(btn) {
+        const row = btn.closest('tr');
+        const prev = row.previousElementSibling;
+        if (prev && prev.id !== 'tr-row-prototype') row.parentNode.insertBefore(row, prev);
+    };
+    window.moveTrRowDown = function(btn) {
+        const row = btn.closest('tr');
+        const next = row.nextElementSibling;
+        if (next) row.parentNode.insertBefore(next, row);
+    };
+
+    // Revisi #24: Quick edit product master from receiving row
+    window.quickEditTrProduct = function(btn) {
+        const row = btn.closest('tr');
+        const prodId = row.querySelector('.tr-prod')?.value;
+        if (!prodId) { SwalToast('warning', 'Pilih produk dulu'); return; }
+        const p = products.find(x => x.id == prodId);
+        if (!p) { SwalToast('warning', 'Produk tidak ditemukan'); return; }
+        const newName = prompt('Nama Produk:', p.name);
+        if (newName === null) return;
+        const newSku = prompt('Barcode/SKU:', p.sku || '');
+        if (newSku === null) return;
+        const newHpp = prompt('Harga Modal (HPP):', p.hpp || '');
+        if (newHpp === null) return;
+        const body = {};
+        if (newName && newName !== p.name) body.name = newName;
+        if (newSku !== (p.sku || '')) body.sku = newSku;
+        if (newHpp !== String(p.hpp || '')) body.hpp = newHpp;
+        if (Object.keys(body).length === 0) return;
+        fetch('/api/products/' + prodId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
+            body: JSON.stringify(body)
+        }).then(r => r.json()).then(d => {
+            if (d.id) { SwalToast('success', 'Produk diperbarui'); performSearch(); }
+            else SwalError('Gagal', 'Gagal menyimpan produk.');
+        }).catch(e => SwalError('Error', e.message));
     };
 
     function updateTrItemCount() {
@@ -655,7 +829,7 @@
                 const workbook = XLSX.read(data, { type: 'array' });
                 const sheet = workbook.Sheets[workbook.SheetNames[0]];
                 const rows = XLSX.utils.sheet_to_json(sheet);
-                if (!rows.length) return alert('File kosong atau format tidak dikenali');
+                if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
 
                 // Remove existing rows but keep first
                 const tbody = document.getElementById('tr-items-tbody');
@@ -674,8 +848,8 @@
                     fillTrRow(allRows[allRows.length - 1], row);
                 });
                 updateTrGrandTotal();
-                alert('Import berhasil: ' + rows.length + ' baris');
-            } catch(ex) { alert('Gagal import Excel: ' + ex.message); }
+                showToast('Import berhasil: ' + rows.length + ' baris', 'success');
+            } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
         };
         reader.readAsArrayBuffer(file);
     };
@@ -726,8 +900,8 @@
                 discount_percent: parseFloat(row.querySelector('.tr-disc').value) || 0,
             });
         });
-        if (hasError) return alert('Ada baris yang belum memilih produk');
-        if (!items.length) return alert('Tidak ada item');
+        if (hasError) return showToast('Ada baris yang belum memilih produk', 'warning');
+        if (!items.length) return showToast('Tidak ada item', 'warning');
 
         const payload = {
             receipt_number: document.getElementById('tr-receipt').value || 'BON-' + Date.now(),
@@ -744,7 +918,7 @@
             });
             const data = await res.json();
             if (data.success) {
-                alert(data.message);
+                showToast(data.message || 'Penerimaan barang berhasil disimpan!', 'success');
                 // Reset form
                 document.querySelectorAll('#tr-items-tbody tr:not(.hidden)').forEach((r, i) => { if (i > 0) r.remove(); });
                 document.querySelector('#tr-items-tbody tr:not(.hidden)').querySelectorAll('input').forEach(i => i.value = '');
@@ -753,13 +927,14 @@
                 updateTrGrandTotal();
                 loadReceivingHistory();
             } else {
-                alert('Gagal: ' + (data.message || 'Unknown'));
+                showToast('Gagal: ' + (data.message || 'Unknown'), 'error');
             }
-        } catch(e) { alert('Error: ' + e.message); }
+        } catch(e) { showToast('Error: ' + e.message, 'error'); }
     };
 
-    window.cancelReceiving = function() {
-        if (!confirm('Reset formulir?')) return;
+    window.cancelReceiving = async function() {
+        const confirmed = await SwalConfirm('Reset Formulir?', 'Semua isi input penerimaan akan direset.', 'question', 'Reset', true);
+        if (!confirmed) return;
         document.querySelectorAll('#tr-items-tbody tr:not(.hidden)').forEach((r, i) => { if (i > 0) r.remove(); });
         const first = document.querySelector('#tr-items-tbody tr:not(.hidden)');
         if (first) { first.querySelectorAll('input').forEach(i => i.value = ''); first.querySelector('.tr-prod').value = ''; }
@@ -776,6 +951,322 @@
             tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td></tr>`).join('');
         } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
     }
+
+    function formatConvertedStock(qty, unitName) {
+        const num = parseFloat(qty) || 0;
+        if (unitName && unitName.toLowerCase().includes('pcs') && num >= 12) {
+            const dus = Math.floor(num / 12);
+            const sisaPcs = num % 12;
+            return `${num} Pcs (${dus} Dus${sisaPcs > 0 ? ' ' + sisaPcs + ' Pcs' : ''})`;
+        }
+        return `${num} ${unitName || 'Pcs'}`;
+    }
+
+    // ══════════════════════════════════════════════
+    //  AUTOCOMPLETE SEARCH (Revisi #12)
+    // ══════════════════════════════════════════════
+    let autocompleteTimer, autocompleteData = [], autocompleteIndex = -1;
+
+    window.debouncedAutocomplete = function() {
+        clearTimeout(autocompleteTimer);
+        autocompleteTimer = setTimeout(performAutocomplete, 200);
+    };
+
+    async function performAutocomplete() {
+        const q = document.getElementById('search-input').value.trim();
+        const dropdown = document.getElementById('autocomplete-dropdown');
+        if (q.length < 2) { dropdown.classList.add('hidden'); return; }
+
+        try {
+            const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q));
+            autocompleteData = await res.json();
+            autocompleteIndex = -1;
+
+            if (!autocompleteData || !autocompleteData.length) {
+                dropdown.innerHTML = '<div class="px-4 py-3 text-xs text-slate-400">Tidak ditemukan</div>';
+                dropdown.classList.remove('hidden');
+                return;
+            }
+
+            const headerHtml = `
+                <div class="px-4 py-2 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 rounded-t-xl sticky top-0 backdrop-blur-sm z-10">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Pilihan Cepat (${autocompleteData.length})</span>
+                    <button onclick="document.getElementById('autocomplete-dropdown').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-xs font-bold px-1 cursor-pointer">&times;</button>
+                </div>`;
+
+            dropdown.innerHTML = headerHtml + autocompleteData.slice(0, 6).map((p, i) => {
+                const imgHtml = renderAutocompleteThumb(p);
+                const stockClass = p.total_stock > 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
+                return `<div class="ac-item flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer transition-colors ${i === autocompleteData.slice(0,6).length-1 ? 'rounded-b-xl' : ''}" data-index="${i}" onclick="selectAutocompleteItem(${i})">
+                    ${imgHtml}
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold text-slate-800 truncate">${p.name}</div>
+                        <div class="flex items-center gap-2 text-[10px] text-slate-500">
+                            <span class="font-mono font-semibold">${p.sku}</span>
+                            <span>${p.category}</span>
+                            <span>Rak: ${p.rack_code}</span>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p.total_stock, p.base_unit)}</span>
+                </div>`;
+            }).join('');
+            dropdown.classList.remove('hidden');
+        } catch(e) { dropdown.classList.add('hidden'); }
+    }
+
+    window.selectAutocompleteItem = function(index) {
+        const p = autocompleteData[index];
+        if (p) {
+            document.getElementById('autocomplete-dropdown').classList.add('hidden');
+            showProductDetail(p.id);
+        }
+    };
+
+    window.showAutocompleteDropdown = function() {
+        const q = document.getElementById('search-input').value.trim();
+        if (q.length >= 2 && autocompleteData.length) {
+            document.getElementById('autocomplete-dropdown').classList.remove('hidden');
+        }
+    };
+
+    window.handleAutocompleteKey = function(e) {
+        const dropdown = document.getElementById('autocomplete-dropdown');
+        if (dropdown.classList.contains('hidden')) return;
+        const items = dropdown.querySelectorAll('.ac-item');
+        if (!items.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            autocompleteIndex = Math.min(autocompleteIndex + 1, items.length - 1);
+            items.forEach((el, i) => el.classList.toggle('bg-emerald-50', i === autocompleteIndex));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            autocompleteIndex = Math.max(autocompleteIndex - 1, 0);
+            items.forEach((el, i) => el.classList.toggle('bg-emerald-50', i === autocompleteIndex));
+        } else if (e.key === 'Enter' && autocompleteIndex >= 0) {
+            e.preventDefault();
+            selectAutocompleteItem(autocompleteIndex);
+        } else if (e.key === 'Escape') {
+            dropdown.classList.add('hidden');
+        }
+    };
+
+    // ══════════════════════════════════════════════
+    //  TAB 4: BUNDLING (Revisi #10)
+    // ══════════════════════════════════════════════
+    let bundlesData = [];
+
+    async function loadBundlesWarehouse() {
+        const grid = document.getElementById('bundling-grid');
+        grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm">Memuat...</div>';
+
+        try {
+            const res = await fetch('/api/bundles');
+            bundlesData = await res.json();
+            document.getElementById('bundling-count').textContent = bundlesData.length + ' paket';
+            renderBundlingGrid(bundlesData);
+        } catch(e) {
+            grid.innerHTML = '<div class="col-span-full text-center py-12 text-rose-500 text-sm">Gagal memuat bundling</div>';
+        }
+    }
+
+    window.filterBundlings = function() {
+        const q = document.getElementById('bundling-search-input').value.trim().toLowerCase();
+        const filtered = q ? bundlesData.filter(b => (b.name || b.product?.name || '').toLowerCase().includes(q) || (b.components || []).some(c => (c.component_product?.name || '').toLowerCase().includes(q))) : bundlesData;
+        renderBundlingGrid(filtered);
+    };
+
+    function renderBundlingGrid(bundles) {
+        const grid = document.getElementById('bundling-grid');
+        if (!bundles.length) {
+            grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Tidak ada paket bundling ditemukan</div>';
+            return;
+        }
+
+        grid.innerHTML = bundles.map(b => {
+            const compHtml = (b.components || []).map(c => {
+                const name = c.component_product?.name || 'Produk #' + c.component_product_id;
+                return `<div class="flex items-center justify-between py-1.5 text-xs"><span class="text-slate-700">${name}</span><span class="font-bold text-slate-500">${c.quantity}x</span></div>`;
+            }).join('');
+
+            const totalPrice = b.product?.price_tier_1 || 0;
+            const compCount = (b.components || []).length;
+
+            return `<div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800">${b.name || b.product?.name || '-'}</h4>
+                        <span class="text-[10px] text-slate-400 font-bold">${compCount} komponen</span>
+                    </div>
+                    <span class="text-sm font-extrabold text-emerald-700">Rp ${new Intl.NumberFormat('id-ID').format(totalPrice)}</span>
+                </div>
+                <div class="divide-y divide-slate-50 border-t border-b border-slate-100 py-1 mb-3">${compHtml || '<div class="py-2 text-xs text-slate-400 italic">Tanpa komponen</div>'}</div>
+                <div class="flex gap-2">
+                    <button onclick="openBundlingEdit(${b.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all">Edit Komponen</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    window.openBundlingEdit = function(bundleId) {
+        const bundle = bundlesData.find(b => b.id === bundleId);
+        if (!bundle) return;
+
+        document.getElementById('be-bundle-id').value = bundleId;
+        document.getElementById('be-name').value = bundle.name || bundle.product?.name || '';
+
+        const container = document.getElementById('be-components');
+        container.innerHTML = '';
+        (bundle.components || []).forEach(c => {
+            addBundleComponentRow(c.component_product_id, c.quantity, c.component_product?.name);
+        });
+
+        document.getElementById('bundling-edit-modal').classList.remove('hidden');
+    };
+
+    window.closeBundlingEditModal = function() {
+        document.getElementById('bundling-edit-modal').classList.add('hidden');
+    };
+
+    window.addBundleComponentRow = function(productId, qty, name) {
+        const container = document.getElementById('be-components');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+
+        const prodOptions = products.map(p => `<option value="${p.id}" ${p.id == productId ? 'selected' : ''}>${p.name}${p.sku ? ' ('+p.sku+')' : ''}</option>`).join('');
+        const formattedQty = parseFloat(qty || 1);
+
+        row.innerHTML = `
+            <select class="be-comp-product flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-600">
+                <option value="">-- Pilih Produk --</option>
+                ${prodOptions}
+            </select>
+            <input type="number" class="be-comp-qty w-24 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-center focus:outline-none focus:border-emerald-600" value="${formattedQty}" min="0.01" step="1">
+            <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 text-lg font-bold px-2 cursor-pointer">&times;</button>`;
+        container.appendChild(row);
+    };
+
+    window.saveBundleEdit = async function() {
+        const bundleId = document.getElementById('be-bundle-id').value;
+        const name = document.getElementById('be-name').value.trim();
+        const rows = document.querySelectorAll('#be-components > div');
+        const components = [];
+
+        rows.forEach(row => {
+            const productId = row.querySelector('.be-comp-product').value;
+            const qty = parseFloat(row.querySelector('.be-comp-qty').value);
+            if (productId && qty > 0) {
+                components.push({ product_id: parseInt(productId), quantity: qty });
+            }
+        });
+
+        if (!name || !components.length) {
+            showToast('Nama dan minimal 1 komponen wajib diisi.', 'warning');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/bundles/' + bundleId, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content, 'Accept': 'application/json' },
+                body: JSON.stringify({ name, components }),
+            });
+
+            if (res.ok) {
+                closeBundlingEditModal();
+                loadBundlesWarehouse();
+                showToast('Paket bundling berhasil diperbarui', 'success');
+            } else {
+                const err = await res.json();
+                showToast('Gagal: ' + (err.message || 'Error'), 'error');
+            }
+        } catch(e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+    };
+
+    // ══════════════════════════════════════════════
+    //  PRODUCT LOG — WAREHOUSE (Revisi #18)
+    // ══════════════════════════════════════════════
+    window.showProductLogWh = async function(productId, productName) {
+        document.getElementById('wh-log-subtitle').textContent = productName || 'Produk #' + productId;
+        document.getElementById('wh-product-log-modal').classList.remove('hidden');
+        const container = document.getElementById('wh-log-list');
+        container.innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>';
+
+        try {
+            const res = await fetch('/audit-logs?subject_type=App\\Models\\Product&subject_id=' + productId + '&per_page=50', {
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            const logs = data.data || [];
+
+            if (!logs.length) {
+                container.innerHTML = '<div class="text-center py-8"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 mx-auto text-slate-300 mb-2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg><p class="text-sm text-slate-400 font-medium">Belum ada riwayat aktivitas</p></div>';
+                return;
+            }
+
+            const actionConfig = {
+                'create': { icon: '+', color: 'bg-emerald-100 text-emerald-700', label: 'Dibuat' },
+                'update': { icon: '✎', color: 'bg-sky-100 text-sky-700', label: 'Diubah' },
+                'delete': { icon: '✕', color: 'bg-rose-100 text-rose-700', label: 'Dihapus' },
+                'Item Masuk': { icon: '↓', color: 'bg-emerald-100 text-emerald-700', label: 'Item Masuk' },
+                'Item Keluar': { icon: '↑', color: 'bg-amber-100 text-amber-700', label: 'Item Keluar' },
+                'Perpindahan Rak': { icon: '↔', color: 'bg-violet-100 text-violet-700', label: 'Pindah Rak' },
+                'Pindah Gudang': { icon: '⇄', color: 'bg-indigo-100 text-indigo-700', label: 'Pindah Gudang' },
+                'Stock Opname': { icon: '☑', color: 'bg-orange-100 text-orange-700', label: 'Stock Opname' },
+            };
+
+            container.innerHTML = '<div class="relative pl-6 border-l-2 border-slate-200 space-y-4">' +
+                logs.map(log => {
+                    const cfg = actionConfig[log.action] || { icon: '•', color: 'bg-slate-100 text-slate-600', label: log.action };
+                    const actor = log.user?.name || log.user?.username || 'System';
+                    const timestamp = log.formatted_timestamp || '';
+
+                    let detailHtml = '';
+                    if (log.action === 'update' && log.old_values && log.new_values) {
+                        const changes = Object.keys(log.new_values).filter(k => k !== 'updated_at' && k !== 'search_text');
+                        if (changes.length) {
+                            detailHtml = '<div class="mt-1.5 space-y-0.5">' + changes.map(k => {
+                                const oldVal = log.old_values[k] ?? '-';
+                                const newVal = log.new_values[k] ?? '-';
+                                return `<div class="text-[11px] text-slate-500"><span class="font-semibold text-slate-600">${k}</span>: <span class="line-through text-rose-400">${oldVal}</span> → <span class="text-emerald-600 font-medium">${newVal}</span></div>`;
+                            }).join('') + '</div>';
+                        }
+                    } else if (log.new_values) {
+                        const vals = typeof log.new_values === 'string' ? JSON.parse(log.new_values) : log.new_values;
+                        const keys = Object.keys(vals).filter(k => k !== 'updated_at' && k !== 'search_text');
+                        if (keys.length && keys.length <= 5) {
+                            detailHtml = '<div class="mt-1.5 space-y-0.5">' + keys.map(k =>
+                                `<div class="text-[11px] text-slate-500"><span class="font-semibold text-slate-600">${k}</span>: ${vals[k]}</div>`
+                            ).join('') + '</div>';
+                        }
+                    }
+
+                    return `<div class="relative">
+                        <div class="absolute -left-[25px] top-1 w-4 h-4 rounded-full ${cfg.color} flex items-center justify-center text-[9px] font-bold border-2 border-white">${cfg.icon}</div>
+                        <div class="pb-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs font-bold text-slate-700">${cfg.label}</span>
+                                <span class="text-[10px] text-slate-400">oleh ${actor}</span>
+                                <span class="text-[10px] text-slate-400 ml-auto">${timestamp}</span>
+                            </div>
+                            ${detailHtml}
+                        </div>
+                    </div>`;
+                }).join('') + '</div>';
+        } catch(e) {
+            container.innerHTML = '<div class="text-center text-sm text-rose-500 py-8">Gagal memuat riwayat</div>';
+        }
+    };
+
+    window.closeWhLogModal = function() {
+        document.getElementById('wh-product-log-modal').classList.add('hidden');
+    };
+
+    window.showProductNotes = async function(productId) {
+        showProductDetail(productId);
+    };
 
     // ══════════════════════════════════════════════
     //  LOAD XLSX LIBRARY

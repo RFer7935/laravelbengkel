@@ -13,6 +13,10 @@ return new class extends Migration
     {
         Schema::create('product_notes', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('product_id')->constrained('products')->onDelete('cascade');
+            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
+            $table->string('role', 50)->default('gudang');
+            $table->text('note');
             $table->timestamps();
         });
     }

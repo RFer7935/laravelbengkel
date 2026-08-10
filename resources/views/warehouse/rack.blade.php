@@ -152,7 +152,8 @@
                 rackLocations.forEach(r => {
                     const opt = document.createElement('option');
                     opt.value = r.id;
-                    opt.textContent = r.code + (r.description ? ' - ' + r.description : '');
+                    const entityLabel = r.entity ? ' (Gudang: ' + r.entity.name + ')' : '';
+                    opt.textContent = r.code + entityLabel + (r.description ? ' - ' + r.description : '');
                     sel.appendChild(opt);
                 });
             } catch (e) {

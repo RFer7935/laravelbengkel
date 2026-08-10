@@ -40,14 +40,21 @@ class StockBatchSeeder extends Seeder
         }
 
         // Create a dummy goods receiving to link our stock batches to
-        $receiving = GoodsReceiving::create([
-            'receipt_number' => 'GR-INIT-001',
-            'entity_id' => $budi->id,
-            'supplier_id' => $supplier->id,
-            'received_by' => $user->id,
-            'received_date' => now()->subDays(10),
-            'notes' => 'Initial inventory seeding',
-        ]);
+        $receiving = GoodsReceiving::firstOrCreate(
+            ['receipt_number' => 'GR-INIT-001'],
+            [
+                'entity_id' => $budi->id,
+                'supplier_id' => $supplier->id,
+                'received_by' => $user->id,
+                'received_date' => now()->subDays(10),
+                'notes' => 'Initial inventory seeding',
+            ]
+        );
+
+        // If batches already exist for this receiving, skip to avoid duplicates
+        if (StockBatch::where('receiving_id', $receiving->id)->exists()) {
+            return;
+        }
 
         $products = Product::where('product_type', 'product')->get();
 

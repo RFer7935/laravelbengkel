@@ -1048,33 +1048,39 @@
         function renderMechanicCards(mechs) {
             const list = document.getElementById("pos-mechanic-list");
             list.innerHTML = "";
+            const defaultMechs = [
+                { name: 'Agus Supriatno', status: 'Hadir' },
+                { name: 'Budi Santoso', status: 'Hadir' }
+            ];
+            const items = (Array.isArray(mechs) && mechs.length > 0) ? mechs : defaultMechs;
 
-            mechs.forEach((m, idx) => {
-                const isSelected = selectedMechanic === m.name || (idx === 0 && (!selectedMechanic || selectedMechanic === "Agus Supriatno" || selectedMechanic === ""));
-                if (idx === 0 && (!selectedMechanic || selectedMechanic === "Agus Supriatno")) {
-                    selectedMechanic = m.name;
+            items.forEach((m, idx) => {
+                const name = typeof m === 'string' ? m : (m.name || m.user?.name || 'Mekanik');
+                const isSelected = selectedMechanic === name || (idx === 0 && !selectedMechanic);
+                if (idx === 0 && !selectedMechanic) {
+                    selectedMechanic = name;
                 }
 
                 let imgUrl = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80";
-                if (m.name.includes("Budi")) {
+                if (name.includes("Budi")) {
                     imgUrl = "https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&w=100&q=80";
-                } else if (m.name.includes("Ceci") || m.name.includes("ceci")) {
+                } else if (name.includes("Ceci") || name.includes("ceci")) {
                     imgUrl = "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80";
-                } else if (m.name.includes("Doni") || m.name.includes("doni")) {
+                } else if (name.includes("Doni") || name.includes("doni")) {
                     imgUrl = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80";
                 }
 
-                const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20' : 'border border-slate-200 bg-white hover:border-slate-300';
+                const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20 shadow-sm' : 'border border-slate-200 bg-white hover:border-slate-300';
 
                 const card = document.createElement("div");
                 card.className = `${activeClass} rounded-2xl p-3 text-center flex flex-col items-center select-none cursor-pointer transition-all`;
-                card.onclick = () => selectMechanic(m.name);
+                card.onclick = () => selectMechanic(name);
 
                 card.innerHTML = `
                     <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-100 mb-2">
-                        <img src="${imgUrl}" alt="${m.name}" class="w-full h-full object-cover">
+                        <img src="${imgUrl}" alt="${name}" class="w-full h-full object-cover">
                     </div>
-                    <span class="text-[10px] font-bold text-slate-800 leading-none truncate w-full">${m.name}</span>
+                    <span class="text-[10px] font-bold text-slate-800 leading-none truncate w-full">${name}</span>
                     <span class="text-[8px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full mt-1.5">Hadir</span>
                 `;
                 list.appendChild(card);
@@ -1158,23 +1164,28 @@
                     style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
                 
-                let imgUrl = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=120&q=80";
-                if (p.name.toLowerCase().includes("shell")) {
-                    imgUrl = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=120&q=80";
-                } else if (p.name.toLowerCase().includes("pad") || p.name.toLowerCase().includes("rem")) {
-                    imgUrl = "https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=120&q=80";
-                } else if (p.name.toLowerCase().includes("rantai")) {
-                    imgUrl = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=120&q=80";
-                } else if (p.name.toLowerCase().includes("ban")) {
-                    imgUrl = "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=120&q=80";
+                const fallbackImg = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=120&q=80";
+                let imgUrl = p.image_url || p.image_path || fallbackImg;
+                if (!p.image_url && !p.image_path) {
+                    if (p.name.toLowerCase().includes("shell")) {
+                        imgUrl = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=120&q=80";
+                    } else if (p.name.toLowerCase().includes("pad") || p.name.toLowerCase().includes("rem")) {
+                        imgUrl = "https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=120&q=80";
+                    } else if (p.name.toLowerCase().includes("rantai")) {
+                        imgUrl = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=120&q=80";
+                    } else if (p.name.toLowerCase().includes("ban")) {
+                        imgUrl = "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=120&q=80";
+                    }
                 }
+                
+                const locationText = p.rack_location ? (p.rack_location.entity ? p.rack_location.entity.name + ' - ' : '') + p.rack_location.code : '';
                 
                 div.innerHTML = `
                     <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
-                        <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white">
+                        <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
                             Stok: ${p.stock}
                         </span>
-                        <img src="${imgUrl}" alt="${p.name}" class="h-full object-contain rounded-lg">
+                        <img src="${imgUrl}" onerror="this.onerror=null;this.src='${fallbackImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
                         ${isOutOfStock ? `
                         <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
                             Habis
@@ -1183,7 +1194,10 @@
                     </div>
                     <div class="p-3 text-left">
                         <h4 class="text-xs font-bold text-slate-800 leading-tight truncate">${p.name}</h4>
-                        <span class="text-[9px] text-slate-400 font-bold block mt-0.5">${p.category}</span>
+                        <div class="flex items-center justify-between mt-0.5">
+                            <span class="text-[9px] text-slate-400 font-bold block">${p.category || 'Umum'}</span>
+                            ${locationText ? `<span class="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">${locationText}</span>` : ''}
+                        </div>
                         ${p.price_code ? `<span class="text-[10px] font-bold text-indigo-500 block mt-1">${p.price_code}</span>` : ''}
                         <span class="text-xs font-extrabold text-emerald-700 block mt-2">${formatRp(price)}</span>
                     </div>
@@ -1279,15 +1293,23 @@
                         </div>
                     </div>
                     
-                    <div class="flex items-center justify-between pl-13 text-[10px]">
+                    <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                         <div class="flex items-center gap-1">
-                            <span class="text-slate-400 font-semibold">Diskon (Rp):</span>
+                            <span class="text-slate-400 font-semibold">Diskon:</span>
                             <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this.value)" min="0" max="${item.price * item.qty}"
                                 class="w-20 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                         </div>
-                        <button onclick="removeFromCart(${index})" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px]">
-                            Hapus
-                        </button>
+                        <div class="flex items-center gap-1 flex-1">
+                            <input type="text" value="${item.note || ''}" oninput="updateItemNote(${index}, this.value)" placeholder="Catatan item..."
+                                class="w-full max-w-[150px] px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="moveCartItemUp(${index})" title="Pindah Atas" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1">▲</button>
+                            <button onclick="moveCartItemDown(${index})" title="Pindah Bawah" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1">▼</button>
+                            <button onclick="removeFromCart(${index})" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px]">
+                                Hapus
+                            </button>
+                        </div>
                     </div>
                 `;
                 
@@ -1297,8 +1319,30 @@
             updateTotals();
         }
 
+        function moveCartItemUp(index) {
+            if (index > 0) {
+                const temp = cart[index];
+                cart[index] = cart[index - 1];
+                cart[index - 1] = temp;
+                renderCart();
+            }
+        }
+
+        function moveCartItemDown(index) {
+            if (index < cart.length - 1) {
+                const temp = cart[index];
+                cart[index] = cart[index + 1];
+                cart[index + 1] = temp;
+                renderCart();
+            }
+        }
+
         function updateCustomPrintName(index, val) {
             cart[index].customPrintName = val;
+        }
+
+        function updateItemNote(index, val) {
+            cart[index].note = val;
         }
 
         function updateCustomPrice(index, val) {
@@ -1646,6 +1690,7 @@
                 unit_price: item.price,
                 discount: item.discount,
                 custom_print_name: item.customPrintName || item.product.name,
+                note: item.note || null,
             }));
 
             const payload = {
@@ -1740,19 +1785,21 @@
             let activeTabId = null;
 
             function _syncGlobals(t) {
-                window.posMode = t.mode;
-                window.posServiceFee = t.serviceFee;
-                window.posServiceName = t.serviceName;
+                window.posMode = t.mode || "purchase";
+                window.posServiceFee = t.serviceFee || 0;
+                window.posServiceName = t.serviceName || "";
+                cart = t.cart ? t.cart.slice() : [];
                 window.POS = Object.assign(window.POS || {}, {
-                    cart: t.cart.slice(), mode: t.mode, taxMode: t.taxMode,
+                    cart: cart, mode: t.mode, taxMode: t.taxMode,
                     serviceFee: t.serviceFee, serviceName: t.serviceName,
                     selectedMechanic: t.selectedMechanic, notes: t.notes
                 });
+                if (typeof renderCart === "function") renderCart();
             }
             function _collect() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = (window.POS && window.POS.cart) ? window.POS.cart.slice() : [];
+                t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
                 t.mode = window.posMode || "purchase";
                 t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
@@ -1771,17 +1818,21 @@
             }
             function _resetGlobals() {
                 window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
+                cart = [];
                 window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
+                if (typeof renderCart === "function") renderCart();
             }
             function _counter() { return tabs.length + 1; }
 
             function openTab(label) {
-                if (tabs.length >= MAX_TABS) { showToast("Maksimal " + MAX_TABS + " tab."); return null; }
+                if (tabs.length >= MAX_TABS) {
+                    showToast("Maksimal " + MAX_TABS + " tab order.", 'warning');
+                    return null;
+                }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
                 const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
                 tabs.push(t);
                 switchTab(id);
-                renderTabHeaders();
                 return id;
             }
             function switchTab(id) {
@@ -1797,16 +1848,22 @@
             function closeTab(id) {
                 const idx = tabs.findIndex(x => x.id === id);
                 if (idx === -1) return;
-                if (tabs.length === 1) { /* keep at least one blank tab */ return; }
+                if (tabs.length === 1) {
+                    resetActiveTab();
+                    return;
+                }
                 tabs.splice(idx, 1);
-                if (activeTabId === id) switchTab(tabs[idx > 0 ? idx - 1 : 0].id);
-                else if (activeTabId && !tabs.find(x => x.id === activeTabId)) switchTab(tabs[0].id);
-                _persist();
-                renderTabHeaders();
+                if (activeTabId === id) {
+                    const nextId = tabs[idx > 0 ? idx - 1 : 0].id;
+                    switchTab(nextId);
+                } else {
+                    _persist();
+                    renderTabHeaders();
+                }
             }
             function saveTab() { _collect(); _persist(); }
-            function submitOrder() { if (activeTabId) { /* persist before close */ _collect(); _persist(); } }
-            function closeActiveTab() { if (!activeTabId) return; if (tabs.length <= 1) { /* reset instead */ resetActiveTab(); return; } closeTab(activeTabId); }
+            function submitOrder() { if (activeTabId) { _collect(); _persist(); } }
+            function closeActiveTab() { if (!activeTabId) return; if (tabs.length <= 1) { resetActiveTab(); return; } closeTab(activeTabId); }
             function resetActiveTab() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
@@ -1820,35 +1877,57 @@
                 const box = document.getElementById("tab-headers");
                 if (!box) return;
                 box.innerHTML = "";
+
                 tabs.forEach(t => {
-                    const btn = document.createElement("button");
-                    btn.textContent = t.name;
-                    btn.className = (t.id === activeTabId) ? "tab-btn tab-active" : "tab-btn";
-                    btn.onclick = () => switchTab(t.id);
-                    btn.style.cssText = "margin-right:2px;";
-                    const span = document.createElement("span");
-                    span.textContent = "×";
-                    span.style.cssText = "float:right;cursor:pointer;";
-                    span.onclick = (e) => { e.stopPropagation(); if (t.id === activeTabId) { } else { closeTab(t.id); } };
-                    btn.appendChild(span);
-                    box.appendChild(btn);
+                    const isActive = (t.id === activeTabId);
+                    const tabDiv = document.createElement("div");
+                    tabDiv.className = isActive
+                        ? "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#006341] text-white shadow-sm transition-all cursor-pointer shrink-0"
+                        : "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer shrink-0";
+                    tabDiv.onclick = () => switchTab(t.id);
+
+                    const labelSpan = document.createElement("span");
+                    labelSpan.textContent = t.name;
+                    tabDiv.appendChild(labelSpan);
+
+                    const closeBtn = document.createElement("button");
+                    closeBtn.type = "button";
+                    closeBtn.title = "Tutup order ini";
+                    closeBtn.innerHTML = "&times;";
+                    closeBtn.className = isActive
+                        ? "w-5 h-5 rounded-full hover:bg-white/20 flex items-center justify-center text-sm font-bold text-white transition-colors cursor-pointer ml-1"
+                        : "w-5 h-5 rounded-full hover:bg-slate-300 flex items-center justify-center text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer ml-1";
+                    closeBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        closeTab(t.id);
+                    };
+                    tabDiv.appendChild(closeBtn);
+
+                    box.appendChild(tabDiv);
                 });
-            }
-            function addTabButton() {
-                const box = document.getElementById("tab-headers");
-                if (!box) return;
-                const b = document.createElement("button");
-                b.textContent = "+";
-                b.className = "tab-btn";
-                b.onclick = () => { const id = openTab(); if (id) { switchTab(id); if (typeof clearCart === "function") clearCart(); if (typeof updateTotals === "function") updateTotals(); } };
-                box.appendChild(b);
+
+                if (tabs.length < MAX_TABS) {
+                    const addBtn = document.createElement("button");
+                    addBtn.type = "button";
+                    addBtn.className = "flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer shrink-0";
+                    addBtn.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        <span>Order Baru</span>
+                    `;
+                    addBtn.onclick = () => {
+                        const newId = openTab();
+                        if (newId) {
+                            switchTab(newId);
+                        }
+                    };
+                    box.appendChild(addBtn);
+                }
             }
 
             _load();
             if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
-            renderTabHeaders(); addTabButton();
 
             window.openTab = openTab;
             window.switchTab = switchTab;
@@ -1859,15 +1938,6 @@
             window.resetActiveTab = resetActiveTab;
             window.renderTabHeaders = renderTabHeaders;
         })();
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 3000);
-        }
     </script>
     @include('partials.footer-scripts')
 </body>

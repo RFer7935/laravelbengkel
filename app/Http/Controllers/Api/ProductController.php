@@ -14,7 +14,7 @@ class ProductController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes']);
+        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes']);
 
         // Filter by product_type
         if ($request->has('product_type')) {
@@ -37,7 +37,7 @@ class ProductController extends Controller
     public function search(Request $request): JsonResponse
     {
         $term = $request->input('q', '');
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes']);
+        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes']);
 
         if (!empty(trim($term))) {
             $query->search($term);
@@ -51,7 +51,7 @@ class ProductController extends Controller
      */
     public function show(Product $product): JsonResponse
     {
-        $product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes', 'suppliers', 'bundle', 'serviceBom']);
+        $product->load(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'suppliers', 'bundle', 'serviceBom']);
 
         return response()->json($product);
     }
@@ -78,6 +78,8 @@ class ProductController extends Controller
             'hpp' => 'nullable|numeric|min:0',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
             'aliases' => 'nullable|array',
@@ -86,6 +88,11 @@ class ProductController extends Controller
             'motorcycle_type_ids.*' => 'exists:motorcycle_types,id',
         ]);
 
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
         // Extract nested data
         $barcodes = $validated['barcodes'] ?? [];
         $aliases = $validated['aliases'] ?? [];
@@ -93,7 +100,7 @@ class ProductController extends Controller
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? false;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
         $product = Product::create($validated);
 
@@ -149,6 +156,8 @@ class ProductController extends Controller
             'hpp' => 'nullable|numeric|min:0',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
             'aliases' => 'nullable|array',
@@ -157,6 +166,11 @@ class ProductController extends Controller
             'motorcycle_type_ids.*' => 'exists:motorcycle_types,id',
         ]);
 
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
         // Extract nested data
         $barcodes = $validated['barcodes'] ?? null;
         $aliases = $validated['aliases'] ?? null;
@@ -164,7 +178,7 @@ class ProductController extends Controller
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? null;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
         if (!empty($validated)) {
             $product->update($validated);

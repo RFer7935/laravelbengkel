@@ -35,7 +35,21 @@ class Product extends Model
         'is_tax_exempt' => 'boolean',
     ];
 
-    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp'];
+    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url'];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (!$this->image_path) {
+            return null;
+        }
+        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
+            return $this->image_path;
+        }
+        if (str_starts_with($this->image_path, '/storage/')) {
+            return $this->image_path;
+        }
+        return \Illuminate\Support\Facades\Storage::url($this->image_path);
+    }
 
     // ========== Relationships ==========
 

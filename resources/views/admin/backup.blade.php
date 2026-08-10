@@ -44,12 +44,30 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-slate-800 text-sm">Backup Sekarang</h3>
-                                <p class="text-[11px] text-slate-400">Buat backup database manual</p>
+                                <h3 class="font-bold text-slate-800 text-sm">Backup Database</h3>
+                                <p class="text-[11px] text-slate-400">Buat backup database .sql.gz</p>
                             </div>
                         </div>
-                        <button onclick="createBackup()" id="btn-backup" class="w-full bg-[#13B077] hover:bg-[#0f9966] text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm">
-                            Mulai Backup
+                        <button onclick="createBackup()" id="btn-backup" class="w-full bg-[#13B077] hover:bg-[#0f9966] text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm cursor-pointer shadow-sm">
+                            Mulai Backup DB
+                        </button>
+                    </div>
+
+                    <!-- Backup Media Card (Revisi #14) -->
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">Backup Storage Gambar</h3>
+                                <p class="text-[11px] text-slate-400">Arsip zip foto produk & rak</p>
+                            </div>
+                        </div>
+                        <button onclick="createMediaBackup()" id="btn-backup-media" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm cursor-pointer shadow-sm">
+                            Backup Media (.zip)
                         </button>
                     </div>
 
@@ -328,15 +346,37 @@
 
                 if (data.success) {
                     btn.textContent = '✓ Backup Berhasil!';
-                    setTimeout(() => { btn.textContent = 'Mulai Backup'; btn.disabled = false; }, 2000);
+                    setTimeout(() => { btn.textContent = 'Mulai Backup DB'; btn.disabled = false; }, 2000);
                     loadBackups();
                 } else {
                     btn.textContent = '✗ Gagal: ' + (data.message || 'Kesalahan tidak diketahui');
-                    setTimeout(() => { btn.textContent = 'Mulai Backup'; btn.disabled = false; }, 3000);
+                    setTimeout(() => { btn.textContent = 'Mulai Backup DB'; btn.disabled = false; }, 3000);
                 }
             } catch (e) {
                 btn.textContent = '✗ Kesalahan: ' + e.message;
-                setTimeout(() => { btn.textContent = 'Mulai Backup'; btn.disabled = false; }, 3000);
+                setTimeout(() => { btn.textContent = 'Mulai Backup DB'; btn.disabled = false; }, 3000);
+            }
+        };
+
+        window.createMediaBackup = async function() {
+            const btn = document.getElementById('btn-backup-media');
+            if (btn) { btn.disabled = true; btn.textContent = 'Membuat Zip Media...'; }
+
+            try {
+                const res = await fetch('/api/backups/create-media', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    if (btn) { btn.textContent = '✓ Backup Media Berhasil!'; setTimeout(() => { btn.textContent = 'Backup Media (.zip)'; btn.disabled = false; }, 2000); }
+                    loadBackups();
+                } else {
+                    if (btn) { btn.textContent = '✗ Gagal: ' + (data.message || 'Error'); setTimeout(() => { btn.textContent = 'Backup Media (.zip)'; btn.disabled = false; }, 3000); }
+                }
+            } catch (e) {
+                if (btn) { btn.textContent = '✗ Kesalahan: ' + e.message; setTimeout(() => { btn.textContent = 'Backup Media (.zip)'; btn.disabled = false; }, 3000); }
             }
         };
 

@@ -48,4 +48,12 @@ class Entity extends Model
     {
         return $this->hasMany(Expense::class, 'entity_id');
     }
+
+    /**
+     * Rack locations belonging to this entity/warehouse.
+     */
+    public function rackLocations(): HasMany
+    {
+        return $this->hasMany(RackLocation::class);
+    }
 }

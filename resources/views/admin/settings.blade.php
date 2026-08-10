@@ -169,6 +169,67 @@
                         </div>
                     </div>
                 </div>
+            <!-- Broadcast Pengumuman System (Revisi #11) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kirim pengumuman berjalan ke seluruh layar pengguna (Gudang, Kasir, Staf).</p>
+                    </div>
+                    <button onclick="openAnnouncementModal()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        <span>Buat Pengumuman</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-3">Judul Pengumuman</th>
+                                <th class="px-6 py-3">Isi Pesan</th>
+                                <th class="px-6 py-3">Target Peran</th>
+                                <th class="px-6 py-3 text-center">Status</th>
+                                <th class="px-6 py-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="announcement-table-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Memuat pengumuman...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Full Width Section: Permission Matrix (Revisi #5) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis.</p>
+                    </div>
+                    <button onclick="savePermissions()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                        </svg>
+                        <span>Simpan Hak Akses</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-4">Modul / Fitur</th>
+                                <th class="px-6 py-4 text-center">Group</th>
+                                <th class="px-6 py-4 text-center">Super Admin</th>
+                                <th class="px-6 py-4 text-center">Kasir</th>
+                                <th class="px-6 py-4 text-center">Staf Gudang</th>
+                                <th class="px-6 py-4 text-center">Pegawai</th>
+                            </tr>
+                        </thead>
+                        <tbody id="permissions-table-body" class="divide-y divide-slate-100 font-medium">
+                            <!-- Dynamic Permission Matrix Rows -->
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <!-- Full Width Section: Audit Logs -->
@@ -197,6 +258,49 @@
                 </div>
             </section>
         </div>
+    <!-- Announcement Modal (Revisi #11) -->
+    <div id="announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
+                <h4 class="text-sm font-bold text-slate-800">Buat Broadcast Pengumuman</h4>
+                <button onclick="closeAnnouncementModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveAnnouncement(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Judul Pengumuman</label>
+                    <input type="text" id="anc-title" required placeholder="Misal: Info Operasional Bengkel Libur" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Isi Pengumuman</label>
+                    <textarea id="anc-content" required rows="3" placeholder="Ketik pesan broadcast pengumuman..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Target Peran (Kosongkan untuk Semua)</label>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="anc_roles" value="gudang" class="rounded border-slate-300 text-emerald-600"> Gudang</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="anc_roles" value="kasir" class="rounded border-slate-300 text-emerald-600"> Kasir</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="anc_roles" value="pegawai" class="rounded border-slate-300 text-emerald-600"> Pegawai</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="anc_roles" value="super_admin" class="rounded border-slate-300 text-emerald-600"> Super Admin</label>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 pt-2">
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                        <input type="checkbox" id="anc-active" checked class="rounded border-slate-300 text-emerald-600"> Aktifkan Sekarang
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                        <input type="checkbox" id="anc-pinned" class="rounded border-slate-300 text-emerald-600"> Pin ke Atas
+                    </label>
+                </div>
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeAnnouncementModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-[#006341] hover:bg-[#005034] text-white font-bold rounded-xl text-xs shadow-md">Kirim Broadcast</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     </main>
 
     <!-- User Form Modal -->
@@ -351,6 +455,12 @@
     <script>
         let users = [];
         let auditLogs = [];
+        let allPermissions = [];
+        let rolePermissionMap = {
+            kasir: [],
+            gudang: [],
+            pegawai: []
+        };
 
         // Script runs at bottom of body, DOM already ready
         loadUsersData();
@@ -358,6 +468,107 @@
         loadCoaData();
         loadAuditData();
         loadTaxSetting();
+        loadPermissionsData();
+
+        async function loadPermissionsData() {
+            try {
+                const permsRes = await fetch('/api/permissions');
+                if (!permsRes.ok) return;
+                allPermissions = await permsRes.json();
+
+                for (let r of ['kasir', 'gudang', 'pegawai']) {
+                    const res = await fetch(`/api/roles/${r}/permissions`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        rolePermissionMap[r] = data.permission_ids || [];
+                    }
+                }
+                renderPermissionsTable();
+            } catch(e) {
+                console.error("Gagal memuat data permissions:", e);
+            }
+        }
+
+        function renderPermissionsTable() {
+            const tbody = document.getElementById("permissions-table-body");
+            if (!tbody) return;
+            tbody.innerHTML = "";
+
+            if (allPermissions.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 font-medium">Belum ada data permission.</td></tr>`;
+                return;
+            }
+
+            allPermissions.forEach(perm => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+
+                const isKasir = rolePermissionMap['kasir'].includes(perm.id);
+                const isGudang = rolePermissionMap['gudang'].includes(perm.id);
+                const isPegawai = rolePermissionMap['pegawai'].includes(perm.id);
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <span class="text-slate-800 font-bold block text-sm">${perm.label}</span>
+                        <span class="text-xs text-slate-500 font-mono font-medium block mt-0.5">${perm.name}</span>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold">${perm.group || 'Umum'}</span>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold select-none">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            Penuh
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <input type="checkbox" onchange="toggleRolePerm('kasir', ${perm.id}, this.checked)" ${isKasir ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer">
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <input type="checkbox" onchange="toggleRolePerm('gudang', ${perm.id}, this.checked)" ${isGudang ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer">
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <input type="checkbox" onchange="toggleRolePerm('pegawai', ${perm.id}, this.checked)" ${isPegawai ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function toggleRolePerm(role, permId, isChecked) {
+            if (isChecked) {
+                if (!rolePermissionMap[role].includes(permId)) {
+                    rolePermissionMap[role].push(permId);
+                }
+            } else {
+                rolePermissionMap[role] = rolePermissionMap[role].filter(id => id !== permId);
+            }
+        }
+
+        async function savePermissions() {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            try {
+                for (let r of ['kasir', 'gudang', 'pegawai']) {
+                    await fetch(`/api/roles/${r}/permissions`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            permission_ids: rolePermissionMap[r]
+                        })
+                    });
+                }
+                SwalSuccess('Berhasil', 'Hak akses modul berhasil diperbarui.');
+            } catch(e) {
+                console.error("Gagal menyimpan hak akses:", e);
+                SwalError('Kesalahan', 'Gagal menyimpan hak akses modul.');
+            }
+        }
 
         function loadUsersData() {
             fetch('/admin/users')
@@ -445,11 +656,20 @@
                 const actor = log.actor_name;
                 const details = log.details;
 
+                const actionBadgeMap = {
+                    'create': '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold uppercase">Tambah</span>',
+                    'update': '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold uppercase">Ubah</span>',
+                    'delete': '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-bold uppercase">Hapus</span>',
+                    'login': '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold uppercase">Masuk</span>',
+                    'logout': '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">Keluar</span>',
+                };
+                const actionBadge = actionBadgeMap[log.action] || `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">${log.action}</span>`;
+
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-400 font-normal text-xs whitespace-nowrap">${timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-700">${actor}</td>
-                    <td class="px-6 py-4"><span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] uppercase">${log.action}</span></td>
-                    <td class="px-6 py-4 text-slate-500 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
+                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-800">${actor}</td>
+                    <td class="px-6 py-4">${actionBadge}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -583,16 +803,6 @@
             .catch(err => {
                 showToast(err.message || "Gagal menonaktifkan pengguna.");
             });
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById("toast");
-            const toastMsg = document.getElementById("toast-message");
-            toastMsg.innerText = message;
-            toast.classList.remove("hidden");
-            setTimeout(() => {
-                toast.classList.add("hidden");
-            }, 3000);
         }
 
         // ===== ENTITY MANAGEMENT (M1-1) =====
@@ -1008,6 +1218,96 @@
             .catch(err => {
                 showToast(err.message || "Gagal menyimpan tarif pajak.");
             });
+        }
+        // ===== ANNOUNCEMENT BROADCAST (Revisi #11) =====
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAnnouncements();
+        });
+
+        function openAnnouncementModal() {
+            document.getElementById('anc-title').value = '';
+            document.getElementById('anc-content').value = '';
+            document.querySelectorAll('input[name="anc_roles"]').forEach(cb => cb.checked = false);
+            document.getElementById('anc-active').checked = true;
+            document.getElementById('anc-pinned').checked = false;
+            document.getElementById('announcement-modal').classList.remove('hidden');
+        }
+
+        function closeAnnouncementModal() {
+            document.getElementById('announcement-modal').classList.add('hidden');
+        }
+
+        async function loadAnnouncements() {
+            const tbody = document.getElementById('announcement-table-body');
+            if (!tbody) return;
+            try {
+                const res = await fetch('/api/announcements', { headers: { 'Accept': 'application/json' } });
+                const items = await res.json();
+                if (!items || !items.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Belum ada pengumuman disiarkan.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = items.map(a => {
+                    const rolesStr = (a.target_roles && a.target_roles.length) ? a.target_roles.join(', ') : 'Semua User';
+                    const statusBadge = a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Aktif</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Nonaktif</span>';
+                    return `
+                        <tr class="hover:bg-slate-50/50">
+                            <td class="px-6 py-3 font-bold text-slate-800">${a.title} ${a.is_pinned ? '📌' : ''}</td>
+                            <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate">${a.content}</td>
+                            <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
+                            <td class="px-6 py-3 text-center">${statusBadge}</td>
+                            <td class="px-6 py-3 text-center text-xs">
+                                <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
+                            </td>
+                        </tr>`;
+                }).join('');
+            } catch(e) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
+            }
+        }
+
+        async function saveAnnouncement(e) {
+            e.preventDefault();
+            const title = document.getElementById('anc-title').value;
+            const content = document.getElementById('anc-content').value;
+            const selectedRoles = Array.from(document.querySelectorAll('input[name="anc_roles"]:checked')).map(cb => cb.value);
+            const isActive = document.getElementById('anc-active').checked;
+            const isPinned = document.getElementById('anc-pinned').checked;
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch('/api/announcements', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({
+                    title,
+                    content,
+                    target_roles: selectedRoles.length ? selectedRoles : null,
+                    is_active: isActive,
+                    is_pinned: isPinned,
+                }),
+            });
+
+            if (res.ok) {
+                closeAnnouncementModal();
+                loadAnnouncements();
+                showToast('Pengumuman berhasil disiarkan!');
+            } else {
+                showToast('Gagal menyiarkan pengumuman.');
+            }
+        }
+
+        async function deleteAnnouncement(id) {
+            const confirmed = await SwalConfirm('Hapus Pengumuman?', 'Pengumuman ini akan dihapus.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/api/announcements/${id}`, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+            });
+            if (res.ok) {
+                loadAnnouncements();
+                showToast('Pengumuman dihapus.');
+            }
         }
     </script>
     @include('partials.footer-scripts')

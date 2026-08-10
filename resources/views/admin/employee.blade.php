@@ -276,14 +276,6 @@
         let selectedEmployee = "";
         let currentPeriod = 'monthly';
 
-        // ========== Toast ==========
-        function showToast(msg) {
-            const t = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = msg;
-            t.classList.remove('hidden');
-            setTimeout(() => t.classList.add('hidden'), 3000);
-        }
-
         // ========== Format Rupiah ==========
         function formatRp(val) {
             if (!val || isNaN(val)) return 'Rp 0';

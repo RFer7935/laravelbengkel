@@ -118,8 +118,17 @@ Route::middleware(['auth'])->group(function () {
 
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
-        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });
+
+    Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
+    Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class);
+
+    // Permission management API (Revisi #5)
+    Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
+    Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
+    Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
+
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
     // Modul Admin & Gudang - Master Data
     Route::middleware('role:super_admin,gudang')->group(function () {
@@ -201,6 +210,7 @@ Route::prefix('api')->group(function () {
     Route::get('backups', [\App\Http\Controllers\Api\BackupController::class, 'index']);
     Route::get('backups/status', [\App\Http\Controllers\Api\BackupController::class, 'status']);
     Route::post('backups/create', [\App\Http\Controllers\Api\BackupController::class, 'create']);
+    Route::post('backups/create-media', [\App\Http\Controllers\Api\BackupController::class, 'createMediaBackup']);
     Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download']);
     Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
     Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore']);

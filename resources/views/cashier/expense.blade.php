@@ -232,13 +232,6 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
-        }
-
         async function loadExpenses() {
             try {
                 const today = new Date().toISOString().split('T')[0];

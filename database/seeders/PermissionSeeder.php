@@ -1,0 +1,93 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\Seeder;
+
+class PermissionSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // Define module-level permissions
+        $permissions = [
+            // Dashboard modules
+            ['name' => 'module_dashboard_admin',   'label' => 'Dashboard Admin',          'group' => 'Dashboard'],
+            ['name' => 'module_dashboard_kasir',   'label' => 'Dashboard Kasir',          'group' => 'Dashboard'],
+            ['name' => 'module_dashboard_gudang',  'label' => 'Dashboard Gudang',         'group' => 'Dashboard'],
+            ['name' => 'module_dashboard_pegawai', 'label' => 'Dashboard Pegawai',        'group' => 'Dashboard'],
+
+            // Core modules
+            ['name' => 'module_master_data',       'label' => 'Data Master',              'group' => 'Operasional'],
+            ['name' => 'module_pos',               'label' => 'Transaksi POS',            'group' => 'Operasional'],
+            ['name' => 'module_gudang',            'label' => 'Warehouse / Gudang',       'group' => 'Operasional'],
+            ['name' => 'module_penerimaan',        'label' => 'Penerimaan Barang',        'group' => 'Operasional'],
+            ['name' => 'module_rak',               'label' => 'Perpindahan Rak',          'group' => 'Operasional'],
+            ['name' => 'module_stok_opname',       'label' => 'Stok Opname',              'group' => 'Operasional'],
+            ['name' => 'module_laporan_stok',      'label' => 'Laporan Stok',             'group' => 'Operasional'],
+
+            // Admin modules
+            ['name' => 'module_karyawan',          'label' => 'Manajemen Karyawan',       'group' => 'Administrasi'],
+            ['name' => 'module_expense',           'label' => 'OPEX / Pengeluaran',       'group' => 'Administrasi'],
+            ['name' => 'module_pelanggan',         'label' => 'Data Pelanggan',           'group' => 'Administrasi'],
+            ['name' => 'module_laporan',           'label' => 'Laporan & Analitik',       'group' => 'Administrasi'],
+            ['name' => 'module_katalog',           'label' => 'Katalog Ekspor',           'group' => 'Administrasi'],
+
+            // System modules
+            ['name' => 'module_pengaturan',        'label' => 'Pengaturan Sistem',        'group' => 'Sistem'],
+            ['name' => 'module_backup',            'label' => 'Backup & Restore',         'group' => 'Sistem'],
+            ['name' => 'module_pengguna',          'label' => 'Manajemen Pengguna',       'group' => 'Sistem'],
+            ['name' => 'module_audit_log',         'label' => 'Log Audit',                'group' => 'Sistem'],
+        ];
+
+        foreach ($permissions as $perm) {
+            Permission::firstOrCreate(['name' => $perm['name']], $perm);
+        }
+
+        // Default role assignments
+        $allPermissions = Permission::pluck('id')->toArray();
+
+        // super_admin gets everything
+        $superAdmin = Role::where('name', 'super_admin')->first();
+        if ($superAdmin) {
+            $superAdmin->permissions()->sync($allPermissions);
+        }
+
+        // kasir gets: dashboard kasir, POS, expense, customer
+        $kasir = Role::where('name', 'kasir')->first();
+        if ($kasir) {
+            $kasirPerms = Permission::whereIn('name', [
+                'module_dashboard_kasir',
+                'module_pos',
+                'module_expense',
+                'module_pelanggan',
+            ])->pluck('id')->toArray();
+            $kasir->permissions()->sync($kasirPerms);
+        }
+
+        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data
+        $gudang = Role::where('name', 'gudang')->first();
+        if ($gudang) {
+            $gudangPerms = Permission::whereIn('name', [
+                'module_dashboard_gudang',
+                'module_gudang',
+                'module_penerimaan',
+                'module_rak',
+                'module_stok_opname',
+                'module_laporan_stok',
+                'module_master_data',
+            ])->pluck('id')->toArray();
+            $gudang->permissions()->sync($gudangPerms);
+        }
+
+        // pegawai gets: dashboard pegawai only
+        $pegawai = Role::where('name', 'pegawai')->first();
+        if ($pegawai) {
+            $pegawaiPerms = Permission::whereIn('name', [
+                'module_dashboard_pegawai',
+            ])->pluck('id')->toArray();
+            $pegawai->permissions()->sync($pegawaiPerms);
+        }
+    }
+}
