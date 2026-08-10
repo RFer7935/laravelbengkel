@@ -76,23 +76,16 @@
                 
                 $peranTitle = match($peran) {
                     'kasir' => 'Kasir/Frontdesk',
-                    'montir' => 'Montir',
+                    'pegawai' => 'Pegawai',
                     'gudang' => 'Staf Gudang',
                     default => 'Admin/Super Admin'
                 };
 
                 $peranSubtitle = match($peran) {
                     'kasir' => 'Silakan masukkan akun kasir/frontdesk Anda',
-                    'montir' => 'Silakan masukkan akun montir Anda',
+                    'pegawai' => 'Silakan masukkan akun pegawai Anda',
                     'gudang' => 'Silakan masukkan akun staf gudang Anda',
                     default => 'Silakan masukkan akun administratif Anda'
-                };
-
-                $defaultUser = match($peran) {
-                    'kasir' => 'kasir_bengkel',
-                    'montir' => 'montir_bengkel',
-                    'gudang' => 'gudang_bengkel',
-                    default => 'admin_bengkel'
                 };
             @endphp
 
@@ -122,14 +115,26 @@
                 <div>
                     <label for="username" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pengguna</label>
                     <div class="relative flex items-center">
-                        <span class="absolute left-4 text-slate-400">
-                            <!-- User outline icon -->
+                        <span class="absolute left-4 text-slate-400 z-10 pointer-events-none">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                             </svg>
                         </span>
-                        <input type="text" id="username" name="username" value="{{ old('username', $defaultUser) }}" placeholder="Masukkan username" required
-                            class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all">
+                        <select id="username" name="username" required
+                            class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all appearance-none">
+                            @forelse ($users as $user)
+                                <option value="{{ $user->username }}" {{ old('username') == $user->username ? 'selected' : ($loop->first && !old('username') ? 'selected' : '') }}>
+                                    {{ $user->name }} ({{ $user->username }})
+                                </option>
+                            @empty
+                                <option value="" disabled selected>Tidak ada pengguna tersedia</option>
+                            @endforelse
+                        </select>
+                        <span class="absolute right-4 text-slate-400 pointer-events-none">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </span>
                     </div>
                     @error('username')
                         <p class="text-xs text-rose-600 mt-1 font-semibold">{{ $message }}</p>

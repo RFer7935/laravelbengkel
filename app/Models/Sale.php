@@ -14,6 +14,8 @@ class Sale extends Model
     protected $fillable = [
         'invoice_number',
         'customer_id',
+        'customer_name',
+        'customer_phone',
         'cashier_id',
         'mechanic_id',
         'plate_number',
@@ -21,12 +23,21 @@ class Sale extends Model
         'subtotal',
         'discount_amount',
         'discount_type',
+        'tax_mode',
+        'tax_rate',
         'tax_amount',
         'grand_total',
         'payment_method',
         'cash_received',
         'change_amount',
         'status',
+        'bon_status',
+        'mode',
+        'service_fee',
+        'service_name',
+        'down_payment',
+        'notes',
+        'split_payments',
         'void_reason',
         'voided_by',
         'voided_at',
@@ -35,16 +46,32 @@ class Sale extends Model
     protected $casts = [
         'subtotal' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'service_fee' => 'decimal:2',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
+        'down_payment' => 'decimal:2',
+        'split_payments' => 'array',
         'voided_at' => 'datetime',
     ];
 
+    // Mode constants
+    public const MODE_PURCHASE = 'purchase';
+    public const MODE_INSTALL  = 'install';
+
+    // Status constants
+    public const STATUS_DRAFT       = 'draft';
+    public const STATUS_IN_PROGRESS = 'in_progress';
+    public const STATUS_COMPLETED   = 'completed';
+    public const STATUS_CANCELLED   = 'cancelled';
+
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class)->withDefault([
+            'name' => 'Umum',
+        ]);
     }
 
     public function cashier(): BelongsTo

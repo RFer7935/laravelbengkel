@@ -11,7 +11,9 @@ class RackLocationController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(RackLocation::orderBy('code')->get());
+        return response()->json(
+            RackLocation::with('entity')->orderBy('code')->get()
+        );
     }
 
     public function store(Request $request): JsonResponse
@@ -19,9 +21,20 @@ class RackLocationController extends Controller
         $validated = $request->validate([
             'code' => 'required|string|max:255|unique:rack_locations,code',
             'description' => 'nullable|string|max:500',
+            'entity_id' => 'nullable|exists:entities,id',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image_path' => 'nullable|string|max:500',
         ]);
 
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('racks', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
+        unset($validated['image']);
+
         $rack = RackLocation::create($validated);
+        $rack->load('entity');
 
         return response()->json($rack, 201);
     }
@@ -31,9 +44,20 @@ class RackLocationController extends Controller
         $validated = $request->validate([
             'code' => 'required|string|max:255|unique:rack_locations,code,' . $rackLocation->id,
             'description' => 'nullable|string|max:500',
+            'entity_id' => 'nullable|exists:entities,id',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image_path' => 'nullable|string|max:500',
         ]);
 
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('racks', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
+        unset($validated['image']);
+
         $rackLocation->update($validated);
+        $rackLocation->load('entity');
 
         return response()->json($rackLocation);
     }

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Entity;
 use App\Models\RackLocation;
 use Illuminate\Database\Seeder;
 
@@ -9,12 +10,53 @@ class RackLocationSeeder extends Seeder
 {
     public function run(): void
     {
+        $entities = Entity::all();
+        $gudangAId = $entities->firstWhere('name', 'Gudang A')?->id ?? $entities->firstWhere('name', 'Andi')?->id ?? $entities->first()?->id;
+        $gudangBId = $entities->firstWhere('name', 'Gudang B')?->id ?? $entities->firstWhere('name', 'Budi')?->id ?? $entities->skip(1)->first()?->id;
+        $gudangCId = $entities->firstWhere('name', 'Gudang C')?->id ?? $entities->firstWhere('name', 'Ceci')?->id ?? $entities->last()?->id;
+
         $racks = [
-            ['code' => 'Rak A-1', 'description' => 'Oli'],
-            ['code' => 'Rak A-2', 'description' => 'Kampas Rem & Suku Cadang'],
-            ['code' => 'Rak B-1', 'description' => 'Ban & Velg'],
-            ['code' => 'Rak C-1', 'description' => 'Aksesoris & Lain-lain'],
+            [
+                'code' => 'Rak A-1',
+                'description' => 'Rak Depan Display Oli Mesin & Cairan Pelumas',
+                'entity_id' => $gudangAId,
+                'image_path' => '/storage/racks/rack-a1.jpg',
+            ],
+            [
+                'code' => 'Rak A-2',
+                'description' => 'Rak Tengah Kampas Rem, Belt & Suku Cadang Mesin',
+                'entity_id' => $gudangAId,
+                'image_path' => '/storage/racks/rack-a2.jpg',
+            ],
+            [
+                'code' => 'Rak B-1',
+                'description' => 'Rak Belakang Ban Tubeless & Velg Racing',
+                'entity_id' => $gudangBId,
+                'image_path' => '/storage/racks/rack-b1.jpg',
+            ],
+            [
+                'code' => 'Rak C-1',
+                'description' => 'Rak Aksesoris, Lampu LED & Peralatan Kelistrikan',
+                'entity_id' => $gudangCId,
+                'image_path' => '/storage/racks/rack-c1.jpg',
+            ],
         ];
+
+        $racksTargetDir = storage_path('app/public/racks');
+        if (!file_exists($racksTargetDir)) {
+            @mkdir($racksTargetDir, 0755, true);
+        }
+
+        $sourceDir = database_path('seeders/images/racks');
+        $sampleImages = ['rack-a1.jpg', 'rack-a2.jpg', 'rack-b1.jpg', 'rack-c1.jpg'];
+
+        foreach ($sampleImages as $filename) {
+            $sourceFile = $sourceDir . '/' . $filename;
+            $targetFile = $racksTargetDir . '/' . $filename;
+            if (file_exists($sourceFile)) {
+                @copy($sourceFile, $targetFile);
+            }
+        }
 
         foreach ($racks as $r) {
             RackLocation::updateOrCreate(['code' => $r['code']], $r);

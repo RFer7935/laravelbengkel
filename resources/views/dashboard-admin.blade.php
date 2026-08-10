@@ -7,6 +7,7 @@
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        @include('partials.announcement-banner')
         <!-- Top Bar Header -->
         @include('partials.header-admin')
 
@@ -22,7 +23,7 @@
                     <span class="inline-block text-xs font-bold bg-white/10 px-2.5 py-1 rounded-full uppercase tracking-wider mb-3">Portal Administrator</span>
                     <h2 class="text-2xl font-extrabold tracking-tight">Selamat Datang Kembali, Budi!</h2>
                     <p class="text-emerald-100/80 text-sm mt-1 leading-relaxed">
-                        Bengkel Pro v2.0 memadukan alur multi-entitas Andi, Budi, Ceci secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
+                        Bengkel Pro v2.0 memadukan alur multi-gudang (Gudang A, Gudang B, Gudang C) secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
                     </p>
                 </div>
             </div>
@@ -123,7 +124,7 @@
                                 <div class="flex gap-3">
                                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
                                     <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Pengajuan Kasbon Montir</h4>
+                                        <h4 class="text-xs font-bold text-slate-800">Pengajuan Kasbon Pegawai</h4>
                                         <p class="text-[11px] text-slate-500 mt-0.5">Andi Pratama mengajukan kasbon Rp 70.000.</p>
                                     </div>
                                 </div>

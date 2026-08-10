@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,5 +21,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         date_default_timezone_set('Asia/Jakarta');
+
+        if (config('app.env') !== 'local' || (request()->getHost() && str_contains(request()->getHost(), 'ngrok'))) {
+            URL::forceScheme('https');
+        }
     }
 }

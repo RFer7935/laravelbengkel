@@ -2,7 +2,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-cashier', ['active' => 'pengeluaran'])
+    @include('partials.sidebar-universal', ['active' => 'pengeluaran'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
@@ -55,7 +55,7 @@
                                         <option value="Utilitas">Utilitas (Listrik/Air/Internet)</option>
                                         <option value="Kebersihan">Alat & Bahan Kebersihan</option>
                                         <option value="Alat Tulis">Alat Tulis Kantor (ATK)</option>
-                                        <option value="Konsumsi">Konsumsi Staf & Montir</option>
+                                        <option value="Konsumsi">Konsumsi Staf & Pegawai</option>
                                         <option value="Suku Cadang Urgent">Suku Cadang Urgent (Beli Eceran)</option>
                                         <option value="Lainnya">Lain-lain</option>
                                     </select>
@@ -77,10 +77,10 @@
                                     <select id="allocation" required
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                         <option value="" disabled selected>Pilih Alokasi...</option>
-                                        <option value="Andi">Entitas Andi</option>
-                                        <option value="Budi">Entitas Budi</option>
-                                        <option value="Ceci">Entitas Ceci</option>
-                                        <option value="Dibagi Rata">Dibagi Rata (3 Entitas)</option>
+                                        <option value="Gudang A">Gudang A</option>
+                                        <option value="Gudang B">Gudang B</option>
+                                        <option value="Gudang C">Gudang C</option>
+                                        <option value="Dibagi Rata">Dibagi Rata (3 Gudang)</option>
                                     </select>
                                 </div>
 
@@ -230,13 +230,6 @@
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
         }
 
         async function loadExpenses() {

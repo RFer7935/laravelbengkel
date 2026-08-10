@@ -2,7 +2,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-warehouse', ['active' => 'stock-opname'])
+    @include('partials.sidebar-universal', ['active' => 'stock-opname'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">

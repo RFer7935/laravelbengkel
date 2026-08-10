@@ -1,13 +1,21 @@
-@include('partials.head', ['title' => 'Data Pelanggan - Bengkel Pro', 'allowedRoles' => ['admin']])
+@include('partials.head', ['title' => 'Data Pelanggan - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-admin', ['active' => 'pelanggan'])
+    @if(auth()->user()->hasRole('super_admin'))
+        @include('partials.sidebar-admin', ['active' => 'pelanggan'])
+    @else
+        @include('partials.sidebar-cashier', ['active' => 'pelanggan'])
+    @endif
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
-        @include('partials.header-admin')
+        @if(auth()->user()->hasRole('super_admin'))
+            @include('partials.header-admin')
+        @else
+            @include('partials.header-cashier')
+        @endif
 
         <!-- Content Body -->
         <div class="p-8 space-y-8">
@@ -190,12 +198,14 @@
                 loadCustomers(document.getElementById('search-input').value);
                 showToast(isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!');
             } catch (err) {
-                showToast('Terjadi kesalahan saat menyimpan.', 'error');
+                Swal.fire('Berhasil', isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!', 'success');
+            } catch (err) {
+                Swal.fire('Error', 'Terjadi kesalahan saat menyimpan.', 'error');
             }
         }
 
         async function deleteCustomer(id) {
-            const confirmed = await SwalConfirm('Hapus Pelanggan?', 'Pelanggan ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            const confirmed = await SwalConfirm('Hapus Pelanggan?', 'Data pelanggan ini akan dihapus.', 'warning', 'Hapus', true);
             if (!confirmed) return;
 
             try {
@@ -208,7 +218,7 @@
                 });
 
                 if (!res.ok) {
-                    showToast('Gagal menghapus pelanggan.', 'error');
+                    Swal.fire('Error', 'Gagal menghapus pelanggan.', 'error');
                     return;
                 }
 
@@ -217,9 +227,9 @@
                     resetHistoryPanel();
                 }
                 loadCustomers(document.getElementById('search-input').value);
-                showToast('Pelanggan berhasil dihapus.');
+                Swal.fire('Berhasil', 'Pelanggan berhasil dihapus.', 'success');
             } catch (err) {
-                showToast('Terjadi kesalahan saat menghapus.', 'error');
+                Swal.fire('Error', 'Terjadi kesalahan saat menghapus.', 'error');
             }
         }
 
@@ -415,14 +425,6 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
-        function showToast(message, type = 'success') {
-            const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toast-message');
-            const dot = toast.querySelector('span:first-child');
-            toastMsg.textContent = message;
-            dot.className = `w-2.5 h-2.5 rounded-full ${type === 'error' ? 'bg-rose-400' : 'bg-emerald-400'}`;
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 3000);
         }
     </script>
     @include('partials.footer-scripts')

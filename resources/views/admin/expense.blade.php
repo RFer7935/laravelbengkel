@@ -72,15 +72,15 @@
                 <!-- Right Column: Entity Allocation Visual (M8-3) -->
                 <div class="space-y-6">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                        <h3 class="text-lg font-bold text-slate-800 mb-2">Alokasi Beban Pemilik</h3>
-                        <p class="text-slate-400 text-xs mb-6">Porsi total pengeluaran operasional yang dibebankan ke masing-masing kas owner.</p>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2">Alokasi Beban Gudang</h3>
+                        <p class="text-slate-400 text-xs mb-6">Porsi total pengeluaran operasional yang dibebankan ke masing-masing entitas gudang.</p>
 
-                        <!-- Progress stack for Andi/Budi/Ceci -->
+                        <!-- Progress stack for Gudang A/Gudang B/Gudang C -->
                         <div class="space-y-5" id="allocation-stats">
-                            <!-- Andi -->
-                            <div class="space-y-1.5" data-entity="Andi">
+                            <!-- Gudang A -->
+                            <div class="space-y-1.5" data-entity="Gudang A">
                                 <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Andi (Entitas A)</span>
+                                    <span class="text-slate-700">Gudang A</span>
                                     <span id="alloc-val-Andi" class="text-slate-800" data-val="825000">Rp 825.000 (33.6%)</span>
                                 </div>
                                 <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -88,10 +88,10 @@
                                 </div>
                             </div>
 
-                            <!-- Budi -->
-                            <div class="space-y-1.5" data-entity="Budi">
+                            <!-- Gudang B -->
+                            <div class="space-y-1.5" data-entity="Gudang B">
                                 <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Budi (Entitas B)</span>
+                                    <span class="text-slate-700">Gudang B</span>
                                     <span id="alloc-val-Budi" class="text-slate-800" data-val="975000">Rp 975.000 (39.8%)</span>
                                 </div>
                                 <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -99,10 +99,10 @@
                                 </div>
                             </div>
 
-                            <!-- Ceci -->
-                            <div class="space-y-1.5" data-entity="Ceci">
+                            <!-- Gudang C -->
+                            <div class="space-y-1.5" data-entity="Gudang C">
                                 <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Ceci (Entitas C)</span>
+                                    <span class="text-slate-700">Gudang C</span>
                                     <span id="alloc-val-Ceci" class="text-slate-800" data-val="650000">Rp 650.000 (26.6%)</span>
                                 </div>
                                 <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -137,13 +137,6 @@
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
         }
 
         function escHtml(str) {

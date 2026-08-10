@@ -91,8 +91,8 @@
                 </div>
             </a>
 
-            <!-- 2. Montir -->
-            <a href="{{ route('login', ['peran' => 'montir']) }}" class="group flex items-center p-4 bg-slate-50/60 border border-slate-100 rounded-2xl transition-all duration-300 hover:bg-indigo-50/30 hover:border-indigo-100 hover:shadow-md hover:-translate-y-0.5">
+            <!-- 2. Pegawai -->
+            <a href="{{ route('login', ['peran' => 'pegawai']) }}" class="group flex items-center p-4 bg-slate-50/60 border border-slate-100 rounded-2xl transition-all duration-300 hover:bg-indigo-50/30 hover:border-indigo-100 hover:shadow-md hover:-translate-y-0.5">
                 <!-- Icon wrapper -->
                 <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 group-hover:bg-indigo-100/80 transition-colors duration-300 shrink-0">
                     <!-- Wrench Icon -->
@@ -102,8 +102,8 @@
                 </div>
                 <!-- Content text -->
                 <div class="ml-4 mr-2 text-left flex-1">
-                    <h3 class="text-sm font-semibold text-slate-800">Montir</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Lihat antrean servis dan pengerjaan</p>
+                    <h3 class="text-sm font-semibold text-slate-800">Pegawai</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Absensi dan informasi kasbon pegawai</p>
                 </div>
                 <!-- Chevron Right -->
                 <div class="text-slate-400 group-hover:text-indigo-500 transition-colors duration-300">

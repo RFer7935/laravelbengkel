@@ -17,6 +17,7 @@ class StockBatch extends Model
         'quantity_remaining',
         'unit_id',
         'received_at',
+        'discount_amount',
     ];
 
     protected $casts = [
@@ -24,6 +25,7 @@ class StockBatch extends Model
         'quantity_received' => 'decimal:4',
         'quantity_remaining' => 'decimal:4',
         'received_at' => 'datetime',
+        'discount_amount' => 'decimal:2',
     ];
 
     public function product(): BelongsTo

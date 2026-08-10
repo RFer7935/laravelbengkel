@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use ZipArchive;
 
 class BackupController extends Controller
 {
@@ -18,21 +19,23 @@ class BackupController extends Controller
     }
 
     /**
-     * List all available backup files.
+     * List all available backup files (Database & Media Zip).
      * GET /api/backups
      */
     public function index(): JsonResponse
     {
         if (!is_dir($this->backupDir)) {
-            return response()->json(['backups' => [], 'total' => 0]);
+            mkdir($this->backupDir, 0755, true);
         }
 
-        $files = glob($this->backupDir . '/bengkelpro_*.sql.gz');
+        $files = glob($this->backupDir . '/bengkelpro_*');
         $backups = [];
 
         foreach ($files as $file) {
+            $isMedia = str_ends_with($file, '.zip');
             $backups[] = [
                 'filename'   => basename($file),
+                'type'       => $isMedia ? 'media' : 'database',
                 'size_bytes' => filesize($file),
                 'size_mb'    => round(filesize($file) / 1048576, 2),
                 'created_at' => date('Y-m-d H:i:s', filemtime($file)),
@@ -43,7 +46,6 @@ class BackupController extends Controller
         // Sort by newest first
         usort($backups, fn ($a, $b) => strtotime($b['created_at']) - strtotime($a['created_at']));
 
-        // Last backup info for catch-up
         $lastBackup = $this->getLastBackupTimestamp();
 
         return response()->json([
@@ -55,11 +57,17 @@ class BackupController extends Controller
     }
 
     /**
-     * Create a new backup (on-demand).
+     * Create a new DB backup (on-demand).
      * POST /api/backups/create
      */
-    public function create(): JsonResponse
+    public function create(Request $request): JsonResponse
     {
+        $type = $request->input('type', 'database');
+
+        if ($type === 'media') {
+            return $this->createMediaBackup();
+        }
+
         try {
             $exitCode = Artisan::call('app:backup-database');
             $output = Artisan::output();
@@ -67,14 +75,14 @@ class BackupController extends Controller
             if ($exitCode === 0) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Backup berhasil dibuat.',
+                    'message' => 'Backup Database berhasil dibuat.',
                     'output'  => trim($output),
                 ]);
             }
 
             return response()->json([
                 'success' => false,
-                'message' => 'Backup gagal.',
+                'message' => 'Backup Database gagal.',
                 'output'  => trim($output),
             ], 500);
         } catch (\Exception $e) {
@@ -86,12 +94,66 @@ class BackupController extends Controller
     }
 
     /**
+     * Create Media Storage Zip Backup (Revisi #14).
+     * POST /api/backups/create-media
+     */
+    public function createMediaBackup(): JsonResponse
+    {
+        try {
+            if (!is_dir($this->backupDir)) {
+                mkdir($this->backupDir, 0755, true);
+            }
+
+            $sourceDir = storage_path('app/public');
+            if (!is_dir($sourceDir)) {
+                @mkdir($sourceDir, 0755, true);
+            }
+
+            $filename = 'bengkelpro_media_' . date('Ymd_His') . '.zip';
+            $zipPath = $this->backupDir . '/' . $filename;
+
+            $zip = new ZipArchive();
+            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                return response()->json(['success' => false, 'message' => 'Gagal membuat file zip backup media.'], 500);
+            }
+
+            $files = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::LEAVES_ONLY
+            );
+
+            $count = 0;
+            foreach ($files as $name => $file) {
+                if (!$file->isDir()) {
+                    $filePath = $file->getRealPath();
+                    $relativePath = substr($filePath, strlen($sourceDir) + 1);
+                    $zip->addFile($filePath, $relativePath);
+                    $count++;
+                }
+            }
+
+            $zip->close();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Backup Media Storage berhasil dibuat ({$count} file).",
+                'filename' => $filename,
+                'size_mb'  => round(filesize($zipPath) / 1048576, 2),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Download a backup file.
-     * GET /api/backups/{filename}/download
+     * GET /api/backups/download/{filename}
      */
     public function download(string $filename): BinaryFileResponse|JsonResponse
     {
-        // Sanitize filename to prevent directory traversal
         $filename = basename($filename);
         $filepath = $this->backupDir . '/' . $filename;
 
@@ -99,8 +161,10 @@ class BackupController extends Controller
             return response()->json(['message' => 'File backup tidak ditemukan.'], 404);
         }
 
+        $contentType = str_ends_with($filename, '.zip') ? 'application/zip' : 'application/gzip';
+
         return response()->download($filepath, $filename, [
-            'Content-Type' => 'application/gzip',
+            'Content-Type' => $contentType,
         ]);
     }
 
@@ -127,7 +191,7 @@ class BackupController extends Controller
 
     /**
      * Restore from a backup file.
-     * POST /api/backups/{filename}/restore
+     * POST /api/backups/restore/{filename}
      */
     public function restore(string $filename): JsonResponse
     {
@@ -136,6 +200,16 @@ class BackupController extends Controller
 
         if (!file_exists($filepath)) {
             return response()->json(['message' => 'File backup tidak ditemukan.'], 404);
+        }
+
+        if (str_ends_with($filename, '.zip')) {
+            $zip = new ZipArchive();
+            if ($zip->open($filepath) === true) {
+                $zip->extractTo(storage_path('app/public'));
+                $zip->close();
+                return response()->json(['success' => true, 'message' => "Media storage berhasil di-restore dari '{$filename}'."]);
+            }
+            return response()->json(['success' => false, 'message' => 'Gagal mengekstrak file zip.'], 422);
         }
 
         $dbHost = config('database.connections.mysql.host');
@@ -186,7 +260,7 @@ class BackupController extends Controller
     }
 
     /**
-     * Check if backup is fresh (for catch-up mechanism).
+     * Check if backup is fresh.
      * GET /api/backups/status
      */
     public function status(): JsonResponse
@@ -216,8 +290,7 @@ class BackupController extends Controller
             return trim(file_get_contents($metaFile));
         }
 
-        // Fallback: check most recent backup file
-        $files = glob($this->backupDir . '/bengkelpro_*.sql.gz');
+        $files = glob($this->backupDir . '/bengkelpro_*');
         if (!empty($files)) {
             usort($files, fn ($a, $b) => filemtime($b) - filemtime($a));
             return date('c', filemtime($files[0]));

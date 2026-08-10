@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +18,20 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(): View
     {
-        return view('login');
+        $peran = request()->get('peran', 'admin');
+
+        $roleName = match ($peran) {
+            'kasir'   => 'kasir',
+            'pegawai' => 'pegawai',
+            'gudang'  => 'gudang',
+            default   => 'super_admin',
+        };
+
+        $users = User::whereHas('role', function ($q) use ($roleName) {
+            $q->where('name', $roleName);
+        })->where('is_active', true)->get(['id', 'username', 'name']);
+
+        return view('login', compact('users'));
     }
 
     /**
@@ -44,7 +58,7 @@ class AuthenticatedSessionController extends Controller
             'super_admin' => redirect()->route('dashboard.admin'),
             'kasir'       => redirect()->route('dashboard.cashier'),
             'gudang'      => redirect()->route('dashboard.warehouse'),
-            'montir'      => redirect()->route('dashboard.montir'),
+            'pegawai'     => redirect()->route('dashboard.pegawai'),
         };
     }
 

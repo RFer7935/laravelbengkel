@@ -49,6 +49,41 @@ class User extends Authenticatable
     }
 
     /**
+     * Check if user has a specific module permission via their role.
+     * super_admin always has all permissions.
+     */
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if (!$this->role) {
+            return false;
+        }
+
+        return $this->role->permissions()
+            ->where('name', $permission)
+            ->exists();
+    }
+
+    /**
+     * Get all permission names for this user's role.
+     */
+    public function getPermissionNames(): array
+    {
+        if ($this->isSuperAdmin()) {
+            return \App\Models\Permission::pluck('name')->toArray();
+        }
+
+        if (!$this->role) {
+            return [];
+        }
+
+        return $this->role->permissions()->pluck('name')->toArray();
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

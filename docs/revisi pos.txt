@@ -1,0 +1,30 @@
+1. Tombol edit master
+2. ticketing order dan mode beli pada kasir (pos)
+3. Bug Sidebar
+4. edit Harga Jual (Master data)
+5. Role (Hak Akses Halaman) +
+6. Harga Barang bisa di input dari bon
+7. Catatan Per item +
+8. Gudang dan nama rak (kode rak)
+9. Gambar pada produk & rak
+10. R.Gudang bundling search & Edit
+11. Broadcast Pengumuman +
+12. Selector barang (dashboard gudang)
+13. kalender Kehadiran (Pegawai & dashboard)
+14. backup Gambar +
+15. Pajaknya bisa diubah ubah
+16. Selector (include, exclude, no pajak)
+17. tab pos order (bisa buka beberapa tab langsung untuk handle order)
+18. log setiap barang +
+19. Mode pos (Beli langsung / Pasang Sekalian)
+20. Data Order Bisa null
+21. edit data via row + inport & export Excel +
+22. barcode bisa lebih dari 2 per barang +
+23. Detail bisa menampilkan nama Gudang dan rak (spt foto di grup)
+24. Supplier, barcode, nama, Harga modal, bisa di edit lewat pesanan
+25. Pembelian bisa diskon input (bisa tampilan row langsung di import lewat excel)
+26. Bon bisa di sortir berdasarkan tgl & Gudang
+27. diskon bisa beberapa tahap
+28. barang di pesanan bisa di edit urutannya
+29. satuan barang pcs di convert ke dus
+30. kode yang di generate dari excel khusus barang ori (bisa di on off)

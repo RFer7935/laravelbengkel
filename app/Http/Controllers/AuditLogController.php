@@ -36,6 +36,15 @@ class AuditLogController extends Controller
             $query->where('module', $module);
         }
 
+        if ($subjectType = $request->query('subject_type')) {
+            $normalizedType = str_replace('\\', '%', urldecode($subjectType));
+            $query->where('subject_type', 'LIKE', '%' . $normalizedType);
+        }
+
+        if ($subjectId = $request->query('subject_id')) {
+            $query->where('subject_id', $subjectId);
+        }
+
         if ($from = $request->query('from')) {
             $query->whereDate('created_at', '>=', $from);
         }
