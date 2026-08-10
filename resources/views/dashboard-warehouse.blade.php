@@ -1,4 +1,13 @@
 @include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+<style>
+    body.modal-open aside,
+    body.modal-open main {
+        filter: blur(8px) brightness(0.85) !important;
+        transition: filter 0.2s ease;
+        pointer-events: none;
+        user-select: none;
+    }
+</style>
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     @include('partials.sidebar-universal', ['active' => 'dasbor'])
@@ -77,17 +86,6 @@
                 <!-- Results Grid -->
                 <div id="search-results" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     <div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Hasil pencarian akan tampil di sini</div>
-                </div>
-
-                <!-- Detail Modal -->
-                <div id="product-detail-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeProductDetail()">
-                    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
-                        <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
-                            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail-title">Detail Produk</h3>
-                            <button onclick="closeProductDetail()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
-                        </div>
-                        <div class="p-6 space-y-5" id="detail-content"></div>
-                    </div>
                 </div>
             </div>
 
@@ -326,80 +324,117 @@
                 </div>
             </div>
 
-            <!-- Bundling Edit Modal -->
-            <div id="bundling-edit-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBundlingEditModal()">
-                <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
-                    <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
-                        <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Edit Paket Bundling</h3>
-                        <button onclick="closeBundlingEditModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
-                    </div>
-                    <div class="p-6 space-y-5">
-                        <input type="hidden" id="be-bundle-id">
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nama Paket</label>
-                            <input type="text" id="be-name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Komponen</label>
-                            <div id="be-components" class="space-y-2"></div>
-                            <button onclick="addBundleComponentRow()" class="mt-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all">+ Tambah Komponen</button>
-                        </div>
-                        <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                            <button onclick="closeBundlingEditModal()" class="px-5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
-                            <button onclick="saveBundleEdit()" class="px-6 py-2.5 bg-[#006341] hover:bg-[#005034] text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer">Simpan Perubahan</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Product Log Modal for Warehouse (Revisi #18) -->
-            <div id="wh-product-log-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeWhLogModal()">
-                <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
-                    <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
-                        <div>
-                            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Aktivitas Produk</h3>
-                            <p class="text-xs text-slate-500 font-medium mt-0.5" id="wh-log-subtitle">Produk</p>
-                        </div>
-                        <button onclick="closeWhLogModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
-                    </div>
-                    <div id="wh-log-list" class="px-6 py-4 space-y-0">
-                        <div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>
-            <!-- Quick Edit Product Master Modal (Revisi #24) -->
-            <div id="quick-edit-product-modal" class="fixed inset-0 z-[100] hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeQuickEditProductModal()">
-                <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
-                    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Edit Master Data dari Pesanan</h4>
-                        <button onclick="closeQuickEditProductModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-xl font-bold">&times;</button>
-                    </div>
-                    <form onsubmit="saveQuickEditProduct(event)" class="space-y-4">
-                        <input type="hidden" id="quick-edit-prod-id" value="">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Produk</label>
-                            <input type="text" id="quick-edit-prod-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kode Barcode / SKU</label>
-                            <input type="text" id="quick-edit-prod-sku" placeholder="Misal: BRG-001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Supplier Produk</label>
-                            <select id="quick-edit-prod-supplier" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                                <option value="">-- Tanpa Supplier --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
-                            <input type="number" id="quick-edit-prod-hpp" min="0" step="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                        </div>
-                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                            <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
-                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Master Data</button>
-                        </div>
-                    </form>
-                </div>
             </div>
         </div>
     </main>
+
+    <!-- ══════════════════════════════════════════════ -->
+    <!--  GLOBAL MODALS (Placed outside <main> for 100% full screen blur including sidebar) -->
+    <!-- ══════════════════════════════════════════════ -->
+
+    <!-- 1. Product Detail Modal -->
+    <div id="product-detail-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeProductDetail()">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail-title">Detail Produk</h3>
+                <button onclick="closeProductDetail()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            </div>
+            <div class="p-6 space-y-5" id="detail-content"></div>
+        </div>
+    </div>
+
+    <!-- 2. Image Preview Modal (Popup Foto Rak / Gudang) -->
+    <div id="image-preview-modal" class="fixed inset-0 z-[9999] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeImagePreviewModal()">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide" id="image-preview-title">Gambar Rak / Gudang</h4>
+                <button onclick="closeImagePreviewModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            </div>
+            <div class="flex justify-center items-center bg-slate-50 rounded-2xl p-2 border border-slate-200/80 min-h-[250px]">
+                <img id="image-preview-img" src="" class="max-h-[65vh] w-auto object-contain rounded-xl shadow-sm">
+            </div>
+            <div class="mt-4 flex justify-end">
+                <button onclick="closeImagePreviewModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition-all cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Bundling Edit Modal -->
+    <div id="bundling-edit-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeBundlingEditModal()">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Edit Paket Bundling</h3>
+                <button onclick="closeBundlingEditModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div class="p-6 space-y-5">
+                <input type="hidden" id="be-bundle-id">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nama Paket</label>
+                    <input type="text" id="be-name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Komponen</label>
+                    <div id="be-components" class="space-y-2"></div>
+                    <button onclick="addBundleComponentRow()" class="mt-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all">+ Tambah Komponen</button>
+                </div>
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button onclick="closeBundlingEditModal()" class="px-5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button onclick="saveBundleEdit()" class="px-6 py-2.5 bg-[#006341] hover:bg-[#005034] text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer">Simpan Perubahan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Product Log Modal for Warehouse (Revisi #18) -->
+    <div id="wh-product-log-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeWhLogModal()">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Aktivitas Produk</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5" id="wh-log-subtitle">Produk</p>
+                </div>
+                <button onclick="closeWhLogModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div id="wh-log-list" class="px-6 py-4 space-y-0">
+                <div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Quick Edit Product Master Modal (Revisi #24) -->
+    <div id="quick-edit-product-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeQuickEditProductModal()">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Edit Master Data dari Pesanan</h4>
+                <button onclick="closeQuickEditProductModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-xl font-bold">&times;</button>
+            </div>
+            <form onsubmit="saveQuickEditProduct(event)" class="space-y-4">
+                <input type="hidden" id="quick-edit-prod-id" value="">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Produk</label>
+                    <input type="text" id="quick-edit-prod-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kode Barcode / SKU</label>
+                    <input type="text" id="quick-edit-prod-sku" placeholder="Misal: BRG-001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Supplier Produk</label>
+                    <select id="quick-edit-prod-supplier" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        <option value="">-- Tanpa Supplier --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
+                    <input type="number" id="quick-edit-prod-hpp" min="0" step="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Master Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script>
     // ══════════════════════════════════════════════
@@ -491,9 +526,10 @@
             // ── Init first row ──
             addTrRow();
 
-            // ── Load history ──
+            // ── Load history & render initial products ──
             loadMovementHistory();
             loadReceivingHistory();
+            performSearch();
 
             // ── Close autocomplete when clicking outside ──
             document.addEventListener('click', (e) => {
@@ -558,29 +594,73 @@
         </div>`;
     }
 
-    async function performSearch() {
+    window.performSearch = async function() {
         const q = document.getElementById('search-input').value.trim();
         const container = document.getElementById('search-results');
-        if (!q) { container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Hasil pencarian akan tampil di sini</div>'; return; }
-        container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Mencari...</div>';
+        container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Memuat produk...</div>';
         try {
             const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q));
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
-            if (!data.length) { container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Tidak ditemukan</div>'; return; }
+            if (!data.length) { container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Tidak ada produk ditemukan</div>'; return; }
             container.innerHTML = data.map(p => renderProductCard(p)).join('');
         } catch(e) { container.innerHTML = '<div class="col-span-full text-center py-12 text-rose-500">Gagal memuat: ' + e.message + '</div>'; }
-    }
+    };
 
     window.clearSearch = function() {
         document.getElementById('search-input').value = '';
-        document.getElementById('search-results').innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Hasil pencarian akan tampil di sini</div>';
+        performSearch();
+    };
+
+    let detailModalWasOpen = false;
+
+    window.openImagePreviewModal = function(src, title, ev) {
+        if (ev) {
+            ev.stopPropagation();
+        }
+        const detailModal = document.getElementById('product-detail-modal');
+        if (detailModal && !detailModal.classList.contains('hidden')) {
+            detailModalWasOpen = true;
+            detailModal.classList.add('hidden');
+        } else {
+            detailModalWasOpen = false;
+        }
+
+        const modal = document.getElementById('image-preview-modal');
+        if (!modal) return;
+        document.getElementById('image-preview-title').textContent = title || 'Gambar Rak / Gudang';
+        document.getElementById('image-preview-img').src = src;
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+    };
+
+    window.closeImagePreviewModal = function() {
+        const modal = document.getElementById('image-preview-modal');
+        if (modal) modal.classList.add('hidden');
+
+        if (detailModalWasOpen) {
+            const detailModal = document.getElementById('product-detail-modal');
+            if (detailModal) detailModal.classList.remove('hidden');
+            detailModalWasOpen = false;
+        } else {
+            document.body.classList.remove('modal-open');
+        }
+    };
+
+    window.showRackImage = function(src) {
+        window.openImagePreviewModal(src, 'Foto Rak Physical');
     };
 
     function renderProductCard(p) {
         const imgHtml = renderCardThumb(p);
-        const rackImgHtml = p.rack_image ? `<img src="${p.rack_image}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer" onclick="showRackImage('${p.rack_image}')" title="Lihat gambar rak">` : '';
-        const stockHtml = p.stock_per_entity.map(s => `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${s.entity}:</span> ${s.stock}</span>`).join('');
+        const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
+        const rackImgHtml = `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || 'RAK A1'})', event)" title="Lihat gambar rak">`;
+        const stockList = p.stock_per_entity || [];
+        const stockHtml = stockList.map(s => {
+            const entName = s.entity_name || s.entity || 'Gudang';
+            const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
+            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${entName}:</span> ${stPcs}</span>`;
+        }).join('');
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             <div class="flex gap-3">
                 ${imgHtml}
@@ -602,8 +682,6 @@
             </div>
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
-                <button onclick="event.stopPropagation();switchWarehouseTab('pindah');document.getElementById('mv-product').value=${p.id}" class="text-[10px] font-bold text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Pindahkan</button>
-                <button onclick="event.stopPropagation();showProductNotes(${p.id})" class="text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Catatan</button>
                 <button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>
             </div>
         </div>`;
@@ -615,8 +693,9 @@
         document.getElementById('detail-title').textContent = 'Loading...';
         document.getElementById('detail-content').innerHTML = '<div class="text-center py-8 text-slate-400">Memuat...</div>';
         modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
         try {
-            const res = await fetch('/api/warehouse/search-products?q=' + (products.find(p => p.id == productId)?.name || ''));
+            const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(products.find(p => p.id == productId)?.name || ''));
             const data = await res.json();
             const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
@@ -629,18 +708,17 @@
 
             if (p.stock_per_entity && p.stock_per_entity.length > 0) {
                 p.stock_per_entity.forEach(s => {
-                    const stPcs = s.stock || 0;
-                    const stDus = stPcs >= 5 ? Math.floor(stPcs / 5) : 0;
-                    const rackLabel = p.rack_code || 'RAK A1';
-                    const imgLink = p.rack_image
-                        ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${p.rack_image}', 'Foto Rak ${rackLabel}')" class="text-emerald-600 hover:underline font-bold ml-1">(GAMBAR/LINK)</a>`
-                        : `<span class="text-slate-400 font-normal ml-1">(GAMBAR/LINK)</span>`;
-                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${s.entity.toUpperCase()}</span> : ${stPcs} PCS / ${stDus} DUS (${rackLabel}) ${imgLink}</div>`;
+                    const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
+                    const stDus = s.dus != null ? s.dus : (stPcs >= 5 ? Math.floor(stPcs / 5) : 0);
+                    const entityName = s.entity_name || s.entity || 'GUDANG';
+                    const rackLabel = s.rack_code || p.rack_code || 'RAK A1';
+                    const rackImgSrc = s.image_url || p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
+                    const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
+                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${stPcs} PCS / ${stDus} DUS (${rackLabel}) ${imgLink}</div>`;
                 });
             } else {
-                const imgLink = p.rack_image
-                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${p.rack_image}', 'Foto Rak')" class="text-emerald-600 hover:underline font-bold ml-1">(GAMBAR/LINK)</a>`
-                    : `<span class="text-slate-400 font-normal ml-1">(GAMBAR/LINK)</span>`;
+                const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
+                const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (Gudang A - ${p.rack_code || 'RAK A1'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
                 breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} PCS / ${totalDus} DUS (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
             }
 
@@ -676,6 +754,7 @@
 
     window.closeProductDetail = function() {
         document.getElementById('product-detail-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
     };
 
     // ── Product Notes ──
@@ -1234,10 +1313,12 @@
         });
 
         document.getElementById('bundling-edit-modal').classList.remove('hidden');
+        document.body.classList.add('modal-open');
     };
 
     window.closeBundlingEditModal = function() {
         document.getElementById('bundling-edit-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
     };
 
     window.addBundleComponentRow = function(productId, qty, name) {
@@ -1303,6 +1384,7 @@
     window.showProductLogWh = async function(productId, productName) {
         document.getElementById('wh-log-subtitle').textContent = productName || 'Produk #' + productId;
         document.getElementById('wh-product-log-modal').classList.remove('hidden');
+        document.body.classList.add('modal-open');
         const container = document.getElementById('wh-log-list');
         container.innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>';
 
@@ -1374,6 +1456,7 @@
 
     window.closeWhLogModal = function() {
         document.getElementById('wh-product-log-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
     };
 
     window.showProductNotes = async function(productId) {
