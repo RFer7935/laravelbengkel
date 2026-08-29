@@ -19,6 +19,40 @@ use Illuminate\Support\Facades\Validator;
 class AccountingController extends Controller
 {
     /**
+     * Revisi #12 (standarisasi COA): trial balance/general ledger di controller ini
+     * MENYIMULASIKAN saldo langsung dari tabel operasional (Sale/Expense/StockBatch/
+     * Payroll) berdasarkan kode akun — tidak ada tabel jurnal sungguhan. Sebelumnya
+     * hardcode ke 21 kode lama (mis. '4101'); sekarang dipetakan ke kode PDF resmi.
+     * Kode lama tetap ada di DB (is_active=false, lihat AccountingSeeder) tapi TIDAK
+     * lagi dipakai simulasi ini karena hanya akun is_active=true yang di-loop.
+     *
+     * Peta kode lama -> kode PDF baru (didokumentasikan agar audit trail jelas):
+     *   4101 (Pendapatan Jasa Servis)      -> 4-2000 PENDAPATAN JASA
+     *   4102 (Pendapatan Penjualan Produk) -> 4-1100 PENDAPATAN JUAL
+     *   5101 (HPP)                         -> 5-1300 HARGA POKOK PENJUALAN
+     *   5201 (Beban Gaji)                  -> 6-3001 BIAYA GAJI PEGAWAI
+     *   5202 (Beban Sewa)                  -> 6-1101 BIAYA SEWA
+     *   5203 (Beban Listrik & Air)         -> 6-1100 BIAYA LISTRIK/AIR/TELEPON
+     *   5204 (Beban ATK & Operasional)     -> 6-1102 BIAYA ATK
+     *   5205 (Beban Pemasaran)             -> 6-2000 BIAYA PEMASARAN (Header — dipakai
+     *                                          sbg key agregasi tampilan, bukan posting)
+     *   5206 (Penyusutan Peralatan)        -> 6-5001 BIAYA PENYUSUTAN
+     *   1301 (Persediaan Suku Cadang)      -> 1-2010 PERSEDIAAN BARANG
+     *   1101 (Kas Tunai)                   -> 1-1110 KAS KECIL
+     */
+    private const CODE_PENDAPATAN_JASA = '4-2000';
+    private const CODE_PENDAPATAN_JUAL = '4-1100';
+    private const CODE_HPP = '5-1300';
+    private const CODE_BEBAN_GAJI = '6-3001';
+    private const CODE_BEBAN_SEWA = '6-1101';
+    private const CODE_BEBAN_LISTRIK = '6-1100';
+    private const CODE_BEBAN_ATK = '6-1102';
+    private const CODE_BEBAN_PEMASARAN = '6-2000';
+    private const CODE_BEBAN_PENYUSUTAN = '6-5001';
+    private const CODE_PERSEDIAAN = '1-2010';
+    private const CODE_KAS = '1-1110';
+
+    /**
      * Get chart of accounts.
      */
     public function chartOfAccounts(Request $request): JsonResponse
@@ -290,14 +324,14 @@ class AccountingController extends Controller
             $balance = 0;
 
             switch ($account->code) {
-                case '4101': // Pendapatan Jasa Servis
+                case self::CODE_PENDAPATAN_JASA:
                     $balance = (float) Sale::where('status', 'completed')
                         ->whereHas('items.product', fn($q) => $q->where('product_type', 'service'))
                         ->whereBetween('created_at', [$startDate, $endDate])
                         ->sum('grand_total');
                     break;
 
-                case '4102': // Pendapatan Penjualan Produk
+                case self::CODE_PENDAPATAN_JUAL:
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -307,7 +341,7 @@ class AccountingController extends Controller
                         ->sum('sale_items.subtotal');
                     break;
 
-                case '5101': // HPP
+                case self::CODE_HPP:
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -317,22 +351,16 @@ class AccountingController extends Controller
                         ->sum('sale_item_batches.hpp_at_sale');
                     break;
 
-                case '5201': // Beban Gaji
+                case self::CODE_BEBAN_GAJI:
                     $balance = (float) \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])
                         ->sum('net_salary');
                     break;
 
-                case '5202': // Beban Sewa
-                case '5203': // Beban Listrik & Air
-                case '5204': // Beban ATK
-                case '5205': // Beban Pemasaran
-                    $expenseCategories = [
-                        '5202' => ['sewa'],
-                        '5203' => ['listrik', 'air', 'utilitas'],
-                        '5204' => ['atk', 'alat tulis', 'operasional'],
-                        '5205' => ['pemasaran', 'iklan', 'promosi'],
-                    ];
-                    $cats = $expenseCategories[$account->code] ?? [];
+                case self::CODE_BEBAN_SEWA:
+                case self::CODE_BEBAN_LISTRIK:
+                case self::CODE_BEBAN_ATK:
+                case self::CODE_BEBAN_PEMASARAN:
+                    $cats = self::expenseCategoryKeywords($account->code);
                     $balance = (float) Expense::where('entity_id', $entity->id)
                         ->where('status', 'approved')
                         ->where(function ($q) use ($cats) {
@@ -344,11 +372,11 @@ class AccountingController extends Controller
                         ->sum('amount');
                     break;
 
-                case '5206': // Penyusutan
+                case self::CODE_BEBAN_PENYUSUTAN:
                     $balance = 0; // Simplified — not implemented yet
                     break;
 
-                case '1301': // Persediaan
+                case self::CODE_PERSEDIAAN:
                     $balance = (float) StockBatch::where('entity_id', $entity->id)
                         ->where('quantity_remaining', '>', 0)
                         ->select(DB::raw('COALESCE(SUM(quantity_remaining * purchase_price), 0) as total'))
@@ -356,7 +384,7 @@ class AccountingController extends Controller
                         ->total ?? 0;
                     break;
 
-                case '1101': // Kas
+                case self::CODE_KAS:
                     $balance = (float) Sale::where('status', 'completed')
                         ->whereBetween('created_at', [$startDate, $endDate])
                         ->sum('grand_total');
@@ -403,15 +431,15 @@ class AccountingController extends Controller
         foreach ($sales as $sale) {
             $amount = (float) $sale->grand_total;
 
-            $description = $account->code === '4101'
+            $description = $account->code === self::CODE_PENDAPATAN_JASA
                 ? "Pendapatan Jasa Servis - {$sale->invoice_number}"
                 : "Penjualan Produk - {$sale->invoice_number}";
 
-            if ($account->code === '4102') {
+            if ($account->code === self::CODE_PENDAPATAN_JUAL) {
                 // Only count product revenue
                 $amount = (float) $sale->items->filter(fn($i) => $i->product && $i->product->product_type !== 'service')
                     ->sum('subtotal');
-            } elseif ($account->code === '4101') {
+            } elseif ($account->code === self::CODE_PENDAPATAN_JASA) {
                 $amount = (float) $sale->items->filter(fn($i) => $i->product && $i->product->product_type === 'service')
                     ->sum('subtotal');
             }
@@ -443,7 +471,7 @@ class AccountingController extends Controller
         $totalDebit = 0;
         $totalCredit = 0;
 
-        if ($account->code === '5201') {
+        if ($account->code === self::CODE_BEBAN_GAJI) {
             // Beban Gaji
             $payrolls = \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])->get();
             foreach ($payrolls as $p) {
@@ -457,14 +485,10 @@ class AccountingController extends Controller
                 ];
                 $totalDebit += (float) $p->net_salary;
             }
-        } elseif (in_array($account->code, ['5202', '5203', '5204', '5205'])) {
-            $expenseCategories = [
-                '5202' => ['sewa'],
-                '5203' => ['listrik', 'air', 'utilitas'],
-                '5204' => ['atk', 'alat tulis', 'operasional'],
-                '5205' => ['pemasaran', 'iklan', 'promosi'],
-            ];
-            $cats = $expenseCategories[$account->code] ?? [];
+        } elseif (in_array($account->code, [
+            self::CODE_BEBAN_SEWA, self::CODE_BEBAN_LISTRIK, self::CODE_BEBAN_ATK, self::CODE_BEBAN_PEMASARAN,
+        ])) {
+            $cats = self::expenseCategoryKeywords($account->code);
 
             $expenses = Expense::where('status', 'approved')
                 ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
@@ -496,13 +520,26 @@ class AccountingController extends Controller
         ];
     }
 
+    /**
+     * Kata kunci kategori Expense per akun biaya (dipakai calculateEntityBalances & getExpenseEntries).
+     */
+    private static function expenseCategoryKeywords(string $code): array
+    {
+        return [
+            self::CODE_BEBAN_SEWA      => ['sewa'],
+            self::CODE_BEBAN_LISTRIK   => ['listrik', 'air', 'utilitas'],
+            self::CODE_BEBAN_ATK       => ['atk', 'alat tulis', 'operasional'],
+            self::CODE_BEBAN_PEMASARAN => ['pemasaran', 'iklan', 'promosi'],
+        ][$code] ?? [];
+    }
+
     private function getAssetEntries(ChartOfAccount $account, ?int $entityId, string $startDate, string $endDate): array
     {
         $entries = [];
         $totalDebit = 0;
         $totalCredit = 0;
 
-        if ($account->code === '1301') {
+        if ($account->code === self::CODE_PERSEDIAAN) {
             // Persediaan — use stock batches as asset entries
             $batches = StockBatch::where('quantity_remaining', '>', 0)
                 ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
@@ -525,7 +562,7 @@ class AccountingController extends Controller
             }
         }
 
-        if ($account->code === '1101') {
+        if ($account->code === self::CODE_KAS) {
             // Kas — from sales
             $sales = Sale::where('status', 'completed')
                 ->whereBetween('created_at', [$startDate, $endDate])
@@ -582,6 +619,10 @@ class AccountingController extends Controller
             'code'          => 'required|string|max:20',
             'name'          => 'required|string|max:100',
             'type'          => 'required|in:asset,liability,equity,revenue,expense',
+            'node_type'     => 'nullable|in:header,detail',
+            'parent_id'     => 'nullable|integer|exists:chart_of_accounts,id',
+            'currency'      => 'nullable|string|max:3',
+            'is_cash_bank'  => 'boolean',
             'normal_balance'=> 'required|in:debit,credit',
             'description'   => 'nullable|string|max:255',
             'entity_id'     => 'nullable|exists:entities,id',
@@ -602,10 +643,20 @@ class AccountingController extends Controller
             ], 422);
         }
 
+        if ($parentError = $this->validateParent($request->parent_id)) {
+            return $parentError;
+        }
+
+        $nodeType = $request->node_type ?? 'detail';
+
         $account = ChartOfAccount::create([
             'code'           => $request->code,
             'name'           => $request->name,
             'type'           => $request->type,
+            'node_type'      => $nodeType,
+            'parent_id'      => $request->parent_id,
+            'currency'       => $request->currency ?? ($nodeType === 'detail' ? 'IDR' : null),
+            'is_cash_bank'   => $nodeType === 'detail' ? (bool) $request->boolean('is_cash_bank') : false,
             'normal_balance' => $request->normal_balance,
             'description'    => $request->description,
             'entity_id'      => $request->entity_id,
@@ -613,6 +664,27 @@ class AccountingController extends Controller
         ]);
 
         return response()->json($account->load('entity'), 201);
+    }
+
+    /**
+     * Guard: akun Header tidak boleh dijadikan induk untuk posting/hierarki campur —
+     * hanya akun Header yang boleh menjadi parent_id akun lain.
+     */
+    private function validateParent($parentId): ?JsonResponse
+    {
+        if (! $parentId) {
+            return null;
+        }
+
+        $parent = ChartOfAccount::find($parentId);
+
+        if (! $parent || $parent->node_type !== 'header') {
+            return response()->json([
+                'errors' => ['parent_id' => ['Induk akun harus berupa akun bertipe Header.']],
+            ], 422);
+        }
+
+        return null;
     }
 
     /**
@@ -626,6 +698,10 @@ class AccountingController extends Controller
             'code'          => 'sometimes|required|string|max:20',
             'name'          => 'sometimes|required|string|max:100',
             'type'          => 'sometimes|required|in:asset,liability,equity,revenue,expense',
+            'node_type'     => 'sometimes|required|in:header,detail',
+            'parent_id'     => 'nullable|integer|exists:chart_of_accounts,id',
+            'currency'      => 'nullable|string|max:3',
+            'is_cash_bank'  => 'boolean',
             'normal_balance'=> 'sometimes|required|in:debit,credit',
             'description'   => 'nullable|string|max:255',
             'entity_id'     => 'nullable|exists:entities,id',
@@ -649,9 +725,20 @@ class AccountingController extends Controller
             }
         }
 
+        if ($request->filled('parent_id')) {
+            if ((int) $request->parent_id === (int) $id) {
+                return response()->json([
+                    'errors' => ['parent_id' => ['Akun tidak boleh menjadi induk dari dirinya sendiri.']],
+                ], 422);
+            }
+            if ($parentError = $this->validateParent($request->parent_id)) {
+                return $parentError;
+            }
+        }
+
         $account->update($request->only([
-            'code', 'name', 'type', 'normal_balance',
-            'description', 'entity_id', 'is_active',
+            'code', 'name', 'type', 'node_type', 'parent_id', 'currency', 'is_cash_bank',
+            'normal_balance', 'description', 'entity_id', 'is_active',
         ]));
 
         return response()->json($account->fresh()->load('entity'));
