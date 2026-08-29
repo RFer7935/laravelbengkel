@@ -44,6 +44,9 @@ class Product extends Model
             return [];
         }
 
+        $dusUnit = Unit::where('name', 'Dus')->first();
+        $dusPcsFactor = $this->resolveDusPcsFactor($dusUnit);
+
         $result = [];
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
@@ -51,7 +54,7 @@ class Product extends Model
             if ($pcs == 0 && $totalPcs > 0 && $index == 0) {
                 $pcs = $totalPcs;
             }
-            $dus = $pcs >= 5 ? (int) floor($pcs / 5) : 0;
+            $dus = $pcs >= $dusPcsFactor ? (int) floor($pcs / $dusPcsFactor) : 0;
             $rackCode = $this->rackLocation?->code ?? ('RAK ' . chr(65 + $index) . (1 + $index * 5));
             $result[] = [
                 'entity_id'   => $entity->id,
@@ -63,6 +66,47 @@ class Product extends Model
             ];
         }
         return $result;
+    }
+
+    /**
+     * How many of this product's base unit make up 1 "Dus" for the stock
+     * breakdown display. Uses this product's own product_unit_conversions
+     * rule when one exists (direct Dus→base_unit, or its reverse).
+     *
+     * Falls back to the legacy hardcoded 5-per-dus assumption when the
+     * product has no rule of its own — this is deliberate: silently
+     * switching unruled products to the *global* unit_conversions table
+     * would change what every existing product displays today. The 5
+     * fallback is acknowledged tech debt (see PR description) and should
+     * be removed once every product carries its own conversion rule.
+     */
+    private function resolveDusPcsFactor(?Unit $dusUnit): float
+    {
+        $legacyDefault = 5.0;
+
+        if (!$dusUnit || !$this->base_unit_id || $dusUnit->id === $this->base_unit_id) {
+            return $legacyDefault;
+        }
+
+        // Direct rule: 1 Dus = N base units (factor is already "base units per dus").
+        $direct = $this->unitConversions()
+            ->where('from_unit_id', $dusUnit->id)
+            ->where('to_unit_id', $this->base_unit_id)
+            ->first();
+        if ($direct) {
+            return (float) $direct->conversion_factor;
+        }
+
+        // Reverse rule: base_unit -> Dus (factor is "dus per base unit"), invert it.
+        $reverse = $this->unitConversions()
+            ->where('from_unit_id', $this->base_unit_id)
+            ->where('to_unit_id', $dusUnit->id)
+            ->first();
+        if ($reverse && (float) $reverse->conversion_factor > 0) {
+            return 1 / (float) $reverse->conversion_factor;
+        }
+
+        return $legacyDefault;
     }
 
     public function getImageUrlAttribute(): ?string
