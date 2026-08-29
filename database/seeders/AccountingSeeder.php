@@ -6,6 +6,12 @@ use App\Models\Entity;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * DEPRECATED (revisi #12 - standarisasi COA): 21 akun 4-digit datar di sini
+ * digantikan oleh COA standar dari PDF resmi (lihat ChartOfAccountsPdfSeeder).
+ * Akun-akun ini SENGAJA dinonaktifkan (is_active=false), BUKAN dihapus, demi
+ * histori/audit trail — jangan hapus baris di bawah ini.
+ */
 class AccountingSeeder extends Seeder
 {
     public function run(): void
@@ -54,9 +60,13 @@ class AccountingSeeder extends Seeder
                     [
                         'name'           => $coa['name'],
                         'type'           => $coa['type'],
+                        'node_type'      => 'detail',
+                        'currency'       => 'IDR',
+                        'is_cash_bank'   => false,
+                        'group_code'     => (int) substr($coa['code'], 0, 1),
                         'normal_balance' => $coa['normal_balance'],
                         'description'    => null,
-                        'is_active'      => true,
+                        'is_active'      => false, // dinonaktifkan, digantikan ChartOfAccountsPdfSeeder
                         'created_at'     => now(),
                         'updated_at'     => now(),
                     ]
@@ -64,6 +74,6 @@ class AccountingSeeder extends Seeder
             }
         }
 
-        $this->command->info('Chart of Accounts seeded for ' . $entities->count() . ' entities.');
+        $this->command->info('Legacy Chart of Accounts (21 akun) diseed & dinonaktifkan untuk ' . $entities->count() . ' entities — digantikan COA standar PDF.');
     }
 }

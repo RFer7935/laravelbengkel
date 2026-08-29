@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             CustomerSeeder::class,
             // M10: Accounting
             AccountingSeeder::class,
+            // Revisi #12: standarisasi COA sesuai PDF resmi (menonaktifkan 21 akun lama di atas)
+            ChartOfAccountsPdfSeeder::class,
         ]);
 
         $superAdmin = Role::where('name', 'super_admin')->first();
