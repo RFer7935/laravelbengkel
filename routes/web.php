@@ -54,6 +54,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
             Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
+            Route::get('/active-entity',   [\App\Http\Controllers\WarehouseController::class, 'getActiveEntity']);
+            Route::post('/active-entity',  [\App\Http\Controllers\WarehouseController::class, 'setActiveEntity']);
             Route::get('/rack-locations',  [\App\Http\Controllers\WarehouseController::class, 'getRackLocations']);
             Route::get('/rack-history',    [\App\Http\Controllers\WarehouseController::class, 'getRackHistory']);
             Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);

@@ -21,26 +21,75 @@ use Illuminate\Support\Facades\Validator;
 
 class WarehouseController extends Controller
 {
+    /**
+     * Session key holding the warehouse (gudang) the user is currently
+     * "switched into". Null means "semua gudang" (no filter).
+     */
+    private const ACTIVE_ENTITY_SESSION_KEY = 'warehouse_active_entity_id';
+
+    private function activeEntityId(): ?int
+    {
+        $id = session(self::ACTIVE_ENTITY_SESSION_KEY);
+
+        return $id ? (int) $id : null;
+    }
+
+    // ── GET: gudang aktif saat ini + daftar gudang ──
+    public function getActiveEntity()
+    {
+        $activeId = $this->activeEntityId();
+
+        return response()->json([
+            'entity_id' => $activeId,
+            'entity'    => $activeId ? Entity::find($activeId) : null,
+            'entities'  => Entity::active()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    // ── POST: switch gudang aktif ──
+    public function setActiveEntity(Request $request)
+    {
+        $validated = $request->validate([
+            'entity_id' => 'nullable|exists:entities,id',
+        ]);
+
+        if (empty($validated['entity_id'])) {
+            session()->forget(self::ACTIVE_ENTITY_SESSION_KEY);
+        } else {
+            session([self::ACTIVE_ENTITY_SESSION_KEY => (int) $validated['entity_id']]);
+        }
+
+        return $this->getActiveEntity();
+    }
+
     // ── GET: products ──
     public function getProducts()
     {
+        $activeEntityId = $this->activeEntityId();
+
         $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
             ->orderBy('name')
             ->get()
-            ->map(fn($p) => [
-                'id'               => $p->id,
-                'name'             => $p->name,
-                'sku'              => $p->sku,
-                'base_unit'        => $p->baseUnit?->name ?? 'Pcs',
-                'base_unit_id'     => $p->base_unit_id,
-                'rack_location'    => $p->rackLocation?->code ?? '-',
-                'rack_location_id' => $p->rack_location_id,
-                'stock'            => (float) $p->total_stock,
-                'price'            => (float) ($p->price_tier_1 ?? 0),
-            ]);
+            ->map(function ($p) use ($activeEntityId) {
+                $stock = $activeEntityId
+                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+                    : (float) $p->total_stock;
+
+                return [
+                    'id'               => $p->id,
+                    'name'             => $p->name,
+                    'sku'              => $p->sku,
+                    'base_unit'        => $p->baseUnit?->name ?? 'Pcs',
+                    'base_unit_id'     => $p->base_unit_id,
+                    'rack_location'    => $p->rackLocation?->code ?? '-',
+                    'rack_location_id' => $p->rack_location_id,
+                    'stock'            => $stock,
+                    'price'            => (float) ($p->price_tier_1 ?? 0),
+                ];
+            });
 
         return response()->json($products);
     }
@@ -58,9 +107,23 @@ class WarehouseController extends Controller
     }
 
     // ── GET: rack locations ──
+    // Rak tidak wajib punya gudang (lihat migration add_entity_id_to_rack_locations,
+    // kolom nullable). Saat gudang aktif dipilih, hanya tampilkan rak milik gudang
+    // itu ditambah rak "Gudang Umum" (entity_id null) — rak tetap kelihatan meski
+    // belum dipisah ke gudang manapun.
     public function getRackLocations()
     {
-        return response()->json(RackLocation::with('entity')->orderBy('code')->get());
+        $activeEntityId = $this->activeEntityId();
+
+        $query = RackLocation::with('entity')->orderBy('code');
+
+        if ($activeEntityId) {
+            $query->where(function ($q) use ($activeEntityId) {
+                $q->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+            });
+        }
+
+        return response()->json($query->get());
     }
 
     // ── POST: goods receiving ──
@@ -457,22 +520,30 @@ class WarehouseController extends Controller
     // ── GET: stock report ──
     public function getStockReport()
     {
+        $activeEntityId = $this->activeEntityId();
+
         $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
-            ->map(fn($p) => [
-                'id'          => $p->id,
-                'sku'         => $p->sku,
-                'name'        => $p->name,
-                'category'    => $p->category?->name ?? '-',
-                'brand'       => $p->brand?->name ?? '-',
-                'unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
-                'stock'       => (float) $p->total_stock,
-                'min_stock'   => $p->min_stock_threshold ?? 0,
-                'price'       => (float) ($p->price_tier_1 ?? 0),
-                'rack'        => $p->rackLocation?->code ?? '-',
-            ]);
+            ->map(function ($p) use ($activeEntityId) {
+                $stock = $activeEntityId
+                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+                    : (float) $p->total_stock;
+
+                return [
+                    'id'          => $p->id,
+                    'sku'         => $p->sku,
+                    'name'        => $p->name,
+                    'category'    => $p->category?->name ?? '-',
+                    'brand'       => $p->brand?->name ?? '-',
+                    'unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
+                    'stock'       => $stock,
+                    'min_stock'   => $p->min_stock_threshold ?? 0,
+                    'price'       => (float) ($p->price_tier_1 ?? 0),
+                    'rack'        => $p->rackLocation?->code ?? '-',
+                ];
+            });
 
         $summary = [
             'total_products' => $products->count(),
@@ -490,21 +561,45 @@ class WarehouseController extends Controller
     // ── GET: dashboard stats ──
     public function getDashboardStats()
     {
+        $activeEntityId = $this->activeEntityId();
+
         $totalProducts = Product::where('product_type', 'product')->count();
 
-        $totalStock = (float) StockBatch::sum('quantity_remaining');
+        $stockBatchQuery = fn() => $activeEntityId
+            ? StockBatch::where('entity_id', $activeEntityId)
+            : StockBatch::query();
+
+        $totalStock = (float) $stockBatchQuery()->sum('quantity_remaining');
 
         $lowStockCount = Product::where('product_type', 'product')
             ->get()
-            ->filter(fn($p) => $p->total_stock <= ($p->min_stock_threshold ?: 5))
+            ->filter(function ($p) use ($activeEntityId) {
+                $stock = $activeEntityId
+                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+                    : $p->total_stock;
+
+                return $stock <= ($p->min_stock_threshold ?: 5);
+            })
             ->count();
 
-        $rackTotal = \App\Models\RackLocation::count();
+        // Rak "Gudang Umum" (entity_id null) ikut dihitung saat gudang aktif dipilih,
+        // supaya rak yang belum dipisah ke gudang manapun tidak hilang dari statistik.
+        $rackQuery = \App\Models\RackLocation::query();
+        if ($activeEntityId) {
+            $rackQuery->where(function ($q) use ($activeEntityId) {
+                $q->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+            });
+        }
+        $rackTotal = $rackQuery->count();
         $rackFilled = Product::where('product_type', 'product')
             ->whereNotNull('rack_location_id')
+            ->when($activeEntityId, fn($q) => $q->whereHas('rackLocation', function ($rq) use ($activeEntityId) {
+                $rq->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+            }))
             ->count();
 
         $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
+            ->when($activeEntityId, fn($q) => $q->where('entity_id', $activeEntityId))
             ->orderByDesc('id')
             ->take(5)
             ->get()
@@ -519,7 +614,7 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) StockBatch::selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
+        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
 
         return response()->json([
             'total_products'  => $totalProducts,

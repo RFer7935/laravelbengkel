@@ -776,7 +776,7 @@
                 } else {
                     editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
                 }
-                const entityName = (listId === 'list-rak' && item.entity) ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity.name})</span>` : '';
+                const entityName = (listId === 'list-rak') ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity ? item.entity.name : 'Gudang Umum'})</span>` : '';
                 return `<li class="py-2.5 flex justify-between items-center">
                     <span class="truncate max-w-[170px]">${item[field]}${entityName}</span>
                     <div class="flex items-center gap-1.5">
