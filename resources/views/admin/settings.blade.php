@@ -107,7 +107,7 @@
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Tipe: Asset, Liabilitas, Ekuitas, Revenue, Expense.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Mengikuti standar Daftar Akun/Perkiraan resmi (8 grup, hierarki Header/Detail).</p>
                     </div>
                     <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
@@ -116,12 +116,28 @@
                         <span>Tambah Akun</span>
                     </button>
                 </div>
+                <div class="px-6 pt-4 flex items-center gap-3">
+                    <label for="coa-group-filter" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Filter Grup</label>
+                    <select id="coa-group-filter" onchange="renderCoaTable()"
+                        class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-semibold focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">Semua Grup</option>
+                        <option value="1">1 — Aktiva</option>
+                        <option value="2">2 — Kewajiban</option>
+                        <option value="3">3 — Modal</option>
+                        <option value="4">4 — Pendapatan</option>
+                        <option value="5">5 — HPP</option>
+                        <option value="6">6 — Biaya</option>
+                        <option value="7">7 — Pendapatan Lain</option>
+                        <option value="8">8 — Biaya Lain</option>
+                    </select>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-6 py-4">Kode</th>
                                 <th class="px-6 py-4">Nama Akun</th>
+                                <th class="px-6 py-4 text-center">H/D</th>
                                 <th class="px-6 py-4">Tipe</th>
                                 <th class="px-6 py-4 text-center">Saldo Normal</th>
                                 <th class="px-6 py-4 text-center">Entitas</th>
@@ -441,6 +457,27 @@
                             <option value="">Semua Entitas (Shared)</option>
                         </select>
                     </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="coa-node-type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Hierarki</label>
+                        <select id="coa-node-type" onchange="toggleCoaNodeTypeFields()"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="detail">Detail (bisa diposting)</option>
+                            <option value="header">Header (induk, tidak diposting)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="coa-parent" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Induk Akun</label>
+                        <select id="coa-parent"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="">Tanpa Induk (Root)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="coa-cash-bank-wrap" class="flex items-center gap-2">
+                    <input type="checkbox" id="coa-cash-bank" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600">
+                    <label for="coa-cash-bank" class="text-xs font-semibold text-slate-600">Tandai sebagai akun Kas/Bank</label>
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
@@ -981,12 +1018,24 @@
                 .catch(err => console.error("Gagal memuat COA:", err));
         }
 
+        function coaDepth(account, byId, guard = 0) {
+            if (!account.parent_id || guard > 10) return 0;
+            const parent = byId.get(account.parent_id);
+            if (!parent) return 0;
+            return 1 + coaDepth(parent, byId, guard + 1);
+        }
+
         function renderCoaTable() {
             const tbody = document.getElementById("coa-table-body");
             if (!tbody) return;
             tbody.innerHTML = "";
 
+            const groupFilter = document.getElementById("coa-group-filter")?.value || "";
+            const byId = new Map(coaList.map(a => [a.id, a]));
+
             coaList.forEach((a, idx) => {
+                if (groupFilter && String(a.group_code ?? '') !== groupFilter) return;
+
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
 
@@ -997,6 +1046,13 @@
                     'revenue': '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">Revenue</span>',
                     'expense': '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Expense</span>',
                 }[a.type] || a.type;
+
+                const nodeBadge = a.node_type === 'header'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">H</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100 text-[10px] font-bold">D</span>';
+                const cashBankBadge = a.is_cash_bank
+                    ? ' <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold align-middle">Kas/Bank</span>'
+                    : '';
 
                 const normalBadge = a.normal_balance === 'debit'
                     ? '<span class="text-rose-600 font-bold text-xs">Debit</span>'
@@ -1016,9 +1072,14 @@
                        </div>`
                     : '<span class="text-slate-400 italic text-xs">Nonaktif</span>';
 
+                const depth = coaDepth(a, byId);
+                const indent = depth > 0 ? `<span class="inline-block" style="width:${depth * 16}px"></span>` : '';
+                const nameWeight = a.node_type === 'header' ? 'font-extrabold text-slate-900' : 'font-bold text-slate-800';
+
                 tr.innerHTML = `
                     <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600">${a.code}</td>
-                    <td class="px-6 py-4 text-slate-800 font-bold">${a.name}</td>
+                    <td class="px-6 py-4 ${nameWeight}">${indent}${a.name}${cashBankBadge}</td>
+                    <td class="px-6 py-4 text-center">${nodeBadge}</td>
                     <td class="px-6 py-4">${typeBadge}</td>
                     <td class="px-6 py-4 text-center">${normalBadge}</td>
                     <td class="px-6 py-4 text-center text-xs">${entityName}</td>
@@ -1029,6 +1090,28 @@
             });
         }
 
+        function toggleCoaNodeTypeFields() {
+            const isHeader = document.getElementById("coa-node-type").value === "header";
+            const cashBankWrap = document.getElementById("coa-cash-bank-wrap");
+            const cashBankInput = document.getElementById("coa-cash-bank");
+            cashBankWrap.classList.toggle("hidden", isHeader);
+            if (isHeader) cashBankInput.checked = false;
+        }
+
+        function populateCoaParentSelect(selectedParentId, excludeId) {
+            const parentSel = document.getElementById("coa-parent");
+            parentSel.innerHTML = '<option value="">Tanpa Induk (Root)</option>';
+            coaList
+                .filter(a => a.node_type === 'header' && a.id !== excludeId)
+                .forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `${a.code} — ${a.name}`;
+                    if (selectedParentId && Number(selectedParentId) === a.id) opt.selected = true;
+                    parentSel.appendChild(opt);
+                });
+        }
+
         function openCoaModal() {
             document.getElementById("coa-modal-title").innerText = "Tambah Akun Baru";
             document.getElementById("edit-coa-idx").value = "";
@@ -1037,6 +1120,10 @@
             document.getElementById("coa-description").value = "";
             document.getElementById("coa-type").value = "asset";
             document.getElementById("coa-normal").value = "debit";
+            document.getElementById("coa-node-type").value = "detail";
+            document.getElementById("coa-cash-bank").checked = false;
+            populateCoaParentSelect(null, null);
+            toggleCoaNodeTypeFields();
 
             // Populate entity dropdown
             const entitySel = document.getElementById("coa-entity");
@@ -1067,10 +1154,16 @@
             const type = document.getElementById("coa-type").value;
             const normalBalance = document.getElementById("coa-normal").value;
             const entityId = document.getElementById("coa-entity").value || null;
+            const nodeType = document.getElementById("coa-node-type").value;
+            const parentId = document.getElementById("coa-parent").value || null;
+            const isCashBank = document.getElementById("coa-cash-bank").checked;
             const idxVal = document.getElementById("edit-coa-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            const payload = { code, name, description, type, normal_balance: normalBalance, entity_id: entityId };
+            const payload = {
+                code, name, description, type, normal_balance: normalBalance, entity_id: entityId,
+                node_type: nodeType, parent_id: parentId, is_cash_bank: isCashBank,
+            };
 
             if (idxVal === "") {
                 // CREATE
@@ -1127,6 +1220,10 @@
             document.getElementById("coa-description").value = a.description || "";
             document.getElementById("coa-type").value = a.type;
             document.getElementById("coa-normal").value = a.normal_balance;
+            document.getElementById("coa-node-type").value = a.node_type || 'detail';
+            document.getElementById("coa-cash-bank").checked = !!a.is_cash_bank;
+            populateCoaParentSelect(a.parent_id, a.id);
+            toggleCoaNodeTypeFields();
 
             // Populate entity dropdown
             const entitySel = document.getElementById("coa-entity");
