@@ -250,12 +250,37 @@
                     </form>
                 </div>
 
-                <!-- Product Catalog Table -->
-                <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <!-- View mode toggle + copy toolbar (Revisi item 1 & 5) -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected" onclick="copySelectedProductRows()" disabled
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" /></svg>
+                            <span id="copy-selected-label">Salin Baris Terpilih</span>
+                        </button>
+                        <span class="text-[10px] text-slate-400">Klik sel untuk salin satu nilai &middot; centang baris lalu salin untuk format TSV (siap tempel ke Excel/Sheets)</span>
+                    </div>
+                    <div class="inline-flex rounded-xl border border-slate-200 overflow-hidden text-xs font-bold">
+                        <button type="button" id="btn-view-table" onclick="setProductViewMode('table')"
+                            class="px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+                            Tabel
+                        </button>
+                        <button type="button" id="btn-view-grid" onclick="setProductViewMode('grid')"
+                            class="px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-all border-l border-slate-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
+                            Gambar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Product Catalog Table (mode: teks/tabel) -->
+                <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
+                                    <th class="px-3 py-3 w-8"><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
                                     <th class="px-4 py-3 font-mono">Kode Item (Generate)</th>
                                     <th class="px-4 py-3">Barcode</th>
                                     <th class="px-4 py-3">Nama Item</th>
@@ -277,6 +302,11 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- Product Catalog Grid (mode: gambar) -->
+                <div id="product-view-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    <!-- Loaded dynamically via JS -->
                 </div>
             </div>
 
@@ -613,6 +643,10 @@
         </div>
     </div>
 
+    <!-- Reusable UI helpers: searchable selectors (item 2) + row copy/inline-edit (item 1) -->
+    <script src="{{ asset('js/searchable-select.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
         // CSRF token for all AJAX calls
@@ -661,6 +695,19 @@
             ]);
             populateDropdowns();
             renderLookupLists();
+
+            // Item 2 — searchable/typeahead selectors (progressive enhancement over
+            // the native <select> already rendered above; degrades gracefully if
+            // this script fails to load, since it just never wraps the <select>).
+            if (window.SearchableSelect) {
+                ['prod-category', 'prod-brand', 'prod-rak', 'prod-unit', 'bundle-category'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el) SearchableSelect.enhance(el);
+                });
+            }
+
+            // Item 5 — restore remembered table/grid view preference.
+            setProductViewMode(localStorage.getItem('masterData.produkViewMode') || 'table');
         });
 
         // ========== API Loaders ==========
@@ -1160,6 +1207,8 @@
         }
 
         // ========== TAB 2: Product CRUD ==========
+        const PLACEHOLDER_IMAGE = '{{ asset('images/placeholder-item.svg') }}';
+
         function renderProductTable() {
             const tbody = document.getElementById('product-table-body');
             tbody.innerHTML = '';
@@ -1167,6 +1216,7 @@
             products.forEach(p => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/40 transition-colors';
+                tr.dataset.productId = p.id;
 
                 const barcodeStr = (p.barcodes && p.barcodes.length > 0)
                     ? p.barcodes.map(b => b.barcode).join(', ')
@@ -1178,45 +1228,43 @@
                 const aliasStr = (p.aliases && p.aliases.length > 0) ? p.aliases.map(a => a.alias).join(', ') : '-';
                 const keywordsStr = p.keywords || aliasStr;
 
-                // Total stock calculation & DUS conversion
-                const totalPcs = p.total_stock || 0;
-                const totalDus = totalPcs >= 5 ? Math.floor(totalPcs / 5) : 0;
-
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
                         <img src="${p.image_url}" alt="${p.name}" class="w-full h-full object-cover">
                        </div>`
-                    : `<div class="w-8 h-8 rounded-lg border border-slate-200 shrink-0 bg-slate-100 flex items-center justify-center text-slate-400 text-[10px]">
-                        [NoImg]
+                    : `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-100">
+                        <img src="${PLACEHOLDER_IMAGE}" alt="" class="w-full h-full object-cover opacity-70">
                        </div>`;
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800">${p.sku}</td>
-                    <td class="px-4 py-3 text-xs font-mono text-slate-600">${barcodeStr}</td>
-                    <td class="px-4 py-3 min-w-[180px]">
+                    <td class="px-3 py-3"><input type="checkbox" class="product-row-check w-3.5 h-3.5 cursor-pointer" onchange="updateCopySelectedState()"></td>
+                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku">${p.sku}</td>
+                    <td class="px-4 py-3 text-xs font-mono text-slate-600" data-field="barcode">${barcodeStr}</td>
+                    <td class="px-4 py-3 min-w-[180px]" data-field="name">
                         <div class="flex items-center gap-2.5">
                             ${imgHtml}
-                            <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors">${p.name}</span>
+                            <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name}</span>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600">${brandName}</td>
-                    <td class="px-4 py-3 text-xs text-slate-600">${specStr}</td>
-                    <td class="px-4 py-3 text-xs text-slate-600">${jenisItem}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs">
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="brand">${brandName}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="specification">${specStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="category">${jenisItem}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs" data-field="hpp">
                         <span class="hpp-masked">***</span>
                         <span class="hpp-value hidden font-semibold text-slate-800">${p.hpp ? formatRp(p.hpp) : '-'}</span>
                         <button onclick="toggleHpp(this)" type="button" class="ml-1 text-slate-300 hover:text-slate-500 cursor-pointer" title="Lihat harga modal">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </button>
                     </td>
-                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700">${priceCodeStr}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800">${formatRp(p.price_tier_1)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700">${formatRp(p.price_tier_2)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700">${formatRp(p.price_tier_3)}</td>
-                    <td class="px-4 py-3 text-xs text-slate-500">${aliasStr}</td>
-                    <td class="px-4 py-3 text-xs text-slate-500">${keywordsStr}</td>
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-field="price_code">${priceCodeStr}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1"><span class="cell-value">${formatRp(p.price_tier_1)}</span></td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_2"><span class="cell-value">${formatRp(p.price_tier_2)}</span></td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3"><span class="cell-value">${formatRp(p.price_tier_3)}</span></td>
+                    <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases">${aliasStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords">${keywordsStr}</td>
                     <td class="px-4 py-3 text-center text-xs">
-                        <div class="flex flex-col gap-1 items-center">
+                        <div class="flex flex-col gap-1 items-center product-row-actions">
+                            <button onclick="quickEditProductRow(${p.id})" class="text-sky-600 hover:text-sky-800 font-bold hover:underline cursor-pointer" title="Edit langsung di baris ini, tanpa buka form">Edit Cepat</button>
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer">Ubah</button>
                             <button onclick="openLogModal(${p.id})" class="text-amber-600 hover:text-amber-800 font-medium hover:underline cursor-pointer">Log</button>
                             <button onclick="deleteProduct(${p.id})" class="text-rose-600 hover:text-rose-800 font-medium hover:underline cursor-pointer">Hapus</button>
@@ -1234,7 +1282,191 @@
                     }
                 }
 
+                // Item 1 — click-to-copy on every non-action cell.
+                tr.querySelectorAll('td[data-field]').forEach(function (td) {
+                    if (td.dataset.field === 'hpp') return; // sensitive value stays behind the mask toggle
+                    TableRowTools.makeCellCopyable(td, {
+                        getValue: function () {
+                            const valueEl = td.querySelector('.cell-value');
+                            return (valueEl || td).textContent.trim();
+                        },
+                        onCopied: function () { showToast('Nilai disalin.', 'success'); },
+                    });
+                });
+
                 tbody.appendChild(tr);
+            });
+
+            updateCopySelectedState();
+        }
+
+        // ---- Item 1: multi-row select + copy as TSV ----
+        function toggleSelectAllProductRows(checkbox) {
+            document.querySelectorAll('#product-table-body .product-row-check').forEach(function (c) {
+                c.checked = checkbox.checked;
+            });
+            updateCopySelectedState();
+        }
+
+        function updateCopySelectedState() {
+            const checks = document.querySelectorAll('#product-table-body .product-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected');
+            const label = document.getElementById('copy-selected-label');
+            if (!btn) return;
+            btn.disabled = checks.length === 0;
+            btn.className = 'px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all ' +
+                (checks.length === 0
+                    ? 'border-slate-200 text-slate-400 cursor-not-allowed'
+                    : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 cursor-pointer');
+            label.textContent = checks.length > 0 ? `Salin ${checks.length} Baris Terpilih (TSV)` : 'Salin Baris Terpilih';
+        }
+
+        function copySelectedProductRows() {
+            const rows = Array.from(document.querySelectorAll('#product-table-body .product-row-check:checked'))
+                .map(function (c) { return c.closest('tr'); });
+            if (!rows.length) return;
+
+            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Merk', 'Spesifikasi', 'Jenis Item', 'Kode Harga Modal', 'Harga HET (T2)', 'Harga Jual (T3)', 'Harga Langganan (T4)', 'Persamaan', 'Kata Kunci'];
+            const fields = ['sku', 'barcode', 'name', 'brand', 'specification', 'category', 'price_code', 'price_tier_2', 'price_tier_3', 'aliases', 'keywords'];
+
+            const data = rows.map(function (tr) {
+                const productId = Number(tr.dataset.productId);
+                const p = products.find(function (x) { return x.id === productId; });
+                if (!p) return [];
+                return [
+                    p.sku || '',
+                    (p.barcodes || []).map(function (b) { return b.barcode; }).join(', '),
+                    p.name || '',
+                    p.brand?.name || '',
+                    p.specification || p.category?.name || '',
+                    p.category?.name || '',
+                    p.price_code || '',
+                    Math.round(parseFloat(p.price_tier_2) || 0),
+                    Math.round(parseFloat(p.price_tier_3) || 0),
+                    (p.aliases || []).map(function (a) { return a.alias; }).join(', '),
+                    p.keywords || '',
+                ];
+            });
+
+            TableRowTools.copyRowsTSV(headers, data).then(function () {
+                showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success');
+            });
+        }
+
+        // ---- Item 1: inline row edit (no page navigation) ----
+        const productRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'name', label: 'Nama Item', type: 'text' },
+                { key: 'price_tier_2', label: 'Harga HET (T2)', type: 'number' },
+                { key: 'price_tier_3', label: 'Harga Jual (T3)', type: 'number' },
+                { key: 'price_tier_4', label: 'Harga Langganan (T4)', type: 'number' },
+            ],
+            getCellEl: function (tr, key) {
+                if (key === 'name') return tr.querySelector('td[data-field="name"] .cell-value')?.parentElement || tr.querySelector('td[data-field="name"]');
+                return tr.querySelector(`td[data-field="${key}"]`);
+            },
+            getValue: function (record, key) {
+                if (key === 'name') return record.name;
+                return record[key] != null ? Math.round(parseFloat(record[key])) : '';
+            },
+            getActionsEl: function (tr) { return tr.querySelector('.product-row-actions'); },
+            onSave: async function (record, changed) {
+                const payload = {
+                    name: changed.name,
+                    price_tier_2: changed.price_tier_2,
+                    price_tier_3: changed.price_tier_3,
+                    price_tier_4: changed.price_tier_4,
+                };
+                const res = await fetch(`/api/products/${record.id}`, {
+                    method: 'PUT',
+                    headers: apiHeaders,
+                    body: JSON.stringify(payload),
+                });
+                if (res.status === 422) {
+                    const err = await res.json();
+                    const fields = {};
+                    Object.keys(err.errors || {}).forEach(function (key) {
+                        fields[key] = err.errors[key][0];
+                    });
+                    throw { fields: fields, message: err.message };
+                }
+                if (!res.ok) {
+                    throw { fields: {}, message: 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: function (tr, saved) {
+                const idx = products.findIndex(function (x) { return x.id === saved.id; });
+                if (idx >= 0) products[idx] = Object.assign({}, products[idx], saved);
+                renderProductTable();
+                showToast('Perubahan tersimpan.', 'success');
+            },
+            onError: function (err) {
+                showToast((err && err.message) || 'Gagal menyimpan perubahan.', 'error');
+            },
+        });
+
+        function quickEditProductRow(id) {
+            // Inline edit happens on the table row — switch to table view first
+            // if triggered from the image-grid view.
+            if (localStorage.getItem('masterData.produkViewMode') === 'grid') {
+                setProductViewMode('table');
+            }
+            const tr = document.querySelector(`#product-table-body tr[data-product-id="${id}"]`);
+            const record = products.find(function (p) { return p.id === id; });
+            if (!tr || !record) return;
+            tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            productRowEditor.enterEditMode(tr, record);
+        }
+
+        // ---- Item 5: table / image grid view toggle (preference remembered per user) ----
+        function setProductViewMode(mode) {
+            mode = mode === 'grid' ? 'grid' : 'table';
+            localStorage.setItem('masterData.produkViewMode', mode);
+
+            const tableView = document.getElementById('product-view-table');
+            const gridView = document.getElementById('product-view-grid');
+            const btnTable = document.getElementById('btn-view-table');
+            const btnGrid = document.getElementById('btn-view-grid');
+            if (!tableView || !gridView) return;
+
+            tableView.classList.toggle('hidden', mode !== 'table');
+            gridView.classList.toggle('hidden', mode !== 'grid');
+            btnTable.className = 'px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-all ' +
+                (mode === 'table' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 hover:bg-slate-50');
+            btnGrid.className = 'px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-all border-l border-slate-200 ' +
+                (mode === 'grid' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 hover:bg-slate-50');
+
+            if (mode === 'grid') renderProductGrid();
+        }
+
+        function renderProductGrid() {
+            const grid = document.getElementById('product-view-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            products.forEach(function (p) {
+                const imgSrc = p.image_url || PLACEHOLDER_IMAGE;
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all';
+                card.innerHTML = `
+                    <div class="aspect-square bg-slate-50 cursor-pointer" data-img-preview>
+                        <img src="${imgSrc}" alt="${p.name}" class="w-full h-full object-cover ${p.image_url ? '' : 'opacity-70'}">
+                    </div>
+                    <div class="p-3 space-y-1">
+                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${p.name}</p>
+                        <p class="text-[10px] font-mono text-slate-400">${p.sku || '-'}</p>
+                        <p class="text-xs font-mono font-bold text-emerald-700">${formatRp(p.price_tier_1)}</p>
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="quickEditProductRow(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer">Edit Cepat</button>
+                            <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
+                        </div>
+                    </div>
+                `;
+                card.querySelector('[data-img-preview]').addEventListener('click', function () {
+                    openImagePreviewModal(imgSrc, p.name);
+                });
+                grid.appendChild(card);
             });
         }
 
