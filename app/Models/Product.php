@@ -111,6 +111,11 @@ class Product extends Model
         return $this->hasMany(ProductAlias::class);
     }
 
+    public function unitConversions(): HasMany
+    {
+        return $this->hasMany(ProductUnitConversion::class);
+    }
+
     public function motorcycleTypes(): BelongsToMany
     {
         return $this->belongsToMany(MotorcycleType::class, 'product_motorcycle_types');

@@ -14,7 +14,7 @@ class ProductController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes']);
+        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
 
         // Filter by product_type
         if ($request->has('product_type')) {
@@ -37,7 +37,7 @@ class ProductController extends Controller
     public function search(Request $request): JsonResponse
     {
         $term = $request->input('q', '');
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes']);
+        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
 
         if (!empty(trim($term))) {
             $query->search($term);
@@ -51,7 +51,7 @@ class ProductController extends Controller
      */
     public function show(Product $product): JsonResponse
     {
-        $product->load(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'suppliers', 'bundle', 'serviceBom']);
+        $product->load(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'suppliers', 'bundle', 'serviceBom', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
 
         return response()->json($product);
     }
@@ -86,6 +86,10 @@ class ProductController extends Controller
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',
             'motorcycle_type_ids.*' => 'exists:motorcycle_types,id',
+            'unit_conversions' => 'nullable|array',
+            'unit_conversions.*.from_unit_id' => 'required_with:unit_conversions|exists:units,id|different:unit_conversions.*.to_unit_id',
+            'unit_conversions.*.to_unit_id' => 'required_with:unit_conversions|exists:units,id',
+            'unit_conversions.*.conversion_factor' => 'required_with:unit_conversions|numeric|min:0.000001',
         ]);
 
         if ($request->hasFile('image')) {
@@ -97,10 +101,13 @@ class ProductController extends Controller
         $barcodes = $validated['barcodes'] ?? [];
         $aliases = $validated['aliases'] ?? [];
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? [];
+        $unitConversions = $validated['unit_conversions'] ?? [];
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? false;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original'], $validated['image']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
+
+        $this->assertNoConversionDuplicatesOrCycles($unitConversions);
 
         $product = Product::create($validated);
 
@@ -126,12 +133,45 @@ class ProductController extends Controller
             $product->motorcycleTypes()->sync($motorcycleTypeIds);
         }
 
+        // Create unit conversions
+        foreach ($unitConversions as $conversion) {
+            $product->unitConversions()->create($conversion);
+        }
+
         // Rebuild search text after saving relations
         $product->load(['barcodes', 'aliases']);
         $product->rebuildSearchText();
         $product->save();
 
-        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes']), 201);
+        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']), 201);
+    }
+
+    /**
+     * Reject a batch of product unit conversion rows that contain a
+     * duplicate (from_unit_id, to_unit_id) pair or a direct A→B / B→A cycle.
+     */
+    private function assertNoConversionDuplicatesOrCycles(array $conversions): void
+    {
+        $seenPairs = [];
+        foreach ($conversions as $conversion) {
+            $from = $conversion['from_unit_id'];
+            $to = $conversion['to_unit_id'];
+            $pairKey = $from . '-' . $to;
+            $reverseKey = $to . '-' . $from;
+
+            if (isset($seenPairs[$pairKey])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'unit_conversions' => "Pasangan satuan {$from}\u{2192}{$to} duplikat.",
+                ]);
+            }
+            if (isset($seenPairs[$reverseKey])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'unit_conversions' => "Konversi {$from}\u{2192}{$to} bertentangan dengan aturan {$to}\u{2192}{$from} yang sudah ada (siklus).",
+                ]);
+            }
+
+            $seenPairs[$pairKey] = true;
+        }
     }
 
     /**
@@ -164,6 +204,10 @@ class ProductController extends Controller
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',
             'motorcycle_type_ids.*' => 'exists:motorcycle_types,id',
+            'unit_conversions' => 'nullable|array',
+            'unit_conversions.*.from_unit_id' => 'required_with:unit_conversions|exists:units,id|different:unit_conversions.*.to_unit_id',
+            'unit_conversions.*.to_unit_id' => 'required_with:unit_conversions|exists:units,id',
+            'unit_conversions.*.conversion_factor' => 'required_with:unit_conversions|numeric|min:0.000001',
         ]);
 
         if ($request->hasFile('image')) {
@@ -175,10 +219,15 @@ class ProductController extends Controller
         $barcodes = $validated['barcodes'] ?? null;
         $aliases = $validated['aliases'] ?? null;
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? null;
+        $unitConversions = $validated['unit_conversions'] ?? null;
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? null;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['hpp'], $validated['is_original'], $validated['image']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
+
+        if ($unitConversions !== null) {
+            $this->assertNoConversionDuplicatesOrCycles($unitConversions);
+        }
 
         if (!empty($validated)) {
             $product->update($validated);
@@ -215,12 +264,20 @@ class ProductController extends Controller
             $product->motorcycleTypes()->sync($motorcycleTypeIds);
         }
 
+        // Sync unit conversions
+        if ($unitConversions !== null) {
+            $product->unitConversions()->delete();
+            foreach ($unitConversions as $conversion) {
+                $product->unitConversions()->create($conversion);
+            }
+        }
+
         // Rebuild search text
         $product->load(['barcodes', 'aliases']);
         $product->rebuildSearchText();
         $product->save();
 
-        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes']));
+        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']));
     }
 
     /**
