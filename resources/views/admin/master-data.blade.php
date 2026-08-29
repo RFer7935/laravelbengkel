@@ -229,6 +229,18 @@
                             </div>
                         </div>
 
+                        <!-- Konversi Satuan per Produk (Revisi Baru #3) -->
+                        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Konversi Satuan (Khusus Produk Ini)</h5>
+                                <button type="button" onclick="addUnitConversionRow()" class="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">+ Tambah Konversi</button>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mb-3">Misal: 1 Dus = 12 Pcs untuk produk ini. Jika tidak diisi, sistem memakai konversi satuan global (jika ada).</p>
+                            <div id="unit-conversion-rows" class="space-y-2">
+                                <!-- Rows injected via JS -->
+                            </div>
+                        </div>
+
                         <!-- Image Upload (Revisi #9) -->
                         <div class="border-t border-slate-100 pt-4">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Gambar Produk</label>
@@ -745,6 +757,7 @@
             if (card.classList.contains('hidden')) {
                 const form = card.querySelector('form');
                 if (form) form.reset();
+                resetUnitConversionRows();
             }
         }
 
@@ -1250,6 +1263,61 @@
             barcodeCounter++;
         }
 
+        let unitConversionCounter = 0;
+
+        function unitOptionsHtml(selectedId) {
+            return '<option value="">Pilih satuan...</option>' + units.map(u =>
+                `<option value="${u.id}" ${String(u.id) === String(selectedId) ? 'selected' : ''}>${u.name}</option>`
+            ).join('');
+        }
+
+        function addUnitConversionRow(fromUnitId, toUnitId, factor) {
+            const container = document.getElementById('unit-conversion-rows');
+            const rowId = 'ucrow-' + (unitConversionCounter++);
+            const row = document.createElement('div');
+            row.id = rowId;
+            row.className = 'flex items-center gap-2 unit-conversion-row';
+            row.innerHTML = `
+                <select class="uc-from flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(fromUnitId)}</select>
+                <span class="text-slate-400 text-xs font-bold">=</span>
+                <input type="number" step="any" min="0.000001" placeholder="Faktor" class="uc-factor w-24 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600" value="${factor ?? ''}">
+                <select class="uc-to flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(toUnitId)}</select>
+                <button type="button" onclick="document.getElementById('${rowId}').remove()" class="text-rose-600 hover:text-rose-800 text-xs font-bold px-2 cursor-pointer">Hapus</button>`;
+            container.appendChild(row);
+        }
+
+        function resetUnitConversionRows() {
+            document.getElementById('unit-conversion-rows').innerHTML = '';
+        }
+
+        function collectUnitConversionRows() {
+            return Array.from(document.querySelectorAll('#unit-conversion-rows .unit-conversion-row')).map(row => ({
+                from_unit_id: row.querySelector('.uc-from').value,
+                to_unit_id: row.querySelector('.uc-to').value,
+                conversion_factor: row.querySelector('.uc-factor').value,
+            })).filter(r => r.from_unit_id && r.to_unit_id && r.conversion_factor);
+        }
+
+        function validateUnitConversionRows(rows) {
+            for (const r of rows) {
+                if (r.from_unit_id === r.to_unit_id) {
+                    return 'Satuan asal dan tujuan konversi tidak boleh sama.';
+                }
+                if (parseFloat(r.conversion_factor) <= 0) {
+                    return 'Faktor konversi harus lebih dari 0.';
+                }
+            }
+            const seen = new Set();
+            for (const r of rows) {
+                const key = r.from_unit_id + '-' + r.to_unit_id;
+                const revKey = r.to_unit_id + '-' + r.from_unit_id;
+                if (seen.has(key)) return 'Ada pasangan satuan konversi yang duplikat.';
+                if (seen.has(revKey)) return 'Ada dua aturan konversi yang saling bertentangan (siklus A→B dan B→A).';
+                seen.add(key);
+            }
+            return null;
+        }
+
         let editId = null;
 
         function editProduct(id) {
@@ -1281,6 +1349,11 @@
             document.getElementById('prod-t3').value = p.price_tier_3 ? Math.round(parseFloat(p.price_tier_3)) : '';
             document.getElementById('prod-t4').value = p.price_tier_4 ? Math.round(parseFloat(p.price_tier_4)) : '';
 
+            resetUnitConversionRows();
+            (p.unit_conversions || []).forEach(uc => {
+                addUnitConversionRow(uc.from_unit_id, uc.to_unit_id, uc.conversion_factor);
+            });
+
             const card = document.getElementById('add-product-card');
             card.classList.remove('hidden');
             card.scrollIntoView({ behavior: 'smooth' });
@@ -1306,6 +1379,13 @@
             const t4 = document.getElementById('prod-t4').value;
             const minStock = document.getElementById('prod-min-stock').value;
 
+            const unitConversions = collectUnitConversionRows();
+            const ucError = validateUnitConversionRows(unitConversions);
+            if (ucError) {
+                SwalError('Kesalahan Konversi Satuan', ucError);
+                return;
+            }
+
             const body = {
                 name,
                 sku: sku || undefined,
@@ -1324,6 +1404,7 @@
                 barcodes: barcodes.length ? barcodes : [],
                 is_original: isOriginal,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
+                unit_conversions: unitConversions,
             };
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
@@ -1335,8 +1416,17 @@
                 const fd = new FormData();
                 for (const [k, v] of Object.entries(body)) {
                     if (v !== undefined && v !== null) {
-                        if (Array.isArray(v)) v.forEach((item, i) => fd.append(`${k}[${i}]`, item));
-                        else fd.append(k, v);
+                        if (Array.isArray(v)) {
+                            v.forEach((item, i) => {
+                                if (item && typeof item === 'object') {
+                                    Object.entries(item).forEach(([ik, iv]) => fd.append(`${k}[${i}][${ik}]`, iv));
+                                } else {
+                                    fd.append(`${k}[${i}]`, item);
+                                }
+                            });
+                        } else {
+                            fd.append(k, v);
+                        }
                     }
                 }
                 fd.append('image', imageFile);
@@ -1353,6 +1443,7 @@
                 toggleProductForm();
                 showToast(`Produk "${name}" berhasil ${editId ? 'diperbarui' : 'terdaftar'}!`);
                 e.target.reset();
+                resetUnitConversionRows();
                 editId = null;
             } else {
                 const err = await res.json();

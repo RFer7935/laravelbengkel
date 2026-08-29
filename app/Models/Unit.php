@@ -28,7 +28,8 @@ class Unit extends Model
     }
 
     /**
-     * Convert a quantity from this unit to the target unit.
+     * Convert a quantity from this unit to the target unit using the
+     * global unit_conversions table.
      */
     public function convertTo(Unit $target, float $qty): ?float
     {
@@ -54,5 +55,40 @@ class Unit extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Convert a quantity from this unit to the target unit for a given
+     * product. Product-specific rules (product_unit_conversions) win when
+     * present; falls back to the global unit_conversions table otherwise.
+     */
+    public function convertToForProduct(Unit $target, float $qty, ?Product $product): ?float
+    {
+        if ($this->id === $target->id) {
+            return $qty;
+        }
+
+        if ($product) {
+            $conversion = ProductUnitConversion::where('product_id', $product->id)
+                ->where('from_unit_id', $this->id)
+                ->where('to_unit_id', $target->id)
+                ->first();
+
+            if ($conversion) {
+                return $qty * (float) $conversion->conversion_factor;
+            }
+
+            $reverse = ProductUnitConversion::where('product_id', $product->id)
+                ->where('from_unit_id', $target->id)
+                ->where('to_unit_id', $this->id)
+                ->first();
+
+            if ($reverse) {
+                return $qty / (float) $reverse->conversion_factor;
+            }
+        }
+
+        // Fallback to the global conversion table.
+        return $this->convertTo($target, $qty);
     }
 }
