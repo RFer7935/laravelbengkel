@@ -80,4 +80,32 @@ class CashierAttendancePageTest extends TestCase
         $res->assertOk();
         $res->assertSee(route('cashier.attendance'), false);
     }
+
+    public function test_the_admin_sidebar_also_links_to_the_page()
+    {
+        // Employees can't edit their own attendance (server-guarded) -- admin is the
+        // only role that can correct it, so admin needs an actual way to reach this
+        // page, not just the unrelated "Pegawai & Payroll" entry.
+        $adminRole = Role::where('name', 'super_admin')->first();
+        $user = User::factory()->create(['role_id' => $adminRole->id]);
+
+        $res = $this->actingAs($user)->get('/admin/employee');
+
+        $res->assertOk();
+        $res->assertSee(route('cashier.attendance'), false);
+    }
+
+    public function test_kasbon_table_is_wired_to_the_global_click_to_edit_mechanism()
+    {
+        $kasirRole = Role::where('name', 'kasir')->first();
+        $user = User::factory()->create(['role_id' => $kasirRole->id]);
+
+        $res = $this->actingAs($user)->get('/cashier/attendance');
+
+        $res->assertOk();
+        $res->assertSee('data-editable', false);
+        $res->assertSee('data-resource="/api/kasbons"', false);
+        $res->assertSee('data-field="amount"', false);
+        $res->assertSee('data-field="reason"', false);
+    }
 }

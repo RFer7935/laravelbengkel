@@ -32,6 +32,14 @@
                 <span class="text-sm font-medium">Pegawai & Payroll</span>
             </a>
 
+            <!-- 3b. Absensi & Kasbon -->
+            <a href="{{ route('cashier.attendance') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'absensi' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                </svg>
+                <span class="text-sm font-medium">Absensi & Kasbon</span>
+            </a>
+
             <!-- 4. Manajemen OPEX -->
             <a href="{{ route('admin.expense') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'pengeluaran' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
