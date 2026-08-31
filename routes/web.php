@@ -118,6 +118,16 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.catalog');
         })->name('admin.catalog');
 
+        // Restored -- these were dropped in commit 57ac8be (23 Jul) during a refactor,
+        // leaving admin/catalog.blade.php's preview/PDF/Excel entirely dead for ~5 weeks.
+        // Kept behind role:super_admin (this group), same as the page route above and
+        // the same restriction the old routes had before they were lost -- this page
+        // shows per-tier sell prices and (as of a76fc12) can edit them, so it stays out
+        // of the unauthenticated api-prefix group on purpose.
+        Route::get('/api/catalog/preview', [\App\Http\Controllers\Api\CatalogController::class, 'preview']);
+        Route::get('/api/catalog/pdf', [\App\Http\Controllers\Api\CatalogController::class, 'generatePdf']);
+        Route::get('/api/catalog/excel', [\App\Http\Controllers\Api\CatalogController::class, 'generateExcel']);
+
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
     });

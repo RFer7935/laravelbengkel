@@ -187,7 +187,7 @@ class CatalogController extends Controller
             $query->where('brand_id', $request->brand_id);
         }
 
-        $products = $query->get()->map(function ($p) use ($priceField) {
+        $products = $query->get()->map(function ($p) use ($priceField, $priceTier) {
             $totalStock = StockBatch::where('product_id', $p->id)
                 ->where('quantity_remaining', '>', 0)
                 ->sum('quantity_remaining');
