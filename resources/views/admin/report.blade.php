@@ -86,10 +86,16 @@
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Laba Rugi Komparatif</h3>
-                        <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
+                            <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('labarugi-table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Tabel
+                            </button>
+                        </div>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600">
+                        <table id="labarugi-table" class="w-full text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Komponen Keuangan</th>
@@ -178,6 +184,12 @@
 
                 <!-- Stock List Table -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                    <div class="p-4 flex justify-end">
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('stok-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                    </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600">
                             <thead>
@@ -202,8 +214,12 @@
             <div id="tab-content-pegawai" class="hidden space-y-6">
                 <!-- Leaderboard Table -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-slate-100">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Performa Kerja & Komisi</h3>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('pegawai-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600">
@@ -226,8 +242,12 @@
             <!-- TAB 4: TRANSAKSI VOID & AUDIT TRAIL -->
             <div id="tab-content-void" class="hidden space-y-6">
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-slate-100">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Transaksi Void (Dibatalkan)</h3>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('void-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600">
@@ -285,7 +305,13 @@
                             </select>
                             <button onclick="loadBukuBesar()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
-                        <span class="text-[10px] text-slate-400 font-semibold">Buku Besar per Akun</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 font-semibold">Buku Besar per Akun</span>
+                            <button type="button" onclick="copyContainerTables('buku-besar-container')"
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Tabel
+                            </button>
+                        </div>
                     </div>
 
                     <div id="buku-besar-container" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
@@ -306,6 +332,10 @@
                             </select>
                             <button onclick="loadNeracaSaldo()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
+                        <button type="button" onclick="copyContainerTables('neraca-saldo-container')"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Semua Tabel
+                        </button>
                     </div>
                     <div id="neraca-saldo-container">
                         <!-- Dynamic content -->
@@ -321,7 +351,13 @@
                             </select>
                             <button onclick="loadLaporanSPT()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
-                        <span class="text-[10px] text-slate-400 font-semibold">Data untuk SPT Tahunan PPh Final PP 55/2022</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 font-semibold">Data untuk SPT Tahunan PPh Final PP 55/2022</span>
+                            <button type="button" onclick="copyContainerTables('spt-container')"
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Semua Tabel
+                            </button>
+                        </div>
                     </div>
                     <div id="spt-container">
                         <!-- Dynamic content -->
@@ -337,6 +373,10 @@
                             </select>
                             <button onclick="loadSaldoAwal()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
+                        <button type="button" onclick="copyContainerTables('saldo-awal-container')"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                     <div id="saldo-awal-container">
                         <!-- Dynamic content -->
@@ -349,9 +389,31 @@
     </main>
 
     <!-- JS Report Engine: All 4 tabs load from real DB API -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let currentTab = "laba-rugi";
         let stockData = null; // cached stock data for search
+
+        // Copy-only helper for containers that can hold one or more <table>s
+        // built via string-concat HTML (buku besar / neraca saldo / SPT / saldo awal).
+        function copyContainerTables(containerId) {
+            const container = document.getElementById(containerId);
+            const tables = container ? container.querySelectorAll('table') : [];
+            if (!tables.length) {
+                showToast('Belum ada data untuk disalin. Klik Tampilkan dulu.');
+                return;
+            }
+            const blocks = Array.from(tables).map(t => {
+                const headers = Array.from(t.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                const rows = Array.from(t.querySelectorAll('tbody tr')).map(tr =>
+                    Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim())
+                );
+                return [headers.join('\t')].concat(rows.map(r => r.join('\t'))).join('\n');
+            });
+            TableRowTools.copyText(blocks.join('\n\n')).then(() => {
+                showToast(`${tables.length} tabel disalin (format TSV).`);
+            });
+        }
 
         function formatRp(val) {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
