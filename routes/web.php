@@ -195,8 +195,22 @@ Route::prefix('api')->group(function () {
     Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
     Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
     Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
-    Route::apiResource('attendances', \App\Http\Controllers\Api\AttendanceController::class);
-    Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+    // Attendance data feeds payroll/commission. Read stays open to any authenticated
+    // role (dashboard-pegawai lets a pegawai view their OWN history) -- write
+    // (create/edit/delete, including the click-to-edit save below) is restricted to
+    // super_admin/kasir. A pegawai must never be able to edit their own attendance
+    // record. Previously this whole resource sat in the unauthenticated api-prefix
+    // group with no restriction at all.
+    Route::middleware('auth')->group(function () {
+        Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
+        Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
+    });
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::post('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'store']);
+        Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+        Route::put('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'update']);
+        Route::delete('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'destroy']);
+    });
     Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
     Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
