@@ -289,24 +289,30 @@
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600">
+                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
-                                    <th class="px-3 py-3 w-8"><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
-                                    <th class="px-4 py-3 font-mono">Kode Item (Generate)</th>
-                                    <th class="px-4 py-3">Barcode</th>
-                                    <th class="px-4 py-3">Nama Item</th>
-                                    <th class="px-4 py-3">Merk</th>
-                                    <th class="px-4 py-3">Spesifikasi</th>
-                                    <th class="px-4 py-3">Jenis Item</th>
-                                    <th class="px-4 py-3 text-right">Harga Modal (T1)</th>
-                                    <th class="px-4 py-3">Kode Harga Modal</th>
-                                    <th class="px-4 py-3 text-right">Harga HET (T2)</th>
-                                    <th class="px-4 py-3 text-right">Harga Jual (T3)</th>
-                                    <th class="px-4 py-3 text-right">Harga Langganan (T4)</th>
-                                    <th class="px-4 py-3">Persamaan</th>
-                                    <th class="px-4 py-3">Kata Kunci</th>
-                                    <th class="px-4 py-3 text-center">Aksi</th>
+                                    <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
+                                    <th class="px-4 py-3 font-mono" data-readonly>Kode Item (Generate)</th>
+                                    <th class="px-4 py-3" data-readonly>Barcode</th>
+                                    <th class="px-4 py-3" data-field="name" data-type="text">Nama Item</th>
+                                    <th class="px-4 py-3" data-readonly>Merk</th>
+                                    <th class="px-4 py-3" data-readonly>Spesifikasi</th>
+                                    <th class="px-4 py-3" data-readonly>Jenis Item</th>
+                                    <th class="px-4 py-3 text-right" data-readonly>Harga Modal (T1)</th>
+                                    <th class="px-4 py-3" data-readonly>Kode Harga Modal</th>
+                                    <!-- DB fields price_tier_2/price_tier_3 map to these two UI-labeled
+                                    "T3"/"T4" columns -- that's pre-existing numbering in this page, not
+                                    something introduced by this migration. Only these two price columns
+                                    (plus Nama Item) were ever click-to-edit here; price_tier_1 and the
+                                    rest are copy-only (see the makeCellCopyable loop below), so they
+                                    stay data-readonly rather than data-field. -->
+                                    <th class="px-4 py-3 text-right" data-readonly>Harga HET (T2)</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_2" data-type="number">Harga Jual (T3)</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Langganan (T4)</th>
+                                    <th class="px-4 py-3" data-readonly>Persamaan</th>
+                                    <th class="px-4 py-3" data-readonly>Kata Kunci</th>
+                                    <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="product-table-body" class="divide-y divide-slate-50 font-medium">
@@ -1230,6 +1236,7 @@
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/40 transition-colors';
                 tr.dataset.productId = p.id;
+                tr.dataset.id = p.id;
 
                 const barcodeStr = (p.barcodes && p.barcodes.length > 0)
                     ? p.barcodes.map(b => b.barcode).join(', ')
@@ -1270,9 +1277,9 @@
                         </button>
                     </td>
                     <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-field="price_code">${priceCodeStr}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1"><span class="cell-value">${formatRp(p.price_tier_1)}</span></td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_2"><span class="cell-value">${formatRp(p.price_tier_2)}</span></td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3"><span class="cell-value">${formatRp(p.price_tier_3)}</span></td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1">${formatRp(p.price_tier_1)}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : 0}">${formatRp(p.price_tier_2)}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : 0}">${formatRp(p.price_tier_3)}</td>
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases">${aliasStr}</td>
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords">${keywordsStr}</td>
                     <td class="px-4 py-3 text-center text-xs">
@@ -1295,7 +1302,8 @@
                 }
 
                 // Item 1 — click-to-copy on every non-editable, non-action cell.
-                // (name/price_tier_2/price_tier_3 are click-to-edit instead, wired below.)
+                // (name/price_tier_2/price_tier_3 are click-to-edit instead, via the
+                // global data-editable mechanism -- see the trt:saved listener below.)
                 tr.querySelectorAll('td[data-field]').forEach(function (td) {
                     const field = td.dataset.field;
                     if (field === 'hpp') return; // sensitive value stays behind the mask toggle
@@ -1308,8 +1316,6 @@
                         onCopied: function () { showToast('Nilai disalin.', 'success'); },
                     });
                 });
-
-                wireProductCellEditors(tr, p);
 
                 tbody.appendChild(tr);
             });
@@ -1370,52 +1376,21 @@
             });
         }
 
-        // ---- Item 1: click-to-edit (spreadsheet-style, no page navigation) ----
-        async function saveProductField(p, field, value) {
-            const res = await fetch(`/api/products/${p.id}`, {
-                method: 'PUT',
-                headers: apiHeaders,
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (res.status === 422) {
-                const err = await res.json();
-                const firstField = Object.keys(err.errors || {})[0];
-                throw { message: (err.errors && firstField) ? err.errors[firstField][0] : (err.message || 'Gagal menyimpan perubahan.') };
-            }
-            if (!res.ok) {
-                throw { message: 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
+        // ---- Item 1: click-to-edit (spreadsheet-style, no page navigation), wired via
+        // the global data-editable mechanism for name/price_tier_2/price_tier_3 (the
+        // only three columns this page ever made click-to-edit -- everything else is
+        // click-to-copy only, wired above). A full re-render on save (rather than a
+        // targeted DOM patch) is deliberate: the Nama Item cell's default post-save
+        // redraw would otherwise wipe out its nested product-image thumbnail, since the
+        // mechanism's default (no formatDisplay) replaces the cell's innerHTML with
+        // plain text. ----
 
-        function wireProductCellEditors(tr, p) {
-            const onSaved = () => (value, saved) => {
-                const idx = products.findIndex(function (x) { return x.id === saved.id; });
-                if (idx >= 0) products[idx] = Object.assign({}, products[idx], saved);
-                Object.assign(p, saved);
-            };
-
-            const nameEl = tr.querySelector('td[data-field="name"] .cell-value');
-            if (nameEl) {
-                TableRowTools.makeCellEditable(nameEl, {
-                    getValue: () => p.name,
-                    onSave: (value) => saveProductField(p, 'name', value),
-                    onSaved: onSaved(),
-                });
-            }
-
-            ['price_tier_2', 'price_tier_3'].forEach((field) => {
-                const el = tr.querySelector(`td[data-field="${field}"] .cell-value`);
-                if (!el) return;
-                TableRowTools.makeCellEditable(el, {
-                    type: 'number',
-                    getValue: () => p[field] != null ? Math.round(parseFloat(p[field])) : '',
-                    onSave: (value) => saveProductField(p, field, Number(value)),
-                    onSaved: onSaved(),
-                    formatDisplay: (value) => formatRp(value),
-                });
-            });
-        }
+        document.getElementById('product-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { record, recordId } = e.detail;
+            const idx = products.findIndex(function (x) { return x.id == recordId; });
+            if (idx >= 0 && record) products[idx] = Object.assign({}, products[idx], record);
+            renderProductTable();
+        });
 
         // ---- Item 5: table / image grid view toggle (preference remembered per user) ----
         function setProductViewMode(mode) {

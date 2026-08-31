@@ -57,6 +57,19 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_master_data_product_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- name/price_tier_2/price_tier_3 are
+        // the only three columns click-to-edit here (the rest are click-to-copy only),
+        // migrated from per-row manual wiring to the global data-editable mechanism.
+        $response = $this->actingAs($this->adminUser)->get('/admin/master-data');
+        $response->assertStatus(200);
+        $response->assertSee('product-table-body', false);
+        $response->assertSee('data-resource="/api/products"', false);
+        $response->assertSee('data-field="price_tier_2"', false);
+        $response->assertSee('data-field="price_tier_3"', false);
+    }
+
     public function test_pelanggan_page_returns_successful_response(): void
     {
         $response = $this->actingAs($this->adminUser)->get('/admin/customer');
