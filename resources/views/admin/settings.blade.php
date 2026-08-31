@@ -152,18 +152,21 @@
                     </select>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-4 w-8"><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
-                                <th class="px-6 py-4">Kode</th>
-                                <th class="px-6 py-4">Nama Akun</th>
-                                <th class="px-6 py-4 text-center">H/D</th>
-                                <th class="px-6 py-4">Tipe</th>
-                                <th class="px-6 py-4 text-center">Saldo Normal</th>
-                                <th class="px-6 py-4 text-center">Entitas</th>
-                                <th class="px-6 py-4 text-center">Status</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
+                                <th class="px-6 py-4" data-field="code" data-type="text">Kode</th>
+                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Akun</th>
+                                <th class="px-6 py-4 text-center" data-field="node_type" data-type="select" data-options="coaNodeTypes">H/D</th>
+                                <th class="px-6 py-4" data-field="type" data-type="select" data-options="coaAccountTypes">Tipe</th>
+                                <th class="px-6 py-4 text-center" data-field="normal_balance" data-type="select" data-options="coaNormalBalances">Saldo Normal</th>
+                                <th class="px-6 py-4" data-field="parent_id" data-type="select" data-options="coaParentAccounts">Induk</th>
+                                <th class="px-6 py-4 text-center" data-field="entity_id" data-type="select" data-options="coaEntities">Entitas</th>
+                                <th class="px-6 py-4 text-center" data-field="is_cash_bank" data-type="select" data-options="coaYesNo">Kas/Bank</th>
+                                <th class="px-6 py-4" data-field="currency" data-type="text">Mata Uang</th>
+                                <th class="px-6 py-4 text-center" data-field="is_active" data-type="select" data-options="coaActiveStatus">Status</th>
+                                <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="coa-table-body" class="divide-y divide-slate-100 font-medium">
@@ -1082,6 +1085,11 @@
                 .then(data => {
                     entities = data;
                     renderEntityTable();
+                    // loadCoaData() and loadEntitiesData() run independently at page
+                    // load with no guaranteed order -- re-register here too (cheap,
+                    // idempotent) so the COA "Entitas" column's options are complete
+                    // regardless of which of the two finishes last.
+                    if (typeof registerCoaOptions === 'function' && coaList.length) registerCoaOptions();
                 })
                 .catch(err => console.error("Gagal memuat data entitas:", err));
         }
@@ -1325,9 +1333,52 @@
                 .then(res => res.json())
                 .then(data => {
                     coaList = data.accounts || [];
+                    registerCoaOptions();
                     renderCoaTable();
                 })
                 .catch(err => console.error("Gagal memuat COA:", err));
+        }
+
+        TableRowTools.setOptions('coaNodeTypes', [
+            { value: 'header', label: 'Header (H)' },
+            { value: 'detail', label: 'Detail (D)' },
+        ]);
+        TableRowTools.setOptions('coaAccountTypes', [
+            { value: 'asset', label: 'Asset' },
+            { value: 'liability', label: 'Liabilitas' },
+            { value: 'equity', label: 'Ekuitas' },
+            { value: 'revenue', label: 'Revenue' },
+            { value: 'expense', label: 'Expense' },
+        ]);
+        TableRowTools.setOptions('coaNormalBalances', [
+            { value: 'debit', label: 'Debit' },
+            { value: 'credit', label: 'Kredit' },
+        ]);
+        TableRowTools.setOptions('coaYesNo', [
+            { value: '0', label: 'Tidak' },
+            { value: '1', label: 'Ya' },
+        ]);
+        TableRowTools.setOptions('coaActiveStatus', [
+            { value: '1', label: 'Aktif' },
+            { value: '0', label: 'Nonaktif' },
+        ]);
+
+        function registerCoaOptions() {
+            // parent_id options: every header account, PLUS this list intentionally
+            // includes an account that would create a cycle/self-parent if picked --
+            // the server (AccountingController::updateAccount, see detectParentCycle())
+            // is what actually rejects that, not this dropdown. Keeping the option list
+            // simple (no per-row filtering) matches this mechanism's design: the UI stays
+            // generic, the server enforces correctness and returns a clear error.
+            const parentOptions = [{ value: '', label: 'Tanpa Induk (Root)' }].concat(
+                coaList.filter(a => a.node_type === 'header').map(a => ({ value: a.id, label: `${a.code} — ${a.name}` }))
+            );
+            TableRowTools.setOptions('coaParentAccounts', parentOptions);
+
+            const entityOptions = [{ value: '', label: 'Shared (Semua Entitas)' }].concat(
+                entities.map(e => ({ value: e.id, label: e.name }))
+            );
+            TableRowTools.setOptions('coaEntities', entityOptions);
         }
 
         function coaDepth(account, byId, guard = 0) {
@@ -1350,7 +1401,7 @@
 
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
-                tr.dataset.coaId = a.id;
+                tr.dataset.id = a.id;
                 tr.dataset.coaIdx = idx;
 
                 const typeBadge = {
@@ -1389,35 +1440,42 @@
                 const depth = coaDepth(a, byId);
                 const indent = depth > 0 ? `<span class="inline-block" style="width:${depth * 16}px"></span>` : '';
                 const nameWeight = a.node_type === 'header' ? 'font-extrabold text-slate-900' : 'font-bold text-slate-800';
+                const parentAccount = a.parent_id ? byId.get(a.parent_id) : null;
+                const parentLabel = parentAccount ? `${parentAccount.code} — ${parentAccount.name}` : '<span class="text-slate-400 italic text-xs">Tanpa Induk</span>';
 
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="coa-row-check" onchange="updateCopySelectedCoaState()"></td>
-                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600" data-copy="code">${a.code}</td>
-                    <td class="px-6 py-4 ${nameWeight}"><span data-field="name">${indent}${a.name}</span>${cashBankBadge}</td>
-                    <td class="px-6 py-4 text-center" data-copy="node_type">${nodeBadge}</td>
-                    <td class="px-6 py-4" data-copy="type">${typeBadge}</td>
-                    <td class="px-6 py-4 text-center" data-copy="normal_balance">${normalBadge}</td>
-                    <td class="px-6 py-4 text-center text-xs" data-copy="entity">${entityName}</td>
-                    <td class="px-6 py-4 text-center" data-copy="status">${statusBadge}</td>
+                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600" data-field="code">${a.code}</td>
+                    <td class="px-6 py-4 ${nameWeight}" data-field="name">${indent}${a.name}</td>
+                    <td class="px-6 py-4 text-center" data-field="node_type" data-value="${a.node_type}">${nodeBadge}</td>
+                    <td class="px-6 py-4" data-field="type" data-value="${a.type}">${typeBadge}</td>
+                    <td class="px-6 py-4 text-center" data-field="normal_balance" data-value="${a.normal_balance}">${normalBadge}</td>
+                    <td class="px-6 py-4 text-xs" data-field="parent_id" data-value="${a.parent_id || ''}">${parentLabel}</td>
+                    <td class="px-6 py-4 text-center text-xs" data-field="entity_id" data-value="${a.entity_id || ''}">${entityName}</td>
+                    <td class="px-6 py-4 text-center text-xs" data-field="is_cash_bank" data-value="${a.is_cash_bank ? '1' : '0'}">${a.is_cash_bank ? 'Ya' : 'Tidak'}${cashBankBadge}</td>
+                    <td class="px-6 py-4 text-xs" data-field="currency" data-value="${a.currency || ''}">${a.currency || '-'}</td>
+                    <td class="px-6 py-4 text-center" data-field="is_active" data-value="${isActive ? '1' : '0'}">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">${actionsHtml}</td>
                 `;
-                tr.querySelectorAll('[data-copy]').forEach(el => {
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
-                if (isActive) {
-                    wireCoaCellEditors(tr, a, indent);
-                }
                 tbody.appendChild(tr);
             });
         }
 
-        // ===== COA: copy selected (TSV) + inline edit LIMITED to 'name'. =====
-        // Kode/tipe/H-D/normal_balance/entitas/status TIDAK inline-editable: mengubahnya
-        // lewat sini berisiko merusak hierarki & guard ChartOfAccount::assertPostable()
-        // milik laravelbengkel-10. Perubahan struktural tetap lewat modal "Ubah" yang ada.
+        // ===== COA: SEMUA kolom bisa diedit lewat mekanisme global (lihat atribut
+        // data-editable pada tabel di atas) -- code/node_type/tipe/saldo normal/induk/entitas/kas-bank/
+        // mata uang/status. Guard hierarki (siklus, header-berisi-anak-jadi-detail,
+        // kode unik per entitas) ada di server (AccountingController::updateAccount +
+        // detectParentCycle()), BUKAN di sini -- lihat commit terpisah untuk guard+test.
+        // Satu listener trt:saved menyegarkan seluruh baris dari `coaList` supaya badge
+        // warna, indentasi hierarki, dan label induk/entitas ikut benar tanpa perlu
+        // formatDisplay per kolom.
+
+        document.getElementById('coa-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const idx = coaList.findIndex(a => a.id == e.detail.recordId);
+            if (idx !== -1 && e.detail.record) coaList[idx] = e.detail.record;
+            registerCoaOptions();
+            renderCoaTable();
+        });
 
         function toggleSelectAllCoaRows(checkbox) {
             document.querySelectorAll('#coa-table-body .coa-row-check').forEach(cb => { cb.checked = checkbox.checked; });
@@ -1442,49 +1500,22 @@
 
         function copySelectedCoaRows() {
             const checked = document.querySelectorAll('#coa-table-body .coa-row-check:checked');
-            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.coaId));
-            const rows = coaList.filter(a => ids.includes(a.id)).map(a => [
-                a.code, a.name, a.node_type === 'header' ? 'H' : 'D', a.type, a.normal_balance,
-                a.entity ? a.entity.name : 'Shared', (a.is_active !== false) ? 'Aktif' : 'Nonaktif',
-            ]);
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.id));
+            const byId = new Map(coaList.map(a => [a.id, a]));
+            const rows = coaList.filter(a => ids.includes(a.id)).map(a => {
+                const parent = a.parent_id ? byId.get(a.parent_id) : null;
+                return [
+                    a.code, a.name, a.node_type === 'header' ? 'H' : 'D', a.type, a.normal_balance,
+                    parent ? `${parent.code} — ${parent.name}` : '', a.entity ? a.entity.name : 'Shared',
+                    a.is_cash_bank ? 'Ya' : 'Tidak', a.currency || '', (a.is_active !== false) ? 'Aktif' : 'Nonaktif',
+                ];
+            });
             TableRowTools.copyRowsTSV(
-                ['Kode', 'Nama Akun', 'H/D', 'Tipe', 'Saldo Normal', 'Entitas', 'Status'],
+                ['Kode', 'Nama Akun', 'H/D', 'Tipe', 'Saldo Normal', 'Induk', 'Entitas', 'Kas/Bank', 'Mata Uang', 'Status'],
                 rows
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        async function saveCoaName(a, value) {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            const res = await fetch(`/api/accounting/accounts/${a.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                body: JSON.stringify({ name: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireCoaCellEditors(tr, a, indentHtml) {
-            // Only 'name' is inline-editable -- code/H-D/type/normal_balance/entity/status
-            // stay read-only here (they feed ChartOfAccount::assertPostable() and the
-            // hierarchy); structural changes still go through the "Ubah" modal.
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
-                getValue: () => a.name,
-                onSave: (value) => saveCoaName(a, value),
-                onSaved: (value, saved) => { Object.assign(a, saved); },
-                formatDisplay: (value) => {
-                    const escaped = String(value).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
-                    return (indentHtml || '') + escaped;
-                },
-            });
-        }
 
         function toggleCoaNodeTypeFields() {
             const isHeader = document.getElementById("coa-node-type").value === "header";
