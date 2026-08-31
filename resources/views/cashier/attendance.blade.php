@@ -121,6 +121,10 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Pengajuan Kasbon</h3>
                         <p class="text-slate-400 text-xs mt-0.5">Daftar kasbon yang diajukan hari ini. Membutuhkan persetujuan Super Admin.</p>
                     </div>
+                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('kasbon-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                        Salin Tabel
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -145,6 +149,7 @@
     </main>
 
     <!-- JS Logic: Attendance + Kasbon from DB -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];

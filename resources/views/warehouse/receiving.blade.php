@@ -146,7 +146,13 @@
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Item yang Diterima</h3>
-                    <span class="text-xs text-slate-400 font-semibold" id="item_count">0 Item</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-slate-400 font-semibold" id="item_count">0 Item</span>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('items_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600">
@@ -183,6 +189,7 @@
     </main>
 
     <!-- JS Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         // ── Global state ──
         let products = [];

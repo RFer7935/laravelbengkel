@@ -20,6 +20,10 @@
                     </svg>
                     <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Perbandingan Stok Sistem vs Fisik</h2>
                     <span class="ml-auto text-xs text-slate-400" id="products_count">Memuat...</span>
+                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('products_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                        Salin Tabel
+                    </button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600">
@@ -54,6 +58,7 @@
         </div>
     </main>
 
+<script src="{{ asset('js/inline-table-tools.js') }}"></script>
 <script>
 // ── Global state ──
 let products = [];
