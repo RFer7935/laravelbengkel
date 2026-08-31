@@ -145,13 +145,24 @@
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let reportData = [];
+        let srCategories = [];
+        let srBrands = [];
+        let srRacks = [];
 
         // ── Load data ──
         async function loadReport() {
             try {
-                const res = await fetch('/api/warehouse/stock-report');
+                const [res, catRes, brandRes, rackRes] = await Promise.all([
+                    fetch('/api/warehouse/stock-report'),
+                    fetch('/api/categories'),
+                    fetch('/api/brands'),
+                    fetch('/api/rack-locations'),
+                ]);
                 const json = await res.json();
                 reportData = json.products;
+                srCategories = await catRes.json();
+                srBrands = await brandRes.json();
+                srRacks = await rackRes.json();
 
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
@@ -194,20 +205,131 @@
 
                 const rowClass = isLow ? 'bg-amber-50/30' : '';
 
-                return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors">
+                return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}">
                     <td class="px-5 py-3 text-slate-400">${i + 1}</td>
-                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500">${p.sku || '-'}</td>
-                    <td class="px-5 py-3 font-semibold text-slate-700">${escHtml(p.name)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.category)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.brand)}</td>
+                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-field="sku">${p.sku || '-'}</td>
+                    <td class="px-5 py-3 font-semibold text-slate-700" data-field="name">${escHtml(p.name)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="category">${escHtml(p.category)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="brand">${escHtml(p.brand)}</td>
                     <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}">${Math.round(stok)}</td>
-                    <td class="px-5 py-3 text-right text-slate-500">${minStok}</td>
-                    <td class="px-5 py-3 text-right text-slate-600">${fmtRp(p.price)}</td>
+                    <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock">${minStok}</td>
+                    <td class="px-5 py-3 text-right text-slate-600" data-field="price">${fmtRp(p.price)}</td>
                     <td class="px-5 py-3 text-right font-semibold text-slate-700">${fmtRp(nilai)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.rack)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="rack">${escHtml(p.rack)}</td>
                     <td class="px-5 py-3 text-center">${statusBadge}</td>
                 </tr>`;
             }).join('');
+
+            tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
+                const p = reportData.find(x => x.id === Number(tr.dataset.productId));
+                if (p) wireStockReportCellEditors(tr, p);
+            });
+        }
+
+        // ===== Click-to-edit: SKU/Nama/Kategori/Merek/Min. Stok/Lokasi Rak/Harga are
+        // real Product fields with an existing update endpoint (PUT /api/products/{id},
+        // same one master-data/catalog use). Harga here is always price_tier_1 (this page
+        // has no tier selector, unlike admin/catalog), so there is no ambiguity about
+        // which column a save targets. Stok, Nilai Stok, and Status stay uneditable --
+        // they're computed from stock_batches, not a field on the product itself.
+
+        async function saveProductField(p, field, value) {
+            const res = await fetch(`/api/products/${p.id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    if (firstField === 'sku') {
+                        throw { message: 'SKU sudah dipakai produk lain, pilih SKU yang berbeda.' };
+                    }
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireStockReportCellEditors(tr, p) {
+            // Response merging is deliberately narrow (not a full-object Object.assign):
+            // PUT /api/products/{id} returns 'category'/'brand'/'rackLocation' as loaded
+            // relation objects, which would clobber this page's plain name strings (used
+            // for display, search, and TSV copy) if merged wholesale.
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="sku"]'), {
+                getValue: () => p.sku,
+                onSave: (value) => saveProductField(p, 'sku', value),
+                onSaved: (value) => { p.sku = value; },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => p.name,
+                onSave: (value) => saveProductField(p, 'name', value),
+                onSaved: (value) => { p.name = value; },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
+                type: 'select',
+                options: srCategories.map(c => ({ value: c.id, label: c.name })),
+                getValue: () => p.category_id,
+                onSave: (value) => saveProductField(p, 'category_id', Number(value)),
+                onSaved: (value) => {
+                    p.category_id = Number(value);
+                    p.category = (srCategories.find(c => String(c.id) === String(value)) || {}).name || '-';
+                },
+                formatDisplay: (value) => escHtml((srCategories.find(c => String(c.id) === String(value)) || {}).name || '-'),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="brand"]'), {
+                type: 'select',
+                options: srBrands.map(b => ({ value: b.id, label: b.name })),
+                getValue: () => p.brand_id,
+                onSave: (value) => saveProductField(p, 'brand_id', Number(value)),
+                onSaved: (value) => {
+                    p.brand_id = Number(value);
+                    p.brand = (srBrands.find(b => String(b.id) === String(value)) || {}).name || '-';
+                },
+                formatDisplay: (value) => escHtml((srBrands.find(b => String(b.id) === String(value)) || {}).name || '-'),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="min_stock"]'), {
+                type: 'number',
+                getValue: () => p.min_stock,
+                onSave: (value) => saveProductField(p, 'min_stock_threshold', Number(value)),
+                onSaved: (value) => { p.min_stock = Number(value); },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="rack"]'), {
+                type: 'select',
+                options: [{ value: '', label: '(Tanpa Rak)' }].concat(srRacks.map(r => ({ value: r.id, label: r.code }))),
+                getValue: () => p.rack_location_id || '',
+                onSave: (value) => saveProductField(p, 'rack_location_id', value ? Number(value) : null),
+                onSaved: (value) => {
+                    p.rack_location_id = value ? Number(value) : null;
+                    p.rack = value ? ((srRacks.find(r => String(r.id) === String(value)) || {}).code || '-') : '-';
+                },
+                formatDisplay: (value) => escHtml(value ? ((srRacks.find(r => String(r.id) === String(value)) || {}).code || '-') : '-'),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="price"]'), {
+                type: 'number',
+                getValue: () => p.price,
+                onSave: (value) => saveProductField(p, 'price_tier_1', Number(value)),
+                onSaved: (value) => {
+                    p.price = Number(value);
+                    // "Nilai Stok" is stok * price -- keep it in sync without a full reload.
+                    const valueTd = tr.children[8];
+                    if (valueTd) valueTd.textContent = fmtRp((p.stock ?? 0) * p.price);
+                },
+                formatDisplay: (value) => fmtRp(Number(value)),
+            });
         }
 
         // ── Filter ──

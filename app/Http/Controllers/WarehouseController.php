@@ -532,16 +532,19 @@ class WarehouseController extends Controller
                     : (float) $p->total_stock;
 
                 return [
-                    'id'          => $p->id,
-                    'sku'         => $p->sku,
-                    'name'        => $p->name,
-                    'category'    => $p->category?->name ?? '-',
-                    'brand'       => $p->brand?->name ?? '-',
-                    'unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
-                    'stock'       => $stock,
-                    'min_stock'   => $p->min_stock_threshold ?? 0,
-                    'price'       => (float) ($p->price_tier_1 ?? 0),
-                    'rack'        => $p->rackLocation?->code ?? '-',
+                    'id'               => $p->id,
+                    'sku'              => $p->sku,
+                    'name'             => $p->name,
+                    'category'         => $p->category?->name ?? '-',
+                    'category_id'      => $p->category_id,
+                    'brand'            => $p->brand?->name ?? '-',
+                    'brand_id'         => $p->brand_id,
+                    'unit'             => $p->baseUnit?->abbreviation ?? 'Pcs',
+                    'stock'            => $stock,
+                    'min_stock'        => $p->min_stock_threshold ?? 0,
+                    'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'rack'             => $p->rackLocation?->code ?? '-',
+                    'rack_location_id' => $p->rack_location_id,
                 ];
             });
 
