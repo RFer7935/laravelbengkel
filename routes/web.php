@@ -31,6 +31,19 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard-pegawai', function () {
             return view('dashboard-pegawai');
         })->name('dashboard.pegawai');
+
+        // Modul Pegawai — halaman yang pernah 404 karena rute tidak pernah terdaftar.
+        Route::get('/pegawai/antrean', function () {
+            return view('pegawai.antrean');
+        })->name('pegawai.antrean');
+
+        Route::get('/pegawai/riwayat', function () {
+            return view('pegawai.riwayat');
+        })->name('pegawai.riwayat');
+
+        Route::get('/pegawai/stok', function () {
+            return view('pegawai.stok');
+        })->name('pegawai.stok');
     });
 
     // Modul Staf Gudang

@@ -41,6 +41,9 @@ class PageRoleAccessTest extends TestCase
             '/dashboard-admin' => ['/dashboard-admin', ['superAdmin'], ['kasir', 'gudang', 'pegawai']],
             '/dashboard-cashier' => ['/dashboard-cashier', ['superAdmin', 'kasir'], ['gudang', 'pegawai']],
             '/dashboard-pegawai' => ['/dashboard-pegawai', ['superAdmin', 'pegawai'], ['kasir', 'gudang']],
+            '/pegawai/antrean' => ['/pegawai/antrean', ['superAdmin', 'pegawai'], ['kasir', 'gudang']],
+            '/pegawai/riwayat' => ['/pegawai/riwayat', ['superAdmin', 'pegawai'], ['kasir', 'gudang']],
+            '/pegawai/stok' => ['/pegawai/stok', ['superAdmin', 'pegawai'], ['kasir', 'gudang']],
             '/audit-logs' => ['/audit-logs', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/dashboard-warehouse' => ['/dashboard-warehouse', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/warehouse/receiving' => ['/warehouse/receiving', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
@@ -85,5 +88,25 @@ class PageRoleAccessTest extends TestCase
     {
         $response = $this->get($url);
         $response->assertRedirect(route('login'));
+    }
+
+    /**
+     * The antrean/riwayat/stok views are intentionally static "under
+     * development" placeholders with no API/data layer. Assert the route
+     * renders real page content — not just a 200 status (guard against the
+     * "routed but empty" bug seen previously in the katalog modul).
+     */
+    public function test_pegawai_placeholder_pages_render_content(): void
+    {
+        foreach ([
+            ['/pegawai/antrean', 'Antrean Servis'],
+            ['/pegawai/riwayat', 'Riwayat Pengerjaan'],
+            ['/pegawai/stok', 'Cek Stok'],
+        ] as [$url, $label]) {
+            $response = $this->actingAs($this->pegawai)->get($url);
+            $response->assertStatus(200);
+            $response->assertSee('Modul Dalam Pengembangan');
+            $response->assertSee($label);
+        }
     }
 }
