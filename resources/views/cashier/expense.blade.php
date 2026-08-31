@@ -193,17 +193,17 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600">
+                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-3 py-3 w-8"><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
-                                <th class="px-6 py-3">Nama Pengeluaran</th>
-                                <th class="px-6 py-3">Kategori</th>
-                                <th class="px-6 py-3">Pembayar / Alokasi</th>
-                                <th class="px-6 py-3 text-right">Nominal</th>
-                                <th class="px-6 py-3 text-center">Struk</th>
-                                <th class="px-6 py-3 text-center">Status</th>
-                                <th class="px-6 py-3 text-center">Aksi</th>
+                                <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
+                                <th class="px-6 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
+                                <th class="px-6 py-3" data-field="category" data-type="select" data-options="expenseCategoryOptions">Kategori</th>
+                                <th class="px-6 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Pembayar / Alokasi</th>
+                                <th class="px-6 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Struk</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="expense-table-body" class="divide-y divide-slate-50 font-medium">
@@ -260,6 +260,7 @@
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/30 transition-colors";
                 tr.dataset.expenseId = exp.id;
+                tr.dataset.id = exp.id;
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
                 let badgeText = "Pending";
@@ -274,15 +275,20 @@
                 }
 
                 const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+                // Only pending rows carry data-field -- approved/rejected expenses are
+                // locked server-side (see ExpenseController::update), so leaving
+                // data-field off those <td>s here keeps the cell non-clickable instead
+                // of offering an edit that will always 422.
+                const f = isPending ? 'data-field' : 'data-locked-field';
 
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()">
                         <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
-                    <td class="px-6 py-4 text-slate-800 font-semibold" data-field="description">${escHtml(exp.description)}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal" data-field="category">${escHtml(exp.category)}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium" data-field="allocation_type">${escHtml(allocLabel)}</td>
-                    <td class="px-6 py-4 text-right text-slate-850 font-bold" data-field="amount">${formatRp(exp.amount)}</td>
+                    <td class="px-6 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal" ${f}="category">${escHtml(exp.category)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
+                    <td class="px-6 py-4 text-right text-slate-850 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
                             ${exp.receipt_image ? 'Ada Struk' : 'Tanpa Struk'}
@@ -297,9 +303,6 @@
                         ${isPending ? '' : '<span class="text-slate-400">Terkunci</span>'}
                     </td>
                 `;
-                if (isPending) {
-                    wireExpenseCellEditors(tr, exp);
-                }
                 tbody.appendChild(tr);
             });
 
@@ -413,7 +416,10 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Click-to-edit (spreadsheet-style, hanya status pending) ==========
+        // ========== Click-to-edit (spreadsheet-style, hanya status pending), wired via
+        // the global data-editable mechanism. Server still re-checks status===pending
+        // on every save (see ExpenseController::update) -- the data-field/data-locked-
+        // field swap above is a UX nicety, not the actual guard. ==========
 
         const expenseCategoryOptions = [
             { value: 'Utilitas', label: 'Utilitas (Listrik/Air/Internet)' },
@@ -430,61 +436,15 @@
             { value: 'Gudang C', label: 'Gudang C' },
             { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
         ];
+        TableRowTools.setOptions('expenseCategoryOptions', expenseCategoryOptions);
+        TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
 
-        async function saveExpenseField(exp, field, value) {
-            if (exp.status !== 'pending') {
-                throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
-            }
-            const res = await fetch(`/api/expenses/${exp.id}`, {
-                method: 'PUT',
-                headers: csrfHeaders(),
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireExpenseCellEditors(tr, exp) {
-            const onSaved = () => (value, saved) => { Object.assign(exp, saved); };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
-                getValue: () => exp.description,
-                onSave: (value) => saveExpenseField(exp, 'description', value),
-                onSaved: onSaved(),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
-                type: 'select',
-                options: expenseCategoryOptions,
-                getValue: () => exp.category,
-                onSave: (value) => saveExpenseField(exp, 'category', value),
-                onSaved: onSaved(),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="allocation_type"]'), {
-                type: 'select',
-                options: expenseAllocationOptions,
-                getValue: () => exp.allocation_type,
-                onSave: (value) => saveExpenseField(exp, 'allocation_type', value),
-                onSaved: onSaved(),
-                formatDisplay: (value) => value === 'Dibagi Rata' ? 'Dibagi Rata' : ('Entitas ' + value),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="amount"]'), {
-                type: 'number',
-                getValue: () => exp.amount,
-                onSave: (value) => saveExpenseField(exp, 'amount', Number(value)),
-                onSaved: onSaved(),
-                formatDisplay: (value) => formatRp(value),
-            });
-        }
+        document.getElementById('expense-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = expenses.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) expenses[idx] = record;
+            renderExpenseTable();
+        });
     </script>
     @include('partials.footer-scripts')
 </body>
