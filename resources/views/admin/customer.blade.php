@@ -328,6 +328,21 @@
 
         // ========== Render ==========
 
+        const businessTypeLabels = { retail: 'Retail', bengkel: 'Bengkel', langganan: 'Langganan', dealer: 'Dealer' };
+        const businessTypeColors = { retail: 'bg-slate-100 text-slate-600', bengkel: 'bg-emerald-50 text-emerald-700', langganan: 'bg-sky-50 text-sky-700', dealer: 'bg-indigo-50 text-indigo-700' };
+
+        function businessTypeBadgeHtml(bt) {
+            bt = bt || 'retail';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${businessTypeColors[bt]}">${businessTypeLabels[bt] || bt}</span>`;
+        }
+
+        function tierBadgeHtml(tier) {
+            tier = parseInt(tier) || 1;
+            const tierName = tier === 4 ? 'Tier 4 - Dealer' : (tier === 3 ? 'Tier 3 - Agen' : (tier === 2 ? 'Tier 2 - Grosir' : 'Tier 1 - Eceran'));
+            const tierColor = tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
+            return `<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">${tierName}</span>`;
+        }
+
         function renderCustomerTable() {
             const tbody = document.getElementById('customer-table-body');
             const emptyState = document.getElementById('empty-state');
@@ -351,13 +366,6 @@
                     }
                 };
 
-                const tierName = c.price_tier === 4 ? 'Tier 4 - Dealer' : (c.price_tier === 3 ? 'Tier 3 - Agen' : (c.price_tier === 2 ? 'Tier 2 - Grosir' : 'Tier 1 - Eceran'));
-                const tierColor = c.price_tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (c.price_tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (c.price_tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
-
-                const typeLabels = { retail: 'Retail', bengkel: 'Bengkel', langganan: 'Langganan', dealer: 'Dealer' };
-                const typeColors = { retail: 'bg-slate-100 text-slate-600', bengkel: 'bg-emerald-50 text-emerald-700', langganan: 'bg-sky-50 text-sky-700', dealer: 'bg-indigo-50 text-indigo-700' };
-                const bt = c.business_type || 'retail';
-
                 tr.innerHTML = `
                     <td class="px-4 py-4" onclick="event.stopPropagation()">
                         <input type="checkbox" class="customer-row-check" onchange="updateCopySelectedCustomerState()">
@@ -365,29 +373,105 @@
                     <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${c.name}</td>
                     <td class="px-6 py-4 text-slate-500 font-normal font-mono" data-field="phone">${c.phone || '-'}</td>
                     <td class="px-6 py-4 text-slate-500 font-normal" data-field="address">${c.address || '-'}</td>
-                    <td class="px-6 py-4 text-center" data-field="business_type">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${typeColors[bt]}">
-                            ${typeLabels[bt] || bt}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 text-center" data-field="price_tier">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">
-                            ${tierName}
-                        </span>
-                    </td>
+                    <td class="px-6 py-4 text-center" data-field="business_type">${businessTypeBadgeHtml(c.business_type)}</td>
+                    <td class="px-6 py-4 text-center" data-field="price_tier">${tierBadgeHtml(c.price_tier)}</td>
                     <td class="px-6 py-4 text-center text-xs whitespace-nowrap customer-row-actions">
-                        <button onclick="event.stopPropagation(); quickEditCustomerRow('${c.id}')" class="text-emerald-700 hover:text-emerald-900 hover:underline mr-2">Edit Cepat</button>
                         <button onclick="event.stopPropagation(); editCustomer('${c.id}')" class="text-amber-600 hover:text-amber-800 hover:underline mr-2">Edit</button>
                         <button onclick="event.stopPropagation(); deleteCustomer('${c.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
                 `;
-                tr.querySelectorAll('td[data-field]').forEach(td => {
-                    TableRowTools.makeCellCopyable(td, {
-                        getValue: () => td.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
+                wireCustomerCellEditors(tr, c);
                 tbody.appendChild(tr);
+            });
+        }
+
+        // ========== Click-to-edit (spreadsheet-style) ==========
+
+        function customerEditPayload(c, field, value) {
+            // Customer update requires ALL fields (not "sometimes"), so every per-cell
+            // save still sends the full record with just one field swapped out.
+            return {
+                name: field === 'name' ? value : c.name,
+                phone: (field === 'phone' ? value : c.phone) || null,
+                address: (field === 'address' ? value : c.address) || null,
+                business_type: field === 'business_type' ? value : c.business_type,
+                price_tier: parseInt(field === 'price_tier' ? value : c.price_tier),
+            };
+        }
+
+        async function saveCustomerField(c, field, value) {
+            const res = await fetch(`${API_BASE}/${c.id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(customerEditPayload(c, field, value)),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireCustomerCellEditors(tr, c) {
+            const nameTd = tr.querySelector('[data-field="name"]');
+            TableRowTools.makeCellEditable(nameTd, {
+                getValue: () => c.name,
+                onSave: (value) => saveCustomerField(c, 'name', value),
+                onSaved: (value, saved) => { Object.assign(c, saved); },
+            });
+
+            const phoneTd = tr.querySelector('[data-field="phone"]');
+            TableRowTools.makeCellEditable(phoneTd, {
+                getValue: () => c.phone || '',
+                onSave: (value) => saveCustomerField(c, 'phone', value),
+                onSaved: (value, saved) => { Object.assign(c, saved); },
+                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
+            });
+
+            const addressTd = tr.querySelector('[data-field="address"]');
+            TableRowTools.makeCellEditable(addressTd, {
+                getValue: () => c.address || '',
+                onSave: (value) => saveCustomerField(c, 'address', value),
+                onSaved: (value, saved) => { Object.assign(c, saved); },
+                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
+            });
+
+            const typeTd = tr.querySelector('[data-field="business_type"]');
+            TableRowTools.makeCellEditable(typeTd, {
+                type: 'select',
+                options: [
+                    { value: 'retail', label: 'Retail' },
+                    { value: 'bengkel', label: 'Bengkel' },
+                    { value: 'langganan', label: 'Langganan' },
+                    { value: 'dealer', label: 'Dealer' },
+                ],
+                getValue: () => c.business_type || 'retail',
+                onSave: (value) => saveCustomerField(c, 'business_type', value),
+                onSaved: (value, saved) => { Object.assign(c, saved); },
+                formatDisplay: (value) => businessTypeBadgeHtml(value),
+            });
+
+            const tierTd = tr.querySelector('[data-field="price_tier"]');
+            TableRowTools.makeCellEditable(tierTd, {
+                type: 'select',
+                options: [
+                    { value: '1', label: 'Tier 1: Eceran' },
+                    { value: '2', label: 'Tier 2: Grosir' },
+                    { value: '3', label: 'Tier 3: Agen' },
+                    { value: '4', label: 'Tier 4: Dealer' },
+                ],
+                getValue: () => c.price_tier || 1,
+                onSave: (value) => saveCustomerField(c, 'price_tier', value),
+                onSaved: (value, saved) => { Object.assign(c, saved); },
+                formatDisplay: (value) => tierBadgeHtml(value),
             });
         }
 
@@ -424,77 +508,6 @@
                 ['Nama Pelanggan', 'No. Kontak', 'Alamat', 'Jenis Usaha', 'Tingkatan Harga'],
                 rows
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
-        }
-
-        // ========== Inline row edit ==========
-
-        const customerRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama', type: 'text' },
-                { key: 'phone', label: 'No. Kontak', type: 'text' },
-                { key: 'address', label: 'Alamat', type: 'text' },
-                { key: 'business_type', label: 'Jenis Usaha', type: 'select', options: [
-                    { value: 'retail', label: 'Retail' },
-                    { value: 'bengkel', label: 'Bengkel' },
-                    { value: 'langganan', label: 'Langganan' },
-                    { value: 'dealer', label: 'Dealer' },
-                ] },
-                { key: 'price_tier', label: 'Tingkatan Harga', type: 'select', options: [
-                    { value: '1', label: 'Tier 1' },
-                    { value: '2', label: 'Tier 2' },
-                    { value: '3', label: 'Tier 3' },
-                    { value: '4', label: 'Tier 4' },
-                ] },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`td[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.customer-row-actions'),
-            onSave: async (record, changed) => {
-                // customers.update requires ALL fields (not "sometimes"); send the full row.
-                const payload = {
-                    name: changed.name !== undefined ? changed.name : record.name,
-                    phone: (changed.phone !== undefined ? changed.phone : record.phone) || null,
-                    address: (changed.address !== undefined ? changed.address : record.address) || null,
-                    business_type: changed.business_type !== undefined ? changed.business_type : record.business_type,
-                    price_tier: parseInt(changed.price_tier !== undefined ? changed.price_tier : record.price_tier),
-                };
-                const res = await fetch(`${API_BASE}/${record.id}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify(payload),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
-                }
-                return res.json();
-            },
-            onSaved: (tr, saved) => {
-                const idx = customers.findIndex(c => c.id == saved.id);
-                if (idx !== -1) customers[idx] = saved;
-                renderCustomerTable();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.', 'error');
-            },
-        });
-
-        function quickEditCustomerRow(id) {
-            const record = customers.find(c => c.id == id);
-            if (!record) return;
-            const tr = document.querySelector(`#customer-table-body tr[data-customer-id="${id}"]`);
-            if (!tr) return;
-            customerRowEditor.enterEditMode(tr, record);
         }
 
         function highlightRow(activeTr) {
