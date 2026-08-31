@@ -15,17 +15,23 @@ Route::get('/choose-role', function () {
 })->name('choose-role');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard-admin', function () {
-        return view('dashboard-admin');
-    })->name('dashboard.admin');
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/dashboard-admin', function () {
+            return view('dashboard-admin');
+        })->name('dashboard.admin');
+    });
 
-    Route::get('/dashboard-cashier', function () {
-        return view('dashboard-cashier');
-    })->name('dashboard.cashier');
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('/dashboard-cashier', function () {
+            return view('dashboard-cashier');
+        })->name('dashboard.cashier');
+    });
 
-    Route::get('/dashboard-pegawai', function () {
-        return view('dashboard-pegawai');
-    })->name('dashboard.pegawai');
+    Route::middleware('role:super_admin,pegawai')->group(function () {
+        Route::get('/dashboard-pegawai', function () {
+            return view('dashboard-pegawai');
+        })->name('dashboard.pegawai');
+    });
 
     // Modul Staf Gudang
     Route::middleware('role:super_admin,gudang')->group(function () {
@@ -128,7 +134,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
     Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
 
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    });
 
     // Modul Admin & Gudang - Master Data
     Route::middleware('role:super_admin,gudang')->group(function () {

@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Laporan Stok - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+@include('partials.head', ['title' => 'Laporan Stok - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->

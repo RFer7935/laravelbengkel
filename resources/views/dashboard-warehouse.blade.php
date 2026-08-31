@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+@include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro'])
 <style>
     body.modal-open aside,
     body.modal-open main {
