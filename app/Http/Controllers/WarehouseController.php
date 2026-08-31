@@ -8,6 +8,8 @@ use App\Models\GoodsReceivingItem;
 use App\Models\Product;
 use App\Models\RackLocation;
 use App\Models\StockBatch;
+use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use App\Models\Supplier;
 use App\Models\AuditLog;
 use App\Models\ProductNote;
@@ -267,6 +269,103 @@ class WarehouseController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceivingBatch: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── PATCH: koreksi item penerimaan barang (delta-based) ──
+    public function updateReceivingItem(Request $request, GoodsReceivingItem $item)
+    {
+        $request->validate([
+            'delta_quantity'           => 'nullable|numeric',
+            'purchase_price'           => 'nullable|numeric|min:0',
+            'discount_percent'         => 'nullable|numeric|min:0|max:100',
+            'second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'batch_code'               => 'nullable|string|max:255',
+        ]);
+
+        $batch = StockBatch::where('receiving_id', $item->receiving_id)
+            ->where('product_id', $item->product_id)
+            ->first();
+
+        if (!$batch) {
+            return response()->json(['success' => false, 'message' => 'Stock batch terkait tidak ditemukan'], 404);
+        }
+
+        $delta = (float) ($request->input('delta_quantity', 0));
+
+        $newQuantity        = (float) $item->quantity + $delta;
+        $newQuantityBase    = (float) $item->quantity_in_base_unit + $delta;
+        $newReceived        = (float) $batch->quantity_received + $delta;
+        $newRemaining       = (float) $batch->quantity_remaining + $delta;
+
+        if ($delta != 0) {
+            if ($newQuantity <= 0 || $newReceived <= 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: qty hasil koreksi tidak boleh nol atau negatif'], 422);
+            }
+            if ($newRemaining < 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa hasil koreksi tidak boleh negatif (sudah terjual lebih banyak dari pengurangan yang diminta)'], 422);
+            }
+            if ($newRemaining > $newReceived) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa tidak boleh melebihi qty diterima yang baru'], 422);
+            }
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $price = $request->filled('purchase_price') ? (float) $request->purchase_price : (float) $item->purchase_price;
+            $disc1 = $request->filled('discount_percent') ? (float) $request->discount_percent : (float) ($item->discount_percent ?? 0);
+            $disc2 = $request->filled('second_discount_percent') ? (float) $request->second_discount_percent : (float) ($item->second_discount_percent ?? 0);
+
+            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent');
+
+            $itemUpdate = [
+                'quantity'              => $newQuantity,
+                'quantity_in_base_unit' => $newQuantityBase,
+            ];
+
+            $batchUpdate = [
+                'quantity_received'  => $newReceived,
+                'quantity_remaining' => $newRemaining,
+            ];
+
+            if ($priceOrDiscountChanged || $delta != 0) {
+                $subtotal      = $newQuantity * $price;
+                $afterDisc1    = $subtotal * (1 - $disc1 / 100);
+                $totalPrice    = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
+
+                $itemUpdate['purchase_price']          = $price;
+                $itemUpdate['discount_percent']         = $disc1;
+                $itemUpdate['second_discount_percent']  = $disc2;
+                $itemUpdate['discount_amount']          = round($discountAmount, 2);
+                $itemUpdate['total_price']              = round($totalPrice, 2);
+
+                $batchUpdate['purchase_price']  = $price;
+                $batchUpdate['discount_amount'] = round($discountAmount, 2);
+            }
+
+            if ($request->filled('batch_code')) {
+                $batchUpdate['batch_code'] = $request->batch_code;
+            }
+
+            $item->update($itemUpdate);
+            $batch->update($batchUpdate);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi item penerimaan berhasil disimpan',
+                'data'    => [
+                    'item'  => $item->fresh(),
+                    'batch' => $batch->fresh(),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateReceivingItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
