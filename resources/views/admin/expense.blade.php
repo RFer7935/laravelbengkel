@@ -47,12 +47,19 @@
                 <!-- Left: OPEX Ledger with approval workflow (Col Span 2) -->
                 <div class="xl:col-span-2 space-y-6">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                        <h3 class="text-lg font-bold text-slate-800 mb-6">Ledger Persetujuan & Riwayat Pengeluaran</h3>
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-bold text-slate-800">Ledger Persetujuan & Riwayat Pengeluaran</h3>
+                            <button type="button" id="btn-copy-selected-expenses" onclick="copySelectedExpenseRows()" disabled
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                Salin Baris Terpilih
+                            </button>
+                        </div>
 
                         <div class="overflow-x-auto">
                             <table class="w-full border-collapse text-left text-sm text-slate-600">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
                                         <th class="px-4 py-3">Waktu</th>
                                         <th class="px-4 py-3">Nama Pengeluaran</th>
                                         <th class="px-4 py-3">Alokasi</th>
@@ -118,6 +125,7 @@
     </main>
 
     <!-- JS Approval Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let expenses = [];
 
@@ -169,6 +177,7 @@
                 const tr = document.createElement("tr");
                 const isPending = exp.status === "pending";
                 tr.className = `hover:bg-slate-50/30 transition-colors ${!isPending ? 'opacity-70' : ''}`;
+                tr.dataset.expenseId = exp.id;
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
                 let badgeText = "Pending";
@@ -194,29 +203,39 @@
                 const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
                 const createdDate = exp.created_at ? new Date(exp.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (exp.expense_date || 'Hari ini');
 
-                let actionsHtml = `<span class="text-slate-400 text-xs">-</span>`;
+                let actionsHtml = `<span class="text-slate-400 text-xs">Terkunci (sudah diproses)</span>`;
                 if (isPending) {
                     actionsHtml = `
                         <button onclick="approveOpex(${exp.id})" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
                         <button onclick="rejectOpex(${exp.id})" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
+                        <button onclick="quickEditExpenseRow(${exp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline text-xs font-bold">Edit Cepat</button>
                     `;
                 }
 
                 tr.innerHTML = `
-                    <td class="px-4 py-4 text-slate-400 font-normal">${escHtml(createdDate)}</td>
-                    <td class="px-4 py-4">
-                        <span class="text-slate-800 font-semibold block">${escHtml(exp.description)}</span>
-                        <span class="text-[10px] text-slate-400">Kategori: ${escHtml(exp.category)}</span>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
-                    <td class="px-4 py-4 text-slate-600 font-semibold">${escHtml(allocLabel)}</td>
-                    <td class="px-4 py-4 text-right text-slate-800 font-bold">${formatRp(exp.amount)}</td>
+                    <td class="px-4 py-4 text-slate-400 font-normal">${escHtml(createdDate)}</td>
+                    <td class="px-4 py-4 align-top">
+                        <span class="text-slate-800 font-semibold block" data-field="description">${escHtml(exp.description)}</span>
+                        <span class="text-[10px] text-slate-400">Kategori: <span data-field="category" class="font-semibold">${escHtml(exp.category)}</span></span>
+                    </td>
+                    <td class="px-4 py-4 text-slate-600 font-semibold" data-field="allocation_type">${escHtml(allocLabel)}</td>
+                    <td class="px-4 py-4 text-right text-slate-800 font-bold" data-field="amount">${formatRp(exp.amount)}</td>
                     <td class="px-4 py-4 text-center">
                         <span class="status-badge inline-flex items-center px-3 py-1 rounded-full ${badgeClass} text-[10px] font-extrabold uppercase tracking-wide">
                             ${badgeText}
                         </span>
                     </td>
-                    <td class="px-4 py-4 text-center space-x-1">${actionsHtml}</td>
+                    <td class="px-4 py-4 text-center space-x-1 whitespace-nowrap expense-row-actions">${actionsHtml}</td>
                 `;
+                tr.querySelectorAll('[data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => el.textContent.trim(),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
                 tbody.appendChild(tr);
             });
 
@@ -273,6 +292,100 @@
                 showToast('Gagal: ' + e.message);
             }
         };
+
+        // ========== Copy selected rows (TSV) ==========
+
+        function toggleSelectAllExpenseRows(checkbox) {
+            document.querySelectorAll('#opex-table-body .expense-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedExpenseState();
+        }
+
+        function updateCopySelectedExpenseState() {
+            const checked = document.querySelectorAll('#opex-table-body .expense-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-expenses');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedExpenseRows() {
+            const checked = document.querySelectorAll('#opex-table-body .expense-row-check:checked');
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
+            const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
+                exp.expense_date || exp.created_at || '', exp.description, exp.category,
+                exp.allocation_type, exp.amount, exp.status,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Waktu', 'Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // ========== Inline row edit (hanya status pending) ==========
+
+        const expenseRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'description', label: 'Nama Pengeluaran', type: 'text' },
+                { key: 'category', label: 'Kategori', type: 'text' },
+                { key: 'allocation_type', label: 'Alokasi', type: 'select', options: [
+                    { value: 'Andi', label: 'Entitas Andi' },
+                    { value: 'Budi', label: 'Entitas Budi' },
+                    { value: 'Ceci', label: 'Entitas Ceci' },
+                    { value: 'Dibagi Rata', label: 'Dibagi Rata' },
+                ] },
+                { key: 'amount', label: 'Nominal', type: 'number' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.expense-row-actions'),
+            onSave: async (record, changed) => {
+                if (record.status !== 'pending') {
+                    throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
+                }
+                const res = await fetch(`/api/expenses/${record.id}`, {
+                    method: 'PUT',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify(changed),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadExpenses();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditExpenseRow(id) {
+            const record = expenses.find(e => e.id == id);
+            if (!record) return;
+            if (record.status !== 'pending') {
+                showToast('Pengeluaran yang sudah diproses tidak bisa diedit.');
+                return;
+            }
+            const tr = document.querySelector(`#opex-table-body tr[data-expense-id="${id}"]`);
+            if (!tr) return;
+            expenseRowEditor.enterEditMode(tr, record);
+        }
     </script>
     @include('partials.footer-scripts')
 </body>

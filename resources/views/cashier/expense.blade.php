@@ -186,18 +186,24 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Pengeluaran Hari Ini</h3>
                         <p class="text-slate-400 text-xs mt-0.5">Daftar pencatatan pengeluaran harian dan status persetujuan.</p>
                     </div>
+                    <button type="button" id="btn-copy-selected-expenses" onclick="copySelectedExpenseRows()" disabled
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                        Salin Baris Terpilih
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                <th class="px-3 py-3 w-8"><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
                                 <th class="px-6 py-3">Nama Pengeluaran</th>
                                 <th class="px-6 py-3">Kategori</th>
                                 <th class="px-6 py-3">Pembayar / Alokasi</th>
                                 <th class="px-6 py-3 text-right">Nominal</th>
                                 <th class="px-6 py-3 text-center">Struk</th>
                                 <th class="px-6 py-3 text-center">Status</th>
+                                <th class="px-6 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="expense-table-body" class="divide-y divide-slate-50 font-medium">
@@ -211,6 +217,7 @@
     </main>
 
     <!-- JS Form Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let expenses = [];
 
@@ -240,7 +247,7 @@
                 renderExpenseTable();
             } catch (e) {
                 console.error('loadExpenses error:', e);
-                document.getElementById('expense-table-body').innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Gagal memuat data pengeluaran.</td></tr>';
+                document.getElementById('expense-table-body').innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400 text-sm">Gagal memuat data pengeluaran.</td></tr>';
             }
         }
 
@@ -252,9 +259,11 @@
             expenses.forEach(exp => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/30 transition-colors";
+                tr.dataset.expenseId = exp.id;
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
                 let badgeText = "Pending";
+                const isPending = exp.status === "pending";
                 if (exp.status === "approved") {
                     badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-100/50";
                     badgeText = "Disetujui";
@@ -267,10 +276,13 @@
                 const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-semibold">${escHtml(exp.description)}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${escHtml(exp.category)}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium">${escHtml(allocLabel)}</td>
-                    <td class="px-6 py-4 text-right text-slate-850 font-bold">${formatRp(exp.amount)}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
+                    </td>
+                    <td class="px-6 py-4 text-slate-800 font-semibold" data-field="description">${escHtml(exp.description)}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal" data-field="category">${escHtml(exp.category)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium" data-field="allocation_type">${escHtml(allocLabel)}</td>
+                    <td class="px-6 py-4 text-right text-slate-850 font-bold" data-field="amount">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
                             ${exp.receipt_image ? 'Ada Struk' : 'Tanpa Struk'}
@@ -281,14 +293,23 @@
                             ${badgeText}
                         </span>
                     </td>
+                    <td class="px-6 py-4 text-center text-xs whitespace-nowrap expense-row-actions">
+                        ${isPending ? `<button onclick="quickEditExpenseRow(${exp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline">Edit Cepat</button>` : `<span class="text-slate-400">Terkunci</span>`}
+                    </td>
                 `;
+                tr.querySelectorAll('[data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => el.textContent.trim(),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
                 tbody.appendChild(tr);
             });
 
             document.getElementById('total-expense').innerText = formatRp(totalApproved);
 
             if (expenses.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
             }
         }
 
@@ -359,6 +380,106 @@
                 showToast('Gagal menyimpan pengeluaran: ' + e.message);
             }
         };
+
+        // ========== Copy selected rows (TSV) ==========
+
+        function toggleSelectAllExpenseRows(checkbox) {
+            document.querySelectorAll('#expense-table-body .expense-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedExpenseState();
+        }
+
+        function updateCopySelectedExpenseState() {
+            const checked = document.querySelectorAll('#expense-table-body .expense-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-expenses');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedExpenseRows() {
+            const checked = document.querySelectorAll('#expense-table-body .expense-row-check:checked');
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
+            const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
+                exp.description, exp.category, exp.allocation_type, exp.amount, exp.status,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // ========== Inline row edit (hanya status pending) ==========
+
+        const expenseRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'description', label: 'Nama Pengeluaran', type: 'text' },
+                { key: 'category', label: 'Kategori', type: 'select', options: [
+                    { value: 'Utilitas', label: 'Utilitas (Listrik/Air/Internet)' },
+                    { value: 'Kebersihan', label: 'Alat & Bahan Kebersihan' },
+                    { value: 'Alat Tulis', label: 'Alat Tulis Kantor (ATK)' },
+                    { value: 'Konsumsi', label: 'Konsumsi Staf & Pegawai' },
+                    { value: 'Suku Cadang Urgent', label: 'Suku Cadang Urgent (Beli Eceran)' },
+                    { value: 'Lainnya', label: 'Lain-lain' },
+                ] },
+                { key: 'allocation_type', label: 'Alokasi', type: 'select', options: [
+                    { value: 'Gudang A', label: 'Gudang A' },
+                    { value: 'Gudang B', label: 'Gudang B' },
+                    { value: 'Gudang C', label: 'Gudang C' },
+                    { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
+                ] },
+                { key: 'amount', label: 'Nominal', type: 'number' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.expense-row-actions'),
+            onSave: async (record, changed) => {
+                if (record.status !== 'pending') {
+                    throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
+                }
+                const res = await fetch(`/api/expenses/${record.id}`, {
+                    method: 'PUT',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify(changed),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadExpenses();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditExpenseRow(id) {
+            const record = expenses.find(e => e.id == id);
+            if (!record) return;
+            if (record.status !== 'pending') {
+                showToast('Pengeluaran yang sudah diproses tidak bisa diedit.');
+                return;
+            }
+            const tr = document.querySelector(`#expense-table-body tr[data-expense-id="${id}"]`);
+            if (!tr) return;
+            expenseRowEditor.enterEditMode(tr, record);
+        }
     </script>
     @include('partials.footer-scripts')
 </body>
