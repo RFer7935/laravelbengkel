@@ -40,6 +40,17 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_pos_page_sales_history_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- the sales-today-body table was
+        // migrated from per-row manual wiring to the global data-editable mechanism.
+        $response = $this->actingAs($this->kasirUser)->get('/pos-transaction');
+        $response->assertStatus(200);
+        $response->assertSee('sales-today-body', false);
+        $response->assertSee('data-resource="/api/sales"', false);
+        $response->assertSee('data-field="customer_name"', false);
+    }
+
     public function test_master_data_page_returns_successful_response(): void
     {
         $response = $this->actingAs($this->adminUser)->get('/admin/master-data');

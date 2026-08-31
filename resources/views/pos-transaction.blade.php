@@ -316,15 +316,15 @@
                     </div>
                 </div>
                 <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs">
+                    <table class="w-full text-xs" data-editable data-resource="/api/sales">
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                                <th class="text-left pb-3 pr-2">Invoice</th>
-                                <th class="text-left pb-3 pr-2">Pelanggan</th>
-                                <th class="text-left pb-3 pr-2">Items</th>
-                                <th class="text-right pb-3 pr-2">Total</th>
-                                <th class="text-center pb-3 pr-2">Status</th>
-                                <th class="text-right pb-3">Aksi</th>
+                                <th class="text-left pb-3 pr-2" data-readonly>Invoice</th>
+                                <th class="text-left pb-3 pr-2" data-field="customer_name" data-type="text">Pelanggan</th>
+                                <th class="text-left pb-3 pr-2" data-readonly>Items</th>
+                                <th class="text-right pb-3 pr-2" data-readonly>Total</th>
+                                <th class="text-center pb-3 pr-2" data-readonly>Status</th>
+                                <th class="text-right pb-3" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="sales-today-body">
@@ -631,9 +631,9 @@
                     sales.forEach(s => { todaySalesData[s.id] = s; });
 
                     tbody.innerHTML = sales.map(s => `
-                        <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}">
+                        <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
                             <td class="py-3 pr-2 font-bold text-slate-800">${s.invoice_number || s.id}</td>
-                            <td class="py-3 pr-2 text-slate-600" data-field="customer_name">${s.customer_name || 'Umum'}</td>
+                            <td class="py-3 pr-2 text-slate-600" data-field="customer_name" data-value="${(s.customer_name || '').replace(/"/g, '&quot;')}">${s.customer_name || 'Umum'}</td>
                             <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
                             <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
                             <td class="py-3 pr-2 text-center">
@@ -649,53 +649,30 @@
                             </td>
                         </tr>
                     `).join('');
-
-                    tbody.querySelectorAll('tr[data-sale-id]').forEach(tr => {
-                        const s = todaySalesData[Number(tr.dataset.saleId)];
-                        if (s) wireSaleCellEditors(tr, s);
-                    });
                 })
                 .catch(() => {
                     tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
                 });
         }
 
-        // ===== Click-to-edit: sale header fields. Only 'customer_name' is a visible
-        // column in this summary table today -- notes/customer_phone/plate_number/
-        // motorcycle_type are also safe (see SaleController::update) but aren't shown
-        // as columns here, so they're not wired; adding columns for them is a UI-scope
-        // decision, not done here. items[]/payment_method/totals are not editable from
-        // this table at all -- see the note on SaleController::update(). =====
+        // ===== Click-to-edit: sale header fields, wired via the global data-editable
+        // mechanism. Only 'customer_name' is a visible column in this summary table
+        // today -- notes/customer_phone/plate_number/motorcycle_type are also safe (see
+        // SaleController::update) but aren't shown as columns here, so they're not
+        // wired; adding columns for them is a UI-scope decision, not done here.
+        // items[]/payment_method/totals are not editable from this table at all -- see
+        // the note on SaleController::update(). =====
 
-        async function saveSaleField(s, field, value) {
-            const res = await fetch(`/api/sales/${s.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        document.getElementById('sales-today-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, field, value, record, recordId } = e.detail;
+            const saved = (record && record.data) ? record.data : record;
+            if (todaySalesData[recordId] && saved) Object.assign(todaySalesData[recordId], saved);
+
+            if (field === 'customer_name') {
+                td.dataset.value = value || '';
+                td.textContent = value || 'Umum';
             }
-            const body = await res.json();
-            return body.data || body;
-        }
-
-        function wireSaleCellEditors(tr, s) {
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="customer_name"]'), {
-                getValue: () => s.customer_name || '',
-                onSave: (value) => saveSaleField(s, 'customer_name', value),
-                onSaved: (value, saved) => { Object.assign(s, saved); },
-                formatDisplay: (value) => {
-                    const escaped = String(value).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-                    return value ? escaped : 'Umum';
-                },
-            });
-        }
+        });
 
         // ── Void Past Sale with Damaged Flag ──
         let voidTargetSaleId = null;
