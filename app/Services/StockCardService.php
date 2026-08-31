@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\StockBatch;
+use App\Models\SaleItemBatch;
+use App\Models\PhysicalStockLog;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+class StockCardService
+{
+    // KONTRAK: physical_stock_logs yang dibaca kartu stok HANYA mutasi yang tidak
+    // terwakili stock_batches/sale_item_batches. JANGAN tambah 'opname_surplus',
+    // 'sale', 'receiving' — itu sudah dihitung dari tabel batch (double-count).
+    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale'];
+
+    /**
+     * Get stock card ledger entries for a product.
+     *
+     * @param int $productId
+     * @param int|null $entityId
+     * @param string|null $dateFrom (Y-m-d)
+     * @param string|null $dateTo (Y-m-d)
+     * @return array
+     */
+    public function getStockCard(int $productId, ?int $entityId = null, ?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $product = Product::with(['baseUnit:id,name,abbreviation', 'category:id,name', 'rackLocation:id,code'])->findOrFail($productId);
+
+        $dateFrom = $dateFrom ? Carbon::parse($dateFrom)->startOfDay() : null;
+        $dateTo   = $dateTo ? Carbon::parse($dateTo)->endOfDay() : null;
+
+        // 1. Calculate Beginning Stock (Saldo Awal) before $dateFrom
+        $beginningStock = 0;
+        if ($dateFrom) {
+            // Incoming before $dateFrom
+            $inBefore = DB::table('stock_batches')
+                ->where('product_id', $productId)
+                ->where('received_at', '<', $dateFrom);
+            if ($entityId) $inBefore->where('entity_id', $entityId);
+            $totalInBefore = (float) $inBefore->sum('quantity_received');
+
+            // Outgoing before $dateFrom (via sale_item_batches -> stock_batches)
+            $outBefore = DB::table('sale_item_batches as sib')
+                ->join('stock_batches as sb', 'sib.stock_batch_id', '=', 'sb.id')
+                ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
+                ->join('sales as s', 'si.sale_id', '=', 's.id')
+                ->where('sb.product_id', $productId)
+                ->where('s.status', 'completed')
+                ->where('s.created_at', '<', $dateFrom);
+            if ($entityId) $outBefore->where('sb.entity_id', $entityId);
+            $totalOutBefore = (float) $outBefore->sum('sib.quantity_deducted');
+
+            // Include physical stock logs adjustment before $dateFrom (opname shortage, void_sale, bundle_assembly)
+            $logAdjBeforeQuery = DB::table('physical_stock_logs')
+                ->where('product_id', $productId)
+                ->whereIn('event_type', ['opname_shortage', 'void_sale', 'bundle_assembly'])
+                ->where('created_at', '<', $dateFrom);
+            if ($entityId) $logAdjBeforeQuery->where('entity_id', $entityId);
+            $logAdjBefore = (float) $logAdjBeforeQuery->sum('qty_change');
+
+            $beginningStock = $totalInBefore - $totalOutBefore + $logAdjBefore;
+        }
+
+        // 2. Fetch Movements within range (or all if dateFrom is null)
+        $movements = collect();
+
+        // A. Goods Receiving & Stock Opname Surplus (from stock_batches)
+        $batchQuery = DB::table('stock_batches as sb')
+            ->leftJoin('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
+            ->leftJoin('suppliers as sup', 'sb.supplier_id', '=', 'sup.id')
+            ->leftJoin('entities as e', 'sb.entity_id', '=', 'e.id')
+            ->select(
+                'sb.id as ref_id',
+                'sb.received_at as date',
+                'sb.entity_id',
+                'e.name as entity_name',
+                'sb.quantity_received as qty_in',
+                DB::raw('0 as qty_out'),
+                'sb.purchase_price as hpp',
+                'gr.receipt_number',
+                'sup.name as party_name',
+                DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' ELSE 'Opname Surplus / Stock In' END as type"),
+                DB::raw("CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, 'Batch #', sb.id), ' | Supplier: ', COALESCE(sup.name, '-')) as description")
+            )
+            ->where('sb.product_id', $productId);
+
+        if ($entityId) $batchQuery->where('sb.entity_id', $entityId);
+        if ($dateFrom)  $batchQuery->where('sb.received_at', '>=', $dateFrom);
+        if ($dateTo)    $batchQuery->where('sb.received_at', '<=', $dateTo);
+
+        foreach ($batchQuery->get() as $item) {
+            $movements->push([
+                'date'         => $item->date,
+                'type'         => $item->type,
+                'document_no'   => $item->receipt_number ?? ('BATCH-' . $item->ref_id),
+                'party_name'   => $item->party_name ?? '-',
+                'entity_name'  => $item->entity_name ?? '-',
+                'qty_in'       => (float) $item->qty_in,
+                'qty_out'      => 0,
+                'hpp'          => (float) $item->hpp,
+                'description'  => $item->description,
+            ]);
+        }
+
+        // B. POS Sales Outgoing (from sale_item_batches)
+        $saleQuery = DB::table('sale_item_batches as sib')
+            ->join('stock_batches as sb', 'sib.stock_batch_id', '=', 'sb.id')
+            ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
+            ->join('sales as s', 'si.sale_id', '=', 's.id')
+            ->leftJoin('customers as c', 's.customer_id', '=', 'c.id')
+            ->leftJoin('entities as e', 'sb.entity_id', '=', 'e.id')
+            ->select(
+                's.id as ref_id',
+                's.created_at as date',
+                'sb.entity_id',
+                'e.name as entity_name',
+                DB::raw('0 as qty_in'),
+                'sib.quantity_deducted as qty_out',
+                'sib.hpp_at_sale as hpp',
+                's.invoice_number',
+                'c.name as party_name',
+                DB::raw("'Penjualan POS' as type"),
+                DB::raw("CONCAT('Faktur POS: ', s.invoice_number, ' | Customer: ', COALESCE(c.name, 'Umum')) as description")
+            )
+            ->where('sb.product_id', $productId)
+            ->where('s.status', 'completed');
+
+        if ($entityId) $saleQuery->where('sb.entity_id', $entityId);
+        if ($dateFrom)  $saleQuery->where('s.created_at', '>=', $dateFrom);
+        if ($dateTo)    $saleQuery->where('s.created_at', '<=', $dateTo);
+
+        foreach ($saleQuery->get() as $item) {
+            $movements->push([
+                'date'         => $item->date,
+                'type'         => $item->type,
+                'document_no'   => $item->invoice_number,
+                'party_name'   => $item->party_name ?? 'Umum',
+                'entity_name'  => $item->entity_name ?? '-',
+                'qty_in'       => 0,
+                'qty_out'      => (float) $item->qty_out,
+                'hpp'          => (float) $item->hpp,
+                'description'  => $item->description,
+            ]);
+        }
+
+        // C. Physical Stock Logs (Opname Shortage, Transfers, etc.)
+        $logQuery = DB::table('physical_stock_logs as psl')
+            ->leftJoin('entities as e', 'psl.entity_id', '=', 'e.id')
+            ->leftJoin('users as u', 'psl.user_id', '=', 'u.id')
+            ->select(
+                'psl.id',
+                'psl.created_at as date',
+                'psl.entity_id',
+                'e.name as entity_name',
+                'psl.event_type',
+                'psl.qty_change',
+                'psl.notes',
+                'u.name as party_name'
+            )
+            ->where('psl.product_id', $productId)
+            ->whereIn('psl.event_type', self::LOG_EVENTS);
+
+        if ($entityId) $logQuery->where('psl.entity_id', $entityId);
+        if ($dateFrom)  $logQuery->where('psl.created_at', '>=', $dateFrom);
+        if ($dateTo)    $logQuery->where('psl.created_at', '<=', $dateTo);
+
+        foreach ($logQuery->get() as $item) {
+            $qtyChange = (float) $item->qty_change;
+            $qtyIn  = $qtyChange > 0 ? $qtyChange : 0;
+            $qtyOut = $qtyChange < 0 ? abs($qtyChange) : 0;
+
+            $typeLabel = match($item->event_type) {
+                'opname_shortage' => 'Opname Shortage',
+                'rack_transfer'   => 'Transfer Rak',
+                'bundle_assembly' => 'Assembly Bundling',
+                'void_sale'       => 'Void Transaksi (Stok Kembali)',
+                default           => 'Penyesuaian Fisik',
+            };
+
+            $movements->push([
+                'date'         => $item->date,
+                'type'         => $typeLabel,
+                'document_no'   => 'LOG-' . $item->id,
+                'party_name'   => $item->party_name ?? 'System',
+                'entity_name'  => $item->entity_name ?? '-',
+                'qty_in'       => $qtyIn,
+                'qty_out'      => $qtyOut,
+                'hpp'          => 0,
+                'description'  => $item->notes ?? $typeLabel,
+            ]);
+        }
+
+        // 3. Sort Chronologically & Calculate Running Balance (Saldo Akhir)
+        $sortedMovements = $movements->sortBy('date')->values();
+        $runningBalance  = $beginningStock;
+
+        $ledger = [];
+        foreach ($sortedMovements as $mov) {
+            $runningBalance += ($mov['qty_in'] - $mov['qty_out']);
+            $mov['balance']  = $runningBalance;
+            $ledger[] = $mov;
+        }
+
+        return [
+            'product' => [
+                'id'         => $product->id,
+                'sku'        => $product->sku,
+                'name'       => $product->name,
+                'category'   => $product->category?->name ?? '-',
+                'unit'       => $product->baseUnit?->abbreviation ?? 'pcs',
+                'rack'       => $product->rackLocation?->code ?? '-',
+                'total_stock'=> (float) $product->total_stock,
+            ],
+            'filters' => [
+                'entity_id' => $entityId,
+                'date_from' => $dateFrom?->format('Y-m-d'),
+                'date_to'   => $dateTo?->format('Y-m-d'),
+            ],
+            'beginning_stock' => $beginningStock,
+            'ending_stock'    => $runningBalance,
+            'total_in'        => collect($ledger)->sum('qty_in'),
+            'total_out'       => collect($ledger)->sum('qty_out'),
+            'ledger'          => $ledger,
+        ];
+    }
+}

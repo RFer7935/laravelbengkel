@@ -27,7 +27,15 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 tests
-Pdocument/
 REVISI-ANALISIS.md
+walkthrough.md
+ANALISIS-CUSTOM-UI-BUILDER.md
+AUDIT_REVISI.md
+AUDIT-REVISI-2026-08-27.md
+AUDIT.md
+revisi.txt
+Pdocument/
 graphify-out/
-docs
+docs/
+.hermes/plans/
+DOKUMENTASI_SISTEM.md

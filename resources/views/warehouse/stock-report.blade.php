@@ -75,12 +75,19 @@
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
                 <!-- Header -->
                 <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6h16.5M3.75 12h16.5m-16.5 6h16.5" />
-                        </svg>
-                        <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Suku Cadang</h3>
-                        <span class="text-xs text-slate-400 font-semibold ml-2" id="filter-count"></span>
+                    <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6h16.5M3.75 12h16.5m-16.5 6h16.5" />
+                            </svg>
+                            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Suku Cadang</h3>
+                            <span class="text-xs text-slate-400 font-semibold ml-2" id="filter-count"></span>
+                        </div>
+                        <!-- View Toggle: Daftar Stok vs Kartu Stok -->
+                        <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="switchView('list')" id="tab_btn_list" class="px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all">Daftar Stok</button>
+                            <button type="button" onclick="switchView('card')" id="tab_btn_card" class="px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Kartu Stok (iPOS)</button>
+                        </div>
                     </div>
                     <div class="flex items-center gap-3">
                         <!-- Search -->
@@ -109,7 +116,7 @@
                 </div>
 
                 <!-- Table -->
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto" id="section_stock_list">
                     <table class="w-full border-collapse text-left text-xs text-slate-600">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -124,12 +131,82 @@
                                 <th class="px-5 py-4 text-right">Nilai Stok</th>
                                 <th class="px-5 py-4">Lokasi Rak</th>
                                 <th class="px-5 py-4 text-center">Status</th>
+                                <th class="px-5 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="report-tbody">
-                            <tr><td colspan="11" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
+                            <tr><td colspan="12" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Kartu Stok View (Revisi #36, #41) -->
+                <div id="section_stock_card" class="p-6 space-y-6 hidden border-t border-slate-100 bg-slate-50/30">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Produk</label>
+                                <select id="card_product_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                    <option value="">-- Pilih Produk --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Entitas / Gudang</label>
+                                <select id="card_entity_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                    <option value="">Semua Entitas (Agregat)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Dari Tanggal</label>
+                                <input type="date" id="card_date_from" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Sampai Tanggal</label>
+                                <input type="date" id="card_date_to" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Mutasi Kartu Stok -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Saldo Awal</span>
+                            <p class="text-lg font-black text-slate-700" id="card_sum_beg">0</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                            <span class="text-[10px] font-bold text-emerald-600 uppercase">Total Masuk (+)</span>
+                            <p class="text-lg font-black text-emerald-600" id="card_sum_in">0</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                            <span class="text-[10px] font-bold text-rose-600 uppercase">Total Keluar (-)</span>
+                            <p class="text-lg font-black text-rose-600" id="card_sum_out">0</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                            <span class="text-[10px] font-bold text-indigo-600 uppercase">Saldo Akhir</span>
+                            <p class="text-lg font-black text-indigo-600" id="card_sum_end">0</p>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Ledger Mutasi -->
+                    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                    <th class="p-3">Tanggal / Waktu</th>
+                                    <th class="p-3">No. Dokumen / Bon</th>
+                                    <th class="p-3">Tipe Mutasi</th>
+                                    <th class="p-3">Entitas</th>
+                                    <th class="p-3 text-right">Masuk (+)</th>
+                                    <th class="p-3 text-right">Keluar (-)</th>
+                                    <th class="p-3 text-right">Saldo</th>
+                                    <th class="p-3">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="card_ledger_tbody" class="divide-y divide-slate-100 font-medium text-slate-700">
+                                <tr><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -201,6 +278,11 @@
                     <td class="px-5 py-3 text-right font-semibold text-slate-700">${fmtRp(nilai)}</td>
                     <td class="px-5 py-3 text-slate-500">${escHtml(p.rack)}</td>
                     <td class="px-5 py-3 text-center">${statusBadge}</td>
+                    <td class="px-5 py-3 text-center">
+                        <button type="button" onclick="viewProductStockCard(${p.id})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-bold transition-all cursor-pointer">
+                            Kartu Stok
+                        </button>
+                    </td>
                 </tr>`;
             }).join('');
         }
@@ -271,6 +353,124 @@
         function fmtRp(v) {
             const n = Math.round(v ?? 0);
             return n ? n.toLocaleString('id-ID') : '0';
+        }
+
+        // ── Kartu Stok Logic (Revisi #36, #41) ──
+        function switchView(view) {
+            const listSec = document.getElementById('section_stock_list');
+            const cardSec = document.getElementById('section_stock_card');
+            const btnList = document.getElementById('tab_btn_list');
+            const btnCard = document.getElementById('tab_btn_card');
+
+            if (view === 'card') {
+                listSec.classList.add('hidden');
+                cardSec.classList.remove('hidden');
+                btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
+                btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
+                populateProductSelect();
+                populateEntitySelect();
+            } else {
+                cardSec.classList.add('hidden');
+                listSec.classList.remove('hidden');
+                btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
+                btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
+            }
+        }
+
+        function populateProductSelect() {
+            const select = document.getElementById('card_product_id');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">-- Pilih Produk --</option>';
+
+            reportData.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = `${p.name} (${p.sku || '-'})`;
+                if (p.id == currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        async function populateEntitySelect() {
+            const select = document.getElementById('card_entity_id');
+            if (select.options.length > 1) return;
+
+            try {
+                const res = await fetch('/api/warehouse/entities');
+                const entities = await res.json();
+                entities.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = e.name;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function viewProductStockCard(productId) {
+            switchView('card');
+            document.getElementById('card_product_id').value = productId;
+            loadStockCard();
+        }
+
+        async function loadStockCard() {
+            const productId = document.getElementById('card_product_id').value;
+            const entityId  = document.getElementById('card_entity_id').value;
+            const dateFrom  = document.getElementById('card_date_from').value;
+            const dateTo    = document.getElementById('card_date_to').value;
+
+            const tbody = document.getElementById('card_ledger_tbody');
+            if (!productId) {
+                tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
+
+            try {
+                let url = `/api/warehouse/stock-card?product_id=${productId}`;
+                if (entityId) url += `&entity_id=${entityId}`;
+                if (dateFrom) url += `&date_from=${dateFrom}`;
+                if (dateTo)   url += `&date_to=${dateTo}`;
+
+                const res = await fetch(url);
+                const result = await res.json();
+
+                if (!result.success) throw new Error(result.message || 'Gagal memuat');
+
+                const data = result.data;
+                document.getElementById('card_sum_beg').textContent = data.beginning_stock + ' ' + data.product.unit;
+                document.getElementById('card_sum_in').textContent  = '+' + data.total_in + ' ' + data.product.unit;
+                document.getElementById('card_sum_out').textContent = '-' + data.total_out + ' ' + data.product.unit;
+                document.getElementById('card_sum_end').textContent = data.ending_stock + ' ' + data.product.unit;
+
+                if (!data.ledger || data.ledger.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.ledger.map(row => {
+                    const inStr  = row.qty_in > 0 ? `<span class="text-emerald-600 font-bold">+${row.qty_in}</span>` : '-';
+                    const outStr = row.qty_out > 0 ? `<span class="text-rose-600 font-bold">-${row.qty_out}</span>` : '-';
+                    return `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="p-3 whitespace-nowrap text-slate-500">${row.date || '-'}</td>
+                            <td class="p-3 font-mono font-bold text-slate-700 whitespace-nowrap">${row.document_no || '-'}</td>
+                            <td class="p-3 font-semibold text-slate-800">${row.type}</td>
+                            <td class="p-3 text-slate-500">${row.entity_name}</td>
+                            <td class="p-3 text-right">${inStr}</td>
+                            <td class="p-3 text-right">${outStr}</td>
+                            <td class="p-3 text-right font-black text-slate-800">${row.balance}</td>
+                            <td class="p-3 text-slate-500 text-xs">${escHtml(row.description)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error(err);
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
+            }
         }
 
         document.addEventListener('DOMContentLoaded', loadReport);

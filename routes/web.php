@@ -60,6 +60,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/purchase-summary',[\App\Http\Controllers\WarehouseController::class, 'getPurchaseSummary']);
             Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
+            Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard']);
+            Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
@@ -153,6 +155,7 @@ Route::middleware(['auth'])->group(function () {
 // ===== M2-M3 API Routes: Master Data & Price Engine =====
 // Note: No auth middleware — your partner adds that later (Phase 2 plan).
 Route::prefix('api')->group(function () {
+    Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
     Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
     Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
     Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
@@ -207,15 +210,19 @@ Route::prefix('api')->group(function () {
     Route::post('server/heartbeat', [\App\Http\Controllers\Api\ServerHealthController::class, 'heartbeat']);
 
     // ===== Backup Management =====
-    Route::get('backups', [\App\Http\Controllers\Api\BackupController::class, 'index']);
-    Route::get('backups/status', [\App\Http\Controllers\Api\BackupController::class, 'status']);
-    Route::post('backups/create', [\App\Http\Controllers\Api\BackupController::class, 'create']);
-    Route::post('backups/create-media', [\App\Http\Controllers\Api\BackupController::class, 'createMediaBackup']);
-    Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
-    Route::get('backups/{filename}/download', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
-    Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy'])->where('filename', '.*');
-    Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
-    Route::post('backups/{filename}/restore', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
+    // ===== Sistem Backup & Restore (Protected) =====
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('backups', [\App\Http\Controllers\Api\BackupController::class, 'index']);
+        Route::get('backups/status', [\App\Http\Controllers\Api\BackupController::class, 'status']);
+        Route::post('backups/create', [\App\Http\Controllers\Api\BackupController::class, 'create']);
+        Route::post('backups/create-full', [\App\Http\Controllers\Api\BackupController::class, 'createFullBackup']);
+        Route::post('backups/create-media', [\App\Http\Controllers\Api\BackupController::class, 'createMediaBackup']);
+        Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
+        Route::get('backups/{filename}/download', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
+        Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy'])->where('filename', '.*');
+        Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
+        Route::post('backups/{filename}/restore', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
+    });
 
     // ===== Export (Excel) =====
     Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);

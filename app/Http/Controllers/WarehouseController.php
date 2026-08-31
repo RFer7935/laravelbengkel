@@ -218,6 +218,7 @@ class WarehouseController extends Controller
                     'description'           => $item['description'] ?? null,
                     'order_qty'             => $item['order_qty'] ?? 0,
                     'type'                  => $item['type'] ?? 'produk',
+                    'sort_order'            => $item['sort_order'] ?? 0,
                 ]);
 
                 StockBatch::create([
@@ -271,6 +272,121 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── GET: Stock Card (Revisi #36, #41) ──
+    public function getStockCard(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'entity_id'  => 'nullable|exists:entities,id',
+            'date_from'  => 'nullable|date',
+            'date_to'    => 'nullable|date',
+        ]);
+
+        $service = new \App\Services\StockCardService();
+        $data = $service->getStockCard(
+            (int) $request->product_id,
+            $request->entity_id ? (int) $request->entity_id : null,
+            $request->date_from,
+            $request->date_to
+        );
+
+        return response()->json([
+            'success' => true,
+            'data'    => $data,
+        ]);
+    }
+
+    // ── POST: Preview Import Stock Opname (Revisi #37) ──
+    public function importOpnamePreview(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv,txt|max:5120',
+        ]);
+
+        try {
+            $file = $request->file('file');
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath());
+            $sheet = $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray();
+
+            if (empty($rows) || count($rows) < 2) {
+                return response()->json(['success' => false, 'message' => 'File Excel kosong atau tidak memiliki baris data.'], 422);
+            }
+
+            // Assume Row 1 is Header: SKU / Barcode, Physical Stock, Notes
+            $headers = array_map(fn($h) => strtolower(trim((string)$h)), $rows[0]);
+            
+            $skuColIndex = 0;
+            $stockColIndex = 1;
+            $notesColIndex = 2;
+
+            foreach ($headers as $idx => $header) {
+                if (str_contains($header, 'sku') || str_contains($header, 'barcode') || str_contains($header, 'kode')) {
+                    $skuColIndex = $idx;
+                } elseif (str_contains($header, 'fisik') || str_contains($header, 'stock') || str_contains($header, 'stok') || str_contains($header, 'actual')) {
+                    $stockColIndex = $idx;
+                } elseif (str_contains($header, 'catatan') || str_contains($header, 'ket') || str_contains($header, 'notes') || str_contains($header, 'alasan')) {
+                    $notesColIndex = $idx;
+                }
+            }
+
+            $previewItems = [];
+            for ($i = 1; $i < count($rows); $i++) {
+                $row = $rows[$i];
+                $code = trim((string)($row[$skuColIndex] ?? ''));
+                if (empty($code)) continue;
+
+                $actualStock = (float) ($row[$stockColIndex] ?? 0);
+                $notes = trim((string)($row[$notesColIndex] ?? 'Import Opname Excel'));
+
+                // Find product by SKU or Barcode
+                $product = Product::where('sku', $code)
+                    ->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code))
+                    ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
+                    ->first();
+
+                if ($product) {
+                    $systemStock = (float) $product->total_stock;
+                    $diff = $actualStock - $systemStock;
+                    $previewItems[] = [
+                        'valid'        => true,
+                        'product_id'   => $product->id,
+                        'sku'          => $product->sku,
+                        'name'         => $product->name,
+                        'rack'         => $product->rackLocation?->code ?? '-',
+                        'unit'         => $product->baseUnit?->abbreviation ?? 'pcs',
+                        'system_stock' => $systemStock,
+                        'actual_stock' => $actualStock,
+                        'difference'   => $diff,
+                        'notes'        => $notes,
+                    ];
+                } else {
+                    $previewItems[] = [
+                        'valid'        => false,
+                        'product_id'   => null,
+                        'sku'          => $code,
+                        'name'         => '[Produk Tidak Ditemukan]',
+                        'rack'         => '-',
+                        'unit'         => '-',
+                        'system_stock' => 0,
+                        'actual_stock' => $actualStock,
+                        'difference'   => 0,
+                        'notes'        => 'SKU / Barcode tidak terdaftar di sistem',
+                    ];
+                }
+            }
+
+            return response()->json([
+                'success'     => true,
+                'total_rows'  => count($previewItems),
+                'valid_rows'  => count(array_filter($previewItems, fn($it) => $it['valid'])),
+                'items'       => $previewItems,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal membaca file: ' . $e->getMessage()], 500);
+        }
+    }
+
     // ── POST: rack transfer ──
     public function storeRackTransfer(Request $request)
     {
@@ -287,6 +403,19 @@ class WarehouseController extends Controller
 
             $product->rack_location_id = $toRack->id;
             $product->save();
+
+            \App\Models\PhysicalStockLog::record([
+                'product_id'     => $product->id,
+                'entity_id'      => $toRack->entity_id,
+                'rack_id'        => $toRack->id,
+                'reference_type' => 'RackTransfer',
+                'event_type'     => 'rack_transfer',
+                'qty_before'     => (float) $product->total_stock,
+                'qty_change'     => 0,
+                'qty_after'      => (float) $product->total_stock,
+                'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $request->input('reason', 'Penataan gudang'),
+                'user_id'        => Auth::id() ?? 1,
+            ]);
 
             AuditLog::create([
                 'user_id'      => Auth::id() ?? 1,
@@ -375,6 +504,19 @@ class WarehouseController extends Controller
                         'unit_id'            => $product->base_unit_id,
                         'received_at'        => now(),
                     ]);
+
+                    \App\Models\PhysicalStockLog::record([
+                        'product_id'     => $product->id,
+                        'entity_id'      => $adj['entity_id'] ?? 1,
+                        'rack_id'        => $product->rack_location_id,
+                        'reference_type' => 'StockOpname',
+                        'event_type'     => 'opname_surplus',
+                        'qty_before'     => $oldStock,
+                        'qty_change'     => $diff,
+                        'qty_after'      => $newStock,
+                        'notes'          => 'Opname Fisik (Surplus/Kelebihan Fisik) | Ket: ' . ($adj['notes'] ?? '-'),
+                        'user_id'        => $userId,
+                    ]);
                 } else {
                     // Shortage: FIFO deduction
                     $toReduce = abs($diff);
@@ -388,6 +530,19 @@ class WarehouseController extends Controller
                         $batch->decrement('quantity_remaining', $deduct);
                         $toReduce -= $deduct;
                     }
+
+                    \App\Models\PhysicalStockLog::record([
+                        'product_id'     => $product->id,
+                        'entity_id'      => $adj['entity_id'] ?? 1,
+                        'rack_id'        => $product->rack_location_id,
+                        'reference_type' => 'StockOpname',
+                        'event_type'     => 'opname_shortage',
+                        'qty_before'     => $oldStock,
+                        'qty_change'     => $diff,
+                        'qty_after'      => $newStock,
+                        'notes'          => 'Opname Fisik (Shortage/Kekurangan Fisik) | Ket: ' . ($adj['notes'] ?? '-'),
+                        'user_id'        => $userId,
+                    ]);
                 }
 
                 AuditLog::create([

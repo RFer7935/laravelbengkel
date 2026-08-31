@@ -796,7 +796,7 @@
 
             if (remaining === 0) {
                 el.className = "text-xs font-bold text-emerald-700 text-center";
-                el.innerText = "✅ Pas!";
+                el.innerText = "Pas!";
             } else if (remaining > 0) {
                 el.className = "text-xs font-bold text-rose-600 text-center";
                 el.innerText = `Kurang: ${formatRp(remaining)}`;
