@@ -11,7 +11,7 @@
 
         <!-- Content Body -->
         <div class="p-8 space-y-6">
-            
+
             <!-- Products Table Card -->
             <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
@@ -24,6 +24,12 @@
                         class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                         Salin Tabel
                     </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang / Entitas</label>
+                    <select id="opname-entity-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <option value="">Memuat...</option>
+                    </select>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
@@ -56,13 +62,80 @@
                     Proses Penyesuaian
                 </button>
             </div>
+
+            <!-- Riwayat Stock Opname -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-4">
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
+                    <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Stock Opname</h2>
+                    <span class="ml-auto text-xs text-slate-400" id="opname_history_count"></span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                <th class="px-4 py-3">Tanggal</th>
+                                <th class="px-4 py-3">Gudang</th>
+                                <th class="px-4 py-3">Petugas</th>
+                                <th class="px-4 py-3">Jumlah Item</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50 font-medium" id="opname_history_tbody">
+                            <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </main>
+
+    <!-- Opname Detail / Koreksi Modal -->
+    <div id="opname-detail-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeOpnameDetailModal()">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Detail Stock Opname</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5" id="od-subtitle">-</p>
+                </div>
+                <button onclick="closeOpnameDetailModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div class="px-6 py-3 text-[11px] text-slate-500 bg-amber-50 border-b border-amber-100">
+                Baris riwayat bersifat permanen. Mengubah Stok Fisik tidak menimpa data lama — sistem membuat penyesuaian susulan baru berdasarkan selisih dari stok saat ini.
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-[11px] text-slate-600">
+                    <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <th class="px-3 py-3">Produk</th>
+                        <th class="px-3 py-3 text-center">Stok Sistem</th>
+                        <th class="px-3 py-3 text-center">Stok Fisik</th>
+                        <th class="px-3 py-3 text-center">Selisih</th>
+                        <th class="px-3 py-3">Catatan</th>
+                        <th class="px-3 py-3 text-center">Koreksi Fisik</th>
+                        <th class="px-3 py-3 text-center">Aksi</th>
+                    </tr></thead>
+                    <tbody id="od-items-body"><tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
 <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
 <script>
 // ── Global state ──
 let products = [];
+
+// ── Load entities for the header select ──
+async function loadEntities() {
+    try {
+        const res = await fetch('/api/warehouse/entities');
+        const entities = await res.json();
+        const select = document.getElementById('opname-entity-id');
+        select.innerHTML = entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+    } catch (e) {
+        console.error('loadEntities:', e);
+    }
+}
 
 // ── Load products from API ──
 async function loadProducts() {
@@ -146,9 +219,12 @@ async function submitStockOpname() {
 
         if (Math.abs(actualStock - sysStock) < 0.001) continue;
 
+        const noteInput = document.getElementById('note_' + p.id);
+
         adjustments.push({
             product_id: p.id,
             actual_stock: actualStock,
+            notes: noteInput?.value || null,
         });
     }
 
@@ -165,19 +241,21 @@ async function submitStockOpname() {
     btn.textContent = 'Memproses...';
 
     try {
+        const entityId = document.getElementById('opname-entity-id').value;
         const res = await fetch('/api/warehouse/stock-opname', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
             },
-            body: JSON.stringify({ adjustments })
+            body: JSON.stringify({ entity_id: entityId || null, adjustments })
         });
 
         const data = await res.json();
         if (data.success) {
             SwalSuccess('Berhasil', data.message);
             loadProducts(); // reload fresh data
+            loadOpnameHistory();
         } else {
             SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
         }
@@ -190,9 +268,152 @@ async function submitStockOpname() {
     }
 }
 
+// ══════════════════════════════════════════════
+//  RIWAYAT STOCK OPNAME
+// ══════════════════════════════════════════════
+async function loadOpnameHistory() {
+    const tbody = document.getElementById('opname_history_tbody');
+    try {
+        const res = await fetch('/api/warehouse/stock-opname-history');
+        const data = await res.json();
+        document.getElementById('opname_history_count').textContent = data.length + ' opname';
+
+        if (!data.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat opname</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = data.map(o => `
+            <tr class="hover:bg-slate-50 transition-colors">
+                <td class="px-4 py-3">${o.opname_date}</td>
+                <td class="px-4 py-3">${o.entity}</td>
+                <td class="px-4 py-3">${o.petugas}</td>
+                <td class="px-4 py-3">${o.items_count}</td>
+                <td class="px-4 py-3"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold uppercase">${o.status}</span></td>
+                <td class="px-4 py-3"><button onclick="openOpnameDetailModal(${o.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Lihat / Koreksi</button></td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        console.error('loadOpnameHistory:', e);
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-red-500">Gagal memuat riwayat</td></tr>';
+    }
+}
+
+function renderOpnameItemRow(item, isCorrection = false) {
+    const rowClass = isCorrection ? 'bg-slate-50/70 border-b border-slate-50' : 'border-b border-slate-50';
+    const indent = isCorrection ? '↳ ' : '';
+    const diffClass = item.difference > 0 ? 'text-blue-600' : (item.difference < 0 ? 'text-red-600' : 'text-slate-500');
+
+    let html = `
+        <tr class="${rowClass}" data-item-id="${item.id}">
+            <td class="px-3 py-2.5">
+                <div class="font-bold text-slate-800">${indent}${item.product_name}</div>
+                <div class="text-slate-400">${item.sku}</div>
+            </td>
+            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
+            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.physical_stock}</td>
+            <td class="px-3 py-2.5 text-center font-semibold ${diffClass}">${item.difference > 0 ? '+' : ''}${item.difference}</td>
+            <td class="px-3 py-2.5">
+                <input type="text" class="od-note w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}" placeholder="Catatan...">
+            </td>
+            <td class="px-3 py-2.5 text-center">
+                <input type="number" step="0.0001" min="0" class="od-physical w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Stok baru">
+            </td>
+            <td class="px-3 py-2.5 text-center">
+                <button onclick="saveOpnameItemCorrection(${item.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
+            </td>
+        </tr>
+    `;
+
+    if (item.corrections && item.corrections.length) {
+        item.corrections.forEach(c => { html += renderOpnameItemRow(c, true); });
+    }
+
+    return html;
+}
+
+window.openOpnameDetailModal = async function(opnameId) {
+    const modal = document.getElementById('opname-detail-modal');
+    const body = document.getElementById('od-items-body');
+    document.getElementById('od-subtitle').textContent = 'Memuat...';
+    body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>';
+    modal.dataset.currentOpnameId = opnameId;
+    modal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+
+    try {
+        const res = await fetch('/api/warehouse/stock-opname-history/' + opnameId);
+        const data = await res.json();
+        document.getElementById('od-subtitle').textContent = `${data.opname.opname_date} · ${data.opname.entity} · ${data.opname.petugas}`;
+
+        if (!data.items.length) {
+            body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada item</td></tr>';
+            return;
+        }
+
+        body.innerHTML = data.items.map(it => renderOpnameItemRow(it)).join('');
+    } catch (e) {
+        body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-red-500">Gagal memuat: ' + e.message + '</td></tr>';
+    }
+};
+
+window.closeOpnameDetailModal = function() {
+    document.getElementById('opname-detail-modal').classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    // Refresh the history list count in case a correction changed item counts
+    loadOpnameHistory();
+};
+
+window.saveOpnameItemCorrection = async function(itemId, btn) {
+    const row = btn.closest('tr');
+    const notes = row.querySelector('.od-note').value;
+    const physicalRaw = row.querySelector('.od-physical').value;
+
+    const payload = {};
+    if (notes) payload.notes = notes;
+    if (physicalRaw !== '') payload.physical_stock = parseFloat(physicalRaw);
+
+    if (Object.keys(payload).length === 0) {
+        Swal.fire({ icon: 'info', title: 'Info', text: 'Tidak ada perubahan untuk disimpan', confirmButtonColor: '#13B077' });
+        return;
+    }
+
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = 'Menyimpan...';
+
+    try {
+        const res = await fetch('/api/warehouse/stock-opname-item/' + itemId, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            SwalSuccess('Berhasil', data.message);
+            const modal = document.getElementById('opname-detail-modal');
+            if (modal.dataset.currentOpnameId) openOpnameDetailModal(modal.dataset.currentOpnameId);
+            loadProducts();
+        } else {
+            SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
+        }
+    } catch (e) {
+        SwalError('Kesalahan', e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+};
+
 // ── Init ──
 document.addEventListener('DOMContentLoaded', function() {
+    loadEntities();
     loadProducts();
+    loadOpnameHistory();
 });
 </script>
 @include('partials.footer-scripts')

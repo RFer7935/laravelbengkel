@@ -8,6 +8,8 @@ use App\Models\GoodsReceivingItem;
 use App\Models\Product;
 use App\Models\RackLocation;
 use App\Models\StockBatch;
+use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use App\Models\Supplier;
 use App\Models\AuditLog;
 use App\Models\ProductNote;
@@ -334,6 +336,139 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── GET: detail item penerimaan (untuk modal koreksi) ──
+    public function getReceivingDetail(GoodsReceiving $receiving)
+    {
+        $items = $receiving->items()->with(['product:id,name,sku', 'unit:id,name,abbreviation'])->get()
+            ->map(function ($item) use ($receiving) {
+                $batch = StockBatch::where('receiving_id', $receiving->id)
+                    ->where('product_id', $item->product_id)
+                    ->first();
+
+                return [
+                    'id'                      => $item->id,
+                    'product_id'              => $item->product_id,
+                    'product_name'            => $item->product?->name ?? '-',
+                    'sku'                     => $item->product?->sku ?? '-',
+                    'unit'                    => $item->unit?->abbreviation ?? $item->unit?->name ?? '-',
+                    'quantity'                => (float) $item->quantity,
+                    'purchase_price'          => (float) $item->purchase_price,
+                    'discount_percent'        => (float) ($item->discount_percent ?? 0),
+                    'second_discount_percent' => (float) ($item->second_discount_percent ?? 0),
+                    'discount_amount'         => (float) ($item->discount_amount ?? 0),
+                    'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
+                    'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
+                    'quantity_remaining'      => $batch ? (float) $batch->quantity_remaining : (float) $item->quantity,
+                    'batch_code'              => $batch?->batch_code,
+                ];
+            });
+
+        return response()->json([
+            'receiving' => [
+                'id'             => $receiving->id,
+                'receipt_number' => $receiving->receipt_number,
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    // ── PATCH: koreksi item penerimaan barang (delta-based) ──
+    public function updateReceivingItem(Request $request, GoodsReceivingItem $item)
+    {
+        $request->validate([
+            'delta_quantity'           => 'nullable|numeric',
+            'purchase_price'           => 'nullable|numeric|min:0',
+            'discount_percent'         => 'nullable|numeric|min:0|max:100',
+            'second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'batch_code'               => 'nullable|string|max:255',
+        ]);
+
+        $batch = StockBatch::where('receiving_id', $item->receiving_id)
+            ->where('product_id', $item->product_id)
+            ->first();
+
+        if (!$batch) {
+            return response()->json(['success' => false, 'message' => 'Stock batch terkait tidak ditemukan'], 404);
+        }
+
+        $delta = (float) ($request->input('delta_quantity', 0));
+
+        $newQuantity        = (float) $item->quantity + $delta;
+        $newQuantityBase    = (float) $item->quantity_in_base_unit + $delta;
+        $newReceived        = (float) $batch->quantity_received + $delta;
+        $newRemaining       = (float) $batch->quantity_remaining + $delta;
+
+        if ($delta != 0) {
+            if ($newQuantity <= 0 || $newReceived <= 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: qty hasil koreksi tidak boleh nol atau negatif'], 422);
+            }
+            if ($newRemaining < 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa hasil koreksi tidak boleh negatif (sudah terjual lebih banyak dari pengurangan yang diminta)'], 422);
+            }
+            if ($newRemaining > $newReceived) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa tidak boleh melebihi qty diterima yang baru'], 422);
+            }
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $price = $request->filled('purchase_price') ? (float) $request->purchase_price : (float) $item->purchase_price;
+            $disc1 = $request->filled('discount_percent') ? (float) $request->discount_percent : (float) ($item->discount_percent ?? 0);
+            $disc2 = $request->filled('second_discount_percent') ? (float) $request->second_discount_percent : (float) ($item->second_discount_percent ?? 0);
+
+            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent');
+
+            $itemUpdate = [
+                'quantity'              => $newQuantity,
+                'quantity_in_base_unit' => $newQuantityBase,
+            ];
+
+            $batchUpdate = [
+                'quantity_received'  => $newReceived,
+                'quantity_remaining' => $newRemaining,
+            ];
+
+            if ($priceOrDiscountChanged || $delta != 0) {
+                $subtotal      = $newQuantity * $price;
+                $afterDisc1    = $subtotal * (1 - $disc1 / 100);
+                $totalPrice    = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
+
+                $itemUpdate['purchase_price']          = $price;
+                $itemUpdate['discount_percent']         = $disc1;
+                $itemUpdate['second_discount_percent']  = $disc2;
+                $itemUpdate['discount_amount']          = round($discountAmount, 2);
+                $itemUpdate['total_price']              = round($totalPrice, 2);
+
+                $batchUpdate['purchase_price']  = $price;
+                $batchUpdate['discount_amount'] = round($discountAmount, 2);
+            }
+
+            if ($request->filled('batch_code')) {
+                $batchUpdate['batch_code'] = $request->batch_code;
+            }
+
+            $item->update($itemUpdate);
+            $batch->update($batchUpdate);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi item penerimaan berhasil disimpan',
+                'data'    => [
+                    'item'  => $item->fresh(),
+                    'batch' => $batch->fresh(),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateReceivingItem: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
     // ── POST: rack transfer ──
     public function storeRackTransfer(Request $request)
     {
@@ -409,14 +544,28 @@ class WarehouseController extends Controller
     public function storeStockOpname(Request $request)
     {
         $request->validate([
+            'entity_id'                   => 'nullable|exists:entities,id',
+            'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
             'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+            'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
+            'adjustments.*.notes'         => 'nullable|string|max:500',
         ]);
 
         try {
+            DB::beginTransaction();
+
             $userId = Auth::id() ?? 1;
             $count  = 0;
+
+            $opname = StockOpname::create([
+                'entity_id'   => $request->entity_id ?? ($request->adjustments[0]['entity_id'] ?? null),
+                'user_id'     => $userId,
+                'opname_date' => now(),
+                'status'      => 'selesai',
+                'notes'       => $request->notes,
+            ]);
 
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
@@ -426,32 +575,17 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-                if ($diff > 0) {
-                    // Surplus: add new stock batch
-                    StockBatch::create([
-                        'product_id'         => $product->id,
-                        'entity_id'          => $adj['entity_id'] ?? 1,
-                        'supplier_id'        => 1,
-                        'purchase_price'     => 0,
-                        'quantity_received'  => $diff,
-                        'quantity_remaining' => $diff,
-                        'unit_id'            => $product->base_unit_id,
-                        'received_at'        => now(),
-                    ]);
-                } else {
-                    // Shortage: FIFO deduction
-                    $toReduce = abs($diff);
-                    $batches  = StockBatch::where('product_id', $product->id)
-                        ->where('quantity_remaining', '>', 0)
-                        ->orderBy('received_at')
-                        ->get();
-                    foreach ($batches as $batch) {
-                        if ($toReduce <= 0) break;
-                        $deduct = min($batch->quantity_remaining, $toReduce);
-                        $batch->decrement('quantity_remaining', $deduct);
-                        $toReduce -= $deduct;
-                    }
-                }
+                $entityId = $adj['entity_id'] ?? $request->entity_id ?? 1;
+                $this->applyOpnameStockDelta($product, $diff, $entityId, 1);
+
+                StockOpnameItem::create([
+                    'stock_opname_id' => $opname->id,
+                    'product_id'      => $product->id,
+                    'system_stock'    => $oldStock,
+                    'physical_stock'  => $newStock,
+                    'difference'      => $diff,
+                    'notes'           => $adj['notes'] ?? null,
+                ]);
 
                 AuditLog::create([
                     'user_id'      => $userId,
@@ -466,9 +600,170 @@ class WarehouseController extends Controller
                 $count++;
             }
 
-            return response()->json(['success' => true, 'message' => "Stock opname selesai. $count produk disesuaikan."]);
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Stock opname selesai. $count produk disesuaikan.",
+                'data'    => ['stock_opname_id' => $opname->id],
+            ]);
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('storeStockOpname: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
+    private function applyOpnameStockDelta(Product $product, float $diff, int $entityId, int $supplierId = 1): void
+    {
+        if ($diff > 0) {
+            // Surplus: add new stock batch
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $entityId,
+                'supplier_id'        => $supplierId,
+                'purchase_price'     => 0,
+                'quantity_received'  => $diff,
+                'quantity_remaining' => $diff,
+                'unit_id'            => $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
+        } elseif ($diff < 0) {
+            // Shortage: FIFO deduction
+            $toReduce = abs($diff);
+            $batches  = StockBatch::where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('received_at')
+                ->get();
+            foreach ($batches as $batch) {
+                if ($toReduce <= 0) break;
+                $deduct = min($batch->quantity_remaining, $toReduce);
+                $batch->decrement('quantity_remaining', $deduct);
+                $toReduce -= $deduct;
+            }
+        }
+    }
+
+    // ── GET: daftar riwayat stock opname ──
+    public function getStockOpnameHistory(Request $request)
+    {
+        $q = StockOpname::with(['user:id,name', 'entity:id,name'])
+            ->withCount('items')
+            ->orderByDesc('opname_date')
+            ->orderByDesc('id');
+
+        if ($request->date_from) $q->whereDate('opname_date', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('opname_date', '<=', $request->date_to);
+
+        return response()->json($q->limit(50)->get()->map(fn($o) => [
+            'id'           => $o->id,
+            'opname_date'  => $o->opname_date?->format('d/m/Y'),
+            'entity'       => $o->entity?->name ?? '-',
+            'petugas'      => $o->user?->name ?? '-',
+            'status'       => $o->status,
+            'notes'        => $o->notes,
+            'items_count'  => $o->items_count,
+            'created_at'   => $o->created_at->format('d/m/Y H:i'),
+        ]));
+    }
+
+    // ── GET: detail riwayat stock opname ──
+    public function getStockOpnameDetail(StockOpname $opname)
+    {
+        $items = $opname->items()
+            ->whereNull('parent_item_id')
+            ->with(['product:id,name,sku', 'corrections.product:id,name,sku'])
+            ->get()
+            ->map(fn($item) => $this->mapOpnameItem($item));
+
+        return response()->json([
+            'opname' => [
+                'id'          => $opname->id,
+                'opname_date' => $opname->opname_date?->format('d/m/Y'),
+                'entity'      => $opname->entity?->name ?? '-',
+                'petugas'     => $opname->user?->name ?? '-',
+                'status'      => $opname->status,
+                'notes'       => $opname->notes,
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    private function mapOpnameItem(StockOpnameItem $item): array
+    {
+        return [
+            'id'             => $item->id,
+            'product_id'     => $item->product_id,
+            'product_name'   => $item->product?->name ?? '-',
+            'sku'            => $item->product?->sku ?? '-',
+            'system_stock'   => (float) $item->system_stock,
+            'physical_stock' => (float) $item->physical_stock,
+            'difference'     => (float) $item->difference,
+            'notes'          => $item->notes,
+            'created_at'     => $item->created_at->format('d/m/Y H:i'),
+            'corrections'    => $item->relationLoaded('corrections')
+                ? $item->corrections->map(fn($c) => $this->mapOpnameItem($c))->values()
+                : [],
+        ];
+    }
+
+    // ── PATCH: edit baris riwayat stock opname ──
+    public function updateStockOpnameItem(Request $request, StockOpnameItem $item)
+    {
+        $request->validate([
+            'notes'          => 'nullable|string|max:500',
+            'physical_stock' => 'nullable|numeric|min:0',
+        ]);
+
+        if (!$request->filled('notes') && !$request->filled('physical_stock')) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada perubahan yang dikirim'], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            // Notes-only edit: safe to update directly, no stock impact.
+            if (!$request->filled('physical_stock')) {
+                $item->update(['notes' => $request->notes]);
+                DB::commit();
+                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrections.product']))]);
+            }
+
+            // Physical stock correction: never overwrite the historical row.
+            // Apply the extra delta as a fresh opname susulan against current system stock.
+            $product = $item->product;
+            $currentSystemStock = (float) $product->total_stock;
+            $newPhysical = (float) $request->physical_stock;
+            $diff = $newPhysical - $currentSystemStock;
+
+            if (abs($diff) >= 0.0001) {
+                $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
+                $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
+                $supplierId  = $latestBatch?->supplier_id ?? 1;
+                $this->applyOpnameStockDelta($product, $diff, $entityId, $supplierId);
+            }
+
+            $correction = StockOpnameItem::create([
+                'stock_opname_id' => $item->stock_opname_id,
+                'product_id'      => $item->product_id,
+                'parent_item_id'  => $item->id,
+                'system_stock'    => $currentSystemStock,
+                'physical_stock'  => $newPhysical,
+                'difference'      => $diff,
+                'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
+                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateStockOpnameItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }

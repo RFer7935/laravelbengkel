@@ -63,8 +63,13 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
+            Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
+            Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
+            Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
+            Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
+            Route::patch('/stock-opname-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateStockOpnameItem']);
             // ═════ M9 Warehouse Enhanced ═════
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
             Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
