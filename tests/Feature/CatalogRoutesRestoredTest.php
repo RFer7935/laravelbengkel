@@ -108,6 +108,28 @@ class CatalogRoutesRestoredTest extends TestCase
         $this->assertGreaterThan(1000, filesize($path), 'xlsx file suspiciously small/empty');
     }
 
+    public function test_click_to_edit_save_round_trips_through_preview()
+    {
+        // Closes the loop the brief asked about: the click-to-edit code added in
+        // a76fc12 (admin/catalog.blade.php) reads category_id/brand_id/price from
+        // preview and PUTs back to /api/products/{id} -- confirm that full cycle
+        // actually persists and is reflected on the next preview call, now that the
+        // preview route is alive again.
+        $newCategory = Category::create(['name' => 'KategoriBaru']);
+
+        $this->actingAs($this->superAdmin)->putJson("/api/products/{$this->product->id}", [
+            'category_id' => $newCategory->id,
+            'price_tier_1' => 120000,
+        ])->assertOk();
+
+        $res = $this->actingAs($this->superAdmin)->getJson('/api/catalog/preview?price_tier=1');
+        $row = collect($res->json('products'))->firstWhere('sku', 'CAT-001');
+
+        $this->assertEquals($newCategory->id, $row['category_id']);
+        $this->assertEquals('KategoriBaru', $row['category']);
+        $this->assertEquals(120000, $row['price']);
+    }
+
     public function test_routes_are_restricted_to_super_admin()
     {
         $this->actingAs($this->kasirUser)->getJson('/api/catalog/preview')->assertStatus(403);
