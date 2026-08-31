@@ -101,16 +101,17 @@
                             </button>
                         </div>
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600">
+                            <table class="w-full border-collapse text-left text-sm text-slate-600"
+                                   data-editable data-resource="/api/customers" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                        <th class="px-4 py-4 w-10"><input type="checkbox" id="customer-select-all" onchange="toggleSelectAllCustomerRows(this)"></th>
-                                        <th class="px-6 py-4">Nama Pelanggan</th>
-                                        <th class="px-6 py-4">No. Kontak</th>
-                                        <th class="px-6 py-4">Alamat</th>
-                                        <th class="px-6 py-4 text-center">Jenis Usaha</th>
-                                        <th class="px-6 py-4 text-center">Tingkatan Harga</th>
-                                        <th class="px-6 py-4 text-center">Aksi</th>
+                                        <th class="px-4 py-4 w-10" data-readonly><input type="checkbox" id="customer-select-all" onchange="toggleSelectAllCustomerRows(this)"></th>
+                                        <th class="px-6 py-4" data-field="name" data-type="text">Nama Pelanggan</th>
+                                        <th class="px-6 py-4" data-field="phone" data-type="text">No. Kontak</th>
+                                        <th class="px-6 py-4" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-6 py-4 text-center" data-field="business_type" data-type="select" data-options="customerBusinessTypes">Jenis Usaha</th>
+                                        <th class="px-6 py-4 text-center" data-field="price_tier" data-type="select" data-options="customerPriceTiers">Tingkatan Harga</th>
+                                        <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="customer-table-body" class="divide-y divide-slate-50 font-medium">
@@ -358,7 +359,7 @@
             customers.forEach(c => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/40 transition-colors cursor-pointer';
-                tr.dataset.customerId = c.id;
+                tr.dataset.id = c.id;
                 tr.onclick = (e) => {
                     if (!e.target.closest('button, input, td[data-field]')) {
                         showHistory(c.id);
@@ -371,109 +372,45 @@
                         <input type="checkbox" class="customer-row-check" onchange="updateCopySelectedCustomerState()">
                     </td>
                     <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${c.name}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal font-mono" data-field="phone">${c.phone || '-'}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal" data-field="address">${c.address || '-'}</td>
-                    <td class="px-6 py-4 text-center" data-field="business_type">${businessTypeBadgeHtml(c.business_type)}</td>
-                    <td class="px-6 py-4 text-center" data-field="price_tier">${tierBadgeHtml(c.price_tier)}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal font-mono" data-field="phone" data-value="${c.phone || ''}">${c.phone || '-'}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal" data-field="address" data-value="${c.address || ''}">${c.address || '-'}</td>
+                    <td class="px-6 py-4 text-center" data-field="business_type" data-value="${c.business_type || 'retail'}">${businessTypeBadgeHtml(c.business_type)}</td>
+                    <td class="px-6 py-4 text-center" data-field="price_tier" data-value="${c.price_tier || 1}">${tierBadgeHtml(c.price_tier)}</td>
                     <td class="px-6 py-4 text-center text-xs whitespace-nowrap customer-row-actions">
                         <button onclick="event.stopPropagation(); editCustomer('${c.id}')" class="text-amber-600 hover:text-amber-800 hover:underline mr-2">Edit</button>
                         <button onclick="event.stopPropagation(); deleteCustomer('${c.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
                 `;
-                wireCustomerCellEditors(tr, c);
                 tbody.appendChild(tr);
             });
         }
 
-        // ========== Click-to-edit (spreadsheet-style) ==========
+        // ========== Click-to-edit: fully declarative now, see the
+        // data-editable/data-resource/data-field/... attributes on the table above.
+        // TableRowTools (public/js/inline-table-tools.js) handles clicking, saving,
+        // errors, and re-wiring after this file's own re-renders automatically -- no
+        // per-cell JS here. This page only needs to register the two select option
+        // lists once, and refresh its own badge coloring after a save (the generic
+        // renderer only shows plain option labels, not this page's colored badges).
 
-        function customerEditPayload(c, field, value) {
-            // Customer update requires ALL fields (not "sometimes"), so every per-cell
-            // save still sends the full record with just one field swapped out.
-            return {
-                name: field === 'name' ? value : c.name,
-                phone: (field === 'phone' ? value : c.phone) || null,
-                address: (field === 'address' ? value : c.address) || null,
-                business_type: field === 'business_type' ? value : c.business_type,
-                price_tier: parseInt(field === 'price_tier' ? value : c.price_tier),
-            };
-        }
+        TableRowTools.setOptions('customerBusinessTypes', [
+            { value: 'retail', label: 'Retail' },
+            { value: 'bengkel', label: 'Bengkel' },
+            { value: 'langganan', label: 'Langganan' },
+            { value: 'dealer', label: 'Dealer' },
+        ]);
+        TableRowTools.setOptions('customerPriceTiers', [
+            { value: '1', label: 'Tier 1: Eceran' },
+            { value: '2', label: 'Tier 2: Grosir' },
+            { value: '3', label: 'Tier 3: Agen' },
+            { value: '4', label: 'Tier 4: Dealer' },
+        ]);
 
-        async function saveCustomerField(c, field, value) {
-            const res = await fetch(`${API_BASE}/${c.id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify(customerEditPayload(c, field, value)),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireCustomerCellEditors(tr, c) {
-            const nameTd = tr.querySelector('[data-field="name"]');
-            TableRowTools.makeCellEditable(nameTd, {
-                getValue: () => c.name,
-                onSave: (value) => saveCustomerField(c, 'name', value),
-                onSaved: (value, saved) => { Object.assign(c, saved); },
-            });
-
-            const phoneTd = tr.querySelector('[data-field="phone"]');
-            TableRowTools.makeCellEditable(phoneTd, {
-                getValue: () => c.phone || '',
-                onSave: (value) => saveCustomerField(c, 'phone', value),
-                onSaved: (value, saved) => { Object.assign(c, saved); },
-                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
-            });
-
-            const addressTd = tr.querySelector('[data-field="address"]');
-            TableRowTools.makeCellEditable(addressTd, {
-                getValue: () => c.address || '',
-                onSave: (value) => saveCustomerField(c, 'address', value),
-                onSaved: (value, saved) => { Object.assign(c, saved); },
-                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
-            });
-
-            const typeTd = tr.querySelector('[data-field="business_type"]');
-            TableRowTools.makeCellEditable(typeTd, {
-                type: 'select',
-                options: [
-                    { value: 'retail', label: 'Retail' },
-                    { value: 'bengkel', label: 'Bengkel' },
-                    { value: 'langganan', label: 'Langganan' },
-                    { value: 'dealer', label: 'Dealer' },
-                ],
-                getValue: () => c.business_type || 'retail',
-                onSave: (value) => saveCustomerField(c, 'business_type', value),
-                onSaved: (value, saved) => { Object.assign(c, saved); },
-                formatDisplay: (value) => businessTypeBadgeHtml(value),
-            });
-
-            const tierTd = tr.querySelector('[data-field="price_tier"]');
-            TableRowTools.makeCellEditable(tierTd, {
-                type: 'select',
-                options: [
-                    { value: '1', label: 'Tier 1: Eceran' },
-                    { value: '2', label: 'Tier 2: Grosir' },
-                    { value: '3', label: 'Tier 3: Agen' },
-                    { value: '4', label: 'Tier 4: Dealer' },
-                ],
-                getValue: () => c.price_tier || 1,
-                onSave: (value) => saveCustomerField(c, 'price_tier', value),
-                onSaved: (value, saved) => { Object.assign(c, saved); },
-                formatDisplay: (value) => tierBadgeHtml(value),
-            });
-        }
+        document.getElementById('customer-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const idx = customers.findIndex(c => c.id == e.detail.recordId);
+            if (idx !== -1 && e.detail.record) customers[idx] = e.detail.record;
+            renderCustomerTable();
+        });
 
         // ========== Copy selected rows (TSV) ==========
 
@@ -500,7 +437,7 @@
 
         function copySelectedCustomerRows() {
             const checked = document.querySelectorAll('#customer-table-body .customer-row-check:checked');
-            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.customerId);
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.id);
             const rows = customers.filter(c => ids.includes(String(c.id))).map(c => [
                 c.name, c.phone || '', c.address || '', c.business_type || '', c.price_tier || '',
             ]);
