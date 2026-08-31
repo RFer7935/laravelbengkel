@@ -312,6 +312,47 @@ class SaleController extends Controller
     }
 
     /**
+     * Update safe, non-derived fields on a sale. Header fields (notes, customer_*,
+     * plate_number, motorcycle_type) never affect stock/HPP/tax math and are editable
+     * regardless of status. payment_method is locked to draft/in_progress, same guard
+     * shape as updateStatus()/void() -- it doesn't touch stock either, but changing how
+     * an already-completed/voided sale was paid after the fact is still misleading.
+     *
+     * Deliberately NOT supported here: items[].quantity/unit_price/discount_amount and
+     * the derived totals (subtotal/tax_amount/grand_total/cash_received/change_amount).
+     * FIFO stock is deducted unconditionally in store() the moment a sale is created --
+     * even for status=in_progress -- so editing item quantity/price after the fact would
+     * desync StockBatch.quantity_remaining and SaleItemBatch.hpp_at_sale with no
+     * recompute path. That's true regardless of status, so gating item edits behind
+     * draft/in_progress would not actually make them safe.
+     */
+    public function update(Request $request, Sale $sale): JsonResponse
+    {
+        $validated = $request->validate([
+            'notes'            => 'sometimes|nullable|string|max:2000',
+            'customer_name'    => 'sometimes|nullable|string|max:255',
+            'customer_phone'   => 'sometimes|nullable|string|max:50',
+            'plate_number'     => 'sometimes|nullable|string|max:50',
+            'motorcycle_type'  => 'sometimes|nullable|string|max:100',
+            'payment_method'   => 'sometimes|required|in:cash,qris,debit,kredit',
+        ]);
+
+        if (array_key_exists('payment_method', $validated)
+            && !in_array($sale->status, [Sale::STATUS_DRAFT, Sale::STATUS_IN_PROGRESS])) {
+            return response()->json([
+                'message' => 'Metode pembayaran hanya dapat diubah selama transaksi masih draft/berjalan.',
+            ], 422);
+        }
+
+        $sale->update($validated);
+
+        return response()->json([
+            'message' => 'Perubahan tersimpan.',
+            'data' => $sale->fresh(),
+        ]);
+    }
+
+    /**
      * Void a transaction and reverse FIFO stock deductions.
      */
     public function void(Request $request, Sale $sale): JsonResponse

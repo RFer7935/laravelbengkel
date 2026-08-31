@@ -175,6 +175,10 @@ Route::prefix('api')->group(function () {
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+    // Editing sale fields now changes financial/customer records, so this one route
+    // (only this one -- index/show/store/updateStatus/void above are untouched and
+    // still have no auth at all, out of scope here) gets role middleware.
+    Route::middleware('role:super_admin,kasir')->put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update']);
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
@@ -186,7 +190,11 @@ Route::prefix('api')->group(function () {
     Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
     Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
-    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class);
+    // Update carved out of the apiResource below and given role middleware since it now
+    // changes kasbon amount (payroll-sensitive) -- index/store/show/destroy are
+    // untouched and still have no auth at all, out of scope here.
+    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
+    Route::middleware('role:super_admin,kasir')->put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
     Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
     Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
     Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
