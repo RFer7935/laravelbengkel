@@ -122,7 +122,8 @@
                 <!-- Table Card Container -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_25px_rgba(15,23,42,0.015)] overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table id="dashboard-cashier-recent-table" class="w-full border-collapse text-left text-sm text-slate-600">
+                        <table id="dashboard-cashier-recent-table" class="w-full border-collapse text-left text-sm text-slate-600"
+                               data-readonly-table="Baris HTML statis hardcoded, tidak terhubung ke fetch/API apa pun -- halaman ini masih pakai data contoh/mock, temuan terpisah dari cakupan tabel ini.">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                     <th class="px-6 py-4">Waktu</th>

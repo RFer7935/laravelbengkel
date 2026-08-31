@@ -95,7 +95,8 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto">
-                        <table id="labarugi-table" class="w-full text-left text-sm text-slate-600">
+                        <table id="labarugi-table" class="w-full text-left text-sm text-slate-600"
+                               data-readonly-table="Laba Rugi Komparatif: hasil kalkulasi akuntansi turunan dari transaksi, bukan baris tersimpan sendiri.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Komponen Keuangan</th>
@@ -191,7 +192,8 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600">
+                        <table class="w-full text-left text-sm text-slate-600"
+                               data-readonly-table="Breakdown stok per-gudang (Stok Gudang A/B/C, Total, Status) -- semuanya angka hasil hitung dari stock_batches, tidak ada kolom SKU/nama/kategori/brand/harga di tabel ini (beda dari warehouse/stock-report yang memang produk asli).">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Nama Suku Cadang / SKU</th>
@@ -222,7 +224,8 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600">
+                        <table class="w-full text-left text-sm text-slate-600"
+                               data-readonly-table="Performa & Komisi Pegawai: angka agregat dihitung dari data servis, bukan field yang tersimpan langsung.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Nama Pegawai</th>
@@ -394,7 +397,7 @@
         let currentTab = "laba-rugi";
         let stockData = null; // cached stock data for search
 
-        // Copy-only helper for containers that can hold one or more <table>s
+        // Copy-only helper for containers that can hold one or more report tables
         // built via string-concat HTML (buku besar / neraca saldo / SPT / saldo awal).
         function copyContainerTables(containerId) {
             const container = document.getElementById(containerId);
@@ -765,7 +768,7 @@
                         <p class="text-xs text-slate-400 mt-1">Kode: ${account.code} | Tipe: ${account.type} | Saldo Normal: ${account.normal_balance}</p>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600">
+                        <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Buku Besar: entri jurnal turunan dari transaksi, ditampilkan per akun/bulan -- bukan baris tersimpan sendiri.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-4 py-3">Tanggal</th>
@@ -839,7 +842,7 @@
                                 <span class="text-[10px] text-slate-400">${period === 'yearly' ? 'Tahunan' : 'Bulanan'} ${data.month}/${data.year}</span>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="w-full text-left text-sm text-slate-600">
+                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Neraca Saldo per entitas: saldo turunan dari buku besar, dihitung ulang setiap kali, bukan baris tersimpan sendiri.">
                                     <thead>
                                         <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                             <th class="px-4 py-3">Kode</th>
@@ -940,7 +943,7 @@
                                 <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} - Tahun ${entity.year}</h3>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="w-full text-left text-sm text-slate-600">
+                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/PPN turunan dari transaksi bulanan, bukan baris tersimpan sendiri.">
                                     <thead>
                                         <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                             <th class="px-4 py-3">Bulan</th>

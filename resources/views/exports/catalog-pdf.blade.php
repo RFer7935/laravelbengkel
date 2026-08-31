@@ -157,7 +157,7 @@
     @foreach($grouped as $category => $items)
         <div class="category-header">{{ $category }}</div>
 
-        <table>
+        <table data-readonly-table="View cetak PDF server-side (DomPDF), tidak pernah hidup di browser -- lihat exports/catalog-pdf.blade.php.">
             <thead>
                 <tr>
                     <th style="width: 5%">No</th>

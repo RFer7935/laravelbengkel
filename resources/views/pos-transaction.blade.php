@@ -937,7 +937,7 @@
                     <p style="margin:2px 0">${document.getElementById('rec-invoice').innerText}</p>
                     <p style="margin:2px 0">${document.getElementById('rec-date').innerText}</p>
                 </div>
-                <table>
+                <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     <tr><td colspan="2"><b>Pelanggan:</b> ${document.getElementById('rec-customer').innerText}</td></tr>
                     <tr><td colspan="2"><b>No. Telp:</b> ${document.getElementById('rec-phone').innerText}</td></tr>
                     <tr><td colspan="2"><b>Plat:</b> ${document.getElementById('rec-plate').innerText}</td></tr>
@@ -945,11 +945,11 @@
                     <tr><td colspan="2"><b>Pegawai:</b> ${document.getElementById('rec-mechanic').innerText}</td></tr>
                 </table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
-                <table>
+                <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     ${document.getElementById('rec-items-list').innerHTML.replace(/<div class="space-y-0\.5">/g, '<tr><td colspan="2">').replace(/<\/div>/g, '</td></tr>').replace(/<div class="flex justify-between font-bold text-slate-800">/g, '').replace(/<div class="flex justify-between text-\[9px\] text-slate-500">/g, '<tr><td style="font-size:10px;color:#666" colspan="2">').replace(/<span>/g, '<td>').replace(/<\/span>/g, '</td>')}
                 </table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
-                <table>
+                <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
@@ -999,16 +999,16 @@
                             <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
                             <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
                         </div>
-                        <table>
+                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                             <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
                             ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
                             <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
                             ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
                         </table>
                         <hr>
-                        <table>${itemsHtml}</table>
+                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">${itemsHtml}</table>
                         <hr>
-                        <table>
+                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                             <tr><td>Subtotal</td><td class="text-right">${formatRp(sale.subtotal || 0)}</td></tr>
                             ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
                             <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>

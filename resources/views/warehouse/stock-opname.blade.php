@@ -26,7 +26,8 @@
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-readonly-table="Draft sebelum submit -- tidak ada model/tabel StockOpname sama sekali, jadi tidak ada baris tersimpan untuk ditarget endpoint update. Butuh desain fitur baru (lihat usulan di laporan), bukan wiring biasa.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No</th>

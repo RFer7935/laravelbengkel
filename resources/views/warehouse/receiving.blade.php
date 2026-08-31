@@ -155,7 +155,8 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-readonly-table="Draft batch sebelum submit; item yang sudah tersimpan (StockBatch) tidak punya endpoint update sama sekali. Edit aman butuh endpoint delta-based baru + guard FIFO -- lihat usulan desain di laporan, jangan diimplementasikan sebagai wiring biasa.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No.</th>

@@ -115,7 +115,8 @@
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), bukan tabel data -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-3 py-4 w-8"><input type="checkbox" id="rack-history-select-all" onchange="toggleSelectAllRackHistoryRows(this)"></th>

@@ -167,7 +167,7 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), sama seperti warehouse/rack.blade.php -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Aktor</th>
                             </tr></thead>
@@ -241,7 +241,7 @@
                         <span class="text-[10px] text-slate-400 font-semibold" id="tr-item-count">0 item</span>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Form input baris item penerimaan yang sedang dibuat (belum submit), bukan tabel data -- lihat warehouse/receiving.blade.php untuk alasan lengkap kenapa item yang sudah tersimpan tidak diedit di sini.">
                             <thead class="bg-slate-50"><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-3 py-3 w-8">No</th>
                                 <th class="px-3 py-3">Kode Item</th>
@@ -303,7 +303,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th>
                             </tr></thead>

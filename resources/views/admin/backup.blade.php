@@ -127,7 +127,8 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm" id="backup-table">
+                        <table class="w-full text-sm" id="backup-table"
+                               data-readonly-table="File fisik di filesystem, bukan record database -- rename/hapus file adalah operasi file, bukan edit kolom (lihat usulan terpisah di laporan).">
                             <thead>
                                 <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                     <th class="pb-3 pr-4">Nama File</th>
