@@ -70,7 +70,8 @@
                     <span class="ml-auto text-xs text-slate-400" id="opname_history_count"></span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-readonly-table="Ringkasan satu baris per sesi opname (tanggal/gudang/petugas/jumlah item), bukan data item individual -- tidak ada field di sini yang punya makna untuk diedit langsung. Koreksi yang sebenarnya (per item, delta-based) ada di modal yang dibuka lewat tombol Lihat/Koreksi, lihat tabel od-items-body di file yang sama.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-4 py-3">Tanggal</th>
@@ -104,7 +105,8 @@
                 Baris riwayat bersifat permanen. Mengubah Stok Fisik tidak menimpa data lama — sistem membuat penyesuaian susulan baru berdasarkan selisih dari stok saat ini.
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-[11px] text-slate-600">
+                <table class="w-full text-left text-[11px] text-slate-600"
+                       data-readonly-table="Baris riwayat bersifat immutable dengan sengaja (lihat banner peringatan di atas tabel ini): setiap baris sudah punya jalur koreksi sendiri yang benar via input Catatan/Koreksi Fisik + tombol Simpan (saveOpnameItemCorrection), yang mengirim PATCH /api/warehouse/stock-opname-item/{id} dan membuat baris koreksi susulan baru (parent_item_id), BUKAN menimpa physical_stock lama. Memakai mekanisme click-to-edit generik di sini (PUT langsung ke field) akan menimpa nilai historis dan menabrak desain immutability ini secara langsung.">
                     <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                         <th class="px-3 py-3">Produk</th>
                         <th class="px-3 py-3 text-center">Stok Sistem</th>

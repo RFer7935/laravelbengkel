@@ -460,7 +460,8 @@
                 Perubahan Qty bersifat <b>delta</b> (tambah/kurang dari nilai saat ini), bukan menimpa. Untuk pindah rak, gunakan menu Pindah Rak.
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-[11px] text-slate-600">
+                <table class="w-full text-left text-[11px] text-slate-600"
+                       data-readonly-table="Setiap baris sudah punya jalur koreksi sendiri yang benar: input delta/harga/diskon/batch + tombol Simpan (saveReceivingItemCorrection) mengirim PATCH /api/warehouse/receiving-item/{id} sebagai satu payload gabungan berbasis DELTA (qty ditambah/dikurangi dari nilai saat ini, bukan ditimpa). Mekanisme click-to-edit generik mengirim {field: value} PUT per-kolom ke /resource/{id} dan mengasumsikan nilai final, bukan delta -- memakainya di sini akan menabrak semantik delta yang sudah benar.">
                     <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                         <th class="px-3 py-3">Produk</th>
                         <th class="px-3 py-3 text-center">Qty (Delta)</th>
