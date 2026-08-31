@@ -33,18 +33,25 @@
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
                         <div class="flex justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
-                            <button onclick="openUserModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                </svg>
-                                <span>Tambah Pengguna</span>
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btn-copy-selected-users" onclick="copySelectedUserRows()" disabled
+                                    class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                    Salin Baris Terpilih
+                                </button>
+                                <button onclick="openUserModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    <span>Tambah Pengguna</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-sm text-slate-600">
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
                                         <th class="px-4 py-3">Nama Lengkap</th>
                                         <th class="px-4 py-3">Nama Pengguna</th>
                                         <th class="px-4 py-3">Peran Akses (Role)</th>
@@ -78,17 +85,24 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang: Gudang A, Gudang B, Gudang C. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
-                    <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Tambah Gudang</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Tambah Gudang</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
                                 <th class="px-6 py-4">Nama Gudang</th>
                                 <th class="px-6 py-4">Deskripsi</th>
                                 <th class="px-6 py-4 text-center">Status</th>
@@ -192,15 +206,22 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kirim pengumuman berjalan ke seluruh layar pengguna (Gudang, Kasir, Staf).</p>
                     </div>
-                    <button onclick="openAnnouncementModal()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                        <span>Buat Pengumuman</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-announcements" onclick="copySelectedAnnouncementRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openAnnouncementModal()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                            <span>Buat Pengumuman</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-3 w-8"><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
                                 <th class="px-6 py-3">Judul Pengumuman</th>
                                 <th class="px-6 py-3">Isi Pesan</th>
                                 <th class="px-6 py-3">Target Peran</th>
@@ -209,7 +230,7 @@
                             </tr>
                         </thead>
                         <tbody id="announcement-table-body" class="divide-y divide-slate-100">
-                            <tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Memuat pengumuman...</td></tr>
+                            <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Memuat pengumuman...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -222,17 +243,24 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis.</p>
                     </div>
-                    <button onclick="savePermissions()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                        </svg>
-                        <span>Simpan Hak Akses</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-permissions" onclick="copySelectedPermissionRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="savePermissions()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            <span>Simpan Hak Akses</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="permission-select-all" onchange="toggleSelectAllPermissionRows(this)"></th>
                                 <th class="px-6 py-4">Modul / Fitur</th>
                                 <th class="px-6 py-4 text-center">Group</th>
                                 <th class="px-6 py-4 text-center">Super Admin</th>
@@ -255,12 +283,19 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem.</p>
                     </div>
-                    <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-audit" onclick="copySelectedAuditRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
                                 <th class="px-6 py-4">Waktu</th>
                                 <th class="px-6 py-4">Pengguna</th>
                                 <th class="px-6 py-4">Aksi / Tindakan</th>
@@ -489,6 +524,7 @@
     </div>
 
     <!-- JS Pengaturan & User management -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let users = [];
         let auditLogs = [];
@@ -532,19 +568,21 @@
             tbody.innerHTML = "";
 
             if (allPermissions.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 font-medium">Belum ada data permission.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400 font-medium">Belum ada data permission.</td></tr>`;
                 return;
             }
 
             allPermissions.forEach(perm => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.permId = perm.id;
 
                 const isKasir = rolePermissionMap['kasir'].includes(perm.id);
                 const isGudang = rolePermissionMap['gudang'].includes(perm.id);
                 const isPegawai = rolePermissionMap['pegawai'].includes(perm.id);
 
                 tr.innerHTML = `
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="permission-row-check" onchange="updateCopySelectedPermissionState()"></td>
                     <td class="px-6 py-4">
                         <span class="text-slate-800 font-bold block text-sm">${perm.label}</span>
                         <span class="text-xs text-slate-500 font-mono font-medium block mt-0.5">${perm.name}</span>
@@ -572,6 +610,44 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== Permission matrix: copy-only. Saving stays via savePermissions()/checkboxes, untouched. =====
+
+        function toggleSelectAllPermissionRows(checkbox) {
+            document.querySelectorAll('#permissions-table-body .permission-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedPermissionState();
+        }
+
+        function updateCopySelectedPermissionState() {
+            const checked = document.querySelectorAll('#permissions-table-body .permission-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-permissions');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedPermissionRows() {
+            const checked = document.querySelectorAll('#permissions-table-body .permission-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.permId));
+            const rows = allPermissions.filter(p => ids.includes(p.id)).map(p => [
+                p.label, p.group || 'Umum',
+                rolePermissionMap['kasir'].includes(p.id) ? 'Ya' : 'Tidak',
+                rolePermissionMap['gudang'].includes(p.id) ? 'Ya' : 'Tidak',
+                rolePermissionMap['pegawai'].includes(p.id) ? 'Ya' : 'Tidak',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Modul/Fitur', 'Group', 'Kasir', 'Staf Gudang', 'Pegawai'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         function toggleRolePerm(role, permId, isChecked) {
@@ -638,38 +714,148 @@
             users.forEach((u, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.userId = u.id;
 
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
-                const roleBadge = roleName === 'super_admin' 
+                const roleBadge = roleName === 'super_admin'
                     ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>'
                     : (roleName === 'kasir'
                         ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>'
                         : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>');
 
+                const isProtected = u.username === 'admin_bengkel';
                 // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
-                const actionsHtml = u.username === 'admin_bengkel'
+                const actionsHtml = isProtected
                     ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
-                    : `<div class="flex justify-center gap-3">
+                    : `<div class="flex justify-center gap-3 user-row-actions">
+                        <button onclick="quickEditUserRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                         <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
 
-                const nameDisplay = u.is_active 
-                    ? u.name 
+                const nameDisplay = u.is_active
+                    ? u.name
                     : `${u.name} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
 
                 tr.innerHTML = `
-                    <td class="px-4 py-4 text-slate-800 font-bold">${nameDisplay}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
+                    <td class="px-4 py-4 text-slate-800 font-bold" data-field="name">${nameDisplay}</td>
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
-                    <td class="px-4 py-4">${roleBadge}</td>
+                    <td class="px-4 py-4" data-field="role">${roleBadge}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
+                if (!isProtected) {
+                    tr.querySelectorAll('[data-field]').forEach(el => {
+                        TableRowTools.makeCellCopyable(el, {
+                            getValue: () => (el.dataset.field === 'name' ? u.name : el.textContent.trim()),
+                            onCopied: () => showToast('Disalin ke clipboard.'),
+                        });
+                    });
+                }
                 tbody.appendChild(tr);
             });
 
             // Update stats
             const activeUsers = users.filter(u => u.is_active).length;
             document.getElementById("stat-user-count").innerText = `${activeUsers} Akun`;
+        }
+
+        // ===== Users: copy selected + inline edit =====
+
+        function toggleSelectAllUserRows(checkbox) {
+            document.querySelectorAll('#users-table-body .user-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedUserState();
+        }
+
+        function updateCopySelectedUserState() {
+            const checked = document.querySelectorAll('#users-table-body .user-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-users');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedUserRows() {
+            const checked = document.querySelectorAll('#users-table-body .user-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.userId));
+            const rows = users.filter(u => ids.includes(u.id)).map(u => {
+                const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+                return [u.name, u.username, roleName, u.is_active ? 'Aktif' : 'Nonaktif'];
+            });
+            TableRowTools.copyRowsTSV(
+                ['Nama Lengkap', 'Nama Pengguna', 'Role', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        const userRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'name', label: 'Nama', type: 'text' },
+                { key: 'role', label: 'Role', type: 'select', options: [
+                    { value: 'admin', label: 'Admin' },
+                    { value: 'kasir', label: 'Kasir' },
+                    { value: 'gudang', label: 'Staf Gudang' },
+                ] },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => {
+                if (key === 'role') {
+                    const roleName = record.role && typeof record.role === 'object' ? record.role.name : record.role;
+                    return roleName === 'super_admin' ? 'admin' : roleName;
+                }
+                return record[key];
+            },
+            getActionsEl: (tr) => tr.querySelector('.user-row-actions'),
+            onSave: async (record, changed) => {
+                // UserController::update requires name + role together; merge current values.
+                const roleName = record.role && typeof record.role === 'object' ? record.role.name : record.role;
+                let roleVal = changed.role !== undefined ? changed.role : (roleName === 'super_admin' ? 'admin' : roleName);
+                const payload = {
+                    name: changed.name !== undefined ? changed.name : record.name,
+                    role: roleVal === 'admin' ? 'super_admin' : roleVal,
+                    is_active: record.is_active,
+                };
+                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                const res = await fetch(`/admin/users/${record.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadUsersData();
+                loadAuditData();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditUserRow(idx) {
+            const record = users[idx];
+            if (!record) return;
+            const tr = document.querySelector(`#users-table-body tr[data-user-id="${record.id}"]`);
+            if (!tr) return;
+            userRowEditor.enterEditMode(tr, record);
         }
 
         function renderAuditTable() {
@@ -679,15 +865,16 @@
             if (auditLogs.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="4" class="px-6 py-10 text-center text-slate-400 font-medium">Log Audit Kosong</td>
+                        <td colspan="5" class="px-6 py-10 text-center text-slate-400 font-medium">Log Audit Kosong</td>
                     </tr>
                 `;
                 return;
             }
 
-            auditLogs.forEach(log => {
+            auditLogs.forEach((log, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.auditIdx = idx;
 
                 const timestamp = log.formatted_timestamp;
                 const actor = log.actor_name;
@@ -703,13 +890,54 @@
                 const actionBadge = actionBadgeMap[log.action] || `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">${log.action}</span>`;
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium">${timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800">${actor}</td>
-                    <td class="px-6 py-4">${actionBadge}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="audit-row-check" onchange="updateCopySelectedAuditState()"></td>
+                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium" data-field="timestamp">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-800" data-field="actor">${actor}</td>
+                    <td class="px-6 py-4" data-field="action">${actionBadge}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}" data-field="details">${details}</td>
                 `;
+                tr.querySelectorAll('[data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => (el.dataset.field === 'action' ? log.action : el.textContent.trim()),
+                    });
+                });
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== Audit log: copy-only (read-only history, no inline edit) =====
+
+        function toggleSelectAllAuditRows(checkbox) {
+            document.querySelectorAll('#audit-table-body .audit-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedAuditState();
+        }
+
+        function updateCopySelectedAuditState() {
+            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-audit');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedAuditRows() {
+            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
+            const idxs = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.auditIdx));
+            const rows = idxs.map(i => auditLogs[i]).filter(Boolean).map(log => [
+                log.formatted_timestamp, log.actor_name, log.action, log.details,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Waktu', 'Pengguna', 'Aksi', 'Detail Catatan'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         function openUserModal() {
@@ -862,24 +1090,117 @@
             entities.forEach((e, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.entityId = e.id;
 
                 const statusBadge = e.is_active
                     ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Aktif</span>'
                     : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-bold">Nonaktif</span>';
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-bold">${e.name}</td>
-                    <td class="px-6 py-4 text-slate-500 text-xs">${e.description || '-'}</td>
-                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="entity-row-check" onchange="updateCopySelectedEntityState()"></td>
+                    <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${e.name}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="description">${e.description || '-'}</td>
+                    <td class="px-6 py-4 text-center" data-field="is_active">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
-                        <div class="flex justify-center gap-3">
+                        <div class="flex justify-center gap-3 entity-row-actions">
+                            <button onclick="quickEditEntityRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                             <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                             <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                         </div>
                     </td>
                 `;
+                tr.querySelectorAll('[data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => (el.dataset.field === 'is_active' ? (e.is_active ? 'Aktif' : 'Nonaktif') : el.textContent.trim()),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== Entity (Gudang): copy selected + inline edit =====
+        // BATASAN: hanya name/description/is_active -- jangan sentuh relasi/identitas entity
+        // (entity_id dipakai gudang DAN dimensi akuntansi Andi/Budi/Ceci, lihat chart_of_accounts).
+
+        function toggleSelectAllEntityRows(checkbox) {
+            document.querySelectorAll('#entity-table-body .entity-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedEntityState();
+        }
+
+        function updateCopySelectedEntityState() {
+            const checked = document.querySelectorAll('#entity-table-body .entity-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-entities');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedEntityRows() {
+            const checked = document.querySelectorAll('#entity-table-body .entity-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.entityId));
+            const rows = entities.filter(e => ids.includes(e.id)).map(e => [e.name, e.description || '', e.is_active ? 'Aktif' : 'Nonaktif']);
+            TableRowTools.copyRowsTSV(
+                ['Nama Gudang', 'Deskripsi', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        const entityRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'name', label: 'Nama Gudang', type: 'text' },
+                { key: 'description', label: 'Deskripsi', type: 'text' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.entity-row-actions'),
+            onSave: async (record, changed) => {
+                // EntityController::update requires 'name'; merge full record to be safe.
+                const payload = {
+                    name: changed.name !== undefined ? changed.name : record.name,
+                    description: (changed.description !== undefined ? changed.description : record.description) || null,
+                    is_active: record.is_active,
+                };
+                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                const res = await fetch(`/admin/entities/${record.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadEntitiesData();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditEntityRow(idx) {
+            const record = entities[idx];
+            if (!record) return;
+            const tr = document.querySelector(`#entity-table-body tr[data-entity-id="${record.id}"]`);
+            if (!tr) return;
+            entityRowEditor.enterEditMode(tr, record);
         }
 
         function openEntityModal() {
@@ -1334,33 +1655,122 @@
             document.getElementById('announcement-modal').classList.add('hidden');
         }
 
+        let announcements = [];
+
         async function loadAnnouncements() {
             const tbody = document.getElementById('announcement-table-body');
             if (!tbody) return;
             try {
                 const res = await fetch('/api/announcements', { headers: { 'Accept': 'application/json' } });
                 const items = await res.json();
+                announcements = items || [];
                 if (!items || !items.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Belum ada pengumuman disiarkan.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Belum ada pengumuman disiarkan.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = items.map(a => {
                     const rolesStr = (a.target_roles && a.target_roles.length) ? a.target_roles.join(', ') : 'Semua User';
                     const statusBadge = a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Aktif</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Nonaktif</span>';
                     return `
-                        <tr class="hover:bg-slate-50/50">
-                            <td class="px-6 py-3 font-bold text-slate-800">${a.title} ${a.is_pinned ? '📌' : ''}</td>
-                            <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate">${a.content}</td>
+                        <tr class="hover:bg-slate-50/50" data-announcement-id="${a.id}">
+                            <td class="px-3 py-3" onclick="event.stopPropagation()"><input type="checkbox" class="announcement-row-check" onchange="updateCopySelectedAnnouncementState()"></td>
+                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title">${a.title} ${a.is_pinned ? '📌' : ''}</td>
+                            <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate" data-field="content">${a.content}</td>
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center">${statusBadge}</td>
-                            <td class="px-6 py-3 text-center text-xs">
+                            <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
+                                <button onclick="quickEditAnnouncementRow(${a.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline font-semibold mr-2">Edit Cepat</button>
                                 <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
                             </td>
                         </tr>`;
                 }).join('');
+                tbody.querySelectorAll('[data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => el.textContent.trim(),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
             } catch(e) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
             }
+        }
+
+        // ===== Announcement: copy selected + inline edit =====
+
+        function toggleSelectAllAnnouncementRows(checkbox) {
+            document.querySelectorAll('#announcement-table-body .announcement-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedAnnouncementState();
+        }
+
+        function updateCopySelectedAnnouncementState() {
+            const checked = document.querySelectorAll('#announcement-table-body .announcement-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-announcements');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedAnnouncementRows() {
+            const checked = document.querySelectorAll('#announcement-table-body .announcement-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.announcementId));
+            const rows = announcements.filter(a => ids.includes(a.id)).map(a => [
+                a.title, a.content, (a.target_roles || []).join(', ') || 'Semua User', a.is_active ? 'Aktif' : 'Nonaktif',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Judul Pengumuman', 'Isi Pesan', 'Target Peran', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        const announcementRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'title', label: 'Judul', type: 'text' },
+                { key: 'content', label: 'Isi Pesan', type: 'text' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.announcement-row-actions'),
+            onSave: async (record, changed) => {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const res = await fetch(`/api/announcements/${record.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: JSON.stringify(changed),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadAnnouncements();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditAnnouncementRow(id) {
+            const record = announcements.find(a => a.id == id);
+            if (!record) return;
+            const tr = document.querySelector(`#announcement-table-body tr[data-announcement-id="${id}"]`);
+            if (!tr) return;
+            announcementRowEditor.enterEditMode(tr, record);
         }
 
         async function saveAnnouncement(e) {
