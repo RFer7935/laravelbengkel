@@ -37,6 +37,74 @@
  * (There used to be a createRowEditor() here — a per-row "Edit Cepat" button that swapped
  * the whole row into inputs. It's been removed now that every table has migrated to
  * makeCellEditable; don't reintroduce a per-row-button pattern.)
+ *
+ * ============================================================================
+ * GLOBAL DECLARATIVE MECHANISM (use this — pages should not write JS wiring)
+ * ============================================================================
+ * makeCellEditable/enterCellEditMode above are the low-level primitives this is built on;
+ * pages should NOT call them directly anymore. Mark a table with data attributes once and
+ * this file wires ALL of it — including rows a page renders later via
+ * `tbody.innerHTML = ...` — via ONE delegated click listener on the <table> itself (never
+ * replaced, unlike its tbody), which is what survives re-renders without the page calling
+ * any init function again. This is why earlier per-page wiring kept getting missed on new
+ * tables and lost on re-render — delegation at a stable element fixes both.
+ *
+ *   <table data-editable
+ *          data-resource="/api/products"     REQUIRED. Saves PUT to `${resource}/${id}`.
+ *          data-full-record>                 OPTIONAL, see below. No value needed.
+ *     <thead>
+ *       <tr>
+ *         <th data-field="name" data-type="text">Nama</th>
+ *         <th data-field="category_id" data-type="select" data-options="categories">Kategori</th>
+ *         <th data-readonly>Stok</th>                  <!-- explicitly marked non-editable -->
+ *       </tr>
+ *     </thead>
+ *     <tbody>
+ *       <tr data-id="123">                             <!-- REQUIRED on every editable row -->
+ *         <td data-field="name">Produk A</td>
+ *         <td data-field="category_id" data-value="5">Sparepart</td>
+ *         <td>50</td>                                  <!-- readonly cell: no data-field -->
+ *       </tr>
+ *     </tbody>
+ *   </table>
+ *
+ * - Every <th> in an editable table's thead must carry EITHER data-field OR data-readonly.
+ *   Neither = forgotten, and tools/verify-editable-tables.js will flag it.
+ * - data-type on the <th> (not repeated per cell): 'text' (default) | 'number' | 'select'.
+ *   'select' requires data-options.
+ * - data-options="name" on a select <th>: looks up options registered via
+ *   TableRowTools.setOptions(name, [{value, label}, ...]) at render time -- register the
+ *   list (after fetching it) before/whenever the data is ready; edits opened after that
+ *   point see the current list.
+ * - A <td data-field="x">'s textContent is the current value BY DEFAULT. Set data-value on
+ *   the <td> instead whenever displayed text isn't the raw value:
+ *     - select columns: RAW value in data-value (e.g. data-value="5"), human label as the
+ *       visible text (e.g. "Sparepart").
+ *     - a text/number field showing a placeholder for null/empty (e.g. "-"): data-value=""
+ *       so an edit (or a data-full-record save of a DIFFERENT field in the same row) doesn't
+ *       send the placeholder text as if it were real data.
+ *   data-value always wins over textContent when present.
+ * - data-full-record (table-level): set this when the endpoint requires the WHOLE record on
+ *   every PUT (no "sometimes"/partial support, e.g. an update() that requires several
+ *   fields together). When set, a save reads every data-field cell in that row (data-value
+ *   if present else textContent) and PUTs the merged object instead of just the one changed
+ *   field -- still ONE request per cell click, just a fuller body.
+ * - After a successful save: text/number cells show the raw new value (escaped). select
+ *   cells show the matching option's label from the registered list. This generic layer
+ *   does NOT reproduce custom colored-badge HTML a page might have shown before -- that's a
+ *   deliberate simplification (one generic renderer beats N per-page formatDisplay
+ *   callbacks); pages that need a badge back can restyle via CSS keyed off data-value, or a
+ *   future data-badge-source hook if that turns out to be worth the complexity.
+ * - Server-side status/role guards (e.g. "only while pending", "only super_admin") are NOT
+ *   this layer's job -- it just PUTs and shows whatever error the server returns. Enforce
+ *   those in the controller; the UI here stays generic and simply surfaces the message.
+ * - Listen for `table.addEventListener('trt:saved', e => { e.detail.td, .tr, .field, .value,
+ *   .record, .recordId })` if a page needs to react to a save (e.g. refresh a derived
+ *   summary card) -- still zero per-cell wiring, one listener per table at most.
+ * - Auto-init runs once on DOMContentLoaded (or immediately if the DOM is already parsed)
+ *   and scans the whole document for table[data-editable]. A table inserted into the page
+ *   AFTER that point (not just new rows inside an existing table -- that's automatic) needs
+ *   TableRowTools.initEditableTable(tableEl) called on it once.
  */
 (function () {
     function copyText(str) {
@@ -124,8 +192,8 @@
         const style = document.createElement('style');
         style.id = 'trt-click-edit-styles';
         style.textContent = [
-            '.trt-cell-editable{cursor:text;}',
-            '.trt-cell-editable:hover{background-color:rgba(16,185,129,0.08);box-shadow:inset 0 0 0 1px rgba(16,185,129,0.35);}',
+            '.trt-cell-editable,table[data-editable] td[data-field]{cursor:text;}',
+            '.trt-cell-editable:hover,table[data-editable] td[data-field]:hover{background-color:rgba(16,185,129,0.08);box-shadow:inset 0 0 0 1px rgba(16,185,129,0.35);}',
             '.trt-cell-editing{background-color:#fff;box-shadow:inset 0 0 0 1px #10b981;padding:2px !important;}',
             '.trt-cell-input{width:100%;border:0;outline:0;padding:2px 4px;font:inherit;color:inherit;background:transparent;}',
             '.trt-cell-saving{opacity:.55;pointer-events:none;}',
@@ -192,7 +260,9 @@
     function findAdjacentEditableCell(td, direction) {
         const tr = td.closest('tr');
         if (!tr) return null;
-        const cells = Array.from(tr.querySelectorAll('td.trt-cell-editable'));
+        // data-field is the one thing both makeCellEditable(td, ...) callers and the
+        // declarative table[data-editable] mechanism always set on an editable cell.
+        const cells = Array.from(tr.querySelectorAll('td[data-field]'));
         const idx = cells.indexOf(td);
         if (idx === -1) return null;
         return cells[idx + direction] || null;
@@ -308,11 +378,172 @@
         if (next) next.click();
     }
 
+    // ============ Declarative global editable-table mechanism ============
+    // See the top-of-file docblock for the full attribute contract.
+
+    const optionsRegistry = {};
+
+    function setOptions(name, list) {
+        optionsRegistry[name] = list || [];
+    }
+
+    function getOptions(name) {
+        return optionsRegistry[name] || [];
+    }
+
+    function escapeHtml(value) {
+        const div = document.createElement('div');
+        div.textContent = value == null ? '' : String(value);
+        return div.innerHTML;
+    }
+
+    function readFieldConfig(table) {
+        const config = {};
+        table.querySelectorAll('thead th[data-field]').forEach(function (th) {
+            config[th.dataset.field] = {
+                type: th.dataset.type || 'text',
+                optionsName: th.dataset.options || null,
+                step: th.dataset.step || null,
+            };
+        });
+        return config;
+    }
+
+    function cellCurrentValue(td) {
+        // data-value is the authoritative raw value whenever the cell's displayed text
+        // isn't the raw value itself -- a select's option id vs its label, or a text
+        // field showing a "-" placeholder for a null/empty value. Falls back to
+        // textContent (the common case: what you see is what's stored).
+        return td.dataset.value != null ? td.dataset.value : td.textContent.trim();
+    }
+
+    function buildFullRecordPayload(tr, fieldConfig, changedField, changedValue) {
+        const payload = {};
+        tr.querySelectorAll('td[data-field]').forEach(function (td) {
+            const field = td.dataset.field;
+            const conf = fieldConfig[field] || {};
+            payload[field] = field === changedField ? changedValue : cellCurrentValue(td);
+        });
+        return payload;
+    }
+
+    function csrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.content : '';
+    }
+
+    function putJson(url, body) {
+        return fetch(url, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify(body),
+        }).then(function (res) {
+            if (res.ok) return res.json();
+            return res
+                .json()
+                .catch(function () {
+                    return {};
+                })
+                .then(function (err) {
+                    if (res.status === 422 && err.errors) {
+                        const firstField = Object.keys(err.errors)[0];
+                        throw { message: err.errors[firstField][0] };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                });
+        });
+    }
+
+    /**
+     * Wires ONE <table data-editable> via a single delegated click listener, so rows
+     * rendered/replaced later (tbody.innerHTML = ...) are automatically covered -- no
+     * per-row or per-render re-init needed. Called automatically for every
+     * table[data-editable] already in the document at load time; call it yourself only for
+     * a <table> element inserted into the page after that.
+     */
+    function initEditableTable(table) {
+        if (table.__editableTableInit) return;
+        table.__editableTableInit = true;
+        injectClickEditStyles();
+
+        const resource = table.dataset.resource;
+        const fullRecord = table.hasAttribute('data-full-record');
+
+        table.addEventListener('click', function (e) {
+            const td = e.target.closest('td[data-field]');
+            if (!td || !table.contains(td) || td.__editing) return;
+            if (e.target.closest('button, a, input, select, textarea')) return;
+
+            const tr = td.closest('tr');
+            const recordId = tr && tr.dataset.id;
+            if (!recordId) return;
+
+            const fieldConfig = readFieldConfig(table);
+            const field = td.dataset.field;
+            const conf = fieldConfig[field];
+            if (!conf) return;
+
+            enterCellEditMode(td, {
+                type: conf.type,
+                options: conf.type === 'select' ? getOptions(conf.optionsName) : undefined,
+                step: conf.step,
+                getValue: function () {
+                    return cellCurrentValue(td);
+                },
+                onSave: function (value) {
+                    const coerced = conf.type === 'number' ? Number(value) : value;
+                    const body = fullRecord
+                        ? buildFullRecordPayload(tr, fieldConfig, field, coerced)
+                        : (function () {
+                              const o = {};
+                              o[field] = coerced;
+                              return o;
+                          })();
+                    return putJson(resource + '/' + recordId, body);
+                },
+                onSaved: function (value, saved) {
+                    if (conf.type === 'select') td.dataset.value = String(value);
+                    table.dispatchEvent(
+                        new CustomEvent('trt:saved', {
+                            detail: { td: td, tr: tr, field: field, value: value, record: saved, recordId: recordId },
+                        })
+                    );
+                },
+                formatDisplay:
+                    conf.type === 'select'
+                        ? function (value) {
+                              const opt = getOptions(conf.optionsName).find(function (o) {
+                                  return String(o.value) === String(value);
+                              });
+                              return escapeHtml(opt ? opt.label : value);
+                          }
+                        : undefined,
+            });
+        });
+    }
+
+    function autoInitEditableTables() {
+        document.querySelectorAll('table[data-editable]').forEach(initEditableTable);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', autoInitEditableTables);
+    } else {
+        autoInitEditableTables();
+    }
+
     window.TableRowTools = {
         copyText: copyText,
         copyRowsTSV: copyRowsTSV,
         copyTableAsTSV: copyTableAsTSV,
         makeCellCopyable: makeCellCopyable,
         makeCellEditable: makeCellEditable,
+        setOptions: setOptions,
+        getOptions: getOptions,
+        initEditableTable: initEditableTable,
     };
 })();
