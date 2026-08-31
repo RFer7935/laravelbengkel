@@ -98,12 +98,16 @@
                             Stok Menipis
                         </label>
                         <!-- Export CSV -->
-                        <button onclick="exportCsv()" 
+                        <button onclick="exportCsv()"
                             class="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                             </svg>
                             Export CSV
+                        </button>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('report-tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
                         </button>
                     </div>
                 </div>
@@ -138,6 +142,7 @@
 
     @include('partials.footer-scripts')
 
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let reportData = [];
 
