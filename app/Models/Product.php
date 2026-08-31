@@ -197,6 +197,16 @@ class Product extends Model
         return $this->hasMany(StockBatch::class);
     }
 
+    public function details(): HasMany
+    {
+        return $this->hasMany(ProductDetail::class);
+    }
+
+    public function defaultDetail(): HasOne
+    {
+        return $this->hasOne(ProductDetail::class)->where('is_default', true);
+    }
+
     // ========== Accessors ==========
 
     public function getFormattedPriceTiersAttribute(): array
