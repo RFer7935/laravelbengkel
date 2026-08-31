@@ -138,6 +138,15 @@ Route::middleware(['auth'])->group(function () {
 
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
+
+        // Moved inside this group while adding the PUT route below: GET /audit-logs
+        // (the read/list endpoint) was previously only behind 'auth', open to every
+        // authenticated role even though its only consumer (admin/settings.blade.php)
+        // is already super_admin-only -- a pre-existing gap, not introduced here, but
+        // one that would have applied to the new write route too if left where it was.
+        // Reported alongside this fix rather than silently carried forward.
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::put('/audit-logs/{auditLog}', [AuditLogController::class, 'update'])->name('audit-logs.update');
     });
 
     Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
@@ -147,8 +156,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
     Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
     Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
-
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
     // Modul Admin & Gudang - Master Data
     Route::middleware('role:super_admin,gudang')->group(function () {

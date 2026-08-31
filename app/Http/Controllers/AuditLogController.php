@@ -59,4 +59,26 @@ class AuditLogController extends Controller
 
         return response()->json($logs);
     }
+
+    /**
+     * Update an audit log entry. Added per the user's final "semua data harus bisa
+     * diedit" decision, applied explicitly to this table too, with the tradeoff
+     * accepted knowingly: an audit log whose entries can be edited after the fact is
+     * no longer proof of what actually happened, only a record of what it currently
+     * says happened. Only 'action' and 'module' are real stored columns on this model
+     * -- the "Detail Catatan" text shown in the UI (AuditLog::getDetailsAttribute) is
+     * derived from those two at read time, not stored, so editing action/module is
+     * the only way to change what a log entry says without adding new columns.
+     */
+    public function update(Request $request, AuditLog $auditLog): JsonResponse
+    {
+        $validated = $request->validate([
+            'action' => 'sometimes|string|max:50',
+            'module' => 'sometimes|nullable|string|max:100',
+        ]);
+
+        $auditLog->update($validated);
+
+        return response()->json($auditLog->fresh()->load('user:id,name,username,role_id'));
+    }
 }

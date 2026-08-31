@@ -99,4 +99,19 @@ class BengkelRoutesTest extends TestCase
         $response = $this->actingAs($this->adminUser)->get('/admin/settings');
         $response->assertStatus(200);
     }
+
+    public function test_pengaturan_tables_are_all_accounted_for_by_the_editable_sweep(): void
+    {
+        // Proves real content, not just HTTP 200 -- the last 5 tables of the
+        // editable-table sweep (users, entities, announcements, permissions,
+        // audit-log) all live in this one page.
+        $response = $this->actingAs($this->adminUser)->get('/admin/settings');
+        $response->assertStatus(200);
+        $response->assertSee('data-resource="/admin/users"', false);
+        $response->assertSee('data-resource="/admin/entities"', false);
+        $response->assertSee('data-resource="/api/announcements"', false);
+        $response->assertSee('data-resource="/audit-logs"', false);
+        $response->assertSee('data-field="action"', false);
+        $response->assertSee('data-readonly-table', false);
+    }
 }

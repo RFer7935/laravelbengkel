@@ -48,14 +48,14 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm text-slate-600">
+                            <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
-                                        <th class="px-4 py-3">Nama Lengkap</th>
-                                        <th class="px-4 py-3">Nama Pengguna</th>
-                                        <th class="px-4 py-3">Peran Akses (Role)</th>
-                                        <th class="px-4 py-3 text-center">Aksi</th>
+                                        <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
+                                        <th class="px-4 py-3" data-field="name" data-type="text">Nama Lengkap</th>
+                                        <th class="px-4 py-3" data-readonly>Nama Pengguna</th>
+                                        <th class="px-4 py-3" data-field="role" data-type="select" data-options="userRoleOptions">Peran Akses (Role)</th>
+                                        <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="users-table-body" class="divide-y divide-slate-100 font-medium">
@@ -99,14 +99,16 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-4 w-8"><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
-                                <th class="px-6 py-4">Nama Gudang</th>
-                                <th class="px-6 py-4">Deskripsi</th>
-                                <th class="px-6 py-4 text-center">Status</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
+                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Gudang</th>
+                                <th class="px-6 py-4" data-field="description" data-type="text">Deskripsi</th>
+                                <!-- is_active is intentionally readonly here -- stays behind the
+                                existing "Nonaktifkan" button, per the agreed edit boundary. -->
+                                <th class="px-6 py-4 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="entity-table-body" class="divide-y divide-slate-100 font-medium">
@@ -228,15 +230,15 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-3 w-8"><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
-                                <th class="px-6 py-3">Judul Pengumuman</th>
-                                <th class="px-6 py-3">Isi Pesan</th>
-                                <th class="px-6 py-3">Target Peran</th>
-                                <th class="px-6 py-3 text-center">Status</th>
-                                <th class="px-6 py-3 text-center">Aksi</th>
+                                <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
+                                <th class="px-6 py-3" data-field="title" data-type="text">Judul Pengumuman</th>
+                                <th class="px-6 py-3" data-field="content" data-type="text">Isi Pesan</th>
+                                <th class="px-6 py-3" data-readonly>Target Peran</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="announcement-table-body" class="divide-y divide-slate-100">
@@ -267,7 +269,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Matriks izin per-peran memakai checkbox + tombol 'Simpan Hak Akses' batch tersendiri (savePermissions()), bukan click-to-edit -- setiap sel adalah toggle boolean per role x modul, bukan nilai tunggal yang cocok dengan pola click-to-edit satu-sel.">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8"><input type="checkbox" id="permission-select-all" onchange="toggleSelectAllPermissionRows(this)"></th>
@@ -302,14 +304,21 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/audit-logs">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-4 w-8"><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
-                                <th class="px-6 py-4">Waktu</th>
-                                <th class="px-6 py-4">Pengguna</th>
-                                <th class="px-6 py-4">Aksi / Tindakan</th>
-                                <th class="px-6 py-4">Detail Catatan</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
+                                <th class="px-6 py-4" data-readonly>Waktu</th>
+                                <th class="px-6 py-4" data-readonly>Pengguna</th>
+                                <!-- Editable per the user's final "semua data harus bisa diedit"
+                                decision, applied explicitly to Log Audit too -- see
+                                AuditLogController::update() for the tradeoff this accepts. -->
+                                <th class="px-6 py-4" data-field="action" data-type="text">Aksi / Tindakan</th>
+                                <!-- "Detail Catatan" is AuditLog::getDetailsAttribute(), derived from
+                                action+module at read time -- not a stored column, so it can't carry
+                                its own data-field. Editing the Aksi cell (a real column) changes what
+                                this text says on next render, same net effect. -->
+                                <th class="px-6 py-4" data-readonly>Detail Catatan</th>
                             </tr>
                         </thead>
                         <tbody id="audit-table-body" class="divide-y divide-slate-100 font-medium">
@@ -738,6 +747,7 @@
                 tr.dataset.userId = u.id;
 
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+                const roleVal = roleName === 'super_admin' ? 'admin' : roleName;
 
                 const isProtected = u.username === 'admin_bengkel';
                 // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
@@ -748,16 +758,19 @@
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
 
+                // The protected admin_bengkel row uses data-locked-field instead of
+                // data-field so the delegated click handler ignores it -- prevents
+                // editing the account this system relies on to avoid a total lockout.
+                const f = isProtected ? 'data-locked-field' : 'data-field';
+
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
-                    <td class="px-4 py-4 text-slate-800 font-bold" data-field="name">${userNameDisplayHtml(u)}</td>
+                    <td class="px-4 py-4 text-slate-800 font-bold" ${f}="name" data-value="${String(u.name).replace(/"/g, '&quot;')}">${userNameDisplayHtml(u)}</td>
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
-                    <td class="px-4 py-4" data-field="role">${userRoleBadgeHtml(roleName)}</td>
+                    <td class="px-4 py-4" ${f}="role" data-value="${roleVal}">${userRoleBadgeHtml(roleName)}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
-                if (!isProtected) {
-                    wireUserCellEditors(tr, u);
-                }
+                tr.dataset.id = u.id;
                 tbody.appendChild(tr);
             });
 
@@ -802,67 +815,26 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
+        // UserController::update requires name+role together (both are "required", not
+        // "sometimes") -- data-full-record on the table sends every data-field column's
+        // current value on every save, not just the one that changed. "admin" in the UI
+        // maps to the "super_admin" role name in the DB; the mechanism sends whatever
+        // the select option's value is verbatim, so that translation happens server-side
+        // (UserController already accepts 'admin' as an alias -- see its role lookup).
         const userRoleOptions = [
             { value: 'admin', label: 'Admin' },
             { value: 'kasir', label: 'Kasir' },
             { value: 'gudang', label: 'Staf Gudang' },
         ];
+        TableRowTools.setOptions('userRoleOptions', userRoleOptions);
 
-        async function saveUserField(u, field, value) {
-            // UserController::update requires name + role together; merge current values.
-            const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
-            const currentRoleVal = roleName === 'super_admin' ? 'admin' : roleName;
-            const roleVal = field === 'role' ? value : currentRoleVal;
-            const payload = {
-                name: field === 'name' ? value : u.name,
-                role: roleVal === 'admin' ? 'super_admin' : roleVal,
-                is_active: u.is_active,
-            };
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            const res = await fetch(`/admin/users/${u.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireUserCellEditors(tr, u) {
-            const onSaved = () => (value, saved) => {
-                Object.assign(u, saved);
-                loadAuditData();
-            };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
-                getValue: () => u.name,
-                onSave: (value) => saveUserField(u, 'name', value),
-                onSaved: onSaved(),
-                formatDisplay: (value, saved) => userNameDisplayHtml(saved || u),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="role"]'), {
-                type: 'select',
-                options: userRoleOptions,
-                getValue: () => {
-                    const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
-                    return roleName === 'super_admin' ? 'admin' : roleName;
-                },
-                onSave: (value) => saveUserField(u, 'role', value),
-                onSaved: onSaved(),
-                formatDisplay: (value, saved) => {
-                    const roleName = saved && saved.role && typeof saved.role === 'object' ? saved.role.name : value;
-                    return userRoleBadgeHtml(roleName === 'admin' ? 'super_admin' : roleName);
-                },
-            });
-        }
+        document.getElementById('users-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = users.findIndex(u => u.id == recordId);
+            if (idx !== -1 && record) users[idx] = record;
+            renderUsersTable();
+            loadAuditData();
+        });
 
         function renderAuditTable() {
             const tbody = document.getElementById("audit-table-body");
@@ -881,6 +853,7 @@
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
                 tr.dataset.auditIdx = idx;
+                tr.dataset.id = log.id;
 
                 const timestamp = log.formatted_timestamp;
                 const actor = log.actor_name;
@@ -899,19 +872,34 @@
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="audit-row-check" onchange="updateCopySelectedAuditState()"></td>
                     <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium" data-field="timestamp">${timestamp}</td>
                     <td class="px-6 py-4 font-bold text-slate-800" data-field="actor">${actor}</td>
-                    <td class="px-6 py-4" data-field="action">${actionBadge}</td>
+                    <td class="px-6 py-4" data-field="action" data-value="${String(log.action).replace(/"/g, '&quot;')}">${actionBadge}</td>
                     <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}" data-field="details">${details}</td>
                 `;
+                // 'action' is excluded here -- it's click-to-edit now (wired via the
+                // global data-editable mechanism), so it must not also get a competing
+                // makeCellCopyable click listener on the same <td>.
                 tr.querySelectorAll('[data-field]').forEach(el => {
+                    if (el.dataset.field === 'action') return;
                     TableRowTools.makeCellCopyable(el, {
-                        getValue: () => (el.dataset.field === 'action' ? log.action : el.textContent.trim()),
+                        getValue: () => el.textContent.trim(),
                     });
                 });
                 tbody.appendChild(tr);
             });
         }
 
-        // ===== Audit log: copy-only (read-only history, no inline edit) =====
+        // 'action' is click-to-edit (see AuditLogController::update -- per the user's
+        // final "semua data harus bisa diedit" decision). Re-render on save so the
+        // action badge and the derived "Detail Catatan" text (computed from
+        // action+module) both refresh, not just the raw action string.
+        document.getElementById('audit-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = auditLogs.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) auditLogs[idx] = record;
+            renderAuditTable();
+        });
+
+        // ===== Audit log: copy-only for timestamp/actor/details; action is click-to-edit =====
 
         function toggleSelectAllAuditRows(checkbox) {
             document.querySelectorAll('#audit-table-body .audit-row-check').forEach(cb => { cb.checked = checkbox.checked; });
@@ -1102,6 +1090,7 @@
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
                 tr.dataset.entityId = e.id;
+                tr.dataset.id = e.id;
 
                 const statusBadge = e.is_active
                     ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Aktif</span>'
@@ -1110,8 +1099,8 @@
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="entity-row-check" onchange="updateCopySelectedEntityState()"></td>
                     <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${e.name}</td>
-                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="description">${e.description || '-'}</td>
-                    <td class="px-6 py-4 text-center" data-field="is_active">${statusBadge}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">
                             <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
@@ -1119,7 +1108,6 @@
                         </div>
                     </td>
                 `;
-                wireEntityCellEditors(tr, e);
                 tbody.appendChild(tr);
             });
         }
@@ -1159,48 +1147,15 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        async function saveEntityField(e, field, value) {
-            // EntityController::update requires 'name'; merge full record to be safe.
-            const payload = {
-                name: field === 'name' ? value : e.name,
-                description: (field === 'description' ? value : e.description) || null,
-                is_active: e.is_active,
-            };
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            const res = await fetch(`/admin/entities/${e.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireEntityCellEditors(tr, e) {
-            const onSaved = () => (value, saved) => { Object.assign(e, saved); };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
-                getValue: () => e.name,
-                onSave: (value) => saveEntityField(e, 'name', value),
-                onSaved: onSaved(),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
-                getValue: () => e.description || '',
-                onSave: (value) => saveEntityField(e, 'description', value),
-                onSaved: onSaved(),
-                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
-            });
-            // is_active is intentionally NOT wired here -- it stays behind the existing
-            // "Nonaktifkan" button, per the agreed name/description-only edit boundary.
-        }
+        // EntityController::update requires 'name' -- data-full-record on the table
+        // sends name+description together on every save (is_active is deliberately not
+        // a data-field, so it's never part of the payload and stays untouched).
+        document.getElementById('entity-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = entities.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) entities[idx] = record;
+            renderEntityTable();
+        });
 
         function openEntityModal() {
             document.getElementById("entity-modal-title").innerText = "Tambah Gudang Baru";
@@ -1778,9 +1733,9 @@
                     const rolesStr = (a.target_roles && a.target_roles.length) ? a.target_roles.join(', ') : 'Semua User';
                     const statusBadge = a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Aktif</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Nonaktif</span>';
                     return `
-                        <tr class="hover:bg-slate-50/50" data-announcement-id="${a.id}">
+                        <tr class="hover:bg-slate-50/50" data-announcement-id="${a.id}" data-id="${a.id}">
                             <td class="px-3 py-3" onclick="event.stopPropagation()"><input type="checkbox" class="announcement-row-check" onchange="updateCopySelectedAnnouncementState()"></td>
-                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title">${a.title} ${a.is_pinned ? '📌' : ''}</td>
+                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title" data-value="${String(a.title).replace(/"/g, '&quot;')}">${a.title} ${a.is_pinned ? '📌' : ''}</td>
                             <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate" data-field="content">${a.content}</td>
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center">${statusBadge}</td>
@@ -1789,10 +1744,6 @@
                             </td>
                         </tr>`;
                 }).join('');
-                tbody.querySelectorAll('tr[data-announcement-id]').forEach(tr => {
-                    const a = announcements.find(x => x.id === Number(tr.dataset.announcementId));
-                    if (a) wireAnnouncementCellEditors(tr, a);
-                });
             } catch(e) {
                 tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
             }
@@ -1833,44 +1784,16 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        async function saveAnnouncementField(a, field, value) {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-            const res = await fetch(`/api/announcements/${a.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        document.getElementById('announcement-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, field, value, record, recordId } = e.detail;
+            const idx = announcements.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) announcements[idx] = record;
+            if (field === 'title') {
+                const pinned = idx !== -1 ? announcements[idx].is_pinned : false;
+                td.dataset.value = value;
+                td.textContent = pinned ? `${value} 📌` : value;
             }
-            return res.json();
-        }
-
-        function wireAnnouncementCellEditors(tr, a) {
-            const onSaved = () => (value, saved) => { Object.assign(a, saved); };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="title"]'), {
-                getValue: () => a.title,
-                onSave: (value) => saveAnnouncementField(a, 'title', value),
-                onSaved: onSaved(),
-                formatDisplay: (value, saved) => {
-                    const escaped = String(value).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
-                    const pinned = saved ? saved.is_pinned : a.is_pinned;
-                    return pinned ? `${escaped} 📌` : escaped;
-                },
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="content"]'), {
-                getValue: () => a.content,
-                onSave: (value) => saveAnnouncementField(a, 'content', value),
-                onSaved: onSaved(),
-            });
-        }
+        });
 
         async function saveAnnouncement(e) {
             e.preventDefault();
