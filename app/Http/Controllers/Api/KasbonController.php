@@ -44,6 +44,38 @@ class KasbonController extends Controller
         return response()->json($kasbon->load('employee'));
     }
 
+    /**
+     * Update reason/amount on a kasbon.
+     *
+     * - reason: editable at any status, any role allowed by the route (super_admin, kasir).
+     * - amount: only while status=pending (same 400 status-guard shape as approve()/
+     *   reject() in this controller), AND only by super_admin -- amount feeds
+     *   PayrollController's live kasbon_deduction sum, so this is more sensitive than a
+     *   text field and needs the tighter role check on top of the route middleware.
+     * - employee_id: never accepted here, moving a debt to a different employee must go
+     *   through delete+recreate, not a field edit.
+     */
+    public function update(Request $request, Kasbon $kasbon): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => 'sometimes|nullable|string|max:500',
+            'amount' => 'sometimes|numeric|min:0',
+        ]);
+
+        if (array_key_exists('amount', $validated)) {
+            if ($kasbon->status !== 'pending') {
+                return response()->json(['message' => 'Nominal kasbon yang sudah diproses tidak bisa diubah.'], 400);
+            }
+            if (!$request->user() || !$request->user()->isSuperAdmin()) {
+                return response()->json(['message' => 'Hanya Super Admin yang dapat mengubah nominal kasbon.'], 403);
+            }
+        }
+
+        $kasbon->update($validated);
+
+        return response()->json($kasbon->load('employee'));
+    }
+
     public function approve(Kasbon $kasbon): JsonResponse
     {
         if ($kasbon->status !== 'pending') {

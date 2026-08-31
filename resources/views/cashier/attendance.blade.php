@@ -153,6 +153,7 @@
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
+        let kasbonPendingData = {};
 
         function csrfHeaders() {
             return {
@@ -264,25 +265,29 @@
                 const tbody = document.getElementById('kasbon-table-body');
                 tbody.innerHTML = '';
 
+                kasbonPendingData = {};
                 let total = 0;
                 let count = 0;
                 if (Array.isArray(data)) {
                     data.forEach(k => {
                         total += parseFloat(k.amount || 0);
                         count++;
+                        kasbonPendingData[k.id] = k;
                         const empName = k.employee?.name || k.employee_name || '-';
                         const timeStr = k.created_at ? new Date(k.created_at).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/30 transition-colors';
+                        tr.dataset.kasbonId = k.id;
                         tr.innerHTML = `
                             <td class="px-6 py-4 text-slate-800 font-semibold">${empName}</td>
                             <td class="px-6 py-4 text-slate-400 font-normal">${timeStr}</td>
-                            <td class="px-6 py-4 text-slate-800 font-bold">${formatRp(k.amount)}</td>
-                            <td class="px-6 py-4 text-slate-500 font-normal">${k.reason || '-'}</td>
+                            <td class="px-6 py-4 text-slate-800 font-bold" data-field="amount">${formatRp(k.amount)}</td>
+                            <td class="px-6 py-4 text-slate-500 font-normal" data-field="reason">${k.reason || '-'}</td>
                             <td class="px-6 py-4 text-center">
                                 <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">Menunggu Persetujuan</span>
                             </td>
                         `;
+                        wireKasbonCellEditors(tr, k);
                         tbody.appendChild(tr);
                     });
                 }
@@ -291,6 +296,50 @@
             } catch (e) {
                 console.error('Load kasbon fail:', e);
             }
+        }
+
+        // ===== Click-to-edit: kasbon reason (anytime) / amount (server also re-checks
+        // status=pending + super_admin role -- this view only ever lists pending kasbons,
+        // but the guard still lives on the server, not just by hiding the UI). =====
+
+        async function saveKasbonField(k, field, value) {
+            const res = await fetch(`/api/kasbons/${k.id}`, {
+                method: 'PUT',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireKasbonCellEditors(tr, k) {
+            const onSaved = () => (value, saved) => { Object.assign(k, saved); };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="reason"]'), {
+                getValue: () => k.reason || '',
+                onSave: (value) => saveKasbonField(k, 'reason', value),
+                onSaved: onSaved(),
+                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="amount"]'), {
+                type: 'number',
+                getValue: () => k.amount,
+                onSave: (value) => saveKasbonField(k, 'amount', Number(value)),
+                onSaved: (value, saved) => {
+                    Object.assign(k, saved);
+                    totalKasbonPending = Object.values(kasbonPendingData).reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+                    document.getElementById('total-kasbon-pending').innerText = formatRp(totalKasbonPending);
+                },
+                formatDisplay: (value) => formatRp(value),
+            });
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
