@@ -246,7 +246,6 @@
                 data.products.forEach(p => { catalogProducts[p.id] = p; });
 
                 tbody.innerHTML = data.products.map((p, i) => {
-                    const stockClass = p.stock > 10 ? 'text-emerald-600 font-semibold' : (p.stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
                     return `
                     <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}" data-id="${p.id}">
                         <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
@@ -255,7 +254,7 @@
                         <td class="py-2.5 pr-4 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${p.category}</td>
                         <td class="py-2.5 pr-4 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${p.brand}</td>
                         <td class="py-2.5 pr-4 text-right font-semibold text-slate-800" data-manual-field="price">${formatRp(p.price)}</td>
-                        <td class="py-2.5 text-center ${stockClass}">${p.stock}</td>
+                        <td class="py-2.5 text-center ${stockClass(p.stock)}" data-manual-field="stock">${p.stock}</td>
                     </tr>`;
                 }).join('');
 
@@ -263,7 +262,10 @@
 
                 tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
                     const p = catalogProducts[Number(tr.dataset.productId)];
-                    if (p) wireCatalogPriceEditor(tr, p);
+                    if (p) {
+                        wireCatalogPriceEditor(tr, p);
+                        wireCatalogStockEditor(tr, p);
+                    }
                 });
             } catch (e) {
                 console.error('Preview failed:', e);
@@ -272,19 +274,29 @@
 
         // ===== Click-to-edit: SKU/Nama/Kategori/Brand/Harga are real product fields
         // with an existing update endpoint (PUT /api/products/{id}, same one master-data
-        // uses). "No" is a row number, not data. "Stok" is summed live from stock_batches
-        // -- it can only change via receiving/opname, never a direct edit here, so it's
-        // never wired.
+        // uses). "No" is a row number, not data.
         //
         // SKU/Nama/Kategori/Brand are wired via the global data-editable mechanism.
-        // Harga is the one exception, wired manually: it shows whichever price_tier_N
-        // the "Tier Harga Tampil" filter selected for this preview, and p.price_tier
-        // (from the API response, not re-read from the filter dropdown) says exactly
-        // which column an edit must write back to -- a per-row dynamic API field name
-        // the declarative data-field contract has no way to express (one static field
-        // name per column). Its <td> uses data-manual-field instead of data-field so the
-        // table's delegated click handler ignores it, and calls
-        // TableRowTools.makeCellEditable() directly, same as before this migration.
+        // Harga and Stok are the two exceptions, wired manually:
+        // - Harga shows whichever price_tier_N the "Tier Harga Tampil" filter selected
+        //   for this preview, and p.price_tier (from the API response, not re-read from
+        //   the filter dropdown) says exactly which column an edit must write back to --
+        //   a per-row dynamic API field name the declarative data-field contract has no
+        //   way to express (one static field name per column).
+        // - Stok is NOT a raw column -- CatalogController sums it live from stock_batches
+        //   across every warehouse (this page has no per-warehouse switcher, unlike
+        //   warehouse/stock-report). Editing it posts to POST /api/warehouse/stock-adjust
+        //   with no entity_id, which matches that aggregate figure: surplus lands in the
+        //   default entity (id 1, same fallback storeStockOpname already uses), shortage
+        //   is deducted FIFO across the product's batches regardless of warehouse -- the
+        //   same whole-product opname mechanism WarehouseController::storeStockOpname /
+        //   executeStockOpnameSingle already implement. Server-side logs an AuditLog entry.
+        // Both <td>s use data-manual-field instead of data-field so the table's delegated
+        // click handler ignores them, and call TableRowTools.makeCellEditable() directly.
+
+        function stockClass(stock) {
+            return stock > 10 ? 'text-emerald-600 font-semibold' : (stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
+        }
 
         function registerCatalogOptions() {
             TableRowTools.setOptions('catalogCategoryOptions', catalogCategories.map(c => ({ value: c.id, label: c.name })));
@@ -333,6 +345,23 @@
             return res.json();
         }
 
+        async function saveStockAdjustment(p, newStock) {
+            const res = await fetch('/api/warehouse/stock-adjust', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ product_id: p.id, stock: newStock }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.success) {
+                throw { message: body.message || 'Gagal menyesuaikan stok.' };
+            }
+            return body;
+        }
+
         function wireCatalogPriceEditor(tr, p) {
             TableRowTools.makeCellEditable(tr.querySelector('[data-manual-field="price"]'), {
                 type: 'number',
@@ -340,6 +369,24 @@
                 onSave: (value) => saveProductField(p, 'price_tier_' + p.price_tier, Number(value)),
                 onSaved: (value) => { p.price = Number(value); },
                 formatDisplay: (value) => formatRp(Number(value)),
+            });
+        }
+
+        function wireCatalogStockEditor(tr, p) {
+            TableRowTools.makeCellEditable(tr.querySelector('[data-manual-field="stock"]'), {
+                type: 'number',
+                step: '0.0001',
+                getValue: () => p.stock,
+                onSave: (value) => saveStockAdjustment(p, Number(value)),
+                onSaved: (value) => {
+                    p.stock = Number(value);
+                    const stockTd = tr.querySelector('[data-manual-field="stock"]');
+                    if (stockTd) {
+                        stockTd.classList.remove('text-emerald-600', 'text-amber-600', 'text-rose-600', 'font-semibold');
+                        stockClass(p.stock).split(' ').forEach(c => stockTd.classList.add(c));
+                    }
+                },
+                formatDisplay: (value) => value,
             });
         }
 
