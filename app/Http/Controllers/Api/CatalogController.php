@@ -187,6 +187,13 @@ class CatalogController extends Controller
             $query->where('brand_id', $request->brand_id);
         }
 
+        // Search term (nama / SKU / alias / barcode). Uses Product::scopeSearch
+        // (FULLTEXT on mysql, LIKE fallback elsewhere). AND-combined with the
+        // category/brand filters above — search narrows, it does not replace them.
+        if ($request->filled('q') && trim((string) $request->input('q')) !== '') {
+            $query->search($request->input('q'));
+        }
+
         $products = $query->get()->map(function ($p) use ($priceField, $priceTier) {
             $totalStock = StockBatch::where('product_id', $p->id)
                 ->where('quantity_remaining', '>', 0)

@@ -313,10 +313,15 @@ class Product extends Model
         }
 
         $query->where(function ($q) use ($term) {
-            // MySQL FULLTEXT on search_text
-            $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
+            // MySQL FULLTEXT on search_text. The FULLTEXT index (and thus this
+            // clause) only exists on mysql (see migration guard); on sqlite/pg
+            // the LIKE fallbacks below cover partial matches. Guarding here
+            // keeps scopeSearch usable on the sqlite test DB.
+            if (DB::getDriverName() === 'mysql') {
+                $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
+            }
 
-            // Fallback LIKE for partial matches
+            // Fallback LIKE for partial matches (works on all drivers)
             $q->orWhere('products.name', 'like', "%{$term}%");
             $q->orWhere('products.sku', 'like', "%{$term}%");
             $q->orWhereHas('aliases', fn($a) => $a->where('alias', 'like', "%{$term}%"));
