@@ -123,12 +123,18 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Mengikuti standar Daftar Akun/Perkiraan resmi (8 grup, hierarki Header/Detail).</p>
                     </div>
-                    <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Tambah Akun</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-coa" onclick="copySelectedCoaRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Tambah Akun</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="px-6 pt-4 flex items-center gap-3">
                     <label for="coa-group-filter" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Filter Grup</label>
@@ -149,6 +155,7 @@
                     <table class="w-full text-left text-sm text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
                                 <th class="px-6 py-4">Kode</th>
                                 <th class="px-6 py-4">Nama Akun</th>
                                 <th class="px-6 py-4 text-center">H/D</th>
@@ -1359,6 +1366,8 @@
 
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.coaId = a.id;
+                tr.dataset.coaIdx = idx;
 
                 const typeBadge = {
                     'asset': '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold">Asset</span>',
@@ -1387,7 +1396,8 @@
                     : '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Nonaktif</span>';
 
                 const actionsHtml = isActive
-                    ? `<div class="flex justify-center gap-3">
+                    ? `<div class="flex justify-center gap-3 coa-row-actions">
+                        <button onclick="quickEditCoaRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                         <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                        </div>`
@@ -1398,17 +1408,105 @@
                 const nameWeight = a.node_type === 'header' ? 'font-extrabold text-slate-900' : 'font-bold text-slate-800';
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600">${a.code}</td>
-                    <td class="px-6 py-4 ${nameWeight}">${indent}${a.name}${cashBankBadge}</td>
-                    <td class="px-6 py-4 text-center">${nodeBadge}</td>
-                    <td class="px-6 py-4">${typeBadge}</td>
-                    <td class="px-6 py-4 text-center">${normalBadge}</td>
-                    <td class="px-6 py-4 text-center text-xs">${entityName}</td>
-                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="coa-row-check" onchange="updateCopySelectedCoaState()"></td>
+                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600" data-copy="code">${a.code}</td>
+                    <td class="px-6 py-4 ${nameWeight}"><span data-field="name">${indent}${a.name}</span>${cashBankBadge}</td>
+                    <td class="px-6 py-4 text-center" data-copy="node_type">${nodeBadge}</td>
+                    <td class="px-6 py-4" data-copy="type">${typeBadge}</td>
+                    <td class="px-6 py-4 text-center" data-copy="normal_balance">${normalBadge}</td>
+                    <td class="px-6 py-4 text-center text-xs" data-copy="entity">${entityName}</td>
+                    <td class="px-6 py-4 text-center" data-copy="status">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">${actionsHtml}</td>
                 `;
+                tr.querySelectorAll('[data-copy], [data-field]').forEach(el => {
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => el.textContent.trim(),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== COA: copy selected (TSV) + inline edit LIMITED to 'name'. =====
+        // Kode/tipe/H-D/normal_balance/entitas/status TIDAK inline-editable: mengubahnya
+        // lewat sini berisiko merusak hierarki & guard ChartOfAccount::assertPostable()
+        // milik laravelbengkel-10. Perubahan struktural tetap lewat modal "Ubah" yang ada.
+
+        function toggleSelectAllCoaRows(checkbox) {
+            document.querySelectorAll('#coa-table-body .coa-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedCoaState();
+        }
+
+        function updateCopySelectedCoaState() {
+            const checked = document.querySelectorAll('#coa-table-body .coa-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-coa');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedCoaRows() {
+            const checked = document.querySelectorAll('#coa-table-body .coa-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.coaId));
+            const rows = coaList.filter(a => ids.includes(a.id)).map(a => [
+                a.code, a.name, a.node_type === 'header' ? 'H' : 'D', a.type, a.normal_balance,
+                a.entity ? a.entity.name : 'Shared', (a.is_active !== false) ? 'Aktif' : 'Nonaktif',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Kode', 'Nama Akun', 'H/D', 'Tipe', 'Saldo Normal', 'Entitas', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        const coaRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'name', label: 'Nama Akun', type: 'text' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.coa-row-actions'),
+            onSave: async (record, changed) => {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                const res = await fetch(`/api/accounting/accounts/${record.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: JSON.stringify({ name: changed.name }),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: () => {
+                loadCoaData();
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditCoaRow(idx) {
+            const record = coaList[idx];
+            if (!record) return;
+            const tr = document.querySelector(`#coa-table-body tr[data-coa-idx="${idx}"]`);
+            if (!tr) return;
+            coaRowEditor.enterEditMode(tr, record);
         }
 
         function toggleCoaNodeTypeFields() {
