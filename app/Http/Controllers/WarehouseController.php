@@ -481,14 +481,28 @@ class WarehouseController extends Controller
     public function storeStockOpname(Request $request)
     {
         $request->validate([
+            'entity_id'                   => 'nullable|exists:entities,id',
+            'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
             'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+            'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
+            'adjustments.*.notes'         => 'nullable|string|max:500',
         ]);
 
         try {
+            DB::beginTransaction();
+
             $userId = Auth::id() ?? 1;
             $count  = 0;
+
+            $opname = StockOpname::create([
+                'entity_id'   => $request->entity_id ?? ($request->adjustments[0]['entity_id'] ?? null),
+                'user_id'     => $userId,
+                'opname_date' => now(),
+                'status'      => 'selesai',
+                'notes'       => $request->notes,
+            ]);
 
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
@@ -498,32 +512,17 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-                if ($diff > 0) {
-                    // Surplus: add new stock batch
-                    StockBatch::create([
-                        'product_id'         => $product->id,
-                        'entity_id'          => $adj['entity_id'] ?? 1,
-                        'supplier_id'        => 1,
-                        'purchase_price'     => 0,
-                        'quantity_received'  => $diff,
-                        'quantity_remaining' => $diff,
-                        'unit_id'            => $product->base_unit_id,
-                        'received_at'        => now(),
-                    ]);
-                } else {
-                    // Shortage: FIFO deduction
-                    $toReduce = abs($diff);
-                    $batches  = StockBatch::where('product_id', $product->id)
-                        ->where('quantity_remaining', '>', 0)
-                        ->orderBy('received_at')
-                        ->get();
-                    foreach ($batches as $batch) {
-                        if ($toReduce <= 0) break;
-                        $deduct = min($batch->quantity_remaining, $toReduce);
-                        $batch->decrement('quantity_remaining', $deduct);
-                        $toReduce -= $deduct;
-                    }
-                }
+                $entityId = $adj['entity_id'] ?? $request->entity_id ?? 1;
+                $this->applyOpnameStockDelta($product, $diff, $entityId, 1);
+
+                StockOpnameItem::create([
+                    'stock_opname_id' => $opname->id,
+                    'product_id'      => $product->id,
+                    'system_stock'    => $oldStock,
+                    'physical_stock'  => $newStock,
+                    'difference'      => $diff,
+                    'notes'           => $adj['notes'] ?? null,
+                ]);
 
                 AuditLog::create([
                     'user_id'      => $userId,
@@ -538,9 +537,170 @@ class WarehouseController extends Controller
                 $count++;
             }
 
-            return response()->json(['success' => true, 'message' => "Stock opname selesai. $count produk disesuaikan."]);
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Stock opname selesai. $count produk disesuaikan.",
+                'data'    => ['stock_opname_id' => $opname->id],
+            ]);
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('storeStockOpname: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
+    private function applyOpnameStockDelta(Product $product, float $diff, int $entityId, int $supplierId = 1): void
+    {
+        if ($diff > 0) {
+            // Surplus: add new stock batch
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $entityId,
+                'supplier_id'        => $supplierId,
+                'purchase_price'     => 0,
+                'quantity_received'  => $diff,
+                'quantity_remaining' => $diff,
+                'unit_id'            => $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
+        } elseif ($diff < 0) {
+            // Shortage: FIFO deduction
+            $toReduce = abs($diff);
+            $batches  = StockBatch::where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('received_at')
+                ->get();
+            foreach ($batches as $batch) {
+                if ($toReduce <= 0) break;
+                $deduct = min($batch->quantity_remaining, $toReduce);
+                $batch->decrement('quantity_remaining', $deduct);
+                $toReduce -= $deduct;
+            }
+        }
+    }
+
+    // ── GET: daftar riwayat stock opname ──
+    public function getStockOpnameHistory(Request $request)
+    {
+        $q = StockOpname::with(['user:id,name', 'entity:id,name'])
+            ->withCount('items')
+            ->orderByDesc('opname_date')
+            ->orderByDesc('id');
+
+        if ($request->date_from) $q->whereDate('opname_date', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('opname_date', '<=', $request->date_to);
+
+        return response()->json($q->limit(50)->get()->map(fn($o) => [
+            'id'           => $o->id,
+            'opname_date'  => $o->opname_date?->format('d/m/Y'),
+            'entity'       => $o->entity?->name ?? '-',
+            'petugas'      => $o->user?->name ?? '-',
+            'status'       => $o->status,
+            'notes'        => $o->notes,
+            'items_count'  => $o->items_count,
+            'created_at'   => $o->created_at->format('d/m/Y H:i'),
+        ]));
+    }
+
+    // ── GET: detail riwayat stock opname ──
+    public function getStockOpnameDetail(StockOpname $opname)
+    {
+        $items = $opname->items()
+            ->whereNull('parent_item_id')
+            ->with(['product:id,name,sku', 'corrections.product:id,name,sku'])
+            ->get()
+            ->map(fn($item) => $this->mapOpnameItem($item));
+
+        return response()->json([
+            'opname' => [
+                'id'          => $opname->id,
+                'opname_date' => $opname->opname_date?->format('d/m/Y'),
+                'entity'      => $opname->entity?->name ?? '-',
+                'petugas'     => $opname->user?->name ?? '-',
+                'status'      => $opname->status,
+                'notes'       => $opname->notes,
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    private function mapOpnameItem(StockOpnameItem $item): array
+    {
+        return [
+            'id'             => $item->id,
+            'product_id'     => $item->product_id,
+            'product_name'   => $item->product?->name ?? '-',
+            'sku'            => $item->product?->sku ?? '-',
+            'system_stock'   => (float) $item->system_stock,
+            'physical_stock' => (float) $item->physical_stock,
+            'difference'     => (float) $item->difference,
+            'notes'          => $item->notes,
+            'created_at'     => $item->created_at->format('d/m/Y H:i'),
+            'corrections'    => $item->relationLoaded('corrections')
+                ? $item->corrections->map(fn($c) => $this->mapOpnameItem($c))->values()
+                : [],
+        ];
+    }
+
+    // ── PATCH: edit baris riwayat stock opname ──
+    public function updateStockOpnameItem(Request $request, StockOpnameItem $item)
+    {
+        $request->validate([
+            'notes'          => 'nullable|string|max:500',
+            'physical_stock' => 'nullable|numeric|min:0',
+        ]);
+
+        if (!$request->filled('notes') && !$request->filled('physical_stock')) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada perubahan yang dikirim'], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            // Notes-only edit: safe to update directly, no stock impact.
+            if (!$request->filled('physical_stock')) {
+                $item->update(['notes' => $request->notes]);
+                DB::commit();
+                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrections.product']))]);
+            }
+
+            // Physical stock correction: never overwrite the historical row.
+            // Apply the extra delta as a fresh opname susulan against current system stock.
+            $product = $item->product;
+            $currentSystemStock = (float) $product->total_stock;
+            $newPhysical = (float) $request->physical_stock;
+            $diff = $newPhysical - $currentSystemStock;
+
+            if (abs($diff) >= 0.0001) {
+                $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
+                $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
+                $supplierId  = $latestBatch?->supplier_id ?? 1;
+                $this->applyOpnameStockDelta($product, $diff, $entityId, $supplierId);
+            }
+
+            $correction = StockOpnameItem::create([
+                'stock_opname_id' => $item->stock_opname_id,
+                'product_id'      => $item->product_id,
+                'parent_item_id'  => $item->id,
+                'system_stock'    => $currentSystemStock,
+                'physical_stock'  => $newPhysical,
+                'difference'      => $diff,
+                'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
+                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateStockOpnameItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
