@@ -94,21 +94,21 @@
                             </button>
                         </div>
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600">
+                            <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
-                                        <th class="px-3 py-3">Nama Staf</th>
-                                        <th class="px-3 py-3">Jabatan</th>
-                                        <th class="px-3 py-3 text-right">Gaji Pokok</th>
-                                        <th class="px-3 py-3 text-center">Komisi</th>
-                                        <th class="px-3 py-3 text-center">Hadir</th>
-                                        <th class="px-3 py-3 text-center">Izin</th>
-                                        <th class="px-3 py-3 text-center">Sakit</th>
-                                        <th class="px-3 py-3 text-center">Alfa</th>
-                                        <th class="px-3 py-3 text-center">Kasbon</th>
-                                        <th class="px-3 py-3 text-right">Gaji Lalu</th>
-                                        <th class="px-3 py-3 text-center">Aksi</th>
+                                        <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
+                                        <th class="px-3 py-3" data-field="name" data-type="text">Nama Staf</th>
+                                        <th class="px-3 py-3" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
+                                        <th class="px-3 py-3 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
+                                        <th class="px-3 py-3 text-center" data-field="commission_percent" data-type="number">Komisi</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Hadir</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Izin</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Sakit</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Alfa</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Kasbon</th>
+                                        <th class="px-3 py-3 text-right" data-readonly>Gaji Lalu</th>
+                                        <th class="px-3 py-3 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="employee-table-body" class="divide-y divide-slate-50 font-medium">
@@ -355,6 +355,7 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50/30 transition-colors cursor-pointer";
                 tr.dataset.empId = emp.id;
+                tr.dataset.id = emp.id;
                 tr.onclick = (e) => {
                     if (!e.target.closest('button, input, td[data-field]')) openTimeline(emp.id);
                 };
@@ -364,8 +365,8 @@
                     </td>
                     <td class="px-3 py-4 text-slate-800 font-semibold text-sm" data-field="name">${emp.name}</td>
                     <td class="px-3 py-4 text-slate-500 text-xs" data-field="position">${emp.position}</td>
-                    <td class="px-3 py-4 text-right text-slate-800 text-xs font-semibold" data-field="base_salary">${formatRp(emp.base_salary)}</td>
-                    <td class="px-3 py-4 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent">${emp.commission_percent}%</td>
+                    <td class="px-3 py-4 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
+                    <td class="px-3 py-4 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${hadirColor}">${att.Hadir}</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${izinColor}">${att.Izin}</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${sakitColor}">${att.Sakit}</td>
@@ -376,7 +377,6 @@
                         <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline">Hapus</button>
                     </td>
                 `;
-                wireEmployeeCellEditors(tr, emp);
                 tbody.appendChild(tr);
 
                 const opt = document.createElement('option');
@@ -424,7 +424,8 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Click-to-edit (spreadsheet-style) ==========
+        // ========== Click-to-edit (spreadsheet-style), wired via the global
+        // data-editable mechanism. ==========
 
         const employeePositionOptions = [
             { value: 'Mekanik Utama', label: 'Mekanik Utama (Tier 1)' },
@@ -433,60 +434,19 @@
             { value: 'Kasir', label: 'Kasir / Frontdesk' },
             { value: 'Staf Gudang', label: 'Staf Gudang' },
         ];
+        TableRowTools.setOptions('employeePositionOptions', employeePositionOptions);
 
-        async function saveEmployeeField(emp, field, value) {
-            const res = await fetch(`/api/employees/${emp.id}`, {
-                method: 'PUT',
-                headers: csrfHeaders(),
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        document.getElementById('employee-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, field, value, record, recordId } = e.detail;
+            if (record && employeesData[recordId]) Object.assign(employeesData[recordId], record);
+            if (field === 'base_salary') {
+                td.dataset.value = String(value);
+                td.textContent = formatRp(value);
+            } else if (field === 'commission_percent') {
+                td.dataset.value = String(value);
+                td.textContent = `${value}%`;
             }
-            return res.json();
-        }
-
-        function wireEmployeeCellEditors(tr, emp) {
-            const onSaved = (field) => (value, saved) => {
-                Object.assign(emp, saved);
-                employeesData[emp.id] = emp;
-            };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
-                getValue: () => emp.name,
-                onSave: (value) => saveEmployeeField(emp, 'name', value),
-                onSaved: onSaved('name'),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="position"]'), {
-                type: 'select',
-                options: employeePositionOptions,
-                getValue: () => emp.position,
-                onSave: (value) => saveEmployeeField(emp, 'position', value),
-                onSaved: onSaved('position'),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="base_salary"]'), {
-                type: 'number',
-                getValue: () => emp.base_salary,
-                onSave: (value) => saveEmployeeField(emp, 'base_salary', Number(value)),
-                onSaved: onSaved('base_salary'),
-                formatDisplay: (value) => formatRp(value),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="commission_percent"]'), {
-                type: 'number',
-                getValue: () => emp.commission_percent,
-                onSave: (value) => saveEmployeeField(emp, 'commission_percent', Number(value)),
-                onSaved: onSaved('commission_percent'),
-                formatDisplay: (value) => `${value}%`,
-            });
-        }
+        });
 
         // ========== Toggle Add Form ==========
         window.toggleEmployeeForm = function() {
