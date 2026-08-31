@@ -302,12 +302,18 @@
                         </svg>
                         <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transaksi Hari Ini</h2>
                     </div>
-                    <button onclick="loadTodaySales()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
-                        </svg>
-                        <span>Refresh</span>
-                    </button>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
+                            Salin Tabel
+                        </button>
+                        <button onclick="loadTodaySales()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
+                            </svg>
+                            <span>Refresh</span>
+                        </button>
+                    </div>
                 </div>
                 <div id="sales-history-table" class="overflow-x-auto">
                     <table class="w-full text-xs">
@@ -517,6 +523,7 @@
     </div>
 
     <!-- JS POS Dynamic engine -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let products = [];
         let customers = [];
