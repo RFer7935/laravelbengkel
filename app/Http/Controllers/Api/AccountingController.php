@@ -64,6 +64,22 @@ class AccountingController extends Controller
      * dan perbandingan `>= start` DAN `< end`, seluruh hari terakhir periode ikut
      * terhitung, termasuk detik-detik menjelang tengah malam berikutnya.
      */
+    /**
+     * Hari pertama periode (batas ATAS EKSKLUSIF adalah periode berikutnya).
+     *
+     * Wajib nol-padded (mis. "2026-08-01", bukan "2026-8-01") karena SQLite
+     * membandingkan datetime TEXT secara leksikografis. Bulan tak ter-padding
+     * membuat '2026-8-01' > '2026-08-31 23:59:59' ('8' > '0' pada indeks ke-5),
+     * sehingga transaksi akhir bulan tak pernah terjangkau. MySQL memakai parser
+     * date-anda yang toleran sehingga bug tidak kelihatan hanya di sana.
+     */
+    private static function periodStart(int $year, int $month, string $period = 'monthly'): string
+    {
+        return $period === 'yearly'
+            ? sprintf('%04d-01-01', $year)
+            : sprintf('%04d-%02d-01', $year, $month);
+    }
+
     private static function periodEndExclusive(string $startDate, string $period = 'monthly'): string
     {
         return $period === 'yearly'
@@ -144,7 +160,7 @@ class AccountingController extends Controller
         $month = $request->month ?? now()->month;
         $year = $request->year ?? now()->year;
 
-        $startDate = "{$year}-{$month}-01";
+        $startDate = self::periodStart((int) $year, (int) $month);
         $endDate = self::periodEndExclusive($startDate);
 
         $entries = [];
@@ -209,7 +225,7 @@ class AccountingController extends Controller
             $monthlyData = [];
 
             for ($m = 1; $m <= 12; $m++) {
-                $startDate = "{$year}-{$m}-01";
+                $startDate = self::periodStart((int) $year, (int) $m);
                 $endDate = self::periodEndExclusive($startDate);
 
                 // Monthly omzet (completed sales)
@@ -322,9 +338,7 @@ class AccountingController extends Controller
 
     private function calculateEntityBalances(Entity $entity, string $period, int $month, int $year): array
     {
-        $startDate = $period === 'yearly'
-            ? "{$year}-01-01"
-            : "{$year}-{$month}-01";
+        $startDate = self::periodStart((int) $year, (int) $month, $period);
         $endDate = self::periodEndExclusive($startDate, $period);
 
         $accounts = ChartOfAccount::where(function ($q) use ($entity) {
