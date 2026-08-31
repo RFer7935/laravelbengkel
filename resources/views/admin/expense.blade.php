@@ -56,16 +56,17 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600">
+                            <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
-                                        <th class="px-4 py-3">Waktu</th>
-                                        <th class="px-4 py-3">Nama Pengeluaran</th>
-                                        <th class="px-4 py-3">Alokasi</th>
-                                        <th class="px-4 py-3 text-right">Nominal</th>
-                                        <th class="px-4 py-3 text-center">Status</th>
-                                        <th class="px-4 py-3 text-center">Tindakan</th>
+                                        <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
+                                        <th class="px-4 py-3" data-readonly>Waktu</th>
+                                        <th class="px-4 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
+                                        <th class="px-4 py-3" data-field="category" data-type="text">Kategori</th>
+                                        <th class="px-4 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Alokasi</th>
+                                        <th class="px-4 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
+                                        <th class="px-4 py-3 text-center" data-readonly>Status</th>
+                                        <th class="px-4 py-3 text-center" data-readonly>Tindakan</th>
                                     </tr>
                                 </thead>
                                 <tbody id="opex-table-body" class="divide-y divide-slate-50 font-medium">
@@ -161,7 +162,7 @@
                 renderOpex();
             } catch (e) {
                 console.error('loadExpenses error:', e);
-                document.getElementById('opex-table-body').innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Gagal memuat data OPEX.</td></tr>';
+                document.getElementById('opex-table-body').innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">Gagal memuat data OPEX.</td></tr>';
             }
         }
 
@@ -178,6 +179,7 @@
                 const isPending = exp.status === "pending";
                 tr.className = `hover:bg-slate-50/30 transition-colors ${!isPending ? 'opacity-70' : ''}`;
                 tr.dataset.expenseId = exp.id;
+                tr.dataset.id = exp.id;
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
                 let badgeText = "Pending";
@@ -211,17 +213,20 @@
                     `;
                 }
 
+                // Only pending rows carry data-field -- approved/rejected expenses are
+                // locked server-side (see ExpenseController::update), so leaving
+                // data-field off those <td>s here keeps the cell non-clickable.
+                const f = isPending ? 'data-field' : 'data-locked-field';
+
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()">
                         <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
                     <td class="px-4 py-4 text-slate-400 font-normal">${escHtml(createdDate)}</td>
-                    <td class="px-4 py-4 align-top">
-                        <span class="text-slate-800 font-semibold block" data-field="description">${escHtml(exp.description)}</span>
-                        <span class="text-[10px] text-slate-400">Kategori: <span data-field="category" class="font-semibold">${escHtml(exp.category)}</span></span>
-                    </td>
-                    <td class="px-4 py-4 text-slate-600 font-semibold" data-field="allocation_type">${escHtml(allocLabel)}</td>
-                    <td class="px-4 py-4 text-right text-slate-800 font-bold" data-field="amount">${formatRp(exp.amount)}</td>
+                    <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
+                    <td class="px-4 py-4 text-slate-500" ${f}="category">${escHtml(exp.category)}</td>
+                    <td class="px-4 py-4 text-slate-600 font-semibold" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
+                    <td class="px-4 py-4 text-right text-slate-800 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-4 py-4 text-center">
                         <span class="status-badge inline-flex items-center px-3 py-1 rounded-full ${badgeClass} text-[10px] font-extrabold uppercase tracking-wide">
                             ${badgeText}
@@ -229,9 +234,6 @@
                     </td>
                     <td class="px-4 py-4 text-center space-x-1 whitespace-nowrap expense-row-actions">${actionsHtml}</td>
                 `;
-                if (isPending) {
-                    wireExpenseCellEditors(tr, exp);
-                }
                 tbody.appendChild(tr);
             });
 
@@ -249,7 +251,7 @@
             }
 
             if (expenses.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Belum ada data OPEX.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">Belum ada data OPEX.</td></tr>';
             }
         }
 
@@ -325,7 +327,9 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Click-to-edit (spreadsheet-style, hanya status pending) ==========
+        // ========== Click-to-edit (spreadsheet-style, hanya status pending), wired via
+        // the global data-editable mechanism. Server still re-checks status===pending
+        // on every save (see ExpenseController::update). ==========
 
         const expenseAllocationOptions = [
             { value: 'Andi', label: 'Entitas Andi' },
@@ -333,59 +337,14 @@
             { value: 'Ceci', label: 'Entitas Ceci' },
             { value: 'Dibagi Rata', label: 'Dibagi Rata' },
         ];
+        TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
 
-        async function saveExpenseField(exp, field, value) {
-            if (exp.status !== 'pending') {
-                throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
-            }
-            const res = await fetch(`/api/expenses/${exp.id}`, {
-                method: 'PUT',
-                headers: csrfHeaders(),
-                body: JSON.stringify({ [field]: value }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                if (res.status === 422 && err.errors) {
-                    const firstField = Object.keys(err.errors)[0];
-                    throw { message: err.errors[firstField][0] };
-                }
-                throw { message: err.message || 'Gagal menyimpan perubahan.' };
-            }
-            return res.json();
-        }
-
-        function wireExpenseCellEditors(tr, exp) {
-            const onSaved = () => (value, saved) => { Object.assign(exp, saved); };
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
-                getValue: () => exp.description,
-                onSave: (value) => saveExpenseField(exp, 'description', value),
-                onSaved: onSaved(),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
-                getValue: () => exp.category,
-                onSave: (value) => saveExpenseField(exp, 'category', value),
-                onSaved: onSaved(),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="allocation_type"]'), {
-                type: 'select',
-                options: expenseAllocationOptions,
-                getValue: () => exp.allocation_type,
-                onSave: (value) => saveExpenseField(exp, 'allocation_type', value),
-                onSaved: onSaved(),
-                formatDisplay: (value) => value === 'Dibagi Rata' ? 'Dibagi Rata' : ('Entitas ' + value),
-            });
-
-            TableRowTools.makeCellEditable(tr.querySelector('[data-field="amount"]'), {
-                type: 'number',
-                getValue: () => exp.amount,
-                onSave: (value) => saveExpenseField(exp, 'amount', Number(value)),
-                onSaved: onSaved(),
-                formatDisplay: (value) => formatRp(value),
-            });
-        }
+        document.getElementById('opex-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = expenses.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) expenses[idx] = record;
+            renderOpex();
+        });
     </script>
     @include('partials.footer-scripts')
 </body>
