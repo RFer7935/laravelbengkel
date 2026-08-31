@@ -128,7 +128,13 @@
             <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-bold text-slate-800">Preview Katalog</h3>
-                    <span id="preview-count" class="text-xs text-slate-400"></span>
+                    <div class="flex items-center gap-3">
+                        <span id="preview-count" class="text-xs text-slate-400"></span>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('catalog-tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -154,6 +160,7 @@
         </div>
     </main>
 
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
