@@ -87,6 +87,14 @@ Route::middleware(['auth'])->group(function () {
             return view('cashier.expense');
         })->name('cashier.expense');
 
+        // cashier/attendance.blade.php had NO route registered anywhere -- the page has
+        // existed and been worked on (including its kasbon click-to-edit) but was never
+        // reachable. All the endpoints it calls (employees, attendances(+bulk), kasbons)
+        // were verified to exist before adding this route.
+        Route::get('/cashier/attendance', function () {
+            return view('cashier.attendance');
+        })->name('cashier.attendance');
+
         Route::get('/admin/customer', function () {
             return view('admin.customer');
         })->name('admin.customer');
