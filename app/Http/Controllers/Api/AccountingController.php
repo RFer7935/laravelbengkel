@@ -53,6 +53,25 @@ class AccountingController extends Controller
     private const CODE_KAS = '1-1110';
 
     /**
+     * Batas atas EKSKLUSIF suatu periode (hari pertama periode berikutnya).
+     *
+     * Sebelumnya endDate dihitung sebagai tanggal tanpa jam (mis. date('Y-m-t', ...)
+     * -> "2026-08-31"), lalu dipakai sebagai batas ATAS whereBetween. MySQL
+     * membandingkan tanggal tanpa jam itu sebagai "2026-08-31 00:00:00", sehingga
+     * SETIAP transaksi yang terjadi setelah tengah malam pada hari terakhir
+     * bulan/tahun yang sedang dilaporkan hilang dari trial balance/general ledger
+     * tanpa error apa pun. Dengan batas EKSKLUSIF (hari pertama periode berikutnya)
+     * dan perbandingan `>= start` DAN `< end`, seluruh hari terakhir periode ikut
+     * terhitung, termasuk detik-detik menjelang tengah malam berikutnya.
+     */
+    private static function periodEndExclusive(string $startDate, string $period = 'monthly'): string
+    {
+        return $period === 'yearly'
+            ? date('Y-m-d', strtotime($startDate . ' +1 year'))
+            : date('Y-m-d', strtotime($startDate . ' +1 month'));
+    }
+
+    /**
      * Get chart of accounts.
      */
     public function chartOfAccounts(Request $request): JsonResponse
@@ -126,7 +145,7 @@ class AccountingController extends Controller
         $year = $request->year ?? now()->year;
 
         $startDate = "{$year}-{$month}-01";
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $endDate = self::periodEndExclusive($startDate);
 
         $entries = [];
         $totalDebit = 0;
@@ -191,18 +210,20 @@ class AccountingController extends Controller
 
             for ($m = 1; $m <= 12; $m++) {
                 $startDate = "{$year}-{$m}-01";
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = self::periodEndExclusive($startDate);
 
                 // Monthly omzet (completed sales)
                 $monthlyOmzet = Sale::where('status', 'completed')
-                    ->whereBetween('created_at', [$startDate, $endDate])
+                    ->where('created_at', '>=', $startDate)
+                    ->where('created_at', '<', $endDate)
                     ->sum('grand_total');
 
                 // Monthly purchases (goods receiving) — calculate from items
                 $monthlyPembelian = DB::table('goods_receiving_items')
                     ->join('goods_receivings', 'goods_receivings.id', '=', 'goods_receiving_items.receiving_id')
                     ->where('goods_receivings.entity_id', $entity->id)
-                    ->whereBetween('goods_receivings.created_at', [$startDate, $endDate])
+                    ->where('goods_receivings.created_at', '>=', $startDate)
+                    ->where('goods_receivings.created_at', '<', $endDate)
                     ->select(DB::raw('COALESCE(SUM(goods_receiving_items.quantity * goods_receiving_items.purchase_price), 0) as total'))
                     ->first()
                     ->total ?? 0;
@@ -304,9 +325,7 @@ class AccountingController extends Controller
         $startDate = $period === 'yearly'
             ? "{$year}-01-01"
             : "{$year}-{$month}-01";
-        $endDate = $period === 'yearly'
-            ? "{$year}-12-31"
-            : date('Y-m-t', strtotime($startDate));
+        $endDate = self::periodEndExclusive($startDate, $period);
 
         $accounts = ChartOfAccount::where(function ($q) use ($entity) {
                 $q->where('entity_id', $entity->id)
@@ -327,7 +346,8 @@ class AccountingController extends Controller
                 case self::CODE_PENDAPATAN_JASA:
                     $balance = (float) Sale::where('status', 'completed')
                         ->whereHas('items.product', fn($q) => $q->where('product_type', 'service'))
-                        ->whereBetween('created_at', [$startDate, $endDate])
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('grand_total');
                     break;
 
@@ -337,7 +357,8 @@ class AccountingController extends Controller
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                         ->where('stock_batches.entity_id', $entity->id)
                         ->where('sales.status', 'completed')
-                        ->whereBetween('sales.created_at', [$startDate, $endDate])
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
                         ->sum('sale_items.subtotal');
                     break;
 
@@ -347,12 +368,14 @@ class AccountingController extends Controller
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                         ->where('stock_batches.entity_id', $entity->id)
                         ->where('sales.status', 'completed')
-                        ->whereBetween('sales.created_at', [$startDate, $endDate])
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
                         ->sum('sale_item_batches.hpp_at_sale');
                     break;
 
                 case self::CODE_BEBAN_GAJI:
-                    $balance = (float) \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])
+                    $balance = (float) \App\Models\Payroll::where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('net_salary');
                     break;
 
@@ -368,7 +391,8 @@ class AccountingController extends Controller
                                 $q->orWhere('category', 'like', "%{$c}%");
                             }
                         })
-                        ->whereBetween('created_at', [$startDate, $endDate])
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('amount');
                     break;
 
@@ -386,7 +410,8 @@ class AccountingController extends Controller
 
                 case self::CODE_KAS:
                     $balance = (float) Sale::where('status', 'completed')
-                        ->whereBetween('created_at', [$startDate, $endDate])
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('grand_total');
                     break;
             }
@@ -425,7 +450,8 @@ class AccountingController extends Controller
 
         $sales = Sale::with(['items.product', 'cashier'])
             ->where('status', 'completed')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->where('created_at', '>=', $startDate)
+            ->where('created_at', '<', $endDate)
             ->get();
 
         foreach ($sales as $sale) {
@@ -473,7 +499,9 @@ class AccountingController extends Controller
 
         if ($account->code === self::CODE_BEBAN_GAJI) {
             // Beban Gaji
-            $payrolls = \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])->get();
+            $payrolls = \App\Models\Payroll::where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
+                ->get();
             foreach ($payrolls as $p) {
                 $entries[] = [
                     'date'        => $p->created_at->format('Y-m-d'),
@@ -497,7 +525,8 @@ class AccountingController extends Controller
                         $q->orWhere('category', 'like', "%{$c}%");
                     }
                 })
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
 
             foreach ($expenses as $e) {
@@ -543,7 +572,8 @@ class AccountingController extends Controller
             // Persediaan — use stock batches as asset entries
             $batches = StockBatch::where('quantity_remaining', '>', 0)
                 ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
 
             foreach ($batches as $b) {
@@ -565,7 +595,8 @@ class AccountingController extends Controller
         if ($account->code === self::CODE_KAS) {
             // Kas — from sales
             $sales = Sale::where('status', 'completed')
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
             foreach ($sales as $s) {
                 $entries[] = [
