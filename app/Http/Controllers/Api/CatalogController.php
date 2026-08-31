@@ -193,14 +193,17 @@ class CatalogController extends Controller
                 ->sum('quantity_remaining');
 
             return [
-                'id'       => $p->id,
-                'sku'      => $p->sku,
-                'name'     => $p->name,
-                'category' => $p->category?->name ?? '-',
-                'brand'    => $p->brand?->name ?? '-',
-                'unit'     => $p->baseUnit?->abbreviation ?? '-',
-                'price'    => (float) $p->{$priceField},
-                'stock'    => (float) $totalStock,
+                'id'          => $p->id,
+                'sku'         => $p->sku,
+                'name'        => $p->name,
+                'category'    => $p->category?->name ?? '-',
+                'category_id' => $p->category_id,
+                'brand'       => $p->brand?->name ?? '-',
+                'brand_id'    => $p->brand_id,
+                'unit'        => $p->baseUnit?->abbreviation ?? '-',
+                'price'       => (float) $p->{$priceField},
+                'price_tier'  => min(max($priceTier, 1), 4),
+                'stock'       => (float) $totalStock,
             ];
         });
 

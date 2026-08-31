@@ -163,6 +163,9 @@
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+        let catalogProducts = {}; // id -> product row data, kept in sync with edits
+        let catalogCategories = [];
+        let catalogBrands = [];
 
         function formatRp(val) {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace('IDR', 'Rp');
@@ -221,6 +224,9 @@
                     });
                 }
 
+                catalogCategories = data.categories;
+                catalogBrands = data.brands;
+
                 // Render table
                 const tbody = document.getElementById('catalog-tbody');
                 if (data.products.length === 0) {
@@ -228,23 +234,116 @@
                     return;
                 }
 
+                catalogProducts = {};
+                data.products.forEach(p => { catalogProducts[p.id] = p; });
+
                 tbody.innerHTML = data.products.map((p, i) => {
                     const stockClass = p.stock > 10 ? 'text-emerald-600 font-semibold' : (p.stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
                     return `
-                    <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}">
+                    <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}">
                         <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
-                        <td class="py-2.5 pr-4 font-mono text-xs text-slate-600">${p.sku}</td>
-                        <td class="py-2.5 pr-4 font-medium text-slate-800">${p.name}</td>
-                        <td class="py-2.5 pr-4 text-slate-500">${p.category}</td>
-                        <td class="py-2.5 pr-4 text-slate-500">${p.brand}</td>
-                        <td class="py-2.5 pr-4 text-right font-semibold text-slate-800">${formatRp(p.price)}</td>
+                        <td class="py-2.5 pr-4 font-mono text-xs text-slate-600" data-field="sku">${p.sku}</td>
+                        <td class="py-2.5 pr-4 font-medium text-slate-800" data-field="name">${p.name}</td>
+                        <td class="py-2.5 pr-4 text-slate-500" data-field="category">${p.category}</td>
+                        <td class="py-2.5 pr-4 text-slate-500" data-field="brand">${p.brand}</td>
+                        <td class="py-2.5 pr-4 text-right font-semibold text-slate-800" data-field="price">${formatRp(p.price)}</td>
                         <td class="py-2.5 text-center ${stockClass}">${p.stock}</td>
                     </tr>`;
                 }).join('');
+
+                tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
+                    const p = catalogProducts[Number(tr.dataset.productId)];
+                    if (p) wireCatalogCellEditors(tr, p);
+                });
             } catch (e) {
                 console.error('Preview failed:', e);
             }
         };
+
+        // ===== Click-to-edit: SKU/Nama/Kategori/Brand/Harga are real product fields
+        // with an existing update endpoint (PUT /api/products/{id}, same one master-data
+        // uses). "No" is a row number, not data. "Stok" is summed live from stock_batches
+        // -- it can only change via receiving/opname, never a direct edit here, so it's
+        // never wired.
+        // The "Harga" column shows whichever price_tier_N the "Tier Harga Tampil" filter
+        // selected for this preview -- p.price_tier (from the API response, not re-read
+        // from the filter dropdown) says exactly which column an edit must write back to,
+        // so a tier change without re-Preview can't cause a write to the wrong column.
+
+        async function saveProductField(p, field, value) {
+            const res = await fetch(`/api/products/${p.id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    if (firstField === 'sku') {
+                        throw { message: 'SKU sudah dipakai produk lain, pilih SKU yang berbeda.' };
+                    }
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireCatalogCellEditors(tr, p) {
+            // Deliberately NOT merging the full PUT /api/products/{id} response into `p`
+            // here -- it returns 'category'/'brand' as loaded relation objects, which
+            // would clobber p.category/p.brand (plain name strings used for display and
+            // by copy/TSV). Each field below only patches exactly what it changed.
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="sku"]'), {
+                getValue: () => p.sku,
+                onSave: (value) => saveProductField(p, 'sku', value),
+                onSaved: (value) => { p.sku = value; },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => p.name,
+                onSave: (value) => saveProductField(p, 'name', value),
+                onSaved: (value) => { p.name = value; },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
+                type: 'select',
+                options: catalogCategories.map(c => ({ value: c.id, label: c.name })),
+                getValue: () => p.category_id,
+                onSave: (value) => saveProductField(p, 'category_id', Number(value)),
+                onSaved: (value) => {
+                    p.category_id = Number(value);
+                    p.category = (catalogCategories.find(c => String(c.id) === String(value)) || {}).name || '-';
+                },
+                formatDisplay: (value) => (catalogCategories.find(c => String(c.id) === String(value)) || {}).name || '-',
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="brand"]'), {
+                type: 'select',
+                options: catalogBrands.map(b => ({ value: b.id, label: b.name })),
+                getValue: () => p.brand_id,
+                onSave: (value) => saveProductField(p, 'brand_id', Number(value)),
+                onSaved: (value) => {
+                    p.brand_id = Number(value);
+                    p.brand = (catalogBrands.find(b => String(b.id) === String(value)) || {}).name || '-';
+                },
+                formatDisplay: (value) => (catalogBrands.find(b => String(b.id) === String(value)) || {}).name || '-',
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="price"]'), {
+                type: 'number',
+                getValue: () => p.price,
+                onSave: (value) => saveProductField(p, 'price_tier_' + p.price_tier, Number(value)),
+                onSaved: (value) => { p.price = Number(value); },
+                formatDisplay: (value) => formatRp(Number(value)),
+            });
+        }
 
         window.downloadCatalog = function(format) {
             const params = getFilterParams();
