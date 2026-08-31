@@ -148,21 +148,24 @@
         let srCategories = [];
         let srBrands = [];
         let srRacks = [];
+        let srActiveEntityId = null; // currently switched-in gudang (null = "Semua Gudang")
 
         // ── Load data ──
         async function loadReport() {
             try {
-                const [res, catRes, brandRes, rackRes] = await Promise.all([
+                const [res, catRes, brandRes, rackRes, entityRes] = await Promise.all([
                     fetch('/api/warehouse/stock-report'),
                     fetch('/api/categories'),
                     fetch('/api/brands'),
                     fetch('/api/rack-locations'),
+                    fetch('/api/warehouse/active-entity'),
                 ]);
                 const json = await res.json();
                 reportData = json.products;
                 srCategories = await catRes.json();
                 srBrands = await brandRes.json();
                 srRacks = await rackRes.json();
+                srActiveEntityId = (await entityRes.json()).entity_id ?? null;
 
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
@@ -194,15 +197,6 @@
                 const nilai = stok * p.price;
                 const isLow = minStok > 0 && stok <= minStok;
 
-                let statusBadge = '';
-                if (stok === 0) {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-50 text-red-600 border border-red-200">Kosong</span>';
-                } else if (isLow) {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Menipis</span>';
-                } else {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tersedia</span>';
-                }
-
                 const rowClass = isLow ? 'bg-amber-50/30' : '';
 
                 return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}">
@@ -211,12 +205,12 @@
                     <td class="px-5 py-3 font-semibold text-slate-700" data-field="name">${escHtml(p.name)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="category">${escHtml(p.category)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="brand">${escHtml(p.brand)}</td>
-                    <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}">${Math.round(stok)}</td>
+                    <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}" data-field="stock">${Math.round(stok)}</td>
                     <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock">${minStok}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-field="price">${fmtRp(p.price)}</td>
-                    <td class="px-5 py-3 text-right font-semibold text-slate-700">${fmtRp(nilai)}</td>
+                    <td class="px-5 py-3 text-right font-semibold text-slate-700" data-field="stock_value">${fmtRp(nilai)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="rack">${escHtml(p.rack)}</td>
-                    <td class="px-5 py-3 text-center">${statusBadge}</td>
+                    <td class="px-5 py-3 text-center" data-field="status">${statusBadge(stok, minStok)}</td>
                 </tr>`;
             }).join('');
 
@@ -230,8 +224,30 @@
         // real Product fields with an existing update endpoint (PUT /api/products/{id},
         // same one master-data/catalog use). Harga here is always price_tier_1 (this page
         // has no tier selector, unlike admin/catalog), so there is no ambiguity about
-        // which column a save targets. Stok, Nilai Stok, and Status stay uneditable --
-        // they're computed from stock_batches, not a field on the product itself.
+        // which column a save targets.
+        //
+        // Stok is NOT a raw column -- it's SUM(stock_batches.quantity_remaining) -- so it
+        // is never PUT directly. Editing it posts to POST /api/warehouse/stock-adjust,
+        // which turns the edit into a stock-opname adjustment (surplus -> new StockBatch,
+        // shortage -> FIFO deduction across existing batches), the same mechanism
+        // WarehouseController::storeStockOpname/executeStockOpnameSingle already use, and
+        // logs an AuditLog entry server-side. When a gudang is switched in via the header
+        // switcher, srActiveEntityId is sent along so the edit is scoped to that warehouse
+        // (matching the scoped figure shown here) instead of the product's total stock.
+        // Nilai Stok and Status are pure derivations of Stok x Harga, so they are
+        // recomputed client-side after a successful save instead of being separately
+        // editable.
+
+        function statusBadge(stok, minStok) {
+            const isLow = minStok > 0 && stok <= minStok;
+            if (stok === 0) {
+                return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-50 text-red-600 border border-red-200">Kosong</span>';
+            }
+            if (isLow) {
+                return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Menipis</span>';
+            }
+            return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tersedia</span>';
+        }
 
         async function saveProductField(p, field, value) {
             const res = await fetch(`/api/products/${p.id}`, {
@@ -255,6 +271,27 @@
                 throw { message: err.message || 'Gagal menyimpan perubahan.' };
             }
             return res.json();
+        }
+
+        async function saveStockAdjustment(p, newStock) {
+            const res = await fetch('/api/warehouse/stock-adjust', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    product_id: p.id,
+                    stock: newStock,
+                    entity_id: srActiveEntityId,
+                }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.success) {
+                throw { message: body.message || 'Gagal menyesuaikan stok.' };
+            }
+            return body;
         }
 
         function wireStockReportCellEditors(tr, p) {
@@ -303,7 +340,10 @@
                 type: 'number',
                 getValue: () => p.min_stock,
                 onSave: (value) => saveProductField(p, 'min_stock_threshold', Number(value)),
-                onSaved: (value) => { p.min_stock = Number(value); },
+                onSaved: (value) => {
+                    p.min_stock = Number(value);
+                    refreshDerivedStockCells(tr, p);
+                },
             });
 
             TableRowTools.makeCellEditable(tr.querySelector('[data-field="rack"]'), {
@@ -324,12 +364,41 @@
                 onSave: (value) => saveProductField(p, 'price_tier_1', Number(value)),
                 onSaved: (value) => {
                     p.price = Number(value);
-                    // "Nilai Stok" is stok * price -- keep it in sync without a full reload.
-                    const valueTd = tr.children[8];
-                    if (valueTd) valueTd.textContent = fmtRp((p.stock ?? 0) * p.price);
+                    refreshDerivedStockCells(tr, p);
                 },
                 formatDisplay: (value) => fmtRp(Number(value)),
             });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="stock"]'), {
+                type: 'number',
+                step: '0.0001',
+                getValue: () => p.stock,
+                onSave: (value) => saveStockAdjustment(p, Number(value)),
+                onSaved: (value) => {
+                    p.stock = Number(value);
+                    refreshDerivedStockCells(tr, p);
+                },
+                formatDisplay: (value) => Math.round(Number(value)),
+            });
+        }
+
+        // Recompute the cells that derive from Stok x Harga after either one changes,
+        // without a full table reload.
+        function refreshDerivedStockCells(tr, p) {
+            const stok = p.stock ?? 0;
+            const minStok = p.min_stock ?? 0;
+
+            const stockTd = tr.querySelector('[data-field="stock"]');
+            if (stockTd) stockTd.classList.toggle('text-red-600', stok === 0);
+            if (stockTd) stockTd.classList.toggle('text-slate-800', stok !== 0);
+
+            const valueTd = tr.querySelector('[data-field="stock_value"]');
+            if (valueTd) valueTd.textContent = fmtRp(stok * p.price);
+
+            const statusTd = tr.querySelector('[data-field="status"]');
+            if (statusTd) statusTd.innerHTML = statusBadge(stok, minStok);
+
+            tr.classList.toggle('bg-amber-50/30', minStok > 0 && stok <= minStok);
         }
 
         // ── Filter ──

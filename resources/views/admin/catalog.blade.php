@@ -237,9 +237,7 @@
                 catalogProducts = {};
                 data.products.forEach(p => { catalogProducts[p.id] = p; });
 
-                tbody.innerHTML = data.products.map((p, i) => {
-                    const stockClass = p.stock > 10 ? 'text-emerald-600 font-semibold' : (p.stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
-                    return `
+                tbody.innerHTML = data.products.map((p, i) => `
                     <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}">
                         <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
                         <td class="py-2.5 pr-4 font-mono text-xs text-slate-600" data-field="sku">${p.sku}</td>
@@ -247,9 +245,9 @@
                         <td class="py-2.5 pr-4 text-slate-500" data-field="category">${p.category}</td>
                         <td class="py-2.5 pr-4 text-slate-500" data-field="brand">${p.brand}</td>
                         <td class="py-2.5 pr-4 text-right font-semibold text-slate-800" data-field="price">${formatRp(p.price)}</td>
-                        <td class="py-2.5 text-center ${stockClass}">${p.stock}</td>
-                    </tr>`;
-                }).join('');
+                        <td class="py-2.5 text-center ${stockClass(p.stock)}" data-field="stock">${p.stock}</td>
+                    </tr>`
+                ).join('');
 
                 tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
                     const p = catalogProducts[Number(tr.dataset.productId)];
@@ -262,13 +260,24 @@
 
         // ===== Click-to-edit: SKU/Nama/Kategori/Brand/Harga are real product fields
         // with an existing update endpoint (PUT /api/products/{id}, same one master-data
-        // uses). "No" is a row number, not data. "Stok" is summed live from stock_batches
-        // -- it can only change via receiving/opname, never a direct edit here, so it's
-        // never wired.
+        // uses). "No" is a row number, not data.
         // The "Harga" column shows whichever price_tier_N the "Tier Harga Tampil" filter
         // selected for this preview -- p.price_tier (from the API response, not re-read
         // from the filter dropdown) says exactly which column an edit must write back to,
         // so a tier change without re-Preview can't cause a write to the wrong column.
+        //
+        // "Stok" is NOT a raw column -- CatalogController sums it live from stock_batches
+        // across every warehouse (this page has no per-warehouse switcher, unlike
+        // warehouse/stock-report). Editing it posts to POST /api/warehouse/stock-adjust
+        // with no entity_id, which matches that aggregate figure: surplus lands in the
+        // default entity (id 1, same fallback storeStockOpname already uses), shortage is
+        // deducted FIFO across the product's batches regardless of warehouse -- the same
+        // whole-product opname mechanism WarehouseController::storeStockOpname /
+        // executeStockOpnameSingle already implement. Server-side logs an AuditLog entry.
+
+        function stockClass(stock) {
+            return stock > 10 ? 'text-emerald-600 font-semibold' : (stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
+        }
 
         async function saveProductField(p, field, value) {
             const res = await fetch(`/api/products/${p.id}`, {
@@ -292,6 +301,23 @@
                 throw { message: err.message || 'Gagal menyimpan perubahan.' };
             }
             return res.json();
+        }
+
+        async function saveStockAdjustment(p, newStock) {
+            const res = await fetch('/api/warehouse/stock-adjust', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ product_id: p.id, stock: newStock }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.success) {
+                throw { message: body.message || 'Gagal menyesuaikan stok.' };
+            }
+            return body;
         }
 
         function wireCatalogCellEditors(tr, p) {
@@ -342,6 +368,22 @@
                 onSave: (value) => saveProductField(p, 'price_tier_' + p.price_tier, Number(value)),
                 onSaved: (value) => { p.price = Number(value); },
                 formatDisplay: (value) => formatRp(Number(value)),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="stock"]'), {
+                type: 'number',
+                step: '0.0001',
+                getValue: () => p.stock,
+                onSave: (value) => saveStockAdjustment(p, Number(value)),
+                onSaved: (value) => {
+                    p.stock = Number(value);
+                    const stockTd = tr.querySelector('[data-field="stock"]');
+                    if (stockTd) {
+                        stockTd.classList.remove('text-emerald-600', 'text-amber-600', 'text-rose-600', 'font-semibold');
+                        stockClass(p.stock).split(' ').forEach(c => stockTd.classList.add(c));
+                    }
+                },
+                formatDisplay: (value) => value,
             });
         }
 

@@ -806,6 +806,114 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── POST: adjust stock from an inline table edit (stock-report / catalog "Stok" cell) ──
+    // Stok is never a raw column -- it's SUM(stock_batches.quantity_remaining) -- so an
+    // edit here is translated into the same stock-opname mechanism used elsewhere
+    // (executeStockOpnameSingle / storeStockOpname): surplus becomes a new StockBatch,
+    // shortage is deducted FIFO (received_at, then id as tiebreak) from existing batches.
+    //
+    // entity_id scoping: when the caller passes entity_id (the warehouse the page's
+    // displayed "Stok" figure was scoped to -- e.g. stock-report while a gudang is
+    // switched in), the "current stock" baseline and the FIFO deduction are both scoped
+    // to that entity, so the diff matches what the user saw on screen. When entity_id is
+    // omitted (no warehouse switcher, or "Semua Gudang"), it behaves like the existing
+    // storeStockOpname/executeStockOpnameSingle: a whole-product adjustment against
+    // total_stock, surplus landing in entity_id 1 (same default those already use), and
+    // FIFO deduction running across all of the product's batches.
+    public function adjustStock(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'stock'      => 'required|numeric|min:0',
+            'entity_id'  => 'nullable|exists:entities,id',
+            'reason'     => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $user     = Auth::user();
+            $product  = Product::findOrFail($request->product_id);
+            $entityId = $request->entity_id ? (int) $request->entity_id : null;
+            $newStock = (float) $request->stock;
+
+            $currentStock = $entityId
+                ? (float) $product->stockBatches()->where('entity_id', $entityId)->sum('quantity_remaining')
+                : (float) $product->total_stock;
+
+            $diff = $newStock - $currentStock;
+
+            if (abs($diff) < 0.0001) {
+                DB::commit();
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Stok tidak berubah.',
+                    'data'    => ['stock' => $currentStock],
+                ]);
+            }
+
+            if ($diff > 0) {
+                StockBatch::create([
+                    'product_id'         => $product->id,
+                    'entity_id'          => $entityId ?? 1,
+                    'supplier_id'        => 1,
+                    'purchase_price'     => 0,
+                    'quantity_received'  => $diff,
+                    'quantity_remaining' => $diff,
+                    'unit_id'            => $product->base_unit_id,
+                    'received_at'        => now(),
+                ]);
+            } else {
+                $toReduce = abs($diff);
+
+                $batchQuery = StockBatch::where('product_id', $product->id)
+                    ->where('quantity_remaining', '>', 0);
+                if ($entityId) $batchQuery->where('entity_id', $entityId);
+                $batches = $batchQuery->orderBy('received_at')->orderBy('id')->get();
+
+                $available = (float) $batches->sum('quantity_remaining');
+                if ($toReduce > $available + 0.0001) {
+                    throw new \Exception("Stok tidak mencukupi untuk dikurangi. Tersedia hanya {$available}.");
+                }
+
+                foreach ($batches as $batch) {
+                    if ($toReduce <= 0) break;
+                    $deduct = min((float) $batch->quantity_remaining, $toReduce);
+                    $batch->decrement('quantity_remaining', $deduct);
+                    $toReduce -= $deduct;
+                }
+            }
+
+            AuditLog::create([
+                'user_id'      => $user?->id ?? 1,
+                'action'       => 'Penyesuaian Stok',
+                'module'       => 'Warehouse',
+                'subject_type' => Product::class,
+                'subject_id'   => $product->id,
+                'old_values'   => json_encode(['stock' => $currentStock, 'entity_id' => $entityId]),
+                'new_values'   => json_encode([
+                    'stock'     => $newStock,
+                    'diff'      => $diff,
+                    'entity_id' => $entityId,
+                    'reason'    => $request->reason,
+                ]),
+                'ip_address'   => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Stok berhasil disesuaikan',
+                'data'    => ['stock' => $newStock],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('adjustStock: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage() ?: 'Gagal menyesuaikan stok.'], 422);
+        }
+    }
+
     private function executeStockIn(Product $product, float $qty, Request $request, $user): void
     {
         $entityId = $request->to_entity_id ?? 1;
