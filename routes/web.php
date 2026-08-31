@@ -270,8 +270,14 @@ Route::prefix('api')->group(function () {
     // ===== M10b: COA Management CRUD =====
     Route::get('accounting/accounts/all', [\App\Http\Controllers\Api\AccountingController::class, 'allAccounts']);
     Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
-    Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
-    Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
+    // Chart of Accounts now supports editing every column (code/node_type/hierarchy/
+    // normal_balance/...) via click-to-edit -- same open-api-prefix gap as sales/kasbons/
+    // attendance before those were closed. admin/settings.blade.php (this data's only UI)
+    // already sits behind role:super_admin, so this route matches that.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
+        Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
+    });
 
     // ===== Tax Settings (global PPN rate) =====
     Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);

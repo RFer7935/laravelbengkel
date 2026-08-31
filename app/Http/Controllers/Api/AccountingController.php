@@ -688,6 +688,33 @@ class AccountingController extends Controller
     }
 
     /**
+     * Walk the NEW parent's ancestry chain looking for $account's own id -- catches
+     * indirect cycles (A -> parent B -> parent C -> parent back to A), not just the
+     * direct self-parent case updateAccount() already rejects on its own.
+     */
+    private function detectParentCycle(ChartOfAccount $account, int $newParentId): ?JsonResponse
+    {
+        $current = ChartOfAccount::find($newParentId);
+        $guard = 0;
+        while ($current) {
+            if ($guard++ > 50) {
+                // Existing hierarchy is already unexpectedly deep/broken -- refuse rather
+                // than loop forever or silently accept a possibly-corrupt chain.
+                return response()->json([
+                    'errors' => ['parent_id' => ['Rantai induk akun ini terlalu dalam atau tidak wajar -- perubahan ditolak untuk keamanan.']],
+                ], 422);
+            }
+            if ($current->id === $account->id) {
+                return response()->json([
+                    'errors' => ['parent_id' => ['Akun ini tidak bisa dijadikan induk untuk akun tersebut -- akan membuat siklus (akun menjadi induk dari dirinya sendiri lewat rantai turunannya).']],
+                ], 422);
+            }
+            $current = $current->parent_id ? ChartOfAccount::find($current->parent_id) : null;
+        }
+        return null;
+    }
+
+    /**
      * Update an account.
      */
     public function updateAccount(Request $request, $id): JsonResponse
@@ -733,6 +760,18 @@ class AccountingController extends Controller
             }
             if ($parentError = $this->validateParent($request->parent_id)) {
                 return $parentError;
+            }
+            if ($cycleError = $this->detectParentCycle($account, (int) $request->parent_id)) {
+                return $cycleError;
+            }
+        }
+
+        if ($request->has('node_type') && $request->node_type === 'detail' && $account->node_type === 'header') {
+            $hasChildren = ChartOfAccount::where('parent_id', $account->id)->exists();
+            if ($hasChildren) {
+                return response()->json([
+                    'errors' => ['node_type' => ['Akun ini masih punya anak akun di bawahnya -- pindahkan atau hapus anak akunnya dulu sebelum mengubah tipe jadi Detail. Header dengan anak akun harus tetap Header supaya hierarki tidak rusak.']],
+                ], 422);
             }
         }
 
