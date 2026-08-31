@@ -82,6 +82,10 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Absensi</h3>
                         <p class="text-sm text-slate-500 mt-1">Riwayat absensi bulan ini</p>
                     </div>
+                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('pegawai-absensi-table').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                        Salin Tabel
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -106,6 +110,7 @@
         </div>
     </main>
 
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             loadPegawaiStats();

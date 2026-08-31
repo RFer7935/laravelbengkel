@@ -105,18 +105,24 @@
             <section>
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-lg font-bold text-slate-800 tracking-tight">Transaksi Terakhir</h2>
-                    <a href="#" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
-                        <span>Lihat Semua</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                    </a>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('dashboard-cashier-recent-table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                        <a href="#" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
+                            <span>Lihat Semua</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                            </svg>
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Table Card Container -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_25px_rgba(15,23,42,0.015)] overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600">
+                        <table id="dashboard-cashier-recent-table" class="w-full border-collapse text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                     <th class="px-6 py-4">Waktu</th>
@@ -173,6 +179,7 @@
     </main>
 
     <!-- Profile & Stats Synchronization -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             // Sync dynamic statistics

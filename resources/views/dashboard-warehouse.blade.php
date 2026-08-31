@@ -158,7 +158,13 @@
                 <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
                     <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Riwayat Perpindahan</h3>
-                        <span class="text-[10px] text-slate-400 font-semibold" id="mv-count">0</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 font-semibold" id="mv-count">0</span>
+                            <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('mv-history-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Tabel
+                            </button>
+                        </div>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
                         <table class="w-full text-left text-[11px] text-slate-600">
@@ -289,8 +295,12 @@
 
                 <!-- Recent Receivings -->
                 <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
-                    <div class="px-5 py-4 border-b border-slate-100">
+                    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Riwayat Penerimaan</h3>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('tr-history-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
                         <table class="w-full text-left text-[11px] text-slate-600">
@@ -436,6 +446,7 @@
         </div>
     </div>
 
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
     // ══════════════════════════════════════════════
     //  STATE
