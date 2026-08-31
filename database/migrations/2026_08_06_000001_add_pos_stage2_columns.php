@@ -3,14 +3,12 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     private function hasCol($table, $col): bool
     {
-        $rows = DB::select("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [$table, $col]);
-        return count($rows) > 0;
+        return Schema::hasColumn($table, $col);
     }
 
     public function up(): void
