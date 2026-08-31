@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Modul Dalam Pengembangan - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir', 'gudang', 'pegawai']])
+@include('partials.head', ['title' => 'Modul Dalam Pengembangan - Bengkel Pro'])
 
 <body class="h-full bg-slate-50 flex items-center justify-center relative overflow-hidden">
 

@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Antrean Servis - Bengkel Pro', 'allowedRoles' => ['admin', 'pegawai']])
+@include('partials.head', ['title' => 'Antrean Servis - Bengkel Pro'])
 
 <body class="h-full bg-slate-50 flex flex-col">
     @include('partials.header-pegawai', ['title' => 'Antrean Servis'])

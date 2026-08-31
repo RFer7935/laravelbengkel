@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Absensi & HR Kasir - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir']])
+@include('partials.head', ['title' => 'Absensi & HR Kasir - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
