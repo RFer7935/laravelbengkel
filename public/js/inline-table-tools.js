@@ -6,10 +6,13 @@
  *   TableRowTools.copyText(str)                       -> single value to clipboard
  *   TableRowTools.copyRowsTSV(headers, rows)           -> TSV (paste into Excel/Sheets)
  *   TableRowTools.copyTableAsTSV(tableEl)              -> reads a live, already-rendered
- *     <table> DOM (thead th labels + tbody td text) and copies it as TSV. Works no matter
+ *     <table> DOM (thead th labels + tbody td content) and copies it as TSV. Works no matter
  *     how the table was built (string-concat innerHTML, DOM API, etc) since it only reads
  *     the resulting DOM at click time -- use this for read-only/report tables where wiring
- *     per-cell copy or an inline editor isn't worth it.
+ *     per-cell copy or an inline editor isn't worth it. A cell containing a live
+ *     <input>/<select>/<textarea> (e.g. a physical-count field being typed in) copies that
+ *     control's current value/selected label instead of its (often blank) textContent —
+ *     checkboxes/radios copy as 'ya'/'tidak'.
  *
  * Inline row edit:
  *   const editor = TableRowTools.createRowEditor({
@@ -65,11 +68,31 @@
         return copyText(lines.join('\n'));
     }
 
+    function cellTextForCopy(td) {
+        // Prefer a live form control's current value over static text, so tables with
+        // editable cells (e.g. a physical-count <input>) copy what the user actually
+        // entered, not blank/stale markup. Multiple controls in one cell: join with ' '.
+        const controls = td.querySelectorAll('input, select, textarea');
+        if (!controls.length) return td.textContent.trim();
+        const parts = Array.from(controls).map((el) => {
+            const tag = el.tagName.toLowerCase();
+            if (tag === 'select') {
+                const opt = el.options[el.selectedIndex];
+                return opt ? opt.textContent.trim() : '';
+            }
+            if (tag === 'input' && (el.type === 'checkbox' || el.type === 'radio')) {
+                return el.checked ? 'ya' : 'tidak';
+            }
+            return (el.value || '').trim();
+        });
+        return parts.join(' ').trim();
+    }
+
     function copyTableAsTSV(table) {
         if (!table) return Promise.resolve();
         const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.trim());
         const rows = Array.from(table.querySelectorAll('tbody tr'))
-            .map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.trim()))
+            .map((tr) => Array.from(tr.querySelectorAll('td')).map(cellTextForCopy))
             .filter((row) => row.length > 0);
         return copyRowsTSV(headers, rows);
     }
