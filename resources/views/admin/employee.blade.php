@@ -87,10 +87,17 @@
                         </div>
 
                         <!-- Employees Table -->
+                        <div class="flex justify-end mb-2">
+                            <button type="button" id="btn-copy-selected-employees" onclick="copySelectedEmployeeRows()" disabled
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                Salin Baris Terpilih
+                            </button>
+                        </div>
                         <div class="overflow-x-auto">
                             <table class="w-full border-collapse text-left text-sm text-slate-600">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                        <th class="px-3 py-3 w-8"><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
                                         <th class="px-3 py-3">Nama Staf</th>
                                         <th class="px-3 py-3">Jabatan</th>
                                         <th class="px-3 py-3 text-right">Gaji Pokok</th>
@@ -271,6 +278,7 @@
     </div>
 
     <!-- JS Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         let employeesData = {};
         let selectedEmployee = "";
@@ -347,22 +355,34 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50/30 transition-colors cursor-pointer";
                 tr.dataset.empId = emp.id;
-                tr.onclick = () => openTimeline(emp.id);
+                tr.onclick = (e) => {
+                    if (!e.target.closest('button, input, td[data-field]')) openTimeline(emp.id);
+                };
                 tr.innerHTML = `
-                    <td class="px-3 py-4 text-slate-800 font-semibold text-sm">${emp.name}</td>
-                    <td class="px-3 py-4 text-slate-500 text-xs">${emp.position}</td>
-                    <td class="px-3 py-4 text-right text-slate-800 text-xs font-semibold">${formatRp(emp.base_salary)}</td>
-                    <td class="px-3 py-4 text-center text-emerald-600 font-bold text-xs">${emp.commission_percent}%</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="employee-row-check" onchange="updateCopySelectedEmployeeState()">
+                    </td>
+                    <td class="px-3 py-4 text-slate-800 font-semibold text-sm" data-field="name">${emp.name}</td>
+                    <td class="px-3 py-4 text-slate-500 text-xs" data-field="position">${emp.position}</td>
+                    <td class="px-3 py-4 text-right text-slate-800 text-xs font-semibold" data-field="base_salary">${formatRp(emp.base_salary)}</td>
+                    <td class="px-3 py-4 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent">${emp.commission_percent}%</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${hadirColor}">${att.Hadir}</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${izinColor}">${att.Izin}</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${sakitColor}">${att.Sakit}</td>
                     <td class="px-3 py-4 text-center font-extrabold text-sm ${alfaColor}">${att.Alfa}</td>
                     <td class="px-3 py-4 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-3 py-4 text-right text-xs">${lastPay}</td>
-                    <td class="px-3 py-4 text-center text-xs">
+                    <td class="px-3 py-4 text-center text-xs whitespace-nowrap employee-row-actions">
+                        <button onclick="event.stopPropagation(); quickEditEmployeeRow(${emp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline mr-2">Edit Cepat</button>
                         <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline">Hapus</button>
                     </td>
                 `;
+                tr.querySelectorAll('td[data-field]').forEach(td => {
+                    TableRowTools.makeCellCopyable(td, {
+                        getValue: () => td.textContent.trim(),
+                        onCopied: () => showToast('Disalin ke clipboard.'),
+                    });
+                });
                 tbody.appendChild(tr);
 
                 const opt = document.createElement('option');
@@ -370,6 +390,97 @@
                 opt.textContent = `${emp.name} (${emp.position})`;
                 select.appendChild(opt);
             });
+        }
+
+        // ========== Copy selected rows (TSV) ==========
+
+        function toggleSelectAllEmployeeRows(checkbox) {
+            document.querySelectorAll('#employee-table-body .employee-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedEmployeeState();
+        }
+
+        function updateCopySelectedEmployeeState() {
+            const checked = document.querySelectorAll('#employee-table-body .employee-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-employees');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedEmployeeRows() {
+            const checked = document.querySelectorAll('#employee-table-body .employee-row-check:checked');
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.empId);
+            const rows = ids.map(id => employeesData[id]).filter(Boolean).map(emp => [
+                emp.name, emp.position, emp.base_salary, emp.commission_percent,
+                (emp.attendance || {}).Hadir || 0, (emp.attendance || {}).Izin || 0,
+                (emp.attendance || {}).Sakit || 0, (emp.attendance || {}).Alfa || 0,
+                emp.total_kasbon || 0,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Nama Staf', 'Jabatan', 'Gaji Pokok', 'Komisi (%)', 'Hadir', 'Izin', 'Sakit', 'Alfa', 'Kasbon'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // ========== Inline row edit ==========
+
+        const employeeRowEditor = TableRowTools.createRowEditor({
+            fields: [
+                { key: 'name', label: 'Nama', type: 'text' },
+                { key: 'position', label: 'Jabatan', type: 'select', options: [
+                    { value: 'Mekanik Utama', label: 'Mekanik Utama (Tier 1)' },
+                    { value: 'Mekanik Biasa', label: 'Mekanik (Tier 2)' },
+                    { value: 'Asisten Mekanik', label: 'Asisten Mekanik (Tier 3)' },
+                    { value: 'Kasir', label: 'Kasir / Frontdesk' },
+                    { value: 'Staf Gudang', label: 'Staf Gudang' },
+                ] },
+                { key: 'base_salary', label: 'Gaji Pokok', type: 'number' },
+                { key: 'commission_percent', label: 'Komisi (%)', type: 'number' },
+            ],
+            getCellEl: (tr, key) => tr.querySelector(`td[data-field="${key}"]`),
+            getValue: (record, key) => record[key],
+            getActionsEl: (tr) => tr.querySelector('.employee-row-actions'),
+            onSave: async (record, changed) => {
+                const res = await fetch(`/api/employees/${record.id}`, {
+                    method: 'PUT',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify(changed),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    if (res.status === 422 && err.errors) {
+                        const fields = {};
+                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
+                        throw { fields, message: err.message };
+                    }
+                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+                }
+                return res.json();
+            },
+            onSaved: (tr, saved) => {
+                employeesData[saved.id] = Object.assign({}, employeesData[saved.id], saved);
+                loadSummary(currentPeriod);
+                showToast('Perubahan tersimpan.');
+            },
+            onError: (err) => {
+                showToast(err.message || 'Gagal menyimpan perubahan.');
+            },
+        });
+
+        function quickEditEmployeeRow(id) {
+            const record = employeesData[id];
+            if (!record) return;
+            const tr = document.querySelector(`#employee-table-body tr[data-emp-id="${id}"]`);
+            if (!tr) return;
+            employeeRowEditor.enterEditMode(tr, record);
         }
 
         // ========== Toggle Add Form ==========
