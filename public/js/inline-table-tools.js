@@ -14,8 +14,8 @@
  *     control's current value/selected label instead of its (often blank) textContent —
  *     checkboxes/radios copy as 'ya'/'tidak'.
  *
- * Click-to-edit a single cell (spreadsheet-style — THIS is the current interaction
- * pattern; prefer it over createRowEditor below for any new table):
+ * Click-to-edit a single cell (spreadsheet-style — the only inline-edit pattern in
+ * this file; every table using it should use this, not a per-row "Edit" button):
  *   TableRowTools.makeCellEditable(td, {
  *     type: 'text' | 'number' | 'select',   // default 'text'
  *     options: [{value, label}],             // for type 'select'
@@ -34,29 +34,9 @@
  *   with makeCellCopyable — click means edit here; use the row/table copy buttons for
  *   copying instead.
  *
- * Inline row edit (OLDER pattern — a per-row "Edit Cepat" button that swaps the whole
- * row into inputs. Superseded by makeCellEditable above for pages already migrated;
- * kept for pages not yet migrated to click-to-edit. Do not mix both patterns on the
- * same table):
- *   const editor = TableRowTools.createRowEditor({
- *     fields: [
- *       { key: 'name', label: 'Nama', type: 'text' },
- *       { key: 'price_tier_2', label: 'Harga HET', type: 'number' },
- *       { key: 'business_type', label: 'Jenis', type: 'select', options: [{value:'retail', label:'Retail'}, ...] },
- *     ],
- *     getCellEl(tr, key)   -> the <td> (or element inside it) to swap into an input/select
- *     getValue(record, key) -> current display value
- *     onSave(record, changedFields) -> Promise, must reject with { fields: {key: msg} } on validation error.
- *       changedFields only contains the fields listed above (with their new values) —
- *       if the backend's update validation requires ALL fields (not "sometimes"), merge
- *       the rest from `record` yourself inside onSave before sending the request.
- *     onSaved(tr, savedRecord)  -> optional, called after a successful save
- *     onError(err)              -> optional, called for non-field errors (network, etc.)
- *     getActionsEl(tr)          -> optional, <td>/element whose content is swapped for Save/Cancel buttons
- *   });
- *   editor.enterEditMode(tr, record);
- *
- * Field types: 'text' (default), 'number', 'select' (needs field.options).
+ * (There used to be a createRowEditor() here — a per-row "Edit Cepat" button that swapped
+ * the whole row into inputs. It's been removed now that every table has migrated to
+ * makeCellEditable; don't reintroduce a per-row-button pattern.)
  */
 (function () {
     function copyText(str) {
@@ -328,151 +308,11 @@
         if (next) next.click();
     }
 
-    function createRowEditor(config) {
-        function buildInput(field, currentValue) {
-            if (field.type === 'select') {
-                const select = document.createElement('select');
-                select.className =
-                    'w-full px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600';
-                select.dataset.field = field.key;
-                (field.options || []).forEach(function (opt) {
-                    const o = document.createElement('option');
-                    o.value = opt.value;
-                    o.textContent = opt.label;
-                    if (String(opt.value) === String(currentValue)) o.selected = true;
-                    select.appendChild(o);
-                });
-                return select;
-            }
-            const input = document.createElement('input');
-            input.type = field.type === 'number' ? 'number' : 'text';
-            if (field.type === 'number') input.step = field.step || 'any';
-            input.value = currentValue == null ? '' : currentValue;
-            input.className =
-                'w-full px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600';
-            input.dataset.field = field.key;
-            return input;
-        }
-
-        function clearFieldError(tr, key) {
-            const el = tr.querySelector('[data-field-error="' + key + '"]');
-            if (el) el.remove();
-        }
-
-        function showFieldError(cellEl, tr, key, message) {
-            clearFieldError(tr, key);
-            const err = document.createElement('div');
-            err.dataset.fieldError = key;
-            err.className = 'text-[10px] text-rose-600 font-semibold mt-0.5';
-            err.textContent = message;
-            cellEl.appendChild(err);
-        }
-
-        function enterEditMode(tr, record) {
-            if (tr.__editing) return;
-            tr.__editing = true;
-            tr.classList.add('bg-amber-50/60');
-
-            const inputs = {};
-            config.fields.forEach(function (field) {
-                const cellEl = config.getCellEl(tr, field.key);
-                if (!cellEl) return;
-                const currentValue = config.getValue(record, field.key);
-                cellEl.dataset.originalHtml = cellEl.innerHTML;
-                cellEl.innerHTML = '';
-                const input = buildInput(field, currentValue);
-                cellEl.appendChild(input);
-                inputs[field.key] = input;
-            });
-
-            const actionsEl = config.getActionsEl ? config.getActionsEl(tr) : null;
-            let originalActionsHtml = null;
-            if (actionsEl) {
-                originalActionsHtml = actionsEl.innerHTML;
-                actionsEl.innerHTML = '';
-
-                const saveBtn = document.createElement('button');
-                saveBtn.type = 'button';
-                saveBtn.textContent = 'Simpan';
-                saveBtn.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
-
-                const cancelBtn = document.createElement('button');
-                cancelBtn.type = 'button';
-                cancelBtn.textContent = 'Batal';
-                cancelBtn.className = 'text-slate-500 hover:text-slate-700 font-medium hover:underline cursor-pointer';
-
-                actionsEl.appendChild(saveBtn);
-                actionsEl.appendChild(cancelBtn);
-
-                cancelBtn.addEventListener('click', function () {
-                    exitEditMode(tr, false);
-                });
-
-                saveBtn.addEventListener('click', function () {
-                    submit();
-                });
-            }
-
-            function exitEditMode(rowEl, keepValues) {
-                rowEl.__editing = false;
-                rowEl.classList.remove('bg-amber-50/60');
-                config.fields.forEach(function (field) {
-                    const cellEl = config.getCellEl(rowEl, field.key);
-                    if (!cellEl) return;
-                    clearFieldError(rowEl, field.key);
-                    if (!keepValues && cellEl.dataset.originalHtml != null) {
-                        cellEl.innerHTML = cellEl.dataset.originalHtml;
-                    }
-                    delete cellEl.dataset.originalHtml;
-                });
-                if (actionsEl && originalActionsHtml != null) {
-                    actionsEl.innerHTML = originalActionsHtml;
-                }
-            }
-
-            async function submit() {
-                const changed = {};
-                config.fields.forEach(function (field) {
-                    const raw = inputs[field.key].value;
-                    changed[field.key] = field.type === 'number' ? (raw === '' ? null : Number(raw)) : raw;
-                });
-
-                config.fields.forEach(function (field) {
-                    clearFieldError(tr, field.key);
-                });
-
-                if (actionsEl) actionsEl.style.opacity = '0.5';
-                try {
-                    const saved = await config.onSave(record, changed);
-                    exitEditMode(tr, false);
-                    if (config.onSaved) config.onSaved(tr, saved || record);
-                } catch (err) {
-                    if (actionsEl) actionsEl.style.opacity = '1';
-                    const fieldErrors = (err && err.fields) || {};
-                    let hasFieldError = false;
-                    Object.keys(fieldErrors).forEach(function (key) {
-                        const cellEl = config.getCellEl(tr, key);
-                        if (cellEl) {
-                            hasFieldError = true;
-                            showFieldError(cellEl, tr, key, fieldErrors[key]);
-                        }
-                    });
-                    if (!hasFieldError && config.onError) {
-                        config.onError(err);
-                    }
-                }
-            }
-        }
-
-        return { enterEditMode: enterEditMode };
-    }
-
     window.TableRowTools = {
         copyText: copyText,
         copyRowsTSV: copyRowsTSV,
         copyTableAsTSV: copyTableAsTSV,
         makeCellCopyable: makeCellCopyable,
         makeCellEditable: makeCellEditable,
-        createRowEditor: createRowEditor,
     };
 })();

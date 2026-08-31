@@ -1277,7 +1277,6 @@
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords">${keywordsStr}</td>
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
-                            <button onclick="quickEditProductRow(${p.id})" class="text-sky-600 hover:text-sky-800 font-bold hover:underline cursor-pointer" title="Edit langsung di baris ini, tanpa buka form">Edit Cepat</button>
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer">Ubah</button>
                             <button onclick="openLogModal(${p.id})" class="text-amber-600 hover:text-amber-800 font-medium hover:underline cursor-pointer">Log</button>
                             <button onclick="deleteProduct(${p.id})" class="text-rose-600 hover:text-rose-800 font-medium hover:underline cursor-pointer">Hapus</button>
@@ -1295,9 +1294,12 @@
                     }
                 }
 
-                // Item 1 — click-to-copy on every non-action cell.
+                // Item 1 — click-to-copy on every non-editable, non-action cell.
+                // (name/price_tier_2/price_tier_3 are click-to-edit instead, wired below.)
                 tr.querySelectorAll('td[data-field]').forEach(function (td) {
-                    if (td.dataset.field === 'hpp') return; // sensitive value stays behind the mask toggle
+                    const field = td.dataset.field;
+                    if (field === 'hpp') return; // sensitive value stays behind the mask toggle
+                    if (field === 'name' || field === 'price_tier_2' || field === 'price_tier_3') return;
                     TableRowTools.makeCellCopyable(td, {
                         getValue: function () {
                             const valueEl = td.querySelector('.cell-value');
@@ -1306,6 +1308,8 @@
                         onCopied: function () { showToast('Nilai disalin.', 'success'); },
                     });
                 });
+
+                wireProductCellEditors(tr, p);
 
                 tbody.appendChild(tr);
             });
@@ -1366,70 +1370,51 @@
             });
         }
 
-        // ---- Item 1: inline row edit (no page navigation) ----
-        const productRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama Item', type: 'text' },
-                { key: 'price_tier_2', label: 'Harga HET (T2)', type: 'number' },
-                { key: 'price_tier_3', label: 'Harga Jual (T3)', type: 'number' },
-                { key: 'price_tier_4', label: 'Harga Langganan (T4)', type: 'number' },
-            ],
-            getCellEl: function (tr, key) {
-                if (key === 'name') return tr.querySelector('td[data-field="name"] .cell-value')?.parentElement || tr.querySelector('td[data-field="name"]');
-                return tr.querySelector(`td[data-field="${key}"]`);
-            },
-            getValue: function (record, key) {
-                if (key === 'name') return record.name;
-                return record[key] != null ? Math.round(parseFloat(record[key])) : '';
-            },
-            getActionsEl: function (tr) { return tr.querySelector('.product-row-actions'); },
-            onSave: async function (record, changed) {
-                const payload = {
-                    name: changed.name,
-                    price_tier_2: changed.price_tier_2,
-                    price_tier_3: changed.price_tier_3,
-                    price_tier_4: changed.price_tier_4,
-                };
-                const res = await fetch(`/api/products/${record.id}`, {
-                    method: 'PUT',
-                    headers: apiHeaders,
-                    body: JSON.stringify(payload),
-                });
-                if (res.status === 422) {
-                    const err = await res.json();
-                    const fields = {};
-                    Object.keys(err.errors || {}).forEach(function (key) {
-                        fields[key] = err.errors[key][0];
-                    });
-                    throw { fields: fields, message: err.message };
-                }
-                if (!res.ok) {
-                    throw { fields: {}, message: 'Gagal menyimpan perubahan.' };
-                }
-                return res.json();
-            },
-            onSaved: function (tr, saved) {
+        // ---- Item 1: click-to-edit (spreadsheet-style, no page navigation) ----
+        async function saveProductField(p, field, value) {
+            const res = await fetch(`/api/products/${p.id}`, {
+                method: 'PUT',
+                headers: apiHeaders,
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (res.status === 422) {
+                const err = await res.json();
+                const firstField = Object.keys(err.errors || {})[0];
+                throw { message: (err.errors && firstField) ? err.errors[firstField][0] : (err.message || 'Gagal menyimpan perubahan.') };
+            }
+            if (!res.ok) {
+                throw { message: 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireProductCellEditors(tr, p) {
+            const onSaved = () => (value, saved) => {
                 const idx = products.findIndex(function (x) { return x.id === saved.id; });
                 if (idx >= 0) products[idx] = Object.assign({}, products[idx], saved);
-                renderProductTable();
-                showToast('Perubahan tersimpan.', 'success');
-            },
-            onError: function (err) {
-                showToast((err && err.message) || 'Gagal menyimpan perubahan.', 'error');
-            },
-        });
+                Object.assign(p, saved);
+            };
 
-        function quickEditProductRow(id) {
-            // Inline edit happens on the table row — switch to table view first
-            // if triggered from the image-grid view.
-            if (localStorage.getItem('masterData.produkViewMode') === 'grid') {
-                setProductViewMode('table');
+            const nameEl = tr.querySelector('td[data-field="name"] .cell-value');
+            if (nameEl) {
+                TableRowTools.makeCellEditable(nameEl, {
+                    getValue: () => p.name,
+                    onSave: (value) => saveProductField(p, 'name', value),
+                    onSaved: onSaved(),
+                });
             }
-            const tr = document.querySelector(`#product-table-body tr[data-product-id="${id}"]`);
-            const record = products.find(function (p) { return p.id === id; });
-            if (!tr || !record) return;
-            tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            productRowEditor.enterEditMode(tr, record);
+
+            ['price_tier_2', 'price_tier_3'].forEach((field) => {
+                const el = tr.querySelector(`td[data-field="${field}"] .cell-value`);
+                if (!el) return;
+                TableRowTools.makeCellEditable(el, {
+                    type: 'number',
+                    getValue: () => p[field] != null ? Math.round(parseFloat(p[field])) : '',
+                    onSave: (value) => saveProductField(p, field, Number(value)),
+                    onSaved: onSaved(),
+                    formatDisplay: (value) => formatRp(value),
+                });
+            });
         }
 
         // ---- Item 5: table / image grid view toggle (preference remembered per user) ----
@@ -1453,6 +1438,20 @@
             if (mode === 'grid') renderProductGrid();
         }
 
+        function goEditProductInTable(id) {
+            // Click-to-edit only exists on the table view -- switch to it first if
+            // triggered from the image-grid view, then click the name cell to start
+            // editing right away.
+            if (localStorage.getItem('masterData.produkViewMode') === 'grid') {
+                setProductViewMode('table');
+            }
+            const tr = document.querySelector(`#product-table-body tr[data-product-id="${id}"]`);
+            if (!tr) return;
+            tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const nameEl = tr.querySelector('td[data-field="name"] .cell-value');
+            if (nameEl) nameEl.click();
+        }
+
         function renderProductGrid() {
             const grid = document.getElementById('product-view-grid');
             if (!grid) return;
@@ -1471,7 +1470,7 @@
                         <p class="text-[10px] font-mono text-slate-400">${p.sku || '-'}</p>
                         <p class="text-xs font-mono font-bold text-emerald-700">${formatRp(p.price_tier_1)}</p>
                         <div class="flex gap-2 pt-1">
-                            <button onclick="quickEditProductRow(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer">Edit Cepat</button>
+                            <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
                             <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
                         </div>
                     </div>
