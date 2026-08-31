@@ -325,6 +325,12 @@ class SaleController extends Controller
      * desync StockBatch.quantity_remaining and SaleItemBatch.hpp_at_sale with no
      * recompute path. That's true regardless of status, so gating item edits behind
      * draft/in_progress would not actually make them safe.
+     *
+     * void_reason is included per the user's final "semua data harus bisa diedit"
+     * decision -- editing it does mean the Log Transaksi Void table on admin/report
+     * can no longer be trusted as an immutable record of what a kasir actually typed
+     * at void time. That tradeoff was made deliberately by the user, not silently
+     * here; same role guard (super_admin,kasir) as every other field in this method.
      */
     public function update(Request $request, Sale $sale): JsonResponse
     {
@@ -335,6 +341,7 @@ class SaleController extends Controller
             'plate_number'     => 'sometimes|nullable|string|max:50',
             'motorcycle_type'  => 'sometimes|nullable|string|max:100',
             'payment_method'   => 'sometimes|required|in:cash,qris,debit,kredit',
+            'void_reason'      => 'sometimes|nullable|string|max:1000',
         ]);
 
         if (array_key_exists('payment_method', $validated)

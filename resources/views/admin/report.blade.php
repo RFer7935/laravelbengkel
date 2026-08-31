@@ -253,15 +253,18 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600">
+                        <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/sales">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                    <th class="px-6 py-4">Waktu</th>
-                                    <th class="px-6 py-4">Invoice Void</th>
-                                    <th class="px-6 py-4">Kasir</th>
-                                    <th class="px-6 py-4">Items / Detail Keranjang</th>
-                                    <th class="px-6 py-4 text-right">Nominal Void</th>
-                                    <th class="px-6 py-4">Alasan Void</th>
+                                    <th class="px-6 py-4" data-readonly>Waktu</th>
+                                    <th class="px-6 py-4" data-readonly>Invoice Void</th>
+                                    <th class="px-6 py-4" data-readonly>Kasir</th>
+                                    <th class="px-6 py-4" data-readonly>Items / Detail Keranjang</th>
+                                    <th class="px-6 py-4 text-right" data-readonly>Nominal Void</th>
+                                    <!-- Editable per the user's final "semua data harus bisa diedit"
+                                    decision -- see the comment on SaleController::update() for the
+                                    audit-trail tradeoff this makes. -->
+                                    <th class="px-6 py-4" data-field="void_reason" data-type="text">Alasan Void</th>
                                 </tr>
                             </thead>
                             <tbody id="void-table-body" class="divide-y divide-slate-100 font-medium">
@@ -655,13 +658,14 @@
 
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.dataset.id = v.id;
                     tr.innerHTML = `
                         <td class="px-6 py-4 text-xs text-slate-500 font-mono">${v.voided_at}</td>
                         <td class="px-6 py-4 font-bold text-slate-800 font-mono text-xs">${v.invoice_number}</td>
                         <td class="px-6 py-4 text-slate-700">${v.cashier_name}</td>
                         <td class="px-6 py-4 text-xs text-slate-600 max-w-[200px]">${itemsHtml}</td>
                         <td class="px-6 py-4 text-right font-bold text-rose-600">${formatRp(v.grand_total)}</td>
-                        <td class="px-6 py-4 text-xs text-slate-500 italic max-w-[150px]">${v.void_reason}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500 italic max-w-[150px]" data-field="void_reason" data-value="${(v.void_reason === 'Tidak ada alasan' ? '' : v.void_reason).replace(/"/g, '&quot;')}">${v.void_reason}</td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -670,6 +674,17 @@
                 console.error('Load void fail:', e);
             }
         }
+
+        (function () {
+            const table = document.getElementById('void-table-body')?.closest('table');
+            if (!table) return;
+            table.addEventListener('trt:saved', (e) => {
+                const { td, field, value } = e.detail;
+                if (field !== 'void_reason') return;
+                td.dataset.value = value || '';
+                td.textContent = value || 'Tidak ada alasan';
+            });
+        })();
 
         // ════════════════════════════════════════════════
         // TAB 5: AKUNTANSI & SPT

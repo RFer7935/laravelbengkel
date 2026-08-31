@@ -82,6 +82,18 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_void_log_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- void_reason is now editable per
+        // the user's final "semua data harus bisa diedit" decision (see
+        // SaleController::update() and SaleUpdateGuardTest for the server side).
+        $response = $this->actingAs($this->adminUser)->get('/admin/report');
+        $response->assertStatus(200);
+        $response->assertSee('void-table-body', false);
+        $response->assertSee('data-resource="/api/sales"', false);
+        $response->assertSee('data-field="void_reason"', false);
+    }
+
     public function test_pengaturan_page_returns_successful_response(): void
     {
         $response = $this->actingAs($this->adminUser)->get('/admin/settings');

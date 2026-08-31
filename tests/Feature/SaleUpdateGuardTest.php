@@ -85,6 +85,23 @@ class SaleUpdateGuardTest extends TestCase
         $this->assertEquals('B 1234 XYZ', $sale->plate_number);
     }
 
+    public function test_void_reason_is_editable_per_the_final_semua_editable_decision()
+    {
+        // See the comment on SaleController::update(): the user's final "semua data
+        // harus bisa diedit" decision explicitly includes void_reason, accepting that
+        // this means the Log Transaksi Void table can no longer be trusted as an
+        // immutable record of what a kasir typed at void time.
+        $sale = $this->makeSale('voided');
+        $sale->update(['void_reason' => 'Salah input jumlah']);
+
+        $res = $this->actingAs($this->kasirUser)->putJson("/api/sales/{$sale->id}", [
+            'void_reason' => 'Alasan diperbaiki setelah dicek ulang',
+        ]);
+
+        $res->assertOk();
+        $this->assertEquals('Alasan diperbaiki setelah dicek ulang', $sale->fresh()->void_reason);
+    }
+
     public function test_payment_method_editable_while_in_progress()
     {
         $sale = $this->makeSale(Sale::STATUS_IN_PROGRESS);
