@@ -656,8 +656,8 @@
     </div>
 
     <!-- Reusable UI helpers: searchable selectors (item 2) + row copy/inline-edit (item 1) -->
-    <script src="{{ asset('js/searchable-select.js') }}"></script>
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/searchable-select.js') }}?v={{ filemtime(public_path('js/searchable-select.js')) }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
 
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>

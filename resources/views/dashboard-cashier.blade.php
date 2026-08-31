@@ -179,7 +179,7 @@
     </main>
 
     <!-- Profile & Stats Synchronization -->
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             // Sync dynamic statistics

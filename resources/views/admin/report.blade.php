@@ -389,7 +389,7 @@
     </main>
 
     <!-- JS Report Engine: All 4 tabs load from real DB API -->
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let currentTab = "laba-rugi";
         let stockData = null; // cached stock data for search

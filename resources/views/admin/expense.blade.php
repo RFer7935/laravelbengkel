@@ -125,7 +125,7 @@
     </main>
 
     <!-- JS Approval Logic -->
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let expenses = [];
 

@@ -142,7 +142,7 @@
     </main>
 
     <!-- JS Logic -->
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         const API_BASE = '/api/customers';
         let customers = [];

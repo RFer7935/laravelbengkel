@@ -149,7 +149,7 @@
     </main>
 
     <!-- JS Logic: Attendance + Kasbon from DB -->
-    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
