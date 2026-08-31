@@ -112,12 +112,18 @@
                 <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-bold text-slate-800">Daftar File Backup</h3>
-                        <button onclick="loadBackups()" class="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
-                            </svg>
-                            Refresh
-                        </button>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('backup-table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Tabel
+                            </button>
+                            <button onclick="loadBackups()" class="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
+                                </svg>
+                                Refresh
+                            </button>
+                        </div>
                     </div>
 
                     <div class="overflow-x-auto">
@@ -310,6 +316,7 @@
         </div>
     </main>
 
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
