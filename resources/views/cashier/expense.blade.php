@@ -294,15 +294,12 @@
                         </span>
                     </td>
                     <td class="px-6 py-4 text-center text-xs whitespace-nowrap expense-row-actions">
-                        ${isPending ? `<button onclick="quickEditExpenseRow(${exp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline">Edit Cepat</button>` : `<span class="text-slate-400">Terkunci</span>`}
+                        ${isPending ? '' : '<span class="text-slate-400">Terkunci</span>'}
                     </td>
                 `;
-                tr.querySelectorAll('[data-field]').forEach(el => {
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
+                if (isPending) {
+                    wireExpenseCellEditors(tr, exp);
+                }
                 tbody.appendChild(tr);
             });
 
@@ -416,69 +413,77 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Inline row edit (hanya status pending) ==========
+        // ========== Click-to-edit (spreadsheet-style, hanya status pending) ==========
 
-        const expenseRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'description', label: 'Nama Pengeluaran', type: 'text' },
-                { key: 'category', label: 'Kategori', type: 'select', options: [
-                    { value: 'Utilitas', label: 'Utilitas (Listrik/Air/Internet)' },
-                    { value: 'Kebersihan', label: 'Alat & Bahan Kebersihan' },
-                    { value: 'Alat Tulis', label: 'Alat Tulis Kantor (ATK)' },
-                    { value: 'Konsumsi', label: 'Konsumsi Staf & Pegawai' },
-                    { value: 'Suku Cadang Urgent', label: 'Suku Cadang Urgent (Beli Eceran)' },
-                    { value: 'Lainnya', label: 'Lain-lain' },
-                ] },
-                { key: 'allocation_type', label: 'Alokasi', type: 'select', options: [
-                    { value: 'Gudang A', label: 'Gudang A' },
-                    { value: 'Gudang B', label: 'Gudang B' },
-                    { value: 'Gudang C', label: 'Gudang C' },
-                    { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
-                ] },
-                { key: 'amount', label: 'Nominal', type: 'number' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.expense-row-actions'),
-            onSave: async (record, changed) => {
-                if (record.status !== 'pending') {
-                    throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
-                }
-                const res = await fetch(`/api/expenses/${record.id}`, {
-                    method: 'PUT',
-                    headers: csrfHeaders(),
-                    body: JSON.stringify(changed),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
-                }
-                return res.json();
-            },
-            onSaved: () => {
-                loadExpenses();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+        const expenseCategoryOptions = [
+            { value: 'Utilitas', label: 'Utilitas (Listrik/Air/Internet)' },
+            { value: 'Kebersihan', label: 'Alat & Bahan Kebersihan' },
+            { value: 'Alat Tulis', label: 'Alat Tulis Kantor (ATK)' },
+            { value: 'Konsumsi', label: 'Konsumsi Staf & Pegawai' },
+            { value: 'Suku Cadang Urgent', label: 'Suku Cadang Urgent (Beli Eceran)' },
+            { value: 'Lainnya', label: 'Lain-lain' },
+        ];
 
-        function quickEditExpenseRow(id) {
-            const record = expenses.find(e => e.id == id);
-            if (!record) return;
-            if (record.status !== 'pending') {
-                showToast('Pengeluaran yang sudah diproses tidak bisa diedit.');
-                return;
+        const expenseAllocationOptions = [
+            { value: 'Gudang A', label: 'Gudang A' },
+            { value: 'Gudang B', label: 'Gudang B' },
+            { value: 'Gudang C', label: 'Gudang C' },
+            { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
+        ];
+
+        async function saveExpenseField(exp, field, value) {
+            if (exp.status !== 'pending') {
+                throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
             }
-            const tr = document.querySelector(`#expense-table-body tr[data-expense-id="${id}"]`);
-            if (!tr) return;
-            expenseRowEditor.enterEditMode(tr, record);
+            const res = await fetch(`/api/expenses/${exp.id}`, {
+                method: 'PUT',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireExpenseCellEditors(tr, exp) {
+            const onSaved = () => (value, saved) => { Object.assign(exp, saved); };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
+                getValue: () => exp.description,
+                onSave: (value) => saveExpenseField(exp, 'description', value),
+                onSaved: onSaved(),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
+                type: 'select',
+                options: expenseCategoryOptions,
+                getValue: () => exp.category,
+                onSave: (value) => saveExpenseField(exp, 'category', value),
+                onSaved: onSaved(),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="allocation_type"]'), {
+                type: 'select',
+                options: expenseAllocationOptions,
+                getValue: () => exp.allocation_type,
+                onSave: (value) => saveExpenseField(exp, 'allocation_type', value),
+                onSaved: onSaved(),
+                formatDisplay: (value) => value === 'Dibagi Rata' ? 'Dibagi Rata' : ('Entitas ' + value),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="amount"]'), {
+                type: 'number',
+                getValue: () => exp.amount,
+                onSave: (value) => saveExpenseField(exp, 'amount', Number(value)),
+                onSaved: onSaved(),
+                formatDisplay: (value) => formatRp(value),
+            });
         }
     </script>
     @include('partials.footer-scripts')

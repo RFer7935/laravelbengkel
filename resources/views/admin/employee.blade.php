@@ -373,16 +373,10 @@
                     <td class="px-3 py-4 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-3 py-4 text-right text-xs">${lastPay}</td>
                     <td class="px-3 py-4 text-center text-xs whitespace-nowrap employee-row-actions">
-                        <button onclick="event.stopPropagation(); quickEditEmployeeRow(${emp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline mr-2">Edit Cepat</button>
                         <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline">Hapus</button>
                     </td>
                 `;
-                tr.querySelectorAll('td[data-field]').forEach(td => {
-                    TableRowTools.makeCellCopyable(td, {
-                        getValue: () => td.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
+                wireEmployeeCellEditors(tr, emp);
                 tbody.appendChild(tr);
 
                 const opt = document.createElement('option');
@@ -430,57 +424,68 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Inline row edit ==========
+        // ========== Click-to-edit (spreadsheet-style) ==========
 
-        const employeeRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama', type: 'text' },
-                { key: 'position', label: 'Jabatan', type: 'select', options: [
-                    { value: 'Mekanik Utama', label: 'Mekanik Utama (Tier 1)' },
-                    { value: 'Mekanik Biasa', label: 'Mekanik (Tier 2)' },
-                    { value: 'Asisten Mekanik', label: 'Asisten Mekanik (Tier 3)' },
-                    { value: 'Kasir', label: 'Kasir / Frontdesk' },
-                    { value: 'Staf Gudang', label: 'Staf Gudang' },
-                ] },
-                { key: 'base_salary', label: 'Gaji Pokok', type: 'number' },
-                { key: 'commission_percent', label: 'Komisi (%)', type: 'number' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`td[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.employee-row-actions'),
-            onSave: async (record, changed) => {
-                const res = await fetch(`/api/employees/${record.id}`, {
-                    method: 'PUT',
-                    headers: csrfHeaders(),
-                    body: JSON.stringify(changed),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        const employeePositionOptions = [
+            { value: 'Mekanik Utama', label: 'Mekanik Utama (Tier 1)' },
+            { value: 'Mekanik Biasa', label: 'Mekanik (Tier 2)' },
+            { value: 'Asisten Mekanik', label: 'Asisten Mekanik (Tier 3)' },
+            { value: 'Kasir', label: 'Kasir / Frontdesk' },
+            { value: 'Staf Gudang', label: 'Staf Gudang' },
+        ];
+
+        async function saveEmployeeField(emp, field, value) {
+            const res = await fetch(`/api/employees/${emp.id}`, {
+                method: 'PUT',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
                 }
-                return res.json();
-            },
-            onSaved: (tr, saved) => {
-                employeesData[saved.id] = Object.assign({}, employeesData[saved.id], saved);
-                loadSummary(currentPeriod);
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
 
-        function quickEditEmployeeRow(id) {
-            const record = employeesData[id];
-            if (!record) return;
-            const tr = document.querySelector(`#employee-table-body tr[data-emp-id="${id}"]`);
-            if (!tr) return;
-            employeeRowEditor.enterEditMode(tr, record);
+        function wireEmployeeCellEditors(tr, emp) {
+            const onSaved = (field) => (value, saved) => {
+                Object.assign(emp, saved);
+                employeesData[emp.id] = emp;
+            };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => emp.name,
+                onSave: (value) => saveEmployeeField(emp, 'name', value),
+                onSaved: onSaved('name'),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="position"]'), {
+                type: 'select',
+                options: employeePositionOptions,
+                getValue: () => emp.position,
+                onSave: (value) => saveEmployeeField(emp, 'position', value),
+                onSaved: onSaved('position'),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="base_salary"]'), {
+                type: 'number',
+                getValue: () => emp.base_salary,
+                onSave: (value) => saveEmployeeField(emp, 'base_salary', Number(value)),
+                onSaved: onSaved('base_salary'),
+                formatDisplay: (value) => formatRp(value),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="commission_percent"]'), {
+                type: 'number',
+                getValue: () => emp.commission_percent,
+                onSave: (value) => saveEmployeeField(emp, 'commission_percent', Number(value)),
+                onSaved: onSaved('commission_percent'),
+                formatDisplay: (value) => `${value}%`,
+            });
         }
 
         // ========== Toggle Add Form ==========

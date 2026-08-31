@@ -208,7 +208,6 @@
                     actionsHtml = `
                         <button onclick="approveOpex(${exp.id})" class="btn-approve bg-[#12A26A] hover:bg-[#0e7d51] text-white px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer">Setujui</button>
                         <button onclick="rejectOpex(${exp.id})" class="btn-reject bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">Tolak</button>
-                        <button onclick="quickEditExpenseRow(${exp.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline text-xs font-bold">Edit Cepat</button>
                     `;
                 }
 
@@ -230,12 +229,9 @@
                     </td>
                     <td class="px-4 py-4 text-center space-x-1 whitespace-nowrap expense-row-actions">${actionsHtml}</td>
                 `;
-                tr.querySelectorAll('[data-field]').forEach(el => {
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
+                if (isPending) {
+                    wireExpenseCellEditors(tr, exp);
+                }
                 tbody.appendChild(tr);
             });
 
@@ -329,62 +325,66 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        // ========== Inline row edit (hanya status pending) ==========
+        // ========== Click-to-edit (spreadsheet-style, hanya status pending) ==========
 
-        const expenseRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'description', label: 'Nama Pengeluaran', type: 'text' },
-                { key: 'category', label: 'Kategori', type: 'text' },
-                { key: 'allocation_type', label: 'Alokasi', type: 'select', options: [
-                    { value: 'Andi', label: 'Entitas Andi' },
-                    { value: 'Budi', label: 'Entitas Budi' },
-                    { value: 'Ceci', label: 'Entitas Ceci' },
-                    { value: 'Dibagi Rata', label: 'Dibagi Rata' },
-                ] },
-                { key: 'amount', label: 'Nominal', type: 'number' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.expense-row-actions'),
-            onSave: async (record, changed) => {
-                if (record.status !== 'pending') {
-                    throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
-                }
-                const res = await fetch(`/api/expenses/${record.id}`, {
-                    method: 'PUT',
-                    headers: csrfHeaders(),
-                    body: JSON.stringify(changed),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
-                }
-                return res.json();
-            },
-            onSaved: () => {
-                loadExpenses();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+        const expenseAllocationOptions = [
+            { value: 'Andi', label: 'Entitas Andi' },
+            { value: 'Budi', label: 'Entitas Budi' },
+            { value: 'Ceci', label: 'Entitas Ceci' },
+            { value: 'Dibagi Rata', label: 'Dibagi Rata' },
+        ];
 
-        function quickEditExpenseRow(id) {
-            const record = expenses.find(e => e.id == id);
-            if (!record) return;
-            if (record.status !== 'pending') {
-                showToast('Pengeluaran yang sudah diproses tidak bisa diedit.');
-                return;
+        async function saveExpenseField(exp, field, value) {
+            if (exp.status !== 'pending') {
+                throw { message: 'Pengeluaran yang sudah diproses tidak bisa diedit.' };
             }
-            const tr = document.querySelector(`#opex-table-body tr[data-expense-id="${id}"]`);
-            if (!tr) return;
-            expenseRowEditor.enterEditMode(tr, record);
+            const res = await fetch(`/api/expenses/${exp.id}`, {
+                method: 'PUT',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireExpenseCellEditors(tr, exp) {
+            const onSaved = () => (value, saved) => { Object.assign(exp, saved); };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
+                getValue: () => exp.description,
+                onSave: (value) => saveExpenseField(exp, 'description', value),
+                onSaved: onSaved(),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="category"]'), {
+                getValue: () => exp.category,
+                onSave: (value) => saveExpenseField(exp, 'category', value),
+                onSaved: onSaved(),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="allocation_type"]'), {
+                type: 'select',
+                options: expenseAllocationOptions,
+                getValue: () => exp.allocation_type,
+                onSave: (value) => saveExpenseField(exp, 'allocation_type', value),
+                onSaved: onSaved(),
+                formatDisplay: (value) => value === 'Dibagi Rata' ? 'Dibagi Rata' : ('Entitas ' + value),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="amount"]'), {
+                type: 'number',
+                getValue: () => exp.amount,
+                onSave: (value) => saveExpenseField(exp, 'amount', Number(value)),
+                onSaved: onSaved(),
+                formatDisplay: (value) => formatRp(value),
+            });
         }
     </script>
     @include('partials.footer-scripts')
