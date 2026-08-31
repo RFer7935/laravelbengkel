@@ -11,12 +11,21 @@
  *     fields: [
  *       { key: 'name', label: 'Nama', type: 'text' },
  *       { key: 'price_tier_2', label: 'Harga HET', type: 'number' },
+ *       { key: 'business_type', label: 'Jenis', type: 'select', options: [{value:'retail', label:'Retail'}, ...] },
  *     ],
- *     getCellEl(tr, key)   -> the <td> (or element inside it) to swap into an input
+ *     getCellEl(tr, key)   -> the <td> (or element inside it) to swap into an input/select
  *     getValue(record, key) -> current display value
- *     onSave(record, changedFields) -> Promise, must reject with { fields: {key: msg} } on validation error
+ *     onSave(record, changedFields) -> Promise, must reject with { fields: {key: msg} } on validation error.
+ *       changedFields only contains the fields listed above (with their new values) —
+ *       if the backend's update validation requires ALL fields (not "sometimes"), merge
+ *       the rest from `record` yourself inside onSave before sending the request.
+ *     onSaved(tr, savedRecord)  -> optional, called after a successful save
+ *     onError(err)              -> optional, called for non-field errors (network, etc.)
+ *     getActionsEl(tr)          -> optional, <td>/element whose content is swapped for Save/Cancel buttons
  *   });
  *   editor.enterEditMode(tr, record);
+ *
+ * Field types: 'text' (default), 'number', 'select' (needs field.options).
  */
 (function () {
     function copyText(str) {
@@ -70,6 +79,20 @@
 
     function createRowEditor(config) {
         function buildInput(field, currentValue) {
+            if (field.type === 'select') {
+                const select = document.createElement('select');
+                select.className =
+                    'w-full px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600';
+                select.dataset.field = field.key;
+                (field.options || []).forEach(function (opt) {
+                    const o = document.createElement('option');
+                    o.value = opt.value;
+                    o.textContent = opt.label;
+                    if (String(opt.value) === String(currentValue)) o.selected = true;
+                    select.appendChild(o);
+                });
+                return select;
+            }
             const input = document.createElement('input');
             input.type = field.type === 'number' ? 'number' : 'text';
             if (field.type === 'number') input.step = field.step || 'any';
