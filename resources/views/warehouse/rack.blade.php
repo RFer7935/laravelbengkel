@@ -107,13 +107,18 @@
 
             <!-- Table: History of Rack Movements -->
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
-                <div class="p-6 border-b border-slate-100">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Perpindahan Rak Terakhir</h3>
+                    <button type="button" id="btn-copy-selected-rack-history" onclick="copySelectedRackHistoryRows()" disabled
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                        Salin Baris Terpilih
+                    </button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="rack-history-select-all" onchange="toggleSelectAllRackHistoryRows(this)"></th>
                                 <th class="px-6 py-4">Waktu</th>
                                 <th class="px-6 py-4">Nama Suku Cadang</th>
                                 <th class="px-6 py-4">Dari Lokasi</th>
@@ -134,6 +139,7 @@
     </main>
 
     <!-- JS Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}"></script>
     <script>
         // ── Global state ──
         let products = [];
@@ -206,32 +212,79 @@
         }
 
         // ── Load rack history ──
+        let rackHistory = [];
+
         async function loadHistory() {
             try {
                 const res = await fetch('/api/warehouse/rack-history');
                 const data = await res.json();
+                rackHistory = data || [];
                 const tbody = document.getElementById('history_tbody');
                 if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat perpindahan</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat perpindahan</td></tr>';
                     return;
                 }
                 tbody.innerHTML = '';
-                data.forEach(h => {
+                data.forEach((h, idx) => {
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/40 transition-colors';
+                    tr.dataset.historyIdx = idx;
                     tr.innerHTML =
-                        '<td class="px-6 py-4 text-slate-400 font-normal">' + h.created_at + '</td>' +
-                        '<td class="px-6 py-4 text-slate-800 font-semibold">' + (h.product_name || '-') + '</td>' +
-                        '<td class="px-6 py-4 text-slate-500">' + h.old_rack + '</td>' +
-                        '<td class="px-6 py-4 text-emerald-800 font-bold">' + h.new_rack + '</td>' +
-                        '<td class="px-6 py-4">' + (h.quantity || '-') + '</td>' +
-                        '<td class="px-6 py-4 text-slate-500 font-normal">' + (h.reason || '-') + '</td>' +
-                        '<td class="px-6 py-4 text-slate-700">' + (h.actor || '-') + '</td>';
+                        '<td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="rack-history-row-check" onchange="updateCopySelectedRackHistoryState()"></td>' +
+                        '<td class="px-6 py-4 text-slate-400 font-normal" data-field="created_at">' + h.created_at + '</td>' +
+                        '<td class="px-6 py-4 text-slate-800 font-semibold" data-field="product_name">' + (h.product_name || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-500" data-field="old_rack">' + h.old_rack + '</td>' +
+                        '<td class="px-6 py-4 text-emerald-800 font-bold" data-field="new_rack">' + h.new_rack + '</td>' +
+                        '<td class="px-6 py-4" data-field="quantity">' + (h.quantity || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-500 font-normal" data-field="reason">' + (h.reason || '-') + '</td>' +
+                        '<td class="px-6 py-4 text-slate-700" data-field="actor">' + (h.actor || '-') + '</td>';
+                    tr.querySelectorAll('[data-field]').forEach(td => {
+                        TableRowTools.makeCellCopyable(td, {
+                            getValue: () => td.textContent.trim(),
+                        });
+                    });
                     tbody.appendChild(tr);
                 });
             } catch (e) {
                 console.error('loadHistory:', e);
             }
+        }
+
+        // ========== Copy selected history rows (TSV, read-only log) ==========
+
+        function toggleSelectAllRackHistoryRows(checkbox) {
+            document.querySelectorAll('#history_tbody .rack-history-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedRackHistoryState();
+        }
+
+        function updateCopySelectedRackHistoryState() {
+            const checked = document.querySelectorAll('#history_tbody .rack-history-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-rack-history');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedRackHistoryRows() {
+            const checked = document.querySelectorAll('#history_tbody .rack-history-row-check:checked');
+            const idxs = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.historyIdx));
+            const rows = idxs.map(i => rackHistory[i]).filter(Boolean).map(h => [
+                h.created_at, h.product_name || '', h.old_rack, h.new_rack, h.quantity || '', h.reason || '', h.actor || '',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Waktu', 'Nama Suku Cadang', 'Dari Lokasi', 'Ke Lokasi', 'Jumlah', 'Keterangan/Alasan', 'Petugas'],
+                rows
+            ).then(() => {
+                if (typeof showToast === 'function') showToast(`${rows.length} baris disalin (format TSV).`);
+            });
         }
 
         function updateStockDetails() {
