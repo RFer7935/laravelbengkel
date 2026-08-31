@@ -24,11 +24,17 @@ return new class extends Migration
         });
 
         // Backfill: setiap barcode existing diarahkan ke detail default produknya.
-        DB::statement(
-            'UPDATE product_barcodes pb '
-            . 'INNER JOIN product_details pd ON pd.product_id = pb.product_id AND pd.is_default = 1 '
-            . 'SET pb.product_detail_id = pd.id'
-        );
+        // Pakai query builder (bukan `UPDATE ... INNER JOIN`) agar sintaks sama
+        // jalan di MySQL maupun sqlite. Jumlah produk kecil, jadi satu iterasi
+        // per produk — sederhana dan jelas, tidak perlu optimasi.
+        DB::table('product_details')
+            ->where('is_default', true)
+            ->pluck('id', 'product_id')
+            ->each(function ($detailId, $productId) {
+                DB::table('product_barcodes')
+                    ->where('product_id', $productId)
+                    ->update(['product_detail_id' => $detailId]);
+            });
     }
 
     public function down(): void
