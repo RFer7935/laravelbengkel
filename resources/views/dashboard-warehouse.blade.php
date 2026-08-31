@@ -295,7 +295,7 @@
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
                         <table class="w-full text-left text-[11px] text-slate-600">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                             </tr></thead>
                             <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
                         </table>
@@ -433,6 +433,36 @@
                     <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Master Data</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- 6. Koreksi Penerimaan Barang Modal -->
+    <div id="receiving-correction-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeReceivingCorrectionModal()">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Koreksi Penerimaan Barang</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">No. Bon: <span id="rc-receipt-number">-</span></p>
+                </div>
+                <button onclick="closeReceivingCorrectionModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div class="px-6 py-3 text-[11px] text-slate-500 bg-amber-50 border-b border-amber-100">
+                Perubahan Qty bersifat <b>delta</b> (tambah/kurang dari nilai saat ini), bukan menimpa. Untuk pindah rak, gunakan menu Pindah Rak.
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-[11px] text-slate-600">
+                    <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <th class="px-3 py-3">Produk</th>
+                        <th class="px-3 py-3 text-center">Qty (Delta)</th>
+                        <th class="px-3 py-3 text-center">Harga Beli</th>
+                        <th class="px-3 py-3 text-center">Disc 1 (%)</th>
+                        <th class="px-3 py-3 text-center">Disc 2 (%)</th>
+                        <th class="px-3 py-3 text-center">Kode Batch</th>
+                        <th class="px-3 py-3 text-center">Aksi</th>
+                    </tr></thead>
+                    <tbody id="rc-items-body"><tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -1138,10 +1168,109 @@
             const res = await fetch('/api/warehouse/receiving-history');
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
-            if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada penerimaan</td></tr>'; return; }
-            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td></tr>`).join('');
-        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
+            if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada penerimaan</td></tr>'; return; }
+            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5"><button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button></td></tr>`).join('');
+        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
     }
+
+    // ══════════════════════════════════════════════
+    //  KOREKSI PENERIMAAN BARANG (delta-based)
+    // ══════════════════════════════════════════════
+    window.openReceivingCorrectionModal = async function(receivingId) {
+        const modal = document.getElementById('receiving-correction-modal');
+        const body = document.getElementById('rc-items-body');
+        document.getElementById('rc-receipt-number').textContent = 'Memuat...';
+        body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>';
+        modal.dataset.currentReceivingId = receivingId;
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+
+        try {
+            const res = await fetch('/api/warehouse/receiving-detail/' + receivingId);
+            const data = await res.json();
+            document.getElementById('rc-receipt-number').textContent = data.receiving.receipt_number;
+
+            if (!data.items.length) {
+                body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada item</td></tr>';
+                return;
+            }
+
+            body.innerHTML = data.items.map(it => `
+                <tr class="border-b border-slate-50" data-item-id="${it.id}">
+                    <td class="px-3 py-2.5">
+                        <div class="font-bold text-slate-800">${it.product_name}</div>
+                        <div class="text-slate-400">${it.sku} · ${it.unit}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <div class="text-slate-500">Diterima: <b>${it.quantity_received}</b></div>
+                        <div class="text-slate-500">Sisa: <b>${it.quantity_remaining}</b></div>
+                        <input type="number" step="0.0001" placeholder="+/- delta" class="rc-delta w-24 mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="0">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" class="rc-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.purchase_price}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" min="0" max="100" class="rc-disc1 w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.discount_percent}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" min="0" max="100" class="rc-disc2 w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.second_discount_percent}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="text" class="rc-batch w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.batch_code || ''}" placeholder="Kode batch">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <button onclick="saveReceivingItemCorrection(${it.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) {
+            body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-rose-500">Gagal memuat: ' + e.message + '</td></tr>';
+        }
+    };
+
+    window.closeReceivingCorrectionModal = function() {
+        document.getElementById('receiving-correction-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
+    };
+
+    window.saveReceivingItemCorrection = async function(itemId, btn) {
+        const row = btn.closest('tr');
+        const payload = {
+            delta_quantity: parseFloat(row.querySelector('.rc-delta').value) || 0,
+            purchase_price: parseFloat(row.querySelector('.rc-price').value) || 0,
+            discount_percent: parseFloat(row.querySelector('.rc-disc1').value) || 0,
+            second_discount_percent: parseFloat(row.querySelector('.rc-disc2').value) || 0,
+            batch_code: row.querySelector('.rc-batch').value || null,
+        };
+
+        btn.disabled = true;
+        const originalText = btn.textContent;
+        btn.textContent = 'Menyimpan...';
+
+        try {
+            const res = await fetch('/api/warehouse/receiving-item/' + itemId, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (data.success) {
+                showToast(data.message || 'Koreksi tersimpan', 'success');
+                // Reload the modal's items to reflect the new baseline
+                const modal = document.getElementById('receiving-correction-modal');
+                if (modal && !modal.classList.contains('hidden') && modal.dataset.currentReceivingId) {
+                    openReceivingCorrectionModal(modal.dataset.currentReceivingId);
+                }
+            } else {
+                showToast('Gagal: ' + (data.message || 'Unknown'), 'error');
+            }
+        } catch (e) {
+            showToast('Error: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = originalText;
+        }
+    };
 
     function formatConvertedStock(qty, unitName) {
         const num = parseFloat(qty) || 0;

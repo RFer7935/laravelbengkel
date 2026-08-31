@@ -273,6 +273,42 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── GET: detail item penerimaan (untuk modal koreksi) ──
+    public function getReceivingDetail(GoodsReceiving $receiving)
+    {
+        $items = $receiving->items()->with(['product:id,name,sku', 'unit:id,name,abbreviation'])->get()
+            ->map(function ($item) use ($receiving) {
+                $batch = StockBatch::where('receiving_id', $receiving->id)
+                    ->where('product_id', $item->product_id)
+                    ->first();
+
+                return [
+                    'id'                      => $item->id,
+                    'product_id'              => $item->product_id,
+                    'product_name'            => $item->product?->name ?? '-',
+                    'sku'                     => $item->product?->sku ?? '-',
+                    'unit'                    => $item->unit?->abbreviation ?? $item->unit?->name ?? '-',
+                    'quantity'                => (float) $item->quantity,
+                    'purchase_price'          => (float) $item->purchase_price,
+                    'discount_percent'        => (float) ($item->discount_percent ?? 0),
+                    'second_discount_percent' => (float) ($item->second_discount_percent ?? 0),
+                    'discount_amount'         => (float) ($item->discount_amount ?? 0),
+                    'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
+                    'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
+                    'quantity_remaining'      => $batch ? (float) $batch->quantity_remaining : (float) $item->quantity,
+                    'batch_code'              => $batch?->batch_code,
+                ];
+            });
+
+        return response()->json([
+            'receiving' => [
+                'id'             => $receiving->id,
+                'receipt_number' => $receiving->receipt_number,
+            ],
+            'items' => $items,
+        ]);
+    }
+
     // ── PATCH: koreksi item penerimaan barang (delta-based) ──
     public function updateReceivingItem(Request $request, GoodsReceivingItem $item)
     {

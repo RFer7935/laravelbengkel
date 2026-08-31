@@ -208,6 +208,21 @@ class ReceivingCorrectionTest extends TestCase
         $this->assertNull($this->product->fresh()->rack_location_id);
     }
 
+    public function test_receiving_detail_endpoint_returns_items_with_batch_info(): void
+    {
+        $response = $this->actingAs($this->gudangUser)->getJson(
+            "/api/warehouse/receiving-detail/{$this->receiving->id}"
+        );
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('receiving.receipt_number', 'RCV-001');
+        $response->assertJsonFragment([
+            'product_id' => $this->product->id,
+            'quantity_received' => 10.0,
+            'quantity_remaining' => 10.0,
+        ]);
+    }
+
     public function test_correction_is_recorded_in_audit_log(): void
     {
         $this->actingAs($this->gudangUser)->patchJson(
