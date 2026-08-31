@@ -714,6 +714,17 @@
                 .catch(err => console.error("Gagal memuat log audit:", err));
         }
 
+        function userRoleBadgeHtml(roleName) {
+            if (roleName === 'super_admin') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>';
+            if (roleName === 'kasir') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>';
+        }
+
+        function userNameDisplayHtml(u) {
+            const escaped = String(u.name).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
+            return u.is_active ? escaped : `${escaped} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
+        }
+
         function renderUsersTable() {
             const tbody = document.getElementById("users-table-body");
             tbody.innerHTML = "";
@@ -724,40 +735,25 @@
                 tr.dataset.userId = u.id;
 
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
-                const roleBadge = roleName === 'super_admin'
-                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>'
-                    : (roleName === 'kasir'
-                        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>'
-                        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>');
 
                 const isProtected = u.username === 'admin_bengkel';
                 // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
                 const actionsHtml = isProtected
                     ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
                     : `<div class="flex justify-center gap-3 user-row-actions">
-                        <button onclick="quickEditUserRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                         <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
 
-                const nameDisplay = u.is_active
-                    ? u.name
-                    : `${u.name} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
-
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
-                    <td class="px-4 py-4 text-slate-800 font-bold" data-field="name">${nameDisplay}</td>
+                    <td class="px-4 py-4 text-slate-800 font-bold" data-field="name">${userNameDisplayHtml(u)}</td>
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
-                    <td class="px-4 py-4" data-field="role">${roleBadge}</td>
+                    <td class="px-4 py-4" data-field="role">${userRoleBadgeHtml(roleName)}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
                 if (!isProtected) {
-                    tr.querySelectorAll('[data-field]').forEach(el => {
-                        TableRowTools.makeCellCopyable(el, {
-                            getValue: () => (el.dataset.field === 'name' ? u.name : el.textContent.trim()),
-                            onCopied: () => showToast('Disalin ke clipboard.'),
-                        });
-                    });
+                    wireUserCellEditors(tr, u);
                 }
                 tbody.appendChild(tr);
             });
@@ -803,66 +799,66 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        const userRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama', type: 'text' },
-                { key: 'role', label: 'Role', type: 'select', options: [
-                    { value: 'admin', label: 'Admin' },
-                    { value: 'kasir', label: 'Kasir' },
-                    { value: 'gudang', label: 'Staf Gudang' },
-                ] },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => {
-                if (key === 'role') {
-                    const roleName = record.role && typeof record.role === 'object' ? record.role.name : record.role;
-                    return roleName === 'super_admin' ? 'admin' : roleName;
-                }
-                return record[key];
-            },
-            getActionsEl: (tr) => tr.querySelector('.user-row-actions'),
-            onSave: async (record, changed) => {
-                // UserController::update requires name + role together; merge current values.
-                const roleName = record.role && typeof record.role === 'object' ? record.role.name : record.role;
-                let roleVal = changed.role !== undefined ? changed.role : (roleName === 'super_admin' ? 'admin' : roleName);
-                const payload = {
-                    name: changed.name !== undefined ? changed.name : record.name,
-                    role: roleVal === 'admin' ? 'super_admin' : roleVal,
-                    is_active: record.is_active,
-                };
-                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                const res = await fetch(`/admin/users/${record.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: JSON.stringify(payload),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
-                }
-                return res.json();
-            },
-            onSaved: () => {
-                loadUsersData();
-                loadAuditData();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+        const userRoleOptions = [
+            { value: 'admin', label: 'Admin' },
+            { value: 'kasir', label: 'Kasir' },
+            { value: 'gudang', label: 'Staf Gudang' },
+        ];
 
-        function quickEditUserRow(idx) {
-            const record = users[idx];
-            if (!record) return;
-            const tr = document.querySelector(`#users-table-body tr[data-user-id="${record.id}"]`);
-            if (!tr) return;
-            userRowEditor.enterEditMode(tr, record);
+        async function saveUserField(u, field, value) {
+            // UserController::update requires name + role together; merge current values.
+            const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+            const currentRoleVal = roleName === 'super_admin' ? 'admin' : roleName;
+            const roleVal = field === 'role' ? value : currentRoleVal;
+            const payload = {
+                name: field === 'name' ? value : u.name,
+                role: roleVal === 'admin' ? 'super_admin' : roleVal,
+                is_active: u.is_active,
+            };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const res = await fetch(`/admin/users/${u.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
+                }
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
+
+        function wireUserCellEditors(tr, u) {
+            const onSaved = () => (value, saved) => {
+                Object.assign(u, saved);
+                loadAuditData();
+            };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => u.name,
+                onSave: (value) => saveUserField(u, 'name', value),
+                onSaved: onSaved(),
+                formatDisplay: (value, saved) => userNameDisplayHtml(saved || u),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="role"]'), {
+                type: 'select',
+                options: userRoleOptions,
+                getValue: () => {
+                    const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+                    return roleName === 'super_admin' ? 'admin' : roleName;
+                },
+                onSave: (value) => saveUserField(u, 'role', value),
+                onSaved: onSaved(),
+                formatDisplay: (value, saved) => {
+                    const roleName = saved && saved.role && typeof saved.role === 'object' ? saved.role.name : value;
+                    return userRoleBadgeHtml(roleName === 'admin' ? 'super_admin' : roleName);
+                },
+            });
         }
 
         function renderAuditTable() {
@@ -1110,18 +1106,12 @@
                     <td class="px-6 py-4 text-center" data-field="is_active">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">
-                            <button onclick="quickEditEntityRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                             <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                             <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                         </div>
                     </td>
                 `;
-                tr.querySelectorAll('[data-field]').forEach(el => {
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => (el.dataset.field === 'is_active' ? (e.is_active ? 'Aktif' : 'Nonaktif') : el.textContent.trim()),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
-                });
+                wireEntityCellEditors(tr, e);
                 tbody.appendChild(tr);
             });
         }
@@ -1161,53 +1151,47 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        const entityRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama Gudang', type: 'text' },
-                { key: 'description', label: 'Deskripsi', type: 'text' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.entity-row-actions'),
-            onSave: async (record, changed) => {
-                // EntityController::update requires 'name'; merge full record to be safe.
-                const payload = {
-                    name: changed.name !== undefined ? changed.name : record.name,
-                    description: (changed.description !== undefined ? changed.description : record.description) || null,
-                    is_active: record.is_active,
-                };
-                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                const res = await fetch(`/admin/entities/${record.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: JSON.stringify(payload),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        async function saveEntityField(e, field, value) {
+            // EntityController::update requires 'name'; merge full record to be safe.
+            const payload = {
+                name: field === 'name' ? value : e.name,
+                description: (field === 'description' ? value : e.description) || null,
+                is_active: e.is_active,
+            };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const res = await fetch(`/admin/entities/${e.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
                 }
-                return res.json();
-            },
-            onSaved: () => {
-                loadEntitiesData();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
 
-        function quickEditEntityRow(idx) {
-            const record = entities[idx];
-            if (!record) return;
-            const tr = document.querySelector(`#entity-table-body tr[data-entity-id="${record.id}"]`);
-            if (!tr) return;
-            entityRowEditor.enterEditMode(tr, record);
+        function wireEntityCellEditors(tr, e) {
+            const onSaved = () => (value, saved) => { Object.assign(e, saved); };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => e.name,
+                onSave: (value) => saveEntityField(e, 'name', value),
+                onSaved: onSaved(),
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="description"]'), {
+                getValue: () => e.description || '',
+                onSave: (value) => saveEntityField(e, 'description', value),
+                onSaved: onSaved(),
+                formatDisplay: (value) => value ? value.replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) : '-',
+            });
+            // is_active is intentionally NOT wired here -- it stays behind the existing
+            // "Nonaktifkan" button, per the agreed name/description-only edit boundary.
         }
 
         function openEntityModal() {
@@ -1397,7 +1381,6 @@
 
                 const actionsHtml = isActive
                     ? `<div class="flex justify-center gap-3 coa-row-actions">
-                        <button onclick="quickEditCoaRow(${idx})" class="text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">Edit Cepat</button>
                         <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                        </div>`
@@ -1418,12 +1401,15 @@
                     <td class="px-6 py-4 text-center" data-copy="status">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">${actionsHtml}</td>
                 `;
-                tr.querySelectorAll('[data-copy], [data-field]').forEach(el => {
+                tr.querySelectorAll('[data-copy]').forEach(el => {
                     TableRowTools.makeCellCopyable(el, {
                         getValue: () => el.textContent.trim(),
                         onCopied: () => showToast('Disalin ke clipboard.'),
                     });
                 });
+                if (isActive) {
+                    wireCoaCellEditors(tr, a, indent);
+                }
                 tbody.appendChild(tr);
             });
         }
@@ -1467,46 +1453,37 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        const coaRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'name', label: 'Nama Akun', type: 'text' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.coa-row-actions'),
-            onSave: async (record, changed) => {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                const res = await fetch(`/api/accounting/accounts/${record.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: JSON.stringify({ name: changed.name }),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        async function saveCoaName(a, value) {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const res = await fetch(`/api/accounting/accounts/${a.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify({ name: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
                 }
-                return res.json();
-            },
-            onSaved: () => {
-                loadCoaData();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
 
-        function quickEditCoaRow(idx) {
-            const record = coaList[idx];
-            if (!record) return;
-            const tr = document.querySelector(`#coa-table-body tr[data-coa-idx="${idx}"]`);
-            if (!tr) return;
-            coaRowEditor.enterEditMode(tr, record);
+        function wireCoaCellEditors(tr, a, indentHtml) {
+            // Only 'name' is inline-editable -- code/H-D/type/normal_balance/entity/status
+            // stay read-only here (they feed ChartOfAccount::assertPostable() and the
+            // hierarchy); structural changes still go through the "Ubah" modal.
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="name"]'), {
+                getValue: () => a.name,
+                onSave: (value) => saveCoaName(a, value),
+                onSaved: (value, saved) => { Object.assign(a, saved); },
+                formatDisplay: (value) => {
+                    const escaped = String(value).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
+                    return (indentHtml || '') + escaped;
+                },
+            });
         }
 
         function toggleCoaNodeTypeFields() {
@@ -1777,16 +1754,13 @@
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center">${statusBadge}</td>
                             <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
-                                <button onclick="quickEditAnnouncementRow(${a.id})" class="text-emerald-700 hover:text-emerald-900 hover:underline font-semibold mr-2">Edit Cepat</button>
                                 <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
                             </td>
                         </tr>`;
                 }).join('');
-                tbody.querySelectorAll('[data-field]').forEach(el => {
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                        onCopied: () => showToast('Disalin ke clipboard.'),
-                    });
+                tbody.querySelectorAll('tr[data-announcement-id]').forEach(tr => {
+                    const a = announcements.find(x => x.id === Number(tr.dataset.announcementId));
+                    if (a) wireAnnouncementCellEditors(tr, a);
                 });
             } catch(e) {
                 tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
@@ -1828,47 +1802,43 @@
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
-        const announcementRowEditor = TableRowTools.createRowEditor({
-            fields: [
-                { key: 'title', label: 'Judul', type: 'text' },
-                { key: 'content', label: 'Isi Pesan', type: 'text' },
-            ],
-            getCellEl: (tr, key) => tr.querySelector(`[data-field="${key}"]`),
-            getValue: (record, key) => record[key],
-            getActionsEl: (tr) => tr.querySelector('.announcement-row-actions'),
-            onSave: async (record, changed) => {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-                const res = await fetch(`/api/announcements/${record.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: JSON.stringify(changed),
-                });
-                if (!res.ok) {
-                    const err = await res.json();
-                    if (res.status === 422 && err.errors) {
-                        const fields = {};
-                        Object.keys(err.errors).forEach(k => { fields[k] = err.errors[k][0]; });
-                        throw { fields, message: err.message };
-                    }
-                    throw { message: err.message || 'Gagal menyimpan perubahan.' };
+        async function saveAnnouncementField(a, field, value) {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/api/announcements/${a.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 422 && err.errors) {
+                    const firstField = Object.keys(err.errors)[0];
+                    throw { message: err.errors[firstField][0] };
                 }
-                return res.json();
-            },
-            onSaved: () => {
-                loadAnnouncements();
-                showToast('Perubahan tersimpan.');
-            },
-            onError: (err) => {
-                showToast(err.message || 'Gagal menyimpan perubahan.');
-            },
-        });
+                throw { message: err.message || 'Gagal menyimpan perubahan.' };
+            }
+            return res.json();
+        }
 
-        function quickEditAnnouncementRow(id) {
-            const record = announcements.find(a => a.id == id);
-            if (!record) return;
-            const tr = document.querySelector(`#announcement-table-body tr[data-announcement-id="${id}"]`);
-            if (!tr) return;
-            announcementRowEditor.enterEditMode(tr, record);
+        function wireAnnouncementCellEditors(tr, a) {
+            const onSaved = () => (value, saved) => { Object.assign(a, saved); };
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="title"]'), {
+                getValue: () => a.title,
+                onSave: (value) => saveAnnouncementField(a, 'title', value),
+                onSaved: onSaved(),
+                formatDisplay: (value, saved) => {
+                    const escaped = String(value).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
+                    const pinned = saved ? saved.is_pinned : a.is_pinned;
+                    return pinned ? `${escaped} 📌` : escaped;
+                },
+            });
+
+            TableRowTools.makeCellEditable(tr.querySelector('[data-field="content"]'), {
+                getValue: () => a.content,
+                onSave: (value) => saveAnnouncementField(a, 'content', value),
+                onSaved: onSaved(),
+            });
         }
 
         async function saveAnnouncement(e) {
