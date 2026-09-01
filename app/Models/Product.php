@@ -44,23 +44,44 @@ class Product extends Model
             return [];
         }
 
-        $dusUnit = Unit::where('name', 'Dus')->first();
-        $dusPcsFactor = $this->resolveDusPcsFactor($dusUnit);
+        $baseUnitName = $this->baseUnit?->name ?? 'Pcs';
+        $conversions = $this->resolveBreakdownConversions();
+
+        // Use eager-loaded batches when available to avoid redundant queries
+        $batches = $this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get();
 
         $result = [];
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
-            $pcs = (float) $this->stockBatches()->where('entity_id', $entity->id)->sum('quantity_remaining');
+            $pcs = (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
             if ($pcs == 0 && $totalPcs > 0 && $index == 0) {
                 $pcs = $totalPcs;
             }
-            $dus = $pcs >= $dusPcsFactor ? (int) floor($pcs / $dusPcsFactor) : 0;
+
+            // Compute qty + remainder for each applicable container unit
+            $conversionEntries = [];
+            foreach ($conversions as $conv) {
+                $factor = $conv['factor']; // base units per container unit
+                $qty = $pcs >= $factor ? (int) floor($pcs / $factor) : 0;
+                $remainder = fmod($pcs, $factor);
+                $conversionEntries[] = [
+                    'unit'              => $conv['unit_name'],
+                    'unit_id'           => $conv['unit_id'],
+                    'unit_abbreviation' => $conv['unit_abbreviation'],
+                    'qty'               => $qty,
+                    'factor'            => (float) round($factor, 6),
+                    'remainder'         => (float) round($remainder, 6),
+                ];
+            }
+
             $rackCode = $this->rackLocation?->code ?? ('RAK ' . chr(65 + $index) . (1 + $index * 5));
             $result[] = [
                 'entity_id'   => $entity->id,
                 'entity_name' => $entity->name,
-                'pcs'         => $pcs,
-                'dus'         => $dus,
+                'pcs'         => $pcs,             // backward-compat alias for base_qty
+                'base_qty'    => $pcs,
+                'base_unit'   => $baseUnitName,
+                'conversions' => $conversionEntries,
                 'rack_code'   => $rackCode,
                 'image_url'   => $this->image_url ?? $this->rackLocation?->image_url ?? null,
             ];
@@ -69,44 +90,128 @@ class Product extends Model
     }
 
     /**
-     * How many of this product's base unit make up 1 "Dus" for the stock
-     * breakdown display. Uses this product's own product_unit_conversions
-     * rule when one exists (direct Dus→base_unit, or its reverse).
+     * Resolve the container-unit conversion rules that apply to this product's
+     * stock breakdown.
      *
-     * Falls back to the legacy hardcoded 5-per-dus assumption when the
-     * product has no rule of its own — this is deliberate: silently
-     * switching unruled products to the *global* unit_conversions table
-     * would change what every existing product displays today. The 5
-     * fallback is acknowledged tech debt (see PR description) and should
-     * be removed once every product carries its own conversion rule.
+     * Resolution order (per requirement #3):
+     *   1. Rules owned by this product (product_unit_conversions).
+     *   2. Global rules (unit_conversions) when the product has none.
+     *   3. Empty — no guesses.
+     *
+     * Each returned entry has:
+     *   - unit_id / unit_name / unit_abbreviation
+     *   - factor  = how many base_units make up 1 container unit
+     *     (e.g. 12 for "1 Dus = 12 Pcs" when Pcs is the base unit)
+     *
+     * Chain support (requirement #4): if rules form an indirect path
+     * such as Dus → Lusin → Pcs, the factor is computed by walking the
+     * graph via BFS from the base unit. Only units *larger* than the base
+     * unit (factor ≥ 1) are returned — smaller sub-units are not shown.
+     * Inconsistent cycles are detected and rejected (returns []).
      */
-    private function resolveDusPcsFactor(?Unit $dusUnit): float
+    private function resolveBreakdownConversions(): array
     {
-        $legacyDefault = 5.0;
-
-        if (!$dusUnit || !$this->base_unit_id || $dusUnit->id === $this->base_unit_id) {
-            return $legacyDefault;
+        $baseUnitId = $this->base_unit_id;
+        if (!$baseUnitId) {
+            return [];
         }
 
-        // Direct rule: 1 Dus = N base units (factor is already "base units per dus").
-        $direct = $this->unitConversions()
-            ->where('from_unit_id', $dusUnit->id)
-            ->where('to_unit_id', $this->base_unit_id)
-            ->first();
-        if ($direct) {
-            return (float) $direct->conversion_factor;
+        // 1. Product-specific rules — priority
+        $rules = $this->relationLoaded('unitConversions')
+            ? $this->unitConversions
+            : $this->unitConversions()->get();
+
+        // 2. Global rules — fallback
+        if ($rules->isEmpty()) {
+            $rules = UnitConversion::query()->get();
         }
 
-        // Reverse rule: base_unit -> Dus (factor is "dus per base unit"), invert it.
-        $reverse = $this->unitConversions()
-            ->where('from_unit_id', $this->base_unit_id)
-            ->where('to_unit_id', $dusUnit->id)
-            ->first();
-        if ($reverse && (float) $reverse->conversion_factor > 0) {
-            return 1 / (float) $reverse->conversion_factor;
+        if ($rules->isEmpty()) {
+            return []; // nothing to convert — don't guess
         }
 
-        return $legacyDefault;
+        // Load unit names/abbreviations in one query
+        $unitIds = $rules->pluck('from_unit_id')
+            ->merge($rules->pluck('to_unit_id'))
+            ->unique()
+            ->toArray();
+        $units = Unit::whereIn('id', $unitIds)->get()->keyBy('id');
+
+        // Build bidirectional graph for BFS.
+        // Rule "A → B, factor F" means 1 A = F B.
+        //   A→B edge weight F  (multiply by F going A→B)
+        //   B→A edge weight 1/F (multiply by 1/F going B→A)
+        $graph = [];
+        foreach ($rules as $rule) {
+            $from = (int) $rule->from_unit_id;
+            $to   = (int) $rule->to_unit_id;
+            $factor = (float) $rule->conversion_factor;
+            if ($factor <= 0 || $from === $to) {
+                continue;
+            }
+
+            $graph[$from][] = [$to, $factor];
+            $graph[$to][]   = [$from, 1.0 / $factor];
+        }
+
+        // BFS from base_unit.
+        // bfsFactor[unitId] = how many `unitId` units equal 1 base_unit.
+        // base_units_per_container = 1 / bfsFactor (for non-base units).
+        $bfsFactor = [$baseUnitId => 1.0];
+        $visited   = [$baseUnitId => true];
+        $queue     = [$baseUnitId];
+        $hasCycle  = false;
+
+        while (!empty($queue)) {
+            $current = (int) array_shift($queue);
+            if (!isset($graph[$current])) {
+                continue;
+            }
+
+            foreach ($graph[$current] as [$next, $edgeFactor]) {
+                $expected = $bfsFactor[$current] * $edgeFactor;
+                if (isset($visited[$next])) {
+                    // Already visited — check for inconsistent factor (cycle)
+                    if (abs($bfsFactor[$next] - $expected) > 1e-6) {
+                        $hasCycle = true;
+                    }
+                    continue;
+                }
+                $bfsFactor[$next] = $expected;
+                $visited[$next]   = true;
+                $queue[]           = $next;
+            }
+        }
+
+        if ($hasCycle) {
+            return [];
+        }
+
+        // Collect units larger than the base unit (factor ≥ 1)
+        $result = [];
+        foreach ($bfsFactor as $unitId => $unitFactor) {
+            if ($unitId === $baseUnitId || $unitFactor <= 0) {
+                continue;
+            }
+
+            $baseUnitsPerContainer = 1.0 / $unitFactor;
+            if ($baseUnitsPerContainer < 1) {
+                continue; // skip units smaller than base (e.g. sub-units like Pcs when base is Dus)
+            }
+
+            $unit = $units[$unitId] ?? null;
+            $result[] = [
+                'unit_id'            => $unitId,
+                'unit_name'          => $unit?->name ?? 'Unknown',
+                'unit_abbreviation'  => $unit?->abbreviation,
+                'factor'             => (float) round($baseUnitsPerContainer, 6),
+            ];
+        }
+
+        // Smallest container first so remainder flows naturally to the next unit
+        usort($result, fn($a, $b) => $a['factor'] <=> $b['factor']);
+
+        return $result;
     }
 
     public function getImageUrlAttribute(): ?string

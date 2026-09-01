@@ -91,23 +91,19 @@
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 lg:col-span-3">
                         <div class="flex justify-between items-center">
                             <div>
-                                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Konversi Satuan (Aturan PCS ↔ Dus / Karton)</h4>
-                                <p class="text-[11px] text-slate-400 font-medium">Definisikan rasio pengali satuan untuk tampilan laporan stok & kasir.</p>
+                                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Konversi Satuan (Aturan Satuan Grosir)</h4>
+                                <p class="text-[11px] text-slate-400 font-medium">Satuan dasar (mis. Pcs) dikonversi ke satuan grosir (mis. Dus, Karton, Lusin) lewat aturan global di bawah, atau per-produk lewat form di Tab 2.</p>
                             </div>
-                            <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full font-bold">1 Dus = 12 Pcs (Default)</span>
+                            <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full font-bold">Bisa dikustomisasi per produk</span>
                         </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan Dasar (Base Unit)</label>
-                                <input type="text" value="Pcs" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                                <input type="text" value="Pcs (unit terkecil)" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan Grosir (Wholesale Unit)</label>
-                                <input type="text" value="Dus / Karton" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Faktor Pengali (Pcs per Dus)</label>
-                                <input type="number" id="unit-conversion-factor" value="12" min="1" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-extrabold text-emerald-800 focus:outline-none focus:border-emerald-600">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Aturan Global (Global Unit Conversions)</label>
+                                <input type="text" value="Dikelola via API / migration" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                         </div>
                     </div>
@@ -235,7 +231,7 @@
                                 <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Konversi Satuan (Khusus Produk Ini)</h5>
                                 <button type="button" onclick="addUnitConversionRow()" class="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">+ Tambah Konversi</button>
                             </div>
-                            <p class="text-[11px] text-slate-400 mb-3">Misal: 1 Dus = 12 Pcs untuk produk ini. Jika tidak diisi, sistem memakai konversi satuan global (jika ada).</p>
+                             <p class="text-[11px] text-slate-400 mb-3">Misal: 1 Dus = 12 Pcs, atau 1 Karton = 24 Pcs. Bisa untuk pasangan satuan apa saja. Jika tidak diisi, sistem pakai konversi satuan global (jika ada).</p>
                             <div id="unit-conversion-rows" class="space-y-2">
                                 <!-- Rows injected via JS -->
                             </div>

@@ -148,7 +148,8 @@ class ProductController extends Controller
 
     /**
      * Reject a batch of product unit conversion rows that contain a
-     * duplicate (from_unit_id, to_unit_id) pair or a direct A→B / B→A cycle.
+     * duplicate (from_unit_id, to_unit_id) pair, a direct A→B / B→A cycle,
+     * or an indirect inconsistent cycle (A→B→C→A with conflicting factors).
      */
     private function assertNoConversionDuplicatesOrCycles(array $conversions): void
     {
@@ -171,6 +172,75 @@ class ProductController extends Controller
             }
 
             $seenPairs[$pairKey] = true;
+        }
+
+        $this->assertNoIndirectCycle($conversions);
+    }
+
+    /**
+     * Detect indirect inconsistent cycles in the conversion graph.
+     *
+     * Builds a bidirectional graph from the batch (each rule A→B with factor F
+     * also implies edge B→A with weight 1/F) and BFS from every node. If a
+     * node is reachable via two paths with different total factors, the cycle
+     * is inconsistent and the validation fails.
+     *
+     * Consistent cycles (same factor via different paths) are allowed — they
+     * are redundant but not contradictory.
+     */
+    private function assertNoIndirectCycle(array $conversions): void
+    {
+        if (count($conversions) < 2) {
+            return;
+        }
+
+        $graph = [];
+        foreach ($conversions as $c) {
+            $from  = (int) $c['from_unit_id'];
+            $to    = (int) $c['to_unit_id'];
+            $f     = (float) $c['conversion_factor'];
+            if ($f <= 0 || $from === $to) {
+                continue;
+            }
+            $graph[$from][] = [$to, $f];
+            $graph[$to][]   = [$from, 1.0 / $f];
+        }
+
+        if (empty($graph)) {
+            return;
+        }
+
+        $factor = [];
+        $stack  = [];
+
+        foreach (array_keys($graph) as $startNode) {
+            if (isset($factor[$startNode])) {
+                continue;
+            }
+
+            $factor[$startNode] = 1.0;
+            $stack[]            = $startNode;
+
+            while (!empty($stack)) {
+                $current = (int) array_pop($stack);
+                if (!isset($graph[$current])) {
+                    continue;
+                }
+
+                foreach ($graph[$current] as [$next, $edgeFactor]) {
+                    $expected = $factor[$current] * $edgeFactor;
+                    if (isset($factor[$next])) {
+                        if (abs($factor[$next] - $expected) > 1e-9) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                'unit_conversions' => 'Siklus konversi tidak konsisten terdeteksi (satuan dapat dicapai melalui jalur dengan rasio bertolak belokan).',
+                            ]);
+                        }
+                        continue;
+                    }
+                    $factor[$next] = $expected;
+                    $stack[]       = $next;
+                }
+            }
         }
     }
 

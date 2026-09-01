@@ -941,6 +941,8 @@ class WarehouseController extends Controller
                 'rackLocation:id,code,description,image_path',
                 'stockBatches' => fn($q) => $q->select('id', 'product_id', 'entity_id', 'quantity_remaining', 'purchase_price')
                     ->with('entity:id,name'),
+                'unitConversions.fromUnit:id,name,abbreviation',
+                'unitConversions.toUnit:id,name,abbreviation',
             ])
             ->where('product_type', 'product');
 
@@ -959,6 +961,7 @@ class WarehouseController extends Controller
                 'category'         => $p->category?->name ?? '-',
                 'brand'            => $p->brand?->name ?? '-',
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
+                'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
                 'rack_image'       => $p->rackLocation?->image_path
                     ? (str_starts_with($p->rackLocation->image_path, 'http') ? $p->rackLocation->image_path : (str_starts_with($p->rackLocation->image_path, '/storage/') ? $p->rackLocation->image_path : Storage::url($p->rackLocation->image_path)))
@@ -971,6 +974,8 @@ class WarehouseController extends Controller
                         'stock'  => (float) $batches->sum('quantity_remaining'),
                     ])
                     ->values(),
+                'stock_breakdown'  => $p->stock_breakdown,
+                'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
             ]);
 

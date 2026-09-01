@@ -742,26 +742,26 @@
             const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
 
-            const totalPcs = p.total_stock || 0;
-            const totalDus = totalPcs >= 5 ? Math.floor(totalPcs / 5) : 0;
+            const breakdown = p.stock_breakdown || [];
+            const firstSb   = breakdown.length > 0 ? breakdown[0] : {};
+            const totalPcs  = p.total_stock || 0;
+            const baseUnit  = firstSb.base_unit || p.base_unit_name || p.base_unit || 'Pcs';
 
             let breakdownHtml = `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 font-mono text-xs space-y-2">
-                <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${totalPcs} PCS / ${totalDus} DUS</div>`;
+                <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${fmtStockWithConversions(totalPcs, baseUnit, firstSb.conversions || [])}</div>`;
 
-            if (p.stock_per_entity && p.stock_per_entity.length > 0) {
-                p.stock_per_entity.forEach(s => {
-                    const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
-                    const stDus = s.dus != null ? s.dus : (stPcs >= 5 ? Math.floor(stPcs / 5) : 0);
-                    const entityName = s.entity_name || s.entity || 'GUDANG';
-                    const rackLabel = s.rack_code || p.rack_code || 'RAK A1';
+            if (breakdown.length > 0) {
+                breakdown.forEach(s => {
+                    const entityName = s.entity_name || 'GUDANG';
+                    const rackLabel  = s.rack_code || p.rack_code || 'RAK A1';
                     const rackImgSrc = s.image_url || p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
                     const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
-                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${stPcs} PCS / ${stDus} DUS (${rackLabel}) ${imgLink}</div>`;
+                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${fmtStockWithConversions(s.base_qty || 0, baseUnit, s.conversions || [])} (${rackLabel}) ${imgLink}</div>`;
                 });
             } else {
                 const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
                 const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (Gudang A - ${p.rack_code || 'RAK A1'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
-                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} PCS / ${totalDus} DUS (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
+                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} ${baseUnit} (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
             }
 
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
@@ -1284,14 +1284,28 @@
         }
     };
 
-    function formatConvertedStock(qty, unitName) {
-        const num = parseFloat(qty) || 0;
-        if (unitName && unitName.toLowerCase().includes('pcs') && num >= 12) {
-            const dus = Math.floor(num / 12);
-            const sisaPcs = num % 12;
-            return `${num} Pcs (${dus} Dus${sisaPcs > 0 ? ' ' + sisaPcs + ' Pcs' : ''})`;
+    // Format base qty with any applicable container-unit conversions.
+    // Uses the conversion rules resolved by Product::stock_breakdown accessor
+    // (no hardcoded "Dus" or ÷5/÷12).
+    function fmtStockWithConversions(qty, baseUnit, conversions) {
+        const unit = baseUnit || 'Pcs';
+        if (!conversions || conversions.length === 0) {
+            return `${qty} ${unit}`;
         }
-        return `${num} ${unitName || 'Pcs'}`;
+        const parts = conversions.map(c => {
+            let s = `${c.qty} ${c.unit}`;
+            if (c.remainder > 0) s += ` + ${c.remainder} ${unit}`;
+            return s;
+        }).filter(s => s).join(', ');
+        return `${qty} ${unit}` + (parts ? ` (${parts})` : '');
+    }
+
+    function formatConvertedStock(p) {
+        const breakdown = (p && p.stock_breakdown) || [];
+        const first = breakdown[0] || {};
+        const qty = (p && typeof p.total_stock !== 'undefined') ? parseFloat(p.total_stock) || 0 : 0;
+        const baseUnit = first.base_unit || (p && p.base_unit_name) || (p && p.base_unit) || 'Pcs';
+        return fmtStockWithConversions(qty, baseUnit, first.conversions || []);
     }
 
     // ══════════════════════════════════════════════
@@ -1339,7 +1353,7 @@
                             <span>Rak: ${p.rack_code}</span>
                         </div>
                     </div>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p.total_stock, p.base_unit)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p)}</span>
                 </div>`;
             }).join('');
             dropdown.classList.remove('hidden');
