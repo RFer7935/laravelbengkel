@@ -94,15 +94,15 @@
                             </svg>
                         </span>
                         
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" placeholder="Cari nama sparepart, SKU, alias, atau kompatibilitas motor..."
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, SKU, alias, atau kompatibilitas motor..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
-                        <span class="absolute right-4 text-emerald-700 cursor-pointer hover:text-emerald-800">
+                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
                             <!-- Barcode/Scanner Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
                             </svg>
-                        </span>
+                        </button>
                     </div>
 
                     <!-- Category Pills -->
@@ -541,6 +541,13 @@
         let posServiceFee = 0;
         let posServiceName = "";
 
+        // ── Barcode Scanner Support ──
+        let scanMode = true;                 // Mode Scan aktif secara default
+        let barcodeIndex = new Map();        // barcode (lc) → product lookup
+        let scanBuffer = "";                 // karakter buffer untuk global capture
+        let scanBufferTimer = null;          // idle timeout
+        let lastScanTime = 0;                // timestamp karakter terakhir (untuk heuristik kecepatan)
+
         // ── API Data Loader ──
         async function loadPosData() {
             try {
@@ -579,6 +586,7 @@
                     name: p.name,
                     sku: p.sku || '',
                     barcode: (p.barcodes && p.barcodes.length > 0) ? p.barcodes[0].barcode : '',
+                    barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
                     rak: p.rack_location ? p.rack_location.name : '-',
                     stock: stockMap[p.id] || 0,
@@ -594,6 +602,17 @@
                     t4: parseFloat(p.price_tier_4) || 0,
                 }));
 
+                // Build barcode → product lookup for fast scan
+                function buildBarcodeIndex() {
+                    barcodeIndex.clear();
+                    products.forEach(p => {
+                        (p.barcodesList || []).forEach(code => {
+                            barcodeIndex.set(code.trim().toLowerCase(), p);
+                        });
+                    });
+                }
+                buildBarcodeIndex();
+
                 initUI();
             } catch (e) {
                 console.error('Gagal muat data POS:', e);
@@ -607,6 +626,8 @@
             renderCatalog();
             renderCart();
             loadTodaySales();
+            // Initialise scan toggle button visual state (scanMode = true by default)
+            updateScanToggleVisual();
         }
 
         // ── Load Today's Sales History ──
@@ -1149,6 +1170,145 @@
             renderCatalog();
         }
 
+        // ── Barcode Scanner Support (Gun Scanner) ──
+        function updateScanToggleVisual() {
+            const btn = document.getElementById("scan-toggle-btn");
+            if (!btn) return;
+            if (scanMode) {
+                btn.classList.remove("text-emerald-700", "hover:text-emerald-800");
+                btn.classList.add("text-white", "bg-emerald-600", "hover:bg-emerald-700", "shadow-md", "shadow-emerald-900/25");
+            } else {
+                btn.classList.remove("text-white", "bg-emerald-600", "hover:bg-emerald-700", "shadow-md", "shadow-emerald-900/25");
+                btn.classList.add("text-emerald-700", "hover:text-emerald-800");
+            }
+        }
+
+        function toggleScanMode() {
+            scanMode = !scanMode;
+            updateScanToggleVisual();
+            showToast(scanMode ? 'Mode scan diaktifkan' : 'Mode scan dimatikan', 'info');
+            // Fokuskan ke input pencarian
+            const search = document.getElementById("catalog-search");
+            if (search) search.focus();
+        }
+
+        // Cari produk by exact barcode match (case-insensitive, trimmed)
+        function findProductByBarcode(code) {
+            if (!code) return null;
+            return barcodeIndex.get(code.trim().toLowerCase()) || null;
+        }
+
+        // Proses hasil scan: tambah ke keranjang via addToCart yang sudah ada
+        function processScanResult(code) {
+            const product = findProductByBarcode(code);
+            if (!product) {
+                // Input tidak dikosongkan supaya bisa dikoreksi manual
+                showToast('Barcode tidak dikenali: ' + code, 'error');
+                return false;
+            }
+            // addToCart sudah menangani: stok habis, stok tidak cukup,
+            // dan qty bertambah bila produk sama (bukan duplikat baris)
+            addToCart(product);
+            return true;
+        }
+
+        // Handler Enter pada #catalog-search (mode scan aktif)
+        function handleCatalogKeyDown(e) {
+            if (e.key === 'Enter' && scanMode) {
+                e.preventDefault();
+                const val = document.getElementById("catalog-search").value.trim();
+                if (!val) return;
+                if (processScanResult(val)) {
+                    // Berhasil: kosongkan input & tetap fokus untuk scan berikutnya
+                    document.getElementById("catalog-search").value = "";
+                    onSearchCatalog();
+                    document.getElementById("catalog-search").focus();
+                }
+                // Jika gagal (barcode tidak dikenali), biarkan input & fokus
+            }
+        }
+
+        // Global scanner capture via document keydown (speed heuristic)
+        // Barcode scanner mengetik cepat lalu Enter, fokus tidak harus di search box.
+        function isModalOpen() {
+            return (!document.getElementById("split-modal").classList.contains("hidden"))
+                || (!document.getElementById("receipt-modal").classList.contains("hidden"))
+                || (!document.getElementById("void-modal").classList.contains("hidden"));
+        }
+
+        // Apakah fokus sedang di elemen teks/form yang harus dilindungi dari scan?
+        function isProtectedInput(el) {
+            if (!el) return false;
+            const tag = el.tagName.toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+            return el.isContentEditable === true;
+        }
+
+        function flushScanBuffer() {
+            clearTimeout(scanBufferTimer);
+            scanBufferTimer = null;
+            const code = scanBuffer.trim();
+            scanBuffer = "";
+            lastScanTime = 0;
+            if (!code) return;
+            processScanResult(code);
+        }
+
+        (function initScanner() {
+            // Reset buffer saat idle > 100ms
+            function resetScanBuffer() {
+                scanBuffer = "";
+                lastScanTime = 0;
+            }
+
+            document.addEventListener('keydown', function (e) {
+                // Cek modal terbuka → jangan ganggu input di dalam modal
+                if (isModalOpen()) return;
+                // Hanya aktif saat mode scan ON
+                if (!scanMode) return;
+
+                const activeEl = document.activeElement;
+                // Jika fokus di #catalog-search, biarkan handler input yang tangani (point 2)
+                if (activeEl && activeEl.id === 'catalog-search') return;
+                // Abaikan jika fokus di input/textarea/select lain atau elemen editable
+                // (mis. field nama customer, plat nomor, nominal bayar) → jangan ganggu ketikan manual
+                if (isProtectedInput(activeEl)) return;
+
+                // Enter / Tab → akhiri scan (scanner kirim Enter setelah barcode)
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    if (scanBuffer.length >= 4) {
+                        flushScanBuffer();
+                    } else {
+                        resetScanBuffer();
+                    }
+                    return;
+                }
+
+                // Karakter input biasa (bukan modifier / navigation)
+                if (e.ctrlKey || e.altKey || e.metaKey) return;
+                if (e.key.length !== 1) return; // hanya karakter tunggal
+
+                // Cek kecepatan: scanner mengetik < 50ms per karakter
+                const now = performance.now();
+                if (scanBuffer.length > 0 && (now - lastScanTime) > 50) {
+                    // Jeda terlalu besar → tidak pola scanner, reset buffer
+                    resetScanBuffer();
+                }
+
+                lastScanTime = now;
+                scanBuffer += e.key;
+
+                // Reset idle timeout (buffer di-reset bila idle > 100ms)
+                clearTimeout(scanBufferTimer);
+                scanBufferTimer = setTimeout(resetScanBuffer, 100);
+
+                if (scanBuffer.length >= 40) {
+                    flushScanBuffer();
+                }
+            });
+        })();
+
         function renderCatalog() {
             const grid = document.getElementById("catalog-grid");
             grid.innerHTML = "";
@@ -1162,10 +1322,11 @@
                     const nameMatch = p.name ? p.name.toLowerCase().includes(searchQuery) : false;
                     const skuMatch = p.sku ? p.sku.toLowerCase().includes(searchQuery) : false;
                     const barcodeMatch = p.barcode ? p.barcode.toLowerCase().includes(searchQuery) : false;
+                    const barcodesListMatch = (p.barcodesList || []).some(b => b.toLowerCase().includes(searchQuery));
                     const aliasMatch = p.alias ? p.alias.toLowerCase().includes(searchQuery) : false;
                     const motorMatch = p.motor ? p.motor.toLowerCase().includes(searchQuery) : false;
                     
-                    return nameMatch || skuMatch || barcodeMatch || aliasMatch || motorMatch;
+                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch;
                 }
                 return true;
             });
