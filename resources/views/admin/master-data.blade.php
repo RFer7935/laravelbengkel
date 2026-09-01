@@ -52,9 +52,18 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-                            <ul id="list-kategori" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/categories">
+                                <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
+                                    <tr>
+                                        <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
+                                        <th class="px-3 py-2" data-field="description" data-type="text">Deskripsi</th>
+                                        <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-50" id="table-kategori-body">
+                                    <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                         <button onclick="openCategoryAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Kategori Baru</button>
                     </div>
@@ -66,9 +75,20 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-                            <ul id="list-rak" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+<table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/rack-locations">
+                                <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
+                                    <tr>
+                                        <th class="px-3 py-2" data-field="code" data-type="text">Kode</th>
+                                        <th class="px-3 py-2" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
+                                        <th class="px-3 py-2" data-field="description" data-type="text">Deskripsi</th>
+                                        <th class="px-2 py-2 text-center" data-readonly>Foto</th>
+                                        <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-50" id="table-rak-body">
+                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                         <button onclick="openRackAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Rak Gudang Baru</button>
                     </div>
@@ -80,9 +100,20 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 3</span>
                             </div>
-                            <ul id="list-supplier" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/suppliers">
+                                <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
+                                    <tr>
+                                        <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
+                                        <th class="px-3 py-2" data-field="contact_person" data-type="text">Contact Person</th>
+                                        <th class="px-3 py-2" data-field="phone" data-type="text">Phone</th>
+                                        <th class="px-3 py-2" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-50" id="table-supplier-body">
+                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                         <button onclick="openSupplierAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Supplier Baru</button>
                     </div>
@@ -290,24 +321,22 @@
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
                                     <th class="px-4 py-3 font-mono" data-readonly>Kode Item (Generate)</th>
-                                    <th class="px-4 py-3" data-readonly>Barcode</th>
+                                    <th class="px-4 py-3" data-field="barcode" data-type="text">Barcode</th>
                                     <th class="px-4 py-3" data-field="name" data-type="text">Nama Item</th>
-                                    <th class="px-4 py-3" data-readonly>Merk</th>
-                                    <th class="px-4 py-3" data-readonly>Spesifikasi</th>
-                                    <th class="px-4 py-3" data-readonly>Jenis Item</th>
-                                    <th class="px-4 py-3 text-right" data-readonly>Harga Modal (T1)</th>
-                                    <th class="px-4 py-3" data-readonly>Kode Harga Modal</th>
-                                    <!-- DB fields price_tier_2/price_tier_3 map to these two UI-labeled
-                                    "T3"/"T4" columns -- that's pre-existing numbering in this page, not
-                                    something introduced by this migration. Only these two price columns
-                                    (plus Nama Item) were ever click-to-edit here; price_tier_1 and the
-                                    rest are copy-only (see the makeCellCopyable loop below), so they
-                                    stay data-readonly rather than data-field. -->
-                                    <th class="px-4 py-3 text-right" data-readonly>Harga HET (T2)</th>
+                                    <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
+                                    <th class="px-4 py-3" data-field="specification" data-type="text">Spesifikasi</th>
+                                    <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis Item</th>
+                                    <th class="px-4 py-3 text-right" data-field="hpp" data-type="number">Harga Modal (T1)</th>
+                                    <th class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-readonly>Kode Harga Modal (DERIVED)</th>
+                                    <!-- All columns below are click-to-edit (data-field) per the inline-edit
+                                       engine contract, except Kode Harga Modal (derived from HPP, see
+                                       Product::getPriceCodeAttribute) and Aksi (action buttons) which stay
+                                       data-readonly. price_tier_2/price_tier_3 already worked pre-edit. -->
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga HET (T2)</th>
                                     <th class="px-4 py-3 text-right" data-field="price_tier_2" data-type="number">Harga Jual (T3)</th>
                                     <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Langganan (T4)</th>
-                                    <th class="px-4 py-3" data-readonly>Persamaan</th>
-                                    <th class="px-4 py-3" data-readonly>Kata Kunci</th>
+                                    <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
+                                    <th class="px-4 py-3" data-field="keywords" data-type="text">Kata Kunci</th>
                                     <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
                             </thead>
@@ -377,9 +406,19 @@
                     <!-- Right: Bundling List -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
-                        <ul id="list-bundling" class="divide-y divide-slate-100 text-xs font-medium text-slate-600">
-                            <!-- Populated dynamically -->
-                        </ul>
+                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/bundles">
+                            <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
+                                <tr>
+                                    <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
+                                    <th class="px-3 py-2 text-right font-mono" data-readonly>Harga</th>
+                                    <th class="px-3 py-2" data-readonly>Komponen</th>
+                                    <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100" id="table-bundling-body">
+                                <tr><td colspan="4" class="py-3 text-slate-400">Memuat...</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -678,6 +717,7 @@
         let brands = [];
         let units = [];
         let motorcycleTypes = [];
+        let bundles = [];
         let activeTab = 'referensi';
 
         // ========== Formatting ==========
@@ -728,6 +768,7 @@
         async function loadCategories() {
             const res = await fetch('/api/categories', { headers: apiHeaders });
             categories = await res.json();
+            if (window.TableRowTools) TableRowTools.setOptions('categories', categories.map(c => ({ value: c.id, label: c.name })));
         }
 
         async function loadRackLocations() {
@@ -743,6 +784,7 @@
         async function loadBrands() {
             const res = await fetch('/api/brands', { headers: apiHeaders });
             brands = await res.json();
+            if (window.TableRowTools) TableRowTools.setOptions('brands', brands.map(b => ({ value: b.id, label: b.name })));
         }
 
         async function loadUnits() {
@@ -811,45 +853,82 @@
         }
 
         // ========== TAB 1: Lookup Lists ==========
-        function renderLookupLists() {
-            renderList('list-kategori', categories, 'name');
-            renderList('list-rak', rackLocations, 'code');
-            renderList('list-supplier', suppliers, 'name');
+        function attachSavedListeners() {
+            ['table-kategori', 'table-rak', 'table-supplier'].forEach(id => {
+                const t = document.getElementById(id);
+                if (t && !t.__trtSaved) {
+                    t.__trtSaved = true;
+                    t.addEventListener('trt:saved', e => {
+                        const { record, recordId } = e.detail;
+                        const arr = id === 'table-kategori' ? categories : id === 'table-rak' ? rackLocations : suppliers;
+                        const idx = arr.findIndex(x => x.id == recordId);
+                        if (idx >= 0 && record) arr[idx] = Object.assign({}, arr[idx], record);
+                        renderLookupLists();
+                    });
+                }
+            });
+            const bt = document.getElementById('table-bundling');
+            if (bt && !bt.__trtSaved) {
+                bt.__trtSaved = true;
+                bt.addEventListener('trt:saved', e => {
+                    const { record, recordId } = e.detail;
+                    const idx = bundles.findIndex(x => x.id == recordId);
+                    if (idx >= 0 && record) bundles[idx] = Object.assign({}, bundles[idx], record);
+                    renderBundleList(bundles);
+                });
+            }
         }
 
-        function renderList(listId, items, field) {
-            const list = document.getElementById(listId);
-            const typeMap = {
-                'list-kategori': 'kategori',
-                'list-rak': 'rak',
-                'list-supplier': 'supplier'
-            };
-            const type = typeMap[listId];
+        function renderLookupLists() {
+            renderLookupTable('table-kategori', categories);
+            renderLookupTable('table-rak', rackLocations);
+            renderLookupTable('table-supplier', suppliers);
+            // Derive unique entities from rack locations for the entity_id select options
+            const entityMap = new Map();
+            rackLocations.forEach(r => { if (r.entity?.id) entityMap.set(r.entity.id, r.entity); });
+            TableRowTools.setOptions('entities', Array.from(entityMap.values()).map(e => ({
+                value: e.id,
+                label: e.name || e.code || 'Gudang'
+            })));
+            attachSavedListeners();
+        }
 
-            list.innerHTML = items.map(item => {
-                let imgHtml = '';
-                let editHtml = '';
-                if (listId === 'list-rak') {
-                    if (item.image_path || item.image_url) {
-                        const imgUrl = item.image_path || item.image_url;
-                        imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer" title="Lihat Foto Rak">Foto</button>`;
-                    }
-                    editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
-                } else {
-                    editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
+        function renderLookupTable(tableId, items) {
+            const tbody = document.getElementById(tableId + '-body');
+            const table = document.getElementById(tableId);
+            tbody.innerHTML = items.map(item => {
+                const id = item.id;
+                if (tableId === 'table-kategori') {
+                    return `<tr data-id="${id}">
+                        <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
+                        <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus kategori ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-kategori', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                    </tr>`;
+                } else if (tableId === 'table-rak') {
+                    const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
+                    const photoBtn = item.image_path || item.image_url
+                        ? `<button onclick="openImagePreviewModal('${item.image_path || item.image_url}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
+                        : '<span class="text-slate-400">–</span>';
+                    return `<tr data-id="${id}">
+                        <td data-field="code" data-value="${item.code || ''}">${item.code || '-'}</td>
+                        <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}">${entityName}</td>
+                        <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
+                        <td class="px-2 py-2 text-center">${photoBtn}</td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus lokasi rak ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-rak', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                    </tr>`;
+                } else if (tableId === 'table-supplier') {
+                    return `<tr data-id="${id}">
+                        <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
+                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}">${item.contact_person || '-'}</td>
+                        <td data-field="phone" data-value="${item.phone ?? ''}">${item.phone || '-'}</td>
+                        <td data-field="address" data-value="${item.address ?? ''}">${item.address || '-'}</td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus supplier ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-supplier', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                    </tr>`;
                 }
-                const entityName = (listId === 'list-rak') ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity ? item.entity.name : 'Gudang Umum'})</span>` : '';
-                return `<li class="py-2.5 flex justify-between items-center">
-                    <span class="truncate max-w-[170px]">${item[field]}${entityName}</span>
-                    <div class="flex items-center gap-1.5">
-                        ${imgHtml}
-                        ${editHtml}
-                        <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>
-                    </div>
-                </li>`;
+                return '';
             }).join('');
-            // Update count
-            const parent = list.closest('.space-y-4');
+            // Update count badge
+            const parent = table.closest('.space-y-4');
             if (parent) {
                 const badge = parent.querySelector('span.rounded-full');
                 if (badge) badge.innerText = `Total: ${items.length}`;
@@ -1237,12 +1316,18 @@
                 const barcodeStr = (p.barcodes && p.barcodes.length > 0)
                     ? p.barcodes.map(b => b.barcode).join(', ')
                     : '-';
+                const barcodeVal = (p.barcodes && p.barcodes.length > 0) ? p.barcodes.map(b => b.barcode).join(', ') : '';
                 const brandName = p.brand?.name || '-';
-                const specStr = p.specification || p.category?.name || '-';
+                const brandId = p.brand?.id ?? p.brand_id ?? '';
+                const specStr = p.specification ?? '-';
+                const specVal = p.specification ?? '';
                 const jenisItem = p.category?.name || 'Standard';
+                const catId = p.category?.id ?? p.category_id ?? '';
                 const priceCodeStr = p.price_code || '-';
                 const aliasStr = (p.aliases && p.aliases.length > 0) ? p.aliases.map(a => a.alias).join(', ') : '-';
-                const keywordsStr = p.keywords || aliasStr;
+                const aliasVal = (p.aliases && p.aliases.length > 0) ? p.aliases.map(a => a.alias).join(', ') : '';
+                const keywordsStr = p.keywords ?? aliasStr;
+                const kwVal = p.keywords ?? '';
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
@@ -1255,29 +1340,29 @@
                 tr.innerHTML = `
                     <td class="px-3 py-3"><input type="checkbox" class="product-row-check w-3.5 h-3.5 cursor-pointer" onchange="updateCopySelectedState()"></td>
                     <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku">${p.sku}</td>
-                    <td class="px-4 py-3 text-xs font-mono text-slate-600" data-field="barcode">${barcodeStr}</td>
+<td class="px-4 py-3 text-xs font-mono text-slate-600" data-field="barcode" data-value="${barcodeVal}">${barcodeStr}</td>
                     <td class="px-4 py-3 min-w-[180px]" data-field="name">
                         <div class="flex items-center gap-2.5">
                             ${imgHtml}
                             <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name}</span>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="brand">${brandName}</td>
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="specification">${specStr}</td>
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="category">${jenisItem}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs" data-field="hpp">
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="specification" data-value="${specVal}">${specStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs" data-field="hpp" data-value="${p.hpp ? Math.round(parseFloat(p.hpp)) : ''}">
                         <span class="hpp-masked">***</span>
                         <span class="hpp-value hidden font-semibold text-slate-800">${p.hpp ? formatRp(p.hpp) : '-'}</span>
                         <button onclick="toggleHpp(this)" type="button" class="ml-1 text-slate-300 hover:text-slate-500 cursor-pointer" title="Lihat harga modal">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </button>
                     </td>
-                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-field="price_code">${priceCodeStr}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1">${formatRp(p.price_tier_1)}</td>
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-field="price_code" data-readonly>${priceCodeStr}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${formatRp(p.price_tier_1)}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : 0}">${formatRp(p.price_tier_2)}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : 0}">${formatRp(p.price_tier_3)}</td>
-                    <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases">${aliasStr}</td>
-                    <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords">${keywordsStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases" data-value="${aliasVal}">${aliasStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer">Ubah</button>
@@ -1297,20 +1382,22 @@
                     }
                 }
 
-                // Item 1 — click-to-copy on every non-editable, non-action cell.
-                // (name/price_tier_2/price_tier_3 are click-to-edit instead, via the
-                // global data-editable mechanism -- see the trt:saved listener below.)
+                // Item 1 — click-to-copy on non-editable cells only (sku, price_code).
+                // All other cells (name, barcode, brand, category, spec, hpp,
+                // price_tier_1..3, aliases, keywords) are click-to-edit via the
+                // global data-editable mechanism -- see the trt:saved listener below.
+                const copyableFields = ['sku', 'price_code'];
                 tr.querySelectorAll('td[data-field]').forEach(function (td) {
                     const field = td.dataset.field;
-                    if (field === 'hpp') return; // sensitive value stays behind the mask toggle
-                    if (field === 'name' || field === 'price_tier_2' || field === 'price_tier_3') return;
-                    TableRowTools.makeCellCopyable(td, {
-                        getValue: function () {
-                            const valueEl = td.querySelector('.cell-value');
-                            return (valueEl || td).textContent.trim();
-                        },
-                        onCopied: function () { showToast('Nilai disalin.', 'success'); },
-                    });
+                    if (copyableFields.includes(field)) {
+                        TableRowTools.makeCellCopyable(td, {
+                            getValue: function () {
+                                const valueEl = td.querySelector('.cell-value');
+                                return (valueEl || td).textContent.trim();
+                            },
+                            onCopied: function () { showToast('Nilai disalin.', 'success'); },
+                        });
+                    }
                 });
 
                 tbody.appendChild(tr);
@@ -1346,7 +1433,7 @@
             if (!rows.length) return;
 
             const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Merk', 'Spesifikasi', 'Jenis Item', 'Kode Harga Modal', 'Harga HET (T2)', 'Harga Jual (T3)', 'Harga Langganan (T4)', 'Persamaan', 'Kata Kunci'];
-            const fields = ['sku', 'barcode', 'name', 'brand', 'specification', 'category', 'price_code', 'price_tier_2', 'price_tier_3', 'aliases', 'keywords'];
+            const fields = ['sku', 'barcode', 'name', 'brand_id', 'specification', 'category_id', 'price_code', 'price_tier_2', 'price_tier_3', 'aliases', 'keywords'];
 
             const data = rows.map(function (tr) {
                 const productId = Number(tr.dataset.productId);
@@ -1667,7 +1754,7 @@
         }
 
         // ========== TAB 3: Bundling ==========
-        async function loadBundles() {
+                async function loadBundles() {
             // Populate category dropdown from loaded categories
             const bundleCatSelect = document.getElementById('bundle-category');
             if (bundleCatSelect && bundleCatSelect.options.length <= 1) {
@@ -1693,27 +1780,31 @@
 
             // Load existing bundles list
             const res = await fetch('/api/bundles', { headers: apiHeaders });
-            const bundles = await res.json();
+            bundles = await res.json();
             renderBundleList(bundles);
+            attachSavedListeners();
         }
 
         function renderBundleList(bundles) {
-            const list = document.getElementById('list-bundling');
-            list.innerHTML = bundles.map(b => {
+            const tbody = document.getElementById('table-bundling-body');
+            tbody.innerHTML = bundles.map(b => {
                 const compNames = (b.components || []).map(c =>
                     c.component_product?.name || '?'
                 ).join(' + ');
+                const price = b.product?.price_tier_1 || 0;
+                const sku = b.product?.sku || '';
                 return `
-                    <li class="py-3 flex justify-between items-center">
-                        <div>
-                            <span class="text-slate-800 font-bold block">${b.name} (${b.product?.sku || ''})</span>
-                            <span class="text-[10px] text-slate-400 mt-0.5 block">${compNames || 'No components'}</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-extrabold text-[#12A26A]">${formatRp(b.product?.price_tier_1 || 0)}</span>
-                            <button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-[10px]">Hapus</button>
-                        </div>
-                    </li>`;
+                    <tr data-id="${b.id}">
+                        <td data-field="name" data-value="${b.name || ''}">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-slate-800 font-bold">${b.name || '-'}</span>
+                                ${sku ? `<span class="text-[10px] text-slate-400 font-mono">(${sku})</span>` : ''}
+                            </div>
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700" data-readonly>${formatRp(price)}</td>
+                        <td class="px-3 py-2" data-readonly>${compNames || '-'}</td>
+                        <td class="px-2 py-2 text-center"><button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button></td>
+                    </tr>`;
             }).join('');
         }
 

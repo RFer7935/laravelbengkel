@@ -249,6 +249,29 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product): JsonResponse
     {
+        // Inline-edit engine sends a single changed field per PUT as a scalar.
+        // The Persamaan (aliases) column is a HasMany relation, so accept it as
+        // a CSV string (e.g. "alias one, alias two") and normalize to an array
+        // before validation — otherwise the array rule would reject a raw string.
+        $aliasesRaw = $request->input('aliases');
+        if (is_string($aliasesRaw)) {
+            $normalized = array_values(array_filter(array_map('trim', explode(',', $aliasesRaw)))) ?: [];
+            $request->merge(['aliases' => $normalized]);
+        } elseif ($aliasesRaw === null && $request->has('aliases')) {
+            $request->merge(['aliases' => []]);
+        }
+
+        // The inline-edit engine sends a single changed scalar per PUT. The Barcode
+        // column maps to the multi-value `barcodes` HasMany relation, so accept it as
+        // a CSV string ("b1, b2") and normalize into the `barcodes` array the
+        // controller already syncs below.
+        $barcodeRaw = $request->input('barcode');
+        if (is_string($barcodeRaw) && $barcodeRaw !== '') {
+            $request->merge(['barcodes' => array_values(array_filter(array_map('trim', explode(',', $barcodeRaw))))]);
+        } elseif (is_string($barcodeRaw) && $barcodeRaw === '' && $request->has('barcode')) {
+            $request->merge(['barcodes' => []]);
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
             'sku' => 'sometimes|string|max:100|unique:products,sku,' . $product->id,
@@ -266,6 +289,8 @@ class ProductController extends Controller
             'hpp' => 'nullable|numeric|min:0',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
+            'specification' => 'sometimes|nullable|string|max:65535',
+            'keywords' => 'sometimes|nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
