@@ -380,23 +380,37 @@
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
-                                    <th class="px-4 py-3 font-mono" data-readonly>Kode Item (Generate)</th>
-                                    <th class="px-4 py-3" data-field="barcode" data-type="text">Barcode</th>
-                                    <th class="px-4 py-3" data-field="name" data-type="text">Nama Item</th>
+                                    <!-- 1. Kode Item: SKU, manual, tampilkan saja (read-only, copyable) -->
+                                    <th class="px-4 py-3 font-mono" data-readonly>Kode Item</th>
+                                    <!-- 2. Barcode: dari varian utama (details[].barcode) -->
+                                    <th class="px-4 py-3 font-mono" data-readonly>Barcode</th>
+                                    <!-- 3. Nama Item -->
+                                    <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
+                                    <!-- 4. Judul Item: dari varian utama (details[].title) -->
+                                    <th class="px-4 py-3" data-readonly>Judul Item</th>
+                                    <!-- 5 Stok: total_stock -->
+                                    <th class="px-4 py-3 text-center" data-field="total_stock" data-type="number">Stok</th>
+                                    <!-- 6 Jenis: kategori -->
+                                    <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis</th>
+                                    <!-- 7 Merk: brand -->
                                     <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
-                                    <th class="px-4 py-3" data-field="specification" data-type="text">Spesifikasi</th>
-                                    <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis Item</th>
-                                    <th class="px-4 py-3 text-right" data-field="hpp" data-type="number">Harga Modal (T1)</th>
-                                    <th class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-readonly>Kode Harga Modal (DERIVED)</th>
-                                    <!-- All columns below are click-to-edit (data-field) per the inline-edit
-                                       engine contract, except Kode Harga Modal (derived from HPP, see
-                                       Product::getPriceCodeAttribute) and Aksi (action buttons) which stay
-                                       data-readonly. price_tier_2/price_tier_3 already worked pre-edit. -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga HET (T2)</th>
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_2" data-type="number">Harga Jual (T3)</th>
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Langganan (T4)</th>
+                                    <!-- 8 Harga Produk: price_tier_1 (modal) & price_tier_2 (HET) -->
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga Produk</th>
+                                    <!-- 9 Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan) -->
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Jual</th>
+                                    <!-- 10 Tipe Item -->
+                                    <th class="px-4 py-3" data-field="product_type" data-type="text">Tipe Item</th>
+                                    <!-- 11 Sistem HPP -->
+                                    <th class="px-4 py-3" data-field="hpp_method" data-type="text">Sistem HPP</th>
+                                    <!-- 12 Stok Minimum -->
+                                    <th class="px-4 py-3 text-center" data-field="min_stock_threshold" data-type="number">Stok Min</th>
+                                    <!-- 13 Status Jual -->
+                                    <th class="px-4 py-3 text-center" data-field="is_sellable" data-type="select" data-options="sellableOptions">Status Jual</th>
+                                    <!-- 14 Persamaan: aliases[].alias -->
                                     <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
+                                    <!-- 15 Kata Kunci -->
                                     <th class="px-4 py-3" data-field="keywords" data-type="text">Kata Kunci</th>
+                                    <!-- 16 Aksi -->
                                     <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
                             </thead>
@@ -1766,9 +1780,73 @@
         // ========== TAB 2: Product CRUD ==========
         const PLACEHOLDER_IMAGE = '{{ asset('images/placeholder-item.svg') }}';
 
+        // Helper — escapeHtml (mirrors inline-table-tools.js escapeHtml, kept local
+        // so renderProductTable doesn't depend on the global for safety).
+        function escapeHtml(s) {
+            const div = document.createElement('div');
+            div.textContent = (s == null ? '' : s).toString();
+            return div.innerHTML;
+        }
+
+        // Helper — extract the primary variant info from p.details[].
+        // Main variant = is_default === true, else the first detail, else fallback
+        // to the legacy flat p.barcodes array + p.name for barcode/title.
+        // details[].barcodes is an ARRAY of { barcode } objects -> we flatten to
+        // the first barcode string and expose a count indicator for extras.
+        function getPrimaryVariant(p) {
+            const details = p.details && p.details.length ? p.details : null;
+            if (details) {
+                const main = details.find(d => d.is_default) || details[0];
+                let barcodes = [];
+                if (main?.barcodes && Array.isArray(main.barcodes)) {
+                    barcodes = main.barcodes.map(b => b.barcode).filter(Boolean);
+                } else if (main?.barcode) {
+                    barcodes = [main.barcode];
+                }
+                let barcode = '';
+                let barcodeCount = 0;
+                if (barcodes.length > 0) {
+                    barcode = barcodes[0];
+                    barcodeCount = barcodes.length;
+                }
+                return { barcode: barcode, title: main?.title || '', barcodeCount: barcodeCount };
+            }
+            // Fallback: legacy flat p.barcodes array at the product level.
+            let barcode = '', barcodeCount = 0;
+            if (p.barcodes && p.barcodes.length > 0) {
+                barcode = p.barcodes[0].barcode || '';
+                barcodeCount = p.barcodes.length;
+            }
+            return { barcode: barcode, title: '', barcodeCount: barcodeCount };
+        }
+
+        // Helper — extra variants (non-default) for the expand child row.
+        function getExtraVariants(p) {
+            const details = p.details && p.details.length ? p.details : [];
+            const main = details.find(d => d.is_default) || details[0];
+            if (!main) return [];
+            return details.filter(d => d !== main && d.is_default === false);
+        }
+
+        // Helper — resolve barcode from a variant detail object (array of {barcode} or single).
+        function resolveVariantBarcode(d) {
+            if (d?.barcodes && Array.isArray(d.barcodes) && d.barcodes.length) {
+                return d.barcodes[0].barcode || '';
+            }
+            return d?.barcode || '';
+        }
+
         function renderProductTable() {
             const tbody = document.getElementById('product-table-body');
             tbody.innerHTML = '';
+
+            // Register is_sellable options for the inline-select column.
+            if (window.TableRowTools) {
+                TableRowTools.setOptions('sellableOptions', [
+                    { value: 1, label: 'Dijual' },
+                    { value: 0, label: 'Tidak Dijual' },
+                ]);
+            }
 
             products.forEach(p => {
                 const tr = document.createElement('tr');
@@ -1776,21 +1854,42 @@
                 tr.dataset.productId = p.id;
                 tr.dataset.id = p.id;
 
-                const barcodeStr = (p.barcodes && p.barcodes.length > 0)
-                    ? p.barcodes.map(b => b.barcode).join(', ')
-                    : '-';
-                const barcodeVal = (p.barcodes && p.barcodes.length > 0) ? p.barcodes.map(b => b.barcode).join(', ') : '';
+                // --- Resolve variant info (barcode & title live at variant level) ---
+                const pv = getPrimaryVariant(p);
+                const barcodeVal = pv.barcode || '';
+                let barcodeStr = pv.barcode || '-';
+                // First barcode + small count indicator when a variant has >1 barcode
+                if (pv.barcodeCount > 1) {
+                    barcodeStr = pv.barcode + ' +' + (pv.barcodeCount - 1);
+                }
+                const titleStr = pv.title || '-';
+                const titleVal = pv.title || '';
+                const extraVariants = getExtraVariants(p);
+
+                // --- Field resolvers ---
                 const brandName = p.brand?.name || '-';
                 const brandId = p.brand?.id ?? p.brand_id ?? '';
-                const specStr = p.specification ?? '-';
-                const specVal = p.specification ?? '';
-                const jenisItem = p.category?.name || 'Standard';
+                const jenisItem = p.category?.name || '-';
                 const catId = p.category?.id ?? p.category_id ?? '';
-                const priceCodeStr = p.price_code || '-';
+                const stockVal = p.total_stock != null ? p.total_stock : (p.stock != null ? p.stock : 0);
+                const stockStr = stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-');
+                const stockColor = stockVal > 10 ? 'text-emerald-600' : (stockVal > 0 ? 'text-amber-600' : 'text-rose-600');
+                const productType = p.product_type || 'product';
+                const hppMethod = p.hpp_method || 'standar';
+                const minStock = p.min_stock_threshold != null ? p.min_stock_threshold : 0;
+                const isSellable = p.is_sellable ? true : false;
+                const statusSellStr = isSellable ? 'Dijual' : 'Tidak Dijual';
+                const statusSellColor = isSellable ? 'text-emerald-700' : 'text-rose-600';
                 const aliasStr = (p.aliases && p.aliases.length > 0) ? p.aliases.map(a => a.alias).join(', ') : '-';
                 const aliasVal = (p.aliases && p.aliases.length > 0) ? p.aliases.map(a => a.alias).join(', ') : '';
-                const keywordsStr = p.keywords ?? aliasStr;
+                const keywordsStr = p.keywords || '-';
                 const kwVal = p.keywords ?? '';
+                const skuVal = p.sku || '';
+
+                // Harga Produk: price_tier_1 (modal) & price_tier_2 (HET)
+                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400">HET ${formatRp(p.price_tier_2)}</div>`;
+                // Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan)
+                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400">${formatRp(p.price_tier_4)}</div>`;
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
@@ -1802,30 +1901,42 @@
 
                 tr.innerHTML = `
                     <td class="px-3 py-3"><input type="checkbox" class="product-row-check w-3.5 h-3.5 cursor-pointer" onchange="updateCopySelectedState()"></td>
-                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku">${p.sku}</td>
-<td class="px-4 py-3 text-xs font-mono text-slate-600" data-field="barcode" data-value="${barcodeVal}">${barcodeStr}</td>
+                    <!-- 1. Kode Item (manual, tampilkan saja) -->
+                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku" data-value="${skuVal}">${skuVal || '-'}</td>
+                    <!-- 2. Barcode (varian utama) -->
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600" data-field="barcode" data-value="${barcodeVal}">${barcodeStr}</td>
+                    <!-- 3. Nama Item -->
                     <td class="px-4 py-3 min-w-[180px]" data-field="name">
                         <div class="flex items-center gap-2.5">
                             ${imgHtml}
-                            <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name}</span>
+                            <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name || '-'}</span>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="specification" data-value="${specVal}">${specStr}</td>
+                    <!-- 4. Judul Item (varian utama) -->
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="title" data-value="${titleVal}">${titleStr}</td>
+                    <!-- 5. Stok (total_stock) -->
+                    <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-field="total_stock" data-value="${stockVal}">${stockStr}</td>
+                    <!-- 6. Jenis (kategori) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs" data-field="hpp" data-value="${p.hpp ? Math.round(parseFloat(p.hpp)) : ''}">
-                        <span class="hpp-masked">***</span>
-                        <span class="hpp-value hidden font-semibold text-slate-800">${p.hpp ? formatRp(p.hpp) : '-'}</span>
-                        <button onclick="toggleHpp(this)" type="button" class="ml-1 text-slate-300 hover:text-slate-500 cursor-pointer" title="Lihat harga modal">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        </button>
-                    </td>
-                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700" data-field="price_code" data-readonly>${priceCodeStr}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${formatRp(p.price_tier_1)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : 0}">${formatRp(p.price_tier_2)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : 0}">${formatRp(p.price_tier_3)}</td>
+                    <!-- 7. Merk (brand) -->
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
+                    <!-- 8. Harga Produk (price_tier_1 modal & price_tier_2 HET) -->
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${hargaProdukHtml}</td>
+                    <!-- 9. Harga Jual (price_tier_3 jual & price_tier_4 langganan) -->
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
+                    <!-- 10. Tipe Item -->
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType}</td>
+                    <!-- 11. Sistem HPP -->
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="hpp_method" data-value="${hppMethod}">${escapeHtml(hppMethod)}</td>
+                    <!-- 12. Stok Minimum -->
+                    <td class="px-4 py-3 text-center font-mono text-xs" data-field="min_stock_threshold" data-value="${minStock}">${minStock}</td>
+                    <!-- 13. Status Jual (is_sellable) -->
+                    <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${statusSellColor}" data-field="is_sellable" data-value="${isSellable ? 1 : 0}">${statusSellStr}</td>
+                    <!-- 14. Persamaan (aliases[].alias) -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases" data-value="${aliasVal}">${aliasStr}</td>
+                    <!-- 15. Kata Kunci -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
+                    <!-- 16. Aksi -->
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer">Ubah</button>
@@ -1845,23 +1956,59 @@
                     }
                 }
 
-                // Item 1 — click-to-copy on non-editable cells only (sku, price_code).
-                // All other cells (name, barcode, brand, category, spec, hpp,
-                // price_tier_1..3, aliases, keywords) are click-to-edit via the
-                // global data-editable mechanism -- see the trt:saved listener below.
-                const copyableFields = ['sku', 'price_code'];
+                // Click-to-copy on read-only cells (sku, barcode, title).
+                // All cells with a TH that has data-field are click-to-edit via the
+                // global data-editable mechanism in inline-table-tools.js.
+                const copyableFields = ['sku', 'barcode', 'title'];
                 tr.querySelectorAll('td[data-field]').forEach(function (td) {
                     const field = td.dataset.field;
                     if (copyableFields.includes(field)) {
                         TableRowTools.makeCellCopyable(td, {
                             getValue: function () {
-                                const valueEl = td.querySelector('.cell-value');
-                                return (valueEl || td).textContent.trim();
+                                return td.dataset.value != null ? td.dataset.value : td.textContent.trim();
                             },
                             onCopied: function () { showToast('Nilai disalin.', 'success'); },
                         });
                     }
                 });
+
+                // Expand/collapse extra variants — a compact child <tr> below the
+                // product row (NOT a full duplicate of the product row).
+                if (extraVariants.length > 0) {
+                    const skuTd = tr.querySelector('td[data-field="sku"]');
+                    if (skuTd) {
+                        const expandBtn = document.createElement('button');
+                        expandBtn.type = 'button';
+                        expandBtn.className = 'ml-1 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer leading-none';
+                        expandBtn.innerHTML = '[\u25B6]'; // ▶
+                        expandBtn.title = 'Lihat varian lain';
+                        let expanded = false;
+                        expandBtn.onclick = function(e) {
+                            e.stopPropagation();
+                            expanded = !expanded;
+                            expandBtn.innerHTML = expanded ? '[\u25BC]' : '[\u25B6]'; // ▼ / ▶
+                            const childRow = tr.parentNode.querySelector('tr.variant-child-row[data-parent-id="' + p.id + '"]');
+                            if (expanded && !childRow) {
+                                const newChild = document.createElement('tr');
+                                newChild.className = 'variant-child-row bg-slate-25';
+                                newChild.dataset.parentId = p.id;
+                                newChild.innerHTML = '<td colspan="17" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
+                                    extraVariants.map(function (d) {
+                                        const dBarcode = resolveVariantBarcode(d);
+                                        return '<div class="flex gap-4 py-0.5 font-mono">' +
+                                            '<span class="text-slate-600">' + escapeHtml(dBarcode || '-') + '</span>' +
+                                            '<span>' + escapeHtml(d.title || '-') + '</span>' +
+                                            '</div>';
+                                    }).join('') +
+                                    '</td>';
+                                tr.parentNode.insertBefore(newChild, tr.nextSibling);
+                            } else if (!expanded && childRow) {
+                                childRow.remove();
+                            }
+                        };
+                        skuTd.appendChild(expandBtn);
+                    }
+                }
 
                 tbody.appendChild(tr);
             });
@@ -1895,23 +2042,28 @@
                 .map(function (c) { return c.closest('tr'); });
             if (!rows.length) return;
 
-            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Merk', 'Spesifikasi', 'Jenis Item', 'Kode Harga Modal', 'Harga HET (T2)', 'Harga Jual (T3)', 'Harga Langganan (T4)', 'Persamaan', 'Kata Kunci'];
-            const fields = ['sku', 'barcode', 'name', 'brand_id', 'specification', 'category_id', 'price_code', 'price_tier_2', 'price_tier_3', 'aliases', 'keywords'];
+            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Produk', 'Harga Jual', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Status Jual', 'Persamaan', 'Kata Kunci'];
 
             const data = rows.map(function (tr) {
                 const productId = Number(tr.dataset.productId);
                 const p = products.find(function (x) { return x.id === productId; });
                 if (!p) return [];
+                const pv = getPrimaryVariant(p);
+                const stockVal = p.total_stock != null ? p.total_stock : (p.stock != null ? p.stock : 0);
                 return [
                     p.sku || '',
-                    (p.barcodes || []).map(function (b) { return b.barcode; }).join(', '),
+                    pv.barcode || '',
                     p.name || '',
-                    p.brand?.name || '',
-                    p.specification || p.category?.name || '',
+                    pv.title || '',
+                    stockVal,
                     p.category?.name || '',
-                    p.price_code || '',
-                    Math.round(parseFloat(p.price_tier_2) || 0),
-                    Math.round(parseFloat(p.price_tier_3) || 0),
+                    p.brand?.name || '',
+                    Math.round(parseFloat(p.price_tier_1) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_2) || 0),
+                    Math.round(parseFloat(p.price_tier_3) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_4) || 0),
+                    p.product_type || '',
+                    p.hpp_method || '',
+                    p.min_stock_threshold || 0,
+                    p.is_sellable ? 'Dijual' : 'Tidak Dijual',
                     (p.aliases || []).map(function (a) { return a.alias; }).join(', '),
                     p.keywords || '',
                 ];
@@ -1922,14 +2074,13 @@
             });
         }
 
-        // ---- Item 1: click-to-edit (spreadsheet-style, no page navigation), wired via
-        // the global data-editable mechanism for name/price_tier_2/price_tier_3 (the
-        // only three columns this page ever made click-to-edit -- everything else is
-        // click-to-copy only, wired above). A full re-render on save (rather than a
-        // targeted DOM patch) is deliberate: the Nama Item cell's default post-save
-        // redraw would otherwise wipe out its nested product-image thumbnail, since the
-        // mechanism's default (no formatDisplay) replaces the cell's innerHTML with
-        // plain text. ----
+        // ---- Click-to-edit (spreadsheet-style), wired via
+        // the global data-editable mechanism for name, brand_id, category_id,
+        // total_stock, price_tier_1, price_tier_3, product_type, hpp_method,
+        // min_stock_threshold, is_sellable, aliases, keywords.
+        // Click-to-copy (sku, barcode, title) is wired separately via makeCellCopyable.
+        // Full re-render on save: the Nama Item cell's image thumbnail would be
+        // wiped out by the default text-only redraw, so we re-render the whole table. ----
 
         document.getElementById('product-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { record, recordId } = e.detail;
