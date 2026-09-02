@@ -548,6 +548,7 @@
                 });
             } catch (err) {
                 console.error(err);
+                showToast('Gagal memuat daftar gudang: ' + (err.message || 'Network error'), 'error');
             }
         }
 
@@ -578,6 +579,16 @@
                 if (dateTo)   url += `&date_to=${dateTo}`;
 
                 const res = await fetch(url);
+
+                if (!res.ok) {
+                    let errMsg = 'Gagal memuat kartu stok (HTTP ' + res.status + ')';
+                    try {
+                        const errJson = await res.json();
+                        errMsg = errJson.message || errJson.error || errMsg;
+                    } catch (e) { /* response is not JSON */ }
+                    throw new Error(errMsg);
+                }
+
                 const result = await res.json();
 
                 if (!result.success) throw new Error(result.message || 'Gagal memuat');
@@ -611,6 +622,7 @@
                 }).join('');
             } catch (err) {
                 console.error(err);
+                showToast('Gagal memuat kartu stok: ' + (err.message || 'Unknown error'), 'error');
                 tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
             }
         }
