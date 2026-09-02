@@ -23,6 +23,8 @@ class StockAdjustTest extends TestCase
     protected User $kasirUser;
     protected Entity $gudangA;
     protected Entity $gudangB;
+    protected \App\Models\Warehouse $warehouseA;
+    protected \App\Models\Warehouse $warehouseB;
     protected Supplier $supplier;
     protected Unit $pcs;
     protected Product $product;
@@ -49,6 +51,13 @@ class StockAdjustTest extends TestCase
         $this->gudangA = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
         $this->gudangB = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
 
+        $this->warehouseA = \App\Models\Warehouse::create([
+            'entity_id' => $this->gudangA->id, 'name' => 'Gudang A WH', 'code' => 'A', 'is_active' => true,
+        ]);
+        $this->warehouseB = \App\Models\Warehouse::create([
+            'entity_id' => $this->gudangB->id, 'name' => 'Gudang B WH', 'code' => 'B', 'is_active' => true,
+        ]);
+
         $this->supplier = Supplier::create(['name' => 'Supplier Utama']);
         $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
 
@@ -64,11 +73,12 @@ class StockAdjustTest extends TestCase
         ]);
     }
 
-    private function batch(Entity $entity, float $qty, string $receivedAt): StockBatch
+    private function batch(\App\Models\Entity $entity, \App\Models\Warehouse $warehouse, float $qty, string $receivedAt): StockBatch
     {
         return StockBatch::create([
             'product_id'         => $this->product->id,
             'entity_id'          => $entity->id,
+            'warehouse_id'       => $warehouse->id,
             'supplier_id'        => $this->supplier->id,
             'purchase_price'     => 1000,
             'quantity_received'  => $qty,
@@ -98,10 +108,11 @@ class StockAdjustTest extends TestCase
 
     public function test_increasing_stock_creates_a_surplus_batch_and_audit_log(): void
     {
-        $this->batch($this->gudangA, 5, now()->subDays(2));
+        $this->batch($this->gudangA, $this->warehouseA, 5, now()->subDays(2));
 
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouseA->id,
             'stock'      => 20,
         ]);
 
@@ -122,12 +133,13 @@ class StockAdjustTest extends TestCase
 
     public function test_decreasing_stock_deducts_fifo_oldest_batch_first(): void
     {
-        $older = $this->batch($this->gudangA, 5, now()->subDays(5));
-        $newer = $this->batch($this->gudangA, 10, now()->subDays(1));
+        $older = $this->batch($this->gudangA, $this->warehouseA, 5, now()->subDays(5));
+        $newer = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(1));
 
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
-            'stock'      => 8, // reduce by 7: drain the older batch (5) then take 2 from the newer
+            'warehouse_id' => $this->warehouseA->id,
+            'stock'      => 8, // bring warehouse stock from 15 down to 8
         ]);
 
         $response->assertOk();
@@ -138,10 +150,11 @@ class StockAdjustTest extends TestCase
 
     public function test_negative_stock_is_rejected(): void
     {
-        $this->batch($this->gudangA, 10, now());
+        $this->batch($this->gudangA, $this->warehouseA, 10, now());
 
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouseA->id,
             'stock'      => -5,
         ]);
 
@@ -149,17 +162,17 @@ class StockAdjustTest extends TestCase
         $this->assertEquals(10, $this->product->fresh()->total_stock);
     }
 
-    public function test_reducing_an_entity_with_no_stock_below_zero_is_rejected(): void
+    public function test_reducing_an_warehouse_with_no_stock_below_zero_is_rejected(): void
     {
-        // Product has stock elsewhere (Gudang A), but none in Gudang B -- adjustStock
+        // Product has stock in Warehouse A (10), but none in Warehouse B -- adjustStock
         // must not "borrow" from other warehouses when a request is scoped to one, so
-        // trying to push Gudang B's (currently 0) stock negative is rejected exactly
-        // like any other negative target, not silently drawn from Gudang A.
-        $this->batch($this->gudangA, 10, now());
+        // trying to push Warehouse B's (currently 0) stock negative is rejected exactly
+        // like any other negative target, not silently drawn from Warehouse A.
+        $this->batch($this->gudangA, $this->warehouseA, 10, now());
 
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
-            'entity_id'  => $this->gudangB->id,
+            'warehouse_id' => $this->warehouseB->id,
             'stock'      => -1,
         ]);
 
@@ -167,12 +180,31 @@ class StockAdjustTest extends TestCase
         $this->assertEquals(10, $this->product->fresh()->total_stock);
     }
 
-    public function test_entity_scoped_adjustment_only_touches_that_warehouses_batches(): void
+    public function test_warehouse_scoped_adjustment_only_touches_that_warehouses_batches(): void
     {
-        $batchA = $this->batch($this->gudangA, 10, now()->subDay());
-        $batchB = $this->batch($this->gudangB, 5, now()->subDay());
+        $batchA = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDay());
+        $batchB = $this->batch($this->gudangB, $this->warehouseB, 5, now()->subDay());
 
-        // Scoped to Gudang A only: bring it from 10 down to 4 (remove 6).
+        // Scoped to Warehouse A only: bring it from 10 down to 4 (remove 6).
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouseA->id,
+            'stock'      => 4,
+        ]);
+
+        $response->assertOk();
+        $this->assertEquals(4, $batchA->fresh()->quantity_remaining);
+        $this->assertEquals(5, $batchB->fresh()->quantity_remaining); // untouched
+        $this->assertEquals(9, $this->product->fresh()->total_stock);
+    }
+
+    public function test_entity_id_backward_compatibility_resolves_to_warehouse(): void
+    {
+        $batchA = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDay());
+        $batchB = $this->batch($this->gudangB, $this->warehouseB, 5, now()->subDay());
+
+        // Backward-compat: send entity_id (no warehouse_id) -- resolves to the warehouse
+        // owning that entity, so only Warehouse A's batches are touched.
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
             'entity_id'  => $this->gudangA->id,
@@ -187,10 +219,11 @@ class StockAdjustTest extends TestCase
 
     public function test_unchanged_stock_is_a_no_op(): void
     {
-        $this->batch($this->gudangA, 10, now());
+        $this->batch($this->gudangA, $this->warehouseA, 10, now());
 
         $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouseA->id,
             'stock'      => 10,
         ]);
 

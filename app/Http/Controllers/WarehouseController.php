@@ -105,10 +105,12 @@ class WarehouseController extends Controller
     }
 
     // ── GET: products ──
-    public function getProducts()
+    public function getProducts(Request $request)
     {
-        $activeWarehouseId = $this->activeWarehouseId();
-        $activeEntityId = $this->activeEntityId();
+        // Explicit warehouse_id query param (from UI dropdown) takes priority, then session, then none (all).
+        $warehouseId = $request->filled('warehouse_id')
+            ? (int) $request->warehouse_id
+            : $this->activeWarehouseId();
 
         $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
             ->where('product_type', 'product')
@@ -116,9 +118,9 @@ class WarehouseController extends Controller
             ->with('rackLocation:id,code')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($activeWarehouseId, $activeEntityId) {
-                $stock = $activeWarehouseId
-                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
+            ->map(function ($p) use ($warehouseId) {
+                $stock = $warehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
                     : (float) $p->total_stock;
 
                 return [
@@ -733,6 +735,7 @@ class WarehouseController extends Controller
     {
         $request->validate([
             'entity_id'                   => 'nullable|exists:entities,id',
+            'warehouse_id'                => 'nullable|exists:warehouses,id',
             'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
@@ -747,31 +750,40 @@ class WarehouseController extends Controller
             $userId = Auth::id() ?? 1;
             $count  = 0;
 
+            // Resolve warehouse_id: body > session > entity_id lookup > default
+            $warehouseId = $request->warehouse_id
+                ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+                ?? $this->activeWarehouseId();
+
+            $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : ($request->entity_id ?? null);
+
             $opname = StockOpname::create([
-                'entity_id'   => $request->entity_id ?? ($request->adjustments[0]['entity_id'] ?? null),
-                'user_id'     => $userId,
-                'opname_date' => now(),
-                'status'      => 'selesai',
-                'notes'       => $request->notes,
+                'entity_id'    => $entityId,
+                'warehouse_id' => $warehouseId,
+                'user_id'      => $userId,
+                'opname_date'  => now(),
+                'status'       => 'selesai',
+                'notes'        => $request->notes,
             ]);
 
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
-                $oldStock = (float) $product->total_stock;
+                $oldStock = $warehouseId
+                    ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
+                    : (float) $product->total_stock;
                 $newStock = (float) $adj['actual_stock'];
                 $diff     = $newStock - $oldStock;
 
                 if (abs($diff) < 0.0001) continue;
 
-                $entityId = $adj['entity_id'] ?? $request->entity_id ?? 1;
-                $this->applyOpnameStockDelta($product, $diff, $entityId, 1);
+                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId, 1);
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
-                // Use opname's entity_id (nullable, FK-safe) to avoid FK drift in tests
                 if ($diff > 0) {
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
                         'entity_id'      => $opname->entity_id,
+                        'warehouse_id'   => $warehouseId,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_surplus',
@@ -785,6 +797,7 @@ class WarehouseController extends Controller
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
                         'entity_id'      => $opname->entity_id,
+                        'warehouse_id'   => $warehouseId,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_shortage',
@@ -811,8 +824,8 @@ class WarehouseController extends Controller
                     'module'       => 'Warehouse',
                     'subject_type' => Product::class,
                     'subject_id'   => $product->id,
-                    'old_values'   => json_encode(['stock' => $oldStock]),
-                    'new_values'   => json_encode(['stock' => $newStock, 'diff' => $diff]),
+                    'old_values'   => json_encode(['stock' => $oldStock, 'warehouse_id' => $warehouseId]),
+                    'new_values'   => json_encode(['stock' => $newStock, 'diff' => $diff, 'warehouse_id' => $warehouseId]),
                     'ip_address'   => $request->ip(),
                 ]);
                 $count++;
@@ -833,13 +846,16 @@ class WarehouseController extends Controller
     }
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
-    private function applyOpnameStockDelta(Product $product, float $diff, int $entityId, int $supplierId = 1): void
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, int $supplierId = 1): void
     {
+        $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
         if ($diff > 0) {
             // Surplus: add new stock batch
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
+                'warehouse_id'       => $warehouseId,
                 'supplier_id'        => $supplierId,
                 'purchase_price'     => 0,
                 'quantity_received'  => $diff,
@@ -848,12 +864,16 @@ class WarehouseController extends Controller
                 'received_at'        => now(),
             ]);
         } elseif ($diff < 0) {
-            // Shortage: FIFO deduction
+            // Shortage: FIFO deduction scoped to warehouse if provided
             $toReduce = abs($diff);
-            $batches  = StockBatch::where('product_id', $product->id)
+
+            $query = StockBatch::where('product_id', $product->id)
                 ->where('quantity_remaining', '>', 0)
-                ->orderBy('received_at')
-                ->get();
+                ->orderBy('received_at');
+            if ($warehouseId) {
+                $query->where('warehouse_id', $warehouseId);
+            }
+            $batches = $query->get();
             foreach ($batches as $batch) {
                 if ($toReduce <= 0) break;
                 $deduct = min($batch->quantity_remaining, $toReduce);
@@ -959,7 +979,7 @@ class WarehouseController extends Controller
                 $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
                 $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
                 $supplierId  = $latestBatch?->supplier_id ?? 1;
-                $this->applyOpnameStockDelta($product, $diff, $entityId, $supplierId);
+                $this->applyOpnameStockDelta($product, $diff, null, $entityId, $supplierId);
             }
 
             $correction = StockOpnameItem::create([
@@ -1289,8 +1309,10 @@ class WarehouseController extends Controller
             'type'              => 'required|in:in,out,transfer,opname,move_rack',
             'product_id'        => 'required|exists:products,id',
             'quantity'          => 'required|numeric|min:0.0001',
-            'from_entity_id'    => 'nullable|exists:entities,id',
-            'to_entity_id'      => 'nullable|exists:entities,id',
+            'from_warehouse_id' => 'nullable|exists:warehouses,id',
+            'to_warehouse_id'   => 'nullable|exists:warehouses,id',
+            'from_entity_id'    => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
+            'to_entity_id'      => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'from_rack_id'      => 'nullable|exists:rack_locations,id',
             'to_rack_id'        => 'nullable|exists:rack_locations,id',
             'purchase_price'    => 'nullable|numeric|min:0',
@@ -1343,7 +1365,8 @@ class WarehouseController extends Controller
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'stock'      => 'required|numeric|min:0',
-            'entity_id'  => 'nullable|exists:entities,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'  => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'reason'     => 'nullable|string|max:500',
         ]);
 
@@ -1352,12 +1375,17 @@ class WarehouseController extends Controller
 
             $user     = Auth::user();
             $product  = Product::findOrFail($request->product_id);
-            $entityId = $request->entity_id ? (int) $request->entity_id : null;
+
+            // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
+            $warehouseId = $request->warehouse_id
+                ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+                ?? $this->activeWarehouseId()
+                ?? Warehouse::orderBy('id')->first()?->id;
+
+            $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
             $newStock = (float) $request->stock;
 
-            $currentStock = $entityId
-                ? (float) $product->stockBatches()->where('entity_id', $entityId)->sum('quantity_remaining')
-                : (float) $product->total_stock;
+            $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
 
             $diff = $newStock - $currentStock;
 
@@ -1373,7 +1401,8 @@ class WarehouseController extends Controller
             if ($diff > 0) {
                 StockBatch::create([
                     'product_id'         => $product->id,
-                    'entity_id'          => $entityId ?? 1,
+                    'entity_id'          => $entityId,
+                    'warehouse_id'       => $warehouseId,
                     'supplier_id'        => 1,
                     'purchase_price'     => 0,
                     'quantity_received'  => $diff,
@@ -1384,10 +1413,11 @@ class WarehouseController extends Controller
             } else {
                 $toReduce = abs($diff);
 
-                $batchQuery = StockBatch::where('product_id', $product->id)
-                    ->where('quantity_remaining', '>', 0);
-                if ($entityId) $batchQuery->where('entity_id', $entityId);
-                $batches = $batchQuery->orderBy('received_at')->orderBy('id')->get();
+                $batches = StockBatch::where('product_id', $product->id)
+                    ->where('warehouse_id', $warehouseId)
+                    ->where('quantity_remaining', '>', 0)
+                    ->orderBy('received_at')->orderBy('id')
+                    ->get();
 
                 $available = (float) $batches->sum('quantity_remaining');
                 if ($toReduce > $available + 0.0001) {
@@ -1408,12 +1438,12 @@ class WarehouseController extends Controller
                 'module'       => 'Warehouse',
                 'subject_type' => Product::class,
                 'subject_id'   => $product->id,
-                'old_values'   => json_encode(['stock' => $currentStock, 'entity_id' => $entityId]),
+                'old_values'   => json_encode(['stock' => $currentStock, 'warehouse_id' => $warehouseId]),
                 'new_values'   => json_encode([
-                    'stock'     => $newStock,
-                    'diff'      => $diff,
-                    'entity_id' => $entityId,
-                    'reason'    => $request->reason,
+                    'stock'         => $newStock,
+                    'diff'          => $diff,
+                    'warehouse_id'  => $warehouseId,
+                    'reason'        => $request->reason,
                 ]),
                 'ip_address'   => $request->ip(),
             ]);
@@ -1434,11 +1464,18 @@ class WarehouseController extends Controller
 
     private function executeStockIn(Product $product, float $qty, Request $request, $user): void
     {
-        $entityId = $request->to_entity_id ?? 1;
+        // Resolve warehouse_id: to_warehouse_id (new) > to_entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->to_warehouse_id
+            ?? ($request->to_entity_id ? Warehouse::where('entity_id', $request->to_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
+        $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
 
         StockBatch::create([
             'product_id'         => $product->id,
             'entity_id'          => $entityId,
+            'warehouse_id'       => $warehouseId,
             'supplier_id'        => 1,
             'purchase_price'     => $request->purchase_price ?? 0,
             'quantity_received'  => $qty,
@@ -1462,9 +1499,16 @@ class WarehouseController extends Controller
 
     private function executeStockOut(Product $product, float $qty, Request $request, $user): void
     {
+        // Resolve warehouse_id: from_warehouse_id (new) > from_entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->from_warehouse_id
+            ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)
+            ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
             ->orderBy('received_at')
             ->get();
 
@@ -1490,20 +1534,27 @@ class WarehouseController extends Controller
 
     private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
     {
-        $fromEntityId = $request->from_entity_id;
-        $toEntityId = $request->to_entity_id;
+        // Resolve warehouse_id: warehouse_id (new) -> entity_id->warehouse (backward compat) -> session > default
+        $fromWarehouseId = $request->from_warehouse_id
+            ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
 
-        if (!$fromEntityId || !$toEntityId) {
-            throw new \Exception('Entity asal dan tujuan wajib diisi');
+        $toWarehouseId = $request->to_warehouse_id
+            ?? ($request->to_entity_id ? Warehouse::where('entity_id', $request->to_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId();
+
+        if (!$fromWarehouseId || !$toWarehouseId) {
+            throw new \Exception('Gudang asal dan tujuan wajib diisi');
         }
-        if ($fromEntityId === $toEntityId) {
-            throw new \Exception('Entity asal dan tujuan tidak boleh sama');
+        if ($fromWarehouseId === $toWarehouseId) {
+            throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
         }
 
-        // Take from source entity (FIFO)
+        // Take from source warehouse (FIFO)
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
-            ->where('entity_id', $fromEntityId)
+            ->where('warehouse_id', $fromWarehouseId)
             ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
             ->get();
@@ -1516,13 +1567,16 @@ class WarehouseController extends Controller
         }
 
         if ($remaining > 0) {
-            throw new \Exception("Stok di entity asal tidak mencukupi. Kurang {$remaining}");
+            throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
         }
 
-        // Add to destination entity
+        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
+
+        // Add to destination warehouse
         StockBatch::create([
             'product_id'         => $product->id,
             'entity_id'          => $toEntityId,
+            'warehouse_id'       => $toWarehouseId,
             'supplier_id'        => 1,
             'purchase_price'     => 0,
             'quantity_received'  => $qty,
@@ -1534,22 +1588,33 @@ class WarehouseController extends Controller
         AuditLog::create([
             'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
-            'new_values' => json_encode(['qty' => $qty, 'from_entity' => $fromEntityId, 'to_entity' => $toEntityId]),
+            'new_values' => json_encode(['qty' => $qty, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId]),
             'ip_address' => $request->ip(),
         ]);
     }
 
     private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): void
     {
-        $currentStock = (float) $product->total_stock;
+        // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->warehouse_id
+            ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
+        $currentStock = $warehouseId
+            ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
+            : (float) $product->total_stock;
         $diff = $actualQty - $currentStock;
 
         if (abs($diff) < 0.0001) return;
 
+        $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+
         if ($diff > 0) {
             StockBatch::create([
                 'product_id'         => $product->id,
-                'entity_id'          => $request->to_entity_id ?? 1,
+                'entity_id'          => $entityId,
+                'warehouse_id'       => $warehouseId,
                 'supplier_id'        => 1,
                 'purchase_price'     => 0,
                 'quantity_received'  => $diff,
@@ -1560,6 +1625,7 @@ class WarehouseController extends Controller
         } else {
             $toReduce = abs($diff);
             $batches = StockBatch::where('product_id', $product->id)
+                ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                 ->where('quantity_remaining', '>', 0)
                 ->orderBy('received_at')
                 ->get();

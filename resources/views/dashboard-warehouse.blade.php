@@ -117,15 +117,15 @@
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah</label>
                             <input type="number" id="mv-qty" value="1" min="0.0001" step="1" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                         </div>
-                        <!-- From Entity (hidden by default) -->
+                        <!-- From Warehouse (hidden by default) -->
                         <div id="mv-from-entity-wrap" class="hidden">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dari Gudang</label>
-                            <select id="mv-from-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-from-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
-                        <!-- To Entity -->
+                        <!-- To Warehouse -->
                         <div id="mv-to-entity-wrap">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
-                            <select id="mv-to-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-to-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- From Rack -->
                         <div id="mv-from-rack-wrap" class="hidden">
@@ -201,9 +201,9 @@
                             <select id="tr-supplier" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Entitas</label>
-                            <div class="flex gap-1 flex-wrap" id="tr-entities"></div>
-                            <input type="hidden" id="tr-entity-id" value="">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Gudang</label>
+                            <div class="flex gap-1 flex-wrap" id="tr-warehouses"></div>
+                            <input type="hidden" id="tr-warehouse-id" value="">
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Tanggal</label>
@@ -484,7 +484,7 @@
     // ══════════════════════════════════════════════
     //  STATE
     // ══════════════════════════════════════════════
-    let products = [], suppliers = [], entities = [], rackLocations = [], units = [];
+    let products = [], suppliers = [], warehouses = [], rackLocations = [], units = [];
     let searchTimer;
 
     window.switchWarehouseTab = function(tab) {
@@ -642,17 +642,17 @@
     // ══════════════════════════════════════════════
     document.addEventListener('DOMContentLoaded', async () => {
         try {
-            const [prodRes, suppRes, entRes, rackRes, unitRes, statRes] = await Promise.all([
+            const [prodRes, suppRes, whRes, rackRes, unitRes, statRes] = await Promise.all([
                 fetch('/api/warehouse/products'),
                 fetch('/api/warehouse/suppliers'),
-                fetch('/api/warehouse/entities'),
+                fetch('/api/warehouses'),
                 fetch('/api/warehouse/rack-locations'),
                 fetch('/api/units'),
                 fetch('/api/warehouse/dashboard-stats'),
             ]);
             products = await prodRes.json();
             suppliers = await suppRes.json();
-            entities = await entRes.json();
+            warehouses = await whRes.json();
             rackLocations = await rackRes.json();
             units = await unitRes.json();
             const stats = await statRes.json();
@@ -670,23 +670,23 @@
 
             // ── Populate selects ──
             populateSelect('mv-product', products, 'Pilih Produk', p => p.name + (p.sku ? ' ('+p.sku+')' : ''));
-            populateSelect('mv-from-entity', entities, 'Pilih Gudang');
-            populateSelect('mv-to-entity', entities, 'Pilih Gudang');
+            populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
+            populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-from-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
             populateSelect('mv-to-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
 
-            populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
-            // Entity buttons
-            const entDiv = document.getElementById('tr-entities');
-            entities.forEach((e, i) => {
+populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
+            // Warehouse buttons
+            const whDiv = document.getElementById('tr-warehouses');
+            warehouses.forEach((w, i) => {
                 const btn = document.createElement('button');
-                btn.type = 'button'; btn.id = 'tr-ent-' + e.id;
-                btn.textContent = e.name;
+                btn.type = 'button'; btn.id = 'tr-wh-' + w.id;
+                btn.textContent = w.name + ' (' + w.code + ')';
                 btn.className = i === 0 ? 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800' : 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300';
-                btn.onclick = () => { document.querySelectorAll('#tr-entities button').forEach(b => b.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300'); btn.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800'; document.getElementById('tr-entity-id').value = e.id; };
-                entDiv.appendChild(btn);
+                btn.onclick = () => { document.querySelectorAll('#tr-warehouses button').forEach(b => b.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300'); btn.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800'; document.getElementById('tr-warehouse-id').value = w.id; };
+                whDiv.appendChild(btn);
             });
-            if (entities.length > 0) document.getElementById('tr-entity-id').value = entities[0].id;
+            if (warehouses.length > 0) document.getElementById('tr-warehouse-id').value = warehouses[0].id;
 
             // Date
             document.getElementById('tr-date').value = new Date().toISOString().split('T')[0];
@@ -978,8 +978,8 @@
             type: type,
             product_id: document.getElementById('mv-product').value,
             quantity: document.getElementById('mv-qty').value,
-            from_entity_id: document.getElementById('mv-from-entity')?.value || null,
-            to_entity_id: document.getElementById('mv-to-entity')?.value || null,
+            from_warehouse_id: document.getElementById('mv-from-warehouse')?.value || null,
+            to_warehouse_id: document.getElementById('mv-to-warehouse')?.value || null,
             from_rack_id: document.getElementById('mv-from-rack')?.value || null,
             to_rack_id: document.getElementById('mv-to-rack')?.value || null,
             purchase_price: document.getElementById('mv-price')?.value || 0,
@@ -1266,7 +1266,7 @@
         const payload = {
             receipt_number: document.getElementById('tr-receipt').value || 'BON-' + Date.now(),
             supplier_id: parseInt(document.getElementById('tr-supplier').value),
-            entity_id: parseInt(document.getElementById('tr-entity-id').value),
+            warehouse_id: parseInt(document.getElementById('tr-warehouse-id').value),
             received_date: document.getElementById('tr-date').value,
             items: items,
         };

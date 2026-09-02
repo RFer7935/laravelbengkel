@@ -156,9 +156,9 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Entitas / Gudang</label>
-                                <select id="card_entity_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
-                                    <option value="">Semua Entitas (Agregat)</option>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Gudang</label>
+                                <select id="card_warehouse_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                    <option value="">Semua Gudang (Agregat)</option>
                                 </select>
                             </div>
                             <div>
@@ -226,12 +226,12 @@
         let srCategories = [];
         let srBrands = [];
         let srRacks = [];
-        let srActiveEntityId = null; // currently switched-in gudang (null = "Semua Gudang")
+        let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
 
         // ── Load data ──
         async function loadReport() {
             try {
-                const [res, catRes, brandRes, rackRes, entityRes] = await Promise.all([
+                const [res, catRes, brandRes, rackRes, whRes] = await Promise.all([
                     fetch('/api/warehouse/stock-report'),
                     fetch('/api/categories'),
                     fetch('/api/brands'),
@@ -243,7 +243,7 @@
                 srCategories = await catRes.json();
                 srBrands = await brandRes.json();
                 srRacks = await rackRes.json();
-                srActiveEntityId = (await entityRes.json()).entity_id ?? null;
+                srActiveWarehouseId = (await whRes.json()).warehouse_id ?? null;
                 registerStockReportOptions();
 
                 // Summary cards
@@ -321,7 +321,7 @@
         // across existing batches), the same mechanism WarehouseController::
         // storeStockOpname/executeStockOpnameSingle already use, and logs an AuditLog
         // entry server-side. When a gudang is switched in via the header switcher,
-        // srActiveEntityId is sent along so the edit is scoped to that warehouse
+        // srActiveWarehouseId is sent along so the edit is scoped to that warehouse
         // (matching the scoped figure shown here) instead of the product's total stock.
         // Nilai Stok and Status are pure derivations of Stok x Harga, so they are
         // recomputed client-side after a successful save instead of being separately
@@ -386,7 +386,7 @@
                 body: JSON.stringify({
                     product_id: p.id,
                     stock: newStock,
-                    entity_id: srActiveEntityId,
+                    warehouse_id: srActiveWarehouseId,
                 }),
             });
             const body = await res.json();
@@ -510,7 +510,7 @@
                 btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
                 btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
                 populateProductSelect();
-                populateEntitySelect();
+                populateWarehouseSelect();
             } else {
                 cardSec.classList.add('hidden');
                 listSec.classList.remove('hidden');
@@ -533,17 +533,17 @@
             });
         }
 
-        async function populateEntitySelect() {
-            const select = document.getElementById('card_entity_id');
+        async function populateWarehouseSelect() {
+            const select = document.getElementById('card_warehouse_id');
             if (select.options.length > 1) return;
 
             try {
-                const res = await fetch('/api/warehouse/entities');
-                const entities = await res.json();
-                entities.forEach(e => {
+                const res = await fetch('/api/warehouses');
+                const warehouses = await res.json();
+                warehouses.forEach(w => {
                     const opt = document.createElement('option');
-                    opt.value = e.id;
-                    opt.textContent = e.name;
+                    opt.value = w.id;
+                    opt.textContent = w.name + ' (' + w.code + ')';
                     select.appendChild(opt);
                 });
             } catch (err) {
@@ -560,7 +560,7 @@
 
         async function loadStockCard() {
             const productId = document.getElementById('card_product_id').value;
-            const entityId  = document.getElementById('card_entity_id').value;
+            const warehouseId = document.getElementById('card_warehouse_id').value;
             const dateFrom  = document.getElementById('card_date_from').value;
             const dateTo    = document.getElementById('card_date_to').value;
 
@@ -574,7 +574,7 @@
 
             try {
                 let url = `/api/warehouse/stock-card?product_id=${productId}`;
-                if (entityId) url += `&entity_id=${entityId}`;
+                if (warehouseId) url += `&warehouse_id=${warehouseId}`;
                 if (dateFrom) url += `&date_from=${dateFrom}`;
                 if (dateTo)   url += `&date_to=${dateTo}`;
 

@@ -49,7 +49,7 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Pemilik</label>
                         <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
                         </div>
-                        <input type="hidden" id="entitas_pemilik" value="">
+                        <input type="hidden" id="warehouse_pemilik" value="">
                     </div>
                 </div>
             </div>
@@ -201,7 +201,7 @@
         // ── Global state ──
         let products = [];
         let suppliers = [];
-        let entities = [];
+        let warehouses = [];
         let units = [];
         let rackLocations = [];
         let addedItems = [];
@@ -210,16 +210,16 @@
         // ── Load all master data ──
         async function loadMasterData() {
             try {
-                const [prodRes, suppRes, entRes, unitRes, rackRes] = await Promise.all([
+                const [prodRes, suppRes, whRes, unitRes, rackRes] = await Promise.all([
                     fetch('/api/warehouse/products'),
                     fetch('/api/warehouse/suppliers'),
-                    fetch('/api/warehouse/entities'),
+                    fetch('/api/warehouses'),
                     fetch('/api/units'),
                     fetch('/api/rack-locations'),
                 ]);
                 products = await prodRes.json();
                 suppliers = await suppRes.json();
-                entities = await entRes.json();
+                warehouses = await whRes.json();
                 units = await unitRes.json();
                 rackLocations = await rackRes.json();
 
@@ -229,22 +229,23 @@
                 populateSelect('satuan_masuk', units, 'Pilih Satuan');
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
-                // ── Entity buttons ──
-                const entitasDiv = document.getElementById('entitas_tabs');
-                entitasDiv.innerHTML = '';
-                entities.forEach((e, i) => {
+                // ── Warehouse buttons ──
+                const warehousesDiv = document.getElementById('entitas_tabs');
+                warehousesDiv.innerHTML = '';
+                warehouses.forEach((w, i) => {
+                    const label = w.name + ' (' + w.code + ')';
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.id = 'btn_' + e.id;
-                    btn.textContent = e.name;
+                    btn.id = 'btn_' + w.id;
+                    btn.textContent = label;
                     btn.className = i === 0
                         ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
                         : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
-                    btn.onclick = () => selectEntitas(e.id);
-                    entitasDiv.appendChild(btn);
+                    btn.onclick = () => selectWarehouse(w.id);
+                    warehousesDiv.appendChild(btn);
                 });
-                if (entities.length > 0) {
-                    document.getElementById('entitas_pemilik').value = entities[0].id;
+                if (warehouses.length > 0) {
+                    document.getElementById('warehouse_pemilik').value = warehouses[0].id;
                 }
 
                 // ── Generate receipt number ──
@@ -279,12 +280,12 @@
             document.getElementById('no_bon').value = 'BON-' + dd + mm + yy + '-' + seq;
         }
 
-        function selectEntitas(entityId) {
-            document.getElementById('entitas_pemilik').value = entityId;
-            entities.forEach(e => {
-                const btn = document.getElementById('btn_' + e.id);
+        function selectWarehouse(warehouseId) {
+            document.getElementById('warehouse_pemilik').value = warehouseId;
+            warehouses.forEach(w => {
+                const btn = document.getElementById('btn_' + w.id);
                 if (btn) {
-                    btn.className = e.id === entityId
+                    btn.className = w.id == warehouseId
                         ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
                         : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
                 }
@@ -306,13 +307,15 @@
             // Auto-fill buy price
             document.getElementById('harga_beli').value = selectedProduct.price || 0;
 
-            // Generate batch code
-            const entityId = document.getElementById('entitas_pemilik').value || '';
+            // Generate batch code (use warehouse code for clarity)
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
+            const warehouse = warehouses.find(w => w.id == warehouseId);
+            const whCode = warehouse?.code || '';
             const now = new Date();
             const dateStr = String(now.getFullYear()) +
                 String(now.getMonth() + 1).padStart(2, '0') +
                 String(now.getDate()).padStart(2, '0');
-            document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + entityId + '-' + dateStr;
+            document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + whCode + '-' + dateStr;
 
             calculateConversion();
         }
@@ -408,7 +411,7 @@
             const rackId = document.getElementById('rak_select').value;
             const rack = rackLocations.find(r => r.id == rackId);
             const batchCode = document.getElementById('kode_batch').value;
-            const entityId = document.getElementById('entitas_pemilik').value;
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
             const discountPercent = parseFloat(document.getElementById('disc1').value) || 0;
             const secondDiscountPercent = parseFloat(document.getElementById('disc2').value) || 0;
@@ -428,7 +431,7 @@
                 rakId: rackId,
                 rakCode: rack ? rack.code : '-',
                 buyPrice: hargaBeli,
-                entityId: entityId,
+                warehouseId: warehouseId,
                 discountPercent: discountPercent,
                 secondDiscountPercent: secondDiscountPercent,
             });
@@ -456,8 +459,8 @@
             const supplierId = document.getElementById('supplier_select').value;
             if (!supplierId) { SwalError('Kesalahan', 'Pilih supplier!'); return; }
 
-            const entityId = document.getElementById('entitas_pemilik').value;
-            if (!entityId) { SwalError('Kesalahan', 'Pilih entitas pemilik!'); return; }
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
+            if (!warehouseId) { SwalError('Kesalahan', 'Pilih gudang!'); return; }
 
             const receiptNumber = document.getElementById('no_bon').value;
 
@@ -478,7 +481,7 @@
                     body: JSON.stringify({
                         receipt_number: receiptNumber,
                         supplier_id: parseInt(supplierId),
-                        entity_id: parseInt(entityId),
+                        warehouse_id: parseInt(warehouseId),
                         received_date: new Date().toISOString().split('T')[0],
                         notes: '',
                         items: addedItems.map((item, idx) => ({

@@ -31,14 +31,15 @@
             if (!res.ok) return;
             const data = await res.json();
 
-            data.entities.forEach(entity => {
+            data.warehouses.forEach(w => {
                 const opt = document.createElement('option');
-                opt.value = entity.id;
-                opt.textContent = entity.name;
+                opt.value = w.id;
+                const label = w.name + ' (' + w.code + ')';
+                opt.textContent = label;
                 select.appendChild(opt);
             });
 
-            select.value = data.entity_id ?? '';
+            select.value = data.warehouse_id ?? '';
         } catch (e) {
             console.error('loadSwitcher:', e);
         }
@@ -52,7 +53,7 @@
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: JSON.stringify({ entity_id: select.value || null }),
+                body: JSON.stringify({ warehouse_id: select.value || null }),
             });
             if (!res.ok) throw new Error('Gagal mengganti gudang aktif');
             window.location.reload();

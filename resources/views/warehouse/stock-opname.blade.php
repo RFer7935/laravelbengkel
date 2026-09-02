@@ -33,8 +33,8 @@
                         </button>
                     </div>
                     <div class="flex items-center gap-3">
-                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang / Entitas</label>
-                        <select id="opname-entity-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang</label>
+                        <select id="opname-warehouse-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Memuat...</option>
                         </select>
                     </div>
@@ -190,22 +190,26 @@
 // ── Global state ──
 let products = [];
 
-// ── Load entities for the header select ──
-async function loadEntities() {
+// ── Load warehouses for the header select ──
+async function loadWarehouses() {
     try {
-        const res = await fetch('/api/warehouse/entities');
-        const entities = await res.json();
-        const select = document.getElementById('opname-entity-id');
-        select.innerHTML = entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+        const res = await fetch('/api/warehouses');
+        const warehouses = await res.json();
+        const select = document.getElementById('opname-warehouse-id');
+        select.innerHTML = warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join('');
     } catch (e) {
-        console.error('loadEntities:', e);
+        console.error('loadWarehouses:', e);
     }
 }
 
 // ── Load products from API ──
 async function loadProducts() {
     try {
-        const res = await fetch('/api/warehouse/products');
+        const warehouseId = document.getElementById('opname-warehouse-id').value;
+        const url = warehouseId
+            ? `/api/warehouse/products?warehouse_id=${warehouseId}`
+            : '/api/warehouse/products';
+        const res = await fetch(url);
         products = await res.json();
         document.getElementById('products_count').textContent = products.length + ' produk';
         renderTable();
@@ -306,14 +310,14 @@ async function submitStockOpname() {
     btn.textContent = 'Memproses...';
 
     try {
-        const entityId = document.getElementById('opname-entity-id').value;
+        const warehouseId = document.getElementById('opname-warehouse-id').value;
         const res = await fetch('/api/warehouse/stock-opname', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
             },
-            body: JSON.stringify({ entity_id: entityId || null, adjustments })
+            body: JSON.stringify({ warehouse_id: warehouseId || null, adjustments })
         });
 
         const data = await res.json();
@@ -578,7 +582,7 @@ function applyImportedOpname() {
 
 // ── Init ──
 document.addEventListener('DOMContentLoaded', function() {
-    loadEntities();
+    loadWarehouses();
     loadProducts();
     loadOpnameHistory();
 });
