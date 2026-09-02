@@ -23,6 +23,7 @@ class Product extends Model
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
         'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path',
+        'hpp_method', 'is_sellable',
     ];
 
     protected $casts = [
@@ -33,6 +34,8 @@ class Product extends Model
         'min_stock_threshold' => 'integer',
         'is_flagged_for_alert' => 'boolean',
         'is_tax_exempt' => 'boolean',
+        'is_sellable' => 'boolean',
+        'hpp_method' => 'string',
     ];
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown'];
