@@ -9,56 +9,57 @@ use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    /**
-     * List all products with relations.
-     */
+    private const MASTER_RELATIONS = [
+        'category',
+        'brand',
+        'baseUnit',
+        'rackLocation.entity',
+        'barcodes',
+        'aliases',
+        'motorcycleTypes',
+        'unitConversions.fromUnit',
+        'unitConversions.toUnit',
+        'details.barcodes',
+        'details',
+    ];
+
     public function index(Request $request): JsonResponse
     {
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
+        $query = Product::with(self::MASTER_RELATIONS);
 
-        // Filter by product_type
         if ($request->has('product_type')) {
             $query->where('product_type', $request->input('product_type'));
         }
 
-        // Filter by category
         if ($request->has('category_id')) {
             $query->where('category_id', $request->input('category_id'));
         }
 
         $products = $query->orderBy('name')->get();
 
-        return response()->json($products);
+        return response()->json($this->safeProducts($products, $request));
     }
 
-    /**
-     * FULLTEXT search for products (M5-1 prep).
-     */
     public function search(Request $request): JsonResponse
     {
         $term = $request->input('q', '');
-        $query = Product::with(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
+        $query = Product::with(self::MASTER_RELATIONS);
 
         if (!empty(trim($term))) {
             $query->search($term);
         }
 
-        return response()->json($query->limit(50)->get());
+        return response()->json($this->safeProducts($query->limit(50)->get(), $request));
     }
 
-    /**
-     * Show single product with all relations.
-     */
-    public function show(Product $product): JsonResponse
+    public function show(Request $request, Product $product): JsonResponse
     {
-        $product->load(['category', 'brand', 'baseUnit', 'rackLocation.entity', 'barcodes', 'aliases', 'motorcycleTypes', 'suppliers', 'bundle', 'serviceBom', 'unitConversions.fromUnit', 'unitConversions.toUnit']);
+        $product->load(self::MASTER_RELATIONS);
+        $product->load(['suppliers', 'bundle', 'serviceBom']);
 
-        return response()->json($product);
+        return response()->json($this->safeProduct($product, $request));
     }
 
-    /**
-     * Create a product with nested barcodes, aliases, and motorcycle type tags.
-     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -76,6 +77,17 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
+            'hpp_method' => [
+                'nullable',
+                function ($attribute, $value, $fail) {
+                    if ($value === 'lifo') {
+                        $fail("Metode HPP 'lifo' dilarang oleh PSAK 14 / IAS 2. Hanya 'fifo' dan 'average' yang didukung.");
+                    } elseif ($value !== null && $value !== '' && !in_array($value, ['fifo', 'average'], true)) {
+                        $fail("Metode HPP tidak valid. Hanya 'fifo' dan 'average' yang didukung.");
+                    }
+                },
+            ],
+            'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
@@ -97,7 +109,6 @@ class ProductController extends Controller
             $validated['image_path'] = '/storage/' . $path;
         }
 
-        // Extract nested data
         $barcodes = $validated['barcodes'] ?? [];
         $aliases = $validated['aliases'] ?? [];
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? [];
@@ -107,50 +118,44 @@ class ProductController extends Controller
 
         unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
+        $validated['hpp_method'] = $validated['hpp_method'] ?? 'fifo';
+        $validated['is_sellable'] = $validated['is_sellable'] ?? true;
+
         $this->assertNoConversionDuplicatesOrCycles($unitConversions);
 
         $product = Product::create($validated);
 
-        // Set HPP (encrypted)
         if ($hpp !== null) {
             $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
         }
         $product->is_original = $isOriginal;
         $product->save();
 
-        // Create barcodes
         foreach ($barcodes as $barcode) {
             $product->barcodes()->create(['barcode' => $barcode]);
         }
 
-        // Create aliases
         foreach ($aliases as $alias) {
             $product->aliases()->create(['alias' => $alias]);
         }
 
-        // Attach motorcycle types
         if (!empty($motorcycleTypeIds)) {
             $product->motorcycleTypes()->sync($motorcycleTypeIds);
         }
 
-        // Create unit conversions
         foreach ($unitConversions as $conversion) {
             $product->unitConversions()->create($conversion);
         }
 
-        // Rebuild search text after saving relations
         $product->load(['barcodes', 'aliases']);
         $product->rebuildSearchText();
         $product->save();
 
-        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']), 201);
+        $product->load(self::MASTER_RELATIONS);
+
+        return response()->json($this->safeProduct($product, $request), 201);
     }
 
-    /**
-     * Reject a batch of product unit conversion rows that contain a
-     * duplicate (from_unit_id, to_unit_id) pair, a direct A→B / B→A cycle,
-     * or an indirect inconsistent cycle (A→B→C→A with conflicting factors).
-     */
     private function assertNoConversionDuplicatesOrCycles(array $conversions): void
     {
         $seenPairs = [];
@@ -177,17 +182,6 @@ class ProductController extends Controller
         $this->assertNoIndirectCycle($conversions);
     }
 
-    /**
-     * Detect indirect inconsistent cycles in the conversion graph.
-     *
-     * Builds a bidirectional graph from the batch (each rule A→B with factor F
-     * also implies edge B→A with weight 1/F) and BFS from every node. If a
-     * node is reachable via two paths with different total factors, the cycle
-     * is inconsistent and the validation fails.
-     *
-     * Consistent cycles (same factor via different paths) are allowed — they
-     * are redundant but not contradictory.
-     */
     private function assertNoIndirectCycle(array $conversions): void
     {
         if (count($conversions) < 2) {
@@ -244,15 +238,8 @@ class ProductController extends Controller
         }
     }
 
-    /**
-     * Update product and nested relations.
-     */
     public function update(Request $request, Product $product): JsonResponse
     {
-        // Inline-edit engine sends a single changed field per PUT as a scalar.
-        // The Persamaan (aliases) column is a HasMany relation, so accept it as
-        // a CSV string (e.g. "alias one, alias two") and normalize to an array
-        // before validation — otherwise the array rule would reject a raw string.
         $aliasesRaw = $request->input('aliases');
         if (is_string($aliasesRaw)) {
             $normalized = array_values(array_filter(array_map('trim', explode(',', $aliasesRaw)))) ?: [];
@@ -261,10 +248,6 @@ class ProductController extends Controller
             $request->merge(['aliases' => []]);
         }
 
-        // The inline-edit engine sends a single changed scalar per PUT. The Barcode
-        // column maps to the multi-value `barcodes` HasMany relation, so accept it as
-        // a CSV string ("b1, b2") and normalize into the `barcodes` array the
-        // controller already syncs below.
         $barcodeRaw = $request->input('barcode');
         if (is_string($barcodeRaw) && $barcodeRaw !== '') {
             $request->merge(['barcodes' => array_values(array_filter(array_map('trim', explode(',', $barcodeRaw))))]);
@@ -287,6 +270,17 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
+            'hpp_method' => [
+                'sometimes',
+                function ($attribute, $value, $fail) {
+                    if ($value === 'lifo') {
+                        $fail("Metode HPP 'lifo' dilarang oleh PSAK 14 / IAS 2. Hanya 'fifo' dan 'average' yang didukung.");
+                    } elseif ($value !== null && $value !== '' && !in_array($value, ['fifo', 'average'], true)) {
+                        $fail("Metode HPP tidak valid. Hanya 'fifo' dan 'average' yang didukung.");
+                    }
+                },
+            ],
+            'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
             'specification' => 'sometimes|nullable|string|max:65535',
@@ -310,7 +304,6 @@ class ProductController extends Controller
             $validated['image_path'] = '/storage/' . $path;
         }
 
-        // Extract nested data
         $barcodes = $validated['barcodes'] ?? null;
         $aliases = $validated['aliases'] ?? null;
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? null;
@@ -328,7 +321,6 @@ class ProductController extends Controller
             $product->update($validated);
         }
 
-        // Update HPP
         if ($hpp !== null) {
             $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
             $product->save();
@@ -338,7 +330,6 @@ class ProductController extends Controller
             $product->save();
         }
 
-        // Sync barcodes
         if ($barcodes !== null) {
             $product->barcodes()->delete();
             foreach ($barcodes as $barcode) {
@@ -346,7 +337,6 @@ class ProductController extends Controller
             }
         }
 
-        // Sync aliases
         if ($aliases !== null) {
             $product->aliases()->delete();
             foreach ($aliases as $alias) {
@@ -354,12 +344,10 @@ class ProductController extends Controller
             }
         }
 
-        // Sync motorcycle types
         if ($motorcycleTypeIds !== null) {
             $product->motorcycleTypes()->sync($motorcycleTypeIds);
         }
 
-        // Sync unit conversions
         if ($unitConversions !== null) {
             $product->unitConversions()->delete();
             foreach ($unitConversions as $conversion) {
@@ -367,21 +355,67 @@ class ProductController extends Controller
             }
         }
 
-        // Rebuild search text
         $product->load(['barcodes', 'aliases']);
         $product->rebuildSearchText();
         $product->save();
 
-        return response()->json($product->load(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'motorcycleTypes', 'unitConversions.fromUnit', 'unitConversions.toUnit']));
+        $product->load(self::MASTER_RELATIONS);
+
+        return response()->json($this->safeProduct($product, $request));
     }
 
-    /**
-     * Soft delete product.
-     */
     public function destroy(Product $product): JsonResponse
     {
         $product->delete();
 
         return response()->json(['message' => 'Produk berhasil dihapus (soft delete).']);
+    }
+
+    private function safeProduct(Product $product, ?Request $request = null): array
+    {
+        $data = $product->toArray();
+
+        if ($this->isSuperAdmin($request)) {
+            return $data;
+        }
+
+        return $this->stripSensitive($data);
+    }
+
+    private function safeProducts($products, ?Request $request = null): array
+    {
+        return $products->map(function ($product) use ($request) {
+            return $this->safeProduct($product, $request);
+        })->toArray();
+    }
+
+    private function isSuperAdmin(?Request $request): bool
+    {
+        if ($request === null) {
+            return false;
+        }
+
+        $user = $request->user();
+        if ($user === null) {
+            return false;
+        }
+
+        return method_exists($user, 'hasRole') ? $user->hasRole('super_admin') : false;
+    }
+
+    private function stripSensitive(array $data): array
+    {
+        unset($data['hpp'], $data['hpp_encrypted']);
+
+        if (isset($data['details']) && is_array($data['details'])) {
+            foreach ($data['details'] as &$detail) {
+                if (is_array($detail)) {
+                    unset($detail['hpp'], $detail['hpp_encrypted']);
+                }
+            }
+            unset($detail);
+        }
+
+        return $data;
     }
 }
