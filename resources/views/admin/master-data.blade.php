@@ -1887,9 +1887,9 @@
                 const skuVal = p.sku || '';
 
                 // Harga Produk: price_tier_1 (modal) & price_tier_2 (HET)
-                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400">HET ${formatRp(p.price_tier_2)}</div>`;
+                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : ''}">HET ${formatRp(p.price_tier_2)}</div>`;
                 // Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan)
-                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400">${formatRp(p.price_tier_4)}</div>`;
+                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400" data-field="price_tier_4" data-value="${p.price_tier_4 != null ? Math.round(parseFloat(p.price_tier_4)) : ''}">${formatRp(p.price_tier_4)}</div>`;
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
