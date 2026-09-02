@@ -55,7 +55,7 @@ class ProductStockBreakdownDusTest extends TestCase
         ]);
     }
 
-    protected function stockIn(Product $product, float $qty, int $entityId = null): void
+    protected function stockIn(Product $product, float $qty, ?int $entityId = null): void
     {
         StockBatch::create([
             'product_id' => $product->id,

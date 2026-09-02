@@ -11,6 +11,7 @@ use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -20,8 +21,8 @@ class WarehouseSwitcherTest extends TestCase
     use RefreshDatabase;
 
     protected User $gudangUser;
-    protected Entity $gudangA;
-    protected Entity $gudangB;
+    protected Warehouse $warehouseA;
+    protected Warehouse $warehouseB;
 
     protected function setUp(): void
     {
@@ -32,11 +33,27 @@ class WarehouseSwitcherTest extends TestCase
         $gudangRole = Role::where('name', 'gudang')->first();
         $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
 
-        $this->gudangA = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
-        $this->gudangB = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
+        // Create entities (as per brief, entities still named Gudang A/B/C)
+        $entityA = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
+        $entityB = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
+
+        // Create warehouses linked to entities
+        $this->warehouseA = Warehouse::create([
+            'entity_id' => $entityA->id,
+            'name' => 'Gudang A',
+            'code' => 'WH-01',
+            'is_active' => true,
+        ]);
+
+        $this->warehouseB = Warehouse::create([
+            'entity_id' => $entityB->id,
+            'name' => 'Gudang B',
+            'code' => 'WH-02',
+            'is_active' => true,
+        ]);
     }
 
-    private function makeProductWithStock(Entity $entity, float $qty): Product
+    private function makeProductWithStock(Warehouse $warehouse, float $qty): Product
     {
         static $counter = 0;
         $counter++;
@@ -55,7 +72,8 @@ class WarehouseSwitcherTest extends TestCase
 
         StockBatch::create([
             'product_id'         => $product->id,
-            'entity_id'          => $entity->id,
+            'entity_id'          => $warehouse->entity_id,
+            'warehouse_id'       => $warehouse->id,
             'supplier_id'        => $supplier->id,
             'purchase_price'     => 1000,
             'quantity_received'  => $qty,
@@ -73,35 +91,36 @@ class WarehouseSwitcherTest extends TestCase
             'code' => 'RAK-UMUM-1',
         ]);
 
-        $this->assertNull($rack->entity_id);
-        $this->assertDatabaseHas('rack_locations', ['code' => 'RAK-UMUM-1', 'entity_id' => null]);
+        $this->assertNull($rack->warehouse_id);
+        $this->assertDatabaseHas('rack_locations', ['code' => 'RAK-UMUM-1', 'warehouse_id' => null]);
     }
 
-    public function test_active_entity_api_requires_auth(): void
+    public function test_active_warehouse_api_requires_auth(): void
     {
         $response = $this->get('/api/warehouse/active-entity');
         $response->assertStatus(401);
     }
 
-    public function test_active_entity_defaults_to_null_and_can_be_switched(): void
+    public function test_active_warehouse_defaults_to_null_and_can_be_switched(): void
     {
         $response = $this->actingAs($this->gudangUser)->get('/api/warehouse/active-entity');
-        $response->assertOk()->assertJson(['entity_id' => null]);
+        $response->assertOk()->assertJson(['warehouse_id' => null]);
 
         $response = $this->actingAs($this->gudangUser)
-            ->postJson('/api/warehouse/active-entity', ['entity_id' => $this->gudangA->id]);
-        $response->assertOk()->assertJson(['entity_id' => $this->gudangA->id]);
+            ->postJson('/api/warehouse/active-entity', ['warehouse_id' => $this->warehouseA->id]);
+        $response->assertOk()->assertJson(['warehouse_id' => $this->warehouseA->id]);
 
         $response = $this->actingAs($this->gudangUser)->get('/api/warehouse/active-entity');
-        $response->assertOk()->assertJson(['entity_id' => $this->gudangA->id]);
+        $response->assertOk()->assertJson(['warehouse_id' => $this->warehouseA->id]);
     }
 
-    public function test_switching_active_entity_scopes_product_stock(): void
+    public function test_switching_active_warehouse_scopes_product_stock(): void
     {
-        $product = $this->makeProductWithStock($this->gudangA, 10);
+        $product = $this->makeProductWithStock($this->warehouseA, 10);
         StockBatch::create([
             'product_id'         => $product->id,
-            'entity_id'          => $this->gudangB->id,
+            'entity_id'          => $this->warehouseB->entity_id,
+            'warehouse_id'       => $this->warehouseB->id,
             'supplier_id'        => Supplier::first()->id,
             'purchase_price'     => 1000,
             'quantity_received'  => 5,
@@ -116,23 +135,23 @@ class WarehouseSwitcherTest extends TestCase
         $row = collect($response->json())->firstWhere('id', $product->id);
         $this->assertEquals(15, $row['stock']);
 
-        // Switch to Gudang A: stock scoped to that warehouse only.
+        // Switch to Warehouse A: stock scoped to that warehouse only.
         $this->actingAs($this->gudangUser)
-            ->postJson('/api/warehouse/active-entity', ['entity_id' => $this->gudangA->id]);
+            ->postJson('/api/warehouse/active-entity', ['warehouse_id' => $this->warehouseA->id]);
 
         $response = $this->actingAs($this->gudangUser)->getJson('/api/warehouse/products');
         $row = collect($response->json())->firstWhere('id', $product->id);
         $this->assertEquals(10, $row['stock']);
     }
 
-    public function test_switching_active_entity_scopes_rack_locations_but_keeps_unassigned_racks(): void
+    public function test_switching_active_warehouse_scopes_rack_locations_but_keeps_unassigned_racks(): void
     {
-        $rackA = RackLocation::create(['code' => 'RAK-A1', 'entity_id' => $this->gudangA->id]);
-        $rackB = RackLocation::create(['code' => 'RAK-B1', 'entity_id' => $this->gudangB->id]);
+        $rackA = RackLocation::create(['code' => 'RAK-A1', 'warehouse_id' => $this->warehouseA->id]);
+        $rackB = RackLocation::create(['code' => 'RAK-B1', 'warehouse_id' => $this->warehouseB->id]);
         $rackUmum = RackLocation::create(['code' => 'RAK-UMUM']);
 
         $this->actingAs($this->gudangUser)
-            ->postJson('/api/warehouse/active-entity', ['entity_id' => $this->gudangA->id]);
+            ->postJson('/api/warehouse/active-entity', ['warehouse_id' => $this->warehouseA->id]);
 
         $response = $this->actingAs($this->gudangUser)->getJson('/api/warehouse/rack-locations');
         $codes = collect($response->json())->pluck('code');

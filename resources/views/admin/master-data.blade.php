@@ -1148,6 +1148,8 @@
             renderLookupTable('table-kategori', categories);
             renderLookupTable('table-rak', rackLocations);
             renderLookupTable('table-supplier', suppliers);
+            renderList('list-brand', brands, 'name');
+            renderList('list-unit', units, 'name');
             // Derive unique entities from rack locations for the entity_id select options
             const entityMap = new Map();
             rackLocations.forEach(r => { if (r.entity?.id) entityMap.set(r.entity.id, r.entity); });
@@ -1168,6 +1170,36 @@
                 'list-supplier': 'supplier'
             };
             const type = typeMap[listId];
+
+            list.innerHTML = items.map(item => {
+                let imgHtml = '';
+                let editHtml = '';
+                if (listId === 'list-rak') {
+                    if (item.image_path || item.image_url) {
+                        const imgUrl = item.image_path || item.image_url;
+                        imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer" title="Lihat Foto Rak">Foto</button>`;
+                    }
+                    editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
+                } else {
+                    editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
+                }
+                const entityName = (listId === 'list-rak' && item.entity) ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity.name})</span>` : '';
+                return `<li class="py-2.5 flex justify-between items-center">
+                    <span class="truncate max-w-[170px]">${item[field]}${entityName}</span>
+                    <div class="flex items-center gap-1.5">
+                        ${imgHtml}
+                        ${editHtml}
+                        <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>
+                    </div>
+                </li>`;
+            }).join('');
+            // Update count
+            const parent = list.closest('.space-y-4');
+            if (parent) {
+                const badge = parent.querySelector('span.rounded-full');
+                if (badge) badge.innerText = `Total: ${items.length}`;
+            }
+        }
 
         function renderLookupTable(tableId, items) {
             const tbody = document.getElementById(tableId + '-body');
