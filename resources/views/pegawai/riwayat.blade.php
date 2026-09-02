@@ -24,7 +24,7 @@
 
                 <!-- Title -->
                 <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-2">
-                    🚧 Modul Dalam Pengembangan
+                    Modul Dalam Pengembangan
                 </h2>
                 <p class="text-slate-500 text-sm leading-relaxed mb-2">
                     Modul <span class="font-bold text-slate-700">Riwayat Pengerjaan</span> sedang dalam tahap pengembangan dan akan segera tersedia.

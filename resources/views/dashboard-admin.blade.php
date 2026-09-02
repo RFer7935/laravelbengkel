@@ -97,7 +97,7 @@
                     <!-- Online Users Panel -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                         <div class="flex justify-between items-center mb-3">
-                            <h3 class="text-sm font-bold text-slate-800">⚑ Pengguna Online</h3>
+                            <h3 class="text-sm font-bold text-slate-800">Pengguna Online</h3>
                             <span id="online-count" class="text-[11px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full">-</span>
                         </div>
                         <div id="online-users-list" class="space-y-2.5 max-h-48 overflow-y-auto">
@@ -215,7 +215,7 @@
                 <div class="flex flex-wrap gap-4 mt-3 text-[11px] text-slate-400">
                     <span>⏱ Uptime: <strong id="health-uptime" class="text-slate-500">-</strong></span>
                     <span>⊕ PHP: <strong id="health-php-version" class="text-slate-500">-</strong></span>
-                    <span>⚙ Laravel: <strong id="health-laravel-version" class="text-slate-500">-</strong></span>
+                    <span>Laravel: <strong id="health-laravel-version" class="text-slate-500">-</strong></span>
                     <span>▣ CPU Load: <strong id="health-cpu" class="text-slate-500">-</strong></span>
                     <span>↻ Auto-refresh: <strong class="text-emerald-600">30 detik</strong></span>
                 </div>

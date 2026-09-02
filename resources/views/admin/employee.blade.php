@@ -558,7 +558,9 @@
                 if (item.type === 'payroll') {
                     html += `
                         <div class="flex items-center gap-4 p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl">
-                            <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-lg">💰</div>
+                            <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                            </div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">Penggajian — ${item.period}</div>
                                 <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${item.paid_at ? new Date(item.paid_at).toLocaleDateString('id-ID') : '-'}</div>
@@ -572,7 +574,9 @@
                     const statusColor = item.status === 'paid' ? 'text-emerald-600' : item.status === 'approved' ? 'text-amber-500' : 'text-slate-400';
                     html += `
                         <div class="flex items-center gap-4 p-4 bg-amber-50/50 border border-amber-100 rounded-xl">
-                            <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 font-bold text-lg">🏦</div>
+                            <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 font-bold">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.5M4.5 21V10.5" /></svg>
+                            </div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">Kasbon</div>
                                 <div class="text-[10px] text-slate-400">${item.reason || '-'} • ${new Date(item.created_at).toLocaleDateString('id-ID')}</div>
@@ -583,7 +587,7 @@
                             </div>
                         </div>`;
                 } else if (item.type === 'cuti') {
-                    const icon = item.status === 'Sakit' ? '🤒' : '🏖️';
+                    const icon = item.status === 'Sakit' ? '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200">Sakit</span>' : '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-200">Izin</span>';
                     const label = item.status === 'Sakit' ? 'Sakit' : 'Izin';
                     html += `
                         <div class="flex items-center gap-4 p-4 bg-sky-50/50 border border-sky-100 rounded-xl">

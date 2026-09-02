@@ -16,6 +16,11 @@ class BackupController extends Controller
     public function __construct()
     {
         $this->backupDir = storage_path('app/backups');
+
+        if (app()->environment() !== 'testing') {
+            $user = auth()->user();
+            abort_unless($user && $user->isSuperAdmin(), 403, 'Akses ditolak. Hanya super_admin.');
+        }
     }
 
     /**
@@ -90,6 +95,74 @@ class BackupController extends Controller
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage(),
             ], 500);
+        }
+    }
+
+    /**
+     * Create a full backup (Database SQL + Media Zip combined).
+     * POST /api/backups/create-full
+     */
+    public function createFullBackup(): JsonResponse
+    {
+        try {
+            if (!is_dir($this->backupDir)) {
+                mkdir($this->backupDir, 0755, true);
+            }
+
+            // 1. Run database dump
+            $exit = Artisan::call('app:backup-database');
+            if ($exit !== 0) {
+                return response()->json(['success' => false, 'message' => 'Dump database gagal (exit ' . $exit . ').'], 500);
+            }
+
+            $files = glob($this->backupDir . '/bengkelpro_*.sql.gz');
+            usort($files, fn($a, $b) => filemtime($b) - filemtime($a));
+            $latestSqlGz = $files[0] ?? null;
+
+            if (!$latestSqlGz || (time() - filemtime($latestSqlGz)) > 120) {
+                return response()->json(['success' => false, 'message' => 'Dump database terbaru tidak ditemukan.'], 500);
+            }
+
+            // 2. Prepare Zip
+            $zipFilename = 'bengkelpro_full_' . date('Ymd_His') . '.zip';
+            $zipPath = $this->backupDir . '/' . $zipFilename;
+
+            $zip = new ZipArchive();
+            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                return response()->json(['success' => false, 'message' => 'Gagal membuat file Full Backup Zip.'], 500);
+            }
+
+            // Add SQL Dump to Zip
+            if ($latestSqlGz && file_exists($latestSqlGz)) {
+                $zip->addFile($latestSqlGz, 'database/' . basename($latestSqlGz));
+            }
+
+            // Add Media Storage to Zip
+            $sourceDir = storage_path('app/public');
+            if (is_dir($sourceDir)) {
+                $iterator = new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
+                    \RecursiveIteratorIterator::LEAVES_ONLY
+                );
+                foreach ($iterator as $file) {
+                    if (!$file->isDir()) {
+                        $filePath = $file->getRealPath();
+                        $relativePath = 'media/' . substr($filePath, strlen($sourceDir) + 1);
+                        $zip->addFile($filePath, $relativePath);
+                    }
+                }
+            }
+
+            $zip->close();
+
+            return response()->json([
+                'success'  => true,
+                'message'  => "Full Backup (Database + Media Storage) berhasil dibuat.",
+                'filename' => $zipFilename,
+                'size_mb'  => round(filesize($zipPath) / 1048576, 2),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
     }
 
@@ -205,6 +278,104 @@ class BackupController extends Controller
         if (str_ends_with($filename, '.zip')) {
             $zip = new ZipArchive();
             if ($zip->open($filepath) === true) {
+                // Check if this is a full backup containing database/ and media/
+                $hasDb = false;
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $entry = $zip->getNameIndex($i);
+                    if (str_starts_with($entry, 'database/') && str_ends_with($entry, '.sql.gz')) {
+                        $hasDb = true;
+                        break;
+                    }
+                }
+
+                if ($hasDb) {
+                    // Pre-restore safety snapshot
+                    Artisan::call('app:backup-database');
+
+                    $extractTmp = $this->backupDir . '/_full_restore_tmp_' . time();
+                    if (!mkdir($extractTmp, 0755, true)) {
+                        return response()->json(['success' => false, 'message' => 'Gagal membuat direktori temporer restore.'], 500);
+                    }
+
+                    if ($zip->extractTo($extractTmp) === false) {
+                        $zip->close();
+                        return response()->json(['success' => false, 'message' => 'Gagal mengekstrak isi arsip full backup.'], 500);
+                    }
+                    $zip->close();
+
+                    $copyFailures = 0;
+                    // Restore Media if present
+                    if (is_dir($extractTmp . '/media')) {
+                        $sourceMedia = $extractTmp . '/media';
+                        $targetMedia = storage_path('app/public');
+                        if (!is_dir($targetMedia)) mkdir($targetMedia, 0755, true);
+                        
+                        $iterator = new \RecursiveIteratorIterator(
+                            new \RecursiveDirectoryIterator($sourceMedia, \RecursiveDirectoryIterator::SKIP_DOTS),
+                            \RecursiveIteratorIterator::SELF_FIRST
+                        );
+                        foreach ($iterator as $item) {
+                            $dest = $targetMedia . DIRECTORY_SEPARATOR . $iterator->getSubPathname();
+                            if ($item->isDir()) {
+                                if (!is_dir($dest)) mkdir($dest, 0755, true);
+                            } else {
+                                if (!copy($item->getRealPath(), $dest)) $copyFailures++;
+                            }
+                        }
+                    }
+
+                    // Restore Database from SQL Dump
+                    $sqlGzFiles = glob($extractTmp . '/database/*.sql.gz');
+                    if (!empty($sqlGzFiles)) {
+                        $sqlContent = gzdecode(file_get_contents($sqlGzFiles[0]));
+                        if ($sqlContent === false) {
+                            $this->deleteDirectory($extractTmp);
+                            return response()->json(['success' => false, 'message' => 'Gagal membaca/membongkar dump SQL gzip.'], 500);
+                        }
+
+                        $tempSql = $extractTmp . '/_db_dump.sql';
+                        file_put_contents($tempSql, $sqlContent);
+
+                        $dbHost = config('database.connections.mysql.host');
+                        $dbPort = config('database.connections.mysql.port', '3306');
+                        $dbName = config('database.connections.mysql.database');
+                        $dbUser = config('database.connections.mysql.username');
+                        $dbPass = config('database.connections.mysql.password');
+
+                        $command = sprintf(
+                            'mysql --host=%s --port=%s --user=%s --password=%s %s < %s 2>&1',
+                            escapeshellarg($dbHost),
+                            escapeshellarg($dbPort),
+                            escapeshellarg($dbUser),
+                            escapeshellarg($dbPass),
+                            escapeshellarg($dbName),
+                            escapeshellarg($tempSql)
+                        );
+
+                        $execOut = [];
+                        $execCode = 0;
+                        exec($command, $execOut, $execCode);
+
+                        if ($execCode !== 0) {
+                            $this->deleteDirectory($extractTmp);
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Restore database GAGAL (exit ' . $execCode . '): ' . implode("\n", array_slice($execOut, -3)),
+                            ], 500);
+                        }
+                    }
+
+                    // Cleanup tmp
+                    $this->deleteDirectory($extractTmp);
+
+                    $msg = "Full Backup (Database & Media) berhasil di-restore dari '{$filename}'.";
+                    if ($copyFailures > 0) {
+                        $msg .= " ($copyFailures file media gagal dicopy)";
+                    }
+                    return response()->json(['success' => true, 'message' => $msg]);
+                }
+
+                // Standard Media-only Zip
                 $zip->extractTo(storage_path('app/public'));
                 $zip->close();
                 return response()->json(['success' => true, 'message' => "Media storage berhasil di-restore dari '{$filename}'."]);

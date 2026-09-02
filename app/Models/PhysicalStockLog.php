@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class PhysicalStockLog extends Model
+{
+    protected $fillable = [
+        'product_id',
+        'entity_id',
+        'rack_id',
+        'reference_type',
+        'reference_id',
+        'event_type',
+        'qty_before',
+        'qty_change',
+        'qty_after',
+        'notes',
+        'user_id',
+    ];
+
+    protected $casts = [
+        'qty_before' => 'float',
+        'qty_change' => 'float',
+        'qty_after'  => 'float',
+    ];
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function entity(): BelongsTo
+    {
+        return $this->belongsTo(Entity::class);
+    }
+
+    public function rack(): BelongsTo
+    {
+        return $this->belongsTo(RackLocation::class, 'rack_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    // Helper method to quickly record physical stock movements
+    public static function record(array $data): self
+    {
+        return self::create([
+            'product_id'     => $data['product_id'],
+            'entity_id'      => $data['entity_id'] ?? null,
+            'rack_id'        => $data['rack_id'] ?? null,
+            'reference_type' => $data['reference_type'] ?? null,
+            'reference_id'   => $data['reference_id'] ?? null,
+            'event_type'     => $data['event_type'],
+            'qty_before'     => $data['qty_before'] ?? 0,
+            'qty_change'     => $data['qty_change'] ?? 0,
+            'qty_after'      => $data['qty_after'] ?? 0,
+            'notes'          => $data['notes'] ?? null,
+            'user_id'        => $data['user_id'] ?? auth()->id(),
+        ]);
+    }
+}

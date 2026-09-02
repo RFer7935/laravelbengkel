@@ -22,12 +22,12 @@ class RackLocationController extends Controller
             'code' => 'required|string|max:255|unique:rack_locations,code',
             'description' => 'nullable|string|max:500',
             'entity_id' => 'nullable|exists:entities,id',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('racks', 'public');
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'racks');
             $validated['image_path'] = '/storage/' . $path;
         }
 
@@ -45,12 +45,12 @@ class RackLocationController extends Controller
             'code' => 'sometimes|string|max:255|unique:rack_locations,code,' . $rackLocation->id,
             'description' => 'nullable|string|max:500',
             'entity_id' => 'nullable|exists:entities,id',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('racks', 'public');
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'racks');
             $validated['image_path'] = '/storage/' . $path;
         }
 

@@ -69,6 +69,14 @@
                         </div>
                     </div>
 
+                    <!-- Filter Gudang Switcher (Revisi #34) -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Pemilik (Switch)</label>
+                        <select id="warehouse_filter_select" onchange="filterRacksByWarehouse(this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-emerald-800 focus:outline-none focus:border-emerald-600 cursor-pointer">
+                            <option value="">Semua Gudang & Entitas</option>
+                        </select>
+                    </div>
+
                     <!-- 5. Catatan / Alasan (Full Width) -->
                     <div class="md:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Alasan Pemindahan Rak</label>
@@ -367,11 +375,53 @@
             }
         }
 
+        let warehouses = [];
+
+        async function loadWarehouses() {
+            try {
+                const res = await fetch('/api/warehouses');
+                warehouses = await res.json();
+                const sel = document.getElementById('warehouse_filter_select');
+                if (sel && warehouses.length > 0) {
+                    sel.innerHTML = '<option value="">Semua Gudang & Entitas</option>' +
+                        warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join('');
+                }
+            } catch (e) {
+                console.error('loadWarehouses:', e);
+            }
+        }
+
+        function filterRacksByWarehouse(warehouseId) {
+            const filteredRacks = warehouseId 
+                ? rackLocations.filter(r => r.warehouse_id == warehouseId)
+                : rackLocations;
+            renderRacksGrid(filteredRacks);
+        }
+
+        function renderRacksGrid(list) {
+            const grid = document.getElementById('racks_grid');
+            if (!grid) return;
+            if (!list || list.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-6 text-slate-400 text-xs font-semibold">Tidak ada rak pada gudang ini.</div>';
+                return;
+            }
+            grid.innerHTML = list.map(r => `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex justify-between items-center">
+                    <div>
+                        <div class="font-bold text-slate-800 text-xs">${r.code}</div>
+                        <div class="text-[10px] text-slate-400">${r.description || '-'}</div>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">${r.entity?.name || 'Umum'}</span>
+                </div>
+            `).join('');
+        }
+
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
             loadProducts();
             loadRackLocations();
             loadHistory();
+            loadWarehouses();
         });
     </script>
     @include('partials.footer-scripts')

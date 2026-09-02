@@ -1735,7 +1735,7 @@
                     return `
                         <tr class="hover:bg-slate-50/50" data-announcement-id="${a.id}" data-id="${a.id}">
                             <td class="px-3 py-3" onclick="event.stopPropagation()"><input type="checkbox" class="announcement-row-check" onchange="updateCopySelectedAnnouncementState()"></td>
-                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title" data-value="${String(a.title).replace(/"/g, '&quot;')}">${a.title} ${a.is_pinned ? '📌' : ''}</td>
+                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title" data-value="${String(a.title).replace(/"/g, '&quot;')}">${a.title} ${a.is_pinned ? '📌<span class="inline-flex items-center text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded ml-1">PIN</span>' : ''}</td>
                             <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate" data-field="content">${a.content}</td>
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center">${statusBadge}</td>

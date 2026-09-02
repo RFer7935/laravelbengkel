@@ -19,21 +19,27 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.03 0 1.9.693 2.166 1.638m-7.377 12.408-.077.077c-.3.3-.777.285-1.07-.034l-2.25-2.25a.75.75 0 1 1 1.06-1.06l1.72 1.72 8.28-8.28a.75.75 0 1 1 1.06 1.06l-9.13 9.13Z" />
                     </svg>
                     <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Perbandingan Stok Sistem vs Fisik</h2>
-                    <span class="ml-auto text-xs text-slate-400" id="products_count">Memuat...</span>
-                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('products_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
-                        Salin Tabel
-                    </button>
-                </div>
-                <div class="flex items-center gap-3">
-                    <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang / Entitas</label>
-                    <select id="opname-entity-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                        <option value="">Memuat...</option>
-                    </select>
-                </div>
+                    <div class="ml-auto flex items-center gap-3">
+                        <span class="text-xs text-slate-400" id="products_count">Memuat...</span>
+                        <button type="button" onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.5V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                            </svg>
+                            Import Excel Opname
+                        </button>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('products_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang / Entitas</label>
+                        <select id="opname-entity-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <option value="">Memuat...</option>
+                        </select>
+                    </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
-                           data-readonly-table="Draft sebelum submit -- tidak ada model/tabel StockOpname sama sekali, jadi tidak ada baris tersimpan untuk ditarget endpoint update. Butuh desain fitur baru (lihat usulan di laporan), bukan wiring biasa.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No</th>
@@ -122,6 +128,63 @@
         </div>
     </div>
 
+    <!-- Modal Import Excel Opname (Revisi #37) -->
+    <div id="modal_import_opname" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-6 space-y-5 flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-emerald-50 rounded-xl text-emerald-700">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Import Data Stock Opname (Excel/CSV)</h3>
+                        <p class="text-xs text-slate-400">Unggah file spreadsheet hasil perhitungan fisik stok</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 text-lg p-1 font-bold">&times;</button>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">Pilih File Spreadsheet (.xlsx, .xls, .csv)</label>
+                <div class="flex items-center gap-3">
+                    <input type="file" id="import_file_input" accept=".xlsx,.xls,.csv" class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl">
+                    <button type="button" onclick="previewImportExcel()" id="btn_preview_import" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors">
+                        Pratinjau File
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400">Format Kolom minimal: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">SKU / Barcode</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Stok Fisik</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Catatan (opsional)</code></p>
+            </div>
+
+            <!-- Pratinjau Table Result -->
+            <div class="flex-1 overflow-y-auto border border-slate-100 rounded-2xl min-h-[160px] p-2 bg-slate-50/50">
+                <div id="import_preview_placeholder" class="h-full flex flex-col items-center justify-center text-slate-400 text-xs py-8">
+                    <span>Pilih file lalu klik "Pratinjau File" untuk melihat hasil pembacaan.</span>
+                </div>
+                <table id="import_preview_table" class="w-full text-left text-xs divide-y divide-slate-100 hidden">
+                    <thead>
+                        <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white">
+                            <th class="p-2">SKU / Barcode</th>
+                            <th class="p-2">Nama Produk</th>
+                            <th class="p-2 text-center">Sistem</th>
+                            <th class="p-2 text-center">Fisik</th>
+                            <th class="p-2 text-center">Selisih</th>
+                            <th class="p-2">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="import_preview_tbody" class="divide-y divide-slate-100 bg-white font-medium"></tbody>
+                </table>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="flex justify-end gap-3 border-t border-slate-100 pt-3">
+                <button type="button" onclick="closeImportModal()" class="px-5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                <button type="button" onclick="applyImportedOpname()" id="btn_apply_import" disabled class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors">Terapkan Ke Tabel</button>
+            </div>
+        </div>
+    </div>
 <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
 <script>
 // ── Global state ──
@@ -291,7 +354,7 @@ async function loadOpnameHistory() {
                 <td class="px-4 py-3">${o.entity}</td>
                 <td class="px-4 py-3">${o.petugas}</td>
                 <td class="px-4 py-3">${o.items_count}</td>
-                <td class="px-4 py-3"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold uppercase">${o.status}</span></td>
+                <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold uppercase">${o.status}</span></td>
                 <td class="px-4 py-3"><button onclick="openOpnameDetailModal(${o.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Lihat / Koreksi</button></td>
             </tr>
         `).join('');
@@ -410,6 +473,108 @@ window.saveOpnameItemCorrection = async function(itemId, btn) {
         btn.textContent = originalText;
     }
 };
+
+// ── Modal Import Functions (Revisi #37) ──
+let importedItemsCache = [];
+
+function openImportModal() {
+    document.getElementById('modal_import_opname').classList.remove('hidden');
+    document.getElementById('modal_import_opname').classList.add('flex');
+}
+
+function closeImportModal() {
+    document.getElementById('modal_import_opname').classList.add('hidden');
+    document.getElementById('modal_import_opname').classList.remove('flex');
+}
+
+async function previewImportExcel() {
+    const fileInput = document.getElementById('import_file_input');
+    if (!fileInput.files || fileInput.files.length === 0) {
+        SwalError('Peringatan', 'Silakan pilih file spreadsheet terlebih dahulu.');
+        return;
+    }
+
+    const btn = document.getElementById('btn_preview_import');
+    btn.disabled = true;
+    btn.textContent = 'Membaca...';
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+
+    try {
+        const res = await fetch('/api/warehouse/stock-opname/import-preview', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            },
+            body: formData
+        });
+
+        const data = await res.json();
+        if (data.success) {
+            importedItemsCache = data.items;
+            renderImportPreview(data.items);
+            document.getElementById('btn_apply_import').disabled = data.valid_rows === 0;
+        } else {
+            SwalError('Gagal', data.message || 'Gagal membaca file');
+        }
+    } catch (e) {
+        console.error(e);
+        SwalError('Error', e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Pratinjau File';
+    }
+}
+
+function renderImportPreview(items) {
+    const placeholder = document.getElementById('import_preview_placeholder');
+    const table = document.getElementById('import_preview_table');
+    const tbody = document.getElementById('import_preview_tbody');
+
+    placeholder.classList.add('hidden');
+    table.classList.remove('hidden');
+    tbody.innerHTML = '';
+
+    items.forEach(it => {
+        const tr = document.createElement('tr');
+        const diffClass = it.difference < 0 ? 'text-red-600 font-bold' : (it.difference > 0 ? 'text-blue-600 font-bold' : 'text-slate-500');
+        const statusBadge = it.valid
+            ? '<span class="inline-flex px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Valid</span>'
+            : '<span class="inline-flex px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">Tidak Ditemukan</span>';
+
+        tr.innerHTML = `
+            <td class="p-2 font-mono text-slate-600">${it.sku}</td>
+            <td class="p-2 font-medium text-slate-800">${it.name}</td>
+            <td class="p-2 text-center text-slate-600">${it.system_stock}</td>
+            <td class="p-2 text-center font-bold text-slate-900">${it.actual_stock}</td>
+            <td class="p-2 text-center ${diffClass}">${it.difference > 0 ? '+' + it.difference : it.difference}</td>
+            <td class="p-2">${statusBadge}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function applyImportedOpname() {
+    let appliedCount = 0;
+
+    importedItemsCache.forEach(it => {
+        if (!it.valid || !it.product_id) return;
+
+        const fisikInput = document.getElementById('fisik_' + it.product_id);
+        const noteInput = document.getElementById('note_' + it.product_id);
+
+        if (fisikInput) {
+            fisikInput.value = it.actual_stock;
+            calcRow(it.product_id);
+            if (noteInput && it.notes) noteInput.value = it.notes;
+            appliedCount++;
+        }
+    });
+
+    closeImportModal();
+    SwalSuccess('Berhasil Diterapkan', `${appliedCount} data fisik dari Excel diterapkan ke tabel.`);
+}
 
 // ── Init ──
 document.addEventListener('DOMContentLoaded', function() {

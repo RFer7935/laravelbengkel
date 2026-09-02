@@ -21,6 +21,7 @@ class SaleItem extends Model
         'tax_rate',
         'price_tier_used',
         'is_damaged',
+        'sort_order',
     ];
 
     protected $casts = [

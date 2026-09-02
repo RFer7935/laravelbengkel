@@ -24,6 +24,7 @@ class GoodsReceivingItem extends Model
         'description',
         'order_qty',
         'type',
+        'sort_order',
     ];
 
     protected $casts = [

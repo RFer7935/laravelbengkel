@@ -68,7 +68,13 @@
                     
                     <!-- 1. Produk -->
                     <div class="lg:col-span-2">
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Sparepart</label>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Nama Sparepart</label>
+                            <button type="button" onclick="openQuickEditModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
+                                <span>Edit Master Data Produk</span>
+                            </button>
+                        </div>
                         <select id="prod_select" onchange="updateProductDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                         </select>
                     </div>
@@ -355,11 +361,31 @@
                     <td class="px-6 py-4 text-slate-800">${item.rakCode}</td>
                     <td class="px-6 py-4 text-center text-xs font-semibold text-slate-700">${item.discountPercent ?? 0}% + ${item.secondDiscountPercent ?? 0}%</td>
                     <td class="px-6 py-4 text-center">
-                        <button type="button" onclick="removeItem(${index})" class="text-rose-600 hover:text-rose-800 font-bold focus:outline-none cursor-pointer">Hapus</button>
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="moveItemUp(${index})" title="Pindah Atas" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▲</button>
+                            <button type="button" onclick="moveItemDown(${index})" title="Pindah Bawah" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▼</button>
+                            <button type="button" onclick="removeItem(${index})" class="text-rose-600 hover:text-rose-800 font-bold focus:outline-none cursor-pointer ml-1">Hapus</button>
+                        </div>
                     </td>`;
                 tbody.appendChild(tr);
             });
             document.getElementById('item_count').innerText = addedItems.length + ' Item';
+        }
+
+        function moveItemUp(index) {
+            if (index <= 0) return;
+            const temp = addedItems[index];
+            addedItems[index] = addedItems[index - 1];
+            addedItems[index - 1] = temp;
+            renderTable();
+        }
+
+        function moveItemDown(index) {
+            if (index >= addedItems.length - 1) return;
+            const temp = addedItems[index];
+            addedItems[index] = addedItems[index + 1];
+            addedItems[index + 1] = temp;
+            renderTable();
         }
 
         function removeItem(index) {
@@ -455,7 +481,7 @@
                         entity_id: parseInt(entityId),
                         received_date: new Date().toISOString().split('T')[0],
                         notes: '',
-                        items: addedItems.map(item => ({
+                        items: addedItems.map((item, idx) => ({
                             product_id: parseInt(item.productId),
                             quantity: item.conversionQty,
                             unit_id: parseInt(item.unitId),
@@ -463,6 +489,7 @@
                             discount_percent: item.discountPercent ?? 0,
                             second_discount_percent: item.secondDiscountPercent ?? 0,
                             rack_location_id: item.rakId ? parseInt(item.rakId) : null,
+                            sort_order: idx,
                         }))
                     })
                 });
@@ -480,6 +507,76 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Simpan & Daftarkan Stok';
+            }
+        }
+
+        async function openQuickEditModal() {
+            const prodId = document.getElementById('prod_select').value;
+            if (!prodId) {
+                Swal.fire({ icon: 'warning', title: 'Pilih Produk', text: 'Pilih produk terlebih dahulu sebelum mengedit master data.' });
+                return;
+            }
+
+            const p = products.find(item => item.id == prodId);
+            if (!p) return;
+
+            const { value: formValues } = await Swal.fire({
+                title: 'Quick Edit Master Produk',
+                html:
+                    `<div class="space-y-3 text-left">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Produk</label>
+                            <input id="swal-prod-name" class="swal2-input !m-0 !w-full" value="${p.name}">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Barcode</label>
+                            <input id="swal-prod-barcode" class="swal2-input !m-0 !w-full" value="${p.barcode || ''}" placeholder="Barcode">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal / HPP (Rp)</label>
+                            <input id="swal-prod-hpp" type="number" class="swal2-input !m-0 !w-full" value="${p.purchase_price || 0}">
+                        </div>
+                    </div>`,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan Perubahan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#10b981',
+                preConfirm: () => {
+                    return {
+                        name: document.getElementById('swal-prod-name').value,
+                        barcode: document.getElementById('swal-prod-barcode').value,
+                        hpp: document.getElementById('swal-prod-hpp').value,
+                    };
+                }
+            });
+
+            if (formValues) {
+                try {
+                    const res = await fetch(`/api/products/${prodId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({
+                            name: formValues.name,
+                            barcodes: formValues.barcode ? [formValues.barcode] : [],
+                            hpp: formValues.hpp
+                        })
+                    });
+
+                    if (res.ok) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Master data produk berhasil diperbarui!', timer: 1500, showConfirmButton: false });
+                        await loadMasterData();
+                        document.getElementById('prod_select').value = prodId;
+                        updateProductDetails();
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui master produk.' });
+                    }
+                } catch (e) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: e.message });
+                }
             }
         }
 

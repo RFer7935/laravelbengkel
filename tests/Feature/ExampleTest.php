@@ -17,6 +17,7 @@ class ExampleTest extends TestCase
         $response = $this->get('/');
 
         $response->assertRedirect('/choose-role');
+        $response->assertStatus(302);
 
         $welcome = $this->get($response->headers->get('Location'));
 
