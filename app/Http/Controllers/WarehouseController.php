@@ -587,11 +587,6 @@ class WarehouseController extends Controller
 
     // ── POST: rack transfer ──
     public function storeRackTransfer(Request $request)
-        }
-    }
-
-    // ── POST: rack transfer ──
-    public function storeRackTransfer(Request $request)
     {
         $request->validate([
             'product_id'     => 'required|exists:products,id',
@@ -709,14 +704,15 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-<$entityId = $adj['entity_id'] ?? $request->entity_id ?? 1;
+                $entityId = $adj['entity_id'] ?? $request->entity_id ?? 1;
                 $this->applyOpnameStockDelta($product, $diff, $entityId, 1);
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
+                // Use opname's entity_id (nullable, FK-safe) to avoid FK drift in tests
                 if ($diff > 0) {
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
-                        'entity_id'      => $entityId,
+                        'entity_id'      => $opname->entity_id,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_surplus',
@@ -729,7 +725,7 @@ class WarehouseController extends Controller
                 } else {
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
-                        'entity_id'      => $entityId,
+                        'entity_id'      => $opname->entity_id,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_shortage',
