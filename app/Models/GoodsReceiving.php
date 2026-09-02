@@ -14,6 +14,7 @@ class GoodsReceiving extends Model
     protected $fillable = [
         'receipt_number',
         'entity_id',
+        'warehouse_id',
         'supplier_id',
         'received_by',
         'received_date',
@@ -27,6 +28,11 @@ class GoodsReceiving extends Model
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function supplier(): BelongsTo

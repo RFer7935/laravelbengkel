@@ -13,6 +13,7 @@ class StockOpname extends Model
 
     protected $fillable = [
         'entity_id',
+        'warehouse_id',
         'user_id',
         'opname_date',
         'status',
@@ -26,6 +27,11 @@ class StockOpname extends Model
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function user(): BelongsTo

@@ -20,12 +20,12 @@ class StockCardService
      * Get stock card ledger entries for a product.
      *
      * @param int $productId
-     * @param int|null $entityId
+     * @param int|null $warehouseId
      * @param string|null $dateFrom (Y-m-d)
      * @param string|null $dateTo (Y-m-d)
      * @return array
      */
-    public function getStockCard(int $productId, ?int $entityId = null, ?string $dateFrom = null, ?string $dateTo = null): array
+    public function getStockCard(int $productId, ?int $warehouseId = null, ?string $dateFrom = null, ?string $dateTo = null): array
     {
         $product = Product::with(['baseUnit:id,name,abbreviation', 'category:id,name', 'rackLocation:id,code'])->findOrFail($productId);
 
@@ -39,7 +39,7 @@ class StockCardService
             $inBefore = DB::table('stock_batches')
                 ->where('product_id', $productId)
                 ->where('received_at', '<', $dateFrom);
-            if ($entityId) $inBefore->where('entity_id', $entityId);
+            if ($warehouseId) $inBefore->where('warehouse_id', $warehouseId);
             $totalInBefore = (float) $inBefore->sum('quantity_received');
 
             // Outgoing before $dateFrom (via sale_item_batches -> stock_batches)
@@ -50,7 +50,7 @@ class StockCardService
                 ->where('sb.product_id', $productId)
                 ->where('s.status', 'completed')
                 ->where('s.created_at', '<', $dateFrom);
-            if ($entityId) $outBefore->where('sb.entity_id', $entityId);
+            if ($warehouseId) $outBefore->where('sb.warehouse_id', $warehouseId);
             $totalOutBefore = (float) $outBefore->sum('sib.quantity_deducted');
 
             // Include physical stock logs adjustment before $dateFrom (opname shortage, void_sale, bundle_assembly)
@@ -58,7 +58,7 @@ class StockCardService
                 ->where('product_id', $productId)
                 ->whereIn('event_type', ['opname_shortage', 'void_sale', 'bundle_assembly'])
                 ->where('created_at', '<', $dateFrom);
-            if ($entityId) $logAdjBeforeQuery->where('entity_id', $entityId);
+            if ($warehouseId) $logAdjBeforeQuery->where('warehouse_id', $warehouseId);
             $logAdjBefore = (float) $logAdjBeforeQuery->sum('qty_change');
 
             $beginningStock = $totalInBefore - $totalOutBefore + $logAdjBefore;
@@ -71,12 +71,12 @@ class StockCardService
         $batchQuery = DB::table('stock_batches as sb')
             ->leftJoin('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->leftJoin('suppliers as sup', 'sb.supplier_id', '=', 'sup.id')
-            ->leftJoin('entities as e', 'sb.entity_id', '=', 'e.id')
+            ->leftJoin('warehouses as w', 'sb.warehouse_id', '=', 'w.id')
             ->select(
                 'sb.id as ref_id',
                 'sb.received_at as date',
-                'sb.entity_id',
-                'e.name as entity_name',
+                'sb.warehouse_id',
+                'w.name as warehouse_name',
                 'sb.quantity_received as qty_in',
                 DB::raw('0 as qty_out'),
                 'sb.purchase_price as hpp',
@@ -87,7 +87,7 @@ class StockCardService
             )
             ->where('sb.product_id', $productId);
 
-        if ($entityId) $batchQuery->where('sb.entity_id', $entityId);
+        if ($warehouseId) $batchQuery->where('sb.warehouse_id', $warehouseId);
         if ($dateFrom)  $batchQuery->where('sb.received_at', '>=', $dateFrom);
         if ($dateTo)    $batchQuery->where('sb.received_at', '<=', $dateTo);
 
@@ -97,7 +97,7 @@ class StockCardService
                 'type'         => $item->type,
                 'document_no'   => $item->receipt_number ?? ('BATCH-' . $item->ref_id),
                 'party_name'   => $item->party_name ?? '-',
-                'entity_name'  => $item->entity_name ?? '-',
+                'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => (float) $item->qty_in,
                 'qty_out'      => 0,
                 'hpp'          => (float) $item->hpp,
@@ -111,12 +111,12 @@ class StockCardService
             ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
             ->join('sales as s', 'si.sale_id', '=', 's.id')
             ->leftJoin('customers as c', 's.customer_id', '=', 'c.id')
-            ->leftJoin('entities as e', 'sb.entity_id', '=', 'e.id')
+            ->leftJoin('warehouses as w', 'sb.warehouse_id', '=', 'w.id')
             ->select(
                 's.id as ref_id',
                 's.created_at as date',
-                'sb.entity_id',
-                'e.name as entity_name',
+                'sb.warehouse_id',
+                'w.name as warehouse_name',
                 DB::raw('0 as qty_in'),
                 'sib.quantity_deducted as qty_out',
                 'sib.hpp_at_sale as hpp',
@@ -128,7 +128,7 @@ class StockCardService
             ->where('sb.product_id', $productId)
             ->where('s.status', 'completed');
 
-        if ($entityId) $saleQuery->where('sb.entity_id', $entityId);
+        if ($warehouseId) $saleQuery->where('sb.warehouse_id', $warehouseId);
         if ($dateFrom)  $saleQuery->where('s.created_at', '>=', $dateFrom);
         if ($dateTo)    $saleQuery->where('s.created_at', '<=', $dateTo);
 
@@ -138,7 +138,7 @@ class StockCardService
                 'type'         => $item->type,
                 'document_no'   => $item->invoice_number,
                 'party_name'   => $item->party_name ?? 'Umum',
-                'entity_name'  => $item->entity_name ?? '-',
+                'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => 0,
                 'qty_out'      => (float) $item->qty_out,
                 'hpp'          => (float) $item->hpp,
@@ -148,13 +148,13 @@ class StockCardService
 
         // C. Physical Stock Logs (Opname Shortage, Transfers, etc.)
         $logQuery = DB::table('physical_stock_logs as psl')
-            ->leftJoin('entities as e', 'psl.entity_id', '=', 'e.id')
+            ->leftJoin('warehouses as w', 'psl.warehouse_id', '=', 'w.id')
             ->leftJoin('users as u', 'psl.user_id', '=', 'u.id')
             ->select(
                 'psl.id',
                 'psl.created_at as date',
-                'psl.entity_id',
-                'e.name as entity_name',
+                'psl.warehouse_id',
+                'w.name as warehouse_name',
                 'psl.event_type',
                 'psl.qty_change',
                 'psl.notes',
@@ -163,7 +163,7 @@ class StockCardService
             ->where('psl.product_id', $productId)
             ->whereIn('psl.event_type', self::LOG_EVENTS);
 
-        if ($entityId) $logQuery->where('psl.entity_id', $entityId);
+        if ($warehouseId) $logQuery->where('psl.warehouse_id', $warehouseId);
         if ($dateFrom)  $logQuery->where('psl.created_at', '>=', $dateFrom);
         if ($dateTo)    $logQuery->where('psl.created_at', '<=', $dateTo);
 
@@ -185,7 +185,7 @@ class StockCardService
                 'type'         => $typeLabel,
                 'document_no'   => 'LOG-' . $item->id,
                 'party_name'   => $item->party_name ?? 'System',
-                'entity_name'  => $item->entity_name ?? '-',
+                'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => $qtyIn,
                 'qty_out'      => $qtyOut,
                 'hpp'          => 0,
@@ -215,7 +215,7 @@ class StockCardService
                 'total_stock'=> (float) $product->total_stock,
             ],
             'filters' => [
-                'entity_id' => $entityId,
+                'warehouse_id' => $warehouseId,
                 'date_from' => $dateFrom?->format('Y-m-d'),
                 'date_to'   => $dateTo?->format('Y-m-d'),
             ],

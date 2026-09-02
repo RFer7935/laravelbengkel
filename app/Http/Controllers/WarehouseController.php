@@ -14,6 +14,7 @@ use App\Models\Supplier;
 use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
+use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,38 +28,77 @@ class WarehouseController extends Controller
      * Session key holding the warehouse (gudang) the user is currently
      * "switched into". Null means "semua gudang" (no filter).
      */
+    private const ACTIVE_WAREHOUSE_SESSION_KEY = 'warehouse_active_warehouse_id';
     private const ACTIVE_ENTITY_SESSION_KEY = 'warehouse_active_entity_id';
 
+    private function activeWarehouseId(): ?int
+    {
+        $id = session(self::ACTIVE_WAREHOUSE_SESSION_KEY);
+        return $id ? (int) $id : null;
+    }
+
+    /** @deprecated Use activeWarehouseId instead */
     private function activeEntityId(): ?int
     {
-        $id = session(self::ACTIVE_ENTITY_SESSION_KEY);
-
-        return $id ? (int) $id : null;
+        $warehouseId = $this->activeWarehouseId();
+        if ($warehouseId) {
+            return Warehouse::where('id', $warehouseId)->value('entity_id');
+        }
+        return null;
     }
 
     // ── GET: gudang aktif saat ini + daftar gudang ──
     public function getActiveEntity()
     {
-        $activeId = $this->activeEntityId();
+        $activeWarehouseId = $this->activeWarehouseId();
+
+        $warehouse = $activeWarehouseId ? Warehouse::with('entity:id,name')->find($activeWarehouseId) : null;
 
         return response()->json([
-            'entity_id' => $activeId,
-            'entity'    => $activeId ? Entity::find($activeId) : null,
-            'entities'  => Entity::active()->orderBy('name')->get(['id', 'name']),
+            'warehouse_id' => $activeWarehouseId,
+            'warehouse'    => $warehouse,
+            'entity_id'    => $warehouse?->entity_id,
+            'entity'       => $warehouse?->entity,
+            'entities'     => Entity::active()->orderBy('name')->get(['id', 'name']),
+            'warehouses'   => Warehouse::with('entity:id,name')->orderBy('name')->get(['id', 'name', 'code', 'is_active']),
         ]);
+    }
+
+    // ── GET: daftar gudang ──
+    public function getWarehouses()
+    {
+        return response()->json(
+            Warehouse::select('id', 'name', 'code', 'entity_id', 'is_active')
+                ->with('entity:id,name')
+                ->orderBy('name')
+                ->get()
+        );
     }
 
     // ── POST: switch gudang aktif ──
     public function setActiveEntity(Request $request)
     {
         $validated = $request->validate([
-            'entity_id' => 'nullable|exists:entities,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'    => 'nullable|exists:entities,id', // backward compat
         ]);
 
-        if (empty($validated['entity_id'])) {
+        $warehouseId = $validated['warehouse_id'] ?? null;
+
+        // If entity_id passed (backward compat), resolve warehouse_id
+        if (!$warehouseId && isset($validated['entity_id'])) {
+            $warehouseId = Warehouse::where('entity_id', $validated['entity_id'])->value('id');
+        }
+
+        if (empty($warehouseId)) {
+            session()->forget(self::ACTIVE_WAREHOUSE_SESSION_KEY);
             session()->forget(self::ACTIVE_ENTITY_SESSION_KEY);
         } else {
-            session([self::ACTIVE_ENTITY_SESSION_KEY => (int) $validated['entity_id']]);
+            session([self::ACTIVE_WAREHOUSE_SESSION_KEY => (int) $warehouseId]);
+            $warehouse = Warehouse::find($warehouseId);
+            if ($warehouse) {
+                session([self::ACTIVE_ENTITY_SESSION_KEY => (int) $warehouse->entity_id]);
+            }
         }
 
         return $this->getActiveEntity();
@@ -67,6 +107,7 @@ class WarehouseController extends Controller
     // ── GET: products ──
     public function getProducts()
     {
+        $activeWarehouseId = $this->activeWarehouseId();
         $activeEntityId = $this->activeEntityId();
 
         $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
@@ -75,9 +116,9 @@ class WarehouseController extends Controller
             ->with('rackLocation:id,code')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($activeEntityId) {
-                $stock = $activeEntityId
-                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+            ->map(function ($p) use ($activeWarehouseId, $activeEntityId) {
+                $stock = $activeWarehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
                     : (float) $p->total_stock;
 
                 return [
@@ -111,17 +152,17 @@ class WarehouseController extends Controller
     // ── GET: rack locations ──
     // Rak tidak wajib punya gudang (lihat migration add_entity_id_to_rack_locations,
     // kolom nullable). Saat gudang aktif dipilih, hanya tampilkan rak milik gudang
-    // itu ditambah rak "Gudang Umum" (entity_id null) — rak tetap kelihatan meski
+    // itu ditambah rak "Gudang Umum" (entity_id null/warehouse_id null) — rak tetap kelihatan meski
     // belum dipisah ke gudang manapun.
     public function getRackLocations()
     {
-        $activeEntityId = $this->activeEntityId();
+        $activeWarehouseId = $this->activeWarehouseId();
 
-        $query = RackLocation::with('entity')->orderBy('code');
+        $query = RackLocation::with(['entity', 'warehouse:id,name,code'])->orderBy('code');
 
-        if ($activeEntityId) {
-            $query->where(function ($q) use ($activeEntityId) {
-                $q->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+        if ($activeWarehouseId) {
+            $query->where(function ($q) use ($activeWarehouseId) {
+                $q->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
             });
         }
 
@@ -134,7 +175,8 @@ class WarehouseController extends Controller
         $request->validate([
             'receipt_number'         => 'required|string',
             'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'required|exists:entities,id',
+            'entity_id'              => 'nullable|exists:entities,id',
+            'warehouse_id'           => 'nullable|exists:warehouses,id',
             'received_date'          => 'required|date',
             'items'                  => 'required|array|min:1',
             'items.*.product_id'     => 'required|exists:products,id',
@@ -146,10 +188,14 @@ class WarehouseController extends Controller
         try {
             DB::beginTransaction();
 
+            // Resolve warehouse (session > body > resolve-from-entity)
+            $warehouseId = $this->resolveWarehouseId($request);
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
                 'entity_id'      => $request->entity_id,
+                'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
@@ -170,6 +216,7 @@ class WarehouseController extends Controller
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
                     'entity_id'          => $request->entity_id,
+                    'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $item['purchase_price'],
@@ -223,7 +270,8 @@ class WarehouseController extends Controller
         $request->validate([
             'receipt_number'         => 'required|string|max:255',
             'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'required|exists:entities,id',
+            'entity_id'              => 'nullable|exists:entities,id',
+            'warehouse_id'           => 'nullable|exists:warehouses,id',
             'received_date'          => 'required|date',
             'items'                  => 'required|array|min:1',
             'items.*.product_id'     => 'required|exists:products,id',
@@ -247,10 +295,14 @@ class WarehouseController extends Controller
                 $receiptImagePath = $request->file('receipt_image')->store('receipts', 'public');
             }
 
+            // Resolve warehouse (session > body > resolve-from-entity)
+            $warehouseId = $this->resolveWarehouseId($request);
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
                 'entity_id'      => $request->entity_id,
+                'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
@@ -289,6 +341,7 @@ class WarehouseController extends Controller
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
                     'entity_id'          => $request->entity_id,
+                    'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
@@ -474,16 +527,22 @@ class WarehouseController extends Controller
     public function getStockCard(Request $request)
     {
         $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'entity_id'  => 'nullable|exists:entities,id',
-            'date_from'  => 'nullable|date',
-            'date_to'    => 'nullable|date',
+            'product_id'   => 'required|exists:products,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'    => 'nullable|exists:entities,id', // backward compat
+            'date_from'    => 'nullable|date',
+            'date_to'      => 'nullable|date',
         ]);
+
+        // Resolve warehouse_id: body > session > entity_id lookup
+        $warehouseId = $request->warehouse_id
+            ?? $this->activeWarehouseId()
+            ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null);
 
         $service = new \App\Services\StockCardService();
         $data = $service->getStockCard(
             (int) $request->product_id,
-            $request->entity_id ? (int) $request->entity_id : null,
+            $warehouseId,
             $request->date_from,
             $request->date_to
         );
@@ -974,15 +1033,15 @@ class WarehouseController extends Controller
     // ── GET: stock report ──
     public function getStockReport()
     {
-        $activeEntityId = $this->activeEntityId();
+        $activeWarehouseId = $this->activeWarehouseId();
 
         $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($activeEntityId) {
-                $stock = $activeEntityId
-                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+            ->map(function ($p) use ($activeWarehouseId) {
+                $stock = $activeWarehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
                     : (float) $p->total_stock;
 
                 return [
@@ -1018,45 +1077,45 @@ class WarehouseController extends Controller
     // ── GET: dashboard stats ──
     public function getDashboardStats()
     {
-        $activeEntityId = $this->activeEntityId();
+        $activeWarehouseId = $this->activeWarehouseId();
 
         $totalProducts = Product::where('product_type', 'product')->count();
 
-        $stockBatchQuery = fn() => $activeEntityId
-            ? StockBatch::where('entity_id', $activeEntityId)
+        $stockBatchQuery = fn() => $activeWarehouseId
+            ? StockBatch::where('warehouse_id', $activeWarehouseId)
             : StockBatch::query();
 
         $totalStock = (float) $stockBatchQuery()->sum('quantity_remaining');
 
         $lowStockCount = Product::where('product_type', 'product')
             ->get()
-            ->filter(function ($p) use ($activeEntityId) {
-                $stock = $activeEntityId
-                    ? (float) $p->stockBatches()->where('entity_id', $activeEntityId)->sum('quantity_remaining')
+            ->filter(function ($p) use ($activeWarehouseId) {
+                $stock = $activeWarehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
                     : $p->total_stock;
 
                 return $stock <= ($p->min_stock_threshold ?: 5);
             })
             ->count();
 
-        // Rak "Gudang Umum" (entity_id null) ikut dihitung saat gudang aktif dipilih,
+        // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,
         // supaya rak yang belum dipisah ke gudang manapun tidak hilang dari statistik.
         $rackQuery = \App\Models\RackLocation::query();
-        if ($activeEntityId) {
-            $rackQuery->where(function ($q) use ($activeEntityId) {
-                $q->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+        if ($activeWarehouseId) {
+            $rackQuery->where(function ($q) use ($activeWarehouseId) {
+                $q->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
             });
         }
         $rackTotal = $rackQuery->count();
         $rackFilled = Product::where('product_type', 'product')
             ->whereNotNull('rack_location_id')
-            ->when($activeEntityId, fn($q) => $q->whereHas('rackLocation', function ($rq) use ($activeEntityId) {
-                $rq->where('entity_id', $activeEntityId)->orWhereNull('entity_id');
+            ->when($activeWarehouseId, fn($q) => $q->whereHas('rackLocation', function ($rq) use ($activeWarehouseId) {
+                $rq->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
             }))
             ->count();
 
         $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
-            ->when($activeEntityId, fn($q) => $q->where('entity_id', $activeEntityId))
+            ->when($activeWarehouseId, fn($q) => $q->where('warehouse_id', $activeWarehouseId))
             ->orderByDesc('id')
             ->take(5)
             ->get()
@@ -1746,5 +1805,30 @@ class WarehouseController extends Controller
             return trim((string) $row[$idx[$canonical]]);
         }
         return '';
+    }
+
+    /**
+     * Resolve warehouse_id from request (session > body > entity_id lookup).
+     */
+    private function resolveWarehouseId(Request $request): ?int
+    {
+        // Priority 1: Explicit warehouse_id from request
+        if ($request->filled('warehouse_id')) {
+            return (int) $request->warehouse_id;
+        }
+
+        // Priority 2: Active warehouse from session
+        $activeWarehouseId = $this->activeWarehouseId();
+        if ($activeWarehouseId) {
+            return $activeWarehouseId;
+        }
+
+        // Priority 3: Resolve from entity_id (backward compat)
+        if ($request->filled('entity_id')) {
+            return Warehouse::where('entity_id', $request->entity_id)->value('id');
+        }
+
+        // Default: first warehouse
+        return Warehouse::orderBy('id')->first()?->id;
     }
 }

@@ -11,7 +11,7 @@ class RackLocation extends Model
 {
     use Auditable;
 
-    protected $fillable = ['code', 'description', 'image_path', 'entity_id'];
+    protected $fillable = ['code', 'description', 'image_path', 'entity_id', 'warehouse_id'];
 
     protected $appends = ['image_url'];
 
@@ -29,6 +29,11 @@ class RackLocation extends Model
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function products(): HasMany
