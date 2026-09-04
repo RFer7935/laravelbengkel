@@ -628,13 +628,15 @@
                     const parsed = parseFloat(s.replace(/\./g, ''));
                     return isNaN(parsed) ? null : parsed;
                 }
-                return parseFloat(s);
+                const parsedDot = parseFloat(s);
+                return isNaN(parsedDot) ? null : parsedDot;
             } else if (hasComma) {
                 // "211,50" -> decimal
                 const parsed = parseFloat(s.replace(',', '.'));
                 return isNaN(parsed) ? null : parsed;
             }
-            return parseFloat(s);
+            const parsedPlain = parseFloat(s);
+            return isNaN(parsedPlain) ? null : parsedPlain;
         }
 
         window.importExcel = function(ev) {
