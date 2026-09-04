@@ -146,12 +146,12 @@ class WarehouseReceivingTest extends TestCase
         $barcode1 = ProductBarcode::where('product_id', $p1->id)->first();
         $this->assertNotNull($barcode1, 'Barcode harus dibuat');
         $this->assertNotNull($barcode1->product_detail_id, 'product_detail_id harus diisi, bukan null');
-        $this->assertEquals($details1->id, $barcode1->product_detail_id, 'Barcode harus menunjuk detail yang benar');
+        $this->assertEquals($details1->first()->id, $barcode1->product_detail_id, 'Barcode harus menunjuk detail yang benar');
         $this->assertEquals('1234567890001', $barcode1->barcode);
 
         $barcode2 = ProductBarcode::where('product_id', $p2->id)->first();
         $this->assertNotNull($barcode2);
-        $this->assertEquals($details2->id, $barcode2->product_detail_id);
+        $this->assertEquals($details2->first()->id, $barcode2->product_detail_id);
         $this->assertEquals('1234567890002', $barcode2->barcode);
     }
 
