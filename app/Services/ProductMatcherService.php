@@ -216,7 +216,8 @@ class ProductMatcherService
                     $detail = ['id' => (int) $d['id'], 'title' => $d['title'], 'barcode' => $bc];
                 }
                 $catatan = '';
-                if ($product !== null && $kb !== null && strtolower($product['sku']) !== $kb) {
+                if ($product !== null && $kb !== null
+                    && strtolower(trim((string) $product['sku'])) !== strtolower(trim($kb))) {
                     $catatan .= "Peringatan: kode_item '{$kb}' tidak cocok dengan SKU '{$product['sku']}' produk yang ditemukan lewat barcode.";
                 }
                 $catatan .= $this->namaWarning($product['name'] ?? '', $nm);
