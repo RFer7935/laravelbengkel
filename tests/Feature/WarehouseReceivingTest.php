@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Entity;
 use App\Models\Product;
+use App\Models\ProductBarcode;
+use App\Models\ProductDetail;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
@@ -103,9 +105,10 @@ class WarehouseReceivingTest extends TestCase
     {
         $this->actingAs($this->user);
 
-        $csvContent = "KODE ITEM;NAMA ITEM;MERK;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
-        $csvContent .= "SKU-001;Oli Mesin Honda;Honda;48000;54000;58000;44000\n";
-        $csvContent .= "SKU-NEW;Rantai Motor;Federal;75000;85000;90000;70000\n";
+        // CSV dengan semua kolom wajib (kode_item, nama_item, jenis, barcode, judul_item)
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "SKU-001;Oli Mesin Honda;Oli;Honda;Oli Mesin Honda;1234567890001;48000;54000;58000;44000\n";
+        $csvContent .= "SKU-NEW;Rantai Motor;Rantai;Federal;Rantai Motor;1234567890002;75000;85000;90000;70000\n";
 
         $file = \Illuminate\Http\Testing\File::createWithContent('products.csv', $csvContent)
             ->mimeType('text/csv');
@@ -124,6 +127,99 @@ class WarehouseReceivingTest extends TestCase
         $this->assertNotNull($p2);
         $this->assertEquals('Rantai Motor', $p2->name);
         $this->assertEquals(75000, $p2->price_tier_1);
+
+        // === Assertions: struktur berjenjang terbentuk ===
+        // product_details terbuat untuk tiap produk, satu is_default
+        $details1 = ProductDetail::where('product_id', $p1->id)->get();
+        $this->assertCount(1, $details1, 'SKU-001 harus punya satu product_detail');
+        $this->assertTrue($details1->first()->is_default, 'product_detail pertama harus is_default');
+        $this->assertEquals('Oli Mesin Honda', $details1->first()->title);
+        $this->assertEquals(58000, $details1->first()->price_tier_3); // harga_jual
+
+        $details2 = ProductDetail::where('product_id', $p2->id)->get();
+        $this->assertCount(1, $details2, 'SKU-NEW harus punya satu product_detail');
+        $this->assertTrue($details2->first()->is_default);
+        $this->assertEquals('Rantai Motor', $details2->first()->title);
+        $this->assertEquals(90000, $details2->first()->price_tier_3);
+
+        // product_barcodes terbuat & product_detail_id menunjuk varian yang benar
+        $barcode1 = ProductBarcode::where('product_id', $p1->id)->first();
+        $this->assertNotNull($barcode1, 'Barcode harus dibuat');
+        $this->assertNotNull($barcode1->product_detail_id, 'product_detail_id harus diisi, bukan null');
+        $this->assertEquals($details1->first()->id, $barcode1->product_detail_id, 'Barcode harus menunjuk detail yang benar');
+        $this->assertEquals('1234567890001', $barcode1->barcode);
+
+        $barcode2 = ProductBarcode::where('product_id', $p2->id)->first();
+        $this->assertNotNull($barcode2);
+        $this->assertEquals($details2->first()->id, $barcode2->product_detail_id);
+        $this->assertEquals('1234567890002', $barcode2->barcode);
+    }
+
+    public function test_it_rejects_csv_without_barcode()
+    {
+        $this->actingAs($this->user);
+
+        // CSV TANPA kolom BARCODE
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "SKU-NOBAR;Sample Product;Oli;Honda;Sample Product;48000;54000;58000;44000\n";
+
+        $file = \Illuminate\Http\Testing\File::createWithContent('products.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        // Harus 422 (masalah fatal: barcode wajib diisi)
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['success', 'masalah']);
+
+        // Tidak boleh membuat produk
+        $this->assertDatabaseMissing('products', ['sku' => 'SKU-NOBAR']);
+
+        // Pastikan ada masalah barcode wajib
+        $masalah = $response->json('masalah');
+        $found = false;
+        foreach ($masalah as $m) {
+            if (($m['kolom'] ?? '') === 'barcode' && str_contains($m['pesan'] ?? '', 'wajib')) {
+                $found = true;
+                break;
+            }
+        }
+        $this->assertTrue($found, 'Harus ada masalah fatal "barcode wajib diisi"');
+    }
+
+    public function test_it_rejects_unparseable_modal()
+    {
+        $this->actingAs($this->user);
+
+        // CSV dengan harga_modal berisi teks sampah yang tidak terbaca sebagai angka
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "SKU-BAD;Sample Product;Oli;Honda;Sample Product;1234567890088;Rp 211.00O;54000;58000;44000\n";
+
+        $file = \Illuminate\Http\Testing\File::createWithContent('products.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        // Harus 422 (masalah fatal: harga_modal tidak terbaca)
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['success', 'masalah']);
+
+        // Tidak boleh membuat produk (impor dibatalkan seluruhnya)
+        $this->assertDatabaseMissing('products', ['sku' => 'SKU-BAD']);
+
+        // Pastikan ada masalah fatal harga_modal tidak terbaca beserta nilai mentah
+        $found = false;
+        foreach ($response->json('masalah') as $m) {
+            if (($m['kolom'] ?? '') === 'harga_modal' && str_contains($m['pesan'] ?? '', 'tidak terbaca')) {
+                $found = true;
+                break;
+            }
+        }
+        $this->assertTrue($found, 'Harus ada masalah fatal: harga_modal tidak terbaca sebagai angka');
     }
 
     public function test_it_can_sort_receiving_history()

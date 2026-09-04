@@ -1667,7 +1667,8 @@ class WarehouseController extends Controller
     }
 
     // ── POST: preview Excel file before save (STAGE 3 #25) ──
-    // Returns parsed rows mapped by the expected Excel headers.
+    // Returns parsed rows with validation for the 17-column MASTER_BARU structure.
+    // Response: {success, row_count, produk_baru, varian_baru, produk_diperbarui, masalah, rows, headers}
     public function previewExcel(Request $request)
     {
         $request->validate([
@@ -1680,15 +1681,23 @@ class WarehouseController extends Controller
             return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
         }
 
+        $analysis = $this->analyzeMasterRows($rows);
+
         return response()->json([
-            'success'      => true,
-            'row_count'    => count($rows),
-            'headers'      => $this->excelHeaderMap(),
-            'rows'         => $rows,
+            'success'           => true,
+            'row_count'         => count($rows),
+            'produk_baru'       => $analysis['produk_baru'],
+            'varian_baru'       => $analysis['varian_baru'],
+            'produk_diperbarui' => $analysis['produk_diperbarui'],
+            'masalah'           => $analysis['masalah'],
+            'rows'              => $analysis['rows'],
+            'new_categories'    => $analysis['new_categories'],
+            'new_brands'        => $analysis['new_brands'],
+            'headers'           => $this->excelHeaderMap(),
         ]);
     }
 
-    // ── POST: import Excel → upsert products (STAGE 3 #25) ──
+    // ── POST: import Excel → upsert products with variant details (MASTER_BARU 17 kolom) ──
     public function importExcel(Request $request)
     {
         $request->validate([
@@ -1702,58 +1711,161 @@ class WarehouseController extends Controller
             return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
         }
 
+        // Validate for fatal problems (lifo, barcode dup, kode_item/nama/jenis wajib)
+        $analysis = $this->analyzeMasterRows($rows);
+        $fatalMasalah = array_filter($analysis['masalah'], fn($m) => $m['fatal'] ?? false);
+        if (!empty($fatalMasalah)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pratinjau ada masalah fatal, perbaiki dulu.',
+                'masalah' => $fatalMasalah,
+            ], 422);
+        }
+
+        // Group rows by kode_item for product-level operation
+        $groups = [];
+        foreach ($rows as $r) {
+            if ($r['kode_item'] !== '') {
+                $groups[$r['kode_item']][] = $r;
+            }
+        }
+
+        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0];
+
         try {
             DB::beginTransaction();
 
-            $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+            foreach ($groups as $sku => $itemRows) {
+                $first = $itemRows[0];
 
-            foreach ($rows as $row) {
-                $sku = trim((string) ($row['sku'] ?? ''));
-                if ($sku === '') {
-                    $stats['skipped']++;
-                    continue;
+                // Resolve category (jenis)
+                $categoryId = $this->resolveCategoryId($first['jenis']);
+
+                // Resolve brand (merk) if provided
+                $brandId = null;
+                if ($first['merk'] !== '') {
+                    $brand = \App\Models\Brand::firstOrCreate(['name' => $first['merk']]);
+                    $brandId = $brand->id;
                 }
 
-                $product = Product::where('sku', $sku)->first();
+                // Resolve base unit default
+                $baseUnitId = \App\Models\Unit::where('abbreviation', 'Pcs')
+                    ->orWhere('name', 'Pcs')
+                    ->first()?->id ?? \App\Models\Unit::orderBy('id')->first()?->id;
 
-                $payload = [
-                    'sku'         => $sku,
-                    'name'        => $row['name'] ?? $product?->name ?? $sku,
-                    'price_tier_1'=> (float) ($row['price_tier_1'] ?? $row['hpp'] ?? $product?->price_tier_1 ?? 0),
-                    'price_tier_2'=> (float) ($row['price_tier_2'] ?? $row['het'] ?? $product?->price_tier_2 ?? 0),
-                    'price_tier_3'=> (float) ($row['price_tier_3'] ?? $row['sell'] ?? $product?->price_tier_3 ?? 0),
-                    'price_tier_4'=> (float) ($row['price_tier_4'] ?? $row['cost'] ?? $product?->price_tier_4 ?? 0),
-                    'product_type'=> $row['type'] === 'jasa' ? 'service' : ($product?->product_type ?? 'product'),
-                ];
-
-                if (!empty($row['brand'])) {
-                    $payload['brand_id'] = \App\Models\Brand::firstOrCreate(['name' => $row['brand']])->id;
-                }
-                if (!empty($row['category_id'])) {
-                    $payload['category_id'] = $row['category_id'];
-                }
+                // Existing product?
+                $product = \App\Models\Product::where('sku', $sku)->lockForUpdate()->first();
 
                 if ($product) {
-                    $product->update($payload);
+                    $product->category_id   = $categoryId;
+                    $product->brand_id      = $brandId;
+                    $product->name          = $first['nama_item'] ?: $sku;
+                    $product->product_type  = $first['tipe_item'];
+                    $product->hpp_method    = $first['sistem_hpp'] ?: 'fifo';
+                    $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
+                    $product->is_sellable   = $first['is_sellable'];
+                    $product->keywords      = $first['kata_kunci'];
+                    $product->base_unit_id  = $product->base_unit_id ?? $baseUnitId;
+                    $product->save();
                     $stats['updated']++;
                 } else {
-                    // Ensure base_unit & category defaults exist
-                    $payload['base_unit_id'] = $payload['base_unit_id'] ?? \App\Models\Unit::first()?->id;
-                    if (!isset($payload['category_id'])) {
-                        $payload['category_id'] = \App\Models\Category::first()?->id;
-                    }
-                    $product = Product::create($payload);
+                    $product = \App\Models\Product::create([
+                        'sku'                => $sku,
+                        'name'               => $first['nama_item'] ?: $sku,
+                        'category_id'        => $categoryId,
+                        'brand_id'           => $brandId,
+                        'product_type'       => $first['tipe_item'],
+                        'hpp_method'         => $first['sistem_hpp'] ?: 'fifo',
+                        'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
+                        'is_sellable'        => $first['is_sellable'],
+                        'keywords'           => $first['kata_kunci'],
+                        'base_unit_id'       => $baseUnitId,
+                    ]);
                     $stats['created']++;
                 }
 
-                // Store remaining text fields in notes
-                $extraRows = [];
-                foreach (['barcode','spec','match_key','keyword','notes'] as $key) {
-                    if (!empty($row[$key])) $extraRows[] = ucfirst($key) . ': ' . $row[$key];
+                // Reset is_default for all existing details of this product
+                \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
+
+                $isDefault = true;
+
+                // Process each variant row
+                foreach ($itemRows as $vRow) {
+                    if ($vRow['harga_jual'] <= 0) {
+                        $stats['skipped']++;
+                        continue;
+                    }
+
+                    // Create product_detail
+                    $detail = \App\Models\ProductDetail::create([
+                        'product_id'    => $product->id,
+                        'is_default'    => $isDefault,
+                        'title'         => $vRow['judul_item'] ?: $first['nama_item'],
+                        'price_tier_1'  => $vRow['harga_modal'] ?? 0,
+                        'price_tier_2'  => $vRow['harga_het'] ?? 0,
+                        'price_tier_3'  => $vRow['harga_jual'] ?? 0,
+                        'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
+                        'kemasan'       => $vRow['kemasan'] ?: null,
+                    ]);
+
+                    // Create or re-link product_barcode
+                    $existingBarcode = \App\Models\ProductBarcode::where('barcode', $vRow['barcode'])->first();
+                    if ($existingBarcode) {
+                        if ((int) $existingBarcode->product_id === (int) $product->id) {
+                            $existingBarcode->update(['product_detail_id' => $detail->id]);
+                            $stats['varian_diperbarui']++;
+                        } else {
+                            throw new \RuntimeException("Barcode {$vRow['barcode']} sudah dipakai oleh produk lain.");
+                        }
+                    } else {
+                        \App\Models\ProductBarcode::create([
+                            'product_id'      => $product->id,
+                            'product_detail_id' => $detail->id,
+                            'barcode'         => $vRow['barcode'],
+                        ]);
+                        $stats['varian_baru']++;
+                    }
+
+                    // Sync price_tier to product from default detail (backward-compat)
+                    if ($isDefault) {
+                        $product->price_tier_1 = $vRow['harga_modal'] ?? 0;
+                        $product->price_tier_2 = $vRow['harga_het'] ?? 0;
+                        $product->price_tier_3 = $vRow['harga_jual'] ?? 0;
+                        $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
+                    }
+
+                    $isDefault = false;
                 }
-                $product->notes = trim(($product->notes ?? '') . PHP_EOL . implode(PHP_EOL, $extraRows));
-                $product->search_text = $product->search_text ?? ($row['name'] . ' ' . $sku);
-                $product->save();
+
+                // Persist price_tier synced from the default variant (backward-compat with
+                // code paths that still read products.price_tier_* directly).
+                if ($product->isDirty()) {
+                    $product->save();
+                }
+
+                // Sync aliases (persamaan) from first row (product-level)
+                if ($first['persamaan'] !== '') {
+                    foreach (array_filter(explode(';', $first['persamaan'])) as $aliasName) {
+                        $aliasName = trim($aliasName);
+                        if ($aliasName !== '') {
+                            \App\Models\ProductAlias::firstOrCreate([
+                                'product_id' => $product->id,
+                                'alias'      => $aliasName,
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            // Rebuild search_text for all affected products (brand/aliases/barcodes
+            // were created/changed above, so re-derive the denormalized search column).
+            foreach (array_keys($groups) as $sku) {
+                $p = \App\Models\Product::where('sku', $sku)->first();
+                if ($p) {
+                    $p->load(['barcodes', 'aliases', 'brand', 'category']);
+                    $p->rebuildSearchText();
+                    $p->saveQuietly();
+                }
             }
 
             AuditLog::create([
@@ -1768,19 +1880,32 @@ class WarehouseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati",
+                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati, {$stats['varian_baru']} varian baru, {$stats['varian_diperbarui']} varian diperbarui",
                 'data'    => $stats,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
+            AuditLog::create([
+                'user_id'    => Auth::id() ?? 1,
+                'action'     => 'Impor Excel Produk - GAGAL',
+                'module'     => 'Warehouse',
+                'new_values' => json_encode(['message' => $e->getMessage()]),
+                'ip_address' => $request->ip(),
+            ]);
+
             Log::error('importExcel: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
 
     /**
-     * Parse an uploaded Excel/CSV file into a normalized array of rows.
-     * Supports PhpSpreadsheet (xlsx/xls) when available; falls back to fgetcsv for CSV.
+     * Parse an uploaded Excel/CSV file into a normalized array of rows using the
+     * MASTER_BARU (17 kolom) header map. Supports PhpSpreadsheet when available;
+     * falls back to fgetcsv for CSV.
+     *
+     * Returns one array per VARIANT row (one row per barcode). Product-level columns
+     * are expected to be filled on the first row of each kode_item.
      */
     private function parseExcelFile($file): array
     {
@@ -1818,28 +1943,54 @@ class WarehouseController extends Controller
         }
 
         $parsed = [];
+        $rowNumber = 2; // sheet row 1 = header → data starts at row 2
         foreach ($rows as $row) {
-            if (is_array($row) && count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) continue;
+            if (is_array($row) && count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) {
+                $rowNumber++;
+                continue;
+            }
+
+            $tipeItem = strtolower(trim((string) $this->val($row, $idx, 'tipe_item')));
+            if ($tipeItem === 'jasa' || $tipeItem === 'service') {
+                $tipeItem = 'service';
+            } else {
+                $tipeItem = 'product';
+            }
+
+            $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
+            if ($sistemHpp === '') {
+                $sistemHpp = 'fifo';
+            }
 
             $parsed[] = [
-                'sku'          => $this->val($row, $idx, 'sku'),
-                'name'         => $this->val($row, $idx, 'name'),
-                'brand'        => $this->val($row, $idx, 'brand'),
-                'spec'         => $this->val($row, $idx, 'spec'),
-                'type'         => strtolower((string) $this->val($row, $idx, 'type')),
-                'price_tier_1' => (float) $this->val($row, $idx, 'price_tier_1'),
-                'price_tier_2' => (float) $this->val($row, $idx, 'price_tier_2'),
-                'price_tier_3' => (float) $this->val($row, $idx, 'price_tier_3'),
-                'price_tier_4' => (float) $this->val($row, $idx, 'price_tier_4'),
-                'barcode'      => $this->val($row, $idx, 'barcode'),
-                'match_key'    => $this->val($row, $idx, 'match_key'),
-                'keyword'      => $this->val($row, $idx, 'keyword'),
-                'notes'        => $this->val($row, $idx, 'notes'),
-                'hpp'          => (float) ($this->val($row, $idx, 'hpp') ?: $this->val($row, $idx, 'price_tier_1')),
-                'het'          => (float) ($this->val($row, $idx, 'het') ?: $this->val($row, $idx, 'price_tier_2')),
-                'sell'         => (float) ($this->val($row, $idx, 'sell') ?: $this->val($row, $idx, 'price_tier_3')),
-                'cost'         => (float) ($this->val($row, $idx, 'cost') ?: $this->val($row, $idx, 'price_tier_4')),
+                'row_number'        => $rowNumber,
+                'kode_item'         => trim((string) $this->val($row, $idx, 'kode_item')),
+                'nama_item'         => trim((string) $this->val($row, $idx, 'nama_item')),
+                'jenis'             => trim((string) $this->val($row, $idx, 'jenis')),
+                'merk'              => trim((string) $this->val($row, $idx, 'merk')),
+                'tipe_item'       => $tipeItem,
+                'sistem_hpp'        => $sistemHpp,
+                'stok_minimum'      => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
+                'stok_minimum_raw'  => $this->val($row, $idx, 'stok_minimum'),
+                'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
+                'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
+                'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
+                'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
+                'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
+                'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
+                // Harga — nullable (null = tidak terbaca ATAU kosong; dibedakan di analyzeMasterRows)
+                'harga_modal'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
+                'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
+                'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
+                'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                // Raw values — untuk membedakan kosong vs tidak terbaca saat validasi
+                'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
+                'harga_het_raw'     => $this->val($row, $idx, 'harga_het'),
+                'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
+                'harga_langganan_raw' => $this->val($row, $idx, 'harga_langganan'),
             ];
+
+            $rowNumber++;
         }
 
         return $parsed;
@@ -1848,19 +1999,26 @@ class WarehouseController extends Controller
     /** Canonical header aliases matching Indonesian Excel column names (#25). */
     private function excelHeaderMap(): array
     {
+        // Sheet MASTER_BARU — 17 kolom berjenjang (product level + variant level).
+        // Header case-insensitive: file di-uppercases sebelum matching.
         return [
-            'sku'          => ['KODE ITEM', 'SKU', 'KODE'],
-            'name'         => ['NAMA ITEM', 'NAMA', 'NAMA PRODUK'],
-            'brand'        => ['MERK', 'BRAND'],
-            'spec'         => ['SPESIFIKASI', 'SPEC'],
-            'type'         => ['JENIS ITEM', 'TIPE', 'TYPE'],
-            'price_tier_1' => ['HARGA MODAL (T1)', 'HARGA MODAL', 'HPP'],
-            'price_tier_2' => ['HARGA HET (T2)', 'HARGA HET'],
-            'price_tier_3' => ['HARGA JUAL (T3)', 'HARGA JUAL'],
-            'price_tier_4' => ['HARGA LANGGANAN (T4)', 'HARGA LANGGANAN'],
-            'barcode'      => ['BARCODE'],
-            'match_key'    => ['PERSAMAAN'],
-            'keyword'      => ['KATA KUNCI'],
+            'kode_item'       => ['KODE ITEM', 'SKU', 'KODE'],
+            'nama_item'       => ['NAMA ITEM', 'NAMA', 'NAMA PRODUK'],
+            'jenis'           => ['JENIS', 'JENIS ITEM', 'KATEGORI', 'CATEGORY'],
+            'merk'            => ['MERK', 'BRAND'],
+            'tipe_item'       => ['TIPE ITEM', 'TIPE', 'TYPE'],
+            'sistem_hpp'      => ['SISTEM HPP', 'METODE HPP', 'HPP METHOD'],
+            'stok_minimum'    => ['STOK MINIMUM', 'STOK MIN', 'MIN STOCK'],
+            'status_jual'     => ['STATUS JUAL', 'STATUS_JUAL', 'STATUS'],
+            'persamaan'       => ['PERSAMAAN', 'ALIAS', 'ALIAS PRODUK'],
+            'kata_kunci'      => ['KATA KUNCI', 'KATA_KUNCI', 'KEYWORD'],
+            'judul_item'      => ['JUDUL ITEM', 'JUDUL', 'TITLE'],
+            'barcode'         => ['BARCODE'],
+            'kemasan'         => ['KEMASAN', 'PACKAGING', 'PACK'],
+            'harga_modal'     => ['HARGA MODAL', 'HARGA MODAL (T1)', 'MODAL'],
+            'harga_het'       => ['HARGA HET', 'HARGA HET (T2)', 'HET'],
+            'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T3)', 'JUAL'],
+            'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
         ];
     }
 
@@ -1871,6 +2029,268 @@ class WarehouseController extends Controller
             return trim((string) $row[$idx[$canonical]]);
         }
         return '';
+    }
+
+    /**
+     * Group, validate and enrich parsed MASTER_BARU rows before preview or import.
+     * Returns problems (with `fatal` flag), aggregate stats, per-row flags and
+     * product-level grouping. Shared by previewExcel() and importExcel() so the
+     * rules are enforced consistently in both.
+     */
+    private function analyzeMasterRows(array $rows): array
+    {
+        $skus     = array_values(array_unique(array_filter(array_map(fn($r) => $r['kode_item'], $rows))));
+        $barcodes = array_values(array_filter(array_unique(array_map(fn($r) => $r['barcode'], $rows))));
+        $jenis    = array_values(array_filter(array_unique(array_map(fn($r) => $r['jenis'], $rows))));
+        $merks    = array_values(array_filter(array_unique(array_map(fn($r) => $r['merk'] ?? '', $rows))));
+
+        $existingSkus       = \App\Models\Product::whereIn('sku', $skus)->pluck('sku')->all();
+        $existingBarcodes   = \App\Models\ProductBarcode::whereIn('barcode', $barcodes)
+            ->join('products', 'products.id', '=', 'product_barcodes.product_id')
+            ->pluck('products.sku', 'product_barcodes.barcode')->all();
+        $existingJenis      = \App\Models\Category::whereIn('name', $jenis)->pluck('name')->all();
+        $existingMerk       = \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all();
+
+        $groups = [];
+        foreach ($rows as $r) {
+            if ($r['kode_item'] !== '') {
+                $groups[$r['kode_item']][] = $r;
+            }
+        }
+
+        $masalah       = [];
+        $produkBaru    = 0;
+        $produkDiperb  = 0;
+        $varianBaru    = 0;
+        $newCategories = [];
+        $newBrands     = [];
+
+        // Product-level validation (uses the first row of each kode_item)
+        foreach ($groups as $sku => $itemRows) {
+            $first = $itemRows[0];
+
+            if (in_array($sku, $existingSkus)) {
+                $produkDiperb++;
+            } else {
+                $produkBaru++;
+            }
+
+            // sistem_hpp: only fifo / average (LIFO rejected w/ PSAK 14 / IAS 2 reason)
+            if (!in_array(strtolower($first['sistem_hpp']), ['fifo', 'average'], true)) {
+                $masalah[] = [
+                    'baris'  => $first['row_number'],
+                    'kolom'  => 'sistem_hpp',
+                    'pesan'  => 'LIFO tidak diperbolehkan PSAK 14 / IAS 2 untuk pelaporan keuangan. Pilih fifo atau average.',
+                    'fatal'  => true,
+                ];
+            }
+
+            if ($first['nama_item'] === '') {
+                $masalah[] = ['baris' => $first['row_number'], 'kolom' => 'nama_item', 'pesan' => 'nama_item wajib diisi.', 'fatal' => true];
+            }
+
+            if ($first['jenis'] === '') {
+                $masalah[] = ['baris' => $first['row_number'], 'kolom' => 'jenis', 'pesan' => 'jenis (kategori) wajib diisi.', 'fatal' => true];
+            }
+
+            // kategori / brand baru — hanya ditandai, akan dibuat saat apply
+            if ($first['jenis'] !== '' && !in_array($first['jenis'], $existingJenis) && !in_array($first['jenis'], $newCategories)) {
+                $newCategories[] = $first['jenis'];
+            }
+            if ($first['merk'] !== '' && !in_array($first['merk'], $existingMerk) && !in_array($first['merk'], $newBrands)) {
+                $newBrands[] = $first['merk'];
+            }
+        }
+
+        // Variant-level validation (barcode, harga_jual) per row
+        $rowsOut = [];
+        foreach ($rows as $r) {
+            $sku = $r['kode_item'];
+            $bc  = $r['barcode'];
+            $isProductNew = ($sku !== '' && !in_array($sku, $existingSkus));
+            $owningSku    = $bc !== '' ? ($existingBarcodes[$bc] ?? null) : null;
+            $isVarianNew  = false;
+
+            if ($sku === '') {
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item wajib diisi.', 'fatal' => true];
+            }
+
+            if ($bc === '') {
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'barcode', 'pesan' => 'barcode wajib diisi.', 'fatal' => true];
+            } elseif ($owningSku !== null) {
+                if ($owningSku !== $sku) {
+                    $masalah[] = [
+                        'baris'  => $r['row_number'],
+                        'kolom'  => 'barcode',
+                        'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
+                        'fatal'  => true,
+                    ];
+                }
+                // else: barcode milik produk yang sama → update existing (OK)
+            } else {
+                $isVarianNew = true;
+                $varianBaru++;
+            }
+
+            // harga_jual wajib & harus terbaca sebagai angka (null = kosong/tak terbaca → fatal)
+            if ($r['harga_jual'] === null) {
+                $raw = $r['harga_jual_raw'] ?? '';
+                $psn = $raw !== ''
+                    ? "harga_jual baris {$r['row_number']}: '{$raw}' tidak terbaca sebagai angka."
+                    : "harga_jual baris {$r['row_number']} wajib diisi agar produk bisa dijual di POS.";
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'harga_jual', 'pesan' => $psn, 'fatal' => true];
+            } elseif ($r['harga_jual'] <= 0) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_jual',
+                    'pesan'  => "harga_jual baris {$r['row_number']} harus lebih besar dari 0.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_modal opsional, tapi kalau diisi harus terbaca (null = tidak terbaca → fatal)
+            $modalRaw = $r['harga_modal_raw'] ?? '';
+            if ($modalRaw !== '' && $r['harga_modal'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_modal',
+                    'pesan'  => "harga_modal baris {$r['row_number']}: '{$modalRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_het opsional: tidak terbaca → fatal
+            $hetRaw = $r['harga_het_raw'] ?? '';
+            if ($hetRaw !== '' && $r['harga_het'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_het',
+                    'pesan'  => "harga_het baris {$r['row_number']}: '{$hetRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_langganan opsional: tidak terbaca → fatal
+            $langRaw = $r['harga_langganan_raw'] ?? '';
+            if ($langRaw !== '' && $r['harga_langganan'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_langganan',
+                    'pesan'  => "harga_langganan baris {$r['row_number']}: '{$langRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // stok_minimum opsional: tidak terbaca → fatal
+            $stokRaw = $r['stok_minimum_raw'] ?? '';
+            if ($stokRaw !== '' && $r['stok_minimum'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'stok_minimum',
+                    'pesan'  => "stok_minimum baris {$r['row_number']}: '{$stokRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            $rowsOut[] = array_merge($r, [
+                'produk_baru'   => $isProductNew,
+                'varian_baru'   => $isVarianNew,
+                'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
+                'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
+            ]);
+            // Hapus raw fields dari output (hanya untuk validasi)
+            foreach (['harga_modal_raw','harga_het_raw','harga_jual_raw','harga_langganan_raw','stok_minimum_raw'] as $rawField) {
+                unset($rowsOut[count($rowsOut) - 1][$rawField]);
+            }
+        }
+
+        // Internal barcode duplicates (same barcode appearing in multiple rows of file)
+        $seen = [];
+        foreach ($rows as $r) {
+            $bc = $r['barcode'];
+            if ($bc === '') {
+                continue;
+            }
+            if (isset($seen[$bc])) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'barcode',
+                    'pesan'  => "Barcode {$bc} kembar di dalam file (baris {$seen[$bc]}).",
+                    'fatal'  => true,
+                ];
+            } else {
+                $seen[$bc] = $r['row_number'];
+            }
+        }
+
+        return [
+            'masalah'           => $masalah,
+            'produk_baru'       => $produkBaru,
+            'produk_diperbarui' => $produkDiperb,
+            'varian_baru'       => $varianBaru,
+            'rows'              => $rowsOut,
+            'new_categories'    => $newCategories,
+            'new_brands'        => $newBrands,
+            'groups'            => $groups,
+        ];
+    }
+
+    /**
+     * Parse an Indonesian-localized number string (titik ribuan + koma desimal)
+     * into a float using the shared App\Services\LocalNumberParser (worker B).
+     *
+     * Returns null when the cell is empty ("", "-", null) OR when the value cannot
+     * be read as a number — the *caller* decides whether that is acceptable:
+     *  - mandatory money column  : null = FATAL problem (must be readable)
+     *  - optional column         : null = use default value, no problem
+     */
+    private function parseFloatLocalized(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $value = trim((string) $value);
+        if ($value === '' || $value === '-') {
+            return null;
+        }
+
+        $parsed = \App\Services\LocalNumberParser::toFloat($value);
+        return $parsed === null ? null : (float) $parsed;
+    }
+
+    private function parseIntLocalized(mixed $value): ?int
+    {
+        $f = $this->parseFloatLocalized($value);
+        return $f === null ? null : (int) $f;
+    }
+
+    /**
+     * Normalize status_jual cell to boolean (default true).
+     * Accepts: dijual/tidak dijual, ya/tidak, 1/0, true/false.
+     */
+    private function parseSellable(?string $value): bool
+    {
+        $v = strtolower(trim((string) $value));
+        if ($v === '') {
+            return true; // default true
+        }
+        if (in_array($v, ['tidak dijual', 'tidak', 'no', '0', 'false', 'n', 'tidak jual'], true)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Resolve a category by name (create-on-apply semantics in import; lookup in preview).
+     */
+    private function resolveCategoryId(?string $name): ?int
+    {
+        $name = trim((string) $name);
+        if ($name === '') {
+            return \App\Models\Category::orderBy('id')->first()?->id;
+        }
+        return \App\Models\Category::firstOrCreate(['name' => $name])->id;
     }
 
     /**
