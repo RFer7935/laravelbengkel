@@ -2100,7 +2100,7 @@ class WarehouseController extends Controller
         foreach ($rows as $r) {
             $sku = $r['kode_item'];
             $bc  = $r['barcode'];
-            $isProductNew = !in_array($sku, $existingSkus);
+            $isProductNew = ($sku !== '' && !in_array($sku, $existingSkus));
             $owningSku    = $bc !== '' ? ($existingBarcodes[$bc] ?? null) : null;
             $isVarianNew  = false;
 
