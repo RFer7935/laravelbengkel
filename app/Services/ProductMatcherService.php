@@ -208,20 +208,22 @@ class ProductMatcherService
             $bk = strtolower($bc);
             if (isset($maps['byBarcode'][$bk])) {
                 $rec = $maps['byBarcode'][$bk];
-                $product = $productShape($maps['products'][$rec['product_id']] ?? null);
+                $product = $maps['products'][$rec['product_id']] ?? null;
+                $pdid = $rec['product_detail_id'];
                 $detail = null;
-                if ($rec['product_detail_id'] !== null && isset($maps['detailById'][$rec['product_detail_id']])) {
-                    $d = $maps['detailById'][$rec['product_detail_id']];
+                if ($pdid !== null && isset($maps['detailById'][$pdid])) {
+                    $d = $maps['detailById'][$pdid];
                     $detail = ['id' => (int) $d['id'], 'title' => $d['title'], 'barcode' => $bc];
                 }
                 $catatan = '';
                 if ($product !== null && $kb !== null && strtolower($product['sku']) !== $kb) {
-                    $catatan = "Peringatan: kode_item '{$kb}' tidak cocok dengan SKU '{$product['sku']}' produk yang ditemukan lewat barcode.";
+                    $catatan .= "Peringatan: kode_item '{$kb}' tidak cocok dengan SKU '{$product['sku']}' produk yang ditemukan lewat barcode.";
                 }
+                $catatan .= $this->namaWarning($product['name'] ?? '', $nm);
                 return [
                     'status' => 'cocok',
                     'matched_via' => 'barcode',
-                    'product' => $product,
+                    'product' => $productShape($product),
                     'product_detail' => $detail,
                     'varian_kandidat' => [],
                     'catatan' => $catatan,
@@ -287,12 +289,13 @@ class ProductMatcherService
                 'product' => $productShape($product),
                 'product_detail' => $variant,
                 'varian_kandidat' => [],
-                'catatan' => '',
+                'catatan' => $this->namaWarning($product['name'] ?? '', $nm),
             ];
         }
 
         // ---- Phase D: choose variant ----
-        $variants = $maps['variants'][$product['id']] ?? [];
+        $pid = $product['id'];
+        $variants = $maps['variants'][$pid] ?? [];
 
         // 4e: no variants at all.
         if (empty($variants)) {
@@ -302,38 +305,60 @@ class ProductMatcherService
                 'product' => $productShape($product),
                 'product_detail' => null,
                 'varian_kandidat' => [],
-                'catatan' => "Produk ditemukan (via {$via}) tetapi tidak memiliki varian/detail.",
+                'catatan' => "Produk ditemukan (via {$via}) tetapi tidak memiliki varian/detail." . $this->namaWarning($product['name'] ?? '', $nm),
             ];
         }
 
+        // Pre-compute which provided hints actually match a variant.
+        [$bcMatched, $jtMatched] = $this->variantHintsMatch($variants, $bc, $jt);
+
         $chosen = $this->pickVariant($variants, $bc, $jt);
+        $count = count($variants);
 
         if ($chosen !== null) {
+            // A variant was selected. Warn about any *provided* hint that did not match.
+            $catatan = '';
+            if ($bc !== null && ! $bcMatched) {
+                $catatan .= "Peringatan: barcode '{$bc}' tidak cocok dengan varian yang dipilih.";
+            }
+            if ($jt !== null && ! $jtMatched) {
+                $catatan .= "Peringatan: judul_item '{$jt}' tidak cocok dengan varian yang dipilih.";
+            }
+            $catatan .= $this->namaWarning($product['name'] ?? '', $nm);
             return [
                 'status' => 'cocok',
                 'matched_via' => $via,
                 'product' => $productShape($product),
                 'product_detail' => $chosen,
                 'varian_kandidat' => [],
-                'catatan' => '',
+                'catatan' => $catatan,
             ];
         }
 
-        $count = count($variants);
-
-        // 4d: >1 variant, barcode & judul kosong -> ambigu. Never guess the default — HPP can differ.
-        if ($count > 1 && $bc === null && $jt === null) {
+        // No variant could be chosen.
+        if ($count === 1) {
+            // Shouldn't normally happen (4c always returns the lone variant), but keep safe.
+            $v = $variants[0];
+            $catatan = '';
+            if ($bc !== null) {
+                $catatan .= "Peringatan: barcode '{$bc}' tidak cocok dengan varian yang tersedia.";
+            }
+            if ($jt !== null) {
+                $catatan .= "Peringatan: judul_item '{$jt}' tidak cocok dengan varian yang tersedia.";
+            }
+            $catatan .= $this->namaWarning($product['name'] ?? '', $nm);
             return [
-                'status' => 'ambigu',
+                'status' => 'cocok',
                 'matched_via' => $via,
                 'product' => $productShape($product),
-                'product_detail' => null,
-                'varian_kandidat' => $variants,
-                'catatan' => "Produk ditemukan (via {$via}) memiliki {$count} varian; barcode dan judul_item kosong — harus pilih varian (harga tiap varian bisa berbeda).",
+                'product_detail' => ['id' => (int) $v['id'], 'title' => $v['title'], 'barcode' => $v['barcode']],
+                'varian_kandidat' => [],
+                'catatan' => $catatan,
             ];
         }
 
-        // >1 variant, barcode/judul tersedia tapi tidak cocog ke varian mana pun.
+        // >1 variant, none matched -> ambiguous; operator must choose from all variants.
+        $candidates = array_values($variants);
         $sought = [];
         if ($bc !== null) {
             $sought[] = "barcode='{$bc}'";
@@ -341,14 +366,18 @@ class ProductMatcherService
         if ($jt !== null) {
             $sought[] = "judul_item='{$jt}'";
         }
+        $detail = $sought !== []
+            ? " " . implode('; ', $sought) . " tidak cocok dengan varian mana pun dari {$count} varian produk {$product['sku']}; pilih varian secara manual."
+            : " barcode dan judul_item kosong — harus pilih varian (harga tiap varian bisa berbeda).";
+        $catatan = "Produk ditemukan (via {$via}) memiliki {$count} varian," . $detail . $this->namaWarning($product['name'] ?? '', $nm);
+
         return [
-            'status' => 'cocok',
+            'status' => 'ambigu',
             'matched_via' => $via,
             'product' => $productShape($product),
             'product_detail' => null,
-            'varian_kandidat' => [],
-            'catatan' => "Produk ditemukan (via {$via}) tetapi tidak ada varian yang cocok dari "
-                . implode('; ', $sought) . " di antara {$count} varian.",
+            'varian_kandidat' => $candidates,
+            'catatan' => $catatan,
         ];
     }
 
@@ -387,8 +416,7 @@ class ProductMatcherService
                     $like[] = ['id' => (int) $v['id'], 'title' => $v['title'], 'barcode' => $v['barcode']];
                 }
             }
-            // Brief: exact first, then LIKE. Multiple LIKE hits -> cannot guess, return null
-            // so a single-variant product still resolves via 4c, or falls to 4d when >1.
+            // Multiple LIKE hits -> cannot guess, leave to the caller.
             if (count($like) === 1) {
                 return $like[0];
             }
@@ -401,6 +429,85 @@ class ProductMatcherService
         }
 
         return null;
+    }
+
+    /**
+     * Determine whether the provided barcode/judul_item hint matches any variant.
+     *
+     * @param array<int, array{id:int, title:?string, barcode:?string}> $variants
+     * @return array{0:bool, 1:bool} [barcodeMatched, judulMatched]
+     */
+    protected function variantHintsMatch(array $variants, ?string $barcode, ?string $judul): array
+    {
+        $bcMatched = false;
+        if ($barcode !== null) {
+            $bk = strtolower($barcode);
+            foreach ($variants as $v) {
+                if ($v['barcode'] !== null && strtolower($v['barcode']) === $bk) {
+                    $bcMatched = true;
+                    break;
+                }
+            }
+        }
+
+        $jtMatched = false;
+        if ($judul !== null) {
+            $jl = strtolower($judul);
+            foreach ($variants as $v) {
+                if ($v['title'] !== null && strtolower($v['title']) === $jl) {
+                    $jtMatched = true;
+                    break;
+                }
+            }
+            if (! $jtMatched) {
+                foreach ($variants as $v) {
+                    if ($v['title'] !== null && stripos($v['title'], $jl) !== false) {
+                        $jtMatched = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return [$bcMatched, $jtMatched];
+    }
+
+    /**
+     * Warn (never reject) when nama_item shares no significant word (>=4 letters)
+     * with the product name. Returns '' when there is nothing to warn about.
+     */
+    protected function namaWarning(string $productName, ?string $namaItem): string
+    {
+        if ($namaItem === null || $namaItem === '') {
+            return '';
+        }
+
+        $prodWords = $this->words($productName);
+        $itemWords = $this->words($namaItem);
+
+        // Without comparable vocabularies we cannot infer a mismatch; stay quiet.
+        if ($prodWords === [] || $itemWords === []) {
+            return '';
+        }
+
+        if (empty(array_intersect($prodWords, $itemWords))) {
+            return " Peringatan: nama_item '{$namaItem}' tidak berbagi kata bermakna (>=4 huruf) dengan nama produk '{$productName}'.";
+        }
+
+        return '';
+    }
+
+    /**
+     * Extract significant words (>=4 letters), lowercased, unique.
+     */
+    protected function words(string $s): array
+    {
+        preg_match_all('/[\p{L}]{4,}/u', $s, $m);
+        if (empty($m[0])) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map('strtolower', $m[0])));
     }
 
     /** Trim a string value; treat null/empty as null. */
