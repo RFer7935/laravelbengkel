@@ -254,12 +254,26 @@
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
                                 <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
-                            <!-- Harga Beli (HPP) -->
+                            <!-- Harga Beli Modal / HPP (Rp) — angka sensitif, hanya super_admin dapat melihat & mengedit -->
+                            @if(auth()->user()?->hasRole('super_admin'))
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
-                                <input type="number" id="prod-buy-price" placeholder="Contoh: 120000" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <input type="number" id="prod-buy-price" placeholder="Contoh: 120000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
-                        </div>
+                            @endif
+                            <!-- Kode Harga (Price Code) — otomatis ter-generate dari HPP, bersifat read-only -->
+                            @if(auth()->user()?->hasRole('super_admin'))
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kode Harga (Price Code)</label>
+                                <input type="text" id="prod-price-code" readonly placeholder="Otomatis dari HPP" class="w-full px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono text-slate-600 cursor-default">
+                            </div>
+                            @endif
+                            <!-- Spesifikasi Produk -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Spesifikasi</label>
+                                <textarea id="prod-specification" placeholder="Misal: Ø40mm, 10W-40, 1 liter" rows="2" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all resize-y"></textarea>
+                            </div>
+                         </div>
 
                         <!-- 4-Tier Price Matrix Section -->
                         <div class="bg-slate-50 border border-slate-100 rounded-2xl p-6">
@@ -2246,7 +2260,25 @@
                 document.getElementById('prod-alias').value = '';
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
-            document.getElementById('prod-buy-price').value = p.hpp ? Math.round(parseFloat(p.hpp)) : '';
+
+            // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
+            // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
+            // jadi bungkan aksesnya agar tidak melempar error untuk peran lain.
+            const hppEl = document.getElementById('prod-buy-price');
+            if (hppEl) {
+                hppEl.value = p.hpp ? Math.round(parseFloat(p.hpp)) : '';
+            }
+            const priceCodeEl = document.getElementById('prod-price-code');
+            if (priceCodeEl) {
+                priceCodeEl.value = p.price_code || '';
+            }
+
+            // Spesifikasi Produk
+            const specEl = document.getElementById('prod-specification');
+            if (specEl) {
+                specEl.value = p.specification || '';
+            }
+
             document.getElementById('prod-t1').value = p.price_tier_1 ? Math.round(parseFloat(p.price_tier_1)) : '';
             document.getElementById('prod-t2').value = p.price_tier_2 ? Math.round(parseFloat(p.price_tier_2)) : '';
             document.getElementById('prod-t3').value = p.price_tier_3 ? Math.round(parseFloat(p.price_tier_3)) : '';
@@ -2275,7 +2307,14 @@
             const brandId = document.getElementById('prod-brand').value || null;
             const unitId = document.getElementById('prod-unit').value;
             const alias = document.getElementById('prod-alias').value;
-            const hpp = document.getElementById('prod-buy-price').value;
+            // HPP hanya tersedia untuk super_admin; elemennya mungkin tidak ada di DOM,
+            // jadi jangan pernah kirim `hpp` untuk peran non-super (hal itu akan
+            // menimpa hpp_encrypted dengan null).
+            const hppEl = document.getElementById('prod-buy-price');
+            const hpp = hppEl ? hppEl.value : null;
+            // specification — selalu disimpan (kolom fillable di model Product)
+            const specEl = document.getElementById('prod-specification');
+            const specification = specEl ? specEl.value.trim() : '';
             const t1 = document.getElementById('prod-t1').value;
             const t2 = document.getElementById('prod-t2').value;
             const t3 = document.getElementById('prod-t3').value;
@@ -2303,12 +2342,18 @@
                 price_tier_4: parseFloat(t4),
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: false,
-                hpp: parseFloat(hpp) || null,
+                specification: specification || null,
                 barcodes: barcodes.length ? barcodes : [],
                 is_original: isOriginal,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
             };
+
+            // HPP (angka sensitif) hanya dikirim untuk peran super_admin —
+            // elemen input hpp tidak ada di DOM bagi peran lain.
+            if (hppEl) {
+                body.hpp = parseFloat(hpp) || null;
+            }
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
             const method = editId ? 'PUT' : 'POST';
