@@ -2177,29 +2177,41 @@ class WarehouseController extends Controller
     /**
      * Parse an Indonesian-localized number string (titik ribuan + koma desimal)
      * into a float. Uses App\Services\LocalNumberParser when the worker service
-     * exists; otherwise falls back to a local strip/swap (temporary — replace
-     * with the shared service once merged).
+     * exists; otherwise falls back to a local rule-based strip/swap
+     * (temporary — replace with the shared service once merged).
+     *
+     * Rule: if a comma is present it is the decimal separator and every dot is a
+     * thousand separator; otherwise a dot followed by exactly 3 digits (and a
+     * non-digit / end) is a thousand separator. Numeric input passes through.
      */
-    private function parseFloatLocalized(?string $value): float
+    private function parseFloatLocalized(mixed $value): float
     {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
         $value = trim((string) $value);
-        if ($value === '') {
+        if ($value === '' || $value === '-') {
             return 0.0;
         }
 
         if (class_exists($parser = 'App\\Services\\LocalNumberParser')) {
-            return (float) $parser::toFloat($value);
+            return (float) ($parser::toFloat($value) ?? 0);
         }
 
         // Temporary fallback (ponytail: remove after LocalNumberParser is merged)
-        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $value)) {
-            $value = str_replace('.', '', $value); // strip thousand separators
+        if (str_contains($value, ',')) {
+            // comma present → koma desimal, semua titik ribuan
+            $value = str_replace('.', '', $value);
+            $value = str_replace(',', '.', $value);
+        } else {
+            // no comma → strip only thousand dots (dot followed by exactly 3 digits + boundary)
+            $value = preg_replace('/(?<=\d)\.(?=\d{3}(?:\D|$))/', '', $value);
         }
-        $value = str_replace(',', '.', $value);    // decimal comma → dot
         return (float) $value;
     }
 
-    private function parseIntLocalized(?string $value): int
+    private function parseIntLocalized(mixed $value): int
     {
         return (int) $this->parseFloatLocalized($value);
     }
