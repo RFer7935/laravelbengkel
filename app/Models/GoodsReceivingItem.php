@@ -13,6 +13,7 @@ class GoodsReceivingItem extends Model
     protected $fillable = [
         'receiving_id',
         'product_id',
+        'product_detail_id',
         'quantity',
         'unit_id',
         'quantity_in_base_unit',
@@ -24,7 +25,6 @@ class GoodsReceivingItem extends Model
         'description',
         'order_qty',
         'type',
-        'sort_order',
     ];
 
     protected $casts = [
@@ -46,6 +46,11 @@ class GoodsReceivingItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function productDetail(): BelongsTo
+    {
+        return $this->belongsTo(ProductDetail::class);
     }
 
     public function unit(): BelongsTo
