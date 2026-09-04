@@ -1798,14 +1798,14 @@ class WarehouseController extends Controller
 
                     // Create product_detail
                     $detail = \App\Models\ProductDetail::create([
-                        'product_id'   => $product->id,
-                        'is_default'   => $isDefault,
-                        'title'        => $vRow['judul_item'] ?: $first['nama_item'],
-                        'price_tier_1' => $vRow['harga_modal'],
-                        'price_tier_2' => $vRow['harga_het'],
-                        'price_tier_3' => $vRow['harga_jual'],
-                        'price_tier_4' => $vRow['harga_langganan'],
-                        'kemasan'      => $vRow['kemasan'] ?: null,
+                        'product_id'    => $product->id,
+                        'is_default'    => $isDefault,
+                        'title'         => $vRow['judul_item'] ?: $first['nama_item'],
+                        'price_tier_1'  => $vRow['harga_modal'] ?? 0,
+                        'price_tier_2'  => $vRow['harga_het'] ?? 0,
+                        'price_tier_3'  => $vRow['harga_jual'] ?? 0,
+                        'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
+                        'kemasan'       => $vRow['kemasan'] ?: null,
                     ]);
 
                     // Create or re-link product_barcode
@@ -1828,10 +1828,10 @@ class WarehouseController extends Controller
 
                     // Sync price_tier to product from default detail (backward-compat)
                     if ($isDefault) {
-                        $product->price_tier_1 = $vRow['harga_modal'];
-                        $product->price_tier_2 = $vRow['harga_het'];
-                        $product->price_tier_3 = $vRow['harga_jual'];
-                        $product->price_tier_4 = $vRow['harga_langganan'];
+                        $product->price_tier_1 = $vRow['harga_modal'] ?? 0;
+                        $product->price_tier_2 = $vRow['harga_het'] ?? 0;
+                        $product->price_tier_3 = $vRow['harga_jual'] ?? 0;
+                        $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
                     }
 
                     $isDefault = false;
@@ -1963,24 +1963,28 @@ class WarehouseController extends Controller
             }
 
             $parsed[] = [
-                'row_number'      => $rowNumber,
-                'kode_item'       => trim((string) $this->val($row, $idx, 'kode_item')),
-                'nama_item'       => trim((string) $this->val($row, $idx, 'nama_item')),
-                'jenis'           => trim((string) $this->val($row, $idx, 'jenis')),
-                'merk'            => trim((string) $this->val($row, $idx, 'merk')),
+                'row_number'        => $rowNumber,
+                'kode_item'         => trim((string) $this->val($row, $idx, 'kode_item')),
+                'nama_item'         => trim((string) $this->val($row, $idx, 'nama_item')),
+                'jenis'             => trim((string) $this->val($row, $idx, 'jenis')),
+                'merk'              => trim((string) $this->val($row, $idx, 'merk')),
                 'tipe_item'       => $tipeItem,
-                'sistem_hpp'      => $sistemHpp,
-                'stok_minimum'    => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
-                'is_sellable'     => $this->parseSellable($this->val($row, $idx, 'status_jual')),
-                'persamaan'       => trim((string) $this->val($row, $idx, 'persamaan')),
-                'kata_kunci'      => trim((string) $this->val($row, $idx, 'kata_kunci')),
-                'judul_item'      => trim((string) $this->val($row, $idx, 'judul_item')),
-                'barcode'         => trim((string) $this->val($row, $idx, 'barcode')),
-                'kemasan'         => trim((string) $this->val($row, $idx, 'kemasan')),
-                'harga_modal'     => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
-                'harga_het'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
-                'harga_jual'      => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
-                'harga_langganan' => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                'sistem_hpp'        => $sistemHpp,
+                'stok_minimum'      => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
+                'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
+                'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
+                'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
+                'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
+                'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
+                'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
+                // Harga — nullable (null = tidak terbaca atau kosong, diproses di preview/import)
+                'harga_modal'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
+                'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
+                'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
+                'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                // Raw values — untuk error message pada validasi di preview
+                'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
+                'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
             ];
 
             $rowNumber++;
@@ -2125,13 +2129,30 @@ class WarehouseController extends Controller
                 $varianBaru++;
             }
 
-            // harga_jual wajib (non-fatal: varian cukup dilewati saat apply)
-            if ($r['harga_jual'] <= 0) {
+            // harga_jual wajib & harus terbaca sebagai angka (null = kosong/tak terbaca → fatal)
+            if ($r['harga_jual'] === null) {
+                $raw = $r['harga_jual_raw'] ?? '';
+                $psn = $raw !== ''
+                    ? "harga_jual baris {$r['row_number']}: '{$raw}' tidak terbaca sebagai angka."
+                    : "harga_jual baris {$r['row_number']} wajib diisi agar produk bisa dijual di POS.";
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'harga_jual', 'pesan' => $psn, 'fatal' => true];
+            } elseif ($r['harga_jual'] <= 0) {
                 $masalah[] = [
                     'baris'  => $r['row_number'],
                     'kolom'  => 'harga_jual',
-                    'pesan'  => 'harga_jual wajib diisi agar produk bisa dijual di POS.',
-                    'fatal'  => false,
+                    'pesan'  => "harga_jual baris {$r['row_number']} harus lebih besar dari 0.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_modal opsional, tapi kalau diisi harus terbaca (null setelah ada isi = fatal)
+            $modalRaw = $r['harga_modal_raw'] ?? '';
+            if ($modalRaw !== '' && $r['harga_modal'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_modal',
+                    'pesan'  => "harga_modal baris {$r['row_number']}: '{$modalRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
                 ];
             }
 
@@ -2141,6 +2162,7 @@ class WarehouseController extends Controller
                 'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
                 'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
             ]);
+            unset($rowsOut[count($rowsOut) - 1]['harga_modal_raw'], $rowsOut[count($rowsOut) - 1]['harga_jual_raw']);
         }
 
         // Internal barcode duplicates (same barcode appearing in multiple rows of file)
@@ -2176,15 +2198,14 @@ class WarehouseController extends Controller
 
     /**
      * Parse an Indonesian-localized number string (titik ribuan + koma desimal)
-     * into a float. Uses App\Services\LocalNumberParser when the worker service
-     * exists; otherwise falls back to a local rule-based strip/swap
-     * (temporary — replace with the shared service once merged).
+     * into a float using the shared App\Services\LocalNumberParser (worker B).
      *
-     * Rule: if a comma is present it is the decimal separator and every dot is a
-     * thousand separator; otherwise a dot followed by exactly 3 digits (and a
-     * non-digit / end) is a thousand separator. Numeric input passes through.
+     * Returns null when the cell is empty ("", "-", null) OR when the value cannot
+     * be read as a number — the *caller* decides whether that is acceptable:
+     *  - mandatory money column  : null = FATAL problem (must be readable)
+     *  - optional column         : null = use default value, no problem
      */
-    private function parseFloatLocalized(mixed $value): float
+    private function parseFloatLocalized(mixed $value): ?float
     {
         if (is_int($value) || is_float($value)) {
             return (float) $value;
@@ -2192,28 +2213,17 @@ class WarehouseController extends Controller
 
         $value = trim((string) $value);
         if ($value === '' || $value === '-') {
-            return 0.0;
+            return null;
         }
 
-        if (class_exists($parser = 'App\\Services\\LocalNumberParser')) {
-            return (float) ($parser::toFloat($value) ?? 0);
-        }
-
-        // Temporary fallback (ponytail: remove after LocalNumberParser is merged)
-        if (str_contains($value, ',')) {
-            // comma present → koma desimal, semua titik ribuan
-            $value = str_replace('.', '', $value);
-            $value = str_replace(',', '.', $value);
-        } else {
-            // no comma → strip only thousand dots (dot followed by exactly 3 digits + boundary)
-            $value = preg_replace('/(?<=\d)\.(?=\d{3}(?:\D|$))/', '', $value);
-        }
-        return (float) $value;
+        $parsed = \App\Services\LocalNumberParser::toFloat($value);
+        return $parsed === null ? null : (float) $parsed;
     }
 
-    private function parseIntLocalized(mixed $value): int
+    private function parseIntLocalized(mixed $value): ?int
     {
-        return (int) $this->parseFloatLocalized($value);
+        $f = $this->parseFloatLocalized($value);
+        return $f === null ? null : (int) $f;
     }
 
     /**
