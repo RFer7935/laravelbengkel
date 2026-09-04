@@ -189,6 +189,39 @@ class WarehouseReceivingTest extends TestCase
         $this->assertTrue($found, 'Harus ada masalah fatal "barcode wajib diisi"');
     }
 
+    public function test_it_rejects_unparseable_modal()
+    {
+        $this->actingAs($this->user);
+
+        // CSV dengan harga_modal berisi teks sampah yang tidak terbaca sebagai angka
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "SKU-BAD;Sample Product;Oli;Honda;Sample Product;1234567890088;Rp 211.00O;54000;58000;44000\n";
+
+        $file = \Illuminate\Http\Testing\File::createWithContent('products.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        // Harus 422 (masalah fatal: harga_modal tidak terbaca)
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['success', 'masalah']);
+
+        // Tidak boleh membuat produk (impor dibatalkan seluruhnya)
+        $this->assertDatabaseMissing('products', ['sku' => 'SKU-BAD']);
+
+        // Pastikan ada masalah fatal harga_modal tidak terbaca beserta nilai mentah
+        $found = false;
+        foreach ($response->json('masalah') as $m) {
+            if (($m['kolom'] ?? '') === 'harga_modal' && str_contains($m['pesan'] ?? '', 'tidak terbaca')) {
+                $found = true;
+                break;
+            }
+        }
+        $this->assertTrue($found, 'Harus ada masalah fatal: harga_modal tidak terbaca sebagai angka');
+    }
+
     public function test_it_can_sort_receiving_history()
     {
         $this->actingAs($this->user);

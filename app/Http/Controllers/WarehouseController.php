@@ -1762,7 +1762,7 @@ class WarehouseController extends Controller
                     $product->name          = $first['nama_item'] ?: $sku;
                     $product->product_type  = $first['tipe_item'];
                     $product->hpp_method    = $first['sistem_hpp'] ?: 'fifo';
-                    $product->min_stock_threshold = $first['stok_minimum'];
+                    $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
                     $product->keywords      = $first['kata_kunci'];
                     $product->base_unit_id  = $product->base_unit_id ?? $baseUnitId;
@@ -1776,7 +1776,7 @@ class WarehouseController extends Controller
                         'brand_id'           => $brandId,
                         'product_type'       => $first['tipe_item'],
                         'hpp_method'         => $first['sistem_hpp'] ?: 'fifo',
-                        'min_stock_threshold'=> $first['stok_minimum'],
+                        'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
                         'keywords'           => $first['kata_kunci'],
                         'base_unit_id'       => $baseUnitId,
@@ -1971,20 +1971,23 @@ class WarehouseController extends Controller
                 'tipe_item'       => $tipeItem,
                 'sistem_hpp'        => $sistemHpp,
                 'stok_minimum'      => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
+                'stok_minimum_raw'  => $this->val($row, $idx, 'stok_minimum'),
                 'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
                 'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
                 'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
                 'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
                 'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
                 'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
-                // Harga — nullable (null = tidak terbaca atau kosong, diproses di preview/import)
+                // Harga — nullable (null = tidak terbaca ATAU kosong; dibedakan di analyzeMasterRows)
                 'harga_modal'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
                 'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
                 'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
                 'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
-                // Raw values — untuk error message pada validasi di preview
+                // Raw values — untuk membedakan kosong vs tidak terbaca saat validasi
                 'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
+                'harga_het_raw'     => $this->val($row, $idx, 'harga_het'),
                 'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
+                'harga_langganan_raw' => $this->val($row, $idx, 'harga_langganan'),
             ];
 
             $rowNumber++;
@@ -2145,7 +2148,7 @@ class WarehouseController extends Controller
                 ];
             }
 
-            // harga_modal opsional, tapi kalau diisi harus terbaca (null setelah ada isi = fatal)
+            // harga_modal opsional, tapi kalau diisi harus terbaca (null = tidak terbaca → fatal)
             $modalRaw = $r['harga_modal_raw'] ?? '';
             if ($modalRaw !== '' && $r['harga_modal'] === null) {
                 $masalah[] = [
@@ -2156,13 +2159,49 @@ class WarehouseController extends Controller
                 ];
             }
 
+            // harga_het opsional: tidak terbaca → fatal
+            $hetRaw = $r['harga_het_raw'] ?? '';
+            if ($hetRaw !== '' && $r['harga_het'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_het',
+                    'pesan'  => "harga_het baris {$r['row_number']}: '{$hetRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_langganan opsional: tidak terbaca → fatal
+            $langRaw = $r['harga_langganan_raw'] ?? '';
+            if ($langRaw !== '' && $r['harga_langganan'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_langganan',
+                    'pesan'  => "harga_langganan baris {$r['row_number']}: '{$langRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // stok_minimum opsional: tidak terbaca → fatal
+            $stokRaw = $r['stok_minimum_raw'] ?? '';
+            if ($stokRaw !== '' && $r['stok_minimum'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'stok_minimum',
+                    'pesan'  => "stok_minimum baris {$r['row_number']}: '{$stokRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
             $rowsOut[] = array_merge($r, [
                 'produk_baru'   => $isProductNew,
                 'varian_baru'   => $isVarianNew,
                 'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
                 'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
             ]);
-            unset($rowsOut[count($rowsOut) - 1]['harga_modal_raw'], $rowsOut[count($rowsOut) - 1]['harga_jual_raw']);
+            // Hapus raw fields dari output (hanya untuk validasi)
+            foreach (['harga_modal_raw','harga_het_raw','harga_jual_raw','harga_langganan_raw','stok_minimum_raw'] as $rawField) {
+                unset($rowsOut[count($rowsOut) - 1][$rawField]);
+            }
         }
 
         // Internal barcode duplicates (same barcode appearing in multiple rows of file)
