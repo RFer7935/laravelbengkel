@@ -222,18 +222,6 @@
                         <span id="tr-photo-name" class="text-[11px] text-slate-400"></span>
                         <img id="tr-photo-preview" class="hidden w-16 h-16 object-cover rounded-lg border">
                     </div>
-
-                    <!-- Excel Import -->
-                    <div class="flex items-center gap-4 pt-2 border-t border-slate-100">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Import Excel</span>
-                        <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-blue-600"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
-                            <span>Pilih File Excel</span>
-                            <input type="file" id="tr-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)">
-                        </label>
-                        <span id="tr-excel-name" class="text-[11px] text-slate-400"></span>
-                        <a href="#" onclick="downloadTemplate()" class="text-[11px] font-bold text-emerald-700 hover:underline">Download Template</a>
-                    </div>
                 </div>
 
                 <!-- Batch Items Table -->
@@ -1177,70 +1165,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         reader.readAsDataURL(file);
     };
 
-    // ── Excel import ──
-    window.importExcel = function(ev) {
-        const file = ev.target.files[0];
-        if (!file) return;
-        document.getElementById('tr-excel-name').textContent = file.name;
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(sheet);
-                if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
-
-                // Remove existing rows but keep first
-                const tbody = document.getElementById('tr-items-tbody');
-                const existing = tbody.querySelectorAll('tr:not(.hidden)');
-                for (let i = 1; i < existing.length; i++) existing[i].remove();
-
-                rows.forEach((row, idx) => {
-                    if (idx === 0) {
-                        // Update first row
-                        const firstRow = tbody.querySelector('tr:not(.hidden)');
-                        if (firstRow) fillTrRow(firstRow, row);
-                        return;
-                    }
-                    addTrRow();
-                    const allRows = tbody.querySelectorAll('tr:not(.hidden)');
-                    fillTrRow(allRows[allRows.length - 1], row);
-                });
-                updateTrGrandTotal();
-                showToast('Import berhasil: ' + rows.length + ' baris', 'success');
-            } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
-        };
-        reader.readAsArrayBuffer(file);
-    };
-
-    function fillTrRow(row, data) {
-        const kode = String(data['Kode Item'] || data['Kode'] || data['SKU'] || data['sku'] || '').trim();
-        if (kode) {
-            const prod = products.find(p => p.sku === kode || p.name.toLowerCase().includes(kode.toLowerCase()));
-            if (prod) row.querySelector('.tr-prod').value = prod.id;
-        }
-        if (data['Keterangan']) row.querySelector('.tr-desc').value = String(data['Keterangan'] || '');
-        if (data['Jumlah'] || data['Qty'] || data['quantity']) row.querySelector('.tr-qty').value = Number(data['Jumlah'] || data['Qty'] || data['quantity']);
-        if (data['Harga'] || data['Price'] || data['price']) row.querySelector('.tr-price').value = Number(data['Harga'] || data['Price'] || data['price']);
-        if (data['Pot (%)'] || data['Disc'] || data['discount']) row.querySelector('.tr-disc').value = Number(data['Pot (%)'] || data['Disc'] || data['discount']);
-        if (data['Satuan'] || data['Unit'] || data['unit']) {
-            const u = units.find(u => (u.abbreviation || u.name).toLowerCase() === String(data['Satuan'] || data['Unit']).toLowerCase());
-            if (u) row.querySelector('.tr-unit').value = u.id;
-        }
-        if (data['Pesanan'] || data['Order']) row.querySelector('.tr-order').value = Number(data['Pesanan'] || data['Order']);
-        calcTrRowTotal(row.querySelector('.tr-qty'));
-    }
-
-    window.downloadTemplate = function() {
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet([
-            { 'Kode Item': '', 'Keterangan': '', 'Jenis': 'produk', 'Pesanan': 0, 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0 }
-        ]);
-        XLSX.utils.book_append_sheet(wb, ws, 'Template');
-        XLSX.writeFile(wb, 'template_penerimaan.xlsx');
-    };
-
     // ── Submit receiving ──
     window.submitReceiving = async function() {
         const rows = document.querySelectorAll('#tr-items-tbody tr:not(.hidden)');
@@ -1744,17 +1668,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     window.showProductNotes = async function(productId) {
         showProductDetail(productId);
     };
-
-    // ══════════════════════════════════════════════
-    //  LOAD XLSX LIBRARY
-    // ══════════════════════════════════════════════
-    (function loadXlsx() {
-        if (typeof XLSX !== 'undefined') return;
-        const s = document.createElement('script');
-        s.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
-        s.onload = () => console.log('XLSX loaded');
-        document.head.appendChild(s);
-    })();
     </script>
     @include('partials.footer-scripts')
 </body>

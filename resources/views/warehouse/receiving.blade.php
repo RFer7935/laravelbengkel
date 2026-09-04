@@ -146,7 +146,20 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Excel Import -->
+                <div class="flex items-center gap-4 pt-2 border-t border-slate-100">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Import Excel</span>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-blue-600"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+                        <span>Pilih File Excel</span>
+                        <input type="file" id="receiving-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)">
+                    </label>
+                    <span id="receiving-excel-name" class="text-[11px] text-slate-400"></span>
+                    <a href="#" onclick="downloadTemplate()" class="text-[11px] font-bold text-emerald-700 hover:underline">Download Template</a>
+                </div>
             </div>
+        </div>
 
             <!-- Table Card: Items List -->
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
@@ -582,6 +595,196 @@
                 }
             }
         }
+
+        // ── Load XLSX Library ──
+        (function loadXlsx() {
+            if (typeof XLSX !== 'undefined') return;
+            const s = document.createElement('script');
+            s.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
+            s.onload = () => console.log('XLSX loaded');
+            document.head.appendChild(s);
+        })();
+
+        // ── Excel Import (adapted for receiving page model) ──
+        // Import pushes into addedItems[] then calls renderTable() — same path
+        // as addItemToTable(). Direct DOM injection would bypass submitPenerimaan().
+
+        // Parse Indonesian number format: "211.000" -> 211000, "211.000,50" -> 211000.50
+        // ponytail: only dot=thousands/comma=decimal; add space-aware grouping when needed
+        function parseIndonesianNumber(val) {
+            if (val === null || val === undefined) return null;
+            const s = String(val).trim();
+            if (s === '') return null;
+            const hasDot = s.indexOf('.') !== -1;
+            const hasComma = s.indexOf(',') !== -1;
+            if (hasDot && hasComma) {
+                // "211.000,50" -> strip dots, comma to dot
+                const parsed = parseFloat(s.replace(/\./g, '').replace(',', '.'));
+                return isNaN(parsed) ? null : parsed;
+            } else if (hasDot) {
+                const parts = s.split('.');
+                if (parts.length === 2 && parts[1].length === 3) {
+                    // "211.000" -> thousands
+                    const parsed = parseFloat(s.replace(/\./g, ''));
+                    return isNaN(parsed) ? null : parsed;
+                }
+                return parseFloat(s);
+            } else if (hasComma) {
+                // "211,50" -> decimal
+                const parsed = parseFloat(s.replace(',', '.'));
+                return isNaN(parsed) ? null : parsed;
+            }
+            return parseFloat(s);
+        }
+
+        window.importExcel = function(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            document.getElementById('receiving-excel-name').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    if (typeof XLSX === 'undefined') {
+                        SwalError('Kesalahan', 'Library XLSX belum dimuat. Coba pilih file lagi dalam beberapa detik.');
+                        return;
+                    }
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet);
+                    if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
+
+                    const warehouseId = document.getElementById('warehouse_pemilik').value;
+                    const warehouse = warehouses.find(w => w.id == warehouseId);
+                    const whCode = warehouse?.code || '';
+                    const now = new Date();
+                    const dateStr = String(now.getFullYear()) +
+                        String(now.getMonth() + 1).padStart(2, '0') +
+                        String(now.getDate()).padStart(2, '0');
+
+                    let addedCount = 0;
+                    const errors = [];
+
+                    rows.forEach((row, idx) => {
+                        const result = fillTrItem(row, idx + 2, warehouseId, whCode, dateStr);
+                        if (result === true) {
+                            addedCount++;
+                        } else {
+                            errors.push(result);
+                        }
+                    });
+
+                    renderTable();
+
+                    if (errors.length) {
+                        SwalError('Import dengan Error', errors.map(e => 'Baris ' + e.rowNum + ': ' + e.msg).join('\n'));
+                    }
+                    if (addedCount > 0) {
+                        showToast('Import berhasil: ' + addedCount + ' baris', 'success');
+                    } else if (!errors.length) {
+                        showToast('Tidak ada data yang dapat diimpor', 'warning');
+                    }
+                } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        function fillTrItem(row, rowNum, warehouseId, whCode, dateStr) {
+            // Product / SKU matching
+            const kode = String(row['Kode Item'] || row['Kode'] || row['SKU'] || row['sku'] || '').trim();
+            let prod = null;
+            if (kode) {
+                prod = products.find(p =>
+                    (p.sku && p.sku.toLowerCase() === kode.toLowerCase()) ||
+                    (p.name && p.name.toLowerCase().includes(kode.toLowerCase()))
+                );
+            }
+            if (!prod) {
+                return { rowNum, msg: 'Produk tidak ditemukan untuk kode "' + kode + '"' };
+            }
+
+            // Qty
+            const qtyRaw = row['Jumlah'] || row['Qty'] || row['quantity'];
+            const qty = parseIndonesianNumber(qtyRaw);
+            if (qty === null || qty <= 0) {
+                return { rowNum, msg: 'Jumlah tidak valid: "' + qtyRaw + '"' };
+            }
+
+            // Unit matching (fallback to product's base unit)
+            let unitId = prod.base_unit_id || '';
+            let unitName = prod.base_unit || '-';
+            const unitRaw = row['Satuan'] || row['Unit'] || row['unit'];
+            if (unitRaw) {
+                const unitStr = String(unitRaw).trim().toLowerCase();
+                const matched = units.find(u => {
+                    const abbr = (u.abbreviation || '').toLowerCase();
+                    const nm = (u.name || '').toLowerCase();
+                    return abbr === unitStr || nm === unitStr;
+                });
+                if (matched) {
+                    unitId = matched.id;
+                    unitName = matched.abbreviation || matched.name;
+                }
+            }
+
+            // Price (harga beli)
+            const priceRaw = row['Harga'] || row['Price'] || row['price'];
+            const buyPrice = parseIndonesianNumber(priceRaw);
+            if (buyPrice === null || buyPrice < 0) {
+                return { rowNum, msg: 'Harga tidak valid: "' + priceRaw + '"' };
+            }
+
+            // Discount 1
+            const disc1Raw = row['Pot (%)'] || row['Disc'] || row['discount'];
+            const disc1Num = parseIndonesianNumber(disc1Raw);
+            const discountPercent = disc1Num === null ? 0 : disc1Num;
+
+            // Discount 2 (optional)
+            const disc2Raw = row['Pot 2 (%)'] || row['Disc 2'] || row['discount2'];
+            const disc2Num = parseIndonesianNumber(disc2Raw);
+            const secondDiscountPercent = disc2Num === null ? 0 : disc2Num;
+
+            // Batch code (same logic as updateProductDetails)
+            const batchCode = 'BCH-' + (prod.sku || 'XXX') + '-' + whCode + '-' + dateStr;
+
+            // Rack: use currently selected rack from form
+            const rakSelect = document.getElementById('rak_select');
+            const rackId = rakSelect ? rakSelect.value : '';
+            const rack = rackId ? rackLocations.find(r => r.id == rackId) : null;
+
+            addedItems.push({
+                productId: prod.id,
+                prodName: prod.name,
+                sku: prod.sku || '',
+                qty: qty,
+                unitId: unitId,
+                unitName: unitName,
+                conversionQty: qty,
+                baseUnit: prod.base_unit || 'Pcs',
+                batchCode: batchCode,
+                rakId: rackId || null,
+                rakCode: rack ? rack.code : '-',
+                buyPrice: buyPrice,
+                warehouseId: warehouseId,
+                discountPercent: discountPercent,
+                secondDiscountPercent: secondDiscountPercent,
+            });
+
+            return true;
+        }
+
+        window.downloadTemplate = function() {
+            if (typeof XLSX === 'undefined') {
+                SwalError('Kesalahan', 'Library XLSX belum dimuat.');
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet([
+                { 'Kode Item': '', 'Keterangan': '', 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0, 'Pot 2 (%)': 0 }
+            ]);
+            XLSX.utils.book_append_sheet(wb, ws, 'Template');
+            XLSX.writeFile(wb, 'template_penerimaan.xlsx');
+        };
 
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
