@@ -12,6 +12,7 @@ class StockBatch extends Model
 
     protected $fillable = [
         'product_id',
+        'product_detail_id',
         'entity_id',
         'warehouse_id',
         'supplier_id',
@@ -36,6 +37,11 @@ class StockBatch extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function productDetail(): BelongsTo
+    {
+        return $this->belongsTo(ProductDetail::class);
     }
 
     public function entity(): BelongsTo
