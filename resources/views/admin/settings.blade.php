@@ -236,8 +236,11 @@
                                 <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
                                 <th class="px-6 py-3" data-field="title" data-type="text">Judul Pengumuman</th>
                                 <th class="px-6 py-3" data-field="content" data-type="text">Isi Pesan</th>
+                                <!-- target_roles is an ARRAY of role strings, but the inline-select
+                                 mechanism (single-value select) cannot emit an array — see BUTUH
+                                 FRONTEND in the report. is_active (boolean) is editable below. -->
                                 <th class="px-6 py-3" data-readonly>Target Peran</th>
-                                <th class="px-6 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-3 text-center" data-field="is_active" data-type="select" data-options="yesNoStatus">Status</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
@@ -827,6 +830,15 @@
             { value: 'gudang', label: 'Staf Gudang' },
         ];
         TableRowTools.setOptions('userRoleOptions', userRoleOptions);
+
+        // Announcement Status (is_active boolean): select maps 1/0 to Aktif/Nonaktif.
+        // target_roles is NOT registered as a select option list because it is an array
+        // and the single-value inline-select mechanism cannot emit an array (see report).
+        const yesNoStatus = [
+            { value: '1', label: 'Aktif' },
+            { value: '0', label: 'Nonaktif' },
+        ];
+        TableRowTools.setOptions('yesNoStatus', yesNoStatus);
 
         document.getElementById('users-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { recordId, record } = e.detail;
@@ -1738,7 +1750,7 @@
                             <td class="px-6 py-3 font-bold text-slate-800" data-field="title" data-value="${String(a.title).replace(/"/g, '&quot;')}">${a.title} ${a.is_pinned ? '📌<span class="inline-flex items-center text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded ml-1">PIN</span>' : ''}</td>
                             <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate" data-field="content">${a.content}</td>
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
-                            <td class="px-6 py-3 text-center">${statusBadge}</td>
+                            <td class="px-6 py-3 text-center" data-field="is_active" data-value="${a.is_active ? '1' : '0'}">${statusBadge}</td>
                             <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
                                 <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
                             </td>
