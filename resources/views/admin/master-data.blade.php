@@ -388,19 +388,20 @@
                 </div>
 
                 <!-- Product Catalog Table (mode: teks/tabel) -->
-                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
-                                    <!-- 1. Kode Item: SKU, manual, tampilkan saja (read-only, copyable) -->
-                                    <th class="px-4 py-3 font-mono" data-readonly>Kode Item</th>
-                                    <!-- 2. Barcode: dari varian utama (details[].barcode) -->
-                                    <th class="px-4 py-3 font-mono" data-readonly>Barcode</th>
+                                    <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
+                                    <th class="px-4 py-3 font-mono" data-field="sku" data-type="text">Kode Item</th>
+                                    <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
+                                    <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
                                     <!-- 3. Nama Item -->
                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
-                                    <!-- 4. Judul Item: dari varian utama (details[].title) -->
+                                    <!-- 4. Judul Item: dari varian (product_details.title) — API /api/products
+                                         tidak menerima field title di update() -> BUTUH BACKEND -->
                                     <th class="px-4 py-3" data-readonly>Judul Item</th>
                                     <!-- 5 Stok: total_stock -->
                                     <th class="px-4 py-3 text-center" data-field="total_stock" data-type="number">Stok</th>
@@ -1926,8 +1927,8 @@
                             <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name || '-'}</span>
                         </div>
                     </td>
-                    <!-- 4. Judul Item (varian utama) -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="title" data-value="${titleVal}">${titleStr}</td>
+                    <!-- 4. Judul Item (varian utama) — read-only: API tidak menerima title, BUTUH BACKEND -->
+                    <td class="px-4 py-3 text-xs text-slate-600 title-cell" data-value="${titleVal}">${titleStr}</td>
                     <!-- 5. Stok (total_stock) -->
                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-field="total_stock" data-value="${stockVal}">${stockStr}</td>
                     <!-- 6. Jenis (kategori) -->
@@ -1970,21 +1971,24 @@
                     }
                 }
 
-                // Click-to-copy on read-only cells (sku, barcode, title).
-                // All cells with a TH that has data-field are click-to-edit via the
-                // global data-editable mechanism in inline-table-tools.js.
-                const copyableFields = ['sku', 'barcode', 'title'];
-                tr.querySelectorAll('td[data-field]').forEach(function (td) {
-                    const field = td.dataset.field;
-                    if (copyableFields.includes(field)) {
-                        TableRowTools.makeCellCopyable(td, {
-                            getValue: function () {
-                                return td.dataset.value != null ? td.dataset.value : td.textContent.trim();
-                            },
-                            onCopied: function () { showToast('Nilai disalin.', 'success'); },
-                        });
-                    }
-                });
+                // Click-to-edit cells (TH with data-field: sku, barcode, name, ...) are
+                // handled globally by inline-table-tools.js and must NOT be wired here as
+                // also copyable — a single click must not both enter edit mode AND overwrite
+                // the clipboard (which breaks the Excel paste flow). Users can still select
+                // a range + Ctrl+C to copy those editable cells.
+                //
+                // Judul Item is read-only at the API level (title not accepted by
+                // ProductController::update() -> BUTUH BACKEND), so its <td> carries no
+                // data-field. It therefore never enters edit mode; wire click-to-copy here.
+                const titleTd = tr.querySelector('td.title-cell');
+                if (titleTd && TableRowTools) {
+                    TableRowTools.makeCellCopyable(titleTd, {
+                        getValue: function () {
+                            return titleTd.dataset.value != null ? titleTd.dataset.value : titleTd.textContent.trim();
+                        },
+                        onCopied: function () { showToast('Nilai disalin.', 'success'); },
+                    });
+                }
 
                 // Expand/collapse extra variants — a compact child <tr> below the
                 // product row (NOT a full duplicate of the product row).
@@ -2089,10 +2093,12 @@
         }
 
         // ---- Click-to-edit (spreadsheet-style), wired via
-        // the global data-editable mechanism for name, brand_id, category_id,
-        // total_stock, price_tier_1, price_tier_3, product_type, hpp_method,
+        // the global data-editable mechanism for: sku, barcode, name, total_stock,
+        // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
         // min_stock_threshold, is_sellable, aliases, keywords.
-        // Click-to-copy (sku, barcode, title) is wired separately via makeCellCopyable.
+        // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
+        // clipboard or it breaks the Excel-paste flow; users copy editable cells via
+        // range-select + Ctrl+C. Only Judul Item (read-only) is click-to-copy via makeCellCopyable.
         // Full re-render on save: the Nama Item cell's image thumbnail would be
         // wiped out by the default text-only redraw, so we re-render the whole table. ----
 
