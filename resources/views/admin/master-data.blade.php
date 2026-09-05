@@ -387,21 +387,22 @@
                           class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring katalog. Pilih saran untuk menampilkan baris itu, lalu klik sel untuk inline-edit.</span>
                 </div>
 
-                <!-- Product Catalog Table (mode: teks/tabel) -->
-                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                 <!-- Product Catalog Table (mode: teks/tabel) -->
+                  <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-placeholder-image="{{ asset('images/placeholder-item.svg') }}">
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
-                                    <!-- 1. Kode Item: SKU, manual, tampilkan saja (read-only, copyable) -->
-                                    <th class="px-4 py-3 font-mono" data-readonly>Kode Item</th>
-                                    <!-- 2. Barcode: dari varian utama (details[].barcode) -->
-                                    <th class="px-4 py-3 font-mono" data-readonly>Barcode</th>
-                                    <!-- 3. Nama Item -->
-                                    <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
-                                    <!-- 4. Judul Item: dari varian utama (details[].title) -->
-                                    <th class="px-4 py-3" data-readonly>Judul Item</th>
+                    <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
+                                     <th class="px-4 py-3 font-mono" data-field="sku" data-type="text">Kode Item</th>
+                                     <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
+                                     <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
+                                     <!-- 3. Nama Item -->
+                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
+                                     <!-- 4. Judul Item: dari varian (product_details.title) — API /api/products
+                                          tidak menerima field title di update() -> BUTUH BACKEND -->
+                                     <th class="px-4 py-3" data-readonly>Judul Item</th>
                                     <!-- 5 Stok: total_stock -->
                                     <th class="px-4 py-3 text-center" data-field="total_stock" data-type="number">Stok</th>
                                     <!-- 6 Jenis: kategori -->
@@ -1792,7 +1793,12 @@
         }
 
         // ========== TAB 2: Product CRUD ==========
-        const PLACEHOLDER_IMAGE = '{{ asset('images/placeholder-item.svg') }}';
+        // placeholder image path is rendered as a data attribute by Blade (kept out of
+        // this inline <script> block so the JS stays parseable without Blade compiled).
+        const PLACEHOLDER_IMAGE = (function () {
+            const el = document.getElementById('product-view-table');
+            return el ? (el.dataset.placeholderImage || '/images/placeholder-item.svg') : '/images/placeholder-item.svg';
+        })();
 
         // Helper — escapeHtml (mirrors inline-table-tools.js escapeHtml, kept local
         // so renderProductTable doesn't depend on the global for safety).
@@ -1926,8 +1932,8 @@
                             <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name || '-'}</span>
                         </div>
                     </td>
-                    <!-- 4. Judul Item (varian utama) -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="title" data-value="${titleVal}">${titleStr}</td>
+                    <!-- 4. Judul Item (varian utama) — read-only: API tidak menerima title, BUTUH BACKEND -->
+                    <td class="px-4 py-3 text-xs text-slate-600 title-cell" data-value="${titleVal}">${titleStr}</td>
                     <!-- 5. Stok (total_stock) -->
                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-field="total_stock" data-value="${stockVal}">${stockStr}</td>
                     <!-- 6. Jenis (kategori) -->
@@ -1970,13 +1976,16 @@
                     }
                 }
 
-                // Click-to-copy on read-only cells (sku, barcode, title).
-                // All cells with a TH that has data-field are click-to-edit via the
-                // global data-editable mechanism in inline-table-tools.js.
+                // Click-to-copy on read-only cells (sku, barcode -> click-to-edit,
+                // so these two are still copyable via makeCellCopyable; title stays
+                // copyable too even though it is not editable because /api/products
+                // update() does not accept a "title" field -> BUTUH BACKEND).
+                // Click-to-edit cells (TH with data-field) are handled globally by
+                // inline-table-tools.js; they must NOT also be wired here as copyable.
                 const copyableFields = ['sku', 'barcode', 'title'];
                 tr.querySelectorAll('td[data-field]').forEach(function (td) {
                     const field = td.dataset.field;
-                    if (copyableFields.includes(field)) {
+                    if (field === 'sku' || field === 'barcode') {
                         TableRowTools.makeCellCopyable(td, {
                             getValue: function () {
                                 return td.dataset.value != null ? td.dataset.value : td.textContent.trim();
@@ -1985,6 +1994,17 @@
                         });
                     }
                 });
+                // Judul Item is read-only at the API level (see copyableFields), so its
+                // <td> carries no data-field (to avoid a rejected PUT). Wire copy here.
+                const titleTd = tr.querySelector('td.title-cell');
+                if (titleTd && TableRowTools) {
+                    TableRowTools.makeCellCopyable(titleTd, {
+                        getValue: function () {
+                            return titleTd.dataset.value != null ? titleTd.dataset.value : titleTd.textContent.trim();
+                        },
+                        onCopied: function () { showToast('Nilai disalin.', 'success'); },
+                    });
+                }
 
                 // Expand/collapse extra variants — a compact child <tr> below the
                 // product row (NOT a full duplicate of the product row).
