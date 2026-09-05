@@ -165,7 +165,7 @@
                     <span>Pilih file lalu klik "Pratinjau File" untuk melihat hasil pembacaan.</span>
                 </div>
                 <table id="import_preview_table" class="w-full text-left text-xs divide-y divide-slate-100 hidden"
-                       data-readonly-table="Pratinjau hasil parse file impor SEBELUM commit, bukan data database. Baris tbody diisi oleh renderImportPreview dari hasil parsing file (importedItemsCache), bukan dari record database yang sudah persisten, sehingga tidak ada endpoint PUT/PATCH untuk diarahkan. Nilai yang ditampilkan (SKU, Nama, Sistem, Fisik, Selisih, Status) hanyar konfirmasi apa yang akan diterapkan. Tombol aksi Terapkan Ke Tabel (applyImportedOpname) tidak mengubah tabel ini -- ia menulis nilai ke input fisik dan note pada tabel opname (baris 42). Jadi tabel pratinjau sengaja read-only; data tidak boleh di-PUT ke sini.">
+                       data-readonly-table="Pratinjau hasil parse file impor SEBELUM commit, bukan data database. Baris tbody diisi oleh renderImportPreview dari hasil parsing file (importedItemsCache), bukan dari record database yang sudah persisten, sehingga tidak ada endpoint PUT/PATCH untuk diarahkan. Nilai yang ditampilkan (SKU, Nama, Sistem, Fisik, Selisih, Status) hanya konfirmasi apa yang akan diterapkan. Tombol aksi Terapkan Ke Tabel (applyImportedOpname) tidak mengubah tabel ini -- ia menulis nilai ke input fisik dan note pada tabel opname (baris 42). Jadi tabel pratinjau sengaja read-only; data tidak boleh di-PUT ke sini.">
                     <thead>
                         <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white">
                             <th class="p-2">SKU / Barcode</th>

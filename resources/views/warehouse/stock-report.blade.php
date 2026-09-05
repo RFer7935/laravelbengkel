@@ -195,7 +195,7 @@
                     <!-- Tabel Ledger Mutasi -->
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
                         <table class="w-full text-left text-xs border-collapse"
-                               data-readonly-table="Ledger Mutasi Kartu Stok adalah turunan read-only dari pergerakan stok (query /api/warehouse/stock-card). Kolom Saldo adalah jumlah berjalan yang dihitung ulang dari akumulasi Masuk dan Keluar, bukan nilai yang dapat di-PUT per baris. Baris hanyar hasil query dan ditampilkan untuk audit trail; tidak ada endpoint persist per ledger row. Meng-edit satu baris tidak masuk akal karena Saldo akan selalu dihitung ulang dari mutasi, bukan dari nilai sel yang diedit.">
+                               data-readonly-table="Ledger Mutasi Kartu Stok adalah turunan read-only dari pergerakan stok (query /api/warehouse/stock-card). Kolom Saldo adalah jumlah berjalan yang dihitung ulang dari akumulasi Masuk dan Keluar, bukan nilai yang dapat di-PUT per baris. Baris hanya hasil query dan ditampilkan untuk audit trail; tidak ada endpoint persist per ledger row. Meng-edit satu baris tidak masuk akal karena Saldo akan selalu dihitung ulang dari mutasi, bukan dari nilai sel yang diedit.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                     <th class="p-3">Tanggal / Waktu</th>
