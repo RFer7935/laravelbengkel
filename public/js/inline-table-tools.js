@@ -30,13 +30,22 @@
  *       plain-text fields; the raw newValue is then inserted safely via textContent.
  *   });
  *   Click enters edit mode; Enter/blur saves; Esc cancels; Tab saves and moves to the
- *   next editable cell in the row (Shift+Tab moves back). Do NOT also wire the same td
- *   with makeCellCopyable — click means edit here; use the row/table copy buttons for
- *   copying instead.
+ *   next editable cell in the row (Shift+Tab moves back). Enter while editing saves and
+ *   moves down to the cell below in same column; Shift+Enter moves up. Arrow keys
+ *   move focus between editable cells without entering edit mode (skipping readonly cells).
  *
  * (There used to be a createRowEditor() here — a per-row "Edit Cepat" button that swapped
  * the whole row into inputs. It's been removed now that every table has migrated to
  * makeCellEditable; don't reintroduce a per-row-button pattern.)
+ *
+ * Excel-like keyboard navigation (when an editable cell is focused):
+ *   ArrowUp/Down/Left/Right - move focus to adjacent editable cell (skips readonly)
+ *   Enter (while editing) - save and move down to cell below in same column
+ *   Shift+Enter (while editing) - save and move up
+ *   Tab - save and move right (Shift+Tab moves left) - unchanged
+ *   Ctrl+D - fill down: copy value from current/selected cell to cells below
+ *   Ctrl+C - copy selected range as TSV
+ *   paste (with cell focused) - paste TSV starting from focused cell
  *
  * ============================================================================
  * GLOBAL DECLARATIVE MECHANISM (use this — pages should not write JS wiring)
@@ -198,6 +207,8 @@
             '.trt-cell-input{width:100%;border:0;outline:0;padding:2px 4px;font:inherit;color:inherit;background:transparent;}',
             '.trt-cell-saving{opacity:.55;pointer-events:none;}',
             '.trt-cell-error{color:#e11d48;font-size:10px;font-weight:600;margin-top:2px;white-space:normal;}',
+            '.trt-cell-selected{background-color:rgba(79,70,229,0.25)!important;}',
+            '.trt-cell-focus-ring{outline:2px solid #10b981;outline-offset:-2px;}',
         ].join('');
         document.head.appendChild(style);
     }
@@ -233,6 +244,7 @@
         opts = opts || {};
         injectClickEditStyles();
         td.classList.add('trt-cell-editable');
+        td.tabIndex = -1; // Allow programmatic focus
         td.addEventListener('click', function (e) {
             if (e.target.closest('button, a, input, select, textarea')) return;
             enterCellEditMode(td, opts);
@@ -304,6 +316,8 @@
             td.__editing = false;
             td.classList.remove('trt-cell-editing', 'trt-cell-saving');
             td.innerHTML = originalHtml;
+            td.tabIndex = -1;
+            td.focus();
         }
 
         function commit(moveDir) {
@@ -352,7 +366,9 @@
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                finish(true, 0);
+                // Enter: save and move down (Shift+Enter moves up)
+                if (e.shiftKey) finish(true, -2); // -2 = up
+                else finish(true, 2); // 2 = down
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 finish(false);
@@ -374,8 +390,444 @@
     }
 
     function focusAdjacent(td, direction) {
-        const next = findAdjacentEditableCell(td, direction);
-        if (next) next.click();
+        let next, enterEditMode;
+        if (direction === 2) {
+            next = findEditableCellInColumn(td, 1);
+            enterEditMode = false; // Enter: move down, focus only (Excel-like)
+        } else if (direction === -2) {
+            next = findEditableCellInColumn(td, -1);
+            enterEditMode = false; // Shift+Enter: move up, focus only
+        } else {
+            next = findAdjacentEditableCell(td, direction);
+            enterEditMode = true; // Tab: move and enter edit (original behavior)
+        }
+        if (!next) return;
+        if (enterEditMode) {
+            next.click();
+        } else {
+            focusEditableCell(next);
+        }
+    }
+
+    // --- Selection state ---
+    let selectedCells = null; // Array of td elements for current selection
+    let selectionStart = null; // Starting cell for shift-selection
+    let lastFocusedCell = null; // Last cell focused (for shift-selection anchor)
+
+    function clearSelection() {
+        if (selectedCells) {
+            selectedCells.forEach(function (td) {
+                td.classList.remove('trt-cell-selected');
+            });
+        }
+        selectedCells = null;
+        selectionStart = null;
+    }
+
+    function updateSelection(cells) {
+        clearSelection();
+        selectedCells = cells;
+        cells.forEach(function (td) {
+            td.classList.add('trt-cell-selected');
+        });
+    }
+
+    // --- Vertical navigation within column ---
+    function findEditableCellInColumn(startTd, rowDelta) {
+        const table = startTd.closest('table');
+        if (!table) return null;
+        const startTr = startTd.closest('tr');
+        const field = startTd.dataset.field;
+        if (!field) return null;
+        const startRowIdx = Array.from(table.querySelectorAll('tbody tr')).indexOf(startTr);
+        const targetRowIdx = startRowIdx + rowDelta;
+        if (targetRowIdx < 0) return null;
+        const rows = table.querySelectorAll('tbody tr');
+        if (targetRowIdx >= rows.length) return null;
+        const targetTr = rows[targetRowIdx];
+        const targetTd = targetTr.querySelector('td[data-field="' + field + "']");
+        if (targetTd && !targetTd.__editing) return targetTd;
+        return null;
+    }
+
+    function getFocusedEditableCell() {
+        const cell = document.activeElement;
+        if (!cell || cell.tagName !== 'TD') return null;
+        if (cell.__editing) return null; // Skip while editing
+        // Cell is editable if it has data-field (declarative) or was wired via makeCellEditable
+        const isDeclarative = cell.dataset.field && cell.closest('table[data-editable]');
+        const isWired = cell.classList.contains('trt-cell-editable');
+        if (isDeclarative || isWired) return cell;
+        return null;
+    }
+
+    // --- Handle arrow keys for navigation (when cell is focused, not editing) ---
+    function focusEditableCell(td) {
+        // Ensure td can receive focus
+        if (td.tabIndex < 0) td.tabIndex = -1;
+        td.focus();
+    }
+
+    function handleArrowNavigation(e) {
+        const td = getFocusedEditableCell();
+        if (!td) return;
+        const table = td.closest('table');
+        if (!table) return;
+
+        let targetCell = null;
+        if (e.key === 'ArrowUp') {
+            targetCell = findEditableCellInColumn(td, -1);
+        } else if (e.key === 'ArrowDown') {
+            targetCell = findEditableCellInColumn(td, 1);
+        } else if (e.key === 'ArrowLeft') {
+            targetCell = findAdjacentEditableCell(td, -1);
+        } else if (e.key === 'ArrowRight') {
+            targetCell = findAdjacentEditableCell(td, 1);
+        }
+
+        if (targetCell) {
+            e.preventDefault();
+            focusEditableCell(targetCell);
+        }
+    }
+
+    // --- Fill down implementation ---
+    function fillDown() {
+        const td = getFocusedEditableCell();
+        if (!td) return;
+
+        const table = td.closest('table');
+        if (!table) return;
+        const field = td.dataset.field;
+        if (!field) return;
+
+        const rows = Array.from(table.querySelectorAll('tbody tr'));
+        const startRowIdx = Array.from(rows).indexOf(td.closest('tr'));
+        if (startRowIdx < 0) return;
+
+        // Determine source row: if a range is selected, use the topmost cell in this column;
+        // otherwise use the cell in the row above the focused cell.
+        let sourceRowIdx = -1;
+        let endRowIdx = rows.length - 1;
+        if (selectedCells && selectedCells.length > 0) {
+            const sameCol = selectedCells.filter(function (s) {
+                return s.dataset.field === field && s.closest('table') === table;
+            });
+            if (sameCol.length > 0) {
+                const rowIdxs = sameCol.map(function (s) { return rows.indexOf(s.closest('tr')); });
+                sourceRowIdx = Math.min.apply(null, rowIdxs);
+                endRowIdx = Math.max.apply(null, rowIdxs);
+            }
+        }
+        if (sourceRowIdx === -1) {
+            sourceRowIdx = startRowIdx - 1; // cell directly above focus
+        }
+        if (sourceRowIdx < 0) return;
+
+        const sourceTd = rows[sourceRowIdx].querySelector('td[data-field="' + field + '"]');
+        if (!sourceTd) return;
+        const currentValue = cellCurrentValue(sourceTd);
+        const changes = [];
+
+        for (let i = sourceRowIdx + 1; i <= endRowIdx; i++) {
+            const tr = rows[i];
+            const targetTd = tr.querySelector('td[data-field="' + field + '"]');
+            if (!targetTd) continue;
+            if (targetTd.dataset.value === currentValue) continue; // Skip unchanged
+
+            changes.push({ td: targetTd, tr: tr, value: currentValue });
+        }
+
+        if (changes.length === 0) return;
+
+        let savedCount = 0;
+        let failedCount = 0;
+        const resource = table.dataset.resource;
+        const fullRecord = table.hasAttribute('data-full-record');
+        const fieldConfig = readFieldConfig(table);
+        const conf = fieldConfig[field];
+        if (!conf) return;
+
+        // Save each changed cell (one request per row, not per cell)
+        changes.forEach(function (change) {
+            const coerced = conf.type === 'number' ? Number(change.value) : change.value;
+            const body = fullRecord
+                ? buildFullRecordPayload(change.tr, fieldConfig, field, coerced)
+                : (function () {
+                      const o = {};
+                      o[field] = coerced;
+                      return o;
+                  })();
+            const recordId = change.tr.dataset.id;
+            if (!recordId) return;
+
+            putJson(resource + '/' + recordId, body)
+                .then(function () {
+                    savedCount++;
+                    if (conf.type === 'select') change.td.dataset.value = String(change.value);
+                    change.td.textContent = escapeHtml(change.value);
+                    // Dispatch saved event
+                    table.dispatchEvent(
+                        new CustomEvent('trt:saved', {
+                            detail: { td: change.td, tr: change.tr, field: field, value: change.value, recordId: recordId },
+                        })
+                    );
+                    if (savedCount + failedCount === changes.length) {
+                        // Show summary
+                        const msg = 'Fill-down selesai: ' + savedCount + ' sel disimpan, ' + failedCount + ' gagal.';
+                        console.log(msg);
+                    }
+                })
+                .catch(function () {
+                    failedCount++;
+                    showCellError(change.td, 'Gagal fill-down.');
+                    if (savedCount + failedCount === changes.length) {
+                        const msg = 'Fill-down selesai: ' + savedCount + ' sel disimpan, ' + failedCount + ' gagal.';
+                        console.log(msg);
+                    }
+                });
+        });
+    }
+
+// --- Copy selection as TSV ---
+    function copySelectionAsTSV() {
+        if (!selectedCells || selectedCells.length === 0) return;
+
+        const table = selectedCells[0].closest('table');
+        const ths = Array.from(table.querySelectorAll('thead th'));
+
+        // Map data-field to column index
+        const fieldToCol = {};
+        ths.forEach(function (th, i) {
+            if (th.dataset.field) fieldToCol[th.dataset.field] = i;
+        });
+
+        // Find bounding box
+        const selectedRows = selectedCells.map(function (td) { return td.closest('tr'); });
+        const tbodyRows = Array.from(table.querySelectorAll('tbody tr'));
+        const rowIndices = Array.from(new Set(selectedRows)).map(function (tr) {
+            return tbodyRows.indexOf(tr);
+        });
+        const colIndices = selectedCells.map(function (td) {
+            return fieldToCol[td.dataset.field];
+        });
+        const minCol = Math.min.apply(null, colIndices);
+        const maxCol = Math.max.apply(null, colIndices);
+
+        // Build headers and rows TSV
+        const headers = ths.slice(minCol, maxCol + 1).map(function (th) {
+            return th.textContent.trim();
+        });
+
+        const rowsTsv = [];
+        rowIndices.forEach(function (rowIdx) {
+            const tr = tbodyRows[rowIdx];
+            if (!tr) return;
+            const rowVals = [];
+            for (let c = minCol; c <= maxCol; c++) {
+                const th = ths[c];
+                const field = th ? th.dataset.field : null;
+                const td = field ? tr.querySelector('td[data-field="' + field + '"]') : tr.cells[c];
+                rowVals.push(td ? cellTextForCopy(td) : '');
+            }
+            rowsTsv.push(rowVals);
+        });
+
+        copyRowsTSV(headers, rowsTsv);
+    }
+
+    // --- Paste TSV handler ---
+    function handlePaste(e) {
+        const td = getFocusedEditableCell();
+        if (!td) return;
+
+        const text = e.clipboardData && e.clipboardData.getData('text/plain');
+        if (!text) return;
+
+        const lines = text.split('\n').map(function (l) { return l.replace(/\r/g, ''); });
+        if (lines.length === 0) return;
+
+        const table = td.closest('table');
+        if (!table) return;
+
+        const resource = table.dataset.resource;
+        const fullRecord = table.hasAttribute('data-full-record');
+        const fieldConfig = readFieldConfig(table);
+        const tbodyRows = Array.from(table.querySelectorAll('tbody tr'));
+
+        const startTr = td.closest('tr');
+        const startRowIdx = tbodyRows.indexOf(startTr);
+        const field = td.dataset.field;
+        const ths = Array.from(table.querySelectorAll('thead th'));
+        const startColIdx = ths.findIndex(function (th) {
+            return th.dataset.field === td.dataset.field;
+        });
+
+        if (startColIdx === -1) return;
+
+        e.preventDefault();
+
+        let cellsFilled = 0;
+        let cellsSkipped = 0;
+        let errors = [];
+
+        // Collect changes grouped by <tr> (one request per row)
+        const rowChanges = new Map();
+
+        lines.forEach(function (line, lineOffset) {
+            const cols = line.split('\t');
+            const rowIdx = startRowIdx + lineOffset;
+            if (rowIdx < 0 || rowIdx >= tbodyRows.length) return; // Stop at table boundary
+
+            const tr = tbodyRows[rowIdx];
+            const rowId = rowIdx;
+
+            if (!rowChanges.has(rowId)) rowChanges.set(rowId, []);
+
+            cols.forEach(function (colVal, colOffset) {
+                const colIdx = startColIdx + colOffset;
+                if (colIdx < 0 || colIdx >= ths.length) { cellsSkipped++; return; } // beyond table
+
+                const th = ths[colIdx];
+                if (th.dataset.readonly) { cellsSkipped++; return; } // skip readonly
+
+                const colField = th.dataset.field;
+                if (!colField) { cellsSkipped++; return; }
+
+                const targetTd = tr.querySelector('td[data-field="' + colField + '"]');
+                if (!targetTd) { cellsSkipped++; return; }
+
+                if (targetTd.dataset.value === colVal || targetTd.textContent.trim() === colVal) return; // no change
+                if (targetTd.__editing) return;
+
+                const conf = fieldConfig[colField];
+                if (!conf) return;
+
+                const coerced = conf.type === 'number' ? (colVal === '' ? '' : Number(colVal)) : colVal;
+                rowChanges.get(rowId).push({ td: targetTd, field: colField, value: coerced, type: conf.type });
+            });
+        });
+
+        // Filter out rows with no changes
+        const rowsToProcess = [];
+        rowChanges.forEach(function (changes, rowId) {
+            if (changes.length > 0) rowsToProcess.push({ rowId: rowId, tr: tbodyRows[rowId], changes: changes });
+        });
+
+        let savedCount = 0;
+        let failedCount = 0;
+        let totalChanges = 0;
+
+        rowsToProcess.forEach(function (rc) {
+            totalChanges += rc.changes.length;
+            const recordId = rc.tr.dataset.id;
+            if (!recordId) return;
+
+            let body;
+            if (fullRecord) {
+                // Build full record payload (merge changes into current values)
+                body = {};
+                rc.tr.querySelectorAll('td[data-field]').forEach(function (td) {
+                    const f = td.dataset.field;
+                    const change = rc.changes.find(function (c) { return c.field === f; });
+                    body[f] = change ? change.value : cellCurrentValue(td);
+                });
+            } else {
+                body = {};
+                rc.changes.forEach(function (c) { body[c.field] = c.value; });
+            }
+
+            putJson(resource + '/' + recordId, body)
+                .then(function () {
+                    // Update DOM to reflect saved values
+                    rc.changes.forEach(function (change) {
+                        if (change.type === 'select') change.td.dataset.value = String(change.value);
+                        change.td.textContent = change.value;
+                    });
+                    table.dispatchEvent(
+                        new CustomEvent('trt:saved', {
+                            detail: { tr: rc.tr, recordId: recordId, source: 'paste' },
+                        })
+                    );
+                    savedCount += rc.changes.length;
+                    if (savedCount + failedCount === totalChanges) {
+                        console.log('Paste selesai: ' + savedCount + ' sel terisi, ' + cellsSkipped + ' dilewati, ' + failedCount + ' gagal.');
+                    }
+                })
+                .catch(function (err) {
+                    failedCount += rc.changes.length;
+                    const message = (err && err.message) || 'Gagal menyimpan.';
+                    rc.changes.forEach(function (change) {
+                        showCellError(change.td, message);
+                    });
+                    if (savedCount + failedCount === totalChanges) {
+                        console.log('Paste selesai: ' + savedCount + ' sel terisi, ' + cellsSkipped + ' dilewati, ' + failedCount + ' gagal.');
+                    }
+                });
+        });
+
+        // Show summary immediately if nothing to process
+        if (totalChanges === 0) {
+            console.log('Paste selesai: 0 sel terisi, ' + cellsSkipped + ' dilewati.');
+        }
+    }
+
+    // --- Selection with Shift+Click and Shift+Arrow ---
+    function updateCellFocus(td, shiftKey) {
+        if (!shiftKey) {
+            clearSelection();
+            lastFocusedCell = td;
+            return;
+        }
+
+        // Shift held - extend selection (anchored at lastFocusedCell / selectionStart)
+        if (!selectionStart) {
+            selectionStart = lastFocusedCell || td;
+            selectedCells = [selectionStart];
+            if (selectionStart !== td) selectedCells.push(td);
+            selectionStart.classList.add('trt-cell-selected');
+            if (td !== selectionStart) td.classList.add('trt-cell-selected');
+            return;
+        }
+
+        const table = td.closest('table');
+        const startTr = selectionStart.closest('tr');
+        const endTr = td.closest('tr');
+
+        const startRowIdx = Array.from(table.querySelectorAll('tbody tr')).indexOf(startTr);
+        const endRowIdx = Array.from(table.querySelectorAll('tbody tr')).indexOf(endTr);
+
+        const startCol = Array.from(table.querySelectorAll('thead th')).findIndex(function (th) {
+            return th.dataset.field === selectionStart.dataset.field;
+        });
+        const endCol = Array.from(table.querySelectorAll('thead th')).findIndex(function (th) {
+            return th.dataset.field === td.dataset.field;
+        });
+
+        const minRow = Math.min(startRowIdx, endRowIdx);
+        const maxRow = Math.max(startRowIdx, endRowIdx);
+        const minCol = Math.min(startCol, endCol);
+        const maxCol = Math.max(startCol, endCol);
+
+        clearSelection();
+        selectedCells = [];
+
+        for (let r = minRow; r <= maxRow; r++) {
+            const tr = table.querySelectorAll('tbody tr')[r];
+            for (let c = minCol; c <= maxCol; c++) {
+                const th = table.querySelectorAll('thead th')[c];
+                if (th && !th.dataset.readonly) {
+                    const colField = th.dataset.field;
+                    if (colField) {
+                        const cellTd = tr.querySelector('td[data-field="' + colField + '"]');
+                        if (cellTd && !cellTd.classList.contains('trt-cell-editing')) {
+                            cellTd.classList.add('trt-cell-selected');
+                            selectedCells.push(cellTd);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ============ Declarative global editable-table mechanism ============
@@ -478,6 +930,17 @@
             if (!td || !table.contains(td) || td.__editing) return;
             if (e.target.closest('button, a, input, select, textarea')) return;
 
+            // Shift+click: extend selection (no edit mode)
+            if (e.shiftKey) {
+                if (td.tabIndex < 0) td.tabIndex = -1;
+                updateCellFocus(td, true);
+                td.focus();
+                return;
+            }
+
+            // Regular click: clear any selection, then enter edit mode
+            updateCellFocus(td, false);
+
             const tr = td.closest('tr');
             const recordId = tr && tr.dataset.id;
             if (!recordId) return;
@@ -486,6 +949,10 @@
             const field = td.dataset.field;
             const conf = fieldConfig[field];
             if (!conf) return;
+
+            // Ensure td can receive focus (for arrow navigation after edit)
+            if (td.tabIndex < 0) td.tabIndex = -1;
+            td.focus();
 
             enterCellEditMode(td, {
                 type: conf.type,
@@ -529,6 +996,63 @@
     function autoInitEditableTables() {
         document.querySelectorAll('table[data-editable]').forEach(initEditableTable);
     }
+
+    // Global keyboard handler for Excel-like features
+    document.addEventListener('keydown', function (e) {
+        // Only active when an editable td is focused (not an input inside it)
+        const td = getFocusedEditableCell();
+        if (!td) return;
+
+        const table = td.closest('table');
+        if (!table) return;
+
+        // Shift+Arrow: Extend selection
+        if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown' ||
+            e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            e.preventDefault();
+            // Move focus first
+            handleArrowNavigation(e);
+            // Then extend selection from anchor
+            const newTd = getFocusedEditableCell();
+            if (newTd) updateCellFocus(newTd, true);
+            return;
+        }
+
+        // Arrow navigation (no edit mode)
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' ||
+            e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            if (!e.shiftKey) {
+                handleArrowNavigation(e);
+                // Update anchor after moving focus
+                const newTd = getFocusedEditableCell();
+                if (newTd) updateCellFocus(newTd, false);
+            }
+            return;
+        }
+
+        // Ctrl+D: Fill down
+        if (e.ctrlKey && !e.shiftKey && e.key === 'd') {
+            e.preventDefault();
+            fillDown();
+            return;
+        }
+
+        // Ctrl+C: Copy selection as TSV
+        if (e.ctrlKey && !e.shiftKey && e.key === 'c') {
+            e.preventDefault();
+            if (selectedCells && selectedCells.length > 0) {
+                copySelectionAsTSV();
+            }
+            return;
+        }
+    });
+
+    // Paste handler
+    document.addEventListener('paste', function (e) {
+        // Only handle paste when an editable cell is focused
+        if (!getFocusedEditableCell()) return;
+        handlePaste(e);
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', autoInitEditableTables);
