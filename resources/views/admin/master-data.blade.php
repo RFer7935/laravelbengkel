@@ -400,11 +400,11 @@
                                     <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
                                     <!-- 3. Nama Item -->
                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
-                    <!-- 4. Judul Item: dari varian (product_details.title).
+                                     <!-- 4. Judul Item: dari varian (product_details.title).
                                            API /api/products menerima field title di update(),
                                            menulis ke ProductDetail varian utama (is_default). -->
-                                     <th class="px-4 py-3" data-field="title" data-type="text">Judul Item</th
-<!-- 5. Stok: total_stock adalah computed accessor yang menjumlahkan stok lintas
+                                     <th class="px-4 py-3" data-field="title" data-type="text">Judul Item</th>
+                      <!-- 5. Stok: total_stock adalah computed accessor yang menjumlahkan stok lintas
                                            gudang, BUKAN kolom products. Tidak bisa diedit lewat
                                            PUT /api/products; endpoint /api/warehouse/stock-adjust
                                            bekerja per-gudang, tidak cocok dengan total yang
@@ -1934,11 +1934,11 @@
                             <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name || '-'}</span>
                         </div>
                     </td>
-<!-- 4. Judul Item (varian utama) — editable via PUT /api/products, title ditulis ke ProductDetail -->
+                     <!-- 4. Judul Item (varian utama) — editable via PUT /api/products, title ditulis ke ProductDetail -->
                      <td class="px-4 py-3 text-xs text-slate-600" data-field="title" data-value="${titleVal}">${titleStr}</td>
-<!-- 5. Stok (total_stock) — computed accessor, READ-ONLY karena tidak cocok
+                     <!-- 5. Stok (total_stock) — computed accessor, READ-ONLY karena tidak cocok
                       dengan /api/warehouse/stock-adjust (bekerja per-gudang, bukan total lintas gudang) -->
-                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-field="total_stock" data-value="${stockVal}">${stockStr}</td>
+                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-value="${stockVal}">${stockStr}</td>
                     <!-- 6. Jenis (kategori) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
@@ -2092,19 +2092,19 @@
             });
         }
 
-         // ---- Click-to-edit (spreadsheet-style), wired via
-         // the global data-editable mechanism for: sku, barcode, name, title,
-         // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
-         // min_stock_threshold, is_sellable, aliases, keywords.
-         // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
-         // clipboard or it breaks the Excel-paste flow; users copy editable cells via
-         // range-select + Ctrl+C. Judul Item (data-field="title") is editable too — no
-         // makeCellCopyable, so click does not clobber the clipboard (fixed for sku/barcode).
-         // Stok is data-readonly (see <th> comment) because total_stock is a computed
-         // cross-warehouse accessor; per-warehouse /api/warehouse/stock-adjust would
-         // produce wrong values. Correct stock adjustment is in warehouse/stock-report.
-         // Full re-render on save: the Nama Item cell's image thumbnail would be
-         // wiped out by the default text-only redraw, so we re-render the whole table. ----
+        // ---- Click-to-edit (spreadsheet-style), wired via
+        // the global data-editable mechanism for: sku, barcode, name, title,
+        // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
+        // min_stock_threshold, is_sellable, aliases, keywords.
+        // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
+        // clipboard or it breaks the Excel-paste flow; users copy editable cells via
+        // range-select + Ctrl+C. Judul Item (data-field="title") is editable too — no
+        // makeCellCopyable, so click does not clobber the clipboard (fixed for sku/barcode).
+        // Stok is data-readonly (see <th> comment) because total_stock is a computed
+        // cross-warehouse accessor; per-warehouse /api/warehouse/stock-adjust would
+        // produce wrong values. Correct stock adjustment is in warehouse/stock-report.
+        // Full re-render on save: the Nama Item cell's image thumbnail would be
+        // wiped out by the default text-only redraw, so we re-render the whole table. ----
 
         document.getElementById('product-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { record, recordId } = e.detail;
