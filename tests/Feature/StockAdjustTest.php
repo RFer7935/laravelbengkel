@@ -23,8 +23,10 @@ class StockAdjustTest extends TestCase
     protected User $kasirUser;
     protected Entity $gudangA;
     protected Entity $gudangB;
+    protected Entity $gudangC;
     protected \App\Models\Warehouse $warehouseA;
     protected \App\Models\Warehouse $warehouseB;
+    protected \App\Models\Warehouse $warehouseC;
     protected Supplier $supplier;
     protected Unit $pcs;
     protected Product $product;
@@ -50,12 +52,16 @@ class StockAdjustTest extends TestCase
 
         $this->gudangA = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
         $this->gudangB = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
+        $this->gudangC = Entity::create(['name' => 'Gudang C', 'is_active' => true]);
 
         $this->warehouseA = \App\Models\Warehouse::create([
             'entity_id' => $this->gudangA->id, 'name' => 'Gudang A WH', 'code' => 'A', 'is_active' => true,
         ]);
         $this->warehouseB = \App\Models\Warehouse::create([
             'entity_id' => $this->gudangB->id, 'name' => 'Gudang B WH', 'code' => 'B', 'is_active' => true,
+        ]);
+        $this->warehouseC = \App\Models\Warehouse::create([
+            'entity_id' => $this->gudangC->id, 'name' => 'Gudang C WH', 'code' => 'C', 'is_active' => true,
         ]);
 
         $this->supplier = Supplier::create(['name' => 'Supplier Utama']);
@@ -232,5 +238,164 @@ class StockAdjustTest extends TestCase
             'action'     => 'Penyesuaian Stok',
             'subject_id' => $this->product->id,
         ]);
+    }
+
+    // ── Mode B: aggregate across all warehouses (no warehouse_id or entity_id sent) ──
+
+    public function test_mode_b_aggregate_increase(): void
+    {
+        // 10 units in each of 3 warehouses = total 30
+        $batchA1 = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(2));
+        $batchB  = $this->batch($this->gudangB, $this->warehouseB, 10, now()->subDays(1));
+        $batchC1 = $this->batch($this->gudangC, $this->warehouseC, 10, now());
+
+        // POST without warehouse_id → Mode B aggregate. Target 35 from 30 → surplus 5.
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'stock'      => 35, // POST tanpa warehouse_id
+        ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'data'  => ['stock' => 35, 'scope' => 'aggregate'],
+        ]);
+        $this->assertEquals(35, $this->product->fresh()->total_stock);
+
+        // Surplus batch lands in default gudang (warehouseA - first by id)
+        $this->assertDatabaseHas('stock_batches', [
+            'product_id'         => $this->product->id,
+            'warehouse_id'       => $this->warehouseA->id,
+            'quantity_received'  => 5,
+            'quantity_remaining' => 5,
+        ]);
+
+        // Dulu batch 10 di warehouseA menjadi 15
+        $this->assertEquals(15, $batchA1->fresh()->quantity_remaining);
+        // Warehouse lain tidak berubah
+        $this->assertEquals(10, $batchB->fresh()->quantity_remaining);
+        $this->assertEquals(10, $batchC1->fresh()->quantity_remaining);
+    }
+
+    public function test_mode_b_aggregate_decrease_deducts_fifo_across_all_warehouses(): void
+    {
+        // 10 units in each of 3 warehouses = total 30
+        $batchA1 = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(3));
+        $batchB  = $this->batch($this->gudangB, $this->warehouseB, 10, now()->subDays(2));
+        $batchC1 = $this->batch($this->gudangC, $this->warehouseC, 10, now()->subDays(1));
+
+        // POST without warehouse_id → Mode B aggregate. Target 12 from 30 → shortage 18.
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'stock'      => 12,
+        ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'data'  => ['stock' => 12, 'scope' => 'aggregate'],
+        ]);
+        $this->assertEquals(12, $this->product->fresh()->total_stock);
+
+        // FIFO deduct across all warehouses: oldest batch (warehouseA) deducted first
+        $this->assertEquals(0, $batchA1->fresh()->quantity_remaining); // 10 + 5 (id order tiebreaker? or all from A)
+        // Since batches have different received_at, warehouseA (oldest) gets fully deducted (10).
+        // Remaining 8 deducted from warehouseB or warehouseC depending on received_at order.
+        // Verifikasi: total harus 12
+        $totalAfter = $batchA1->fresh()->quantity_remaining 
+            + $batchB->fresh()->quantity_remaining 
+            + $batchC1->fresh()->quantity_remaining;
+        $this->assertEquals(12, $totalAfter);
+    }
+
+    public function test_mode_b_shortage_fully_deducts_all_available_batches(): void
+    {
+        // Di Mode B, currentStock = total_stock = available (semua batch dengan remaining>0).
+        // Seorang shortage tidak pernah "melebihi total tersedia" - maksimal dapat
+        // mengurangi sampai ke 0. Test ini memverifikasi penurunan sampai ke akhir berhasil.
+        $batchA1 = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(3));
+        $batchB  = $this->batch($this->gudangB, $this->warehouseB, 10, now()->subDays(2));
+        $batchC1 = $this->batch($this->gudangC, $this->warehouseC, 10, now()->subDays(1));
+
+        // POST stock=0 → shortage 30 = available, semua batch habis.
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'stock'      => 0,
+        ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'data'    => ['stock' => 0, 'scope' => 'aggregate'],
+        ]);
+        $this->assertEquals(0, $this->product->fresh()->total_stock);
+
+        // Semua batch habis, tidak ada yang negative
+        $this->assertEquals(0, $batchA1->fresh()->quantity_remaining);
+        $this->assertEquals(0, $batchB->fresh()->quantity_remaining);
+        $this->assertEquals(0, $batchC1->fresh()->quantity_remaining);
+    }
+
+    public function test_mode_b_rejects_target_exceeding_available(): void
+    {
+        // Di Mode B aggregate, currentStock == available secara selalu (total_stock =
+        // jumlah semua quantity_remaining). Oleh karena itu satu-satunya cara memicu
+        // penolakan shortage "melebihi total tersedia" adalah target yang mengharuskan
+        // mengurangi melebihi aggregate -- yaitu stock < 0, yang ditolak oleh rule
+        // validasi `min:0` sebelum logic shortage dieksekusi.
+        $this->batch($this->gudangA, $this->warehouseA, 10, now());
+        $this->batch($this->gudangB, $this->warehouseB, 10, now());
+        $this->batch($this->gudangC, $this->warehouseC, 10, now());
+
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'stock'      => -5, // POST tanpa warehouse_id, di bawah floor 0
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertEquals(30, $this->product->fresh()->total_stock);
+    }
+
+    public function test_mode_a_explicit_warehouse_unchanged_behavior(): void
+    {
+        // Mode A harus tetap sama seperti sebelumnya: warehouse_id eksplisit hanya
+        // mempengaruhi gudang itu, tidak mengambil dari gudang lain.
+        $batchA1 = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(2));
+        $batchB  = $this->batch($this->gudangB, $this->warehouseB, 10, now()->subDays(1));
+
+        // TARGET di Warehouse A: turunkan dari 10 ke 4 (kurangi 6)
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouseA->id,
+            'stock'      => 4,
+        ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'data'  => ['stock' => 4, 'scope' => 'warehouse'],
+        ]);
+        $this->assertEquals(4, $batchA1->fresh()->quantity_remaining);
+        $this->assertEquals(10, $batchB->fresh()->quantity_remaining); // tidak touched
+        $this->assertEquals(14, $this->product->fresh()->total_stock);
+    }
+
+    public function test_explicit_null_warehouse_id_is_aggregate_mode(): void
+    {
+        // warehouse/stock-report mengirim warehouse_id: null eksplisit saat "Semua Gudang"
+        // -> itu bukan filled('warehouse_id'), jadi masuk Mode B aggregate.
+        $batchA = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(2));
+        $batchB = $this->batch($this->gudangB, $this->warehouseB, 10, now()->subDays(1));
+
+        // POST dengan warehouse_id: null eksplisit → Mode B (aggregate)
+        $response = $this->actingAs($this->gudangUser)->postJson('/api/warehouse/stock-adjust', [
+            'product_id'   => $this->product->id,
+            'warehouse_id' => null, // eksplisit null
+            'stock'        => 35,
+        ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'data'  => ['stock' => 35, 'scope' => 'aggregate'],
+        ]);
+        
+        // Total jadi 35 (30 lama + 5 surplus), bukan 20 (hanya warehouseA=10 + warehouseB=10)
+        $this->assertEquals(35, $this->product->fresh()->total_stock);
     }
 }

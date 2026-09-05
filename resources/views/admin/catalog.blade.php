@@ -471,12 +471,14 @@
         //   way to express (one static field name per column).
         // - Stok is NOT a raw column -- CatalogController sums it live from stock_batches
         //   across every warehouse (this page has no per-warehouse switcher, unlike
-        //   warehouse/stock-report). Editing it posts to POST /api/warehouse/stock-adjust
-        //   with no entity_id, which matches that aggregate figure: surplus lands in the
-        //   default entity (id 1, same fallback storeStockOpname already uses), shortage
-        //   is deducted FIFO across the product's batches regardless of warehouse -- the
-        //   same whole-product opname mechanism WarehouseController::storeStockOpname /
-        //   executeStockOpnameSingle already implement. Server-side logs an AuditLog entry.
+        //   warehouse/stock-report). Editing it POSTs to /api/warehouse/stock-adjust
+        //   tanpa warehouse_id atau entity_id, yang diproses sebagai Mode B "aggregate":
+        //   "stock" ditreat sebagai TOTAL lintas semua gudang. surplus tambahan
+        //   ditambahkan satu batch baru di gudang default (id=1), shortage dikurangi
+        //   FIFO lintas semua batch. Karena tidak ada warehouse_id yang disebut,
+        //   endpoint tidak "meminjam" stok dari gudang lain bila satu gudang kosong.
+        //   Mode A ("warehouse") hanya dipakai bila caller mengirim warehouse_id atau
+        //   entity_id eksplisit (mis. stock-report saat gudang tertentu dipilih).
         // Both <td>s use data-manual-field instead of data-field so the table's delegated
         // click handler ignores them, and call TableRowTools.makeCellEditable() directly.
 
