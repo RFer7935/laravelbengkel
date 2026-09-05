@@ -331,7 +331,7 @@
             td.classList.add('trt-cell-saving');
             input.disabled = true;
             Promise.resolve(opts.onSave ? opts.onSave(newValue) : null)
-                .then(function (result) {
+                 .then(function (result) {
                     td.__editing = false;
                     td.classList.remove('trt-cell-editing', 'trt-cell-saving');
                     if (opts.formatDisplay) {
@@ -342,6 +342,9 @@
                         td.innerHTML = '';
                         td.textContent = String(newValue);
                     }
+                    // Keep data-value in sync so cellCurrentValue() reads fresh values
+                    // (critical for fill-down/paste/select and data-full-record payloads).
+                    if (td.dataset.value != null) td.dataset.value = String(newValue);
                     if (opts.onSaved) opts.onSaved(newValue, result);
                     if (moveDir) focusAdjacent(td, moveDir);
                 })
@@ -564,7 +567,8 @@
             putJson(resource + '/' + recordId, body)
                 .then(function () {
                     savedCount++;
-                    if (conf.type === 'select') change.td.dataset.value = String(change.value);
+                    // Keep data-value in sync (covers select, number, text, and data-full-record)
+                    if (change.td.dataset.value != null) change.td.dataset.value = String(change.value);
                     change.td.textContent = escapeHtml(change.value);
                     // Dispatch saved event
                     table.dispatchEvent(
@@ -614,11 +618,7 @@
         const minCol = Math.min.apply(null, colIndices);
         const maxCol = Math.max.apply(null, colIndices);
 
-        // Build headers and rows TSV
-        const headers = ths.slice(minCol, maxCol + 1).map(function (th) {
-            return th.textContent.trim();
-        });
-
+        // Build rows TSV (no header for selection copy — Excel behavior)
         const rowsTsv = [];
         rowIndices.forEach(function (rowIdx) {
             const tr = tbodyRows[rowIdx];
@@ -633,7 +633,9 @@
             rowsTsv.push(rowVals);
         });
 
-        copyRowsTSV(headers, rowsTsv);
+        // Copy as TSV without header (selection-only behavior, like Excel)
+        const lines = rowsTsv.map(function (row) { return row.map(tsvEscape).join('\t'); }).join('\n');
+        copyText(lines);
     }
 
     // --- Paste TSV handler ---
@@ -741,7 +743,7 @@
                 .then(function () {
                     // Update DOM to reflect saved values
                     rc.changes.forEach(function (change) {
-                        if (change.type === 'select') change.td.dataset.value = String(change.value);
+                        if (change.td.dataset.value != null) change.td.dataset.value = String(change.value);
                         change.td.textContent = change.value;
                     });
                     table.dispatchEvent(
