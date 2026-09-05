@@ -387,22 +387,22 @@
                           class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring katalog. Pilih saran untuk menampilkan baris itu, lalu klik sel untuk inline-edit.</span>
                 </div>
 
-                 <!-- Product Catalog Table (mode: teks/tabel) -->
-                  <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-placeholder-image="{{ asset('images/placeholder-item.svg') }}">
+                <!-- Product Catalog Table (mode: teks/tabel) -->
+                <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
-                    <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
-                                     <th class="px-4 py-3 font-mono" data-field="sku" data-type="text">Kode Item</th>
-                                     <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
-                                     <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
-                                     <!-- 3. Nama Item -->
-                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
-                                     <!-- 4. Judul Item: dari varian (product_details.title) — API /api/products
-                                          tidak menerima field title di update() -> BUTUH BACKEND -->
-                                     <th class="px-4 py-3" data-readonly>Judul Item</th>
+                                    <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
+                                    <th class="px-4 py-3 font-mono" data-field="sku" data-type="text">Kode Item</th>
+                                    <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
+                                    <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
+                                    <!-- 3. Nama Item -->
+                                    <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
+                                    <!-- 4. Judul Item: dari varian (product_details.title) — API /api/products
+                                         tidak menerima field title di update() -> BUTUH BACKEND -->
+                                    <th class="px-4 py-3" data-readonly>Judul Item</th>
                                     <!-- 5 Stok: total_stock -->
                                     <th class="px-4 py-3 text-center" data-field="total_stock" data-type="number">Stok</th>
                                     <!-- 6 Jenis: kategori -->
@@ -1793,12 +1793,7 @@
         }
 
         // ========== TAB 2: Product CRUD ==========
-        // placeholder image path is rendered as a data attribute by Blade (kept out of
-        // this inline <script> block so the JS stays parseable without Blade compiled).
-        const PLACEHOLDER_IMAGE = (function () {
-            const el = document.getElementById('product-view-table');
-            return el ? (el.dataset.placeholderImage || '/images/placeholder-item.svg') : '/images/placeholder-item.svg';
-        })();
+        const PLACEHOLDER_IMAGE = '{{ asset('images/placeholder-item.svg') }}';
 
         // Helper — escapeHtml (mirrors inline-table-tools.js escapeHtml, kept local
         // so renderProductTable doesn't depend on the global for safety).
