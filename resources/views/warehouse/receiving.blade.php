@@ -623,7 +623,7 @@
                 return isNaN(parsed) ? null : parsed;
             } else if (hasDot) {
                 // Check if it's a valid thousands format: ^\\d{1,3}(\\.\\d{3})+$
-                // Examples: "211.000" -> true, "1.250.000" -> true, "1.5" -> false, "1.250.000.000" -> false
+                // Examples: "211.000" -> true, "1.250.000" -> true, "1.234.567.890" -> true, "1.5" -> false
                 const thousandsPattern = /^\d{1,3}(\.\d{3})+$/;
                 if (thousandsPattern.test(s)) {
                     // All dots are thousand separators
@@ -647,7 +647,7 @@
             if (!file) return;
             document.getElementById('receiving-excel-name').textContent = file.name;
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     if (typeof XLSX === 'undefined') {
                         SwalError('Kesalahan', 'Library XLSX belum dimuat. Coba pilih file lagi dalam beberapa detik.');
