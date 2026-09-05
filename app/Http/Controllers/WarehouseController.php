@@ -1352,14 +1352,20 @@ class WarehouseController extends Controller
     // (executeStockOpnameSingle / storeStockOpname): surplus becomes a new StockBatch,
     // shortage is deducted FIFO (received_at, then id as tiebreak) from existing batches.
     //
-    // entity_id scoping: when the caller passes entity_id (the warehouse the page's
-    // displayed "Stok" figure was scoped to -- e.g. stock-report while a gudang is
-    // switched in), the "current stock" baseline and the FIFO deduction are both scoped
-    // to that entity, so the diff matches what the user saw on screen. When entity_id is
-    // omitted (no warehouse switcher, or "Semua Gudang"), it behaves like the existing
-    // storeStockOpname/executeStockOpnameSingle: a whole-product adjustment against
-    // total_stock, surplus landing in entity_id 1 (same default those already use), and
-    // FIFO deduction running across all of the product's batches.
+    // Two modes, decided by WHICH VALUES ARE IN THE REQUEST (not by the resolved
+    // warehouse_id):
+    //  - Mode A "warehouse" (scope=warehouse): caller explicitly names a warehouse (via
+    //    warehouse_id OR the backward-compat entity_id). The displayed "Stok" figure
+    //    came from a single gudang (e.g. stock-report while one gudang is switched in),
+    //    so the current-stock baseline AND the FIFO deduction are both scoped to that
+    //    gudang -- a surplus lands in that gudang, a shortage only touches that gudang's
+    //    batches, and a target that drives that gudang negative is rejected.
+    //  - Mode B "aggregate" (scope=aggregate): neither warehouse_id nor entity_id is sent.
+    //    The caller (e.g. admin/catalog, or stock-report on "Semua Gudang") shows the
+    //    TOTAL across all gudang, so "stock" is treated as a whole-product aggregate:
+    //    currentStock is the product's total_stock, a surplus still lands in the resolved
+    //    default gudang (session ?? gudang pertama), and a shortage is deducted FIFO
+    //    across ALL of the product's batches regardless of warehouse.
     public function adjustStock(Request $request)
     {
         $request->validate([
@@ -1375,17 +1381,30 @@ class WarehouseController extends Controller
 
             $user     = Auth::user();
             $product  = Product::findOrFail($request->product_id);
-
-            // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
-            $warehouseId = $request->warehouse_id
-                ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
-                ?? $this->activeWarehouseId()
-                ?? Warehouse::orderBy('id')->first()?->id;
-
-            $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
             $newStock = (float) $request->stock;
 
-            $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
+            // Mode is decided by presence of a value in the REQUEST, not by the
+            // resolved warehouse_id. stock-report sends warehouse_id=null explicitly
+            // on "Semua Gudang" -> that is NOT filled(), so it lands in Mode B.
+            $isWarehouseScoped = $request->filled('warehouse_id') || $request->filled('entity_id');
+            $scope = $isWarehouseScoped ? 'warehouse' : 'aggregate';
+
+            if ($isWarehouseScoped) {
+                // Mode A: gudang disebut -- perilaku lama, scope ke gudang ini.
+                $warehouseId = $request->warehouse_id
+                    ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+                    ?? $this->activeWarehouseId()
+                    ?? Warehouse::orderBy('id')->first()?->id;
+
+                $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+                $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
+            } else {
+                // Mode B: gudang tidak disebut -- agregat lintas semua gudang.
+                $warehouseId = $this->activeWarehouseId()
+                    ?? Warehouse::orderBy('id')->first()?->id;
+                $entityId   = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
+                $currentStock = (float) $product->total_stock;
+            }
 
             $diff = $newStock - $currentStock;
 
@@ -1394,11 +1413,14 @@ class WarehouseController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Stok tidak berubah.',
-                    'data'    => ['stock' => $currentStock],
+                    'data'    => ['stock' => $currentStock, 'scope' => $scope],
                 ]);
             }
 
             if ($diff > 0) {
+                // Surplus: single new batch in the resolved default gudang (same landing
+                // gudang for both modes -- Mode A uses the named one, Mode B uses
+                // session ?? gudang pertama).
                 StockBatch::create([
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
@@ -1411,13 +1433,18 @@ class WarehouseController extends Controller
                     'received_at'        => now(),
                 ]);
             } else {
+                // Shortage: FIFO across the scoped batch set. Mode A restricts to the
+                // named warehouse; Mode B spans all of the product's batches.
                 $toReduce = abs($diff);
 
-                $batches = StockBatch::where('product_id', $product->id)
-                    ->where('warehouse_id', $warehouseId)
-                    ->where('quantity_remaining', '>', 0)
-                    ->orderBy('received_at')->orderBy('id')
-                    ->get();
+                $batchQuery = StockBatch::where('product_id', $product->id)
+                    ->where('quantity_remaining', '>', 0);
+
+                if ($isWarehouseScoped) {
+                    $batchQuery->where('warehouse_id', $warehouseId);
+                }
+
+                $batches = $batchQuery->orderBy('received_at')->orderBy('id')->get();
 
                 $available = (float) $batches->sum('quantity_remaining');
                 if ($toReduce > $available + 0.0001) {
@@ -1438,11 +1465,12 @@ class WarehouseController extends Controller
                 'module'       => 'Warehouse',
                 'subject_type' => Product::class,
                 'subject_id'   => $product->id,
-                'old_values'   => json_encode(['stock' => $currentStock, 'warehouse_id' => $warehouseId]),
+                'old_values'   => json_encode(['stock' => $currentStock, 'warehouse_id' => $warehouseId, 'scope' => $scope]),
                 'new_values'   => json_encode([
                     'stock'         => $newStock,
                     'diff'          => $diff,
                     'warehouse_id'  => $warehouseId,
+                    'scope'         => $scope,
                     'reason'        => $request->reason,
                 ]),
                 'ip_address'   => $request->ip(),
@@ -1453,7 +1481,7 @@ class WarehouseController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Stok berhasil disesuaikan',
-                'data'    => ['stock' => $newStock],
+                'data'    => ['stock' => $newStock, 'scope' => $scope],
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
