@@ -445,7 +445,7 @@
         const rows = table.querySelectorAll('tbody tr');
         if (targetRowIdx >= rows.length) return null;
         const targetTr = rows[targetRowIdx];
-        const targetTd = targetTr.querySelector('td[data-field="' + field + "']");
+        const targetTd = targetTr.querySelector('td[data-field="' + field + '"]');
         if (targetTd && !targetTd.__editing) return targetTd;
         return null;
     }
