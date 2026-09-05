@@ -40,6 +40,7 @@
                     </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
+                        data-readonly-table="Tabel input sesi opname aktif: sel Stok Fisik sudah berisi input jenis number yang memicu onchange calcRow, dan sel Catatan sudah berisi input teks -- keduanya membentuk jalur edit yang tepat untuk opname, bukan wiring click-to-edit generik. Kolom Selisih dan Status dihitung klien-side oleh calcRow(), bukan field API. Seluruh baris disubmit sekali oleh submitStockOpname() via POST /api/warehouse/stock-opname dengan array adjustments (product_id, actual_stock, notes) -- flow delta/surplus khusus opname, bukan PUT langsung ke field produk. Stok Fisik adalah physical count yang direkam, bukan field produk yang bisa di-PUT; memasang mekanisme click-to-edit generik akan menimpa semantik ini dan bentrok dengan input yang sudah ada.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No</th>
@@ -163,7 +164,8 @@
                 <div id="import_preview_placeholder" class="h-full flex flex-col items-center justify-center text-slate-400 text-xs py-8">
                     <span>Pilih file lalu klik "Pratinjau File" untuk melihat hasil pembacaan.</span>
                 </div>
-                <table id="import_preview_table" class="w-full text-left text-xs divide-y divide-slate-100 hidden">
+                <table id="import_preview_table" class="w-full text-left text-xs divide-y divide-slate-100 hidden"
+                       data-readonly-table="Pratinjau hasil parse file impor SEBELUM commit, bukan data database. Baris tbody diisi oleh renderImportPreview dari hasil parsing file (importedItemsCache), bukan dari record database yang sudah persisten, sehingga tidak ada endpoint PUT/PATCH untuk diarahkan. Nilai yang ditampilkan (SKU, Nama, Sistem, Fisik, Selisih, Status) hanyar konfirmasi apa yang akan diterapkan. Tombol aksi Terapkan Ke Tabel (applyImportedOpname) tidak mengubah tabel ini -- ia menulis nilai ke input fisik dan note pada tabel opname (baris 42). Jadi tabel pratinjau sengaja read-only; data tidak boleh di-PUT ke sini.">
                     <thead>
                         <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white">
                             <th class="p-2">SKU / Barcode</th>
