@@ -311,7 +311,8 @@ class ProductController extends Controller
         $unitConversions = $validated['unit_conversions'] ?? null;
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? null;
-        $title = $validated['title'] ?? null;
+        $title = array_key_exists('title', $validated) ? $validated['title'] : null;
+        $hasTitle = array_key_exists('title', $validated);
 
         unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
 
@@ -357,13 +358,15 @@ class ProductController extends Controller
             }
         }
 
-        // Handle title -> write to ProductDetail default variant
-        if ($title !== null) {
+        // Handle title -> write to ProductDetail default variant.
+        // 'title' => 'sometimes|nullable' so the client may send title:null to clear.
+        // array_key_exists distinguishes "field absent = leave unchanged" from "null = empty it".
+        if ($hasTitle) {
             $detail = $product->defaultDetail()->first() ?? $product->details()->first();
             if ($detail) {
                 $detail->title = $title;
                 $detail->save();
-            } else {
+            } elseif ($title !== null) {
                 $product->details()->create(['is_default' => true, 'title' => $title]);
             }
         }
