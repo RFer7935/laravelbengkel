@@ -256,8 +256,9 @@ class ProductController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => 'sometimes|string|max:255',
-            'sku' => 'sometimes|string|max:100|unique:products,sku,' . $product->id,
+             'name' => 'sometimes|string|max:255',
+             'title' => 'sometimes|nullable|string|max:255',
+             'sku' => 'sometimes|string|max:100|unique:products,sku,' . $product->id,
             'category_id' => 'sometimes|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'base_unit_id' => 'sometimes|exists:units,id',
@@ -310,8 +311,9 @@ class ProductController extends Controller
         $unitConversions = $validated['unit_conversions'] ?? null;
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? null;
+        $title = $validated['title'] ?? null;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
+        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
 
         if ($unitConversions !== null) {
             $this->assertNoConversionDuplicatesOrCycles($unitConversions);
@@ -352,6 +354,17 @@ class ProductController extends Controller
             $product->unitConversions()->delete();
             foreach ($unitConversions as $conversion) {
                 $product->unitConversions()->create($conversion);
+            }
+        }
+
+        // Handle title -> write to ProductDetail default variant
+        if ($title !== null) {
+            $detail = $product->defaultDetail()->first() ?? $product->details()->first();
+            if ($detail) {
+                $detail->title = $title;
+                $detail->save();
+            } else {
+                $product->details()->create(['is_default' => true, 'title' => $title]);
             }
         }
 

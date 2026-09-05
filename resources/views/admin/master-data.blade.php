@@ -400,11 +400,17 @@
                                     <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
                                     <!-- 3. Nama Item -->
                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
-                                    <!-- 4. Judul Item: dari varian (product_details.title) — API /api/products
-                                         tidak menerima field title di update() -> BUTUH BACKEND -->
-                                    <th class="px-4 py-3" data-readonly>Judul Item</th>
-                                    <!-- 5 Stok: total_stock -->
-                                    <th class="px-4 py-3 text-center" data-field="total_stock" data-type="number">Stok</th>
+                     <!-- 4. Judul Item: dari varian (product_details.title).
+                                          API /api/products menerima field title di update(),
+                                          menulis ke ProductDetail varian utama (is_default). -->
+                     <th class="px-4 py-3" data-field="title" data-type="text">Judul Item</th>
+<!-- 5. Stok: total_stock adalah computed accessor, BUKAN kolom products.
+                                           Th kolom pakai data-readonly; tidak bisa PUT langsung
+                                           karena <td>-nya di-wire manual ke POST
+                                           /api/warehouse/stock-adjust (surplus: batch baru,
+                                           kekurangan: FIFO), pola sama seperti
+                                           catalog.blade.php & stock-report.blade.php. -->
+                     <th class="px-4 py-3 text-center" data-readonly>Stok</th>
                                     <!-- 6 Jenis: kategori -->
                                     <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis</th>
                                     <!-- 7 Merk: brand -->
@@ -1851,6 +1857,48 @@
             return d?.barcode || '';
         }
 
+        // ---------- Stok inline-edit (data-manual-field="stock") ----------
+        // total_stock is a computed accessor on Product, NOT a real column, so the cell
+        // cannot be edited via the global data-editable PUT /api/products/{id} path
+        // (that would PUT {"total_stock":N} — silently ignored by MySQL "Unknown column").
+        // Instead we mirror catalog.blade.php + stock-report.blade.php and POST the
+        // desired new total to /api/warehouse/stock-adjust, which turns the edit into a
+        // stock-opname adjustment: surplus -> new StockBatch, shortage -> FIFO deduction.
+
+        function masterStockClass(stock) {
+            return stock > 10 ? 'text-emerald-600 font-semibold' : (stock > 0 ? 'text-amber-600 font-semibold' : 'text-rose-600 font-semibold');
+        }
+
+        async function saveStockAdjustment(p, newStock) {
+            const res = await fetch('/api/warehouse/stock-adjust', {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify({ product_id: p.id, stock: newStock }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.success) {
+                throw { message: body.message || 'Gagal menyesuaikan stok.' };
+            }
+            return body;
+        }
+
+        function wireMasterDataStockEditor(tr, p) {
+            const td = tr.querySelector('[data-manual-field="stock"]');
+            if (!td || !window.TableRowTools) return;
+            TableRowTools.makeCellEditable(td, {
+                type: 'number',
+                step: '0.0001',
+                getValue: () => p.stock,
+                onSave: (value) => saveStockAdjustment(p, Number(value)),
+                onSaved: (value) => {
+                    p.stock = Number(value);
+                    td.classList.remove('text-emerald-600', 'text-amber-600', 'text-rose-600', 'font-semibold');
+                    masterStockClass(Number(value)).split(' ').forEach(cls => td.classList.add(cls));
+                },
+                formatDisplay: (value) => value,
+            });
+        }
+
         function renderProductTable() {
             const tbody = document.getElementById('product-table-body');
             tbody.innerHTML = '';
@@ -1927,10 +1975,10 @@
                             <span class="text-slate-800 font-bold text-xs hover:text-emerald-700 transition-colors cell-value">${p.name || '-'}</span>
                         </div>
                     </td>
-                    <!-- 4. Judul Item (varian utama) — read-only: API tidak menerima title, BUTUH BACKEND -->
-                    <td class="px-4 py-3 text-xs text-slate-600 title-cell" data-value="${titleVal}">${titleStr}</td>
-                    <!-- 5. Stok (total_stock) -->
-                    <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-field="total_stock" data-value="${stockVal}">${stockStr}</td>
+<!-- 4. Judul Item (varian utama) — editable via PUT /api/products, title ditulis ke ProductDetail -->
+                     <td class="px-4 py-3 text-xs text-slate-600" data-field="title" data-value="${titleVal}">${titleStr}</td>
+                     <!-- 5. Stok (total_stock) — computed, wajib POST /api/warehouse/stock-adjust -->
+                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${stockColor}" data-manual-field="stock" data-value="${stockVal}">${stockStr}</td>
                     <!-- 6. Jenis (kategori) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
@@ -1971,24 +2019,26 @@
                     }
                 }
 
-                // Click-to-edit cells (TH with data-field: sku, barcode, name, ...) are
-                // handled globally by inline-table-tools.js and must NOT be wired here as
-                // also copyable — a single click must not both enter edit mode AND overwrite
-                // the clipboard (which breaks the Excel paste flow). Users can still select
-                // a range + Ctrl+C to copy those editable cells.
+                // Click-to-edit cells (TH with data-field: sku, barcode, name, title,
+                // category_id, ...) are handled globally by inline-table-tools.js and
+                // must NOT be wired here as also copyable — a single click must not both
+                // enter edit mode AND overwrite the clipboard (which breaks the Excel
+                // paste flow). Users can still select a range + Ctrl+C to copy those
+                // editable cells.
                 //
-                // Judul Item is read-only at the API level (title not accepted by
-                // ProductController::update() -> BUTUH BACKEND), so its <td> carries no
-                // data-field. It therefore never enters edit mode; wire click-to-copy here.
-                const titleTd = tr.querySelector('td.title-cell');
-                if (titleTd && TableRowTools) {
-                    TableRowTools.makeCellCopyable(titleTd, {
-                        getValue: function () {
-                            return titleTd.dataset.value != null ? titleTd.dataset.value : titleTd.textContent.trim();
-                        },
-                        onCopied: function () { showToast('Nilai disalin.', 'success'); },
-                    });
-                }
+                // Judul Item (data-field="title") is now inline-editable: ProductController::update()
+                // accepts 'title' and writes it to the default ProductDetail. It is handled by the
+                // global data-field mechanism like every other editable column — no manual wiring,
+                // no click-to-copy, so klik does not clobber the user clipboard.
+                //
+                // Stok is the one exception: total_stock is a computed accessor, not a real
+                // column, so it cannot go through PUT /api/products. <td> uses
+                // data-manual-field="stock" (ignored by the table's delegated click handler)
+                // and is wired manually below to POST /api/warehouse/stock-adjust
+                // (surplus -> new StockBatch, shortage -> FIFO deduction across batches),
+                // the same mechanism stock-report.blade.php + catalog.blade.php already use.
+                p.stock = stockVal;
+                wireMasterDataStockEditor(tr, p);
 
                 // Expand/collapse extra variants — a compact child <tr> below the
                 // product row (NOT a full duplicate of the product row).
@@ -2092,15 +2142,20 @@
             });
         }
 
-        // ---- Click-to-edit (spreadsheet-style), wired via
-        // the global data-editable mechanism for: sku, barcode, name, total_stock,
-        // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
-        // min_stock_threshold, is_sellable, aliases, keywords.
-        // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
-        // clipboard or it breaks the Excel-paste flow; users copy editable cells via
-        // range-select + Ctrl+C. Only Judul Item (read-only) is click-to-copy via makeCellCopyable.
-        // Full re-render on save: the Nama Item cell's image thumbnail would be
-        // wiped out by the default text-only redraw, so we re-render the whole table. ----
+         // ---- Click-to-edit (spreadsheet-style), wired via
+         // the global data-editable mechanism for: sku, barcode, name, title,
+         // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
+         // min_stock_threshold, is_sellable, aliases, keywords.
+         // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
+         // clipboard or it breaks the Excel-paste flow; users copy editable cells via
+         // range-select + Ctrl+C. Judul Item (title) is now click-to-edit too — no
+         // makeCellCopyable, so klik does not clobber the clipboard (fixed for sku/barcode,
+         // not repeated for title).
+         // Stok uses data-manual-field="stock" + POST /api/warehouse/stock-adjust
+         // (total_stock is a computed accessor, not a products column) and is wired
+         // manually in renderProductTable — see wireMasterDataStockEditor.
+         // Full re-render on save: the Nama Item cell's image thumbnail would be
+         // wiped out by the default text-only redraw, so we re-render the whole table. ----
 
         document.getElementById('product-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { record, recordId } = e.detail;
