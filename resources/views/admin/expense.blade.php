@@ -60,7 +60,7 @@
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                         <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
-                                        <th class="px-4 py-3" data-readonly>Waktu</th>
+                                        <th class="px-4 py-3" data-field="expense_date" data-type="date">Tanggal</th>
                                         <th class="px-4 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
                                         <th class="px-4 py-3" data-field="category" data-type="text">Kategori</th>
                                         <th class="px-4 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Alokasi</th>
@@ -155,6 +155,16 @@
             return div.innerHTML;
         }
 
+        function formatDateDisplay(dateStr) {
+            if (!dateStr) return '';
+            const raw = String(dateStr).split(/[T ]/)[0];
+            const parts = raw.split('-');
+            if (parts.length !== 3) return dateStr;
+            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            const [y, m, d] = parts;
+            return `${d} ${months[parseInt(m, 10) - 1] || m} ${y}`;
+        }
+
         async function loadExpenses() {
             try {
                 const res = await fetch('/api/expenses', { headers: csrfHeaders() });
@@ -203,7 +213,8 @@
                 }
 
                 const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
-                const createdDate = exp.created_at ? new Date(exp.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (exp.expense_date || 'Hari ini');
+                const rawDate = exp.expense_date ? String(exp.expense_date).split(/[T ]/)[0] : '';
+                const dateDisplay = rawDate ? formatDateDisplay(rawDate) : 'Hari ini';
 
                 let actionsHtml = `<span class="text-slate-400 text-xs">Terkunci (sudah diproses)</span>`;
                 if (isPending) {
@@ -222,7 +233,7 @@
                     <td class="px-3 py-4" onclick="event.stopPropagation()">
                         <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
-                    <td class="px-4 py-4 text-slate-400 font-normal">${escHtml(createdDate)}</td>
+                    <td class="px-4 py-4 text-slate-400 font-normal" ${f}="expense_date" data-value="${rawDate}">${escHtml(dateDisplay)}</td>
                     <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
                     <td class="px-4 py-4 text-slate-500" ${f}="category">${escHtml(exp.category)}</td>
                     <td class="px-4 py-4 text-slate-600 font-semibold" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
@@ -322,7 +333,7 @@
                 exp.allocation_type, exp.amount, exp.status,
             ]);
             TableRowTools.copyRowsTSV(
-                ['Waktu', 'Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
+                ['Tanggal', 'Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
                 rows
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
