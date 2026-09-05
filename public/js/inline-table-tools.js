@@ -17,7 +17,7 @@
  * Click-to-edit a single cell (spreadsheet-style — the only inline-edit pattern in
  * this file; every table using it should use this, not a per-row "Edit" button):
  *   TableRowTools.makeCellEditable(td, {
- *     type: 'text' | 'number' | 'select',   // default 'text'
+ *     type: 'text' | 'number' | 'select' | 'date',   // default 'text'
  *     options: [{value, label}],             // for type 'select'
  *     getValue: () => currentRawValue,
  *     onSave: (newValue) => Promise,          // called only when value actually changed;
@@ -79,7 +79,7 @@
  *
  * - Every <th> in an editable table's thead must carry EITHER data-field OR data-readonly.
  *   Neither = forgotten, and tools/verify-editable-tables.js will flag it.
- * - data-type on the <th> (not repeated per cell): 'text' (default) | 'number' | 'select'.
+ * - data-type on the <th> (not repeated per cell): 'text' (default) | 'number' | 'select' | 'date'.
  *   'select' requires data-options.
  * - data-options="name" on a select <th>: looks up options registered via
  *   TableRowTools.setOptions(name, [{value, label}, ...]) at render time -- register the
@@ -219,7 +219,7 @@
      * to the next editable cell in the same row (Shift+Tab moves back).
      *
      * makeCellEditable(td, opts):
-     *   type          -> 'text' (default) | 'number' | 'select' (needs opts.options)
+     *   type          -> 'text' (default) | 'number' | 'select' | 'date'
      *   options       -> [{value, label}] for type 'select'
      *   step          -> input[type=number] step, default 'any'
      *   getValue()    -> raw current value, used to populate the input/select
@@ -286,7 +286,15 @@
         clearCellError(td);
         td.classList.add('trt-cell-editing');
         const originalHtml = td.innerHTML;
-        const currentValue = opts.getValue ? opts.getValue() : td.textContent.trim();
+        // For 'date' type, the displayed text may be a human-readable format
+        // (e.g. '5 Sep 2026') while data-value holds the raw ISO YYYY-MM-DD.
+        // Always read the raw value from data-value so the date input gets
+        // a parseable value instead of the formatted text.
+        const currentValue = opts.getValue
+            ? opts.getValue()
+            : (opts.type === 'date' && td.dataset.value != null
+                ? td.dataset.value
+                : td.textContent.trim());
 
         let input;
         if (opts.type === 'select') {
@@ -300,7 +308,7 @@
             });
         } else {
             input = document.createElement('input');
-            input.type = opts.type === 'number' ? 'number' : 'text';
+            input.type = opts.type === 'number' ? 'number' : (opts.type === 'date' ? 'date' : 'text');
             if (opts.type === 'number') input.step = opts.step || 'any';
             input.value = currentValue == null ? '' : currentValue;
         }
@@ -975,7 +983,7 @@
                     return putJson(resource + '/' + recordId, body);
                 },
                 onSaved: function (value, saved) {
-                    if (conf.type === 'select') td.dataset.value = String(value);
+                    if (conf.type === 'select' || conf.type === 'date') td.dataset.value = String(value);
                     table.dispatchEvent(
                         new CustomEvent('trt:saved', {
                             detail: { td: td, tr: tr, field: field, value: value, record: saved, recordId: recordId },
