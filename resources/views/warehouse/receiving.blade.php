@@ -622,12 +622,15 @@
                 const parsed = parseFloat(s.replace(/\./g, '').replace(',', '.'));
                 return isNaN(parsed) ? null : parsed;
             } else if (hasDot) {
-                const parts = s.split('.');
-                if (parts.length === 2 && parts[1].length === 3) {
-                    // "211.000" -> thousands
+                // Check if it's a valid thousands format: ^\\d{1,3}(\\.\\d{3})+$
+                // Examples: "211.000" -> true, "1.250.000" -> true, "1.234.567.890" -> true, "1.5" -> false
+                const thousandsPattern = /^\d{1,3}(\.\d{3})+$/;
+                if (thousandsPattern.test(s)) {
+                    // All dots are thousand separators
                     const parsed = parseFloat(s.replace(/\./g, ''));
                     return isNaN(parsed) ? null : parsed;
                 }
+                // Otherwise, parseFloat treats it as decimal (e.g., "1.5" -> 1.5)
                 const parsedDot = parseFloat(s);
                 return isNaN(parsedDot) ? null : parsedDot;
             } else if (hasComma) {
@@ -639,12 +642,12 @@
             return isNaN(parsedPlain) ? null : parsedPlain;
         }
 
-        window.importExcel = function(ev) {
+        window.importExcel = async function(ev) {
             const file = ev.target.files[0];
             if (!file) return;
             document.getElementById('receiving-excel-name').textContent = file.name;
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     if (typeof XLSX === 'undefined') {
                         SwalError('Kesalahan', 'Library XLSX belum dimuat. Coba pilih file lagi dalam beberapa detik.');
@@ -679,7 +682,7 @@
                     renderTable();
 
                     if (errors.length) {
-                        SwalError('Import dengan Error', errors.map(e => 'Baris ' + e.rowNum + ': ' + e.msg).join('\n'));
+                        await SwalError('Import dengan Error', errors.map(e => 'Baris ' + e.rowNum + ': ' + e.msg).join('\n'));
                     }
                     if (addedCount > 0) {
                         showToast('Import berhasil: ' + addedCount + ' baris', 'success');
