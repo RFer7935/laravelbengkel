@@ -1971,26 +1971,15 @@
                     }
                 }
 
-                // Click-to-copy on read-only cells (sku, barcode -> click-to-edit,
-                // so these two are still copyable via makeCellCopyable; title stays
-                // copyable too even though it is not editable because /api/products
-                // update() does not accept a "title" field -> BUTUH BACKEND).
-                // Click-to-edit cells (TH with data-field) are handled globally by
-                // inline-table-tools.js; they must NOT also be wired here as copyable.
-                const copyableFields = ['sku', 'barcode', 'title'];
-                tr.querySelectorAll('td[data-field]').forEach(function (td) {
-                    const field = td.dataset.field;
-                    if (field === 'sku' || field === 'barcode') {
-                        TableRowTools.makeCellCopyable(td, {
-                            getValue: function () {
-                                return td.dataset.value != null ? td.dataset.value : td.textContent.trim();
-                            },
-                            onCopied: function () { showToast('Nilai disalin.', 'success'); },
-                        });
-                    }
-                });
-                // Judul Item is read-only at the API level (see copyableFields), so its
-                // <td> carries no data-field (to avoid a rejected PUT). Wire copy here.
+                // Click-to-edit cells (TH with data-field: sku, barcode, name, ...) are
+                // handled globally by inline-table-tools.js and must NOT be wired here as
+                // also copyable — a single click must not both enter edit mode AND overwrite
+                // the clipboard (which breaks the Excel paste flow). Users can still select
+                // a range + Ctrl+C to copy those editable cells.
+                //
+                // Judul Item is read-only at the API level (title not accepted by
+                // ProductController::update() -> BUTUH BACKEND), so its <td> carries no
+                // data-field. It therefore never enters edit mode; wire click-to-copy here.
                 const titleTd = tr.querySelector('td.title-cell');
                 if (titleTd && TableRowTools) {
                     TableRowTools.makeCellCopyable(titleTd, {
@@ -2104,10 +2093,12 @@
         }
 
         // ---- Click-to-edit (spreadsheet-style), wired via
-        // the global data-editable mechanism for name, brand_id, category_id,
-        // total_stock, price_tier_1, price_tier_3, product_type, hpp_method,
+        // the global data-editable mechanism for: sku, barcode, name, total_stock,
+        // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
         // min_stock_threshold, is_sellable, aliases, keywords.
-        // Click-to-copy (sku, barcode, title) is wired separately via makeCellCopyable.
+        // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
+        // clipboard or it breaks the Excel-paste flow; users copy editable cells via
+        // range-select + Ctrl+C. Only Judul Item (read-only) is click-to-copy via makeCellCopyable.
         // Full re-render on save: the Nama Item cell's image thumbnail would be
         // wiped out by the default text-only redraw, so we re-render the whole table. ----
 
