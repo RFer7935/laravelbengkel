@@ -277,6 +277,33 @@ class ChartOfAccountsPdfSeeder extends Seeder
         }
 
         $this->command?->info("Chart of Accounts (PDF standar) seeded: {$expectedTotal} akun ({$headerCount} Header, {$detailCount} Detail).");
+
+        // --- Tambahan lokal: akun 5-1600 RETUR PEMBELIAN ---
+        // BUKAN bagian dari PDF sumber (PDF hanya punya potongan beli 5-199X01).
+        // 5-1600 adalah kontra-HPP (credit balance) — tambahan lokal untuk transaksi retur pembelian.
+        // Diletakkan di luar ACCOUNTS agar verifikasi jumlah 122/33/89 tetap tajam.
+        $returPembelian = ChartOfAccount::updateOrCreate(
+            ['code' => '5-1600', 'entity_id' => null],
+            [
+                'name'           => 'RETUR PEMBELIAN',
+                'type'           => 'expense',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 5,
+                'normal_balance' => 'credit',
+                'description'    => null,
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+
+        // Parent: 5-1000 HPP (sudah ada di ACCOUNTS, jadi pasti ada di $codeToId)
+        if (isset($codeToId['5-1000'])) {
+            DB::table('chart_of_accounts')
+                ->where('id', $returPembelian->id)
+                ->update(['parent_id' => $codeToId['5-1000']]);
+        }
     }
 
     /**
