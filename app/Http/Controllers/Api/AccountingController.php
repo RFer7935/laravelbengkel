@@ -366,6 +366,11 @@ class AccountingController extends Controller
                     break;
 
                 case self::CODE_PENDAPATAN_JUAL:
+                    // Pendapatan produk per entitas — proporsional per batch
+                    // (qty_deducted × unit_penjualan), bukan subtotal utuh per item
+                    // yang terhitung berulang di setiap baris batch.
+                    // sale_items.subtotal sudah termasuk diskon per item, jadi porsi
+                    // ini mencerminkan nilai yang benar-benar dibayar.
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -373,10 +378,11 @@ class AccountingController extends Controller
                         ->where('sales.status', 'completed')
                         ->where('sales.created_at', '>=', $startDate)
                         ->where('sales.created_at', '<', $endDate)
-                        ->sum('sale_items.subtotal');
+                        ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
                     break;
 
                 case self::CODE_HPP:
+                    // HPP = Σ (hpp_at_sale_per_unit × quantity_deducted)
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -384,7 +390,7 @@ class AccountingController extends Controller
                         ->where('sales.status', 'completed')
                         ->where('sales.created_at', '>=', $startDate)
                         ->where('sales.created_at', '<', $endDate)
-                        ->sum('sale_item_batches.hpp_at_sale');
+                        ->sum(DB::raw('sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted'));
                     break;
 
                 case self::CODE_BEBAN_GAJI:
