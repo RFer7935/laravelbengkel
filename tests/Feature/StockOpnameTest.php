@@ -182,7 +182,7 @@ class StockOpnameTest extends TestCase
         $product = $this->createProductWithBatch(100, 50000, 50000);
 
         // Adjust stock +10 (surplus)
-        $response = $this->postJson('/api/warehouse/adjust-stock', [
+        $response = $this->postJson('/api/warehouse/stock-adjust', [
             'product_id' => $product->id,
             'stock' => 110,
             'warehouse_id' => $this->warehouse->id,

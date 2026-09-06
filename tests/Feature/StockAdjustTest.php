@@ -262,15 +262,20 @@ class StockAdjustTest extends TestCase
         $this->assertEquals(35, $this->product->fresh()->total_stock);
 
         // Surplus batch lands in default gudang (warehouseA - first by id)
-        $this->assertDatabaseHas('stock_batches', [
-            'product_id'         => $this->product->id,
-            'warehouse_id'       => $this->warehouseA->id,
-            'quantity_received'  => 5,
-            'quantity_remaining' => 5,
-        ]);
+        // Dipilih by id DESC, bukan received_at, karena batch baru bisa punya timestamp identik
+        $newBatch = StockBatch::where('product_id', $this->product->id)
+            ->where('warehouse_id', $this->warehouseA->id)
+            ->where('quantity_remaining', 5)
+            ->latest('id')
+            ->first();
 
-        // Dulu batch 10 di warehouseA menjadi 15
-        $this->assertEquals(15, $batchA1->fresh()->quantity_remaining);
+        $this->assertNotNull($newBatch, 'Surplus batch baru harus ada di warehouseA');
+        $this->assertEquals(5, $newBatch->quantity_received, 'Surplus batch baru harus 5 unit');
+        $this->assertEquals(5, $newBatch->quantity_remaining, 'Surplus batch baru harus 5 unit tersisa');
+        $this->assertEquals(1000, $newBatch->unit_cost, 'Surplus batch baru waris unit_cost dari batch terakhir');
+
+        // Batch lama di warehouseA tetap 10 (tidak dijumlahkan/dikembangkan)
+        $this->assertEquals(10, $batchA1->fresh()->quantity_remaining);
         // Warehouse lain tidak berubah
         $this->assertEquals(10, $batchB->fresh()->quantity_remaining);
         $this->assertEquals(10, $batchC1->fresh()->quantity_remaining);
