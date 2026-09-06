@@ -194,7 +194,13 @@ class JournalService
         }
 
         if (! $account) {
-            throw new \InvalidArgumentException('Akun tidak ditemukan.');
+            $code = $line['account_code'] ?? ('account_id ' . $line['account_id']);
+            $entityPart = $entityId !== null
+                ? " untuk entitas {$entityId}"
+                : ' untuk perusahaan (entity_id = NULL)';
+            throw new \InvalidArgumentException(
+                "Akun '{$code}' tidak ditemukan{$entityPart}."
+            );
         }
 
         // Validasi kepemilikan entitas (atau akun shared/null).
