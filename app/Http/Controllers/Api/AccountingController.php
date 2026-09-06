@@ -228,11 +228,24 @@ class AccountingController extends Controller
                 $startDate = self::periodStart((int) $year, (int) $m);
                 $endDate = self::periodEndExclusive($startDate);
 
-                // Monthly omzet (completed sales)
-                $monthlyOmzet = Sale::where('status', 'completed')
-                    ->where('created_at', '>=', $startDate)
-                    ->where('created_at', '<', $endDate)
-                    ->sum('grand_total');
+                // Monthly omzet & PPN (completed sales) — scope per entity via stock_batches
+                // Use subtotal for omzet (DPP), tax_amount stored per transaction
+                $monthlyOmzetAndTax = DB::table('sale_item_batches')
+                    ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                    ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                    ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                    ->where('stock_batches.entity_id', $entity->id)
+                    ->where('sales.status', 'completed')
+                    ->where('sales.created_at', '>=', $startDate)
+                    ->where('sales.created_at', '<', $endDate)
+                    ->select(
+                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as omzet'),
+                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.tax_amount) as ppn')
+                    )
+                    ->first();
+
+                $monthlyOmzet = $monthlyOmzetAndTax->omzet ?? 0;
+                $monthlyPpn = $monthlyOmzetAndTax->ppn ?? 0;
 
                 // Monthly purchases (goods receiving) — calculate from items
                 $monthlyPembelian = DB::table('goods_receiving_items')
@@ -249,7 +262,7 @@ class AccountingController extends Controller
                     'month_name'       => date('F', mktime(0, 0, 0, $m, 1)),
                     'omzet'            => (float) $monthlyOmzet,
                     'pembelian'        => (float) $monthlyPembelian,
-                    'ppn_omzet'        => round((float) $monthlyOmzet * $taxRate / 100, 2), // PPN rate dinamis
+                    'ppn_omzet'        => (float) $monthlyPpn,
                     'ppn_pembelian'    => round((float) $monthlyPembelian * $taxRate / 100, 2),
                 ];
             }
@@ -264,7 +277,7 @@ class AccountingController extends Controller
                 'monthly'            => $monthlyData,
                 'year_total_omzet'   => $yearTotalOmzet,
                 'year_total_pembelian' => $yearTotalPembelian,
-                'ppn_terutang'       => round($yearTotalOmzet * $taxRate / 100, 2),
+                'ppn_terutang'       => (float) $yearTotalPpn,
                 'ppn_masukan'        => round($yearTotalPembelian * $taxRate / 100, 2),
             ];
         }
@@ -429,10 +442,15 @@ class AccountingController extends Controller
                     break;
 
                 case self::CODE_KAS:
-                    $balance = (float) Sale::where('status', 'completed')
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('grand_total');
+                    // Kas = prorat grand_total per entity (sama pola CODE_PENDAPATAN_JUAL)
+                    $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                        ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                        ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                        ->where('stock_batches.entity_id', $entity->id)
+                        ->where('sales.status', 'completed')
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
+                        ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
                     break;
             }
 
@@ -613,21 +631,30 @@ class AccountingController extends Controller
         }
 
         if ($account->code === self::CODE_KAS) {
-            // Kas — from sales
+            // Kas — prorat per sale berdasarkan porsi qty per entitas (sama pola CODE_PENDAPATAN_JUAL)
+            // untuk menghindari kas masih penuh perusahaan pada entitas yang tidak mengakui seluruh sale.
             $sales = Sale::where('status', 'completed')
                 ->where('created_at', '>=', $startDate)
                 ->where('created_at', '<', $endDate)
                 ->get();
             foreach ($sales as $s) {
+                $entityShare = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                    ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                    ->where('sale_items.sale_id', $s->id)
+                    ->where('stock_batches.entity_id', $entityId)
+                    ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0)'));
+                $entityShare = min(1.0, max(0.0, $entityShare));
+                $amount = (float) $s->grand_total * $entityShare;
+                if ($amount <= 0) continue;
                 $entries[] = [
                     'date'        => $s->created_at->format('Y-m-d'),
                     'reference'   => $s->invoice_number,
                     'description' => "Penerimaan Kas - {$s->invoice_number}",
-                    'debit'       => (float) $s->grand_total,
+                    'debit'       => $amount,
                     'credit'      => 0,
                     'source'      => 'sales',
                 ];
-                $totalDebit += (float) $s->grand_total;
+                $totalDebit += $amount;
             }
         }
 
