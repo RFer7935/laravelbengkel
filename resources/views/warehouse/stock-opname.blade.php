@@ -34,9 +34,10 @@
                     </div>
                     <div class="flex items-center gap-3">
                         <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang</label>
-                        <select id="opname-warehouse-id" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <select id="opname-warehouse-id" onchange="loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Memuat...</option>
                         </select>
+</div>
                     </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
@@ -44,7 +45,7 @@
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No</th>
-                                <th class="px-6 py-4">Produk / SKU</th>
+                                <th class="px-6 py-4 min-w-[200px] break-keep">Produk / SKU</th>
                                 <th class="px-6 py-4">Rak</th>
                                 <th class="px-6 py-4">Stok Sistem</th>
                                 <th class="px-6 py-4">Stok Fisik <span class="text-red-500">*</span></th>
@@ -241,7 +242,7 @@ function renderTable() {
         tr.id = rowId;
         tr.innerHTML =
             '<td class="px-6 py-3 text-slate-400">' + (i + 1) + '</td>' +
-            '<td class="px-6 py-3"><div class="font-medium text-slate-800">' + (p.name || '-') + '</div><div class="text-xs text-slate-400">' + (p.sku || '') + '</div></td>' +
+            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + '</div></td>' +
             '<td class="px-6 py-3 text-slate-500">' + (p.rack_location || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="number" id="fisik_' + p.id + '" value="' + sysStock + '" min="0" step="0.01" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')"></td>' +
@@ -583,8 +584,8 @@ function applyImportedOpname() {
 }
 
 // ── Init ──
-document.addEventListener('DOMContentLoaded', function() {
-    loadWarehouses();
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadWarehouses();
     loadProducts();
     loadOpnameHistory();
 });
