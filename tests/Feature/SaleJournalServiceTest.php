@@ -328,7 +328,7 @@ class SaleJournalServiceTest extends TestCase
 
         // Kas = grand_total (termasuk service_fee)
         $kasLine = $this->lineFor($journal, '1-1110');
-        $this->assertEquals(50000 * 1.11 + 500, $kasLine->debit);
+        $this->assertEquals($sale->grand_total, $kasLine->debit);
     }
 
     // === Test 8: QRIS lunas → ditolak ===

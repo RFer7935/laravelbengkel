@@ -89,28 +89,30 @@ class SaleJournalService
         $lines = [];
         $i = 1;
 
-        // Dr Kas/Bank (untuk tunai, qris, debit yang lunas)
-        // Dr Piutang KPK (kartu kredit, lunas)
+        // Dr Kas/Bank/Piutang
         if ($method === 'kredit') {
-            // Kartu kredit: piutang KPK = grand_total (semua diterima lewat kartu)
+            // Kartu kredit: seluruhnya jadi Piutang KPK = grand_total
+            $lines[] = $this->dLine($account, $sale->grand_total,
+                'Piutang KPK dari penjualan ' . $sale->invoice_number, $i++);
+        } elseif ($bonStatus === 'lunas') {
+            // Lunas (tunai/qris/debit): kas/bank = grand_total.
+            // cash_received hanya dipakai menghitung kembalian, bukan menentukan nilai jurnal.
             $lines[] = $this->dLine($account, $sale->grand_total,
                 'Kas/Bank dari penjualan ' . $sale->invoice_number, $i++);
         } else {
-            // Tunai/qris/debit: kas yang benar-benar masuk
-            if ($netCash > 0) {
-                $lines[] = $this->dLine($account, $netCash,
+            // Non-lunas: kas yang benar-benar masuk (dibatasi maksimal grand_total)
+            $cashIn = min($netCash, (float) $sale->grand_total);
+            if ($cashIn > 0) {
+                $lines[] = $this->dLine($account, $cashIn,
                     'Kas/Bank dari penjualan ' . $sale->invoice_number, $i++);
             }
-        }
 
-        // Dr Piutang Usaha (jika masih ada yang belum dibayar, selain kartu kredit)
-        $ar = 0.0;
-        if ($bonStatus !== 'lunas' && $method !== 'kredit') {
-            $ar = max(0, (float) $sale->grand_total - $netCash);
-        }
-        if ($ar > 0) {
-            $lines[] = $this->dLine('1-1210', $ar,
-                'Piutang usaha dari penjualan ' . $sale->invoice_number, $i++);
+            // Piutang = sisa grand_total yang belum dibayar
+            $ar = max(0, (float) $sale->grand_total - $cashIn);
+            if ($ar > 0) {
+                $lines[] = $this->dLine('1-1210', $ar,
+                    'Piutang usaha dari penjualan ' . $sale->invoice_number, $i++);
+            }
         }
 
         // Dr Potongan Jual
