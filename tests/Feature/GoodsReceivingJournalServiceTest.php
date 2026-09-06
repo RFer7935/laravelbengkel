@@ -24,6 +24,7 @@ use App\Models\SaleItem as ModelSaleItem;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use App\Exceptions\JournalException;
 use InvalidArgumentException;
 
 /**
@@ -202,33 +203,30 @@ class GoodsReceivingJournalServiceTest extends TestCase
         $this->assertEquals(512345.67, $utang->credit);
     }
 
-    // === Test 3: Diskon faktur (pot_faktur) mengurangi Hutang Usaha ===
-    public function test_diskon_faktur_mengurangi_utang(): void
+    // === Test 3: Diskon faktur (pot_faktur) / biaya_lain harus ditolak ===
+    // Penolakan karena pembagian proporsional ke unit_cost per baris belum diterapkan.
+    // When footnote bon is functional, distribute pot_faktur/biaya_lain proportionally
+    // to each line's unit_cost before creating the journal.
+    public function test_pot_faktur_or_biaya_lain_menolak_journal(): void
     {
         $product = $this->createProduct();
         $receiving = $this->createReceiving([
-            'pot_faktur'    => 5000,
+            'pot_faktur'   => 5000,
         ]);
 
         $this->addItemAndBatch($receiving, $product, [
-            'quantity'      => 10,
-            'purchase_price'=> 50000,
-            'total_price'   => 500000,
-            'unit_cost'     => 50000,
+            'quantity'       => 10,
+            'purchase_price' => 50000,
+            'total_price'    => 500000,
+            'unit_cost'      => 50000,
         ]);
 
-        // total_akhir = 500000 - 5000 + 0 (biaya_lain) + 0 (pajak) = 495000
         $receiving->update(['total_akhir' => 495000]);
 
-        $journal = $this->journalService->createForReceiving($receiving);
-        $this->assertNotNull($journal);
-        $this->assertJournalBalanced($journal);
+        $this->expectException(JournalException::class);
+        $this->expectExceptionMessage('pot_faktur=5000');
 
-        $persediaan = $this->lineFor($journal, '1-2010');
-        $this->assertEquals(500000, $persediaan->debit, 'Persediaan = Σ total_price (tidak termasuk pot_faktur)');
-
-        $utang = $this->lineFor($journal, '2-1101');
-        $this->assertEquals(495000, $utang->credit, 'Utang = Σ total_price - pot_faktur');
+        $this->journalService->createForReceiving($receiving);
     }
 
     // === Test 4: Idempotensi ===

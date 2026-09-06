@@ -8,13 +8,14 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Unit;
 use App\Models\Supplier;
+use App\Models\Role;
 use App\Models\StockBatch;
 use App\Models\Entity;
 use App\Models\Warehouse;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
+use Database\Seeders\RoleSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 
 /**
@@ -25,7 +26,7 @@ class StockTransferTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected User $user;
+    protected User $gudangUser;
     protected Entity $entity1;
     protected Entity $entity2;
     protected Warehouse $warehouseA;
@@ -37,10 +38,13 @@ class StockTransferTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create();
-        Auth::login($this->user);
-
+        $this->seed(RoleSeeder::class);
         $this->seed(ChartOfAccountsPdfSeeder::class);
+
+        $gudangRole = Role::where('name', 'gudang')->first();
+        $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
+
+        $this->actingAs($this->gudangUser);
 
         $this->entity1 = Entity::create(['name' => 'Entity 1', 'type' => 'company']);
         $this->entity2 = Entity::create(['name' => 'Entity 2', 'type' => 'company']);
@@ -71,7 +75,7 @@ class StockTransferTest extends TestCase
             'supplier_id' => $this->supplier->id,
             'entity_id' => $this->entity1->id,
             'warehouse_id' => $warehouseId,
-            'received_by' => $this->user->id,
+            'received_by' => $this->gudangUser->id,
             'received_date' => now()->toDateString(),
             'notes' => '',
             'pot_faktur' => 0,
@@ -166,7 +170,7 @@ class StockTransferTest extends TestCase
             'supplier_id' => $this->supplier->id,
             'entity_id' => $this->entity1->id,
             'warehouse_id' => $this->warehouseA->id,
-            'received_by' => $this->user->id,
+            'received_by' => $this->gudangUser->id,
             'received_date' => now()->toDateString(),
             'notes' => '',
         ]);
@@ -203,7 +207,7 @@ class StockTransferTest extends TestCase
             'supplier_id' => $this->supplier->id,
             'entity_id' => $this->entity1->id,
             'warehouse_id' => $this->warehouseA->id,
-            'received_by' => $this->user->id,
+            'received_by' => $this->gudangUser->id,
             'received_date' => now()->toDateString(),
             'notes' => '',
         ]);

@@ -8,13 +8,15 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Unit;
 use App\Models\Supplier;
+use App\Models\Role;
 use App\Models\StockBatch;
 use App\Models\Entity;
 use App\Models\Warehouse;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Tests for stock opname surplus that preserves cost.
@@ -24,7 +26,7 @@ class StockOpnameTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected User $user;
+    protected User $gudangUser;
     protected Entity $entity;
     protected Warehouse $warehouse;
     protected Supplier $supplier;
@@ -34,8 +36,13 @@ class StockOpnameTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create();
-        Auth::login($this->user);
+        $this->seed(RoleSeeder::class);
+        $this->seed(ChartOfAccountsPdfSeeder::class);
+
+        $gudangRole = Role::where('name', 'gudang')->first();
+        $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
+
+        $this->actingAs($this->gudangUser);
 
         $this->entity = Entity::create(['name' => 'Gudang Utama', 'type' => 'warehouse']);
         $this->warehouse = Warehouse::create(['name' => 'Gudang A', 'code' => 'GA', 'entity_id' => $this->entity->id]);
@@ -62,7 +69,7 @@ class StockOpnameTest extends TestCase
             'supplier_id' => $this->supplier->id,
             'entity_id' => $this->entity->id,
             'warehouse_id' => $this->warehouse->id,
-            'received_by' => $this->user->id,
+            'received_by' => $this->gudangUser->id,
             'received_date' => now()->toDateString(),
             'notes' => '',
             'pot_faktur' => 0,
@@ -252,7 +259,7 @@ class StockOpnameTest extends TestCase
             'tax_mode' => 'exclude',
             'status' => 'completed',
             'bon_status' => 'lunas',
-            'cashier_id' => $this->user->id,
+            'cashier_id' => $this->gudangUser->id,
             'mode' => 'purchase',
             'cash_received' => 1800000,
             'change_amount' => 0,
@@ -292,7 +299,7 @@ class StockOpnameTest extends TestCase
             'tax_mode' => 'exclude',
             'status' => 'completed',
             'bon_status' => 'lunas',
-            'cashier_id' => $this->user->id,
+            'cashier_id' => $this->gudangUser->id,
             'mode' => 'purchase',
             'cash_received' => 4500000,
             'change_amount' => 0,
