@@ -1637,32 +1637,36 @@
             return `Pajak (${taxRate}%):`;
         }
 
-        function updateTotals() {
+        // Helper function to calculate all totals from cart
+        // Returns object with subtotal, discountAmt, taxAmt, grandTotal, recTotal
+        function hitungTotal() {
             let subtotal = 0;
             cart.forEach(item => {
                 subtotal += itemTaxable(item);
             });
-            
-            const globalDiscountPctInput = document.getElementById("cart-global-discount");
-            let globalDiscountPct = 0;
-            if (globalDiscountPctInput) {
-                globalDiscountPct = parseFloat(globalDiscountPctInput.value) || 0;
-                if (globalDiscountPct < 0) globalDiscountPct = 0;
-                if (globalDiscountPct > 100) globalDiscountPct = 100;
-            }
-            
-            const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
+
+            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
+            const clampedDiscount = Math.max(0, Math.min(100, globalDiscountPct));
+            const discountAmt = Math.round(subtotal * (clampedDiscount / 100));
             const afterDiscount = subtotal - discountAmt;
             const taxAmt = calcTax(afterDiscount);
             // include: price already contains tax -> total = afterDiscount; else tax added on top
             const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
             // Service fee always added on top
             const recTotal = grandTotal + (parseFloat(window.posServiceFee) || 0);
+
+            return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct: clampedDiscount };
+        }
+
+        function updateTotals() {
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            
+
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
+            // BUG FIX: Update tax amount display (was always Rp0)
+            document.getElementById("cart-tax").innerText = formatRp(taxAmt);
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("cart-service-row").classList.remove("hidden");
                 document.getElementById("cart-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "Pasang") + "):";
@@ -1672,8 +1676,7 @@
             }
             const taxLabel = document.getElementById("cart-tax-label");
             if (taxLabel) taxLabel.innerText = taxLabelText();
-            const cartTotal = grandTotal + posServiceFee;
-            document.getElementById("cart-total").innerText = formatRp(cartTotal);
+            document.getElementById("cart-total").innerText = formatRp(recTotal);
         }
 
         function setPaymentMethod(method) {
@@ -1722,14 +1725,12 @@
             const itemsList = document.getElementById("rec-items-list");
             itemsList.innerHTML = "";
             
-            let subtotal = 0;
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             
             cart.forEach(item => {
                 const itemSub = (item.price * item.qty) - item.discount;
-                subtotal += itemSub;
                 
                 const row = document.createElement("div");
                 row.className = "space-y-0.5";
@@ -1746,12 +1747,8 @@
                 itemsList.appendChild(row);
             });
             
-            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
-            const discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
-            const afterDiscount = subtotal - discountAmt;
-            const taxAmt = calcTax(afterDiscount);
-            // include: price already contains tax -> total = afterDiscount; else tax added on top
-            const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
+            // Use the shared hitungTotal() to ensure identical calculations
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct } = hitungTotal();
             
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
             document.getElementById("rec-discount-label").innerText = `Diskon (${globalDiscountPct}%):`;
@@ -1801,7 +1798,7 @@
             if (paymentMethod === "Tunai" && splitPaymentAmounts.length === 0) {
                 cashRow.classList.remove("hidden");
                 changeRow.classList.remove("hidden");
-                document.getElementById("receipt-cash-paid").value = grandTotal;
+                document.getElementById("receipt-cash-paid").value = recTotal;
                 document.getElementById("receipt-change").innerText = "Rp0";
             } else {
                 cashRow.classList.add("hidden");
