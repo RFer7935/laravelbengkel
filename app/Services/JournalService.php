@@ -10,23 +10,29 @@ use Illuminate\Support\Facades\DB;
 class JournalService
 {
     /**
-     * Cari akun berdasarkan KODE + entitas.
+     * Cari akun berdasarkan KODE.
      *
-     * Mengembalikan akun milik entity_id dulu; bila tidak ditemukan,
-     * turun ke akun bersifat shared (entity_id = null). Kode yang sama
-     * dapat ada untuk banyak entitas — pencarian selalu mengembalikan akun
-     * yang milik entitas tersebut, dengan fallback ke akun shared.
+     * Pencarian mengacu pada akun tingkat perusahaan (entity_id = NULL)
+     * sebagai jalur utama. Bila entityId diberikan dan akun dengan entity
+     * yang sama ada, gunakan itu dulu (backward compat).
+     *
+     * @param  string      $code
+     * @param  int|null    $entityId  Opsional; null berarti cuma cari company-level.
      */
-    public function findAccount(string $code, int $entityId): ?ChartOfAccount
+    public function findAccount(string $code, ?int $entityId = null): ?ChartOfAccount
     {
-        $account = ChartOfAccount::where('code', $code)
-            ->where('entity_id', $entityId)
-            ->first();
+        // Prefer entity-specific account if entityId is provided
+        if ($entityId !== null) {
+            $account = ChartOfAccount::where('code', $code)
+                ->where('entity_id', $entityId)
+                ->first();
 
-        if ($account) {
-            return $account;
+            if ($account) {
+                return $account;
+            }
         }
 
+        // Fallback (primary path): company-level account (entity_id = null)
         return ChartOfAccount::where('code', $code)
             ->whereNull('entity_id')
             ->first();
@@ -35,7 +41,7 @@ class JournalService
     /**
      * Buat satu jurnal (header + baris) sambil menegakkan seluruh invarian.
      *
-     * @param  array  $entry  Data header: entity_id, entry_date, posting_period,
+     * @param  array  $entry  Data header: entity_id (opsional, warehouse transaksi), entry_date, posting_period,
      *                        reference_type?, reference_id?, description?,
      *                        created_by?, posted_at?, entry_number?.
      * @param  array  $lines  Array baris; tiap baris butuh account_code ATAU
@@ -47,7 +53,7 @@ class JournalService
      */
     public function createEntry(array $entry, array $lines): JournalEntry
     {
-        $entityId      = (int) ($entry['entity_id'] ?? 0);
+        $entityId      = isset($entry['entity_id']) ? (int) $entry['entity_id'] : null;
         $referenceType = $entry['reference_type'] ?? null;
         $referenceId   = $entry['reference_id'] ?? null;
 
@@ -170,9 +176,12 @@ class JournalService
 
     /**
      * Selesaikan akun dari sebuah baris: lewat account_code (diselesaikan
-     * per entitas) atau account_id (divalidasi eksistensi + kepemilikan entitas).
+     * per entitas atau company-level) atau account_id (divalidasi kepemilikan).
+     *
+     * @param  int|null  $entityId  Opsional; hanya dipakai sebagai hint
+     *                              filter untuk akun per-entitas.
      */
-    protected function resolveAccount(array $line, int $entityId): ChartOfAccount
+    protected function resolveAccount(array $line, ?int $entityId = null): ChartOfAccount
     {
         if (isset($line['account_code'])) {
             $account = $this->findAccount($line['account_code'], $entityId);
