@@ -32,6 +32,26 @@ class EmployeeController extends Controller
         return response()->json($query->orderBy('name')->get());
     }
 
+    /**
+     * Get the Employee record linked to the currently logged-in User,
+     * or null when unlinked. Hides salary/commission fields on purpose.
+     */
+    public function me(Request $request): JsonResponse
+    {
+        $employee = $request->user()?->employee;
+
+        if (! $employee) {
+            return response()->json(null);
+        }
+
+        return response()->json([
+            'id'         => $employee->id,
+            'name'       => $employee->name,
+            'position'   => $employee->position,
+            'is_active'  => $employee->is_active,
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

@@ -239,6 +239,8 @@ Route::prefix('api')->group(function () {
     Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
     Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
     Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+    // Pegawai yang sedang login → Employee miliknya (atau null bila belum ditautkan ke user).
+    Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
     // Attendance data feeds payroll/commission. Read stays open to any authenticated
     // role (dashboard-pegawai lets a pegawai view their OWN history) -- write
     // (create/edit/delete, including the click-to-edit save below) is restricted to
