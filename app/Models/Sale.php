@@ -79,6 +79,11 @@ class Sale extends Model
         return $this->belongsTo(User::class, 'cashier_id');
     }
 
+    public function mechanic(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'mechanic_id');
+    }
+
     public function voidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
