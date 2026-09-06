@@ -41,7 +41,10 @@ return new class extends Migration
             ->first();
 
         if (! $parent) {
-            throw new \RuntimeException('Akun induk 5-1000 (HPP) tidak ditemukan; tidak dapat menetapkan parent_id untuk akun 5-1600.');
+            // Bagan akun belum terpasang → database baru. Biarkan ChartOfAccountsPdfSeeder
+            // yang menyiapkan akun ini lengkap dengan induk yang benar. Jangan menyisipkan
+            // akun yatim tanpa parent.
+            return;
         }
 
         if (! $exists) {
