@@ -175,16 +175,19 @@ class WarehouseController extends Controller
     public function storeReceiving(Request $request)
     {
         $request->validate([
-            'receipt_number'         => 'required|string',
-            'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'nullable|exists:entities,id',
-            'warehouse_id'           => 'nullable|exists:warehouses,id',
-            'received_date'          => 'required|date',
-            'items'                  => 'required|array|min:1',
-            'items.*.product_id'     => 'required|exists:products,id',
-            'items.*.quantity'       => 'required|numeric|min:0.0001',
-            'items.*.unit_id'        => 'required|exists:units,id',
-            'items.*.purchase_price' => 'required|numeric|min:0',
+            'receipt_number'                   => 'required|string',
+            'supplier_id'                      => 'required|exists:suppliers,id',
+            'entity_id'                        => 'nullable|exists:entities,id',
+            'warehouse_id'                     => 'nullable|exists:warehouses,id',
+            'received_date'                    => 'required|date',
+            'items'                            => 'required|array|min:1',
+            'items.*.product_id'               => 'required|exists:products,id',
+            'items.*.quantity'                 => 'required|numeric|min:0.0001',
+            'items.*.unit_id'                  => 'required|exists:units,id',
+            'items.*.purchase_price'           => 'required|numeric|min:0',
+            'items.*.discount_percent'           => 'nullable|numeric|min:0|max:100',
+            'items.*.second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'items.*.sort_order'               => 'nullable|integer|min:0',
         ]);
 
         try {
@@ -213,15 +216,28 @@ class WarehouseController extends Controller
             ]);
 
             foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
+                $qty   = (float) $item['quantity'];
+                $price = (float) $item['purchase_price'];
+                $disc1 = (float) ($item['discount_percent'] ?? 0);
+                $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+
+                $subtotal       = $qty * $price;
+                $afterDisc1     = $subtotal * (1 - $disc1 / 100);
+                $totalPrice     = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
 
                 GoodsReceivingItem::create([
-                    'receiving_id'          => $receiving->id,
-                    'product_id'            => $item['product_id'],
-                    'quantity'              => $qty,
-                    'unit_id'               => $item['unit_id'],
-                    'quantity_in_base_unit' => $qty,
-                    'purchase_price'        => $item['purchase_price'],
+                    'receiving_id'              => $receiving->id,
+                    'product_id'                => $item['product_id'],
+                    'quantity'                  => $qty,
+                    'unit_id'                   => $item['unit_id'],
+                    'quantity_in_base_unit'     => $qty,
+                    'purchase_price'            => $price,
+                    'discount_percent'            => $disc1,
+                    'second_discount_percent'   => $disc2,
+                    'discount_amount'           => round($discountAmount, 2),
+                    'total_price'               => round($totalPrice, 2),
+                    'sort_order'                => $item['sort_order'] ?? 0,
                 ]);
 
                 StockBatch::create([
@@ -230,7 +246,8 @@ class WarehouseController extends Controller
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'],
+                    'purchase_price'     => $price,
+                    'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
                     'unit_id'            => $item['unit_id'],
