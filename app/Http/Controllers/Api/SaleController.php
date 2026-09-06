@@ -8,6 +8,7 @@ use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\FifoStockService;
+use App\Services\SaleJournalService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
@@ -17,10 +18,12 @@ use Illuminate\Support\Facades\Auth;
 class SaleController extends Controller
 {
     protected FifoStockService $fifoService;
+    protected SaleJournalService $journalService;
 
-    public function __construct(FifoStockService $fifoService)
+    public function __construct(FifoStockService $fifoService, SaleJournalService $journalService)
     {
         $this->fifoService = $fifoService;
+        $this->journalService = $journalService;
     }
 
     /**
@@ -281,6 +284,10 @@ class SaleController extends Controller
                 $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
             }
 
+            // Posting jurnal (hanya untuk status completed; in_progress tidak jurnal).
+            // Berada dalam transaksi yang sama: jika jurnal gagal, penjualan ikut batal.
+            $this->journalService->createForCompletedSale($sale->fresh());
+
             return response()->json([
                 'message' => 'Transaksi berhasil disimpan.',
                 'data' => $sale->load('items.product'),
@@ -304,7 +311,17 @@ class SaleController extends Controller
             ], 422);
         }
 
-        $sale->update(['status' => $validated['status']]);
+        // Posting jurnal hanya untuk transaksi yang sah.
+        DB::transaction(function () use ($sale, $validated) {
+            $sale->update(['status' => $validated['status']]);
+
+            // Jika berubah ke completed → posting jurnal.
+            // Transaksilah yang sama: jika jurnal gagal, update status ikut batal.
+            if ($validated['status'] === Sale::STATUS_COMPLETED) {
+                $sale->loadMissing('items.itemBatches');
+                $this->journalService->createForCompletedSale($sale);
+            }
+        });
 
         return response()->json([
             'message' => 'Status diperbarui.',
@@ -384,12 +401,16 @@ class SaleController extends Controller
                     ->update(['is_damaged' => true]);
             }
 
+            // Update status dulu → jurnal pembalik butuh status voided.
+            // Buat jurnal pembalik yang reference ke JournalEntry asal (bukan ke Sale).
             $sale->update([
                 'status' => 'voided',
                 'void_reason' => $validated['reason'],
                 'voided_by' => Auth::id() ?? 1,
                 'voided_at' => now(),
             ]);
+
+            $this->journalService->createReverseForVoidedSale($sale);
 
             $this->fifoService->voidSale($sale);
         });
