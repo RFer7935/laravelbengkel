@@ -92,11 +92,13 @@ class GoodsReceivingJournalServiceTest extends TestCase
 
     protected function addItemAndBatch(GoodsReceiving $receiving, Product $product, array $itemData): GoodsReceivingItem
     {
-        $item = GoodsReceivingItem::create(array_merge([
+         $item = GoodsReceivingItem::create(array_merge([
             'receiving_id'    => $receiving->id,
             'product_id'      => $product->id,
             'quantity'        => 1,
             'unit_id'         => $this->unit->id,
+            // quantity_in_base_unit = quantity bila satuan adalah satuan dasar (unit ini = Pcs = base_unit)
+            'quantity_in_base_unit' => $itemData['quantity'] ?? 1,
             'purchase_price'  => 0,
             'discount_percent'=> 0,
             'second_discount_percent'=> 0,

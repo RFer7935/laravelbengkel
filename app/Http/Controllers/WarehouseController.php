@@ -889,16 +889,23 @@ class WarehouseController extends Controller
         $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
 
         if ($diff > 0) {
-            // Surplus: add new stock batch
-            // unit_cost = 0 karena stok surplus tidak punya harga faktur yang diketahui.
-            // Ini berarti stok opname surplus tidak berkontribusi ke nilai persediaan.
+            // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0 (dapat langsung dicek di unit_cost).
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => $supplierId,
-                'purchase_price'     => 0,
-                'unit_cost'          => 0,
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
@@ -1460,17 +1467,26 @@ class WarehouseController extends Controller
             }
 
             if ($diff > 0) {
+                // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+                // Jika belum pernah diterima, baru pakai 0.
+                // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+                // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+                $lastBatch = StockBatch::where('product_id', $product->id)
+                    ->latest('received_at')
+                    ->first();
+                $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+                $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
                 // Surplus: single new batch in the resolved default gudang (same landing
                 // gudang for both modes -- Mode A uses the named one, Mode B uses
                 // session ?? gudang pertama).
-                // unit_cost = 0 karena stok opname surplus tidak punya harga faktur.
                 StockBatch::create([
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => 1,
-                    'purchase_price'     => 0,
-                    'unit_cost'          => 0,
+                    'purchase_price'     => $purchasePrice,
+                    'unit_cost'          => $unitCost,
                     'quantity_received'  => $diff,
                     'quantity_remaining' => $diff,
                     'unit_id'            => $product->base_unit_id,
@@ -1624,7 +1640,9 @@ class WarehouseController extends Controller
             throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
         }
 
-        // Take from source warehouse (FIFO)
+        // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
+        // sehingga unit_cost + purchase_price tetap melekat pada barang yang
+        // dipindahkan — FIFO tak berbohong soal barang mana yang keluar duluan.
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $fromWarehouseId)
@@ -1632,40 +1650,40 @@ class WarehouseController extends Controller
             ->orderBy('received_at')
             ->get();
 
+        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
+        $moved = 0;
+
         foreach ($batches as $batch) {
             if ($remaining <= 0) break;
             $deduct = min($batch->quantity_remaining, $remaining);
             $batch->decrement('quantity_remaining', $deduct);
             $remaining -= $deduct;
+            $moved += $deduct;
+
+            // Warisi biaya dari batch sumber ke batch tujuan
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $toEntityId,
+                'warehouse_id'       => $toWarehouseId,
+                'supplier_id'        => $batch->supplier_id ?? 1,
+                'purchase_price'     => $batch->purchase_price,
+                'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
+                'discount_amount'    => $batch->discount_amount ?? 0,
+                'quantity_received'  => $deduct,
+                'quantity_remaining' => $deduct,
+                'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
         }
 
         if ($remaining > 0) {
             throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
         }
 
-        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
-
-        // Add to destination warehouse
-        // Ponytail: stock move seharusnya memindahkan unit_cost dari batch sumber,
-        // tapi implementasi ini membuat batch baru dengan purchase_price=0.
-        // unit_cost=0 di sini; sebaiknya diwariskan dari batch sumber.
-        StockBatch::create([
-            'product_id'         => $product->id,
-            'entity_id'          => $toEntityId,
-            'warehouse_id'       => $toWarehouseId,
-            'supplier_id'        => 1,
-            'purchase_price'     => 0,
-            'unit_cost'          => 0,
-            'quantity_received'  => $qty,
-            'quantity_remaining' => $qty,
-            'unit_id'            => $product->base_unit_id,
-            'received_at'        => now(),
-        ]);
-
         AuditLog::create([
             'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
-            'new_values' => json_encode(['qty' => $qty, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId]),
+            'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => $batches->count()]),
             'ip_address' => $request->ip(),
         ]);
     }
@@ -1688,14 +1706,23 @@ class WarehouseController extends Controller
         $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
 
         if ($diff > 0) {
-            // Surplus opname: unit_cost = 0 (tidak punya harga faktur; stok opname surplus)
+            // Surplus opname: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0.
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => 1,
-                'purchase_price'     => 0,
-                'unit_cost'          => 0,
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
