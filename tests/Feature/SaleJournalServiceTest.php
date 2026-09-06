@@ -13,6 +13,7 @@ use App\Models\StockBatch;
 use App\Models\Entity;
 use App\Models\SaleItem;
 use App\Models\JournalEntry;
+use App\Models\JournalLine;
 use App\Services\SaleJournalService;
 use Database\Seeders\AccountingSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
@@ -153,6 +154,18 @@ class SaleJournalServiceTest extends TestCase
             "Jurnal tidak seimbang: debit={$dr}, credit={$cr}");
     }
 
+    /**
+     * Cari satu baris jurnal berdasarkan KODE akun lewat relasi chart_of_accounts.
+     * Tabel journal_lines tidak punya kolom account_code, hanya account_id.
+     * Relasi akun di-eager-load sekali agar tidak memicu lazy-load per baris.
+     */
+    protected function lineFor(JournalEntry $journal, string $code): ?JournalLine
+    {
+        $journal->loadMissing('lines.account');
+
+        return $journal->lines->first(fn (JournalLine $line) => $line->account?->code === $code);
+    }
+
     // === Test 1: Tunai lunas seimbang ===
     public function test_cash_lunas_seimbang(): void
     {
@@ -163,8 +176,8 @@ class SaleJournalServiceTest extends TestCase
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
-        $this->assertTrue($journal->lines->contains('account_code', '1-1110')); // Kas
-        $this->assertTrue($journal->lines->contains('account_code', '4-1100')); // Pendapatan Jual
+        $this->assertNotNull($this->lineFor($journal, '1-1110'), 'Akun Kas 1-1110 tidak ditemukan');
+        $this->assertNotNull($this->lineFor($journal, '4-1100'), 'Akun Pendapatan Jual 4-1100 tidak ditemukan');
     }
 
     // === Test 1b: Tunai lunas DENGAN KEMBALIAN ===
@@ -182,7 +195,7 @@ class SaleJournalServiceTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Kas yang masuk = 200000 - 89000 = 111000 = grand_total
-        $kasLine = $journal->lines->firstWhere('account_code', '1-1110');
+        $kasLine = $this->lineFor($journal, '1-1110');
         $this->assertEquals(111000, $kasLine->debit, 'Kas bersih = cash_received - change_amount');
     }
 
@@ -194,8 +207,8 @@ class SaleJournalServiceTest extends TestCase
 
         $journal = $this->journalService->createForCompletedSale($sale);
 
-        $hppLine = $journal->lines->firstWhere('account_code', '5-1300');
-        $invLine = $journal->lines->firstWhere('account_code', '1-2010');
+        $hppLine = $this->lineFor($journal, '5-1300');
+        $invLine = $this->lineFor($journal, '1-2010');
         $this->assertEquals(75000, $hppLine->debit, 'HPP = 25000 × 3');
         $this->assertEquals(75000, $invLine->credit, 'Persediaan kredit = HPP');
     }
@@ -286,7 +299,7 @@ class SaleJournalServiceTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Pendapatan Jual = subtotal - tax
-        $revJual = $journal->lines->firstWhere('account_code', '4-1100');
+        $revJual = $this->lineFor($journal, '4-1100');
         $expected = 100000 - round(100000 * 11 / 111, 2);
         $this->assertEqualsWithDelta($expected, $revJual->credit, 0.01,
             'Pendapatan Jual (include) = subtotal - tax');
@@ -305,16 +318,16 @@ class SaleJournalServiceTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Pendapatan Jual = subtotal (tak dikurangi service_fee)
-        $revJual = $journal->lines->firstWhere('account_code', '4-1100');
+        $revJual = $this->lineFor($journal, '4-1100');
         $this->assertEquals(50000, $revJual->credit, 'Pendapatan Jual = subtotal');
 
         // Pendapatan Jasa = service_fee
-        $revJasa = $journal->lines->firstWhere('account_code', '4-2000');
+        $revJasa = $this->lineFor($journal, '4-2000');
         $this->assertNotNull($revJasa);
         $this->assertEquals(500, $revJasa->credit, 'Pendapatan Jasa = service_fee');
 
         // Kas = grand_total (termasuk service_fee)
-        $kasLine = $journal->lines->firstWhere('account_code', '1-1110');
+        $kasLine = $this->lineFor($journal, '1-1110');
         $this->assertEquals(50000 * 1.11 + 500, $kasLine->debit);
     }
 
@@ -362,7 +375,7 @@ class SaleJournalServiceTest extends TestCase
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
-        $bankLine = $journal->lines->firstWhere('account_code', '1-1120');
+        $bankLine = $this->lineFor($journal, '1-1120');
         $this->assertEquals(111000, $bankLine->debit, 'Bank = grand_total');
     }
 
@@ -379,7 +392,7 @@ class SaleJournalServiceTest extends TestCase
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
-        $kreditLine = $journal->lines->firstWhere('account_code', '1-1220');
+        $kreditLine = $this->lineFor($journal, '1-1220');
         $this->assertNotNull($kreditLine);
         $this->assertEquals(111000, $kreditLine->debit, 'Piutang KPK = grand_total');
     }
@@ -400,11 +413,11 @@ class SaleJournalServiceTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Kas = 50000 + 25000 = 75000
-        $kasLine = $journal->lines->firstWhere('account_code', '1-1110');
+        $kasLine = $this->lineFor($journal, '1-1110');
         $this->assertEquals(75000, $kasLine->debit);
 
         // Piutang = 111000 - 75000 = 36000
-        $arLine = $journal->lines->firstWhere('account_code', '1-1210');
+        $arLine = $this->lineFor($journal, '1-1210');
         $this->assertNotNull($arLine);
         $this->assertEquals(36000, $arLine->debit, 'Piutang = grand_total - kas - dp');
     }
@@ -424,12 +437,12 @@ class SaleJournalServiceTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Kas = 0, Piutang = grand_total
-        $arLine = $journal->lines->firstWhere('account_code', '1-1210');
+        $arLine = $this->lineFor($journal, '1-1210');
         $this->assertNotNull($arLine);
         $this->assertEquals(111000, $arLine->debit, 'Piutang = grand_total');
 
         // Tidak ada kas line
-        $kasLine = $journal->lines->firstWhere('account_code', '1-1110');
+        $kasLine = $this->lineFor($journal, '1-1110');
         $this->assertNull($kasLine, 'Tidak boleh ada kas line (hutang)');
     }
 
@@ -445,7 +458,7 @@ class SaleJournalServiceTest extends TestCase
         $journal = $this->journalService->createForCompletedSale($sale);
         $this->assertJournalBalanced($journal);
 
-        $potLine = $journal->lines->firstWhere('account_code', '4-1500');
+        $potLine = $this->lineFor($journal, '4-1500');
         $this->assertNotNull($potLine);
         $this->assertEquals(10000, $potLine->debit, 'Potongan jual = discount_amount');
     }
