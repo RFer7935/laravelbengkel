@@ -143,10 +143,12 @@ class StockTransferTest extends TestCase
 
         $destBatch = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouseB->id)
+            ->orderBy('id', 'desc')
             ->first();
 
         $this->assertEquals(50000, $destBatch->unit_cost, 'unit_cost dipertahankan di gudang tujuan');
         $this->assertEquals(50000, $destBatch->purchase_price, 'purchase_price dipertahankan di gudang tujuan');
+        $this->assertEquals($this->supplier->id, $destBatch->supplier_id, 'supplier_id diwarisi dari batch sumber');
     }
 
     // Test: Transfer dari banyak batch berbiaya beda — buat batch tujuan per batch asal
@@ -258,5 +260,6 @@ class StockTransferTest extends TestCase
         $this->assertEquals(1, $toBatches->count(), 'Harus ada 1 batch baru di gudang tujuan');
         $this->assertEquals(10000, $toBatches->first()->unit_cost, 'unit_cost batch tujuan = unit_cost batch sumber yang ditarik (FIFO)');
         $this->assertEquals(11000, $toBatches->first()->purchase_price, 'purchase_price dipertahankan');
+        $this->assertEquals($this->supplier->id, $toBatches->first()->supplier_id, 'supplier_id diwarisi dari batch sumber');
     }
 }

@@ -137,6 +137,7 @@ class StockOpnameTest extends TestCase
         $this->assertEquals(50000, $surplusBatch->unit_cost, 'Surplus batch pakai unit_cost batch terakhir');
         $this->assertEquals(50000, $surplusBatch->purchase_price, 'Surplus batch pakai purchase_price batch terakhir');
         $this->assertEquals(10, $surplusBatch->quantity_remaining, 'Surplus batch quantity = 10');
+        $this->assertNull($surplusBatch->supplier_id, 'Surplus batch punya supplier_id = NULL (sumber tidak diketahui)');
     }
 
     // Test: Product belum pernah diterima — surplus harus pakai 0 dengan catatan

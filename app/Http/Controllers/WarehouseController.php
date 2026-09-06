@@ -814,7 +814,7 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId, 1);
+                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId); // supplier_id = null for unknown supplier
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
                 if ($diff > 0) {
@@ -884,7 +884,7 @@ class WarehouseController extends Controller
     }
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
-    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, int $supplierId = 1): void
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): void
     {
         $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
 
@@ -1026,8 +1026,8 @@ class WarehouseController extends Controller
             if (abs($diff) >= 0.0001) {
                 $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
                 $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
-                $supplierId  = $latestBatch?->supplier_id ?? 1;
-                $this->applyOpnameStockDelta($product, $diff, null, $entityId, $supplierId);
+                // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
+                $this->applyOpnameStockDelta($product, $diff, null, $entityId);
             }
 
             $correction = StockOpnameItem::create([
@@ -1484,7 +1484,7 @@ class WarehouseController extends Controller
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
-                    'supplier_id'        => 1,
+'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
                     'purchase_price'     => $purchasePrice,
                     'unit_cost'          => $unitCost,
                     'quantity_received'  => $diff,
@@ -1564,7 +1564,7 @@ class WarehouseController extends Controller
             'product_id'         => $product->id,
             'entity_id'          => $entityId,
             'warehouse_id'       => $warehouseId,
-            'supplier_id'        => 1,
+            'supplier_id'        => null, // direct stock-in: no associated supplier record
             'purchase_price'     => $request->purchase_price ?? 0,
             'unit_cost'          => $request->purchase_price ?? 0,
             'quantity_received'  => $qty,
@@ -1660,15 +1660,12 @@ class WarehouseController extends Controller
             $remaining -= $deduct;
             $moved += $deduct;
 
-            // Warisi biaya dari batch sumber ke batch tujuan
+            // Warisi biaya dan supplier_id dari batch sumber ke batch tujuan
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $toEntityId,
                 'warehouse_id'       => $toWarehouseId,
-                'supplier_id'        => $batch->supplier_id ?? 1,
-                'purchase_price'     => $batch->purchase_price,
-                'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
-                'discount_amount'    => $batch->discount_amount ?? 0,
+                'supplier_id'        => $batch->supplier_id, // inherit from source batch (transfer)
                 'quantity_received'  => $deduct,
                 'quantity_remaining' => $deduct,
                 'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
@@ -1720,7 +1717,7 @@ class WarehouseController extends Controller
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
-                'supplier_id'        => 1,
+                'supplier_id'        => null, // single opname surplus: supplier unknown
                 'purchase_price'     => $purchasePrice,
                 'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
