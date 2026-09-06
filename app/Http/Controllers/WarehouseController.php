@@ -1484,7 +1484,7 @@ class WarehouseController extends Controller
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
-'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
+                    'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
                     'purchase_price'     => $purchasePrice,
                     'unit_cost'          => $unitCost,
                     'quantity_received'  => $diff,
