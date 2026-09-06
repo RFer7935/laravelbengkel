@@ -81,17 +81,18 @@ class StockAdjustTest extends TestCase
 
     private function batch(\App\Models\Entity $entity, \App\Models\Warehouse $warehouse, float $qty, string $receivedAt): StockBatch
     {
-        return StockBatch::create([
-            'product_id'         => $this->product->id,
-            'entity_id'          => $entity->id,
-            'warehouse_id'       => $warehouse->id,
-            'supplier_id'        => $this->supplier->id,
-            'purchase_price'     => 1000,
-            'quantity_received'  => $qty,
-            'quantity_remaining' => $qty,
-            'unit_id'            => $this->pcs->id,
-            'received_at'        => $receivedAt,
-        ]);
+    return StockBatch::create([
+        'product_id'         => $this->product->id,
+        'entity_id'          => $entity->id,
+        'warehouse_id'       => $warehouse->id,
+        'supplier_id'        => $this->supplier->id,
+        'purchase_price'     => 1000,
+        'unit_cost'          => 1000,
+        'quantity_received'  => $qty,
+        'quantity_remaining' => $qty,
+        'unit_id'            => $this->pcs->id,
+        'received_at'        => $receivedAt,
+    ]);
     }
 
     public function test_stock_adjust_requires_auth(): void
