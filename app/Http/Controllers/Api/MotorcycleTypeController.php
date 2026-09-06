@@ -14,6 +14,11 @@ class MotorcycleTypeController extends Controller
         return response()->json(MotorcycleType::orderBy('name')->get());
     }
 
+    public function show(MotorcycleType $motorcycleType): JsonResponse
+    {
+        return response()->json($motorcycleType);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

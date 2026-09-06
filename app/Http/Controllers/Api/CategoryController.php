@@ -14,6 +14,11 @@ class CategoryController extends Controller
         return response()->json(Category::orderBy('name')->get());
     }
 
+    public function show(Category $category): JsonResponse
+    {
+        return response()->json($category);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

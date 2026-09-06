@@ -14,6 +14,11 @@ class UnitController extends Controller
         return response()->json(Unit::orderBy('name')->get());
     }
 
+    public function show(Unit $unit): JsonResponse
+    {
+        return response()->json($unit);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
