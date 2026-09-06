@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\User;
 use App\Services\JournalService;
@@ -15,8 +14,7 @@ use Tests\TestCase;
  * Pengujian JournalService untuk satu buku (entity_id nullable).
  *
  * Menguji: (1) pembuatan jurnal tanpa entity_id, (2) akun company-level
- * berfungsi sebagai jalur normal, (3) kebalikan/contra-accounts
- * normal_balance yang benar.
+ * berfungsi sebagai jalur normal, (3) invarian integritas dasar.
  */
 class JournalTest extends TestCase
 {
@@ -148,5 +146,90 @@ class JournalTest extends TestCase
 
         $this->assertNotNull($account);
         $this->assertNull($account->entity_id, 'Harus fallback ke company-level');
+    }
+
+    public function test_line_with_both_debit_and_credit_is_rejected(): void
+    {
+        try {
+            $this->service->createEntry([
+                'entry_date' => '2026-09-01',
+            ], [
+                ['account_code' => '1-1110', 'debit' => 50000, 'credit' => 50000],
+                ['account_code' => '4-1100', 'debit' => 50000, 'credit' => 50000],
+            ]);
+            $this->fail('Expected InvalidArgumentException was not thrown.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('debit dan credit tidak boleh', $e->getMessage());
+        }
+
+        $this->assertEquals(0, JournalEntry::count());
+    }
+
+    public function test_line_with_both_debit_and_credit_zero_is_rejected(): void
+    {
+        try {
+            $this->service->createEntry([
+                'entry_date' => '2026-09-01',
+            ], [
+                ['account_code' => '1-1110', 'debit' => 0, 'credit' => 0],
+                ['account_code' => '4-1100', 'debit' => 0, 'credit' => 0],
+            ]);
+            $this->fail('Expected InvalidArgumentException was not thrown.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('setidaknya satu', $e->getMessage());
+        }
+
+        $this->assertEquals(0, JournalEntry::count());
+    }
+
+    public function test_duplicate_reference_does_not_create_double_journal(): void
+    {
+        // Tidak perlu membuat baris Sale — reference_type hanyalah string
+        // dan reference_id hanyalah integer; tidak ada foreign key ke sales.
+        // Fokus: unique index (reference_type, reference_id) menahan jurnal
+        // ganda untuk referensi yang sama.
+        $referenceType = 'App\Models\Sale';
+        $referenceId   = 5; // id "fiktif" — tidak perlu ada di tabel sales
+
+        // Buat jurnal pertama
+        $entry = $this->service->createEntry([
+            'entry_date' => '2026-09-01',
+            'posting_period' => '2026-09',
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+            'description' => 'Penjualan via Sale #' . $referenceId,
+        ], [
+            ['account_code' => '1-1110', 'debit' => 100000],
+            ['account_code' => '4-1100', 'credit' => 100000],
+        ]);
+
+        // Jurnal pertama berhasil — satu jurnal untuk referensi ini
+        $this->assertEquals(1, JournalEntry::count());
+
+        // Coba buat lagi dengan referensi yang sama → harus ditolak
+        try {
+            $this->service->createEntry([
+                'entry_date' => '2026-09-01',
+                'posting_period' => '2026-09',
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'description' => 'Penjualan duplikat',
+            ], [
+                ['account_code' => '1-1110', 'debit' => 100000],
+                ['account_code' => '4-1100', 'credit' => 100000],
+            ]);
+            $this->fail('Expected InvalidArgumentException for duplicate reference.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('sudah ada', $e->getMessage());
+        }
+
+        // Setelah penolakan, tetap hanya satu jurnal untuk referensi ini
+        $this->assertEquals(
+            1,
+            JournalEntry::where('reference_type', $referenceType)
+                ->where('reference_id', $referenceId)
+                ->count()
+        );
+        $this->assertEquals(1, JournalEntry::count());
     }
 }
