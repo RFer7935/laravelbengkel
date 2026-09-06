@@ -84,11 +84,10 @@
                     </div>
                 </div>
 
-                <!-- Limitation Notice -->
-                <p class="mt-4 text-xs text-slate-400 text-center">
-                    Data ditampilkan dari semua transaksi selesai. Filter berdasarkan pekerjaan pribadi 
-                    memerlukan endpoint pemetaan User ke Employee (BUTUH ENDPOINT: User.employee_id).
-                </p>
+                 <!-- Filter Note -->
+                 <p class="mt-4 text-xs text-slate-400 text-center">
+                     Riwayat ditampilkan hanya untuk transaksi yang Anda tangani sebagai mekanik (pekerjaan yang sudah selesai).
+                 </p>
             </div>
 
         </main>
@@ -108,28 +107,66 @@
             const dataContainer = document.getElementById('data-container');
             const tbody = document.getElementById('riwayat-table-body');
 
+            function showEmpty(title, message) {
+                tbody.innerHTML = '';
+                empty.querySelector('h3').textContent = title;
+                empty.querySelector('p').textContent = message;
+                empty.classList.remove('hidden');
+            }
+
             try {
-                // Fetch employees for mechanic name lookup
-                const empRes = await fetch('/api/employees');
-                const empData = await empRes.json();
-                const employees = Array.isArray(empData) ? empData : [];
+                // Identify the employee linked to the logged-in user.
+                // Laravel renders response()->json(null) as {} when unlinked,
+                // so we must check for a real id rather than truthiness.
+                const meRes = await fetch('/api/me/employee');
+                if (!meRes.ok) {
+                    throw new Error('Gagal memverifikasi akun pegawai.');
+                }
+                const emp = await meRes.json();
+
+                // Not linked to any employee → honest empty state.
+                // Do NOT fetch /api/sales here: that would download everyone's
+                // jobs and leak pekerjaan orang lain to this pegawai.
+                if (!emp || !emp.id) {
+                    loading.classList.add('hidden');
+                    showEmpty(
+                        'Akun Belum Terhubung',
+                        'Akun ini belum ditautkan ke data pegawai, sehingga riwayat pekerjaan pribadi belum dapat ditampilkan.'
+                    );
+                    return;
+                }
+
+                // Fetch employees for mechanic name lookup, then seed the
+                // current employee's name from the me-endpoint response.
+                const empListRes = await fetch('/api/employees');
+                const empList = await empListRes.json();
+                const employees = Array.isArray(empList) ? empList : [];
                 employeeNameMap = {};
                 employees.forEach(e => {
                     if (e.id && e.name) {
                         employeeNameMap[e.id] = e.name;
                     }
                 });
+                if (emp.name) {
+                    employeeNameMap[emp.id] = emp.name;
+                }
 
                 // Fetch completed sales (riwayat pekerjaan)
                 const res = await fetch('/api/sales?status=completed');
                 const data = await res.json();
-                const sales = Array.isArray(data) ? data : [];
+                const allSales = Array.isArray(data) ? data : [];
+
+                // Filter client-side: keep only jobs where this employee
+                // was the mechanic (SaleController@index has no mechanic filter).
+                const sales = allSales.filter(s => s.mechanic_id === emp.id);
 
                 loading.classList.add('hidden');
 
                 if (sales.length === 0) {
-                    tbody.innerHTML = '';
-                    empty.classList.remove('hidden');
+                    showEmpty(
+                        'Belum Ada Riwayat',
+                        'Belum ada pekerjaan yang selesai untuk ditampilkan.'
+                    );
                     return;
                 }
 
