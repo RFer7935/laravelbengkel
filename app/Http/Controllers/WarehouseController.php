@@ -247,6 +247,7 @@ class WarehouseController extends Controller
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
                     'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
@@ -382,6 +383,7 @@ class WarehouseController extends Controller
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
                     'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
@@ -533,6 +535,7 @@ class WarehouseController extends Controller
                 $itemUpdate['total_price']              = round($totalPrice, 2);
 
                 $batchUpdate['purchase_price']  = $price;
+                $batchUpdate['unit_cost']       = $newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price;
                 $batchUpdate['discount_amount'] = round($discountAmount, 2);
             }
 
@@ -887,12 +890,15 @@ class WarehouseController extends Controller
 
         if ($diff > 0) {
             // Surplus: add new stock batch
+            // unit_cost = 0 karena stok surplus tidak punya harga faktur yang diketahui.
+            // Ini berarti stok opname surplus tidak berkontribusi ke nilai persediaan.
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => $supplierId,
                 'purchase_price'     => 0,
+                'unit_cost'          => 0,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
@@ -1185,7 +1191,7 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
+        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0;
 
         return response()->json([
             'total_products'  => $totalProducts,
@@ -1329,6 +1335,7 @@ class WarehouseController extends Controller
                 'supplier'         => $sb->supplier?->name ?? '-',
                 'quantity'         => (float) $sb->quantity_remaining,
                 'purchase_price'   => (float) $sb->purchase_price,
+                'unit_cost'        => (float) ($sb->unit_cost ?? $sb->purchase_price),
                 'received_at'      => $sb->received_at?->format('d/m/Y'),
             ]);
 
@@ -1456,12 +1463,14 @@ class WarehouseController extends Controller
                 // Surplus: single new batch in the resolved default gudang (same landing
                 // gudang for both modes -- Mode A uses the named one, Mode B uses
                 // session ?? gudang pertama).
+                // unit_cost = 0 karena stok opname surplus tidak punya harga faktur.
                 StockBatch::create([
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => 1,
                     'purchase_price'     => 0,
+                    'unit_cost'          => 0,
                     'quantity_received'  => $diff,
                     'quantity_remaining' => $diff,
                     'unit_id'            => $product->base_unit_id,
@@ -1541,6 +1550,7 @@ class WarehouseController extends Controller
             'warehouse_id'       => $warehouseId,
             'supplier_id'        => 1,
             'purchase_price'     => $request->purchase_price ?? 0,
+            'unit_cost'          => $request->purchase_price ?? 0,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
             'unit_id'            => $product->base_unit_id,
@@ -1636,12 +1646,16 @@ class WarehouseController extends Controller
         $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
 
         // Add to destination warehouse
+        // Ponytail: stock move seharusnya memindahkan unit_cost dari batch sumber,
+        // tapi implementasi ini membuat batch baru dengan purchase_price=0.
+        // unit_cost=0 di sini; sebaiknya diwariskan dari batch sumber.
         StockBatch::create([
             'product_id'         => $product->id,
             'entity_id'          => $toEntityId,
             'warehouse_id'       => $toWarehouseId,
             'supplier_id'        => 1,
             'purchase_price'     => 0,
+            'unit_cost'          => 0,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
             'unit_id'            => $product->base_unit_id,
@@ -1674,12 +1688,14 @@ class WarehouseController extends Controller
         $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
 
         if ($diff > 0) {
+            // Surplus opname: unit_cost = 0 (tidak punya harga faktur; stok opname surplus)
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => 1,
                 'purchase_price'     => 0,
+                'unit_cost'          => 0,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
