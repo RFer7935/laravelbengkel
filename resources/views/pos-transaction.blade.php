@@ -395,14 +395,14 @@
                     </div>
                     
                     <div class="space-y-1 text-[10px]">
-                        <div class="flex justify-between"><span>No. Invoice:</span><span id="rec-invoice" class="font-bold">INV-01</span></div>
+                        <div class="flex justify-between"><span>No. Invoice:</span><span id="rec-invoice" class="font-bold">INV-Pending</span></div>
                         <div class="flex justify-between"><span>Tanggal:</span><span id="rec-date">24 Okt 2023 10:45</span></div>
                         <div class="flex justify-between"><span>Kasir:</span><span>Budi Santoso</span></div>
                         <div class="flex justify-between"><span>Pelanggan:</span><span id="rec-customer" class="font-bold">Umum (Eceran)</span></div>
                         <div class="flex justify-between"><span>No. Telp:</span><span id="rec-phone" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Plat Nomor:</span><span id="rec-plate" class="font-bold uppercase">B 1234 ABC</span></div>
                         <div class="flex justify-between"><span>Jenis Motor:</span><span id="rec-motor">Honda Vario 150</span></div>
-                        <div class="flex justify-between"><span>Pegawai:</span><span id="rec-mechanic" class="font-bold">Agus Supriatno</span></div>
+                        <div class="flex justify-between"><span>Pegawai:</span><span id="rec-mechanic" class="font-bold">-</span></div>
                     </div>
                     
                     <div class="border-t border-b border-dashed border-slate-300 py-3 space-y-2" id="rec-items-list">
@@ -531,7 +531,7 @@
         let cart = [];
         let todaySalesData = {};
         let selectedCustomer = null;
-        let selectedMechanic = "Agus Supriatno";
+        let selectedMechanic = null;
         let selectedCategory = "Semua";
         let searchQuery = "";
         let paymentMethod = "Tunai";
@@ -1087,6 +1087,7 @@
                         return;
                     }
                     renderMechanicCards(activeMechs.map(a => ({
+                        id: a.employee?.id || a.employee_id || a.id,
                         name: a.employee?.name || a.name || 'Mekanik',
                         status: 'Hadir'
                     })));
@@ -1099,18 +1100,18 @@
         function renderMechanicCards(mechs) {
             const list = document.getElementById("pos-mechanic-list");
             list.innerHTML = "";
-            const defaultMechs = [
-                { name: 'Agus Supriatno', status: 'Hadir' },
-                { name: 'Budi Santoso', status: 'Hadir' }
-            ];
-            const items = (Array.isArray(mechs) && mechs.length > 0) ? mechs : defaultMechs;
+            const items = (Array.isArray(mechs) && mechs.length > 0) ? mechs : [];
+
+            if (items.length === 0) {
+                list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Tidak ada mekanik tersedia</div>";
+                return;
+            }
 
             items.forEach((m, idx) => {
-                const name = typeof m === 'string' ? m : (m.name || m.user?.name || 'Mekanik');
-                const isSelected = selectedMechanic === name || (idx === 0 && !selectedMechanic);
-                if (idx === 0 && !selectedMechanic) {
-                    selectedMechanic = name;
-                }
+                const itemObj = typeof m === 'string' ? {name: m} : m;
+                const id = itemObj.id || itemObj.employee_id || itemObj.employee?.id || null;
+                const name = itemObj.name || itemObj.user?.name || 'Mekanik';
+                const isSelected = selectedMechanic && selectedMechanic.id === id;
 
                 let imgUrl = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80";
                 if (name.includes("Budi")) {
@@ -1125,7 +1126,7 @@
 
                 const card = document.createElement("div");
                 card.className = `${activeClass} rounded-2xl p-3 text-center flex flex-col items-center select-none cursor-pointer transition-all`;
-                card.onclick = () => selectMechanic(name);
+                card.onclick = () => selectMechanic(id, name);
 
                 card.innerHTML = `
                     <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-100 mb-2">
@@ -1138,8 +1139,8 @@
             });
         }
 
-        function selectMechanic(name) {
-            selectedMechanic = name;
+        function selectMechanic(id, name) {
+            selectedMechanic = {id, name: name || ''};
             renderMechanics();
         }
 
@@ -1710,7 +1711,7 @@
             const phone = document.getElementById("pos-phone").value.trim();
             const bonStatus = document.getElementById("pos-bon-status").value;
             const notes = document.getElementById("pos-notes").value.trim();
-            const invNumber = `INV-${Date.now().toString().slice(-6)}`;
+            const invNumber = "INV-Pending";
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
             
@@ -1720,7 +1721,7 @@
             document.getElementById("rec-phone").innerText = phone || '-';
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
-            document.getElementById("rec-mechanic").innerText = selectedMechanic || "-";
+            document.getElementById("rec-mechanic").innerText = (selectedMechanic && selectedMechanic.name) ? selectedMechanic.name : "-";
             
             const itemsList = document.getElementById("rec-items-list");
             itemsList.innerHTML = "";
@@ -1897,6 +1898,7 @@
                 bon_status: bonStatus,
                 down_payment: downPayment,
                 notes: notes,
+                mechanic_id: selectedMechanic ? selectedMechanic.id : null,
                 split_payments: isSplit ? splitPaymentAmounts.filter(s => parseInt(s.amount) > 0).map(s => ({
                     method: s.method,
                     amount: parseInt(s.amount)
@@ -1921,6 +1923,11 @@
                 return r.json();
             })
             .then(result => {
+                // Bug 1 fix: update invoice number from server response
+                const serverInvoice = (result.data && result.data.invoice_number) || result.invoice_number || "";
+                if (serverInvoice) {
+                    document.getElementById("rec-invoice").innerText = serverInvoice;
+                }
                 showToast("Transaksi Berhasil Diproses!");
                 if (typeof window.saveTab === "function") window.saveTab();
                 cart = [];
@@ -1992,7 +1999,7 @@
                 t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
-                t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || "";
+                t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
                 t.notes = (window.POS && window.POS.notes) || "";
             }
             function _persist() {
@@ -2007,7 +2014,7 @@
             function _resetGlobals() {
                 window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
                 cart = [];
-                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
+                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" };
                 if (typeof renderCart === "function") renderCart();
             }
             function _counter() { return tabs.length + 1; }
@@ -2018,7 +2025,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" };
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" };
                 tabs.push(t);
                 switchTab(id);
                 return id;
@@ -2055,7 +2062,7 @@
             function resetActiveTab() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = ""; t.notes = "";
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = "";
                 _resetGlobals();
                 renderTabHeaders();
                 if (typeof clearCart === "function") clearCart();
@@ -2113,7 +2120,7 @@
             }
 
             _load();
-            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: "", notes: "" });
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
 
