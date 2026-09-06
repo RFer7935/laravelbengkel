@@ -269,6 +269,7 @@ class AccountingController extends Controller
 
             $yearTotalOmzet = array_sum(array_column($monthlyData, 'omzet'));
             $yearTotalPembelian = array_sum(array_column($monthlyData, 'pembelian'));
+            $yearTotalPpn = array_sum(array_column($monthlyData, 'ppn_omzet'));
 
             $result[] = [
                 'entity_id'          => $entity->id,
