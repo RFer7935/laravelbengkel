@@ -193,10 +193,19 @@ class WarehouseController extends Controller
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
 
+            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
+            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
+            $entityId = $request->entity_id
+                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
+            if (!$entityId) {
+                throw new \Exception('Gagal menyimpan penerimaan: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
+            }
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $request->entity_id,
+                'entity_id'      => $entityId,
                 'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
@@ -217,7 +226,7 @@ class WarehouseController extends Controller
 
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
-                    'entity_id'          => $request->entity_id,
+                    'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
@@ -300,10 +309,19 @@ class WarehouseController extends Controller
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
 
+            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
+            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
+            $entityId = $request->entity_id
+                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
+            if (!$entityId) {
+                throw new \Exception('Gagal menyimpan penerimaan batch: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
+            }
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $request->entity_id,
+                'entity_id'      => $entityId,
                 'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
@@ -342,7 +360,7 @@ class WarehouseController extends Controller
 
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
-                    'entity_id'          => $request->entity_id,
+                    'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
