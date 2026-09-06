@@ -130,7 +130,7 @@ class StockOpnameTest extends TestCase
 
         $surplusBatch = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouse->id)
-            ->orderBy('received_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
 
         // New surplus batch should inherit unit_cost from last known batch
@@ -192,7 +192,7 @@ class StockOpnameTest extends TestCase
 
         $surplusBatch = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouse->id)
-            ->orderBy('received_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
 
         // New surplus batch should inherit cost from last known batch
@@ -217,7 +217,7 @@ class StockOpnameTest extends TestCase
 
         $surplusBatch = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouse->id)
-            ->orderBy('received_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
 
         $this->assertEquals(50000, $surplusBatch->unit_cost, 'Single opname surplus pakai unit_cost batch terakhir');
@@ -332,7 +332,7 @@ class StockOpnameTest extends TestCase
         // Cari surplus batch
         $surplusBatch = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouse->id)
-            ->orderBy('received_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
 
         // Surplus batch harus pakai unit_cost dari batch terakhir yang pernah ada
