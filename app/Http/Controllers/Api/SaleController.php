@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Exceptions\JournalException;
 
 class SaleController extends Controller
 {
@@ -138,161 +139,172 @@ class SaleController extends Controller
             'split_payments.*.amount' => 'required|numeric|min:0',
         ]);
 
-        return DB::transaction(function () use ($validated, $request) {
-            $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(uniqid());
+        try {
+            return DB::transaction(function () use ($validated, $request) {
+                $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(uniqid());
 
-            // Calculate totals
-            $subtotal = 0;
-            $taxableBase = 0;
-            $itemsData = [];
-            $taxRate = (float) Setting::get('tax_rate', 11);
-            $taxMode = $validated['tax_mode'] ?? 'exclude';
+                // Calculate totals
+                $subtotal = 0;
+                $taxableBase = 0;
+                $itemsData = [];
+                $taxRate = (float) Setting::get('tax_rate', 11);
+                $taxMode = $validated['tax_mode'] ?? 'exclude';
 
-            foreach ($validated['items'] as $index => $item) {
-                $itemSubtotal = $item['quantity'] * $item['unit_price'];
-                $itemDiscount = 0;
+                foreach ($validated['items'] as $index => $item) {
+                    $itemSubtotal = $item['quantity'] * $item['unit_price'];
+                    $itemDiscount = 0;
 
-                if (isset($item['discount_amount']) && $item['discount_amount'] > 0) {
-                    if (($item['discount_type'] ?? 'fixed') === 'percentage') {
-                        $itemDiscount = $itemSubtotal * ($item['discount_amount'] / 100);
+                    if (isset($item['discount_amount']) && $item['discount_amount'] > 0) {
+                        if (($item['discount_type'] ?? 'fixed') === 'percentage') {
+                            $itemDiscount = $itemSubtotal * ($item['discount_amount'] / 100);
+                        } else {
+                            $itemDiscount = $item['discount_amount'];
+                        }
+                    }
+
+                    $itemSubtotal -= $itemDiscount;
+                    $subtotal += $itemSubtotal;
+
+                    // Per-item tax (PPN): exempt products & "none" mode = 0
+                    $product = Product::find($item['product_id']);
+                    $isExempt = $product && $product->is_tax_exempt;
+                    $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                    $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                    if ($itemTaxRate > 0) {
+                        $taxableBase += $itemSubtotal;
+                    }
+
+                    $itemsData[] = [
+                        'product_id' => $item['product_id'],
+                        'quantity' => $item['quantity'],
+                        'unit_price' => $item['unit_price'],
+                        'discount_amount' => $item['discount_amount'] ?? 0,
+                        'discount_type' => $item['discount_type'] ?? 'fixed',
+                        'custom_print_name' => $item['custom_print_name'] ?? null,
+                        'price_tier_used' => $item['price_tier_used'] ?? null,
+                        'is_damaged' => $item['is_damaged'] ?? false,
+                        'subtotal' => $itemSubtotal,
+                        'tax_amount' => round($itemTaxAmount, 2),
+                        'tax_rate' => $itemTaxRate,
+                        'sort_order' => $item['sort_order'] ?? $index,
+                    ];
+                }
+
+                // Apply global transaction discount
+                $globalDiscount = 0;
+                if (isset($validated['discount_amount']) && $validated['discount_amount'] > 0) {
+                    if (($validated['discount_type'] ?? 'fixed') === 'percentage') {
+                        $globalDiscount = $subtotal * ($validated['discount_amount'] / 100);
                     } else {
-                        $itemDiscount = $item['discount_amount'];
+                        $globalDiscount = $validated['discount_amount'];
                     }
                 }
 
-                $itemSubtotal -= $itemDiscount;
-                $subtotal += $itemSubtotal;
-
-                // Per-item tax (PPN): exempt products & "none" mode = 0
-                $product = Product::find($item['product_id']);
-                $isExempt = $product && $product->is_tax_exempt;
-                $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
-                $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
-                if ($itemTaxRate > 0) {
-                    $taxableBase += $itemSubtotal;
-                }
-
-                $itemsData[] = [
-                    'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                    'discount_amount' => $item['discount_amount'] ?? 0,
-                    'discount_type' => $item['discount_type'] ?? 'fixed',
-                    'custom_print_name' => $item['custom_print_name'] ?? null,
-                    'price_tier_used' => $item['price_tier_used'] ?? null,
-                    'is_damaged' => $item['is_damaged'] ?? false,
-                    'subtotal' => $itemSubtotal,
-                    'tax_amount' => round($itemTaxAmount, 2),
-                    'tax_rate' => $itemTaxRate,
-                    'sort_order' => $item['sort_order'] ?? $index,
-                ];
-            }
-
-            // Apply global transaction discount
-            $globalDiscount = 0;
-            if (isset($validated['discount_amount']) && $validated['discount_amount'] > 0) {
-                if (($validated['discount_type'] ?? 'fixed') === 'percentage') {
-                    $globalDiscount = $subtotal * ($validated['discount_amount'] / 100);
+                $taxableAmount = max(0, $taxableBase - $globalDiscount);
+                $nonTaxableAmount = max(0, $subtotal - $taxableBase);
+                $taxAmount = 0;
+                if ($taxMode === 'include') {
+                    // Price already includes tax: tax = portion inside the price, grand total = taxable amount
+                    $taxAmount = $taxableAmount * ($taxRate / (100 + $taxRate));
+                    $grandTotal = $taxableAmount + $nonTaxableAmount;
                 } else {
-                    $globalDiscount = $validated['discount_amount'];
+                    // exclude (or none): tax added on top of taxable amount
+                    $taxAmount = $taxableAmount * ($taxRate / 100);
+                    $grandTotal = $taxableAmount + $taxAmount + $nonTaxableAmount;
                 }
-            }
+                $taxAmount = round($taxAmount, 2);
+                $grandTotal = round($grandTotal, 2);
 
-            $taxableAmount = max(0, $taxableBase - $globalDiscount);
-            $nonTaxableAmount = max(0, $subtotal - $taxableBase);
-            $taxAmount = 0;
-            if ($taxMode === 'include') {
-                // Price already includes tax: tax = portion inside the price, grand total = taxable amount
-                $taxAmount = $taxableAmount * ($taxRate / (100 + $taxRate));
-                $grandTotal = $taxableAmount + $nonTaxableAmount;
-            } else {
-                // exclude (or none): tax added on top of taxable amount
-                $taxAmount = $taxableAmount * ($taxRate / 100);
-                $grandTotal = $taxableAmount + $taxAmount + $nonTaxableAmount;
-            }
-            $taxAmount = round($taxAmount, 2);
-            $grandTotal = round($grandTotal, 2);
-
-            $cashReceived = $validated['cash_received'] ?? 0;
-            $changeAmount = 0;
-            if ($validated['payment_method'] === 'cash') {
-                $changeAmount = max(0, $cashReceived - $grandTotal);
-            }
-
-            // Resolve mode-specific fields
-            $mode           = $validated['mode'] ?? Sale::MODE_PURCHASE;
-            $serviceFee     = (float) ($validated['service_fee'] ?? 0);
-            $serviceName    = $validated['service_name'] ?? null;
-
-            // Install mode requires mechanic + plate + motorcycle type
-            if ($mode === Sale::MODE_INSTALL) {
-                if (empty($validated['mechanic_id'])) {
-                    throw ValidationException::withMessages(['mechanic_id' => ['Mode Pasang Sekalian wajib memilih mekanik.']]);
+                $cashReceived = $validated['cash_received'] ?? 0;
+                $changeAmount = 0;
+                if ($validated['payment_method'] === 'cash') {
+                    $changeAmount = max(0, $cashReceived - $grandTotal);
                 }
-                if (empty($validated['plate_number'])) {
-                    throw ValidationException::withMessages(['plate_number' => ['Mode Pasang Sekalian wajib nomor plat.']]);
+
+                // Resolve mode-specific fields
+                $mode           = $validated['mode'] ?? Sale::MODE_PURCHASE;
+                $serviceFee     = (float) ($validated['service_fee'] ?? 0);
+                $serviceName    = $validated['service_name'] ?? null;
+
+                // Install mode requires mechanic + plate + motorcycle type
+                if ($mode === Sale::MODE_INSTALL) {
+                    if (empty($validated['mechanic_id'])) {
+                        throw ValidationException::withMessages(['mechanic_id' => ['Mode Pasang Sekalian wajib memilih mekanik.']]);
+                    }
+                    if (empty($validated['plate_number'])) {
+                        throw ValidationException::withMessages(['plate_number' => ['Mode Pasang Sekalian wajib nomor plat.']]);
+                    }
+                    if (empty($validated['motorcycle_type'])) {
+                        throw ValidationException::withMessages(['motorcycle_type' => ['Mode Pasang Sekalian wajib jenis motor.']]);
+                    }
+                    // Install: goods not yet taken ⇒ in_progress
+                    $saleStatus = Sale::STATUS_IN_PROGRESS;
+                } else {
+                    // Purchase (Beli Langsung): langsung completed
+                    $saleStatus = Sale::STATUS_COMPLETED;
                 }
-                if (empty($validated['motorcycle_type'])) {
-                    throw ValidationException::withMessages(['motorcycle_type' => ['Mode Pasang Sekalian wajib jenis motor.']]);
+
+                // Add service fee to grand total
+                $grandTotal += $serviceFee;
+                $grandTotal = round($grandTotal, 2);
+
+                // Create sale record
+                $sale = Sale::create([
+                    'invoice_number' => $invoiceNumber,
+                    'customer_id' => $validated['customer_id'] ?? null,
+                    'customer_name' => $validated['customer_name'] ?? null,
+                    'customer_phone' => $validated['customer_phone'] ?? null,
+                    'cashier_id' => Auth::id() ?? 1,
+                    'mechanic_id' => $validated['mechanic_id'] ?? null,
+                    'plate_number' => $validated['plate_number'] ?? null,
+                    'motorcycle_type' => $validated['motorcycle_type'] ?? null,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $validated['discount_amount'] ?? 0,
+                    'discount_type' => $validated['discount_type'] ?? 'fixed',
+                    'tax_mode' => $taxMode,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'grand_total' => $grandTotal,
+                    'payment_method' => $validated['payment_method'],
+                    'cash_received' => $cashReceived,
+                    'change_amount' => $changeAmount,
+                    'mode' => $mode,
+                    'service_fee' => $serviceFee,
+                    'service_name' => $serviceName,
+                    'status' => $saleStatus,
+                    'bon_status' => $validated['bon_status'] ?? 'lunas',
+                    'down_payment' => $validated['down_payment'] ?? 0,
+                    'notes' => $validated['notes'] ?? null,
+                    'split_payments' => $validated['split_payments'] ?? null,
+                ]);
+
+                // Save sale items and deduct stock using FIFO
+                foreach ($itemsData as $itemData) {
+                    $saleItem = $sale->items()->create($itemData);
+
+                    $product = Product::findOrFail($itemData['product_id']);
+                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
                 }
-                // Install: goods not yet taken ⇒ in_progress
-                $saleStatus = Sale::STATUS_IN_PROGRESS;
-            } else {
-                // Purchase (Beli Langsung): langsung completed
-                $saleStatus = Sale::STATUS_COMPLETED;
-            }
 
-            // Add service fee to grand total
-            $grandTotal += $serviceFee;
-            $grandTotal = round($grandTotal, 2);
+                // Posting jurnal (hanya untuk status completed; in_progress tidak jurnal).
+                // Berada dalam transaksi yang sama: jika jurnal gagal, penjualan ikut batal.
+                $this->journalService->createForCompletedSale($sale->fresh());
 
-            // Create sale record
-            $sale = Sale::create([
-                'invoice_number' => $invoiceNumber,
-                'customer_id' => $validated['customer_id'] ?? null,
-                'customer_name' => $validated['customer_name'] ?? null,
-                'customer_phone' => $validated['customer_phone'] ?? null,
-                'cashier_id' => Auth::id() ?? 1,
-                'mechanic_id' => $validated['mechanic_id'] ?? null,
-                'plate_number' => $validated['plate_number'] ?? null,
-                'motorcycle_type' => $validated['motorcycle_type'] ?? null,
-                'subtotal' => $subtotal,
-                'discount_amount' => $validated['discount_amount'] ?? 0,
-                'discount_type' => $validated['discount_type'] ?? 'fixed',
-                'tax_mode' => $taxMode,
-                'tax_rate' => $taxRate,
-                'tax_amount' => $taxAmount,
-                'grand_total' => $grandTotal,
-                'payment_method' => $validated['payment_method'],
-                'cash_received' => $cashReceived,
-                'change_amount' => $changeAmount,
-                'mode' => $mode,
-                'service_fee' => $serviceFee,
-                'service_name' => $serviceName,
-                'status' => $saleStatus,
-                'bon_status' => $validated['bon_status'] ?? 'lunas',
-                'down_payment' => $validated['down_payment'] ?? 0,
-                'notes' => $validated['notes'] ?? null,
-                'split_payments' => $validated['split_payments'] ?? null,
-            ]);
-
-            // Save sale items and deduct stock using FIFO
-            foreach ($itemsData as $itemData) {
-                $saleItem = $sale->items()->create($itemData);
-
-                $product = Product::findOrFail($itemData['product_id']);
-                $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
-            }
-
-            // Posting jurnal (hanya untuk status completed; in_progress tidak jurnal).
-            // Berada dalam transaksi yang sama: jika jurnal gagal, penjualan ikut batal.
-            $this->journalService->createForCompletedSale($sale->fresh());
-
+                return response()->json([
+                    'message' => 'Transaksi berhasil disimpan.',
+                    'data' => $sale->load('items.product'),
+                ], 201);
+            });
+        } catch (JournalException $e) {
+            // Jurnal gagal → transaksi otomatis batal (rollback).
+            // Respons ini memberi kasir tahu apa yang terjadi dan
+            // tetap menyertakan detail teknis (kode akun) untuk admin.
             return response()->json([
-                'message' => 'Transaksi berhasil disimpan.',
-                'data' => $sale->load('items.product'),
-            ], 201);
-        });
+                'message' => 'Penjualan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
@@ -312,16 +324,24 @@ class SaleController extends Controller
         }
 
         // Posting jurnal hanya untuk transaksi yang sah.
-        DB::transaction(function () use ($sale, $validated) {
-            $sale->update(['status' => $validated['status']]);
+        try {
+            DB::transaction(function () use ($sale, $validated) {
+                $sale->update(['status' => $validated['status']]);
 
-            // Jika berubah ke completed → posting jurnal.
-            // Transaksilah yang sama: jika jurnal gagal, update status ikut batal.
-            if ($validated['status'] === Sale::STATUS_COMPLETED) {
-                $sale->loadMissing('items.itemBatches');
-                $this->journalService->createForCompletedSale($sale);
-            }
-        });
+                // Jika berubah ke completed → posting jurnal.
+                // Transaksilah yang sama: jika jurnal gagal, update status ikut batal.
+                if ($validated['status'] === Sale::STATUS_COMPLETED) {
+                    $sale->loadMissing('items.itemBatches');
+                    $this->journalService->createForCompletedSale($sale);
+                }
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message' => 'Pengubahan status dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details' => $e->getMessage(),
+            ], 500);
+        }
 
         return response()->json([
             'message' => 'Status diperbarui.',

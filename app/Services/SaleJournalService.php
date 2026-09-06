@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Sale;
 use App\Models\JournalEntry;
-use InvalidArgumentException;
+use App\Exceptions\JournalException;
 
 /**
  * Menghubungkan penjualan (Sale) ke jurnal akuntansi.
@@ -55,7 +55,7 @@ class SaleJournalService
         // Resolve akun penerima — THROW exception jika tidak dikenal.
         $method = $sale->payment_method;
         if (!isset($this->receiveAccountMap[$method])) {
-            throw new InvalidArgumentException(
+            throw new JournalException(
                 "Metode pembayaran '{$method}' tidak dikenal untuk jurnal penjualan. "
                 . "Tentukan akun bank yang sesuai atau tambahkan ke mapping."
             );

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
+use App\Exceptions\JournalException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +49,7 @@ class JournalService
      *                        account_id, debit, credit, memo?, sort_order?.
      * @return JournalEntry
      *
-     * @throws \InvalidArgumentException saat invarian dilanggar;
+     * @throws JournalException saat invarian dilanggar;
      *         baik dari pre-check maupun dari unique constraint violation.
      */
     public function createEntry(array $entry, array $lines): JournalEntry
@@ -64,7 +65,7 @@ class JournalService
                 ->where('reference_id', $referenceId)
                 ->exists();
             if ($dupe) {
-                throw new \InvalidArgumentException(
+                throw new JournalException(
                     "Jurnal sudah ada untuk referensi {$referenceType} (id {$referenceId})."
                 );
             }
@@ -72,7 +73,7 @@ class JournalService
 
         // Invarian 3: minimal dua baris.
         if (count($lines) < 2) {
-            throw new \InvalidArgumentException('Jurnal harus memiliki minimal dua baris.');
+            throw new JournalException('Jurnal harus memiliki minimal dua baris.');
         }
 
         // Invarian 2 (+ perbaikan negatif): validasi tiap baris + resolve akun.
@@ -86,19 +87,19 @@ class JournalService
 
             // Tolak nilai negatif EKSPLISIT (poin 1).
             if ($debit < 0 || $credit < 0) {
-                throw new \InvalidArgumentException(
+                throw new JournalException(
                     "Baris #{$index}: debit dan credit tidak boleh negatif."
                 );
             }
             // Invarian 2a: tidak boleh mengisi keduanya.
             if ($debit > 0 && $credit > 0) {
-                throw new \InvalidArgumentException(
+                throw new JournalException(
                     "Baris #{$index}: debit dan credit tidak boleh terisi bersamaan."
                 );
             }
             // Invarian 2b: tidak boleh keduanya nol.
             if ($debit == 0 && $credit == 0) {
-                throw new \InvalidArgumentException(
+                throw new JournalException(
                     "Baris #{$index}: setidaknya satu dari debit atau credit harus bernilai."
                 );
             }
@@ -120,7 +121,7 @@ class JournalService
         // Invarian 1: SUM(debit) = SUM(credit) per header.
         $diff = abs(round($totalDebit, 2) - round($totalCredit, 2));
         if ($diff > 0.005) {
-            throw new \InvalidArgumentException(
+            throw new JournalException(
                 "Jurnal tidak seimbang: total debit {$totalDebit} "
                 . "≠ total kredit {$totalCredit} (selisih {$diff})."
             );
@@ -158,10 +159,10 @@ class JournalService
                     }
 
                     // Tabrakan reference (race condition lolos pre-check) →
-                    // ubah jadi InvalidArgumentException (poin 3).
+                    // ubah jadi JournalException (poin 3 - turunan InvalidArgumentException).
                     if (! empty($referenceType) && $referenceId !== null
                         && $this->isReferenceDuplicate($e)) {
-                        throw new \InvalidArgumentException(
+                        throw new JournalException(
                             "Jurnal sudah ada untuk referensi {$referenceType} (id {$referenceId}).",
                             0,
                             $e
@@ -188,7 +189,7 @@ class JournalService
         } elseif (isset($line['account_id'])) {
             $account = ChartOfAccount::find($line['account_id']);
         } else {
-            throw new \InvalidArgumentException(
+            throw new JournalException(
                 'Setiap baris jurnal membutuhkan account_code atau account_id.'
             );
         }
@@ -198,14 +199,14 @@ class JournalService
             $entityPart = $entityId !== null
                 ? " untuk entitas {$entityId}"
                 : ' untuk perusahaan (entity_id = NULL)';
-            throw new \InvalidArgumentException(
+            throw new JournalException(
                 "Akun '{$code}' tidak ditemukan{$entityPart}."
             );
         }
 
         // Validasi kepemilikan entitas (atau akun shared/null).
         if ($account->entity_id !== null && $account->entity_id !== $entityId) {
-            throw new \InvalidArgumentException(
+            throw new JournalException(
                 "Akun '{$account->code}' adalah milik entitas {$account->entity_id}, "
                 . "bukan entitas {$entityId}."
             );
