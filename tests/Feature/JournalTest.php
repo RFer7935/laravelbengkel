@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\User;
 use App\Services\JournalService;
@@ -64,9 +65,11 @@ class JournalTest extends TestCase
 
     public function test_journal_with_entity_id_uses_company_accounts(): void
     {
-        // entity_id bisa disediakan sebagai warehouse info
+        // entity_id: buat entitas baru (gudang utama contoh)
+        $entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+
         $entry = $this->service->createEntry([
-            'entity_id' => 1, // contoh: gudang utama
+            'entity_id' => $entity->id,
             'entry_date' => '2026-09-01',
             'posting_period' => '2026-09',
             'description' => 'Penjualan tunai',
@@ -76,7 +79,7 @@ class JournalTest extends TestCase
         ]);
 
         $this->assertEquals(1, JournalEntry::count());
-        $this->assertEquals(1, $entry->entity_id);
+        $this->assertEquals($entity->id, $entry->entity_id);
     }
 
     public function test_unbalanced_journal_is_rejected(): void

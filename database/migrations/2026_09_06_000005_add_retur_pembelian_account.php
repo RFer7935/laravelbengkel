@@ -34,6 +34,16 @@ return new class extends Migration
             ->where('entity_id', null)
             ->exists();
 
+        // Find parent: 5-1000 HPP (company-level, entity_id = NULL)
+        $parent = \DB::table('chart_of_accounts')
+            ->where('code', '5-1000')
+            ->where('entity_id', null)
+            ->first();
+
+        if (! $parent) {
+            throw new \RuntimeException('Akun induk 5-1000 (HPP) tidak ditemukan; tidak dapat menetapkan parent_id untuk akun 5-1600.');
+        }
+
         if (! $exists) {
             \DB::table('chart_of_accounts')->insert([
                 'code'           => self::CODE,
@@ -44,6 +54,7 @@ return new class extends Migration
                 'is_cash_bank'   => false,
                 'group_code'     => 5,
                 'normal_balance' => self::NORMAL_BALANCE,
+                'parent_id'      => $parent->id,
                 'description'    => 'Kontra-akun HPP: pengurangan biaya pembelian akibah retur',
                 'is_active'      => true,
                 'entity_id'      => null,
