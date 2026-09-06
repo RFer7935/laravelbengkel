@@ -13,6 +13,9 @@ use App\Models\User;
 use App\Models\StockBatch;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use App\Models\JournalEntry;
+use App\Models\JournalLine;
+use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,6 +25,7 @@ class WarehouseReceivingTest extends TestCase
 
     protected User $user;
     protected Entity $entity;
+    protected \App\Models\Warehouse $warehouse;
     protected Supplier $supplier;
     protected Unit $pcs;
     protected Product $product;
@@ -29,6 +33,9 @@ class WarehouseReceivingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Seed chart of accounts for journal account codes (1-2010, 1-1410, 2-1101)
+        $this->seed(ChartOfAccountsPdfSeeder::class);
 
         $this->user = User::factory()->create();
 
@@ -40,6 +47,12 @@ class WarehouseReceivingTest extends TestCase
         $this->user->role_id = $adminRole->id;
         $this->user->save();
         $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->warehouse = \App\Models\Warehouse::create([
+            'entity_id' => $this->entity->id,
+            'name' => 'Gudang Utama WH',
+            'code' => 'GU',
+            'is_active' => true,
+        ]);
         $this->supplier = Supplier::create(['name' => 'Supplier A']);
         $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);
 
@@ -248,5 +261,119 @@ class WarehouseReceivingTest extends TestCase
         $data = $response->json();
         $this->assertEquals('REC-A', $data[0]['receipt_number']);
         $this->assertEquals('REC-B', $data[1]['receipt_number']);
+    }
+
+    // ── Endpoint → journal integration tests ──
+
+    protected function assertJournalBalanced(JournalEntry $journal): void
+    {
+        $dr = (float) $journal->lines->sum('debit');
+        $cr = (float) $journal->lines->sum('credit');
+        $this->assertEqualsWithDelta(0, $dr - $cr, 0.01,
+            "Jurnal tidak seimbang: debit={$dr}, credit={$cr}");
+    }
+
+    protected function lineFor(JournalEntry $journal, string $code): ?JournalLine
+    {
+        $journal->loadMissing('lines.account');
+
+        return $journal->lines->first(fn (JournalLine $line) => $line->account?->code === $code);
+    }
+
+    public function test_receiving_endpoint_creates_balanced_journal(): void
+    {
+        $this->actingAs($this->user);
+
+        // POST ke endpoint — ini uji celah: sebelumnya endpoint tidak pernah
+        // memanggil GoodsReceivingJournalService, jadi tidak ada jurnal.
+        $response = $this->postJson('/api/warehouse/receiving', [
+            'receipt_number' => 'RCV-JOURNAL-001',
+            'supplier_id' => $this->supplier->id,
+            'warehouse_id' => $this->warehouse->id,
+            'received_date' => now()->toDateString(),
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 10,
+                    'unit_id' => $this->pcs->id,
+                    'purchase_price' => 40000,
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $receiving = GoodsReceiving::where('receipt_number', 'RCV-JOURNAL-001')->firstOrFail();
+
+        // Jurnal harus ada dan merujuk ke penerimaan ini
+        $journal = JournalEntry::where('reference_type', GoodsReceiving::class)
+            ->where('reference_id', $receiving->id)
+            ->first();
+
+        $this->assertNotNull($journal, 'Endpoint receiving harus membuat jurnal');
+        $this->assertJournalBalanced($journal);
+
+        // Dr Persediaan (1-2010) = Σ total_price = 400.000
+        $persediaan = $this->lineFor($journal, '1-2010');
+        $this->assertNotNull($persediaan, 'Harus ada baris Dr Persediaan (1-2010)');
+        $this->assertEquals(400000, $persediaan->debit);
+
+        // Cr Utang (2-1101) = 400.000
+        $utang = $this->lineFor($journal, '2-1101');
+        $this->assertNotNull($utang, 'Harus ada baris Cr Utang (2-1101)');
+        $this->assertEquals(400000, $utang->credit);
+    }
+
+    public function test_receiving_batch_endpoint_creates_balanced_journal_with_discount(): void
+    {
+        $this->actingAs($this->user);
+
+        // disc1 = 10%, disc2 = 5%
+        // subtotal = 10 × 40000 = 400.000
+        // after disc1 = 360.000
+        // after disc2 = 342.000
+        $response = $this->postJson('/api/warehouse/receiving-batch', [
+            'receipt_number' => 'RCV-JOURNAL-002',
+            'supplier_id' => $this->supplier->id,
+            'warehouse_id' => $this->warehouse->id,
+            'received_date' => now()->toDateString(),
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 10,
+                    'unit_id' => $this->pcs->id,
+                    'purchase_price' => 40000,
+                    'discount_percent' => 10,
+                    'second_discount_percent' => 5,
+                    'description' => 'Test Item',
+                    'order_qty' => 10,
+                    'type' => 'produk',
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $receiving = GoodsReceiving::where('receipt_number', 'RCV-JOURNAL-002')->firstOrFail();
+
+        $journal = JournalEntry::where('reference_type', GoodsReceiving::class)
+            ->where('reference_id', $receiving->id)
+            ->first();
+
+        $this->assertNotNull($journal, 'Endpoint receiving-batch harus membuat jurnal');
+        $this->assertJournalBalanced($journal);
+
+        // Dr Persediaan (1-2010) = Σ total_price = 342.000 (setelah diskon)
+        // Bukan purchase_price bruto (400.000) — jurnal memakai total_price per item.
+        $persediaan = $this->lineFor($journal, '1-2010');
+        $this->assertNotNull($persediaan);
+        $this->assertEquals(342000, $persediaan->debit);
+
+        // Cr Utang (2-1101) = 342.000 (jumlah total_price, tidak termasuk pot_faktur karena 0)
+        $utang = $this->lineFor($journal, '2-1101');
+        $this->assertNotNull($utang);
+        $this->assertEquals(342000, $utang->credit);
     }
 }

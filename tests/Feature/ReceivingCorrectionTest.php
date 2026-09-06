@@ -91,6 +91,7 @@ class ReceivingCorrectionTest extends TestCase
             'supplier_id' => $this->supplier->id,
             'receiving_id' => $this->receiving->id,
             'purchase_price' => 1000,
+            'unit_cost' => 1000,
             'quantity_received' => 10,
             'quantity_remaining' => 10,
             'unit_id' => $this->pcs->id,

@@ -18,6 +18,7 @@ class StockBatch extends Model
         'supplier_id',
         'receiving_id',
         'purchase_price',
+        'unit_cost',
         'quantity_received',
         'quantity_remaining',
         'unit_id',
@@ -28,6 +29,7 @@ class StockBatch extends Model
 
     protected $casts = [
         'purchase_price' => 'decimal:2',
+        'unit_cost' => 'decimal:2',
         'quantity_received' => 'decimal:4',
         'quantity_remaining' => 'decimal:4',
         'received_at' => 'datetime',

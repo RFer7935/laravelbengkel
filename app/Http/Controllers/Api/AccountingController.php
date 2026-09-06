@@ -322,9 +322,11 @@ class AccountingController extends Controller
                 ->get();
 
             // Calculate current asset value from inventory
+            // Gunakan unit_cost (harga setelah diskon) untuk nilai persediaan yang akurat.
+            // COALESCE ke purchase_price untuk batch yang belum di-backfill (legacy data).
             $inventoryValue = StockBatch::where('entity_id', $entity->id)
                 ->where('quantity_remaining', '>', 0)
-                ->select(DB::raw('COALESCE(SUM(quantity_remaining * purchase_price), 0) as total'))
+                ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
                 ->first()
                 ->total ?? 0;
 
@@ -435,9 +437,10 @@ class AccountingController extends Controller
                     break;
 
                 case self::CODE_PERSEDIAAN:
+                    // Ponytail: pakai unit_cost (setelah diskon) untuk HPP yang benar
                     $balance = (float) StockBatch::where('entity_id', $entity->id)
                         ->where('quantity_remaining', '>', 0)
-                        ->select(DB::raw('COALESCE(SUM(quantity_remaining * purchase_price), 0) as total'))
+                        ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
                         ->first()
                         ->total ?? 0;
                     break;
@@ -616,7 +619,8 @@ class AccountingController extends Controller
                 ->get();
 
             foreach ($batches as $b) {
-                $value = (float) ($b->quantity_remaining * $b->purchase_price);
+                // Ponytail: gunakan unit_cost sebagai harga pokok bersih
+                $value = (float) ($b->quantity_remaining * ($b->unit_cost ?? $b->purchase_price));
                 if ($value <= 0) continue;
 
                 $entries[] = [

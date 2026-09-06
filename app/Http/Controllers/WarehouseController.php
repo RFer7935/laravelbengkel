@@ -15,6 +15,8 @@ use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
+use App\Services\GoodsReceivingJournalService;
+use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,13 @@ use Illuminate\Support\Facades\Validator;
 
 class WarehouseController extends Controller
 {
+    protected GoodsReceivingJournalService $receivingJournalService;
+
+    public function __construct(GoodsReceivingJournalService $receivingJournalService)
+    {
+        $this->receivingJournalService = $receivingJournalService;
+    }
+
     /**
      * Session key holding the warehouse (gudang) the user is currently
      * "switched into". Null means "semua gudang" (no filter).
@@ -247,6 +256,7 @@ class WarehouseController extends Controller
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
                     'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
@@ -275,6 +285,10 @@ class WarehouseController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback). Ikuti kebijakan penjualan.
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -285,6 +299,15 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceiving journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
@@ -382,6 +405,7 @@ class WarehouseController extends Controller
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
                     'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
@@ -410,6 +434,10 @@ class WarehouseController extends Controller
                 'ip_address'   => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback).
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -420,6 +448,15 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceivingBatch journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceivingBatch: ' . $e->getMessage());
@@ -533,6 +570,7 @@ class WarehouseController extends Controller
                 $itemUpdate['total_price']              = round($totalPrice, 2);
 
                 $batchUpdate['purchase_price']  = $price;
+                $batchUpdate['unit_cost']       = $newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price;
                 $batchUpdate['discount_amount'] = round($discountAmount, 2);
             }
 
@@ -811,7 +849,7 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId, 1);
+                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId); // supplier_id = null for unknown supplier
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
                 if ($diff > 0) {
@@ -881,18 +919,28 @@ class WarehouseController extends Controller
     }
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
-    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, int $supplierId = 1): void
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): void
     {
         $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
 
         if ($diff > 0) {
-            // Surplus: add new stock batch
+            // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0 (dapat langsung dicek di unit_cost).
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => $supplierId,
-                'purchase_price'     => 0,
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
@@ -1013,8 +1061,8 @@ class WarehouseController extends Controller
             if (abs($diff) >= 0.0001) {
                 $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
                 $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
-                $supplierId  = $latestBatch?->supplier_id ?? 1;
-                $this->applyOpnameStockDelta($product, $diff, null, $entityId, $supplierId);
+                // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
+                $this->applyOpnameStockDelta($product, $diff, null, $entityId);
             }
 
             $correction = StockOpnameItem::create([
@@ -1185,7 +1233,7 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
+        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0;
 
         return response()->json([
             'total_products'  => $totalProducts,
@@ -1329,6 +1377,7 @@ class WarehouseController extends Controller
                 'supplier'         => $sb->supplier?->name ?? '-',
                 'quantity'         => (float) $sb->quantity_remaining,
                 'purchase_price'   => (float) $sb->purchase_price,
+                'unit_cost'        => (float) ($sb->unit_cost ?? $sb->purchase_price),
                 'received_at'      => $sb->received_at?->format('d/m/Y'),
             ]);
 
@@ -1453,6 +1502,16 @@ class WarehouseController extends Controller
             }
 
             if ($diff > 0) {
+                // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+                // Jika belum pernah diterima, baru pakai 0.
+                // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+                // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+                $lastBatch = StockBatch::where('product_id', $product->id)
+                    ->latest('received_at')
+                    ->first();
+                $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+                $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
                 // Surplus: single new batch in the resolved default gudang (same landing
                 // gudang for both modes -- Mode A uses the named one, Mode B uses
                 // session ?? gudang pertama).
@@ -1460,8 +1519,9 @@ class WarehouseController extends Controller
                     'product_id'         => $product->id,
                     'entity_id'          => $entityId,
                     'warehouse_id'       => $warehouseId,
-                    'supplier_id'        => 1,
-                    'purchase_price'     => 0,
+                    'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
+                    'purchase_price'     => $purchasePrice,
+                    'unit_cost'          => $unitCost,
                     'quantity_received'  => $diff,
                     'quantity_remaining' => $diff,
                     'unit_id'            => $product->base_unit_id,
@@ -1539,8 +1599,9 @@ class WarehouseController extends Controller
             'product_id'         => $product->id,
             'entity_id'          => $entityId,
             'warehouse_id'       => $warehouseId,
-            'supplier_id'        => 1,
+            'supplier_id'        => null, // direct stock-in: no associated supplier record
             'purchase_price'     => $request->purchase_price ?? 0,
+            'unit_cost'          => $request->purchase_price ?? 0,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
             'unit_id'            => $product->base_unit_id,
@@ -1614,7 +1675,9 @@ class WarehouseController extends Controller
             throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
         }
 
-        // Take from source warehouse (FIFO)
+        // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
+        // sehingga unit_cost + purchase_price tetap melekat pada barang yang
+        // dipindahkan — FIFO tak berbohong soal barang mana yang keluar duluan.
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $fromWarehouseId)
@@ -1622,36 +1685,40 @@ class WarehouseController extends Controller
             ->orderBy('received_at')
             ->get();
 
+        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
+        $moved = 0;
+
         foreach ($batches as $batch) {
             if ($remaining <= 0) break;
             $deduct = min($batch->quantity_remaining, $remaining);
             $batch->decrement('quantity_remaining', $deduct);
             $remaining -= $deduct;
+            $moved += $deduct;
+
+            // Warisi biaya dan supplier_id dari batch sumber ke batch tujuan
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $toEntityId,
+                'warehouse_id'       => $toWarehouseId,
+                'supplier_id'        => $batch->supplier_id, // inherit from source batch (transfer)
+                'purchase_price'     => $batch->purchase_price,
+                'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
+                'discount_amount'    => $batch->discount_amount ?? 0,
+                'quantity_received'  => $deduct,
+                'quantity_remaining' => $deduct,
+                'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
         }
 
         if ($remaining > 0) {
             throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
         }
 
-        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
-
-        // Add to destination warehouse
-        StockBatch::create([
-            'product_id'         => $product->id,
-            'entity_id'          => $toEntityId,
-            'warehouse_id'       => $toWarehouseId,
-            'supplier_id'        => 1,
-            'purchase_price'     => 0,
-            'quantity_received'  => $qty,
-            'quantity_remaining' => $qty,
-            'unit_id'            => $product->base_unit_id,
-            'received_at'        => now(),
-        ]);
-
         AuditLog::create([
             'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
-            'new_values' => json_encode(['qty' => $qty, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId]),
+            'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => $batches->count()]),
             'ip_address' => $request->ip(),
         ]);
     }
@@ -1674,12 +1741,23 @@ class WarehouseController extends Controller
         $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
 
         if ($diff > 0) {
+            // Surplus opname: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0.
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
             StockBatch::create([
                 'product_id'         => $product->id,
                 'entity_id'          => $entityId,
                 'warehouse_id'       => $warehouseId,
-                'supplier_id'        => 1,
-                'purchase_price'     => 0,
+                'supplier_id'        => null, // single opname surplus: supplier unknown
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,

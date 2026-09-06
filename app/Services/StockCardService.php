@@ -79,7 +79,7 @@ class StockCardService
                 'w.name as warehouse_name',
                 'sb.quantity_received as qty_in',
                 DB::raw('0 as qty_out'),
-                'sb.purchase_price as hpp',
+                DB::raw('COALESCE(sb.unit_cost, sb.purchase_price) as hpp'),
                 'gr.receipt_number',
                 'sup.name as party_name',
                 DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' ELSE 'Opname Surplus / Stock In' END as type"),

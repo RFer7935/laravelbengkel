@@ -72,6 +72,7 @@ class SaleJournalServiceTest extends TestCase
             'entity_id' => $this->entity->id,
             'supplier_id' => $this->supplier->id,
             'purchase_price' => round($price / 2, 2),
+            'unit_cost' => round($price / 2, 2),
             'quantity_received' => $stock,
             'quantity_remaining' => $stock,
             'unit_id' => $this->unit->id,
