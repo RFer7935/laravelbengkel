@@ -1666,6 +1666,9 @@ class WarehouseController extends Controller
                 'entity_id'          => $toEntityId,
                 'warehouse_id'       => $toWarehouseId,
                 'supplier_id'        => $batch->supplier_id, // inherit from source batch (transfer)
+                'purchase_price'     => $batch->purchase_price,
+                'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
+                'discount_amount'    => $batch->discount_amount ?? 0,
                 'quantity_received'  => $deduct,
                 'quantity_remaining' => $deduct,
                 'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
