@@ -152,7 +152,7 @@
                     const total = sale.grand_total || 0;
                     const formattedTotal = 'Rp ' + Number(total).toLocaleString('id-ID');
                     
-                    const statusBadge = '<span class="inline-flex items-center gap-1.5 px-3 py-0.5 bg-amber-100 text-amber-700 text-xs font-semibold rounded-full">Berlangan</span>';
+                    const statusBadge = '<span class="inline-flex items-center gap-1.5 px-3 py-0.5 bg-amber-100 text-amber-700 text-xs font-semibold rounded-full">Berlangsung</span>';
 
                     return '<tr class="hover:bg-slate-50/50 transition-colors">' +
                         '<td class="py-3 px-2 font-semibold text-slate-800">' + (sale.invoice_number || '#') + '</td>' +
