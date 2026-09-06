@@ -53,7 +53,7 @@
                 <div id="error-state" class="text-center py-12 hidden">
                     <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-rose-100 flex items-center justify-center">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8 text-rose-500">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01K8 11h4v4H8V11h4zm0 6a9 9 0 110-18 9 9 0 010 18z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
                         </svg>
                     </div>
                     <h3 class="text-lg font-bold text-rose-700 mb-2">Gagal Memuat Data</h3>
@@ -111,6 +111,7 @@
                 loading.classList.add('hidden');
 
                 if (products.length === 0) {
+                    tbody.innerHTML = '';
                     empty.classList.remove('hidden');
                     return;
                 }
@@ -171,6 +172,7 @@
             } catch (e) {
                 console.error('Load stok fail:', e);
                 loading.classList.add('hidden');
+                tbody.innerHTML = '';
                 document.getElementById('error-message').textContent = e.message || 'Gagal memuat data stok.';
                 error.classList.remove('hidden');
             }
