@@ -27,18 +27,24 @@ class ReportController extends Controller
     {
         $entities = Entity::all()->keyBy('id');
 
-        // Product revenue per entity via stock_batch chain
+        // Product revenue per entity via stock_batch chain.
+        // Revenue is split proportionally per batch row:
+        //   quantity_deducted × (subtotal ÷ sale_item.quantity)
+        // where sale_items.subtotal already = net after per-item discount
+        // (SaleController stores subtotal = (qty × unit_price) − discount_amount),
+        // so the proportional share reflects value actually paid, not gross price.
         $prodRevenue = DB::table('sale_item_batches')
             ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
             ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where(function ($q) {
-                $q->whereNull('sales.status')->orWhere('sales.status', '!=', 'void');
+                $q->whereNull('sales.status')
+                  ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
             })
             ->select(
                 'stock_batches.entity_id',
-                DB::raw('SUM(sale_items.subtotal) as revenue'),
-                DB::raw('SUM(sale_item_batches.hpp_at_sale) as hpp')
+                DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
+                DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
             )
             ->groupBy('stock_batches.entity_id')
             ->get()
@@ -50,7 +56,8 @@ class ReportController extends Controller
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->where('products.product_type', 'service')
             ->where(function ($q) {
-                $q->whereNull('sales.status')->orWhere('sales.status', '!=', 'void');
+                $q->whereNull('sales.status')
+                  ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
             })
             ->select(DB::raw('COALESCE(SUM(sale_items.subtotal), 0) as total'))
             ->first()
@@ -172,12 +179,12 @@ class ReportController extends Controller
     }
 
     /**
-     * Void transactions — sales with status='void' or void_reason IS NOT NULL.
+     * Void transactions — sales with status='voided' or void_reason IS NOT NULL.
      */
     public function voidTransactions(): JsonResponse
     {
         $voids = Sale::where(function ($q) {
-                $q->where('status', 'void')
+                $q->where('status', Sale::STATUS_VOIDED)
                   ->orWhereNotNull('void_reason');
             })
             ->with(['items.product', 'cashier', 'voidedBy'])
