@@ -16,6 +16,11 @@ class RackLocationController extends Controller
         );
     }
 
+    public function show(RackLocation $rackLocation): JsonResponse
+    {
+        return response()->json($rackLocation->load('entity'));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

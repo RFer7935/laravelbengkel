@@ -14,6 +14,11 @@ class SupplierController extends Controller
         return response()->json(Supplier::orderBy('name')->get());
     }
 
+    public function show(Supplier $supplier): JsonResponse
+    {
+        return response()->json($supplier);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

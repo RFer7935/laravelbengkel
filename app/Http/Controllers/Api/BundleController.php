@@ -19,6 +19,11 @@ class BundleController extends Controller
         return response()->json($bundles);
     }
 
+    public function show(Bundle $bundle): JsonResponse
+    {
+        return response()->json($bundle->load(['product', 'components.componentProduct']));
+    }
+
     /**
      * Create a bundle — creates the virtual product + bundle + components in one transaction.
      */
