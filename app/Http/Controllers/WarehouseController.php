@@ -15,6 +15,8 @@ use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
+use App\Services\GoodsReceivingJournalService;
+use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,13 @@ use Illuminate\Support\Facades\Validator;
 
 class WarehouseController extends Controller
 {
+    protected GoodsReceivingJournalService $receivingJournalService;
+
+    public function __construct(GoodsReceivingJournalService $receivingJournalService)
+    {
+        $this->receivingJournalService = $receivingJournalService;
+    }
+
     /**
      * Session key holding the warehouse (gudang) the user is currently
      * "switched into". Null means "semua gudang" (no filter).
@@ -276,6 +285,10 @@ class WarehouseController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback). Ikuti kebijakan penjualan.
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -286,6 +299,15 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceiving journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
@@ -412,6 +434,10 @@ class WarehouseController extends Controller
                 'ip_address'   => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback).
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -422,6 +448,15 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceivingBatch journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceivingBatch: ' . $e->getMessage());
