@@ -162,6 +162,31 @@ class StockCardReconciliationTest extends TestCase
     }
 
     /**
+     * Case 5: Dengan date_from saja (tanpa date_to) -> reconcilable == true dan variance == 0
+     * untuk produk sehat (saldo awal sudah memperhitungkan date_from).
+     */
+    /** @test */
+    public function test_date_from_only_still_reconciles(): void
+    {
+        $this->actingAs($this->user);
+
+        $product = $this->createFreshProductWithStock(10);
+
+        // date_from in the past, NO date_to — ending_stock must still equal current stock
+        $pastDateFrom = Carbon::now()->subDays(3)->format('Y-m-d');
+
+        $service = new StockCardService();
+        $stockCard = $service->getStockCard(
+            $product->id,
+            null,
+            $pastDateFrom
+        );
+
+        $this->assertTrue($stockCard['reconcilable'], 'reconcilable should be true when only date_from is set');
+        $this->assertEquals(0, $stockCard['variance'], 'variance should be 0 for healthy stock with date_from only');
+    }
+
+    /**
      * Case 2: Sisipkan physical_stock_logs bertipe opname_shortage TANPA mengubah stock_batches
      * -> variance persis sebesar log itu dan bertanda benar
      */

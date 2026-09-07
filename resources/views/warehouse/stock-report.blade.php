@@ -615,6 +615,8 @@
                 const reconText  = document.getElementById('card_recon_text');
 
                 reconAlert.classList.add('hidden');
+                reconIcon.textContent = '';
+                reconText.textContent = '';
 
                 if (data.reconcilable !== false) {
                     const variance = data.variance ?? 0;
@@ -630,7 +632,7 @@
                         const direction = variance > 0 ? 'lebih besar' : 'lebih kecil';
                         reconIcon.textContent = '⚠';
                         reconIcon.className = 'text-rose-600 font-bold text-lg';
-                        reconText.innerHTML = `Selisih <b>${Math.abs(variance).toFixed(2)} ${data.product.unit}</b>: kartu <b>${direction}</b> stok fisik.<br class="my-1">Kartu: <b>${data.ending_stock}</b> | Fisik: <b>${data.actual_stock}</b>`;
+                        reconText.innerHTML = `Selisih <b>${Math.abs(variance).toFixed(2)} ${data.product.unit}</b>: kartu <b>${direction} dari</b> stok fisik.<br class="my-1">Kartu: <b>${data.ending_stock}</b> | Fisik: <b>${data.actual_stock}</b>`;
                         reconText.className = 'text-xs text-rose-700 font-medium';
                         reconInner.className = 'p-3 rounded-3xl border border-rose-300 bg-rose-50/50 flex items-center gap-2';
                     }
