@@ -301,6 +301,12 @@ class SaleReturnServiceTest extends TestCase
         $product = $this->createProduct(100000, 5);
         $sale = $this->makeCompletedSale($product, 1);
 
+        // Catat stok sebelum
+        $batchBefore = $product->stockBatches()->first()->quantity_remaining;
+        $returnsBefore = \App\Models\SalesReturn::count();
+        $returnItemsBefore = \App\Models\SaleReturnItem::count();
+        $journalsBefore = \App\Models\JournalEntry::count();
+
         // Mock JournalService yang melempar exception
         $mockJournalService = $this->createMock(\App\Services\JournalService::class);
         $mockJournalService->expects($this->once())
@@ -310,15 +316,28 @@ class SaleReturnServiceTest extends TestCase
         app()->instance(\App\Services\JournalService::class, $mockJournalService);
         $service = app(\App\Services\SaleReturnService::class);
 
-        $this->expectException(\App\Exceptions\JournalException::class);
+        $terlempar = false;
+        try {
+            $service->processReturn($sale->id, [
+                ['sale_item_id' => $sale->items->first()->id, 'quantity' => 1]
+            ], 'Test gagal journal');
+        } catch (\App\Exceptions\JournalException $e) {
+            $terlempar = true;
+        }
 
-        $service->processReturn($sale->id, [
-            ['sale_item_id' => $sale->items->first()->id, 'quantity' => 1]
-        ], 'Test gagal journal');
+        // Assert: exception benar-benar dilempar
+        $this->assertTrue($terlempar, 'JournalException harus dilempar');
+        $this->assertStringContainsString('journal failure', $e->getMessage());
 
-        // Stok tidak boleh berubah karena rollback
+        // Assert: rollback - stok batch tidak berubah
         $product->refresh();
-        $this->assertEquals(4, $product->stockBatches()->first()->quantity_remaining);
+        $batchAfter = $product->stockBatches()->first()->quantity_remaining;
+        $this->assertEquals($batchBefore, $batchAfter, 'Stok batch harus kembali ke nilai sebelum retur');
+
+        // Assert: rollback - tidak ada baris baru di tabel retur
+        $this->assertEquals($returnsBefore, \App\Models\SalesReturn::count(), 'Tidak ada dokumen retur baru');
+        $this->assertEquals($returnItemsBefore, \App\Models\SaleReturnItem::count(), 'Tidak ada item retur baru');
+        $this->assertEquals($journalsBefore, \App\Models\JournalEntry::count(), 'Tidak ada jurnal baru');
     }
 
     // Test GetRemainReturnable
