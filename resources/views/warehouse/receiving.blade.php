@@ -13,7 +13,7 @@
         <div class="p-8 space-y-6">
             
             <!-- Main Form Card (Bon Info & Entity Owner) -->
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
@@ -55,7 +55,7 @@
             </div>
 
             <!-- Item Input Card -->
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -162,7 +162,7 @@
         </div>
 
             <!-- Table Card: Items List -->
-            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
+            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Item yang Diterima</h3>
                     <div class="flex items-center gap-3">
@@ -192,6 +192,52 @@
                             <tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Retur Pembelian Section -->
+            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penerimaan & Retur</h3>
+                    <button type="button" onclick="loadReceivingHistory()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 transition-all cursor-pointer">
+                        Refresh Riwayat
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                <th class="px-6 py-4">No. Bon</th>
+                                <th class="px-6 py-4">Supplier</th>
+                                <th class="px-6 py-4">Tgl Terima</th>
+                                <th class="px-6 py-4">Tgl Penerimaan</th>
+                                <th class="px-6 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
+                            <tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Modal: Pilih Item untuk Retur -->
+            <div id="return_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+                <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="return_modal_title">Retur Barang</h4>
+                        <button type="button" onclick="closeReturnModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
+                    </div>
+                    <div class="p-6">
+                        <div id="return_items_container">
+                            <!-- Items will be loaded here -->
+                        </div>
+                        <div class="mt-4">
+                            <button type="button" onclick="submitReturn()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
+                                Simpan Retur
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -791,10 +837,186 @@
             XLSX.writeFile(wb, 'template_penerimaan.xlsx');
         };
 
+        // ── Receiving History + Return (Retur Pembelian) ──
+        let receivingHistory = [];
+        let selectedReceiving = null;
+        let returnItems = [];
+
+        async function loadReceivingHistory() {
+            try {
+                const res = await fetch('/api/warehouse/receiving-history');
+                receivingHistory = await res.json();
+                renderHistoryTable();
+            } catch (e) {
+                console.error('loadReceivingHistory:', e);
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat riwayat penerimaan' });
+            }
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history_table');
+            if (!receivingHistory.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
+                return;
+            }
+            tbody.innerHTML = receivingHistory.map(r => `
+                <tr class="hover:bg-slate-50/40 transition-colors">
+                    <td class="px-6 py-4 text-slate-800 font-bold">${r.receipt_number ?? '-'}</td>
+                    <td class="px-6 py-4">${r.supplier?.name ?? '-'}</td>
+                    <td class="px-6 py-4">${r.received_date ?? '-'}</td>
+                    <td class="px-6 py-4">${r.created_at?.split(' ')[0] ?? '-'}</td>
+                    <td class="px-6 py-4 text-center">
+                        <button type="button" onclick="openReturnModal(${r.id})"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
+                            Retur
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function openReturnModal(receivingId) {
+            selectedReceiving = null;
+            returnItems = [];
+
+            try {
+                const res = await fetch(`/api/warehouse/receiving-detail/${receivingId}`);
+                const data = await res.json();
+                selectedReceiving = data.receiving;
+                document.getElementById('return_modal_title').innerText = 'Retur Barang - Bon #' + (selectedReceiving.receipt_number ?? '');
+
+                // Build item rows with return qty input (max = quantity_remaining)
+                const container = document.getElementById('return_items_container');
+                container.innerHTML = `
+                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase">
+                                <th class="px-4 py-3">Produk</th>
+                                <th class="px-4 py-3">SKU</th>
+                                <th class="px-4 py-3 text-center">Tersedia</th>
+                                <th class="px-4 py-3 text-center">Qty Retur</th>
+                                <th class="px-4 py-3">Alasan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            ${data.items.map(item => `
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}</td>
+                                    <td class="px-4 py-3 text-slate-500 font-mono">${item.sku ?? '-'}</td>
+                                    <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
+                                    <td class="px-4 py-3 text-center">
+                                        <input type="number" min="0" max="${item.quantity_remaining ?? 0}" value="0"
+                                            data-batch-id="${item.batch_id}"
+                                            data-stock-batch-id="${item.batch_id}"
+                                            class="retur_qty_input w-20 mx-auto bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center focus:outline-none focus:border-emerald-600">
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <input type="text" placeholder="Alasan retur"
+                                            data-batch-id="${item.batch_id}"
+                                            class="retur_reason_input w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-emerald-600">
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                document.getElementById('return_modal').classList.remove('hidden');
+            } catch (e) {
+                console.error('openReturnModal:', e);
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka detail penerimaan' });
+            }
+        }
+
+        function closeReturnModal() {
+            document.getElementById('return_modal').classList.add('hidden');
+            selectedReceiving = null;
+            returnItems = [];
+        }
+
+        async function submitReturn() {
+            if (!selectedReceiving) return;
+
+            const qtyInputs = document.querySelectorAll('.retur_qty_input');
+            const reasonInputs = document.querySelectorAll('.retur_reason_input');
+
+            // Collect items where qty > 0
+            const items = [];
+            qtyInputs.forEach(inp => {
+                const qty = parseFloat(inp.value) || 0;
+                const batchId = inp.getAttribute('data-stock-batch-id');
+                const reason = inp.closest('tr').querySelector('.retur_reason_input').value || '';
+                if (qty > 0 && batchId) {
+                    items.push({
+                        stock_batch_id: parseInt(batchId),
+                        quantity: qty,
+                        reason: reason,
+                    });
+                }
+            });
+
+            if (!items.length) {
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Masukkan minimal 1 item dengan kuantitas retur > 0.' });
+                return;
+            }
+
+            const result = await Swal.fire({
+                title: 'Simpan Retur?',
+                text: `Simpan ${items.length} item retur untuk bon ${selectedReceiving.receipt_number}?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal'
+            });
+            if (!result.isConfirmed) return;
+
+            try {
+                const res = await fetch('/api/warehouse/retur', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        receipt_number: 'RET-' + Date.now(),
+                        receiving_id: selectedReceiving.id,
+                        items: items,
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Retur pembelian berhasil disimpan.' });
+                    closeReturnModal();
+                    await loadReceivingHistory();
+                } else {
+                    await Swal.fire({ icon: 'error', title: 'Gagal', text: data.message || 'Gagal menyimpan retur.' });
+                }
+            } catch (e) {
+                console.error('submitReturn:', e);
+                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
+            }
+        }
+
+        async function showToast(msg, type) {
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true,
+                customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' }
+            });
+            return Toast.fire({ icon: type || msg, title: type ? msg : undefined });
+        }
+
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
             loadMasterData();
             renderTable();
+            loadReceivingHistory();
         });
     </script>
     @include('partials.footer-scripts')

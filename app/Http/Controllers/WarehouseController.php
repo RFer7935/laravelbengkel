@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Entity;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use App\Models\GoodsReturn;
+use App\Models\GoodsReturnItem;
 use App\Models\Product;
 use App\Models\RackLocation;
 use App\Models\StockBatch;
@@ -16,6 +18,7 @@ use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
+use App\Services\GoodsReturnJournalService;
 use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,10 +30,14 @@ use Illuminate\Support\Facades\Validator;
 class WarehouseController extends Controller
 {
     protected GoodsReceivingJournalService $receivingJournalService;
+    protected GoodsReturnJournalService $returnJournalService;
 
-    public function __construct(GoodsReceivingJournalService $receivingJournalService)
-    {
+    public function __construct(
+        GoodsReceivingJournalService $receivingJournalService,
+        GoodsReturnJournalService $returnJournalService
+    ) {
         $this->receivingJournalService = $receivingJournalService;
+        $this->returnJournalService = $returnJournalService;
     }
 
     /**
@@ -464,6 +471,176 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── POST: retur kepada supplier ──
+    public function storeReturn(Request $request)
+    {
+        $request->validate([
+            'receipt_number'     => 'required|string',
+            'receiving_id'       => 'required|exists:goods_receivings,id',
+            'items'              => 'required|array|min:1',
+            'items.*.stock_batch_id'   => 'required|exists:stock_batches,id',
+            'items.*.quantity'           => 'required|numeric|min:0.0001',
+            'items.*.reason'             => 'nullable|string|max:500',
+            'notes'              => 'nullable|string|max:1000',
+            // Optional nota retur fields (PMK 81/2024 Ps. 288)
+            'nota_return_number' => 'nullable|string|max:100',
+            'nota_return_date'   => 'nullable|date',
+            'buyer_name'         => 'nullable|string|max:100',
+            'buyer_address'      => 'nullable|string|max:500',
+            'buyer_npwp'         => 'nullable|string|max:50',
+            'seller_name'        => 'nullable|string|max:100',
+            'seller_address'     => 'nullable|string|max:500',
+            'seller_npwp'        => 'nullable|string|max:50',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $receiving = GoodsReceiving::findOrFail($request->receiving_id);
+            $userId = Auth::id() ?? 1;
+
+            // Resolve warehouse from receiving
+            $warehouseId = $receiving->warehouse_id;
+            $entityId = $receiving->entity_id;
+            $supplierId = $receiving->supplier_id;
+
+            // Generate return receipt number if not provided
+            $returnReceiptNumber = $request->receipt_number;
+
+            // Calculate total return value and validate quantities against batch stock
+            $totalReturnValue = 0.0;
+            $validatedItems = [];
+
+            foreach ($request->items as $item) {
+                $batch = StockBatch::findOrFail($item['stock_batch_id']);
+
+                // Batch must belong to the receiving
+                if ($batch->receiving_id !== $receiving->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Batch #' . $batch->id . ' tidak ada di bon penerimaan ini.',
+                    ], 422);
+                }
+
+                $qty = (float) $item['quantity'];
+                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+
+                // Validate: return quantity cannot exceed remaining batch stock
+                if ($qty > $batch->quantity_remaining + 0.0001) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Kuantitas retur melebihi stok tersisa pada batch #{$batch->id}.",
+                    ], 422);
+                }
+
+                $totalReturnValue += $qty * $unitCost;
+                $product = $batch->product;
+
+                $validatedItems[] = [
+                    'batch'            => $batch,
+                    'product_id'       => $product->id,
+                    'quantity'         => $qty,
+                    'unit_cost'        => $unitCost,
+                    'reason'           => $item['reason'] ?? null,
+                ];
+            }
+
+            // Create the return document
+            $return = GoodsReturn::create([
+                'receipt_number'   => $returnReceiptNumber,
+                'receiving_id'     => $receiving->id,
+                'supplier_id'      => $supplierId,
+                'entity_id'        => $entityId,
+                'warehouse_id'     => $warehouseId,
+                'created_by'       => $userId,
+                'return_date'      => now()->toDateString(),
+                'notes'            => $request->notes,
+                // Nota retur fields (optional)
+                'nota_return_number' => $request->nota_return_number,
+                'nota_return_date'   => $request->nota_return_date,
+                'buyer_name'         => $request->buyer_name,
+                'buyer_address'      => $request->buyer_address,
+                'buyer_npwp'         => $request->buyer_npwp,
+                'seller_name'        => $request->seller_name,
+                'seller_address'     => $request->seller_address,
+                'seller_npwp'        => $request->seller_npwp,
+            ]);
+
+            // Create return items and reduce batch stock
+            foreach ($validatedItems as $item) {
+                $batch = $item['batch'];
+
+                // Try to find the source GoodsReceivingItem (1:1 by receiving + product).
+                // Nullable karena pencocokan bisa ambigu bila ada banyak item product yang sama.
+                $receivingItem = GoodsReceivingItem::where('receiving_id', $batch->receiving_id)
+                    ->where('product_id', $batch->product_id)
+                    ->first();
+
+                GoodsReturnItem::create([
+                    'goods_return_id'  => $return->id,
+                    'receiving_item_id' => $receivingItem?->id,
+                    'stock_batch_id'    => $batch->id,
+                    'product_id'        => $item['product_id'],
+                    'quantity'          => $item['quantity'],
+                    'unit_cost'         => $item['unit_cost'],
+                    'reason'            => $item['reason'],
+                ]);
+
+                // Reduce batch stock — retur keluarkan dari batch asal, bukan FIFO global
+                $batch->decrement('quantity_remaining', $item['quantity']);
+            }
+
+            // Create journal for the return
+            $journal = $this->returnJournalService->createForReturn($return->fresh());
+
+            // Audit log
+            AuditLog::create([
+                'user_id'       => $userId,
+                'action'        => 'Retur Pembelian',
+                'module'        => 'Warehouse',
+                'subject_type'  => GoodsReturn::class,
+                'subject_id'    => $return->id,
+                'old_values'    => null,
+                'new_values'    => json_encode([
+                    'receipt_number' => $return->receipt_number,
+                    'receiving_id'   => $receiving->id,
+                    'items_count'    => count($validatedItems),
+                    'total_return_value' => $totalReturnValue,
+                ]),
+                'ip_address'    => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success'        => true,
+                'message'        => 'Retur pembelian berhasil disimpan',
+                'data'           => [
+                    'return_id'      => $return->id,
+                    'receipt_number' => $return->receipt_number,
+                    'total_return_value' => $totalReturnValue,
+                    'journal_id'     => $journal->id ?? null,
+                ],
+            ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReturn journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'        => false,
+                'message'        => 'Retur dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'     => 'journal_failed',
+                'details'        => $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('storeReturn: ' . $e->getMessage());
+            return response()->json([
+                'success'        => false,
+                'message'        => 'Gagal: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
     // ── GET: detail item penerimaan (untuk modal koreksi) ──
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
@@ -488,6 +665,8 @@ class WarehouseController extends Controller
                     'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
                     'quantity_remaining'      => $batch ? (float) $batch->quantity_remaining : (float) $item->quantity,
                     'batch_code'              => $batch?->batch_code,
+                    'batch_id'                => $batch?->id,
+                    'unit_cost'               => $batch ? (float) ($batch->unit_cost ?? $batch->purchase_price) : (float) $item->purchase_price,
                 ];
             });
 
