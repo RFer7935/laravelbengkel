@@ -2431,6 +2431,9 @@
                 showToast(result.message || "Retur berhasil diproses!");
                 closeReturnModal();
                 loadTodaySales();
+                // Refresh stok katalog agar kuantitas/harga tidak basi pasca-retur
+                loadPosData();
+                if (typeof renderCatalog === "function") renderCatalog();
             } catch (e) {
                 console.error('Retur gagal:', e);
                 showToast("Gagal memproses retur!", "error");
