@@ -78,7 +78,7 @@ class ProductController extends Controller
             'hpp' => 'nullable|numeric|min:0',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
@@ -89,7 +89,7 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('products', 'public');
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
             $validated['image_path'] = '/storage/' . $path;
         }
 
@@ -156,7 +156,7 @@ class ProductController extends Controller
             'hpp' => 'nullable|numeric|min:0',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',
@@ -167,7 +167,7 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('products', 'public');
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
             $validated['image_path'] = '/storage/' . $path;
         }
 

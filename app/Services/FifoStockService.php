@@ -102,12 +102,36 @@ class FifoStockService
     {
         DB::transaction(function () use ($sale) {
             foreach ($sale->items as $item) {
+                $totalQtyBack = 0;
+                $lastEntityId = null;
+
                 foreach ($item->itemBatches as $itemBatch) {
                     $stockBatch = StockBatch::lockForUpdate()->find($itemBatch->stock_batch_id);
                     if ($stockBatch) {
                         $stockBatch->quantity_remaining += $itemBatch->quantity_deducted;
                         $stockBatch->save();
+                        $totalQtyBack += (float) $itemBatch->quantity_deducted;
+                        $lastEntityId = $stockBatch->entity_id;
                     }
+                }
+
+                if ($totalQtyBack > 0) {
+                    $product = \App\Models\Product::find($item->product_id);
+                    $currentStock = (float) ($product?->total_stock ?? 0);
+
+                    \App\Models\PhysicalStockLog::record([
+                        'product_id'     => $item->product_id,
+                        'entity_id'      => $lastEntityId,
+                        'rack_id'        => $product?->rack_location_id,
+                        'reference_type' => Sale::class,
+                        'reference_id'   => $sale->id,
+                        'event_type'     => 'void_sale',
+                        'qty_before'     => $currentStock - $totalQtyBack,
+                        'qty_change'     => $totalQtyBack,
+                        'qty_after'      => $currentStock,
+                        'notes'          => 'Void transaksi Faktur #' . $sale->invoice_number,
+                        'user_id'        => auth()->id() ?? $sale->voided_by,
+                    ]);
                 }
             }
         });

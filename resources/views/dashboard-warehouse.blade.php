@@ -208,8 +208,9 @@
                     <!-- Photo Upload -->
                     <div class="flex items-center gap-4">
                         <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Foto Bon Fisik</label>
-                        <label class="cursor-pointer px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
-                            📷 Pilih Foto
+                        <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-slate-500"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0c-.693.047-1.33.435-1.736 1.039l-.821 1.316Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" /></svg>
+                            <span>Pilih Foto</span>
                             <input type="file" id="tr-photo" accept="image/*" class="hidden" onchange="previewReceiptPhoto(event)">
                         </label>
                         <span id="tr-photo-name" class="text-[11px] text-slate-400"></span>
@@ -219,8 +220,9 @@
                     <!-- Excel Import -->
                     <div class="flex items-center gap-4 pt-2 border-t border-slate-100">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Import Excel</span>
-                        <label class="cursor-pointer px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
-                            📄 Pilih File Excel
+                        <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-blue-600"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+                            <span>Pilih File Excel</span>
                             <input type="file" id="tr-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)">
                         </label>
                         <span id="tr-excel-name" class="text-[11px] text-slate-400"></span>
@@ -443,9 +445,6 @@
     let products = [], suppliers = [], entities = [], rackLocations = [], units = [];
     let searchTimer;
 
-    // ══════════════════════════════════════════════
-    //  TAB SWITCHING
-    // ══════════════════════════════════════════════
     window.switchWarehouseTab = function(tab) {
         ['cari','pindah','terima','bundling'].forEach(t => {
             const panel = document.getElementById('wh-panel-' + t);
@@ -466,6 +465,134 @@
             if (svg) svg.className = 'w-4 h-4 text-emerald-700';
         }
         if (tab === 'bundling') loadBundlesWarehouse();
+    };
+    window.warehouseBundlings = [];
+    window.loadBundlesWarehouse = async function() {
+        const grid = document.getElementById('bundling-grid');
+        grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Memuat paket bundling...</div>';
+
+        try {
+            const res = await fetch('/api/bundles');
+            window.warehouseBundlings = await res.json();
+            renderBundlesWarehouse(window.warehouseBundlings);
+        } catch (e) {
+            console.error(e);
+            grid.innerHTML = '<div class="col-span-full text-center py-12 text-red-500 text-sm font-medium">Gagal memuat paket bundling.</div>';
+        }
+    };
+
+    window.filterBundlings = function() {
+        const q = document.getElementById('bundling-search-input').value.toLowerCase().trim();
+        if (!window.warehouseBundlings) return;
+
+        const filtered = window.warehouseBundlings.filter(b =>
+            (b.name && b.name.toLowerCase().includes(q)) ||
+            (b.product && b.product.sku && b.product.sku.toLowerCase().includes(q)) ||
+            (b.components && b.components.some(c => c.component_product && c.component_product.name.toLowerCase().includes(q)))
+        );
+        renderBundlesWarehouse(filtered);
+    };
+
+    window.renderBundlesWarehouse = function(list) {
+        const grid = document.getElementById('bundling-grid');
+        document.getElementById('bundling-count').textContent = list.length + ' paket';
+
+        if (!list || list.length === 0) {
+            grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Tidak ada paket bundling ditemukan.</div>';
+            return;
+        }
+
+        grid.innerHTML = list.map(b => {
+            const componentsHtml = (b.components || []).map(c => `
+                <div class="flex justify-between items-center text-xs py-1 border-b border-slate-50 text-slate-600">
+                    <span>${c.component_product?.name || 'Komponen'}</span>
+                    <span class="font-bold text-slate-800">${c.quantity} ${c.component_product?.base_unit?.abbreviation || 'pcs'}</span>
+                </div>
+            `).join('');
+
+            return `
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-sm">${b.name}</h4>
+                                <span class="text-[10px] font-mono text-slate-400">SKU Virtual: ${b.product?.sku || '-'}</span>
+                            </div>
+                            <button type="button" onclick="editBundleModalWarehouse(${b.id})" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-xs font-bold transition-all cursor-pointer">
+                                Edit Paket
+                            </button>
+                        </div>
+                        <div class="mt-3 bg-slate-50 p-3 rounded-xl space-y-1">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Daftar Komponen:</span>
+                            ${componentsHtml || '<span class="text-xs text-slate-400">Tidak ada komponen</span>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    };
+
+    window.editBundleModalWarehouse = async function(bundleId) {
+        const b = window.warehouseBundlings?.find(item => item.id === bundleId);
+        if (!b) return;
+
+        const componentsText = (b.components || []).map(c => `${c.component_product_id}:${c.quantity}`).join(',');
+
+        const { value: formValues } = await Swal.fire({
+            title: `Edit Bundling: ${b.name}`,
+            html:
+                `<div class="space-y-3 text-left">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nama Paket</label>
+                        <input id="swal-bundle-name" class="swal2-input !m-0 !w-full" value="${b.name}">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Format Komponen (ID_PRODUK:QTY, ID_PRODUK:QTY)</label>
+                        <input id="swal-bundle-comp" class="swal2-input !m-0 !w-full" value="${componentsText}" placeholder="Contoh: 1:2,4:1">
+                        <span class="text-[10px] text-slate-400">Masukkan ID produk dan jumlah komponen dipisah koma</span>
+                    </div>
+                </div>`,
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Simpan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#10b981',
+            preConfirm: () => {
+                const name = document.getElementById('swal-bundle-name').value;
+                const compStr = document.getElementById('swal-bundle-comp').value;
+                if (!name) {
+                    Swal.showValidationMessage('Nama paket wajib diisi!');
+                    return false;
+                }
+                const compArray = compStr.split(',').filter(Boolean).map(str => {
+                    const [cId, q] = str.split(':');
+                    return { component_product_id: parseInt(cId), quantity: parseFloat(q) || 1 };
+                });
+                return { name, components: compArray };
+            }
+        });
+
+        if (formValues) {
+            try {
+                const res = await fetch(`/api/bundles/${bundleId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify(formValues)
+                });
+
+                if (res.ok) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Paket bundling berhasil diperbarui!', timer: 1500, showConfirmButton: false });
+                    loadBundlesWarehouse();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui paket bundling.' });
+                }
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Error', text: e.message });
+            }
+        }
     };
 
     // ══════════════════════════════════════════════
@@ -725,7 +852,7 @@
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
             breakdownHtml += `</div>`;
 
-            const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-4xl text-slate-400">🔧</div>';
+            const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>';
 
             document.getElementById('detail-title').textContent = p.name;
             document.getElementById('detail-content').innerHTML = `

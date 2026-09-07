@@ -34,8 +34,26 @@
             <!-- ═══════════ TAB: BACKUP ═══════════ -->
             <div id="panel-backup" class="space-y-6">
                 <!-- Backup Actions -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Backup Now Card -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <!-- Full Backup Card (Revisi #39) -->
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">Full Backup (DB + Gambar)</h3>
+                                <p class="text-[11px] text-slate-400">Kompresi SQL dump & media .zip</p>
+                            </div>
+                        </div>
+                        <button onclick="createFullBackup()" id="btn-backup-full" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm cursor-pointer shadow-sm">
+                            Full Backup Zip
+                        </button>
+                    </div>
+
+                    <!-- Backup DB Only Card -->
                     <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
                         <div class="flex items-center gap-3 mb-3">
                             <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-[#13B077]">
@@ -332,6 +350,31 @@
         };
 
         // ── Backup Functions ──
+        window.createFullBackup = async function() {
+            const btn = document.getElementById('btn-backup-full');
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+
+            try {
+                const res = await fetch('/api/backups/create-full', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken },
+                });
+                const data = await res.json();
+                if (data.success) {
+                    SwalSuccess('Berhasil', data.message);
+                    loadBackups();
+                } else {
+                    SwalError('Gagal', data.message);
+                }
+            } catch (e) {
+                SwalError('Error', 'Gagal memicu full backup: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Full Backup Zip';
+            }
+        };
+
         window.createBackup = async function() {
             const btn = document.getElementById('btn-backup');
             btn.disabled = true;

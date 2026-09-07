@@ -59,6 +59,34 @@
                         <button onclick="openCategoryAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Kategori Baru</button>
                     </div>
 
+                    <!-- Merk / Brand (Revisi #1) -->
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
+                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
+                            </div>
+                            <ul id="list-brand" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
+                                <li class="py-2.5 text-slate-400">Memuat...</li>
+                            </ul>
+                        </div>
+                        <button onclick="openBrandAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Merk / Brand Baru</button>
+                    </div>
+
+                    <!-- Satuan Barang (Revisi #1) -->
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
+                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
+                            </div>
+                            <ul id="list-unit" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
+                                <li class="py-2.5 text-slate-400">Memuat...</li>
+                            </ul>
+                        </div>
+                        <button onclick="openUnitAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Satuan Baru</button>
+                    </div>
+
                     <!-- Lokasi Rak -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
                         <div class="space-y-4">
@@ -613,6 +641,54 @@
         </div>
     </div>
 
+    <!-- 12. Add Brand Modal -->
+    <div id="brand-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBrandAddModal()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Merk / Brand Baru</h4>
+                <button onclick="closeBrandAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveBrandAdd(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Merk / Brand</label>
+                    <input type="text" id="add-brand-name" required placeholder="Misal: Honda, Shell, Yamaha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeBrandAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Tambah Merk</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 13. Add Unit Modal -->
+    <div id="unit-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeUnitAddModal()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Satuan Barang Baru</h4>
+                <button onclick="closeUnitAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveUnitAdd(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Satuan</label>
+                    <input type="text" id="add-unit-name" required placeholder="Misal: Liter, Dus, Botol" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Singkatan</label>
+                    <input type="text" id="add-unit-abbr" required placeholder="Misal: Ltr, Dus, Btl" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeUnitAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Tambah Satuan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
         // CSRF token for all AJAX calls
@@ -751,6 +827,8 @@
         // ========== TAB 1: Lookup Lists ==========
         function renderLookupLists() {
             renderList('list-kategori', categories, 'name');
+            renderList('list-brand', brands, 'name');
+            renderList('list-unit', units, 'name');
             renderList('list-rak', rackLocations, 'code');
             renderList('list-supplier', suppliers, 'name');
         }
@@ -759,6 +837,8 @@
             const list = document.getElementById(listId);
             const typeMap = {
                 'list-kategori': 'kategori',
+                'list-brand': 'brand',
+                'list-unit': 'unit',
                 'list-rak': 'rak',
                 'list-supplier': 'supplier'
             };
@@ -798,9 +878,164 @@
             if (type === 'kategori') {
                 openCategoryEditModal(id);
             } else if (type === 'supplier') {
-                openSupplierEditModal(id);
+                openSupplierAddModal(id);
             } else if (type === 'rak') {
                 openRackEditModal(id);
+            } else if (type === 'brand') {
+                openBrandEditModal(id);
+            } else if (type === 'unit') {
+                openUnitEditModal(id);
+            }
+        }
+
+        // ========== Brand Add / Edit Modal ==========
+        function openBrandAddModal() {
+            document.getElementById('add-brand-name').value = '';
+            document.getElementById('brand-add-modal').classList.remove('hidden');
+        }
+
+        function closeBrandAddModal() {
+            document.getElementById('brand-add-modal').classList.add('hidden');
+        }
+
+        async function saveBrandAdd(e) {
+            e.preventDefault();
+            const name = document.getElementById('add-brand-name').value.trim();
+
+            if (!name) {
+                showToast('Nama merk tidak boleh kosong', 'warning');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/brands', {
+                    method: 'POST',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ name })
+                });
+                if (res.ok) {
+                    closeBrandAddModal();
+                    await loadBrands();
+                    renderLookupLists();
+                    populateDropdowns();
+                    showToast(`Merk "${name}" berhasil ditambahkan!`, 'success');
+                } else {
+                    const err = await res.json();
+                    showToast(err.message || 'Gagal menambahkan merk.', 'error');
+                }
+            } catch(ex) {
+                showToast('Error: ' + ex.message, 'error');
+            }
+        }
+
+        async function openBrandEditModal(id) {
+            const b = brands.find(item => item.id === id);
+            if (!b) return;
+            const { value: name } = await Swal.fire({
+                title: 'Ubah Merk / Brand',
+                input: 'text',
+                inputValue: b.name,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan Perubahan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#10b981',
+                inputValidator: (val) => !val ? 'Nama merk tidak boleh kosong!' : null
+            });
+            if (name) {
+                const res = await fetch(`/api/brands/${id}`, {
+                    method: 'PUT',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ name })
+                });
+                if (res.ok) {
+                    await loadBrands();
+                    renderLookupLists();
+                    populateDropdowns();
+                    showToast('Merk berhasil diperbarui!', 'success');
+                } else {
+                    showToast('Gagal mengubah merk.', 'error');
+                }
+            }
+        }
+
+        // ========== Unit Add / Edit Modal ==========
+        function openUnitAddModal() {
+            document.getElementById('add-unit-name').value = '';
+            document.getElementById('add-unit-abbr').value = '';
+            document.getElementById('unit-add-modal').classList.remove('hidden');
+        }
+
+        function closeUnitAddModal() {
+            document.getElementById('unit-add-modal').classList.add('hidden');
+        }
+
+        async function saveUnitAdd(e) {
+            e.preventDefault();
+            const name = document.getElementById('add-unit-name').value.trim();
+            const abbreviation = document.getElementById('add-unit-abbr').value.trim();
+
+            if (!name || !abbreviation) {
+                showToast('Nama dan Singkatan satuan wajib diisi!', 'warning');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/units', {
+                    method: 'POST',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ name, abbreviation })
+                });
+                if (res.ok) {
+                    closeUnitAddModal();
+                    await loadUnits();
+                    renderLookupLists();
+                    populateDropdowns();
+                    showToast(`Satuan "${name}" berhasil ditambahkan!`, 'success');
+                } else {
+                    const err = await res.json();
+                    showToast(err.message || 'Gagal menambahkan satuan.', 'error');
+                }
+            } catch(ex) {
+                showToast('Error: ' + ex.message, 'error');
+            }
+        }
+
+        async function openUnitEditModal(id) {
+            const u = units.find(item => item.id === id);
+            if (!u) return;
+            const { value: formValues } = await Swal.fire({
+                title: 'Ubah Satuan Barang',
+                html:
+                    `<input id="swal-unit-name" class="swal2-input" value="${u.name}" placeholder="Nama Satuan">` +
+                    `<input id="swal-unit-abbr" class="swal2-input" value="${u.abbreviation}" placeholder="Singkatan">`,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan Perubahan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#10b981',
+                preConfirm: () => {
+                    const name = document.getElementById('swal-unit-name').value;
+                    const abbr = document.getElementById('swal-unit-abbr').value;
+                    if (!name || !abbr) {
+                        Swal.showValidationMessage('Nama dan Singkatan wajib diisi!');
+                    }
+                    return { name, abbreviation: abbr };
+                }
+            });
+            if (formValues) {
+                const res = await fetch(`/api/units/${id}`, {
+                    method: 'PUT',
+                    headers: apiHeaders,
+                    body: JSON.stringify(formValues)
+                });
+                if (res.ok) {
+                    await loadUnits();
+                    renderLookupLists();
+                    populateDropdowns();
+                    showToast('Satuan berhasil diperbarui!', 'success');
+                } else {
+                    showToast('Gagal mengubah satuan.', 'error');
+                }
             }
         }
 

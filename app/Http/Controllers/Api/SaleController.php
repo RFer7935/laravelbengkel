@@ -145,7 +145,7 @@ class SaleController extends Controller
             $taxRate = (float) Setting::get('tax_rate', 11);
             $taxMode = $validated['tax_mode'] ?? 'exclude';
 
-            foreach ($validated['items'] as $item) {
+            foreach ($validated['items'] as $index => $item) {
                 $itemSubtotal = $item['quantity'] * $item['unit_price'];
                 $itemDiscount = 0;
 
@@ -181,6 +181,7 @@ class SaleController extends Controller
                     'subtotal' => $itemSubtotal,
                     'tax_amount' => round($itemTaxAmount, 2),
                     'tax_rate' => $itemTaxRate,
+                    'sort_order' => $item['sort_order'] ?? $index,
                 ];
             }
 

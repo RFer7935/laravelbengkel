@@ -41,7 +41,7 @@ class TaxEngineTest extends TestCase
             'address' => 'Jl. Merdeka 10',
         ]);
 
-        $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
+        $this->pcs = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'pcs']);
         $category = Category::create(['name' => 'Oli Mesin']);
         $brand = \App\Models\Brand::create(['name' => 'Shell']);
 
