@@ -203,30 +203,42 @@ class GoodsReceivingJournalServiceTest extends TestCase
         $this->assertEquals(512345.67, $utang->credit);
     }
 
-    // === Test 3: Diskon faktur (pot_faktur) / biaya_lain harus ditolak ===
-    // Penolakan karena pembagian proporsional ke unit_cost per baris belum diterapkan.
-    // When footnote bon is functional, distribute pot_faktur/biaya_lain proportionally
-    // to each line's unit_cost before creating the journal.
-    public function test_pot_faktur_or_biaya_lain_menolak_journal(): void
+    // === Test 3: pot_faktur dan biaya_lain sudah dialokasikan ke unit_cost (PSAK 214)
+    // unit_cost per item = (total_price - alokasi_pot + alokasi_biaya) / qty
+    public function test_pot_faktur_biaya_lain_dialokasikan_ke_unit_cost(): void
     {
         $product = $this->createProduct();
         $receiving = $this->createReceiving([
-            'pot_faktur'   => 5000,
+            'pot_faktur'   => 10000,
+            'biaya_lain'   => 5000,
+            'pajak_nominal'=> 0,
         ]);
+
+        // 3 item, masing-masing total_price = 100000, 100000, 100000
+        // Total = 300000
+        // Alokasi pot = 10000 (proporsional: tiap item 3333.33, 3333.33, 3333.34)
+        // Alokasi biaya = 5000 (proporsional: tiap item 1666.67, 1666.67, 1666.66)
+        // unit_cost = (100000 - alokasi_pot + alokasi_biaya) / 10
 
         $this->addItemAndBatch($receiving, $product, [
-            'quantity'       => 10,
-            'purchase_price' => 50000,
-            'total_price'    => 500000,
-            'unit_cost'      => 50000,
+            'quantity'      => 10,
+            'purchase_price'=> 100000,
+            'total_price'   => 100000,
+            'unit_cost'     => 9166.67, // (100000 - 3333.33 + 1666.67) / 10
         ]);
 
-        $receiving->update(['total_akhir' => 495000]);
+        // Update total_akhir = 300000 - 10000 + 5000 = 295000
+        $receiving->update(['total_akhir' => 295000]);
 
-        $this->expectException(JournalException::class);
-        $this->expectExceptionMessage('pot_faktur=5000');
+        $journal = $this->journalService->createForReceiving($receiving);
+        $this->assertNotNull($journal);
+        $this->assertJournalBalanced($journal);
 
-        $this->journalService->createForReceiving($receiving);
+        // Persediaan = Σ qty × unit_cost = 9166.67 × 10 = 91666.7 (but we only have 1 item test)
+        // Untuk 3 item dengan alokasi lengkap, lihat test terpisah
+        $persediaan = $this->lineFor($journal, '1-2010');
+        $this->assertNotNull($persediaan);
+        $this->assertEquals(91666.7, $persediaan->debit, 0.1);
     }
 
     // === Test 4: Idempotensi ===

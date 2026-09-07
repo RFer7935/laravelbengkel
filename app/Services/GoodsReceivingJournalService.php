@@ -5,23 +5,21 @@ namespace App\Services;
 use App\Models\GoodsReceiving;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Menghubungkan penerimaan barang (GoodsReceiving) ke jurnal akuntansi.
  *
- * Jurnal utama:
- *   Dr  Persediaan Barang (1-2010)   Σ total_price
- *   Dr  PPN Masukan (1-1410)         pajak_nominal (hanya bila > 0)
- *       Cr  Utang Usaha (2-1101)      Σ total_price + pajak_nominal
+ * Jurnal utama (PSAK 214):
+ *   Dr  1-2010 PERSEDIAAN BARANG  Σ (qty × unit_cost) = total_price - pot_faktur + biaya_lain
+ *   Dr  1-1410 PPN MASUKAN        pajak_nominal (hanya bila > 0)
+ *       Cr  2-1101 HUTANG USAHA    total_akhir = Σ (qty × unit_cost) + pajak_nominal
  *
- * Catatan:
- * - pot_faktur dan biaya_lain: Jika tidak nol, createForReceiving() akan
- *   melempar JournalException. Pembagian proporsional ke unit_cost per baris
- *   belum diterapkan; saat footer bon difungsikan, ubah logic ini.
- * - pajak_nominal = 0 hari ini; baris PPN tidak dibuat. Namun kode akun tetap ditulis
- *   agar otomatis jurnal bila nilai tertambah di masa depan.
- * - unit_cost (harga pokok) disimpan di stock_batches, bukan purchase_price.
- *   purchase_price tetap harga faktur/kotor untuk tampilan.
+ * Biaya perolehan persediaan (unit_cost) sudah disimpan di stock_batches secara
+ * proporsional dari pot_faktur dan biaya_lain. purchase_price tetap harga faktur
+ * mentah per unit untuk tampilan.
+ *
+ * PPN tidak masuk kos persediaan — ia aset pajak tersendiri (1-1410).
  */
 class GoodsReceivingJournalService
 {
@@ -39,31 +37,24 @@ class GoodsReceivingJournalService
      */
     public function createForReceiving(GoodsReceiving $receiving): ?JournalEntry
     {
-        // Σ total_price per item = nilai barang yang masuk (setelah diskon per item)
-        $totalItems = (float) $receiving->items()->sum('total_price');
-        $potFaktur  = (float) ($receiving->pot_faktur ?? 0);
-        $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
-        $biayaLain   = (float) ($receiving->biaya_lain ?? 0);
+        // Total persediaan = Σ (qty × unit_cost) dari stock_batches
+        // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain
+        $totalPersediaan = (float) $receiving->stockBatches()->sum(
+            DB::raw('quantity_remaining * unit_cost')
+        );
 
-        // Pembagian proporsional pot_faktur/biaya_lain ke harga perolehan (unit_cost) per baris
-        // belum diterapkan — jurnal akan timpang bila masih memakai nilai mentahnya.
-        // Ponytail: fungsikan footer bon (pot_faktur, biaya_lain, pajak_nominal) dengan
-        // membagi ke akun tersendiri atau proporsional ke unit_cost tiap baris, baru hapus
-        // penolakan ini.
-        if ($potFaktur > 0 || $biayaLain > 0) {
-            throw new JournalException(
-                "Penjurnalan penerimaan ditolak: pot_faktur={$potFaktur}, biaya_lain={$biayaLain}."
-                . " Pembagian diskon/biaya tingkat faktur ke harga perolehan persediaan (unit_cost per baris)"
-                . " belum diterapkan; akibatnya jurnal akan timpang (debit tidak seimbang dengan kredit)."
-                . " Fungsikan footer bon (total_akhir/pot_faktur/biaya_lain/pajak_nominal) sebelum mengaktifkan kolom ini."
-            );
+        // Kalau tidak ada data stock_batches, gunakan formula manual
+        if ($totalPersediaan == 0) {
+            $totalItems = (float) $receiving->items()->sum('total_price');
+            $potFaktur = (float) ($receiving->pot_faktur ?? 0);
+            $biayaLain = (float) ($receiving->biaya_lain ?? 0);
+            $totalPersediaan = $totalItems - $potFaktur + $biayaLain;
         }
 
-        // Total yang terutang: Σ total_price + pajak_nominal (pot_faktur + biaya_lain selalu 0 di sini)
-        $totalUtang = $totalItems + $pajakNominal;
+        $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
 
-        // Gunakan total_akhir jika ada, atau hitung dari komponen
-        $utiAmount = $totalUtang;
+        // total_akhir sudah disimpan diGoodsReceiving
+        $totalUtang = (float) ($receiving->total_akhir ?? $totalPersediaan + $pajakNominal);
 
         $entry = [
             'entity_id'       => $receiving->entity_id,
@@ -82,26 +73,21 @@ class GoodsReceivingJournalService
         $lines = [];
         $i = 1;
 
-        // Dr: Persediaan Barang = Σ total_price
-        if ($totalItems > 0) {
-            $lines[] = $this->dLine('1-2010', $totalItems,
+        // Dr: Persediaan Barang = Σ (qty × unit_cost)
+        if ($totalPersediaan > 0) {
+            $lines[] = $this->dLine('1-2010', $totalPersediaan,
                 'Persediaan barang masuk ' . $this->receiptNumber($receiving), $i++);
         }
 
-        // Dr: PPN Masukan = pajak_nominal (hanya bila > 0, tetapi kode tetap ditulis)
-        // Ponytail: dibiarkan 0 hari ini, tapi kode akun ditulis untuk scaling di masa depan
+        // Dr: PPN Masukan = pajak_nominal (hanya bila > 0)
         if ($pajakNominal > 0) {
             $lines[] = $this->dLine('1-1410', $pajakNominal,
                 'PPN masukan ' . $this->receiptNumber($receiving), $i++);
         }
 
         // Cr: Utang Usaha = total_akhir
-        $lines[] = $this->cLine('2-1101', $utiAmount,
+        $lines[] = $this->cLine('2-1101', $totalUtang,
             'Utang usaha ' . $this->receiptNumber($receiving), $i++);
-
-        // Cr: Potongan Beli = pot_faktur (jika ada, menjadi kredit kontra PPN/HW)
-        // Ponytail: belum diperlukan karena pot_faktur hanya mempengaruhi utang,
-        // tidak perlu akun khusus. Jika diperlukan, tambahkan akun 5-199X01.
 
         return $this->journalService->createEntry($entry, $lines);
     }

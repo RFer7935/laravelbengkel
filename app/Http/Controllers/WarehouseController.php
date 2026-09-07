@@ -192,18 +192,24 @@ class WarehouseController extends Controller
     {
         $request->validate([
             'receipt_number'                   => 'required|string',
-            'supplier_id'                      => 'required|exists:suppliers,id',
-            'entity_id'                        => 'nullable|exists:entities,id',
-            'warehouse_id'                     => 'nullable|exists:warehouses,id',
-            'received_date'                    => 'required|date',
-            'items'                            => 'required|array|min:1',
-            'items.*.product_id'               => 'required|exists:products,id',
-            'items.*.quantity'                 => 'required|numeric|min:0.0001',
-            'items.*.unit_id'                  => 'required|exists:units,id',
-            'items.*.purchase_price'           => 'required|numeric|min:0',
-            'items.*.discount_percent'           => 'nullable|numeric|min:0|max:100',
-            'items.*.second_discount_percent'  => 'nullable|numeric|min:0|max:100',
-            'items.*.sort_order'               => 'nullable|integer|min:0',
+            'supplier_id'                        => 'required|exists:suppliers,id',
+            'entity_id'                          => 'nullable|exists:entities,id',
+            'warehouse_id'                       => 'nullable|exists:warehouses,id',
+            'received_date'                      => 'required|date',
+            'items'                              => 'required|array|min:1',
+            'items.*.product_id'                 => 'required|exists:products,id',
+            'items.*.quantity'                   => 'required|numeric|min:0.0001',
+            'items.*.unit_id'                    => 'required|exists:units,id',
+            'items.*.purchase_price'             => 'required|numeric|min:0',
+            'items.*.discount_percent'             => 'nullable|numeric|min:0|max:100',
+            'items.*.second_discount_percent'    => 'nullable|numeric|min:0|max:100',
+            'items.*.sort_order'                 => 'nullable|integer|min:0',
+            // Footer fields
+            'no_faktur'                          => 'nullable|string|max:100',
+            'pot_faktur'                         => 'nullable|numeric|min:0',
+            'pajak_persen'                       => 'nullable|numeric|min:0|max:100',
+            'pajak_nominal'                      => 'nullable|numeric|min:0',
+            'biaya_lain'                         => 'nullable|numeric|min:0',
         ]);
 
         try {
@@ -221,15 +227,15 @@ class WarehouseController extends Controller
                 throw new \Exception('Gagal menyimpan penerimaan: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
             }
 
-            $receiving = GoodsReceiving::create([
-                'receipt_number' => $request->receipt_number,
-                'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $entityId,
-                'warehouse_id'   => $warehouseId,
-                'received_by'    => Auth::id() ?? 1,
-                'received_date'  => $request->received_date,
-                'notes'          => $request->notes,
-            ]);
+            // Footer values (default 0)
+            $potFaktur  = (float) ($request->pot_faktur ?? 0);
+            $pajakPersen = (float) ($request->pajak_persen ?? 0);
+            $pajakNominal = (float) ($request->pajak_nominal ?? 0);
+            $biayaLain  = (float) ($request->biaya_lain ?? 0);
+
+            // First pass: calculate total_price per item and collect for proportional allocation
+            $itemData = [];
+            $totalPriceSum = 0;
 
             foreach ($request->items as $item) {
                 $qty   = (float) $item['quantity'];
@@ -242,18 +248,78 @@ class WarehouseController extends Controller
                 $totalPrice     = $afterDisc1 * (1 - $disc2 / 100);
                 $discountAmount = $subtotal - $totalPrice;
 
+                $itemData[] = [
+                    'product_id'            => $item['product_id'],
+                    'quantity'              => $qty,
+                    'unit_id'               => $item['unit_id'],
+                    'purchase_price'        => $price,
+                    'discount_percent'      => $disc1,
+                    'second_discount_percent' => $disc2,
+                    'discount_amount'       => round($discountAmount, 2),
+                    'total_price'           => round($totalPrice, 2),
+                    'sort_order'            => $item['sort_order'] ?? 0,
+                    'rack_location_id'      => $item['rack_location_id'] ?? null,
+                ];
+                $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
+            }
+
+            // Calculate proportional allocation
+            $totalAlokasi = $potFaktur + $biayaLain;
+            $totalAkhir = $totalPriceSum - $potFaktur + $biayaLain + $pajakNominal;
+
+            // Create receiving with footer fields
+            $receiving = GoodsReceiving::create([
+                'receipt_number'   => $request->receipt_number,
+                'supplier_id'      => $request->supplier_id,
+                'entity_id'        => $entityId,
+                'warehouse_id'   => $warehouseId,
+                'received_by'      => Auth::id() ?? 1,
+                'received_date'    => $request->received_date,
+                'notes'            => $request->notes,
+                'no_faktur'        => $request->no_faktur,
+                'pot_faktur'       => $potFaktur,
+                'pajak_persen'     => $pajakPersen,
+                'pajak_nominal'    => $pajakNominal,
+                'biaya_lain'       => $biayaLain,
+                'total_akhir'      => $totalAkhir,
+            ]);
+
+            // Second pass: create items and stock batches with allocated unit_cost
+            $potAllocSoFar = 0;
+            $biayaAllocSoFar = 0;
+
+            foreach ($itemData as $idx => $item) {
+                $qty = $item['quantity'];
+
+                // Proportional allocation: weight = total_price / totalPriceSum
+                $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
+                $alokasiPot = round($potFaktur * $weight, 2);
+                $alokasiBiaya = round($biayaLain * $weight, 2);
+
+                // Adjust rounding: last item absorbs the remainder so Σ alokasi == original exactly
+                if ($idx === count($itemData) - 1) {
+                    $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
+                    $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
+                }
+
+                $potAllocSoFar += $alokasiPot;
+                $biayaAllocSoFar += $alokasiBiaya;
+
+                $totalPrice = $item['total_price'];
+                $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+
                 GoodsReceivingItem::create([
-                    'receiving_id'              => $receiving->id,
-                    'product_id'                => $item['product_id'],
-                    'quantity'                  => $qty,
-                    'unit_id'                   => $item['unit_id'],
-                    'quantity_in_base_unit'     => $qty,
-                    'purchase_price'            => $price,
-                    'discount_percent'            => $disc1,
-                    'second_discount_percent'   => $disc2,
-                    'discount_amount'           => round($discountAmount, 2),
-                    'total_price'               => round($totalPrice, 2),
-                    'sort_order'                => $item['sort_order'] ?? 0,
+                    'receiving_id'               => $receiving->id,
+                    'product_id'                 => $item['product_id'],
+                    'quantity'                   => $qty,
+                    'unit_id'                    => $item['unit_id'],
+                    'quantity_in_base_unit'      => $qty,
+                    'purchase_price'             => $item['purchase_price'],
+                    'discount_percent'             => $item['discount_percent'],
+                    'second_discount_percent'    => $item['second_discount_percent'],
+                    'discount_amount'            => $item['discount_amount'],
+                    'total_price'                => round($totalPrice, 2),
+                    'sort_order'                 => $item['sort_order'],
                 ]);
 
                 StockBatch::create([
@@ -262,9 +328,9 @@ class WarehouseController extends Controller
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $price,
-                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
-                    'discount_amount'    => round($discountAmount, 2),
+                    'purchase_price'     => $item['purchase_price'],
+                    'unit_cost'          => $unitCost,
+                    'discount_amount'    => $item['discount_amount'],
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
                     'unit_id'            => $item['unit_id'],
@@ -326,22 +392,29 @@ class WarehouseController extends Controller
     public function storeReceivingBatch(Request $request)
     {
         $request->validate([
-            'receipt_number'         => 'required|string|max:255',
-            'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'nullable|exists:entities,id',
-            'warehouse_id'           => 'nullable|exists:warehouses,id',
-            'received_date'          => 'required|date',
-            'items'                  => 'required|array|min:1',
-            'items.*.product_id'     => 'required|exists:products,id',
-            'items.*.quantity'       => 'required|numeric|min:0.0001',
-            'items.*.unit_id'        => 'required|exists:units,id',
-            'items.*.purchase_price' => 'required|numeric|min:0',
-            'items.*.discount_percent'         => 'nullable|numeric|min:0|max:100',
-            'items.*.second_discount_percent'  => 'nullable|numeric|min:0|max:100',
-            'items.*.description'              => 'nullable|string|max:500',
-            'items.*.order_qty'                => 'nullable|numeric|min:0',
+            'receipt_number'           => 'required|string|max:255',
+            'supplier_id'              => 'required|exists:suppliers,id',
+            'entity_id'                => 'nullable|exists:entities,id',
+            'warehouse_id'               => 'nullable|exists:warehouses,id',
+            'received_date'            => 'required|date',
+            'items'                    => 'required|array|min:1',
+            'items.*.product_id'       => 'required|exists:products,id',
+            'items.*.quantity'         => 'required|numeric|min:0.0001',
+            'items.*.unit_id'          => 'required|exists:units,id',
+            'items.*.purchase_price'   => 'required|numeric|min:0',
+            'items.*.discount_percent'           => 'nullable|numeric|min:0|max:100',
+            'items.*.second_discount_percent'    => 'nullable|numeric|min:0|max:100',
+            'items.*.description'            => 'nullable|string|max:500',
+            'items.*.order_qty'              => 'nullable|numeric|min:0',
             'items.*.type'                     => 'nullable|string|in:produk,jasa',
-            'receipt_image'                    => 'nullable|image|max:2048',
+            'items.*.rack_location_id'       => 'nullable|exists:rack_locations,id',
+            'receipt_image'                => 'nullable|image|max:2048',
+            // Footer fields
+            'no_faktur'                    => 'nullable|string|max:100',
+            'pot_faktur'                   => 'nullable|numeric|min:0',
+            'pajak_persen'                 => 'nullable|numeric|min:0|max:100',
+            'pajak_nominal'                => 'nullable|numeric|min:0',
+            'biaya_lain'                   => 'nullable|numeric|min:0',
         ]);
 
         try {
@@ -352,6 +425,12 @@ class WarehouseController extends Controller
             if ($request->hasFile('receipt_image')) {
                 $receiptImagePath = $request->file('receipt_image')->store('receipts', 'public');
             }
+
+            // Footer values (default 0)
+            $potFaktur   = (float) ($request->pot_faktur ?? 0);
+            $pajakPersen = (float) ($request->pajak_persen ?? 0);
+            $pajakNominal = (float) ($request->pajak_nominal ?? 0);
+            $biayaLain   = (float) ($request->biaya_lain ?? 0);
 
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
@@ -365,16 +444,9 @@ class WarehouseController extends Controller
                 throw new \Exception('Gagal menyimpan penerimaan batch: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
             }
 
-            $receiving = GoodsReceiving::create([
-                'receipt_number' => $request->receipt_number,
-                'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $entityId,
-                'warehouse_id'   => $warehouseId,
-                'received_by'    => Auth::id() ?? 1,
-                'received_date'  => $request->received_date,
-                'notes'          => $request->notes,
-                'receipt_image'  => $receiptImagePath,
-            ]);
+            // First pass: calculate total_price per item and collect for proportional allocation
+            $itemData = [];
+            $totalPriceSum = 0;
 
             foreach ($request->items as $item) {
                 $qty = (float) $item['quantity'];
@@ -388,21 +460,84 @@ class WarehouseController extends Controller
                 $totalPrice = $afterDisc1 * (1 - $disc2 / 100);
                 $discountAmount = $subtotal - $totalPrice;
 
-                GoodsReceivingItem::create([
-                    'receiving_id'          => $receiving->id,
-                    'product_id'            => $item['product_id'],
-                    'quantity'              => $qty,
-                    'unit_id'               => $item['unit_id'],
-                    'quantity_in_base_unit' => $qty,
-                    'purchase_price'        => $price,
-                    'discount_percent'         => $disc1,
-                    'second_discount_percent'  => $disc2,
+                $itemData[] = [
+                    'product_id'           => $item['product_id'],
+                    'quantity'             => $qty,
+                    'unit_id'              => $item['unit_id'],
+                    'purchase_price'       => $price,
+                    'discount_percent'        => $disc1,
+                    'second_discount_percent' => $disc2,
                     'discount_amount'          => round($discountAmount, 2),
+                    'total_price'          => round($totalPrice, 2),
+                    'description'          => $item['description'] ?? null,
+                    'order_qty'            => $item['order_qty'] ?? 0,
+                    'type'                 => $item['type'] ?? 'produk',
+                    'sort_order'           => $item['sort_order'] ?? 0,
+                    'rack_location_id'     => $item['rack_location_id'] ?? null,
+                ];
+                $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
+            }
+
+            // Calculate total_aKhir
+            $totalAkhir = $totalPriceSum - $potFaktur + $biayaLain + $pajakNominal;
+
+            // Create receiving with footer fields
+            $receiving = GoodsReceiving::create([
+                'receipt_number'  => $request->receipt_number,
+                'supplier_id'     => $request->supplier_id,
+                'entity_id'       => $entityId,
+                'warehouse_id'    => $warehouseId,
+                'received_by'     => Auth::id() ?? 1,
+                'received_date'   => $request->received_date,
+                'notes'           => $request->notes,
+                'receipt_image'   => $receiptImagePath,
+                'no_faktur'       => $request->no_faktur,
+                'pot_faktur'      => $potFaktur,
+                'pajak_persen'    => $pajakPersen,
+                'pajak_nominal'   => $pajakNominal,
+                'biaya_lain'      => $biayaLain,
+                'total_akhir'     => $totalAkhir,
+            ]);
+
+            // Second pass: create items and stock batches with allocated unit_cost
+            $potAllocSoFar = 0;
+            $biayaAllocSoFar = 0;
+
+            foreach ($itemData as $idx => $item) {
+                $qty = $item['quantity'];
+
+                // Proportional allocation: weight = total_price / totalPriceSum
+                $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
+                $alokasiPot = round($potFaktur * $weight, 2);
+                $alokasiBiaya = round($biayaLain * $weight, 2);
+
+                // Adjust rounding: last item absorbs the remainder
+                if ($idx === count($itemData) - 1) {
+                    $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
+                    $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
+                }
+
+                $potAllocSoFar += $alokasiPot;
+                $biayaAllocSoFar += $alokasiBiaya;
+
+                $totalPrice = $item['total_price'];
+                $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+
+                GoodsReceivingItem::create([
+                    'receiving_id'           => $receiving->id,
+                    'product_id'             => $item['product_id'],
+                    'quantity'               => $qty,
+                    'unit_id'                => $item['unit_id'],
+                    'quantity_in_base_unit'  => $qty,
+                    'purchase_price'         => $item['purchase_price'],
+                    'discount_percent'          => $item['discount_percent'],
+                    'second_discount_percent'   => $item['second_discount_percent'],
+                    'discount_amount'          => $item['discount_amount'],
                     'total_price'           => round($totalPrice, 2),
-                    'description'           => $item['description'] ?? null,
-                    'order_qty'             => $item['order_qty'] ?? 0,
-                    'type'                  => $item['type'] ?? 'produk',
-                    'sort_order'            => $item['sort_order'] ?? 0,
+                    'description'           => $item['description'],
+                    'order_qty'             => $item['order_qty'],
+                    'type'                  => $item['type'],
+                    'sort_order'            => $item['sort_order'],
                 ]);
 
                 StockBatch::create([
@@ -411,9 +546,9 @@ class WarehouseController extends Controller
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $price,
-                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
-                    'discount_amount'    => round($discountAmount, 2),
+                    'purchase_price'     => $item['purchase_price'],
+                    'unit_cost'          => $unitCost,
+                    'discount_amount'    => $item['discount_amount'],
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
                     'unit_id'            => $item['unit_id'],
