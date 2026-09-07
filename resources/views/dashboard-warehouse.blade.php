@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+@include('partials.head', ['title' => 'Dasbor Gudang - Bengkel Pro'])
 <style>
     body.modal-open aside,
     body.modal-open main {
@@ -117,15 +117,15 @@
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah</label>
                             <input type="number" id="mv-qty" value="1" min="0.0001" step="1" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                         </div>
-                        <!-- From Entity (hidden by default) -->
+                        <!-- From Warehouse (hidden by default) -->
                         <div id="mv-from-entity-wrap" class="hidden">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dari Gudang</label>
-                            <select id="mv-from-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-from-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
-                        <!-- To Entity -->
+                        <!-- To Warehouse -->
                         <div id="mv-to-entity-wrap">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
-                            <select id="mv-to-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-to-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- From Rack -->
                         <div id="mv-from-rack-wrap" class="hidden">
@@ -158,10 +158,16 @@
                 <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
                     <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Riwayat Perpindahan</h3>
-                        <span class="text-[10px] text-slate-400 font-semibold" id="mv-count">0</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400 font-semibold" id="mv-count">0</span>
+                            <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('mv-history-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                Salin Tabel
+                            </button>
+                        </div>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), sama seperti warehouse/rack.blade.php -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Aktor</th>
                             </tr></thead>
@@ -195,9 +201,9 @@
                             <select id="tr-supplier" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Entitas</label>
-                            <div class="flex gap-1 flex-wrap" id="tr-entities"></div>
-                            <input type="hidden" id="tr-entity-id" value="">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Gudang</label>
+                            <div class="flex gap-1 flex-wrap" id="tr-warehouses"></div>
+                            <input type="hidden" id="tr-warehouse-id" value="">
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Tanggal</label>
@@ -216,18 +222,6 @@
                         <span id="tr-photo-name" class="text-[11px] text-slate-400"></span>
                         <img id="tr-photo-preview" class="hidden w-16 h-16 object-cover rounded-lg border">
                     </div>
-
-                    <!-- Excel Import -->
-                    <div class="flex items-center gap-4 pt-2 border-t border-slate-100">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Import Excel</span>
-                        <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-blue-600"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
-                            <span>Pilih File Excel</span>
-                            <input type="file" id="tr-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)">
-                        </label>
-                        <span id="tr-excel-name" class="text-[11px] text-slate-400"></span>
-                        <a href="#" onclick="downloadTemplate()" class="text-[11px] font-bold text-emerald-700 hover:underline">Download Template</a>
-                    </div>
                 </div>
 
                 <!-- Batch Items Table -->
@@ -237,7 +231,7 @@
                         <span class="text-[10px] text-slate-400 font-semibold" id="tr-item-count">0 item</span>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Form input baris item penerimaan yang sedang dibuat (belum submit), bukan tabel data -- lihat warehouse/receiving.blade.php untuk alasan lengkap kenapa item yang sudah tersimpan tidak diedit di sini.">
                             <thead class="bg-slate-50"><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-3 py-3 w-8">No</th>
                                 <th class="px-3 py-3">Kode Item</th>
@@ -291,13 +285,17 @@
 
                 <!-- Recent Receivings -->
                 <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
-                    <div class="px-5 py-4 border-b border-slate-100">
+                    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Riwayat Penerimaan</h3>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('tr-history-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                             </tr></thead>
                             <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
                         </table>
@@ -438,11 +436,43 @@
         </div>
     </div>
 
+    <!-- 6. Koreksi Penerimaan Barang Modal -->
+    <div id="receiving-correction-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeReceivingCorrectionModal()">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Koreksi Penerimaan Barang</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">No. Bon: <span id="rc-receipt-number">-</span></p>
+                </div>
+                <button onclick="closeReceivingCorrectionModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div class="px-6 py-3 text-[11px] text-slate-500 bg-amber-50 border-b border-amber-100">
+                Perubahan Qty bersifat <b>delta</b> (tambah/kurang dari nilai saat ini), bukan menimpa. Untuk pindah rak, gunakan menu Pindah Rak.
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-[11px] text-slate-600"
+                       data-readonly-table="Setiap baris sudah punya jalur koreksi sendiri yang benar: input delta/harga/diskon/batch + tombol Simpan (saveReceivingItemCorrection) mengirim PATCH /api/warehouse/receiving-item/{id} sebagai satu payload gabungan berbasis DELTA (qty ditambah/dikurangi dari nilai saat ini, bukan ditimpa). Mekanisme click-to-edit generik mengirim {field: value} PUT per-kolom ke /resource/{id} dan mengasumsikan nilai final, bukan delta -- memakainya di sini akan menabrak semantik delta yang sudah benar.">
+                    <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <th class="px-3 py-3">Produk</th>
+                        <th class="px-3 py-3 text-center">Qty (Delta)</th>
+                        <th class="px-3 py-3 text-center">Harga Beli</th>
+                        <th class="px-3 py-3 text-center">Disc 1 (%)</th>
+                        <th class="px-3 py-3 text-center">Disc 2 (%)</th>
+                        <th class="px-3 py-3 text-center">Kode Batch</th>
+                        <th class="px-3 py-3 text-center">Aksi</th>
+                    </tr></thead>
+                    <tbody id="rc-items-body"><tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
     // ══════════════════════════════════════════════
     //  STATE
     // ══════════════════════════════════════════════
-    let products = [], suppliers = [], entities = [], rackLocations = [], units = [];
+    let products = [], suppliers = [], warehouses = [], rackLocations = [], units = [];
     let searchTimer;
 
     window.switchWarehouseTab = function(tab) {
@@ -600,17 +630,17 @@
     // ══════════════════════════════════════════════
     document.addEventListener('DOMContentLoaded', async () => {
         try {
-            const [prodRes, suppRes, entRes, rackRes, unitRes, statRes] = await Promise.all([
+            const [prodRes, suppRes, whRes, rackRes, unitRes, statRes] = await Promise.all([
                 fetch('/api/warehouse/products'),
                 fetch('/api/warehouse/suppliers'),
-                fetch('/api/warehouse/entities'),
+                fetch('/api/warehouses'),
                 fetch('/api/warehouse/rack-locations'),
                 fetch('/api/units'),
                 fetch('/api/warehouse/dashboard-stats'),
             ]);
             products = await prodRes.json();
             suppliers = await suppRes.json();
-            entities = await entRes.json();
+            warehouses = await whRes.json();
             rackLocations = await rackRes.json();
             units = await unitRes.json();
             const stats = await statRes.json();
@@ -628,23 +658,23 @@
 
             // ── Populate selects ──
             populateSelect('mv-product', products, 'Pilih Produk', p => p.name + (p.sku ? ' ('+p.sku+')' : ''));
-            populateSelect('mv-from-entity', entities, 'Pilih Gudang');
-            populateSelect('mv-to-entity', entities, 'Pilih Gudang');
+            populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
+            populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-from-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
             populateSelect('mv-to-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
 
-            populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
-            // Entity buttons
-            const entDiv = document.getElementById('tr-entities');
-            entities.forEach((e, i) => {
+populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
+            // Warehouse buttons
+            const whDiv = document.getElementById('tr-warehouses');
+            warehouses.forEach((w, i) => {
                 const btn = document.createElement('button');
-                btn.type = 'button'; btn.id = 'tr-ent-' + e.id;
-                btn.textContent = e.name;
+                btn.type = 'button'; btn.id = 'tr-wh-' + w.id;
+                btn.textContent = w.name + ' (' + w.code + ')';
                 btn.className = i === 0 ? 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800' : 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300';
-                btn.onclick = () => { document.querySelectorAll('#tr-entities button').forEach(b => b.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300'); btn.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800'; document.getElementById('tr-entity-id').value = e.id; };
-                entDiv.appendChild(btn);
+                btn.onclick = () => { document.querySelectorAll('#tr-warehouses button').forEach(b => b.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300'); btn.className = 'py-2 px-3 text-[11px] font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800'; document.getElementById('tr-warehouse-id').value = w.id; };
+                whDiv.appendChild(btn);
             });
-            if (entities.length > 0) document.getElementById('tr-entity-id').value = entities[0].id;
+            if (warehouses.length > 0) document.getElementById('tr-warehouse-id').value = warehouses[0].id;
 
             // Date
             document.getElementById('tr-date').value = new Date().toISOString().split('T')[0];
@@ -827,26 +857,26 @@
             const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
 
-            const totalPcs = p.total_stock || 0;
-            const totalDus = totalPcs >= 5 ? Math.floor(totalPcs / 5) : 0;
+            const breakdown = p.stock_breakdown || [];
+            const firstSb   = breakdown.length > 0 ? breakdown[0] : {};
+            const totalPcs  = p.total_stock || 0;
+            const baseUnit  = firstSb.base_unit || p.base_unit_name || p.base_unit || 'Pcs';
 
             let breakdownHtml = `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 font-mono text-xs space-y-2">
-                <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${totalPcs} PCS / ${totalDus} DUS</div>`;
+                <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${fmtStockWithConversions(totalPcs, baseUnit, firstSb.conversions || [])}</div>`;
 
-            if (p.stock_per_entity && p.stock_per_entity.length > 0) {
-                p.stock_per_entity.forEach(s => {
-                    const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
-                    const stDus = s.dus != null ? s.dus : (stPcs >= 5 ? Math.floor(stPcs / 5) : 0);
-                    const entityName = s.entity_name || s.entity || 'GUDANG';
-                    const rackLabel = s.rack_code || p.rack_code || 'RAK A1';
+            if (breakdown.length > 0) {
+                breakdown.forEach(s => {
+                    const entityName = s.entity_name || 'GUDANG';
+                    const rackLabel  = s.rack_code || p.rack_code || 'RAK A1';
                     const rackImgSrc = s.image_url || p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
                     const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
-                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${stPcs} PCS / ${stDus} DUS (${rackLabel}) ${imgLink}</div>`;
+                    breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${fmtStockWithConversions(s.base_qty || 0, baseUnit, s.conversions || [])} (${rackLabel}) ${imgLink}</div>`;
                 });
             } else {
                 const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
                 const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (Gudang A - ${p.rack_code || 'RAK A1'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
-                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} PCS / ${totalDus} DUS (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
+                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} ${baseUnit} (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
             }
 
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
@@ -936,8 +966,8 @@
             type: type,
             product_id: document.getElementById('mv-product').value,
             quantity: document.getElementById('mv-qty').value,
-            from_entity_id: document.getElementById('mv-from-entity')?.value || null,
-            to_entity_id: document.getElementById('mv-to-entity')?.value || null,
+            from_warehouse_id: document.getElementById('mv-from-warehouse')?.value || null,
+            to_warehouse_id: document.getElementById('mv-to-warehouse')?.value || null,
             from_rack_id: document.getElementById('mv-from-rack')?.value || null,
             to_rack_id: document.getElementById('mv-to-rack')?.value || null,
             purchase_price: document.getElementById('mv-price')?.value || 0,
@@ -1135,70 +1165,6 @@
         reader.readAsDataURL(file);
     };
 
-    // ── Excel import ──
-    window.importExcel = function(ev) {
-        const file = ev.target.files[0];
-        if (!file) return;
-        document.getElementById('tr-excel-name').textContent = file.name;
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(sheet);
-                if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
-
-                // Remove existing rows but keep first
-                const tbody = document.getElementById('tr-items-tbody');
-                const existing = tbody.querySelectorAll('tr:not(.hidden)');
-                for (let i = 1; i < existing.length; i++) existing[i].remove();
-
-                rows.forEach((row, idx) => {
-                    if (idx === 0) {
-                        // Update first row
-                        const firstRow = tbody.querySelector('tr:not(.hidden)');
-                        if (firstRow) fillTrRow(firstRow, row);
-                        return;
-                    }
-                    addTrRow();
-                    const allRows = tbody.querySelectorAll('tr:not(.hidden)');
-                    fillTrRow(allRows[allRows.length - 1], row);
-                });
-                updateTrGrandTotal();
-                showToast('Import berhasil: ' + rows.length + ' baris', 'success');
-            } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
-        };
-        reader.readAsArrayBuffer(file);
-    };
-
-    function fillTrRow(row, data) {
-        const kode = String(data['Kode Item'] || data['Kode'] || data['SKU'] || data['sku'] || '').trim();
-        if (kode) {
-            const prod = products.find(p => p.sku === kode || p.name.toLowerCase().includes(kode.toLowerCase()));
-            if (prod) row.querySelector('.tr-prod').value = prod.id;
-        }
-        if (data['Keterangan']) row.querySelector('.tr-desc').value = String(data['Keterangan'] || '');
-        if (data['Jumlah'] || data['Qty'] || data['quantity']) row.querySelector('.tr-qty').value = Number(data['Jumlah'] || data['Qty'] || data['quantity']);
-        if (data['Harga'] || data['Price'] || data['price']) row.querySelector('.tr-price').value = Number(data['Harga'] || data['Price'] || data['price']);
-        if (data['Pot (%)'] || data['Disc'] || data['discount']) row.querySelector('.tr-disc').value = Number(data['Pot (%)'] || data['Disc'] || data['discount']);
-        if (data['Satuan'] || data['Unit'] || data['unit']) {
-            const u = units.find(u => (u.abbreviation || u.name).toLowerCase() === String(data['Satuan'] || data['Unit']).toLowerCase());
-            if (u) row.querySelector('.tr-unit').value = u.id;
-        }
-        if (data['Pesanan'] || data['Order']) row.querySelector('.tr-order').value = Number(data['Pesanan'] || data['Order']);
-        calcTrRowTotal(row.querySelector('.tr-qty'));
-    }
-
-    window.downloadTemplate = function() {
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet([
-            { 'Kode Item': '', 'Keterangan': '', 'Jenis': 'produk', 'Pesanan': 0, 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0 }
-        ]);
-        XLSX.utils.book_append_sheet(wb, ws, 'Template');
-        XLSX.writeFile(wb, 'template_penerimaan.xlsx');
-    };
-
     // ── Submit receiving ──
     window.submitReceiving = async function() {
         const rows = document.querySelectorAll('#tr-items-tbody tr:not(.hidden)');
@@ -1224,7 +1190,7 @@
         const payload = {
             receipt_number: document.getElementById('tr-receipt').value || 'BON-' + Date.now(),
             supplier_id: parseInt(document.getElementById('tr-supplier').value),
-            entity_id: parseInt(document.getElementById('tr-entity-id').value),
+            warehouse_id: parseInt(document.getElementById('tr-warehouse-id').value),
             received_date: document.getElementById('tr-date').value,
             items: items,
         };
@@ -1265,19 +1231,132 @@
             const res = await fetch('/api/warehouse/receiving-history');
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
-            if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada penerimaan</td></tr>'; return; }
-            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td></tr>`).join('');
-        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
+            if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada penerimaan</td></tr>'; return; }
+            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5"><button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button></td></tr>`).join('');
+        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
     }
 
-    function formatConvertedStock(qty, unitName) {
-        const num = parseFloat(qty) || 0;
-        if (unitName && unitName.toLowerCase().includes('pcs') && num >= 12) {
-            const dus = Math.floor(num / 12);
-            const sisaPcs = num % 12;
-            return `${num} Pcs (${dus} Dus${sisaPcs > 0 ? ' ' + sisaPcs + ' Pcs' : ''})`;
+    // ══════════════════════════════════════════════
+    //  KOREKSI PENERIMAAN BARANG (delta-based)
+    // ══════════════════════════════════════════════
+    window.openReceivingCorrectionModal = async function(receivingId) {
+        const modal = document.getElementById('receiving-correction-modal');
+        const body = document.getElementById('rc-items-body');
+        document.getElementById('rc-receipt-number').textContent = 'Memuat...';
+        body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>';
+        modal.dataset.currentReceivingId = receivingId;
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+
+        try {
+            const res = await fetch('/api/warehouse/receiving-detail/' + receivingId);
+            const data = await res.json();
+            document.getElementById('rc-receipt-number').textContent = data.receiving.receipt_number;
+
+            if (!data.items.length) {
+                body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada item</td></tr>';
+                return;
+            }
+
+            body.innerHTML = data.items.map(it => `
+                <tr class="border-b border-slate-50" data-item-id="${it.id}">
+                    <td class="px-3 py-2.5">
+                        <div class="font-bold text-slate-800">${it.product_name}</div>
+                        <div class="text-slate-400">${it.sku} · ${it.unit}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <div class="text-slate-500">Diterima: <b>${it.quantity_received}</b></div>
+                        <div class="text-slate-500">Sisa: <b>${it.quantity_remaining}</b></div>
+                        <input type="number" step="0.0001" placeholder="+/- delta" class="rc-delta w-24 mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="0">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" class="rc-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.purchase_price}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" min="0" max="100" class="rc-disc1 w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.discount_percent}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="number" step="0.01" min="0" max="100" class="rc-disc2 w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.second_discount_percent}">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <input type="text" class="rc-batch w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.batch_code || ''}" placeholder="Kode batch">
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                        <button onclick="saveReceivingItemCorrection(${it.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) {
+            body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-rose-500">Gagal memuat: ' + e.message + '</td></tr>';
         }
-        return `${num} ${unitName || 'Pcs'}`;
+    };
+
+    window.closeReceivingCorrectionModal = function() {
+        document.getElementById('receiving-correction-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
+    };
+
+    window.saveReceivingItemCorrection = async function(itemId, btn) {
+        const row = btn.closest('tr');
+        const payload = {
+            delta_quantity: parseFloat(row.querySelector('.rc-delta').value) || 0,
+            purchase_price: parseFloat(row.querySelector('.rc-price').value) || 0,
+            discount_percent: parseFloat(row.querySelector('.rc-disc1').value) || 0,
+            second_discount_percent: parseFloat(row.querySelector('.rc-disc2').value) || 0,
+            batch_code: row.querySelector('.rc-batch').value || null,
+        };
+
+        btn.disabled = true;
+        const originalText = btn.textContent;
+        btn.textContent = 'Menyimpan...';
+
+        try {
+            const res = await fetch('/api/warehouse/receiving-item/' + itemId, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (data.success) {
+                showToast(data.message || 'Koreksi tersimpan', 'success');
+                // Reload the modal's items to reflect the new baseline
+                const modal = document.getElementById('receiving-correction-modal');
+                if (modal && !modal.classList.contains('hidden') && modal.dataset.currentReceivingId) {
+                    openReceivingCorrectionModal(modal.dataset.currentReceivingId);
+                }
+            } else {
+                showToast('Gagal: ' + (data.message || 'Unknown'), 'error');
+            }
+        } catch (e) {
+            showToast('Error: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = originalText;
+        }
+    };
+
+    // Format base qty with any applicable container-unit conversions.
+    // Uses the conversion rules resolved by Product::stock_breakdown accessor
+    // (no hardcoded "Dus" or ÷5/÷12).
+    function fmtStockWithConversions(qty, baseUnit, conversions) {
+        const unit = baseUnit || 'Pcs';
+        if (!conversions || conversions.length === 0) {
+            return `${qty} ${unit}`;
+        }
+        const parts = conversions.map(c => {
+            let s = `${c.qty} ${c.unit}`;
+            if (c.remainder > 0) s += ` + ${c.remainder} ${unit}`;
+            return s;
+        }).filter(s => s).join(', ');
+        return `${qty} ${unit}` + (parts ? ` (${parts})` : '');
+    }
+
+    function formatConvertedStock(p) {
+        const breakdown = (p && p.stock_breakdown) || [];
+        const first = breakdown[0] || {};
+        const qty = (p && typeof p.total_stock !== 'undefined') ? parseFloat(p.total_stock) || 0 : 0;
+        const baseUnit = first.base_unit || (p && p.base_unit_name) || (p && p.base_unit) || 'Pcs';
+        return fmtStockWithConversions(qty, baseUnit, first.conversions || []);
     }
 
     // ══════════════════════════════════════════════
@@ -1325,7 +1404,7 @@
                             <span>Rak: ${p.rack_code}</span>
                         </div>
                     </div>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p.total_stock, p.base_unit)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p)}</span>
                 </div>`;
             }).join('');
             dropdown.classList.remove('hidden');
@@ -1589,17 +1668,6 @@
     window.showProductNotes = async function(productId) {
         showProductDetail(productId);
     };
-
-    // ══════════════════════════════════════════════
-    //  LOAD XLSX LIBRARY
-    // ══════════════════════════════════════════════
-    (function loadXlsx() {
-        if (typeof XLSX !== 'undefined') return;
-        const s = document.createElement('script');
-        s.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
-        s.onload = () => console.log('XLSX loaded');
-        document.head.appendChild(s);
-    })();
     </script>
     @include('partials.footer-scripts')
 </body>

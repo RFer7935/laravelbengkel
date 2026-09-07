@@ -15,6 +15,32 @@
                 </svg>
                 <span class="text-sm font-medium">Beranda</span>
             </a>
+
+            <!-- 2. Antrean Servis -->
+            <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
+                </svg>
+                <span class="text-sm font-medium">Antrean Servis</span>
+            </a>
+
+            <!-- 3. Riwayat Pengerjaan -->
+            <a href="{{ route('pegawai.riwayat') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'riwayat' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7.59a2 2 0 0 1 1.41.59l4.41 4.41A2 2 0 0 1 19 10.41V19a2 2 0 0 1-2 2Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 11h6M9 15h6M9 7h6" />
+                </svg>
+                <span class="text-sm font-medium">Riwayat Pengerjaan</span>
+            </a>
+
+            <!-- 4. Cek Stok -->
+            <a href="{{ route('pegawai.stok') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'stok' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.14-4.65A7.5 7.5 0 1 1 10.5 3a7.5 7.5 0 0 1 7.5 7.5Z" />
+                </svg>
+                <span class="text-sm font-medium">Cek Stok</span>
+            </a>
         </nav>
     </div>
 

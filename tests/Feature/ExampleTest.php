@@ -12,8 +12,15 @@ class ExampleTest extends TestCase
      */
     public function test_the_application_returns_a_successful_response(): void
     {
+        // Root '/' is intentionally redirected to '/choose-role' by design;
+        // do not assert 200 here. Follow the redirect to confirm landing page.
         $response = $this->get('/');
 
+        $response->assertRedirect('/choose-role');
         $response->assertStatus(302);
+
+        $welcome = $this->get($response->headers->get('Location'));
+
+        $welcome->assertOk();
     }
 }

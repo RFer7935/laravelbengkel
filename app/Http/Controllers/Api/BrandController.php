@@ -14,6 +14,11 @@ class BrandController extends Controller
         return response()->json(Brand::orderBy('name')->get());
     }
 
+    public function show(Brand $brand): JsonResponse
+    {
+        return response()->json($brand);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

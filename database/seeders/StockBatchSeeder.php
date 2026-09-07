@@ -68,6 +68,7 @@ class StockBatchSeeder extends Seeder
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
                 'purchase_price' => $hpp,
+                'unit_cost' => $hpp, // unit_cost = purchase_price (tanpa diskon)
                 'quantity_received' => 10,
                 'quantity_remaining' => 10,
                 'unit_id' => $pcs->id,
@@ -81,6 +82,7 @@ class StockBatchSeeder extends Seeder
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
                 'purchase_price' => $hpp * 1.05,
+                'unit_cost' => $hpp * 1.05,
                 'quantity_received' => 10,
                 'quantity_remaining' => 10,
                 'unit_id' => $pcs->id,
@@ -94,6 +96,7 @@ class StockBatchSeeder extends Seeder
                 'supplier_id' => $supplier->id,
                 'receiving_id' => $receiving->id,
                 'purchase_price' => $hpp * 1.1,
+                'unit_cost' => $hpp * 1.1,
                 'quantity_received' => 10,
                 'quantity_remaining' => 10,
                 'unit_id' => $pcs->id,

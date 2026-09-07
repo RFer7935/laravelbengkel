@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Dasbor Kasir - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir']])
+@include('partials.head', ['title' => 'Dasbor Kasir - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -15,12 +15,12 @@
             
             <!-- Statistics Cards Section -->
             <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <!-- 1. Transaksi Hari Ini -->
+<!-- 1. Transaksi Hari Ini -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Transaksi Hari Ini</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-tx-count" class="text-3xl font-extrabold text-slate-800 tracking-tight">24</span>
-                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+12%</span>
+                        <span id="stat-tx-count" class="text-3xl font-extrabold text-slate-800 tracking-tight">--</span>
+                        <span id="stat-tx-growth" class="text-xs font-extrabold text-[#12A26A] ml-1.5 hidden">+0%</span>
                     </div>
                 </div>
 
@@ -28,7 +28,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Omzet Hari Ini</span>
                     <div class="mt-2">
-                        <span id="stat-omset" class="text-3xl font-extrabold text-slate-800 tracking-tight">Rp 4.250.000</span>
+                        <span id="stat-omset" class="text-3xl font-extrabold text-slate-800 tracking-tight">--</span>
                     </div>
                 </div>
 
@@ -36,9 +36,9 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Stok Rendah</span>
                     <div class="flex items-baseline gap-1.5 mt-2">
-                        <span id="stat-stok-rendah" class="text-3xl font-extrabold text-slate-800 tracking-tight">3</span>
-                        <span class="text-xs font-semibold text-slate-400">iteô</span>
-                        <span class="text-[9px] font-extrabold text-amber-700 bg-amber-50/50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider ml-1.5">Peringatan</span>
+                        <span id="stat-stok-rendah" class="text-3xl font-extrabold text-slate-800 tracking-tight">--</span>
+                        <span class="text-[10px] font-semibold text-slate-400">item</span>
+                        <span id="low-stock-warning" class="text-[9px] font-extrabold text-amber-700 bg-amber-50/50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider ml-1.5 hidden">Peringatan</span>
                     </div>
                 </div>
 
@@ -46,15 +46,14 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-col justify-between">
                     <div>
                         <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pegawai Hadir</span>
-                        <span class="text-3xl font-extrabold text-slate-800 tracking-tight mt-2 block">4/5</span>
+                        <span id="stat-pegawai-hadir" class="text-3xl font-extrabold text-slate-800 tracking-tight mt-2 block">--</span>
                     </div>
-                    <!-- Avatars stack (identical plain color placeholders matching the screenshot exactly) -->
-                    <div class="flex items-center -space-x-1.5 mt-3">
+                    <!-- Avatars stack (dynamic via JS) -->
+                    <div id="avatar-stack" class="flex items-center -space-x-1.5 mt-3">
                         <div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0"></div>
                         <div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0"></div>
                         <div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0"></div>
                         <div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0"></div>
-                        <!-- Absent slot -->
                         <div class="w-7 h-7 rounded-full bg-[#4A5E70] border-2 border-white shadow-sm shrink-0"></div>
                     </div>
                 </div>
@@ -105,18 +104,25 @@
             <section>
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-lg font-bold text-slate-800 tracking-tight">Transaksi Terakhir</h2>
-                    <a href="#" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
-                        <span>Lihat Semua</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                    </a>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('dashboard-cashier-recent-table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                        <a href="#" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
+                            <span>Lihat Semua</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                            </svg>
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Table Card Container -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_25px_rgba(15,23,42,0.015)] overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600">
+                        <table id="dashboard-cashier-recent-table" class="w-full border-collapse text-left text-sm text-slate-600"
+                               data-readonly-table="Tabel transaksi hari ini di-populate via fetch('/api/sales') — data-readonly karena tidak ada endpoint update untuk baris tunggal, dan sinkronisasi real-time memerlukan permintaan baru.">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                     <th class="px-6 py-4">Waktu</th>
@@ -126,43 +132,8 @@
                                     <th class="px-6 py-4 text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-50 font-medium">
-                                <!-- Row 1 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">14:20</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">B 1234 XYZ</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">Omi AHM, Kanvas Rem</td>
-                                    <td class="px-6 py-4 text-right text-slate-800 font-semibold">Rp 125.000</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Lunas
-                                        </span>
-                                    </td>
-                                </tr>
-                                <!-- Row 2 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">13:45</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">F 5678 AA</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">Servis Ringan, Ganti Ban</td>
-                                    <td class="px-6 py-4 text-right text-slate-800 font-semibold">Rp 450.000</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Lunas
-                                        </span>
-                                    </td>
-                                </tr>
-                                <!-- Row 3 -->
-                                <tr class="hover:bg-slate-50/40 transition-colors">
-                                    <td class="px-6 py-4 text-slate-400 font-normal">13:10</td>
-                                    <td class="px-6 py-4 text-slate-800 font-semibold">D 9012 BC</td>
-                                    <td class="px-6 py-4 text-slate-500 font-normal">Aki MF, Busi Denso</td>
-                                    <td class="px-6 py-4 text-right text-slate-800 font-semibold">Rp 310.000</td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">
-                                            Lunas
-                                        </span>
-                                    </td>
-                                </tr>
+                            <tbody id="recent-transactions-tbody" class="divide-y divide-slate-50 font-medium">
+                                <tr><td colspan="5" class="px-6 py-8 text-center text-slate-400 text-sm">Memuat transaksi...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -173,44 +144,196 @@
     </main>
 
     <!-- Profile & Stats Synchronization -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Sync dynamic statistics
-            const sales = JSON.parse(localStorage.getItem("bengkel_sales") || "[]");
-            
-            // Count today's transactions
-            const txCount = 24 + sales.length;
-            const salesTotal = sales.reduce((acc, s) => acc + parseFloat(s.grandTotal || 0), 0);
-            const totalOmset = 4250000 + salesTotal;
-
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
+        // Helper functions
+        const formatRp = val => {
+            if (val == null || isNaN(val)) return '--';
+            return new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        };
 
-            const txCountEl = document.getElementById("stat-tx-count");
-            const omsetEl = document.getElementById("stat-omset");
-            if (txCountEl) txCountEl.innerText = txCount;
-            if (omsetEl) omsetEl.innerText = formatRp(totalOmset);
+        const formatTime = createdAt => {
+            if (!createdAt) return '--';
+            const date = new Date(createdAt);
+            return date.getHours().toString().padStart(2, '0') + ':' + date.getMinutes().toString().padStart(2, '0');
+        };
 
-            // Sync low stock count
-            const products = JSON.parse(localStorage.getItem("bengkel_products") || "[]");
-            const batches = JSON.parse(localStorage.getItem("bengkel_batches") || "[]");
-            
-            let lowStockCount = 0;
-            if (products.length > 0) {
-                products.forEach(p => {
-                    const matchedBatches = batches.filter(b => b.product === p.name || b.name === p.name);
-                    const totalRemaining = matchedBatches.reduce((acc, b) => acc + parseFloat(b.remaining || b.qty || 0), 0);
-                    if (totalRemaining <= 5) {
-                        lowStockCount++;
-                    }
-                });
-            } else {
-                lowStockCount = 3; // default
+        const getStatusBadge = (status) => {
+            const statusLower = (status || '').toLowerCase();
+            if (statusLower === 'completed' || statusLower === 'lunas') {
+                return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">Lunas</span>';
+            } else if (statusLower === 'paid') {
+                return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100/50 text-[10px] font-extrabold uppercase tracking-wide">Lunas</span>';
+            } else if (statusLower === 'in_progress' || statusLower === 'dalam proses') {
+                return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/50 text-[10px] font-extrabold uppercase tracking-wide">Berjalan</span>';
+            } else if (statusLower === 'draft') {
+                return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200/50 text-[10px] font-extrabold uppercase tracking-wide">Draft</span>';
+            } else if (statusLower === 'void') {
+                return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200/50 text-[10px] font-extrabold uppercase tracking-wide">Batal</span>';
             }
-            const lowStockEl = document.getElementById("stat-stok-rendah");
-            if (lowStockEl) lowStockEl.innerText = lowStockCount;
-        });
+            return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200/50 text-[10px] font-extrabold uppercase tracking-wide">' + (status || '--') + '</span>';
+        };
+
+        const formatRingkasanItem = (items, maxChars = 35) => {
+            if (!items || items.length === 0) return '-';
+            const names = items.map(i => i.product_name || 'Produk').slice(0, 3);
+            let text = names.join(', ');
+            if (text.length > maxChars) {
+                text = text.slice(0, maxChars - 3) + '...';
+            }
+            return text;
+        };
+
+        async function loadCashierDashboard() {
+            const now = new Date();
+            const dateParam = now.toISOString().split('T')[0];
+
+            // Initialize all stats to loading state
+            document.getElementById('stat-tx-count').innerText = '--';
+            document.getElementById('stat-omset').innerText = '--';
+            document.getElementById('stat-stok-rendah').innerText = '--';
+            document.getElementById('stat-pegawai-hadir').innerText = '--';
+            document.getElementById('avatar-stack').innerHTML = '';
+            document.getElementById('recent-transactions-tbody').innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400 text-sm">Memuat transaksi...</td></tr>';
+
+            // Hide growth indicator (we don't compare with previous period here)
+            document.getElementById('stat-tx-growth').classList.add('hidden');
+
+            try {
+                // Fetch all required data in parallel
+                const [salesRes, lowStockRes, attendancesRes, employeesRes] = await Promise.all([
+                    fetch('/api/sales?date=' + dateParam),
+                    fetch('/api/notifications/low-stock'),
+                    fetch('/api/attendances?status=Hadir'),
+                    fetch('/api/employees')
+                ]);
+
+                // 1. Transaction count & revenue
+                let salesData = [];
+                if (salesRes.ok) {
+                    salesData = await salesRes.json();
+                    const salesArray = Array.isArray(salesData) ? salesData : (salesData.data || []);
+                    const txCount = salesArray.length;
+                    const omset = salesArray.reduce((acc, s) => acc + (parseFloat(s.grand_total) || 0), 0);
+                    
+                    document.getElementById('stat-tx-count').innerText = txCount;
+                    document.getElementById('stat-omset').innerText = formatRp(omset);
+                } else {
+                    console.error('Gagal memuat data penjualan');
+                }
+
+                // 2. Low stock count
+                if (lowStockRes.ok) {
+                    const lowStockData = await lowStockRes.json();
+                    const lowStockCount = lowStockData.total || (lowStockData.data ? lowStockData.data.length : 0);
+                    const lowStockEl = document.getElementById('stat-stok-rendah');
+                    if (lowStockCount > 0) {
+                        lowStockEl.innerText = lowStockCount;
+                        document.getElementById('low-stock-warning').classList.remove('hidden');
+                    } else {
+                        lowStockEl.innerText = '0';
+                    }
+                } else {
+                    console.error('Gagal memuat data stok rendah');
+                }
+
+                // 3. Employees present (today) & total
+                let attendancesData = [];
+                let employeesData = [];
+                let employeesError = false;
+                
+                if (attendancesRes.ok) {
+                    attendancesData = await attendancesRes.json();
+                } else {
+                    console.error('Gagal memuat data kehadiran');
+                    employeesError = true;
+                }
+                if (employeesRes.ok) {
+                    employeesData = await employeesRes.json();
+                } else {
+                    console.error('Gagal memuat data pegawai');
+                    employeesError = true;
+                }
+
+                if (!employeesError) {
+                    const presentCount = Array.isArray(attendancesData) ? attendancesData.length : 0;
+                    const totalEmployees = Array.isArray(employeesData) ? employeesData.length : 
+                                             (employeesData.data ? employeesData.data.length : 0);
+                    
+                    document.getElementById('stat-pegawai-hadir').innerText = presentCount + '/' + totalEmployees;
+                    renderAvatars(attendancesData, employeesData);
+                }
+
+                // 4. Recent transactions table
+                renderRecentTransactions(salesData);
+
+            } catch (e) {
+                console.error('Error loading dashboard data:', e);
+                // Keep -- placeholders
+            }
+        }
+
+        function renderAvatars(attendances, employees) {
+            const container = document.getElementById('avatar-stack');
+            if (!container) return;
+
+            // Employee IDs present today (from attendance records that include the employee relation)
+            const presentIds = new Set(
+                attendances.map(a => a.employee_id || (a.employee && a.employee.id))
+            );
+
+            const employeeList = Array.isArray(employees) ? employees : (employees.data || []);
+            const activeEmployees = employeeList.filter(e => e.is_active !== false);
+
+            // Build avatars: present (light) first, then absent (dark), max 5
+            let html = '';
+            let presentShown = 0;
+            let absentShown = 0;
+            const maxAvatars = Math.min(activeEmployees.length, 5);
+
+            for (const emp of activeEmployees) {
+                if (presentShown + absentShown >= maxAvatars) break;
+                const isPresent = presentIds.has(emp.id);
+                if (isPresent && presentShown < maxAvatars) {
+                    html += '<div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0" title="' + (emp.name || 'Karyawan') + '"></div>';
+                    presentShown++;
+                } else if (!isPresent && absentShown < (maxAvatars - presentShown)) {
+                    html += '<div class="w-7 h-7 rounded-full bg-[#4A5E70] border-2 border-white shadow-sm shrink-0" title="' + (emp.name || 'Karyawan') + ' (tidak hadir)"></div>';
+                    absentShown++;
+                }
+            }
+
+            container.innerHTML = html;
+        }
+
+        function renderRecentTransactions(salesData) {
+            const tbody = document.getElementById('recent-transactions-tbody');
+            if (!tbody) return;
+
+            const salesArray = Array.isArray(salesData) ? salesData : (salesData.data || []);
+            const recent = salesArray.slice(0, 5);
+
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada transaksi hari ini.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = recent.map(sale => {
+                const items = sale.items || [];
+                return '<tr class="hover:bg-slate-50/40 transition-colors">' +
+                    '<td class="px-6 py-4 text-slate-400 font-normal">' + formatTime(sale.created_at) + '</td>' +
+                    '<td class="px-6 py-4 text-slate-800 font-semibold">' + (sale.plate_number || '-') + '</td>' +
+                    '<td class="px-6 py-4 text-slate-500 font-normal">' + formatRingkasanItem(items) + '</td>' +
+                    '<td class="px-6 py-4 text-right text-slate-800 font-semibold">' + formatRp(sale.grand_total) + '</td>' +
+                    '<td class="px-6 py-4 text-center">' + getStatusBadge(sale.status) + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+
+        // Initialize on DOM ready
+        document.addEventListener("DOMContentLoaded", loadCashierDashboard);
     </script>
     @include('partials.footer-scripts')
 </body>

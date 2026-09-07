@@ -84,11 +84,16 @@ class FifoStockService
             $batch->quantity_remaining -= $deducted;
             $batch->save();
 
-            // Record the HPP at sale snapshot
+// Record the HPP at sale snapshot
+            // Gunakan unit_cost (harga beli setelah diskon) jika ada (> 0),
+            // atau fallback ke purchase_price untuk batch legacy tanpa unit_cost.
+            // Fallback hanya diperlukan untuk batch yang dibuat sebelum
+            // penambahan kolom unit_cost (issue: biaya kotor masih dipakai).
+            $hpp = ($batch->unit_cost ?? 0) > 0 ? $batch->unit_cost : $batch->purchase_price;
             $saleItem->itemBatches()->create([
                 'stock_batch_id' => $batch->id,
                 'quantity_deducted' => $deducted,
-                'hpp_at_sale' => $batch->purchase_price,
+                'hpp_at_sale' => $hpp,
             ]);
 
             $remainingToDeduct -= $deducted;

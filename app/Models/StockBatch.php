@@ -2,26 +2,34 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockBatch extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'product_id',
+        'product_detail_id',
         'entity_id',
+        'warehouse_id',
         'supplier_id',
         'receiving_id',
         'purchase_price',
+        'unit_cost',
         'quantity_received',
         'quantity_remaining',
         'unit_id',
         'received_at',
         'discount_amount',
+        'batch_code',
     ];
 
     protected $casts = [
         'purchase_price' => 'decimal:2',
+        'unit_cost' => 'decimal:2',
         'quantity_received' => 'decimal:4',
         'quantity_remaining' => 'decimal:4',
         'received_at' => 'datetime',
@@ -33,9 +41,19 @@ class StockBatch extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function productDetail(): BelongsTo
+    {
+        return $this->belongsTo(ProductDetail::class);
+    }
+
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function supplier(): BelongsTo

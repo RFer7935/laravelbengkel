@@ -74,6 +74,10 @@ class ExpenseController extends Controller
 
     public function update(Request $request, Expense $expense): JsonResponse
     {
+        if ($expense->status !== 'pending') {
+            return response()->json(['message' => 'Pengeluaran yang sudah diproses (disetujui/ditolak) tidak bisa diedit.'], 422);
+        }
+
         $validated = $request->validate([
             'description'     => 'string|max:255',
             'category'        => 'string|max:100',

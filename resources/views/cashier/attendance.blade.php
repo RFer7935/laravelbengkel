@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Absensi & HR Kasir - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir']])
+@include('partials.head', ['title' => 'Absensi & HR Kasir - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -121,17 +121,21 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Pengajuan Kasbon</h3>
                         <p class="text-slate-400 text-xs mt-0.5">Daftar kasbon yang diajukan hari ini. Membutuhkan persetujuan Super Admin.</p>
                     </div>
+                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('kasbon-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                        Salin Tabel
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600">
+                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/kasbons">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-6 py-3">Nama Pegawai</th>
-                                <th class="px-6 py-3">Waktu Pengajuan</th>
-                                <th class="px-6 py-3">Jumlah Kasbon</th>
-                                <th class="px-6 py-3">Alasan</th>
-                                <th class="px-6 py-3 text-center">Status</th>
+                                <th class="px-6 py-3" data-readonly>Nama Pegawai</th>
+                                <th class="px-6 py-3" data-readonly>Waktu Pengajuan</th>
+                                <th class="px-6 py-3" data-field="amount" data-type="number">Jumlah Kasbon</th>
+                                <th class="px-6 py-3" data-field="reason" data-type="text">Alasan</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Status</th>
                             </tr>
                         </thead>
                         <tbody id="kasbon-table-body" class="divide-y divide-slate-50 font-medium">
@@ -145,9 +149,11 @@
     </main>
 
     <!-- JS Logic: Attendance + Kasbon from DB -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
+        let kasbonPendingData = {};
 
         function csrfHeaders() {
             return {
@@ -259,21 +265,24 @@
                 const tbody = document.getElementById('kasbon-table-body');
                 tbody.innerHTML = '';
 
+                kasbonPendingData = {};
                 let total = 0;
                 let count = 0;
                 if (Array.isArray(data)) {
                     data.forEach(k => {
                         total += parseFloat(k.amount || 0);
                         count++;
+                        kasbonPendingData[k.id] = k;
                         const empName = k.employee?.name || k.employee_name || '-';
                         const timeStr = k.created_at ? new Date(k.created_at).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/30 transition-colors';
+                        tr.dataset.id = k.id;
                         tr.innerHTML = `
                             <td class="px-6 py-4 text-slate-800 font-semibold">${empName}</td>
                             <td class="px-6 py-4 text-slate-400 font-normal">${timeStr}</td>
-                            <td class="px-6 py-4 text-slate-800 font-bold">${formatRp(k.amount)}</td>
-                            <td class="px-6 py-4 text-slate-500 font-normal">${k.reason || '-'}</td>
+                            <td class="px-6 py-4 text-slate-800 font-bold" data-field="amount" data-value="${k.amount}">${formatRp(k.amount)}</td>
+                            <td class="px-6 py-4 text-slate-500 font-normal" data-field="reason" data-value="${(k.reason || '').replace(/"/g, '&quot;')}">${k.reason || '-'}</td>
                             <td class="px-6 py-4 text-center">
                                 <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">Menunggu Persetujuan</span>
                             </td>
@@ -287,6 +296,27 @@
                 console.error('Load kasbon fail:', e);
             }
         }
+
+        // ===== Click-to-edit: kasbon reason (anytime) / amount (server also re-checks
+        // status=pending + super_admin role -- this view only ever lists pending kasbons,
+        // but the guard still lives on the server, not just by hiding the UI). Wired via
+        // the global data-editable mechanism (see inline-table-tools.js); this listener
+        // just reformats the saved cell and keeps the pending-total badge in sync. =====
+
+        document.getElementById('kasbon-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, field, value, record, recordId } = e.detail;
+            if (record) kasbonPendingData[recordId] = record;
+
+            if (field === 'amount') {
+                td.dataset.value = String(value);
+                td.textContent = formatRp(value);
+                totalKasbonPending = Object.values(kasbonPendingData).reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+                document.getElementById('total-kasbon-pending').innerText = formatRp(totalKasbonPending);
+            } else if (field === 'reason') {
+                td.dataset.value = value || '';
+                td.textContent = value || '-';
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', async () => {
             await loadEmployees();

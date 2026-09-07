@@ -187,20 +187,30 @@ class CatalogController extends Controller
             $query->where('brand_id', $request->brand_id);
         }
 
-        $products = $query->get()->map(function ($p) use ($priceField) {
+        // Search term (nama / SKU / alias / barcode). Uses Product::scopeSearch
+        // (FULLTEXT on mysql, LIKE fallback elsewhere). AND-combined with the
+        // category/brand filters above — search narrows, it does not replace them.
+        if ($request->filled('q') && trim((string) $request->input('q')) !== '') {
+            $query->search($request->input('q'));
+        }
+
+        $products = $query->get()->map(function ($p) use ($priceField, $priceTier) {
             $totalStock = StockBatch::where('product_id', $p->id)
                 ->where('quantity_remaining', '>', 0)
                 ->sum('quantity_remaining');
 
             return [
-                'id'       => $p->id,
-                'sku'      => $p->sku,
-                'name'     => $p->name,
-                'category' => $p->category?->name ?? '-',
-                'brand'    => $p->brand?->name ?? '-',
-                'unit'     => $p->baseUnit?->abbreviation ?? '-',
-                'price'    => (float) $p->{$priceField},
-                'stock'    => (float) $totalStock,
+                'id'          => $p->id,
+                'sku'         => $p->sku,
+                'name'        => $p->name,
+                'category'    => $p->category?->name ?? '-',
+                'category_id' => $p->category_id,
+                'brand'       => $p->brand?->name ?? '-',
+                'brand_id'    => $p->brand_id,
+                'unit'        => $p->baseUnit?->abbreviation ?? '-',
+                'price'       => (float) $p->{$priceField},
+                'price_tier'  => min(max($priceTier, 1), 4),
+                'stock'       => (float) $totalStock,
             ];
         });
 

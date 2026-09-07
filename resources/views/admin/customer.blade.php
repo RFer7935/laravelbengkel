@@ -93,19 +93,25 @@
 
                     <!-- Customers List Table -->
                     <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
-                        <div class="p-6 border-b border-slate-100">
+                        <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Pelanggan Terdaftar</h3>
+                            <button type="button" id="btn-copy-selected-customers" onclick="copySelectedCustomerRows()" disabled
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                Salin Baris Terpilih
+                            </button>
                         </div>
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600">
+                            <table class="w-full border-collapse text-left text-sm text-slate-600"
+                                   data-editable data-resource="/api/customers" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                        <th class="px-6 py-4">Nama Pelanggan</th>
-                                        <th class="px-6 py-4">No. Kontak</th>
-                                        <th class="px-6 py-4">Alamat</th>
-                                        <th class="px-6 py-4 text-center">Jenis Usaha</th>
-                                        <th class="px-6 py-4 text-center">Tingkatan Harga</th>
-                                        <th class="px-6 py-4 text-center">Aksi</th>
+                                        <th class="px-4 py-4 w-10" data-readonly><input type="checkbox" id="customer-select-all" onchange="toggleSelectAllCustomerRows(this)"></th>
+                                        <th class="px-6 py-4" data-field="name" data-type="text">Nama Pelanggan</th>
+                                        <th class="px-6 py-4" data-field="phone" data-type="text">No. Kontak</th>
+                                        <th class="px-6 py-4" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-6 py-4 text-center" data-field="business_type" data-type="select" data-options="customerBusinessTypes">Jenis Usaha</th>
+                                        <th class="px-6 py-4 text-center" data-field="price_tier" data-type="select" data-options="customerPriceTiers">Tingkatan Harga</th>
+                                        <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="customer-table-body" class="divide-y divide-slate-50 font-medium">
@@ -137,6 +143,7 @@
     </main>
 
     <!-- JS Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         const API_BASE = '/api/customers';
         let customers = [];
@@ -197,8 +204,6 @@
                 resetForm();
                 loadCustomers(document.getElementById('search-input').value);
                 showToast(isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!');
-            } catch (err) {
-                Swal.fire('Berhasil', isEdit ? 'Pelanggan berhasil diperbarui!' : 'Pelanggan berhasil disimpan!', 'success');
             } catch (err) {
                 Swal.fire('Error', 'Terjadi kesalahan saat menyimpan.', 'error');
             }
@@ -324,6 +329,21 @@
 
         // ========== Render ==========
 
+        const businessTypeLabels = { retail: 'Retail', bengkel: 'Bengkel', langganan: 'Langganan', dealer: 'Dealer' };
+        const businessTypeColors = { retail: 'bg-slate-100 text-slate-600', bengkel: 'bg-emerald-50 text-emerald-700', langganan: 'bg-sky-50 text-sky-700', dealer: 'bg-indigo-50 text-indigo-700' };
+
+        function businessTypeBadgeHtml(bt) {
+            bt = bt || 'retail';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${businessTypeColors[bt]}">${businessTypeLabels[bt] || bt}</span>`;
+        }
+
+        function tierBadgeHtml(tier) {
+            tier = parseInt(tier) || 1;
+            const tierName = tier === 4 ? 'Tier 4 - Dealer' : (tier === 3 ? 'Tier 3 - Agen' : (tier === 2 ? 'Tier 2 - Grosir' : 'Tier 1 - Eceran'));
+            const tierColor = tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
+            return `<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">${tierName}</span>`;
+        }
+
         function renderCustomerTable() {
             const tbody = document.getElementById('customer-table-body');
             const emptyState = document.getElementById('empty-state');
@@ -339,41 +359,92 @@
             customers.forEach(c => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/40 transition-colors cursor-pointer';
+                tr.dataset.id = c.id;
                 tr.onclick = (e) => {
-                    if (!e.target.closest('button')) {
+                    if (!e.target.closest('button, input, td[data-field]')) {
                         showHistory(c.id);
                         highlightRow(tr);
                     }
                 };
 
-                const tierName = c.price_tier === 4 ? 'Tier 4 - Dealer' : (c.price_tier === 3 ? 'Tier 3 - Agen' : (c.price_tier === 2 ? 'Tier 2 - Grosir' : 'Tier 1 - Eceran'));
-                const tierColor = c.price_tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (c.price_tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (c.price_tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
-
-                const typeLabels = { retail: 'Retail', bengkel: 'Bengkel', langganan: 'Langganan', dealer: 'Dealer' };
-                const typeColors = { retail: 'bg-slate-100 text-slate-600', bengkel: 'bg-emerald-50 text-emerald-700', langganan: 'bg-sky-50 text-sky-700', dealer: 'bg-indigo-50 text-indigo-700' };
-                const bt = c.business_type || 'retail';
-
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-bold">${c.name}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal font-mono">${c.phone || '-'}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${c.address || '-'}</td>
-                    <td class="px-6 py-4 text-center">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${typeColors[bt]}">
-                            ${typeLabels[bt] || bt}
-                        </span>
+                    <td class="px-4 py-4" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="customer-row-check" onchange="updateCopySelectedCustomerState()">
                     </td>
-                    <td class="px-6 py-4 text-center">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">
-                            ${tierName}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 text-center text-xs whitespace-nowrap">
+                    <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${c.name}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal font-mono" data-field="phone" data-value="${c.phone || ''}">${c.phone || '-'}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal" data-field="address" data-value="${c.address || ''}">${c.address || '-'}</td>
+                    <td class="px-6 py-4 text-center" data-field="business_type" data-value="${c.business_type || 'retail'}">${businessTypeBadgeHtml(c.business_type)}</td>
+                    <td class="px-6 py-4 text-center" data-field="price_tier" data-value="${c.price_tier || 1}">${tierBadgeHtml(c.price_tier)}</td>
+                    <td class="px-6 py-4 text-center text-xs whitespace-nowrap customer-row-actions">
                         <button onclick="event.stopPropagation(); editCustomer('${c.id}')" class="text-amber-600 hover:text-amber-800 hover:underline mr-2">Edit</button>
                         <button onclick="event.stopPropagation(); deleteCustomer('${c.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        // ========== Click-to-edit: fully declarative now, see the
+        // data-editable/data-resource/data-field/... attributes on the table above.
+        // TableRowTools (public/js/inline-table-tools.js) handles clicking, saving,
+        // errors, and re-wiring after this file's own re-renders automatically -- no
+        // per-cell JS here. This page only needs to register the two select option
+        // lists once, and refresh its own badge coloring after a save (the generic
+        // renderer only shows plain option labels, not this page's colored badges).
+
+        TableRowTools.setOptions('customerBusinessTypes', [
+            { value: 'retail', label: 'Retail' },
+            { value: 'bengkel', label: 'Bengkel' },
+            { value: 'langganan', label: 'Langganan' },
+            { value: 'dealer', label: 'Dealer' },
+        ]);
+        TableRowTools.setOptions('customerPriceTiers', [
+            { value: '1', label: 'Tier 1: Eceran' },
+            { value: '2', label: 'Tier 2: Grosir' },
+            { value: '3', label: 'Tier 3: Agen' },
+            { value: '4', label: 'Tier 4: Dealer' },
+        ]);
+
+        document.getElementById('customer-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const idx = customers.findIndex(c => c.id == e.detail.recordId);
+            if (idx !== -1 && e.detail.record) customers[idx] = e.detail.record;
+            renderCustomerTable();
+        });
+
+        // ========== Copy selected rows (TSV) ==========
+
+        function toggleSelectAllCustomerRows(checkbox) {
+            document.querySelectorAll('#customer-table-body .customer-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedCustomerState();
+        }
+
+        function updateCopySelectedCustomerState() {
+            const checked = document.querySelectorAll('#customer-table-body .customer-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-customers');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedCustomerRows() {
+            const checked = document.querySelectorAll('#customer-table-body .customer-row-check:checked');
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.id);
+            const rows = customers.filter(c => ids.includes(String(c.id))).map(c => [
+                c.name, c.phone || '', c.address || '', c.business_type || '', c.price_tier || '',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Nama Pelanggan', 'No. Kontak', 'Alamat', 'Jenis Usaha', 'Tingkatan Harga'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         function highlightRow(activeTr) {
@@ -423,8 +494,6 @@
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-        }
-
         }
     </script>
     @include('partials.footer-scripts')

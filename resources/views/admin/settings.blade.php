@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro', 'allowedRoles' => ['admin']])
+@include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -33,22 +33,29 @@
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
                         <div class="flex justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
-                            <button onclick="openUserModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                </svg>
-                                <span>Tambah Pengguna</span>
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btn-copy-selected-users" onclick="copySelectedUserRows()" disabled
+                                    class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                    Salin Baris Terpilih
+                                </button>
+                                <button onclick="openUserModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    <span>Tambah Pengguna</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm text-slate-600">
+                            <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                        <th class="px-4 py-3">Nama Lengkap</th>
-                                        <th class="px-4 py-3">Nama Pengguna</th>
-                                        <th class="px-4 py-3">Peran Akses (Role)</th>
-                                        <th class="px-4 py-3 text-center">Aksi</th>
+                                        <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
+                                        <th class="px-4 py-3" data-field="name" data-type="text">Nama Lengkap</th>
+                                        <th class="px-4 py-3" data-readonly>Nama Pengguna</th>
+                                        <th class="px-4 py-3" data-field="role" data-type="select" data-options="userRoleOptions">Peran Akses (Role)</th>
+                                        <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="users-table-body" class="divide-y divide-slate-100 font-medium">
@@ -78,21 +85,30 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang: Gudang A, Gudang B, Gudang C. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
-                    <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Tambah Gudang</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openEntityModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Tambah Gudang</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-6 py-4">Nama Gudang</th>
-                                <th class="px-6 py-4">Deskripsi</th>
-                                <th class="px-6 py-4 text-center">Status</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
+                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Gudang</th>
+                                <th class="px-6 py-4" data-field="description" data-type="text">Deskripsi</th>
+                                <!-- is_active is intentionally readonly here -- stays behind the
+                                existing "Nonaktifkan" button, per the agreed edit boundary. -->
+                                <th class="px-6 py-4 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="entity-table-body" class="divide-y divide-slate-100 font-medium">
@@ -107,26 +123,52 @@
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Tipe: Asset, Liabilitas, Ekuitas, Revenue, Expense.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Mengikuti standar Daftar Akun/Perkiraan resmi (8 grup, hierarki Header/Detail).</p>
                     </div>
-                    <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Tambah Akun</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-coa" onclick="copySelectedCoaRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openCoaModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Tambah Akun</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="px-6 pt-4 flex items-center gap-3">
+                    <label for="coa-group-filter" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Filter Grup</label>
+                    <select id="coa-group-filter" onchange="renderCoaTable()"
+                        class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-semibold focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">Semua Grup</option>
+                        <option value="1">1 — Aktiva</option>
+                        <option value="2">2 — Kewajiban</option>
+                        <option value="3">3 — Modal</option>
+                        <option value="4">4 — Pendapatan</option>
+                        <option value="5">5 — HPP</option>
+                        <option value="6">6 — Biaya</option>
+                        <option value="7">7 — Pendapatan Lain</option>
+                        <option value="8">8 — Biaya Lain</option>
+                    </select>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-6 py-4">Kode</th>
-                                <th class="px-6 py-4">Nama Akun</th>
-                                <th class="px-6 py-4">Tipe</th>
-                                <th class="px-6 py-4 text-center">Saldo Normal</th>
-                                <th class="px-6 py-4 text-center">Entitas</th>
-                                <th class="px-6 py-4 text-center">Status</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
+                                <th class="px-6 py-4" data-field="code" data-type="text">Kode</th>
+                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Akun</th>
+                                <th class="px-6 py-4 text-center" data-field="node_type" data-type="select" data-options="coaNodeTypes">H/D</th>
+                                <th class="px-6 py-4" data-field="type" data-type="select" data-options="coaAccountTypes">Tipe</th>
+                                <th class="px-6 py-4 text-center" data-field="normal_balance" data-type="select" data-options="coaNormalBalances">Saldo Normal</th>
+                                <th class="px-6 py-4" data-field="parent_id" data-type="select" data-options="coaParentAccounts">Induk</th>
+                                <th class="px-6 py-4 text-center" data-field="entity_id" data-type="select" data-options="coaEntities">Entitas</th>
+                                <th class="px-6 py-4 text-center" data-field="is_cash_bank" data-type="select" data-options="coaYesNo">Kas/Bank</th>
+                                <th class="px-6 py-4" data-field="currency" data-type="text">Mata Uang</th>
+                                <th class="px-6 py-4 text-center" data-field="is_active" data-type="select" data-options="coaActiveStatus">Status</th>
+                                <th class="px-6 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="coa-table-body" class="divide-y divide-slate-100 font-medium">
@@ -176,24 +218,34 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kirim pengumuman berjalan ke seluruh layar pengguna (Gudang, Kasir, Staf).</p>
                     </div>
-                    <button onclick="openAnnouncementModal()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                        <span>Buat Pengumuman</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-announcements" onclick="copySelectedAnnouncementRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="openAnnouncementModal()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                            <span>Buat Pengumuman</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-6 py-3">Judul Pengumuman</th>
-                                <th class="px-6 py-3">Isi Pesan</th>
-                                <th class="px-6 py-3">Target Peran</th>
-                                <th class="px-6 py-3 text-center">Status</th>
-                                <th class="px-6 py-3 text-center">Aksi</th>
+                                <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
+                                <th class="px-6 py-3" data-field="title" data-type="text">Judul Pengumuman</th>
+                                <th class="px-6 py-3" data-field="content" data-type="text">Isi Pesan</th>
+                                <!-- target_roles is an ARRAY of role strings, but the inline-select
+                                 mechanism (single-value select) cannot emit an array — see BUTUH
+                                 FRONTEND in the report. is_active (boolean) is editable below. -->
+                                <th class="px-6 py-3" data-readonly>Target Peran</th>
+                                <th class="px-6 py-3 text-center" data-field="is_active" data-type="select" data-options="yesNoStatus">Status</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="announcement-table-body" class="divide-y divide-slate-100">
-                            <tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Memuat pengumuman...</td></tr>
+                            <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Memuat pengumuman...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -206,17 +258,24 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis.</p>
                     </div>
-                    <button onclick="savePermissions()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                        </svg>
-                        <span>Simpan Hak Akses</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-permissions" onclick="copySelectedPermissionRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="savePermissions()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            <span>Simpan Hak Akses</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Matriks izin per-peran memakai checkbox + tombol 'Simpan Hak Akses' batch tersendiri (savePermissions()), bukan click-to-edit -- setiap sel adalah toggle boolean per role x modul, bukan nilai tunggal yang cocok dengan pola click-to-edit satu-sel.">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-3 py-4 w-8"><input type="checkbox" id="permission-select-all" onchange="toggleSelectAllPermissionRows(this)"></th>
                                 <th class="px-6 py-4">Modul / Fitur</th>
                                 <th class="px-6 py-4 text-center">Group</th>
                                 <th class="px-6 py-4 text-center">Super Admin</th>
@@ -239,16 +298,30 @@
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem.</p>
                     </div>
-                    <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-copy-selected-audit" onclick="copySelectedAuditRows()" disabled
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                            Salin Baris Terpilih
+                        </button>
+                        <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600">
+                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/audit-logs">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-6 py-4">Waktu</th>
-                                <th class="px-6 py-4">Pengguna</th>
-                                <th class="px-6 py-4">Aksi / Tindakan</th>
-                                <th class="px-6 py-4">Detail Catatan</th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
+                                <th class="px-6 py-4" data-readonly>Waktu</th>
+                                <th class="px-6 py-4" data-readonly>Pengguna</th>
+                                <!-- Editable per the user's final "semua data harus bisa diedit"
+                                decision, applied explicitly to Log Audit too -- see
+                                AuditLogController::update() for the tradeoff this accepts. -->
+                                <th class="px-6 py-4" data-field="action" data-type="text">Aksi / Tindakan</th>
+                                <!-- "Detail Catatan" is AuditLog::getDetailsAttribute(), derived from
+                                action+module at read time -- not a stored column, so it can't carry
+                                its own data-field. Editing the Aksi cell (a real column) changes what
+                                this text says on next render, same net effect. -->
+                                <th class="px-6 py-4" data-readonly>Detail Catatan</th>
                             </tr>
                         </thead>
                         <tbody id="audit-table-body" class="divide-y divide-slate-100 font-medium">
@@ -442,6 +515,27 @@
                         </select>
                     </div>
                 </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="coa-node-type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Hierarki</label>
+                        <select id="coa-node-type" onchange="toggleCoaNodeTypeFields()"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="detail">Detail (bisa diposting)</option>
+                            <option value="header">Header (induk, tidak diposting)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="coa-parent" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Induk Akun</label>
+                        <select id="coa-parent"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="">Tanpa Induk (Root)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="coa-cash-bank-wrap" class="flex items-center gap-2">
+                    <input type="checkbox" id="coa-cash-bank" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600">
+                    <label for="coa-cash-bank" class="text-xs font-semibold text-slate-600">Tandai sebagai akun Kas/Bank</label>
+                </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
                     <button type="button" onclick="closeCoaModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
@@ -452,6 +546,7 @@
     </div>
 
     <!-- JS Pengaturan & User management -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let users = [];
         let auditLogs = [];
@@ -495,19 +590,21 @@
             tbody.innerHTML = "";
 
             if (allPermissions.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 font-medium">Belum ada data permission.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400 font-medium">Belum ada data permission.</td></tr>`;
                 return;
             }
 
             allPermissions.forEach(perm => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.permId = perm.id;
 
                 const isKasir = rolePermissionMap['kasir'].includes(perm.id);
                 const isGudang = rolePermissionMap['gudang'].includes(perm.id);
                 const isPegawai = rolePermissionMap['pegawai'].includes(perm.id);
 
                 tr.innerHTML = `
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="permission-row-check" onchange="updateCopySelectedPermissionState()"></td>
                     <td class="px-6 py-4">
                         <span class="text-slate-800 font-bold block text-sm">${perm.label}</span>
                         <span class="text-xs text-slate-500 font-mono font-medium block mt-0.5">${perm.name}</span>
@@ -535,6 +632,44 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== Permission matrix: copy-only. Saving stays via savePermissions()/checkboxes, untouched. =====
+
+        function toggleSelectAllPermissionRows(checkbox) {
+            document.querySelectorAll('#permissions-table-body .permission-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedPermissionState();
+        }
+
+        function updateCopySelectedPermissionState() {
+            const checked = document.querySelectorAll('#permissions-table-body .permission-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-permissions');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedPermissionRows() {
+            const checked = document.querySelectorAll('#permissions-table-body .permission-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.permId));
+            const rows = allPermissions.filter(p => ids.includes(p.id)).map(p => [
+                p.label, p.group || 'Umum',
+                rolePermissionMap['kasir'].includes(p.id) ? 'Ya' : 'Tidak',
+                rolePermissionMap['gudang'].includes(p.id) ? 'Ya' : 'Tidak',
+                rolePermissionMap['pegawai'].includes(p.id) ? 'Ya' : 'Tidak',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Modul/Fitur', 'Group', 'Kasir', 'Staf Gudang', 'Pegawai'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         function toggleRolePerm(role, permId, isChecked) {
@@ -594,6 +729,17 @@
                 .catch(err => console.error("Gagal memuat log audit:", err));
         }
 
+        function userRoleBadgeHtml(roleName) {
+            if (roleName === 'super_admin') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>';
+            if (roleName === 'kasir') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>';
+        }
+
+        function userNameDisplayHtml(u) {
+            const escaped = String(u.name).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
+            return u.is_active ? escaped : `${escaped} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
+        }
+
         function renderUsersTable() {
             const tbody = document.getElementById("users-table-body");
             tbody.innerHTML = "";
@@ -601,32 +747,33 @@
             users.forEach((u, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.userId = u.id;
 
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
-                const roleBadge = roleName === 'super_admin' 
-                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>'
-                    : (roleName === 'kasir'
-                        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>'
-                        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>');
+                const roleVal = roleName === 'super_admin' ? 'admin' : roleName;
 
+                const isProtected = u.username === 'admin_bengkel';
                 // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
-                const actionsHtml = u.username === 'admin_bengkel'
+                const actionsHtml = isProtected
                     ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
-                    : `<div class="flex justify-center gap-3">
+                    : `<div class="flex justify-center gap-3 user-row-actions">
                         <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
 
-                const nameDisplay = u.is_active 
-                    ? u.name 
-                    : `${u.name} <span class="text-xs font-normal text-rose-500 italic">(Nonaktif)</span>`;
+                // The protected admin_bengkel row uses data-locked-field instead of
+                // data-field so the delegated click handler ignores it -- prevents
+                // editing the account this system relies on to avoid a total lockout.
+                const f = isProtected ? 'data-locked-field' : 'data-field';
 
                 tr.innerHTML = `
-                    <td class="px-4 py-4 text-slate-800 font-bold">${nameDisplay}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
+                    <td class="px-4 py-4 text-slate-800 font-bold" ${f}="name" data-value="${String(u.name).replace(/"/g, '&quot;')}">${userNameDisplayHtml(u)}</td>
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
-                    <td class="px-4 py-4">${roleBadge}</td>
+                    <td class="px-4 py-4" ${f}="role" data-value="${roleVal}">${userRoleBadgeHtml(roleName)}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
+                tr.dataset.id = u.id;
                 tbody.appendChild(tr);
             });
 
@@ -635,6 +782,72 @@
             document.getElementById("stat-user-count").innerText = `${activeUsers} Akun`;
         }
 
+        // ===== Users: copy selected + inline edit =====
+
+        function toggleSelectAllUserRows(checkbox) {
+            document.querySelectorAll('#users-table-body .user-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedUserState();
+        }
+
+        function updateCopySelectedUserState() {
+            const checked = document.querySelectorAll('#users-table-body .user-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-users');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedUserRows() {
+            const checked = document.querySelectorAll('#users-table-body .user-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.userId));
+            const rows = users.filter(u => ids.includes(u.id)).map(u => {
+                const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
+                return [u.name, u.username, roleName, u.is_active ? 'Aktif' : 'Nonaktif'];
+            });
+            TableRowTools.copyRowsTSV(
+                ['Nama Lengkap', 'Nama Pengguna', 'Role', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // UserController::update requires name+role together (both are "required", not
+        // "sometimes") -- data-full-record on the table sends every data-field column's
+        // current value on every save, not just the one that changed. "admin" in the UI
+        // maps to the "super_admin" role name in the DB; the mechanism sends whatever
+        // the select option's value is verbatim, so that translation happens server-side
+        // (UserController already accepts 'admin' as an alias -- see its role lookup).
+        const userRoleOptions = [
+            { value: 'admin', label: 'Admin' },
+            { value: 'kasir', label: 'Kasir' },
+            { value: 'gudang', label: 'Staf Gudang' },
+        ];
+        TableRowTools.setOptions('userRoleOptions', userRoleOptions);
+
+        // Announcement Status (is_active boolean): select maps 1/0 to Aktif/Nonaktif.
+        // target_roles is NOT registered as a select option list because it is an array
+        // and the single-value inline-select mechanism cannot emit an array (see report).
+        const yesNoStatus = [
+            { value: '1', label: 'Aktif' },
+            { value: '0', label: 'Nonaktif' },
+        ];
+        TableRowTools.setOptions('yesNoStatus', yesNoStatus);
+
+        document.getElementById('users-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = users.findIndex(u => u.id == recordId);
+            if (idx !== -1 && record) users[idx] = record;
+            renderUsersTable();
+            loadAuditData();
+        });
+
         function renderAuditTable() {
             const tbody = document.getElementById("audit-table-body");
             tbody.innerHTML = "";
@@ -642,15 +855,17 @@
             if (auditLogs.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="4" class="px-6 py-10 text-center text-slate-400 font-medium">Log Audit Kosong</td>
+                        <td colspan="5" class="px-6 py-10 text-center text-slate-400 font-medium">Log Audit Kosong</td>
                     </tr>
                 `;
                 return;
             }
 
-            auditLogs.forEach(log => {
+            auditLogs.forEach((log, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.auditIdx = idx;
+                tr.dataset.id = log.id;
 
                 const timestamp = log.formatted_timestamp;
                 const actor = log.actor_name;
@@ -666,13 +881,69 @@
                 const actionBadge = actionBadgeMap[log.action] || `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">${log.action}</span>`;
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium">${timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800">${actor}</td>
-                    <td class="px-6 py-4">${actionBadge}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="audit-row-check" onchange="updateCopySelectedAuditState()"></td>
+                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium" data-field="timestamp">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-800" data-field="actor">${actor}</td>
+                    <td class="px-6 py-4" data-field="action" data-value="${String(log.action).replace(/"/g, '&quot;')}">${actionBadge}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}" data-field="details">${details}</td>
                 `;
+                // 'action' is excluded here -- it's click-to-edit now (wired via the
+                // global data-editable mechanism), so it must not also get a competing
+                // makeCellCopyable click listener on the same <td>.
+                tr.querySelectorAll('[data-field]').forEach(el => {
+                    if (el.dataset.field === 'action') return;
+                    TableRowTools.makeCellCopyable(el, {
+                        getValue: () => el.textContent.trim(),
+                    });
+                });
                 tbody.appendChild(tr);
             });
+        }
+
+        // 'action' is click-to-edit (see AuditLogController::update -- per the user's
+        // final "semua data harus bisa diedit" decision). Re-render on save so the
+        // action badge and the derived "Detail Catatan" text (computed from
+        // action+module) both refresh, not just the raw action string.
+        document.getElementById('audit-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = auditLogs.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) auditLogs[idx] = record;
+            renderAuditTable();
+        });
+
+        // ===== Audit log: copy-only for timestamp/actor/details; action is click-to-edit =====
+
+        function toggleSelectAllAuditRows(checkbox) {
+            document.querySelectorAll('#audit-table-body .audit-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedAuditState();
+        }
+
+        function updateCopySelectedAuditState() {
+            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-audit');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedAuditRows() {
+            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
+            const idxs = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.auditIdx));
+            const rows = idxs.map(i => auditLogs[i]).filter(Boolean).map(log => [
+                log.formatted_timestamp, log.actor_name, log.action, log.details,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Waktu', 'Pengguna', 'Aksi', 'Detail Catatan'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         function openUserModal() {
@@ -814,6 +1085,11 @@
                 .then(data => {
                     entities = data;
                     renderEntityTable();
+                    // loadCoaData() and loadEntitiesData() run independently at page
+                    // load with no guaranteed order -- re-register here too (cheap,
+                    // idempotent) so the COA "Entitas" column's options are complete
+                    // regardless of which of the two finishes last.
+                    if (typeof registerCoaOptions === 'function' && coaList.length) registerCoaOptions();
                 })
                 .catch(err => console.error("Gagal memuat data entitas:", err));
         }
@@ -825,17 +1101,20 @@
             entities.forEach((e, idx) => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.entityId = e.id;
+                tr.dataset.id = e.id;
 
                 const statusBadge = e.is_active
                     ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Aktif</span>'
                     : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-bold">Nonaktif</span>';
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-bold">${e.name}</td>
-                    <td class="px-6 py-4 text-slate-500 text-xs">${e.description || '-'}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="entity-row-check" onchange="updateCopySelectedEntityState()"></td>
+                    <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${e.name}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
-                        <div class="flex justify-center gap-3">
+                        <div class="flex justify-center gap-3 entity-row-actions">
                             <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                             <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                         </div>
@@ -844,6 +1123,51 @@
                 tbody.appendChild(tr);
             });
         }
+
+        // ===== Entity (Gudang): copy selected + inline edit =====
+        // BATASAN: hanya name/description/is_active -- jangan sentuh relasi/identitas entity
+        // (entity_id dipakai gudang DAN dimensi akuntansi Andi/Budi/Ceci, lihat chart_of_accounts).
+
+        function toggleSelectAllEntityRows(checkbox) {
+            document.querySelectorAll('#entity-table-body .entity-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedEntityState();
+        }
+
+        function updateCopySelectedEntityState() {
+            const checked = document.querySelectorAll('#entity-table-body .entity-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-entities');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedEntityRows() {
+            const checked = document.querySelectorAll('#entity-table-body .entity-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.entityId));
+            const rows = entities.filter(e => ids.includes(e.id)).map(e => [e.name, e.description || '', e.is_active ? 'Aktif' : 'Nonaktif']);
+            TableRowTools.copyRowsTSV(
+                ['Nama Gudang', 'Deskripsi', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // EntityController::update requires 'name' -- data-full-record on the table
+        // sends name+description together on every save (is_active is deliberately not
+        // a data-field, so it's never part of the payload and stays untouched).
+        document.getElementById('entity-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = entities.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) entities[idx] = record;
+            renderEntityTable();
+        });
 
         function openEntityModal() {
             document.getElementById("entity-modal-title").innerText = "Tambah Gudang Baru";
@@ -976,9 +1300,59 @@
                 .then(res => res.json())
                 .then(data => {
                     coaList = data.accounts || [];
+                    registerCoaOptions();
                     renderCoaTable();
                 })
                 .catch(err => console.error("Gagal memuat COA:", err));
+        }
+
+        TableRowTools.setOptions('coaNodeTypes', [
+            { value: 'header', label: 'Header (H)' },
+            { value: 'detail', label: 'Detail (D)' },
+        ]);
+        TableRowTools.setOptions('coaAccountTypes', [
+            { value: 'asset', label: 'Asset' },
+            { value: 'liability', label: 'Liabilitas' },
+            { value: 'equity', label: 'Ekuitas' },
+            { value: 'revenue', label: 'Revenue' },
+            { value: 'expense', label: 'Expense' },
+        ]);
+        TableRowTools.setOptions('coaNormalBalances', [
+            { value: 'debit', label: 'Debit' },
+            { value: 'credit', label: 'Kredit' },
+        ]);
+        TableRowTools.setOptions('coaYesNo', [
+            { value: '0', label: 'Tidak' },
+            { value: '1', label: 'Ya' },
+        ]);
+        TableRowTools.setOptions('coaActiveStatus', [
+            { value: '1', label: 'Aktif' },
+            { value: '0', label: 'Nonaktif' },
+        ]);
+
+        function registerCoaOptions() {
+            // parent_id options: every header account, PLUS this list intentionally
+            // includes an account that would create a cycle/self-parent if picked --
+            // the server (AccountingController::updateAccount, see detectParentCycle())
+            // is what actually rejects that, not this dropdown. Keeping the option list
+            // simple (no per-row filtering) matches this mechanism's design: the UI stays
+            // generic, the server enforces correctness and returns a clear error.
+            const parentOptions = [{ value: '', label: 'Tanpa Induk (Root)' }].concat(
+                coaList.filter(a => a.node_type === 'header').map(a => ({ value: a.id, label: `${a.code} — ${a.name}` }))
+            );
+            TableRowTools.setOptions('coaParentAccounts', parentOptions);
+
+            const entityOptions = [{ value: '', label: 'Shared (Semua Entitas)' }].concat(
+                entities.map(e => ({ value: e.id, label: e.name }))
+            );
+            TableRowTools.setOptions('coaEntities', entityOptions);
+        }
+
+        function coaDepth(account, byId, guard = 0) {
+            if (!account.parent_id || guard > 10) return 0;
+            const parent = byId.get(account.parent_id);
+            if (!parent) return 0;
+            return 1 + coaDepth(parent, byId, guard + 1);
         }
 
         function renderCoaTable() {
@@ -986,9 +1360,16 @@
             if (!tbody) return;
             tbody.innerHTML = "";
 
+            const groupFilter = document.getElementById("coa-group-filter")?.value || "";
+            const byId = new Map(coaList.map(a => [a.id, a]));
+
             coaList.forEach((a, idx) => {
+                if (groupFilter && String(a.group_code ?? '') !== groupFilter) return;
+
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.dataset.id = a.id;
+                tr.dataset.coaIdx = idx;
 
                 const typeBadge = {
                     'asset': '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold">Asset</span>',
@@ -997,6 +1378,13 @@
                     'revenue': '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">Revenue</span>',
                     'expense': '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Expense</span>',
                 }[a.type] || a.type;
+
+                const nodeBadge = a.node_type === 'header'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">H</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100 text-[10px] font-bold">D</span>';
+                const cashBankBadge = a.is_cash_bank
+                    ? ' <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold align-middle">Kas/Bank</span>'
+                    : '';
 
                 const normalBadge = a.normal_balance === 'debit'
                     ? '<span class="text-rose-600 font-bold text-xs">Debit</span>'
@@ -1010,23 +1398,112 @@
                     : '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold">Nonaktif</span>';
 
                 const actionsHtml = isActive
-                    ? `<div class="flex justify-center gap-3">
+                    ? `<div class="flex justify-center gap-3 coa-row-actions">
                         <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
                        </div>`
                     : '<span class="text-slate-400 italic text-xs">Nonaktif</span>';
 
+                const depth = coaDepth(a, byId);
+                const indent = depth > 0 ? `<span class="inline-block" style="width:${depth * 16}px"></span>` : '';
+                const nameWeight = a.node_type === 'header' ? 'font-extrabold text-slate-900' : 'font-bold text-slate-800';
+                const parentAccount = a.parent_id ? byId.get(a.parent_id) : null;
+                const parentLabel = parentAccount ? `${parentAccount.code} — ${parentAccount.name}` : '<span class="text-slate-400 italic text-xs">Tanpa Induk</span>';
+
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600">${a.code}</td>
-                    <td class="px-6 py-4 text-slate-800 font-bold">${a.name}</td>
-                    <td class="px-6 py-4">${typeBadge}</td>
-                    <td class="px-6 py-4 text-center">${normalBadge}</td>
-                    <td class="px-6 py-4 text-center text-xs">${entityName}</td>
-                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="coa-row-check" onchange="updateCopySelectedCoaState()"></td>
+                    <td class="px-6 py-4 text-xs font-mono font-bold text-slate-600" data-field="code">${a.code}</td>
+                    <td class="px-6 py-4 ${nameWeight}" data-field="name">${indent}${a.name}</td>
+                    <td class="px-6 py-4 text-center" data-field="node_type" data-value="${a.node_type}">${nodeBadge}</td>
+                    <td class="px-6 py-4" data-field="type" data-value="${a.type}">${typeBadge}</td>
+                    <td class="px-6 py-4 text-center" data-field="normal_balance" data-value="${a.normal_balance}">${normalBadge}</td>
+                    <td class="px-6 py-4 text-xs" data-field="parent_id" data-value="${a.parent_id || ''}">${parentLabel}</td>
+                    <td class="px-6 py-4 text-center text-xs" data-field="entity_id" data-value="${a.entity_id || ''}">${entityName}</td>
+                    <td class="px-6 py-4 text-center text-xs" data-field="is_cash_bank" data-value="${a.is_cash_bank ? '1' : '0'}">${a.is_cash_bank ? 'Ya' : 'Tidak'}${cashBankBadge}</td>
+                    <td class="px-6 py-4 text-xs" data-field="currency" data-value="${a.currency || ''}">${a.currency || '-'}</td>
+                    <td class="px-6 py-4 text-center" data-field="is_active" data-value="${isActive ? '1' : '0'}">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">${actionsHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        // ===== COA: SEMUA kolom bisa diedit lewat mekanisme global (lihat atribut
+        // data-editable pada tabel di atas) -- code/node_type/tipe/saldo normal/induk/entitas/kas-bank/
+        // mata uang/status. Guard hierarki (siklus, header-berisi-anak-jadi-detail,
+        // kode unik per entitas) ada di server (AccountingController::updateAccount +
+        // detectParentCycle()), BUKAN di sini -- lihat commit terpisah untuk guard+test.
+        // Satu listener trt:saved menyegarkan seluruh baris dari `coaList` supaya badge
+        // warna, indentasi hierarki, dan label induk/entitas ikut benar tanpa perlu
+        // formatDisplay per kolom.
+
+        document.getElementById('coa-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const idx = coaList.findIndex(a => a.id == e.detail.recordId);
+            if (idx !== -1 && e.detail.record) coaList[idx] = e.detail.record;
+            registerCoaOptions();
+            renderCoaTable();
+        });
+
+        function toggleSelectAllCoaRows(checkbox) {
+            document.querySelectorAll('#coa-table-body .coa-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedCoaState();
+        }
+
+        function updateCopySelectedCoaState() {
+            const checked = document.querySelectorAll('#coa-table-body .coa-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-coa');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedCoaRows() {
+            const checked = document.querySelectorAll('#coa-table-body .coa-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.id));
+            const byId = new Map(coaList.map(a => [a.id, a]));
+            const rows = coaList.filter(a => ids.includes(a.id)).map(a => {
+                const parent = a.parent_id ? byId.get(a.parent_id) : null;
+                return [
+                    a.code, a.name, a.node_type === 'header' ? 'H' : 'D', a.type, a.normal_balance,
+                    parent ? `${parent.code} — ${parent.name}` : '', a.entity ? a.entity.name : 'Shared',
+                    a.is_cash_bank ? 'Ya' : 'Tidak', a.currency || '', (a.is_active !== false) ? 'Aktif' : 'Nonaktif',
+                ];
+            });
+            TableRowTools.copyRowsTSV(
+                ['Kode', 'Nama Akun', 'H/D', 'Tipe', 'Saldo Normal', 'Induk', 'Entitas', 'Kas/Bank', 'Mata Uang', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+
+        function toggleCoaNodeTypeFields() {
+            const isHeader = document.getElementById("coa-node-type").value === "header";
+            const cashBankWrap = document.getElementById("coa-cash-bank-wrap");
+            const cashBankInput = document.getElementById("coa-cash-bank");
+            cashBankWrap.classList.toggle("hidden", isHeader);
+            if (isHeader) cashBankInput.checked = false;
+        }
+
+        function populateCoaParentSelect(selectedParentId, excludeId) {
+            const parentSel = document.getElementById("coa-parent");
+            parentSel.innerHTML = '<option value="">Tanpa Induk (Root)</option>';
+            coaList
+                .filter(a => a.node_type === 'header' && a.id !== excludeId)
+                .forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `${a.code} — ${a.name}`;
+                    if (selectedParentId && Number(selectedParentId) === a.id) opt.selected = true;
+                    parentSel.appendChild(opt);
+                });
         }
 
         function openCoaModal() {
@@ -1037,6 +1514,10 @@
             document.getElementById("coa-description").value = "";
             document.getElementById("coa-type").value = "asset";
             document.getElementById("coa-normal").value = "debit";
+            document.getElementById("coa-node-type").value = "detail";
+            document.getElementById("coa-cash-bank").checked = false;
+            populateCoaParentSelect(null, null);
+            toggleCoaNodeTypeFields();
 
             // Populate entity dropdown
             const entitySel = document.getElementById("coa-entity");
@@ -1067,10 +1548,16 @@
             const type = document.getElementById("coa-type").value;
             const normalBalance = document.getElementById("coa-normal").value;
             const entityId = document.getElementById("coa-entity").value || null;
+            const nodeType = document.getElementById("coa-node-type").value;
+            const parentId = document.getElementById("coa-parent").value || null;
+            const isCashBank = document.getElementById("coa-cash-bank").checked;
             const idxVal = document.getElementById("edit-coa-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            const payload = { code, name, description, type, normal_balance: normalBalance, entity_id: entityId };
+            const payload = {
+                code, name, description, type, normal_balance: normalBalance, entity_id: entityId,
+                node_type: nodeType, parent_id: parentId, is_cash_bank: isCashBank,
+            };
 
             if (idxVal === "") {
                 // CREATE
@@ -1127,6 +1614,10 @@
             document.getElementById("coa-description").value = a.description || "";
             document.getElementById("coa-type").value = a.type;
             document.getElementById("coa-normal").value = a.normal_balance;
+            document.getElementById("coa-node-type").value = a.node_type || 'detail';
+            document.getElementById("coa-cash-bank").checked = !!a.is_cash_bank;
+            populateCoaParentSelect(a.parent_id, a.id);
+            toggleCoaNodeTypeFields();
 
             // Populate entity dropdown
             const entitySel = document.getElementById("coa-entity");
@@ -1237,34 +1728,84 @@
             document.getElementById('announcement-modal').classList.add('hidden');
         }
 
+        let announcements = [];
+
         async function loadAnnouncements() {
             const tbody = document.getElementById('announcement-table-body');
             if (!tbody) return;
             try {
                 const res = await fetch('/api/announcements', { headers: { 'Accept': 'application/json' } });
                 const items = await res.json();
+                announcements = items || [];
                 if (!items || !items.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">Belum ada pengumuman disiarkan.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Belum ada pengumuman disiarkan.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = items.map(a => {
                     const rolesStr = (a.target_roles && a.target_roles.length) ? a.target_roles.join(', ') : 'Semua User';
                     const statusBadge = a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Aktif</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Nonaktif</span>';
                     return `
-                        <tr class="hover:bg-slate-50/50">
-                            <td class="px-6 py-3 font-bold text-slate-800">${a.title} ${a.is_pinned ? '<span class="inline-flex items-center text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded ml-1">PIN</span>' : ''}</td>
-                            <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate">${a.content}</td>
+                        <tr class="hover:bg-slate-50/50" data-announcement-id="${a.id}" data-id="${a.id}">
+                            <td class="px-3 py-3" onclick="event.stopPropagation()"><input type="checkbox" class="announcement-row-check" onchange="updateCopySelectedAnnouncementState()"></td>
+                            <td class="px-6 py-3 font-bold text-slate-800" data-field="title" data-value="${String(a.title).replace(/"/g, '&quot;')}">${a.title} ${a.is_pinned ? '📌<span class="inline-flex items-center text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded ml-1">PIN</span>' : ''}</td>
+                            <td class="px-6 py-3 text-xs text-slate-600 max-w-xs truncate" data-field="content">${a.content}</td>
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
-                            <td class="px-6 py-3 text-center">${statusBadge}</td>
-                            <td class="px-6 py-3 text-center text-xs">
+                            <td class="px-6 py-3 text-center" data-field="is_active" data-value="${a.is_active ? '1' : '0'}">${statusBadge}</td>
+                            <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
                                 <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
                             </td>
                         </tr>`;
                 }).join('');
             } catch(e) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-rose-500 text-xs">Gagal memuat pengumuman.</td></tr>';
             }
         }
+
+        // ===== Announcement: copy selected + inline edit =====
+
+        function toggleSelectAllAnnouncementRows(checkbox) {
+            document.querySelectorAll('#announcement-table-body .announcement-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedAnnouncementState();
+        }
+
+        function updateCopySelectedAnnouncementState() {
+            const checked = document.querySelectorAll('#announcement-table-body .announcement-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-announcements');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedAnnouncementRows() {
+            const checked = document.querySelectorAll('#announcement-table-body .announcement-row-check:checked');
+            const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.announcementId));
+            const rows = announcements.filter(a => ids.includes(a.id)).map(a => [
+                a.title, a.content, (a.target_roles || []).join(', ') || 'Semua User', a.is_active ? 'Aktif' : 'Nonaktif',
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Judul Pengumuman', 'Isi Pesan', 'Target Peran', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        document.getElementById('announcement-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, field, value, record, recordId } = e.detail;
+            const idx = announcements.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) announcements[idx] = record;
+            if (field === 'title') {
+                const pinned = idx !== -1 ? announcements[idx].is_pinned : false;
+                td.dataset.value = value;
+                td.textContent = pinned ? `${value} 📌` : value;
+            }
+        });
 
         async function saveAnnouncement(e) {
             e.preventDefault();

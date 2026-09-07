@@ -40,10 +40,34 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_pos_page_sales_history_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- the sales-today-body table was
+        // migrated from per-row manual wiring to the global data-editable mechanism.
+        $response = $this->actingAs($this->kasirUser)->get('/pos-transaction');
+        $response->assertStatus(200);
+        $response->assertSee('sales-today-body', false);
+        $response->assertSee('data-resource="/api/sales"', false);
+        $response->assertSee('data-field="customer_name"', false);
+    }
+
     public function test_master_data_page_returns_successful_response(): void
     {
         $response = $this->actingAs($this->adminUser)->get('/admin/master-data');
         $response->assertStatus(200);
+    }
+
+    public function test_master_data_product_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- name/price_tier_2/price_tier_3 are
+        // the only three columns click-to-edit here (the rest are click-to-copy only),
+        // migrated from per-row manual wiring to the global data-editable mechanism.
+        $response = $this->actingAs($this->adminUser)->get('/admin/master-data');
+        $response->assertStatus(200);
+        $response->assertSee('product-table-body', false);
+        $response->assertSee('data-resource="/api/products"', false);
+        $response->assertSee('data-field="price_tier_2"', false);
+        $response->assertSee('data-field="price_tier_3"', false);
     }
 
     public function test_pelanggan_page_returns_successful_response(): void
@@ -58,9 +82,36 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_void_log_table_is_wired_to_click_to_edit(): void
+    {
+        // Proves real content, not just HTTP 200 -- void_reason is now editable per
+        // the user's final "semua data harus bisa diedit" decision (see
+        // SaleController::update() and SaleUpdateGuardTest for the server side).
+        $response = $this->actingAs($this->adminUser)->get('/admin/report');
+        $response->assertStatus(200);
+        $response->assertSee('void-table-body', false);
+        $response->assertSee('data-resource="/api/sales"', false);
+        $response->assertSee('data-field="void_reason"', false);
+    }
+
     public function test_pengaturan_page_returns_successful_response(): void
     {
         $response = $this->actingAs($this->adminUser)->get('/admin/settings');
         $response->assertStatus(200);
+    }
+
+    public function test_pengaturan_tables_are_all_accounted_for_by_the_editable_sweep(): void
+    {
+        // Proves real content, not just HTTP 200 -- the last 5 tables of the
+        // editable-table sweep (users, entities, announcements, permissions,
+        // audit-log) all live in this one page.
+        $response = $this->actingAs($this->adminUser)->get('/admin/settings');
+        $response->assertStatus(200);
+        $response->assertSee('data-resource="/admin/users"', false);
+        $response->assertSee('data-resource="/admin/entities"', false);
+        $response->assertSee('data-resource="/api/announcements"', false);
+        $response->assertSee('data-resource="/audit-logs"', false);
+        $response->assertSee('data-field="action"', false);
+        $response->assertSee('data-readonly-table', false);
     }
 }

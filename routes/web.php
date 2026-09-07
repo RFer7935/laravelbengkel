@@ -15,17 +15,36 @@ Route::get('/choose-role', function () {
 })->name('choose-role');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard-admin', function () {
-        return view('dashboard-admin');
-    })->name('dashboard.admin');
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/dashboard-admin', function () {
+            return view('dashboard-admin');
+        })->name('dashboard.admin');
+    });
 
-    Route::get('/dashboard-cashier', function () {
-        return view('dashboard-cashier');
-    })->name('dashboard.cashier');
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('/dashboard-cashier', function () {
+            return view('dashboard-cashier');
+        })->name('dashboard.cashier');
+    });
 
-    Route::get('/dashboard-pegawai', function () {
-        return view('dashboard-pegawai');
-    })->name('dashboard.pegawai');
+    Route::middleware('role:super_admin,pegawai')->group(function () {
+        Route::get('/dashboard-pegawai', function () {
+            return view('dashboard-pegawai');
+        })->name('dashboard.pegawai');
+
+        // Modul Pegawai — halaman yang pernah 404 karena rute tidak pernah terdaftar.
+        Route::get('/pegawai/antrean', function () {
+            return view('pegawai.antrean');
+        })->name('pegawai.antrean');
+
+        Route::get('/pegawai/riwayat', function () {
+            return view('pegawai.riwayat');
+        })->name('pegawai.riwayat');
+
+        Route::get('/pegawai/stok', function () {
+            return view('pegawai.stok');
+        })->name('pegawai.stok');
+    });
 
     // Modul Staf Gudang
     Route::middleware('role:super_admin,gudang')->group(function () {
@@ -54,6 +73,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
             Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
+            Route::get('/active-entity',   [\App\Http\Controllers\WarehouseController::class, 'getActiveEntity']);
+            Route::post('/active-entity',  [\App\Http\Controllers\WarehouseController::class, 'setActiveEntity']);
             Route::get('/rack-locations',  [\App\Http\Controllers\WarehouseController::class, 'getRackLocations']);
             Route::get('/rack-history',    [\App\Http\Controllers\WarehouseController::class, 'getRackHistory']);
             Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);
@@ -63,15 +84,24 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard']);
             Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
+            Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
+            Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
+            Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
+            Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
+            Route::patch('/stock-opname-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateStockOpnameItem']);
             // ═════ M9 Warehouse Enhanced ═════
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
             Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
             Route::post('/product-notes',  [\App\Http\Controllers\WarehouseController::class, 'storeProductNote']);
             Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
+            Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
+            // Retur mengubah utang usaha (2-1101) dan persediaan (1-2010) —
+            // eksplisit role-restricted, sejalan pola rute retur penjualan.
+            Route::middleware('role:super_admin,gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
             Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
             Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
         });
@@ -86,6 +116,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/cashier/expense', function () {
             return view('cashier.expense');
         })->name('cashier.expense');
+
+        // cashier/attendance.blade.php had NO route registered anywhere -- the page has
+        // existed and been worked on (including its kasbon click-to-edit) but was never
+        // reachable. All the endpoints it calls (employees, attendances(+bulk), kasbons)
+        // were verified to exist before adding this route.
+        Route::get('/cashier/attendance', function () {
+            return view('cashier.attendance');
+        })->name('cashier.attendance');
 
         Route::get('/admin/customer', function () {
             return view('admin.customer');
@@ -118,8 +156,24 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.catalog');
         })->name('admin.catalog');
 
+        // Restored -- these were dropped in commit 57ac8be (23 Jul) during a refactor,
+        // leaving admin/catalog.blade.php's preview/PDF/Excel entirely dead for ~5 weeks.
+        // Kept behind role:super_admin (this group), same as the page route above and
+        // the same restriction the old routes had before they were lost -- this page
+        // shows per-tier sell prices and (as of a76fc12) can edit them, so it stays out
+        // of the unauthenticated api-prefix group on purpose.
+        Route::get('/api/catalog/preview', [\App\Http\Controllers\Api\CatalogController::class, 'preview']);
+        Route::get('/api/catalog/pdf', [\App\Http\Controllers\Api\CatalogController::class, 'generatePdf']);
+        Route::get('/api/catalog/excel', [\App\Http\Controllers\Api\CatalogController::class, 'generateExcel']);
+
         Route::resource('/admin/users', UserController::class);
         Route::resource('/admin/entities', EntityController::class);
+
+        // GET /audit-logs (the read/list endpoint) lives in its own role:super_admin,gudang
+        // group below -- dashboard-warehouse and admin/master-data also consume it, so it
+        // can't be restricted to super_admin only. The write route stays super_admin-only
+        // here since nothing gudang-side needs to edit audit log entries.
+        Route::put('/audit-logs/{auditLog}', [AuditLogController::class, 'update'])->name('audit-logs.update');
     });
 
     Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
@@ -130,7 +184,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
     Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
 
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    });
 
     // Modul Admin & Gudang - Master Data
     Route::middleware('role:super_admin,gudang')->group(function () {
@@ -176,18 +232,49 @@ Route::prefix('api')->group(function () {
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+    // Retur penjualan (B2) - returns credit financial records
+    Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales']);
+    Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn']);
+    Route::middleware('role:super_admin,kasir')->post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);
+    Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
+    Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
+    // Editing sale fields now changes financial/customer records, so this one route
+    // (only this one -- index/show/store/updateStatus/void above are untouched and
+    // still have no auth at all, out of scope here) gets role middleware. POST returns
+    // above is also protected since it reverses financials + restocks inventory.
+    Route::middleware('role:super_admin,kasir')->put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update']);
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
     Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
     Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
     Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
-    Route::apiResource('attendances', \App\Http\Controllers\Api\AttendanceController::class);
-    Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+    // Pegawai yang sedang login → Employee miliknya (atau null bila belum ditautkan ke user).
+    Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
+    // Attendance data feeds payroll/commission. Read stays open to any authenticated
+    // role (dashboard-pegawai lets a pegawai view their OWN history) -- write
+    // (create/edit/delete, including the click-to-edit save below) is restricted to
+    // super_admin/kasir. A pegawai must never be able to edit their own attendance
+    // record. Previously this whole resource sat in the unauthenticated api-prefix
+    // group with no restriction at all.
+    Route::middleware('auth')->group(function () {
+        Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
+        Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
+    });
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::post('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'store']);
+        Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
+        Route::put('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'update']);
+        Route::delete('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'destroy']);
+    });
     Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
     Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
-    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class);
+    // Update carved out of the apiResource below and given role middleware since it now
+    // changes kasbon amount (payroll-sensitive) -- index/store/show/destroy are
+    // untouched and still have no auth at all, out of scope here.
+    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
+    Route::middleware('role:super_admin,kasir')->put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
     Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
     Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
     Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
@@ -243,8 +330,14 @@ Route::prefix('api')->group(function () {
     // ===== M10b: COA Management CRUD =====
     Route::get('accounting/accounts/all', [\App\Http\Controllers\Api\AccountingController::class, 'allAccounts']);
     Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
-    Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
-    Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
+    // Chart of Accounts now supports editing every column (code/node_type/hierarchy/
+    // normal_balance/...) via click-to-edit -- same open-api-prefix gap as sales/kasbons/
+    // attendance before those were closed. admin/settings.blade.php (this data's only UI)
+    // already sits behind role:super_admin, so this route matches that.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
+        Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
+    });
 
     // ===== Tax Settings (global PPN rate) =====
     Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);

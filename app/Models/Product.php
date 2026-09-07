@@ -22,7 +22,8 @@ class Product extends Model
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
-        'is_original', 'hpp_encrypted', 'notes', 'search_text', 'image_path',
+        'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path',
+        'hpp_method', 'is_sellable',
     ];
 
     protected $casts = [
@@ -33,6 +34,8 @@ class Product extends Model
         'min_stock_threshold' => 'integer',
         'is_flagged_for_alert' => 'boolean',
         'is_tax_exempt' => 'boolean',
+        'is_sellable' => 'boolean',
+        'hpp_method' => 'string',
     ];
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown'];
@@ -44,24 +47,173 @@ class Product extends Model
             return [];
         }
 
+        $baseUnitName = $this->baseUnit?->name ?? 'Pcs';
+        $conversions = $this->resolveBreakdownConversions();
+
+        // Use eager-loaded batches when available to avoid redundant queries
+        $batches = $this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get();
+
         $result = [];
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
-            $pcs = (float) $this->stockBatches()->where('entity_id', $entity->id)->sum('quantity_remaining');
+            $pcs = (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
             if ($pcs == 0 && $totalPcs > 0 && $index == 0) {
                 $pcs = $totalPcs;
             }
-            $dus = $pcs >= 5 ? (int) floor($pcs / 5) : 0;
+
+            // Compute qty + remainder for each applicable container unit
+            $conversionEntries = [];
+            foreach ($conversions as $conv) {
+                $factor = $conv['factor']; // base units per container unit
+                $qty = $pcs >= $factor ? (int) floor($pcs / $factor) : 0;
+                $remainder = fmod($pcs, $factor);
+                $conversionEntries[] = [
+                    'unit'              => $conv['unit_name'],
+                    'unit_id'           => $conv['unit_id'],
+                    'unit_abbreviation' => $conv['unit_abbreviation'],
+                    'qty'               => $qty,
+                    'factor'            => (float) round($factor, 6),
+                    'remainder'         => (float) round($remainder, 6),
+                ];
+            }
+
             $rackCode = $this->rackLocation?->code ?? ('RAK ' . chr(65 + $index) . (1 + $index * 5));
             $result[] = [
                 'entity_id'   => $entity->id,
                 'entity_name' => $entity->name,
-                'pcs'         => $pcs,
-                'dus'         => $dus,
+                'pcs'         => $pcs,             // backward-compat alias for base_qty
+                'base_qty'    => $pcs,
+                'base_unit'   => $baseUnitName,
+                'conversions' => $conversionEntries,
                 'rack_code'   => $rackCode,
                 'image_url'   => $this->image_url ?? $this->rackLocation?->image_url ?? null,
             ];
         }
+        return $result;
+    }
+
+    /**
+     * Resolve the container-unit conversion rules that apply to this product's
+     * stock breakdown.
+     *
+     * Resolution order (per requirement #3):
+     *   1. Rules owned by this product (product_unit_conversions).
+     *   2. Global rules (unit_conversions) when the product has none.
+     *   3. Empty — no guesses.
+     *
+     * Each returned entry has:
+     *   - unit_id / unit_name / unit_abbreviation
+     *   - factor  = how many base_units make up 1 container unit
+     *     (e.g. 12 for "1 Dus = 12 Pcs" when Pcs is the base unit)
+     *
+     * Chain support (requirement #4): if rules form an indirect path
+     * such as Dus → Lusin → Pcs, the factor is computed by walking the
+     * graph via BFS from the base unit. Only units *larger* than the base
+     * unit (factor ≥ 1) are returned — smaller sub-units are not shown.
+     * Inconsistent cycles are detected and rejected (returns []).
+     */
+    private function resolveBreakdownConversions(): array
+    {
+        $baseUnitId = $this->base_unit_id;
+        if (!$baseUnitId) {
+            return [];
+        }
+
+        // 1. Product-specific rules — priority
+        $rules = $this->relationLoaded('unitConversions')
+            ? $this->unitConversions
+            : $this->unitConversions()->get();
+
+        // 2. Global rules — fallback
+        if ($rules->isEmpty()) {
+            $rules = UnitConversion::query()->get();
+        }
+
+        if ($rules->isEmpty()) {
+            return []; // nothing to convert — don't guess
+        }
+
+        // Load unit names/abbreviations in one query
+        $unitIds = $rules->pluck('from_unit_id')
+            ->merge($rules->pluck('to_unit_id'))
+            ->unique()
+            ->toArray();
+        $units = Unit::whereIn('id', $unitIds)->get()->keyBy('id');
+
+        // Build bidirectional graph for BFS.
+        // Rule "A → B, factor F" means 1 A = F B.
+        //   A→B edge weight F  (multiply by F going A→B)
+        //   B→A edge weight 1/F (multiply by 1/F going B→A)
+        $graph = [];
+        foreach ($rules as $rule) {
+            $from = (int) $rule->from_unit_id;
+            $to   = (int) $rule->to_unit_id;
+            $factor = (float) $rule->conversion_factor;
+            if ($factor <= 0 || $from === $to) {
+                continue;
+            }
+
+            $graph[$from][] = [$to, $factor];
+            $graph[$to][]   = [$from, 1.0 / $factor];
+        }
+
+        // BFS from base_unit.
+        // bfsFactor[unitId] = how many `unitId` units equal 1 base_unit.
+        // base_units_per_container = 1 / bfsFactor (for non-base units).
+        $bfsFactor = [$baseUnitId => 1.0];
+        $visited   = [$baseUnitId => true];
+        $queue     = [$baseUnitId];
+        $hasCycle  = false;
+
+        while (!empty($queue)) {
+            $current = (int) array_shift($queue);
+            if (!isset($graph[$current])) {
+                continue;
+            }
+
+            foreach ($graph[$current] as [$next, $edgeFactor]) {
+                $expected = $bfsFactor[$current] * $edgeFactor;
+                if (isset($visited[$next])) {
+                    // Already visited — check for inconsistent factor (cycle)
+                    if (abs($bfsFactor[$next] - $expected) > 1e-6) {
+                        $hasCycle = true;
+                    }
+                    continue;
+                }
+                $bfsFactor[$next] = $expected;
+                $visited[$next]   = true;
+                $queue[]           = $next;
+            }
+        }
+
+        if ($hasCycle) {
+            return [];
+        }
+
+        // Collect units larger than the base unit (factor ≥ 1)
+        $result = [];
+        foreach ($bfsFactor as $unitId => $unitFactor) {
+            if ($unitId === $baseUnitId || $unitFactor <= 0) {
+                continue;
+            }
+
+            $baseUnitsPerContainer = 1.0 / $unitFactor;
+            if ($baseUnitsPerContainer < 1) {
+                continue; // skip units smaller than base (e.g. sub-units like Pcs when base is Dus)
+            }
+
+            $unit = $units[$unitId] ?? null;
+            $result[] = [
+                'unit_id'            => $unitId,
+                'unit_name'          => $unit?->name ?? 'Unknown',
+                'unit_abbreviation'  => $unit?->abbreviation,
+                'factor'             => (float) round($baseUnitsPerContainer, 6),
+            ];
+        }
+
+        // Smallest container first so remainder flows naturally to the next unit
+        usort($result, fn($a, $b) => $a['factor'] <=> $b['factor']);
+
         return $result;
     }
 
@@ -111,6 +263,11 @@ class Product extends Model
         return $this->hasMany(ProductAlias::class);
     }
 
+    public function unitConversions(): HasMany
+    {
+        return $this->hasMany(ProductUnitConversion::class);
+    }
+
     public function motorcycleTypes(): BelongsToMany
     {
         return $this->belongsToMany(MotorcycleType::class, 'product_motorcycle_types');
@@ -146,6 +303,16 @@ class Product extends Model
     public function stockBatches(): HasMany
     {
         return $this->hasMany(StockBatch::class);
+    }
+
+    public function details(): HasMany
+    {
+        return $this->hasMany(ProductDetail::class);
+    }
+
+    public function defaultDetail(): HasOne
+    {
+        return $this->hasOne(ProductDetail::class)->where('is_default', true);
     }
 
     // ========== Accessors ==========
@@ -254,10 +421,15 @@ class Product extends Model
         }
 
         $query->where(function ($q) use ($term) {
-            // MySQL FULLTEXT on search_text
-            $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
+            // MySQL FULLTEXT on search_text. The FULLTEXT index (and thus this
+            // clause) only exists on mysql (see migration guard); on sqlite/pg
+            // the LIKE fallbacks below cover partial matches. Guarding here
+            // keeps scopeSearch usable on the sqlite test DB.
+            if (DB::getDriverName() === 'mysql') {
+                $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
+            }
 
-            // Fallback LIKE for partial matches
+            // Fallback LIKE for partial matches (works on all drivers)
             $q->orWhere('products.name', 'like', "%{$term}%");
             $q->orWhere('products.sku', 'like', "%{$term}%");
             $q->orWhereHas('aliases', fn($a) => $a->where('alias', 'like', "%{$term}%"));

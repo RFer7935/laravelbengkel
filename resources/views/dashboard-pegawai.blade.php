@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Dasbor Pegawai - Bengkel Pro', 'allowedRoles' => ['admin', 'pegawai']])
+@include('partials.head', ['title' => 'Dasbor Pegawai - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -82,10 +82,14 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Absensi</h3>
                         <p class="text-sm text-slate-500 mt-1">Riwayat absensi bulan ini</p>
                     </div>
+                    <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('pegawai-absensi-table').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                        Salin Tabel
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
+                    <table class="w-full text-sm" data-readonly-table="Halaman pribadi pegawai untuk melihat riwayat absensinya sendiri. Pegawai tidak boleh mengedit absensinya sendiri (ditegakkan di server, lihat AttendanceRouteGuardTest); jalur edit untuk admin ada di cashier/attendance, bukan di sini.">
                         <thead>
                             <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left py-3">Tanggal</th>
@@ -106,6 +110,7 @@
         </div>
     </main>
 
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             loadPegawaiStats();

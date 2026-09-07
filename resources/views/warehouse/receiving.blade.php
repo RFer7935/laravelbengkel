@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Penerimaan Barang - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+@include('partials.head', ['title' => 'Penerimaan Barang - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -13,7 +13,7 @@
         <div class="p-8 space-y-6">
             
             <!-- Main Form Card (Bon Info & Entity Owner) -->
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
@@ -49,13 +49,13 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Pemilik</label>
                         <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
                         </div>
-                        <input type="hidden" id="entitas_pemilik" value="">
+                        <input type="hidden" id="warehouse_pemilik" value="">
                     </div>
                 </div>
             </div>
 
             <!-- Item Input Card -->
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -146,16 +146,36 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Excel Import -->
+                <div class="flex items-center gap-4 pt-2 border-t border-slate-100">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Import Excel</span>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-blue-600"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+                        <span>Pilih File Excel</span>
+                        <input type="file" id="receiving-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)">
+                    </label>
+                    <span id="receiving-excel-name" class="text-[11px] text-slate-400"></span>
+                    <a href="#" onclick="downloadTemplate()" class="text-[11px] font-bold text-emerald-700 hover:underline">Download Template</a>
+                </div>
             </div>
+        </div>
 
             <!-- Table Card: Items List -->
-            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
+            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Item yang Diterima</h3>
-                    <span class="text-xs text-slate-400 font-semibold" id="item_count">0 Item</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-slate-400 font-semibold" id="item_count">0 Item</span>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('items_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-readonly-table="Draft batch sebelum submit; item yang sudah tersimpan (StockBatch) tidak punya endpoint update sama sekali. Edit aman butuh endpoint delta-based baru + guard FIFO -- lihat usulan desain di laporan, jangan diimplementasikan sebagai wiring biasa.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4">No.</th>
@@ -175,6 +195,52 @@
                 </div>
             </div>
 
+            <!-- Retur Pembelian Section -->
+            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penerimaan & Retur</h3>
+                    <button type="button" onclick="loadReceivingHistory()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 transition-all cursor-pointer">
+                        Refresh Riwayat
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                <th class="px-6 py-4">No. Bon</th>
+                                <th class="px-6 py-4">Supplier</th>
+                                <th class="px-6 py-4">Tgl Terima</th>
+                                <th class="px-6 py-4">Tgl Penerimaan</th>
+                                <th class="px-6 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
+                            <tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Modal: Pilih Item untuk Retur -->
+            <div id="return_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+                <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="return_modal_title">Retur Barang</h4>
+                        <button type="button" onclick="closeReturnModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
+                    </div>
+                    <div class="p-6">
+                        <div id="return_items_container">
+                            <!-- Items will be loaded here -->
+                        </div>
+                        <div class="mt-4">
+                            <button type="button" onclick="submitReturn()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
+                                Simpan Retur
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Submit Panel -->
             <div class="flex justify-end gap-3">
                 <a href="{{ route('dashboard.warehouse') }}" class="px-6 py-3 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-650 transition-all">
@@ -189,11 +255,12 @@
     </main>
 
     <!-- JS Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         // ── Global state ──
         let products = [];
         let suppliers = [];
-        let entities = [];
+        let warehouses = [];
         let units = [];
         let rackLocations = [];
         let addedItems = [];
@@ -202,16 +269,16 @@
         // ── Load all master data ──
         async function loadMasterData() {
             try {
-                const [prodRes, suppRes, entRes, unitRes, rackRes] = await Promise.all([
+                const [prodRes, suppRes, whRes, unitRes, rackRes] = await Promise.all([
                     fetch('/api/warehouse/products'),
                     fetch('/api/warehouse/suppliers'),
-                    fetch('/api/warehouse/entities'),
+                    fetch('/api/warehouses'),
                     fetch('/api/units'),
                     fetch('/api/rack-locations'),
                 ]);
                 products = await prodRes.json();
                 suppliers = await suppRes.json();
-                entities = await entRes.json();
+                warehouses = await whRes.json();
                 units = await unitRes.json();
                 rackLocations = await rackRes.json();
 
@@ -221,22 +288,23 @@
                 populateSelect('satuan_masuk', units, 'Pilih Satuan');
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
-                // ── Entity buttons ──
-                const entitasDiv = document.getElementById('entitas_tabs');
-                entitasDiv.innerHTML = '';
-                entities.forEach((e, i) => {
+                // ── Warehouse buttons ──
+                const warehousesDiv = document.getElementById('entitas_tabs');
+                warehousesDiv.innerHTML = '';
+                warehouses.forEach((w, i) => {
+                    const label = w.name + ' (' + w.code + ')';
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.id = 'btn_' + e.id;
-                    btn.textContent = e.name;
+                    btn.id = 'btn_' + w.id;
+                    btn.textContent = label;
                     btn.className = i === 0
                         ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
                         : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
-                    btn.onclick = () => selectEntitas(e.id);
-                    entitasDiv.appendChild(btn);
+                    btn.onclick = () => selectWarehouse(w.id);
+                    warehousesDiv.appendChild(btn);
                 });
-                if (entities.length > 0) {
-                    document.getElementById('entitas_pemilik').value = entities[0].id;
+                if (warehouses.length > 0) {
+                    document.getElementById('warehouse_pemilik').value = warehouses[0].id;
                 }
 
                 // ── Generate receipt number ──
@@ -271,12 +339,12 @@
             document.getElementById('no_bon').value = 'BON-' + dd + mm + yy + '-' + seq;
         }
 
-        function selectEntitas(entityId) {
-            document.getElementById('entitas_pemilik').value = entityId;
-            entities.forEach(e => {
-                const btn = document.getElementById('btn_' + e.id);
+        function selectWarehouse(warehouseId) {
+            document.getElementById('warehouse_pemilik').value = warehouseId;
+            warehouses.forEach(w => {
+                const btn = document.getElementById('btn_' + w.id);
                 if (btn) {
-                    btn.className = e.id === entityId
+                    btn.className = w.id == warehouseId
                         ? 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none'
                         : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
                 }
@@ -298,13 +366,15 @@
             // Auto-fill buy price
             document.getElementById('harga_beli').value = selectedProduct.price || 0;
 
-            // Generate batch code
-            const entityId = document.getElementById('entitas_pemilik').value || '';
+            // Generate batch code (use warehouse code for clarity)
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
+            const warehouse = warehouses.find(w => w.id == warehouseId);
+            const whCode = warehouse?.code || '';
             const now = new Date();
             const dateStr = String(now.getFullYear()) +
                 String(now.getMonth() + 1).padStart(2, '0') +
                 String(now.getDate()).padStart(2, '0');
-            document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + entityId + '-' + dateStr;
+            document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + whCode + '-' + dateStr;
 
             calculateConversion();
         }
@@ -400,7 +470,7 @@
             const rackId = document.getElementById('rak_select').value;
             const rack = rackLocations.find(r => r.id == rackId);
             const batchCode = document.getElementById('kode_batch').value;
-            const entityId = document.getElementById('entitas_pemilik').value;
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
             const discountPercent = parseFloat(document.getElementById('disc1').value) || 0;
             const secondDiscountPercent = parseFloat(document.getElementById('disc2').value) || 0;
@@ -420,7 +490,7 @@
                 rakId: rackId,
                 rakCode: rack ? rack.code : '-',
                 buyPrice: hargaBeli,
-                entityId: entityId,
+                warehouseId: warehouseId,
                 discountPercent: discountPercent,
                 secondDiscountPercent: secondDiscountPercent,
             });
@@ -448,8 +518,8 @@
             const supplierId = document.getElementById('supplier_select').value;
             if (!supplierId) { SwalError('Kesalahan', 'Pilih supplier!'); return; }
 
-            const entityId = document.getElementById('entitas_pemilik').value;
-            if (!entityId) { SwalError('Kesalahan', 'Pilih entitas pemilik!'); return; }
+            const warehouseId = document.getElementById('warehouse_pemilik').value;
+            if (!warehouseId) { SwalError('Kesalahan', 'Pilih gudang!'); return; }
 
             const receiptNumber = document.getElementById('no_bon').value;
 
@@ -470,7 +540,7 @@
                     body: JSON.stringify({
                         receipt_number: receiptNumber,
                         supplier_id: parseInt(supplierId),
-                        entity_id: parseInt(entityId),
+                        warehouse_id: parseInt(warehouseId),
                         received_date: new Date().toISOString().split('T')[0],
                         notes: '',
                         items: addedItems.map((item, idx) => ({
@@ -572,10 +642,381 @@
             }
         }
 
+        // ── Load XLSX Library ──
+        (function loadXlsx() {
+            if (typeof XLSX !== 'undefined') return;
+            const s = document.createElement('script');
+            s.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
+            s.onload = () => console.log('XLSX loaded');
+            document.head.appendChild(s);
+        })();
+
+        // ── Excel Import (adapted for receiving page model) ──
+        // Import pushes into addedItems[] then calls renderTable() — same path
+        // as addItemToTable(). Direct DOM injection would bypass submitPenerimaan().
+
+        // Parse Indonesian number format: "211.000" -> 211000, "211.000,50" -> 211000.50
+        // ponytail: only dot=thousands/comma=decimal; add space-aware grouping when needed
+        function parseIndonesianNumber(val) {
+            if (val === null || val === undefined) return null;
+            const s = String(val).trim();
+            if (s === '') return null;
+            const hasDot = s.indexOf('.') !== -1;
+            const hasComma = s.indexOf(',') !== -1;
+            if (hasDot && hasComma) {
+                // "211.000,50" -> strip dots, comma to dot
+                const parsed = parseFloat(s.replace(/\./g, '').replace(',', '.'));
+                return isNaN(parsed) ? null : parsed;
+            } else if (hasDot) {
+                // Check if it's a valid thousands format: ^\\d{1,3}(\\.\\d{3})+$
+                // Examples: "211.000" -> true, "1.250.000" -> true, "1.234.567.890" -> true, "1.5" -> false
+                const thousandsPattern = /^\d{1,3}(\.\d{3})+$/;
+                if (thousandsPattern.test(s)) {
+                    // All dots are thousand separators
+                    const parsed = parseFloat(s.replace(/\./g, ''));
+                    return isNaN(parsed) ? null : parsed;
+                }
+                // Otherwise, parseFloat treats it as decimal (e.g., "1.5" -> 1.5)
+                const parsedDot = parseFloat(s);
+                return isNaN(parsedDot) ? null : parsedDot;
+            } else if (hasComma) {
+                // "211,50" -> decimal
+                const parsed = parseFloat(s.replace(',', '.'));
+                return isNaN(parsed) ? null : parsed;
+            }
+            const parsedPlain = parseFloat(s);
+            return isNaN(parsedPlain) ? null : parsedPlain;
+        }
+
+        window.importExcel = async function(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            document.getElementById('receiving-excel-name').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    if (typeof XLSX === 'undefined') {
+                        SwalError('Kesalahan', 'Library XLSX belum dimuat. Coba pilih file lagi dalam beberapa detik.');
+                        return;
+                    }
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet);
+                    if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
+
+                    const warehouseId = document.getElementById('warehouse_pemilik').value;
+                    const warehouse = warehouses.find(w => w.id == warehouseId);
+                    const whCode = warehouse?.code || '';
+                    const now = new Date();
+                    const dateStr = String(now.getFullYear()) +
+                        String(now.getMonth() + 1).padStart(2, '0') +
+                        String(now.getDate()).padStart(2, '0');
+
+                    let addedCount = 0;
+                    const errors = [];
+
+                    rows.forEach((row, idx) => {
+                        const result = fillTrItem(row, idx + 2, warehouseId, whCode, dateStr);
+                        if (result === true) {
+                            addedCount++;
+                        } else {
+                            errors.push(result);
+                        }
+                    });
+
+                    renderTable();
+
+                    if (errors.length) {
+                        await SwalError('Import dengan Error', errors.map(e => 'Baris ' + e.rowNum + ': ' + e.msg).join('\n'));
+                    }
+                    if (addedCount > 0) {
+                        showToast('Import berhasil: ' + addedCount + ' baris', 'success');
+                    } else if (!errors.length) {
+                        showToast('Tidak ada data yang dapat diimpor', 'warning');
+                    }
+                } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        function fillTrItem(row, rowNum, warehouseId, whCode, dateStr) {
+            // Product / SKU matching
+            const kode = String(row['Kode Item'] || row['Kode'] || row['SKU'] || row['sku'] || '').trim();
+            let prod = null;
+            if (kode) {
+                prod = products.find(p =>
+                    (p.sku && p.sku.toLowerCase() === kode.toLowerCase()) ||
+                    (p.name && p.name.toLowerCase().includes(kode.toLowerCase()))
+                );
+            }
+            if (!prod) {
+                return { rowNum, msg: 'Produk tidak ditemukan untuk kode "' + kode + '"' };
+            }
+
+            // Qty
+            const qtyRaw = row['Jumlah'] || row['Qty'] || row['quantity'];
+            const qty = parseIndonesianNumber(qtyRaw);
+            if (qty === null || qty <= 0) {
+                return { rowNum, msg: 'Jumlah tidak valid: "' + qtyRaw + '"' };
+            }
+
+            // Unit matching (fallback to product's base unit)
+            let unitId = prod.base_unit_id || '';
+            let unitName = prod.base_unit || '-';
+            const unitRaw = row['Satuan'] || row['Unit'] || row['unit'];
+            if (unitRaw) {
+                const unitStr = String(unitRaw).trim().toLowerCase();
+                const matched = units.find(u => {
+                    const abbr = (u.abbreviation || '').toLowerCase();
+                    const nm = (u.name || '').toLowerCase();
+                    return abbr === unitStr || nm === unitStr;
+                });
+                if (matched) {
+                    unitId = matched.id;
+                    unitName = matched.abbreviation || matched.name;
+                }
+            }
+
+            // Price (harga beli)
+            const priceRaw = row['Harga'] || row['Price'] || row['price'];
+            const buyPrice = parseIndonesianNumber(priceRaw);
+            if (buyPrice === null || buyPrice < 0) {
+                return { rowNum, msg: 'Harga tidak valid: "' + priceRaw + '"' };
+            }
+
+            // Discount 1
+            const disc1Raw = row['Pot (%)'] || row['Disc'] || row['discount'];
+            const disc1Num = parseIndonesianNumber(disc1Raw);
+            const discountPercent = disc1Num === null ? 0 : disc1Num;
+
+            // Discount 2 (optional)
+            const disc2Raw = row['Pot 2 (%)'] || row['Disc 2'] || row['discount2'];
+            const disc2Num = parseIndonesianNumber(disc2Raw);
+            const secondDiscountPercent = disc2Num === null ? 0 : disc2Num;
+
+            // Batch code (same logic as updateProductDetails)
+            const batchCode = 'BCH-' + (prod.sku || 'XXX') + '-' + whCode + '-' + dateStr;
+
+            // Rack: use currently selected rack from form
+            const rakSelect = document.getElementById('rak_select');
+            const rackId = rakSelect ? rakSelect.value : '';
+            const rack = rackId ? rackLocations.find(r => r.id == rackId) : null;
+
+            addedItems.push({
+                productId: prod.id,
+                prodName: prod.name,
+                sku: prod.sku || '',
+                qty: qty,
+                unitId: unitId,
+                unitName: unitName,
+                conversionQty: qty,
+                baseUnit: prod.base_unit || 'Pcs',
+                batchCode: batchCode,
+                rakId: rackId || null,
+                rakCode: rack ? rack.code : '-',
+                buyPrice: buyPrice,
+                warehouseId: warehouseId,
+                discountPercent: discountPercent,
+                secondDiscountPercent: secondDiscountPercent,
+            });
+
+            return true;
+        }
+
+        window.downloadTemplate = function() {
+            if (typeof XLSX === 'undefined') {
+                SwalError('Kesalahan', 'Library XLSX belum dimuat.');
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet([
+                { 'Kode Item': '', 'Keterangan': '', 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0, 'Pot 2 (%)': 0 }
+            ]);
+            XLSX.utils.book_append_sheet(wb, ws, 'Template');
+            XLSX.writeFile(wb, 'template_penerimaan.xlsx');
+        };
+
+        // ── Receiving History + Return (Retur Pembelian) ──
+        let receivingHistory = [];
+        let selectedReceiving = null;
+        let returnItems = [];
+
+        async function loadReceivingHistory() {
+            try {
+                const res = await fetch('/api/warehouse/receiving-history');
+                receivingHistory = await res.json();
+                renderHistoryTable();
+            } catch (e) {
+                console.error('loadReceivingHistory:', e);
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat riwayat penerimaan' });
+            }
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history_table');
+            if (!receivingHistory.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
+                return;
+            }
+            tbody.innerHTML = receivingHistory.map(r => `
+                <tr class="hover:bg-slate-50/40 transition-colors">
+                    <td class="px-6 py-4 text-slate-800 font-bold">${r.receipt_number ?? '-'}</td>
+                    <td class="px-6 py-4">${r.supplier?.name ?? '-'}</td>
+                    <td class="px-6 py-4">${r.received_date ?? '-'}</td>
+                    <td class="px-6 py-4">${r.created_at?.split(' ')[0] ?? '-'}</td>
+                    <td class="px-6 py-4 text-center">
+                        <button type="button" onclick="openReturnModal(${r.id})"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
+                            Retur
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function openReturnModal(receivingId) {
+            selectedReceiving = null;
+            returnItems = [];
+
+            try {
+                const res = await fetch(`/api/warehouse/receiving-detail/${receivingId}`);
+                const data = await res.json();
+                selectedReceiving = data.receiving;
+                document.getElementById('return_modal_title').innerText = 'Retur Barang - Bon #' + (selectedReceiving.receipt_number ?? '');
+
+                // Build item rows with return qty input (max = quantity_remaining)
+                const container = document.getElementById('return_items_container');
+                container.innerHTML = `
+                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase">
+                                <th class="px-4 py-3">Produk</th>
+                                <th class="px-4 py-3">SKU</th>
+                                <th class="px-4 py-3 text-center">Tersedia</th>
+                                <th class="px-4 py-3 text-center">Qty Retur</th>
+                                <th class="px-4 py-3">Alasan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            ${data.items.map(item => `
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}</td>
+                                    <td class="px-4 py-3 text-slate-500 font-mono">${item.sku ?? '-'}</td>
+                                    <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
+                                    <td class="px-4 py-3 text-center">
+                                        <input type="number" min="0" max="${item.quantity_remaining ?? 0}" value="0"
+                                            data-batch-id="${item.batch_id}"
+                                            data-stock-batch-id="${item.batch_id}"
+                                            class="retur_qty_input w-20 mx-auto bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center focus:outline-none focus:border-emerald-600">
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <input type="text" placeholder="Alasan retur"
+                                            data-batch-id="${item.batch_id}"
+                                            class="retur_reason_input w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-emerald-600">
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                document.getElementById('return_modal').classList.remove('hidden');
+            } catch (e) {
+                console.error('openReturnModal:', e);
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka detail penerimaan' });
+            }
+        }
+
+        function closeReturnModal() {
+            document.getElementById('return_modal').classList.add('hidden');
+            selectedReceiving = null;
+            returnItems = [];
+        }
+
+        async function submitReturn() {
+            if (!selectedReceiving) return;
+
+            const qtyInputs = document.querySelectorAll('.retur_qty_input');
+            const reasonInputs = document.querySelectorAll('.retur_reason_input');
+
+            // Collect items where qty > 0
+            const items = [];
+            qtyInputs.forEach(inp => {
+                const qty = parseFloat(inp.value) || 0;
+                const batchId = inp.getAttribute('data-stock-batch-id');
+                const reason = inp.closest('tr').querySelector('.retur_reason_input').value || '';
+                if (qty > 0 && batchId) {
+                    items.push({
+                        stock_batch_id: parseInt(batchId),
+                        quantity: qty,
+                        reason: reason,
+                    });
+                }
+            });
+
+            if (!items.length) {
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Masukkan minimal 1 item dengan kuantitas retur > 0.' });
+                return;
+            }
+
+            const result = await Swal.fire({
+                title: 'Simpan Retur?',
+                text: `Simpan ${items.length} item retur untuk bon ${selectedReceiving.receipt_number}?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal'
+            });
+            if (!result.isConfirmed) return;
+
+            try {
+                const res = await fetch('/api/warehouse/retur', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        receipt_number: 'RET-' + Date.now(),
+                        receiving_id: selectedReceiving.id,
+                        items: items,
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Retur pembelian berhasil disimpan.' });
+                    closeReturnModal();
+                    await loadReceivingHistory();
+                } else {
+                    await Swal.fire({ icon: 'error', title: 'Gagal', text: data.message || 'Gagal menyimpan retur.' });
+                }
+            } catch (e) {
+                console.error('submitReturn:', e);
+                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
+            }
+        }
+
+        async function showToast(msg, type) {
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true,
+                customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' }
+            });
+            return Toast.fire({ icon: type || msg, title: type ? msg : undefined });
+        }
+
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
             loadMasterData();
             renderTable();
+            loadReceivingHistory();
         });
     </script>
     @include('partials.footer-scripts')

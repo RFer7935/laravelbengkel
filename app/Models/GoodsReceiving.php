@@ -14,19 +14,37 @@ class GoodsReceiving extends Model
     protected $fillable = [
         'receipt_number',
         'entity_id',
+        'warehouse_id',
         'supplier_id',
         'received_by',
         'received_date',
         'notes',
+        'no_faktur',
+        'pot_faktur',
+        'pajak_persen',
+        'pajak_nominal',
+        'biaya_lain',
+        'total_akhir',
+        'import_batch_id',
     ];
 
     protected $casts = [
-        'received_date' => 'date',
+        'received_date'   => 'date',
+        'pot_faktur'      => 'decimal:2',
+        'pajak_persen'    => 'decimal:2',
+        'pajak_nominal'   => 'decimal:2',
+        'biaya_lain'      => 'decimal:2',
+        'total_akhir'     => 'decimal:2',
     ];
 
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function supplier(): BelongsTo

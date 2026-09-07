@@ -19,6 +19,75 @@ use Illuminate\Support\Facades\Validator;
 class AccountingController extends Controller
 {
     /**
+     * Revisi #12 (standarisasi COA): trial balance/general ledger di controller ini
+     * MENYIMULASIKAN saldo langsung dari tabel operasional (Sale/Expense/StockBatch/
+     * Payroll) berdasarkan kode akun — tidak ada tabel jurnal sungguhan. Sebelumnya
+     * hardcode ke 21 kode lama (mis. '4101'); sekarang dipetakan ke kode PDF resmi.
+     * Kode lama tetap ada di DB (is_active=false, lihat AccountingSeeder) tapi TIDAK
+     * lagi dipakai simulasi ini karena hanya akun is_active=true yang di-loop.
+     *
+     * Peta kode lama -> kode PDF baru (didokumentasikan agar audit trail jelas):
+     *   4101 (Pendapatan Jasa Servis)      -> 4-2000 PENDAPATAN JASA
+     *   4102 (Pendapatan Penjualan Produk) -> 4-1100 PENDAPATAN JUAL
+     *   5101 (HPP)                         -> 5-1300 HARGA POKOK PENJUALAN
+     *   5201 (Beban Gaji)                  -> 6-3001 BIAYA GAJI PEGAWAI
+     *   5202 (Beban Sewa)                  -> 6-1101 BIAYA SEWA
+     *   5203 (Beban Listrik & Air)         -> 6-1100 BIAYA LISTRIK/AIR/TELEPON
+     *   5204 (Beban ATK & Operasional)     -> 6-1102 BIAYA ATK
+     *   5205 (Beban Pemasaran)             -> 6-2000 BIAYA PEMASARAN (Header — dipakai
+     *                                          sbg key agregasi tampilan, bukan posting)
+     *   5206 (Penyusutan Peralatan)        -> 6-5001 BIAYA PENYUSUTAN
+     *   1301 (Persediaan Suku Cadang)      -> 1-2010 PERSEDIAAN BARANG
+     *   1101 (Kas Tunai)                   -> 1-1110 KAS KECIL
+     */
+    private const CODE_PENDAPATAN_JASA = '4-2000';
+    private const CODE_PENDAPATAN_JUAL = '4-1100';
+    private const CODE_HPP = '5-1300';
+    private const CODE_BEBAN_GAJI = '6-3001';
+    private const CODE_BEBAN_SEWA = '6-1101';
+    private const CODE_BEBAN_LISTRIK = '6-1100';
+    private const CODE_BEBAN_ATK = '6-1102';
+    private const CODE_BEBAN_PEMASARAN = '6-2000';
+    private const CODE_BEBAN_PENYUSUTAN = '6-5001';
+    private const CODE_PERSEDIAAN = '1-2010';
+    private const CODE_KAS = '1-1110';
+
+    /**
+     * Batas atas EKSKLUSIF suatu periode (hari pertama periode berikutnya).
+     *
+     * Sebelumnya endDate dihitung sebagai tanggal tanpa jam (mis. date('Y-m-t', ...)
+     * -> "2026-08-31"), lalu dipakai sebagai batas ATAS whereBetween. MySQL
+     * membandingkan tanggal tanpa jam itu sebagai "2026-08-31 00:00:00", sehingga
+     * SETIAP transaksi yang terjadi setelah tengah malam pada hari terakhir
+     * bulan/tahun yang sedang dilaporkan hilang dari trial balance/general ledger
+     * tanpa error apa pun. Dengan batas EKSKLUSIF (hari pertama periode berikutnya)
+     * dan perbandingan `>= start` DAN `< end`, seluruh hari terakhir periode ikut
+     * terhitung, termasuk detik-detik menjelang tengah malam berikutnya.
+     */
+    /**
+     * Hari pertama periode (batas ATAS EKSKLUSIF adalah periode berikutnya).
+     *
+     * Wajib nol-padded (mis. "2026-08-01", bukan "2026-8-01") karena SQLite
+     * membandingkan datetime TEXT secara leksikografis. Bulan tak ter-padding
+     * membuat '2026-8-01' > '2026-08-31 23:59:59' ('8' > '0' pada indeks ke-5),
+     * sehingga transaksi akhir bulan tak pernah terjangkau. MySQL memakai parser
+     * date-anda yang toleran sehingga bug tidak kelihatan hanya di sana.
+     */
+    private static function periodStart(int $year, int $month, string $period = 'monthly'): string
+    {
+        return $period === 'yearly'
+            ? sprintf('%04d-01-01', $year)
+            : sprintf('%04d-%02d-01', $year, $month);
+    }
+
+    private static function periodEndExclusive(string $startDate, string $period = 'monthly'): string
+    {
+        return $period === 'yearly'
+            ? date('Y-m-d', strtotime($startDate . ' +1 year'))
+            : date('Y-m-d', strtotime($startDate . ' +1 month'));
+    }
+
+    /**
      * Get chart of accounts.
      */
     public function chartOfAccounts(Request $request): JsonResponse
@@ -91,8 +160,8 @@ class AccountingController extends Controller
         $month = $request->month ?? now()->month;
         $year = $request->year ?? now()->year;
 
-        $startDate = "{$year}-{$month}-01";
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $startDate = self::periodStart((int) $year, (int) $month);
+        $endDate = self::periodEndExclusive($startDate);
 
         $entries = [];
         $totalDebit = 0;
@@ -156,19 +225,34 @@ class AccountingController extends Controller
             $monthlyData = [];
 
             for ($m = 1; $m <= 12; $m++) {
-                $startDate = "{$year}-{$m}-01";
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $startDate = self::periodStart((int) $year, (int) $m);
+                $endDate = self::periodEndExclusive($startDate);
 
-                // Monthly omzet (completed sales)
-                $monthlyOmzet = Sale::where('status', 'completed')
-                    ->whereBetween('created_at', [$startDate, $endDate])
-                    ->sum('grand_total');
+                // Monthly omzet & PPN (completed sales) — scope per entity via stock_batches
+                // Use subtotal for omzet (DPP), tax_amount stored per transaction
+                $monthlyOmzetAndTax = DB::table('sale_item_batches')
+                    ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                    ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                    ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                    ->where('stock_batches.entity_id', $entity->id)
+                    ->where('sales.status', 'completed')
+                    ->where('sales.created_at', '>=', $startDate)
+                    ->where('sales.created_at', '<', $endDate)
+                    ->select(
+                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as omzet'),
+                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.tax_amount) as ppn')
+                    )
+                    ->first();
+
+                $monthlyOmzet = $monthlyOmzetAndTax->omzet ?? 0;
+                $monthlyPpn = $monthlyOmzetAndTax->ppn ?? 0;
 
                 // Monthly purchases (goods receiving) — calculate from items
                 $monthlyPembelian = DB::table('goods_receiving_items')
                     ->join('goods_receivings', 'goods_receivings.id', '=', 'goods_receiving_items.receiving_id')
                     ->where('goods_receivings.entity_id', $entity->id)
-                    ->whereBetween('goods_receivings.created_at', [$startDate, $endDate])
+                    ->where('goods_receivings.created_at', '>=', $startDate)
+                    ->where('goods_receivings.created_at', '<', $endDate)
                     ->select(DB::raw('COALESCE(SUM(goods_receiving_items.quantity * goods_receiving_items.purchase_price), 0) as total'))
                     ->first()
                     ->total ?? 0;
@@ -178,13 +262,14 @@ class AccountingController extends Controller
                     'month_name'       => date('F', mktime(0, 0, 0, $m, 1)),
                     'omzet'            => (float) $monthlyOmzet,
                     'pembelian'        => (float) $monthlyPembelian,
-                    'ppn_omzet'        => round((float) $monthlyOmzet * $taxRate / 100, 2), // PPN rate dinamis
+                    'ppn_omzet'        => (float) $monthlyPpn,
                     'ppn_pembelian'    => round((float) $monthlyPembelian * $taxRate / 100, 2),
                 ];
             }
 
             $yearTotalOmzet = array_sum(array_column($monthlyData, 'omzet'));
             $yearTotalPembelian = array_sum(array_column($monthlyData, 'pembelian'));
+            $yearTotalPpn = array_sum(array_column($monthlyData, 'ppn_omzet'));
 
             $result[] = [
                 'entity_id'          => $entity->id,
@@ -193,7 +278,7 @@ class AccountingController extends Controller
                 'monthly'            => $monthlyData,
                 'year_total_omzet'   => $yearTotalOmzet,
                 'year_total_pembelian' => $yearTotalPembelian,
-                'ppn_terutang'       => round($yearTotalOmzet * $taxRate / 100, 2),
+                'ppn_terutang'       => (float) $yearTotalPpn,
                 'ppn_masukan'        => round($yearTotalPembelian * $taxRate / 100, 2),
             ];
         }
@@ -237,9 +322,11 @@ class AccountingController extends Controller
                 ->get();
 
             // Calculate current asset value from inventory
+            // Gunakan unit_cost (harga setelah diskon) untuk nilai persediaan yang akurat.
+            // COALESCE ke purchase_price untuk batch yang belum di-backfill (legacy data).
             $inventoryValue = StockBatch::where('entity_id', $entity->id)
                 ->where('quantity_remaining', '>', 0)
-                ->select(DB::raw('COALESCE(SUM(quantity_remaining * purchase_price), 0) as total'))
+                ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
                 ->first()
                 ->total ?? 0;
 
@@ -267,12 +354,8 @@ class AccountingController extends Controller
 
     private function calculateEntityBalances(Entity $entity, string $period, int $month, int $year): array
     {
-        $startDate = $period === 'yearly'
-            ? "{$year}-01-01"
-            : "{$year}-{$month}-01";
-        $endDate = $period === 'yearly'
-            ? "{$year}-12-31"
-            : date('Y-m-t', strtotime($startDate));
+        $startDate = self::periodStart((int) $year, (int) $month, $period);
+        $endDate = self::periodEndExclusive($startDate, $period);
 
         $accounts = ChartOfAccount::where(function ($q) use ($entity) {
                 $q->where('entity_id', $entity->id)
@@ -290,49 +373,53 @@ class AccountingController extends Controller
             $balance = 0;
 
             switch ($account->code) {
-                case '4101': // Pendapatan Jasa Servis
+                case self::CODE_PENDAPATAN_JASA:
                     $balance = (float) Sale::where('status', 'completed')
                         ->whereHas('items.product', fn($q) => $q->where('product_type', 'service'))
-                        ->whereBetween('created_at', [$startDate, $endDate])
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('grand_total');
                     break;
 
-                case '4102': // Pendapatan Penjualan Produk
+                case self::CODE_PENDAPATAN_JUAL:
+                    // Pendapatan produk per entitas — proporsional per batch
+                    // (qty_deducted × unit_penjualan), bukan subtotal utuh per item
+                    // yang terhitung berulang di setiap baris batch.
+                    // sale_items.subtotal sudah termasuk diskon per item, jadi porsi
+                    // ini mencerminkan nilai yang benar-benar dibayar.
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                         ->where('stock_batches.entity_id', $entity->id)
                         ->where('sales.status', 'completed')
-                        ->whereBetween('sales.created_at', [$startDate, $endDate])
-                        ->sum('sale_items.subtotal');
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
+                        ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
                     break;
 
-                case '5101': // HPP
+                case self::CODE_HPP:
+                    // HPP = Σ (hpp_at_sale_per_unit × quantity_deducted)
                     $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                         ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                         ->where('stock_batches.entity_id', $entity->id)
                         ->where('sales.status', 'completed')
-                        ->whereBetween('sales.created_at', [$startDate, $endDate])
-                        ->sum('sale_item_batches.hpp_at_sale');
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
+                        ->sum(DB::raw('sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted'));
                     break;
 
-                case '5201': // Beban Gaji
-                    $balance = (float) \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])
+                case self::CODE_BEBAN_GAJI:
+                    $balance = (float) \App\Models\Payroll::where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('net_salary');
                     break;
 
-                case '5202': // Beban Sewa
-                case '5203': // Beban Listrik & Air
-                case '5204': // Beban ATK
-                case '5205': // Beban Pemasaran
-                    $expenseCategories = [
-                        '5202' => ['sewa'],
-                        '5203' => ['listrik', 'air', 'utilitas'],
-                        '5204' => ['atk', 'alat tulis', 'operasional'],
-                        '5205' => ['pemasaran', 'iklan', 'promosi'],
-                    ];
-                    $cats = $expenseCategories[$account->code] ?? [];
+                case self::CODE_BEBAN_SEWA:
+                case self::CODE_BEBAN_LISTRIK:
+                case self::CODE_BEBAN_ATK:
+                case self::CODE_BEBAN_PEMASARAN:
+                    $cats = self::expenseCategoryKeywords($account->code);
                     $balance = (float) Expense::where('entity_id', $entity->id)
                         ->where('status', 'approved')
                         ->where(function ($q) use ($cats) {
@@ -340,26 +427,34 @@ class AccountingController extends Controller
                                 $q->orWhere('category', 'like', "%{$c}%");
                             }
                         })
-                        ->whereBetween('created_at', [$startDate, $endDate])
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
                         ->sum('amount');
                     break;
 
-                case '5206': // Penyusutan
+                case self::CODE_BEBAN_PENYUSUTAN:
                     $balance = 0; // Simplified — not implemented yet
                     break;
 
-                case '1301': // Persediaan
+                case self::CODE_PERSEDIAAN:
+                    // Ponytail: pakai unit_cost (setelah diskon) untuk HPP yang benar
                     $balance = (float) StockBatch::where('entity_id', $entity->id)
                         ->where('quantity_remaining', '>', 0)
-                        ->select(DB::raw('COALESCE(SUM(quantity_remaining * purchase_price), 0) as total'))
+                        ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
                         ->first()
                         ->total ?? 0;
                     break;
 
-                case '1101': // Kas
-                    $balance = (float) Sale::where('status', 'completed')
-                        ->whereBetween('created_at', [$startDate, $endDate])
-                        ->sum('grand_total');
+                case self::CODE_KAS:
+                    // Kas = prorat grand_total per entity (sama pola CODE_PENDAPATAN_JUAL)
+                    $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                        ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                        ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                        ->where('stock_batches.entity_id', $entity->id)
+                        ->where('sales.status', 'completed')
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
+                        ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
                     break;
             }
 
@@ -397,21 +492,22 @@ class AccountingController extends Controller
 
         $sales = Sale::with(['items.product', 'cashier'])
             ->where('status', 'completed')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->where('created_at', '>=', $startDate)
+            ->where('created_at', '<', $endDate)
             ->get();
 
         foreach ($sales as $sale) {
             $amount = (float) $sale->grand_total;
 
-            $description = $account->code === '4101'
+            $description = $account->code === self::CODE_PENDAPATAN_JASA
                 ? "Pendapatan Jasa Servis - {$sale->invoice_number}"
                 : "Penjualan Produk - {$sale->invoice_number}";
 
-            if ($account->code === '4102') {
+            if ($account->code === self::CODE_PENDAPATAN_JUAL) {
                 // Only count product revenue
                 $amount = (float) $sale->items->filter(fn($i) => $i->product && $i->product->product_type !== 'service')
                     ->sum('subtotal');
-            } elseif ($account->code === '4101') {
+            } elseif ($account->code === self::CODE_PENDAPATAN_JASA) {
                 $amount = (float) $sale->items->filter(fn($i) => $i->product && $i->product->product_type === 'service')
                     ->sum('subtotal');
             }
@@ -443,9 +539,11 @@ class AccountingController extends Controller
         $totalDebit = 0;
         $totalCredit = 0;
 
-        if ($account->code === '5201') {
+        if ($account->code === self::CODE_BEBAN_GAJI) {
             // Beban Gaji
-            $payrolls = \App\Models\Payroll::whereBetween('created_at', [$startDate, $endDate])->get();
+            $payrolls = \App\Models\Payroll::where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
+                ->get();
             foreach ($payrolls as $p) {
                 $entries[] = [
                     'date'        => $p->created_at->format('Y-m-d'),
@@ -457,14 +555,10 @@ class AccountingController extends Controller
                 ];
                 $totalDebit += (float) $p->net_salary;
             }
-        } elseif (in_array($account->code, ['5202', '5203', '5204', '5205'])) {
-            $expenseCategories = [
-                '5202' => ['sewa'],
-                '5203' => ['listrik', 'air', 'utilitas'],
-                '5204' => ['atk', 'alat tulis', 'operasional'],
-                '5205' => ['pemasaran', 'iklan', 'promosi'],
-            ];
-            $cats = $expenseCategories[$account->code] ?? [];
+        } elseif (in_array($account->code, [
+            self::CODE_BEBAN_SEWA, self::CODE_BEBAN_LISTRIK, self::CODE_BEBAN_ATK, self::CODE_BEBAN_PEMASARAN,
+        ])) {
+            $cats = self::expenseCategoryKeywords($account->code);
 
             $expenses = Expense::where('status', 'approved')
                 ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
@@ -473,7 +567,8 @@ class AccountingController extends Controller
                         $q->orWhere('category', 'like', "%{$c}%");
                     }
                 })
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
 
             foreach ($expenses as $e) {
@@ -496,21 +591,36 @@ class AccountingController extends Controller
         ];
     }
 
+    /**
+     * Kata kunci kategori Expense per akun biaya (dipakai calculateEntityBalances & getExpenseEntries).
+     */
+    private static function expenseCategoryKeywords(string $code): array
+    {
+        return [
+            self::CODE_BEBAN_SEWA      => ['sewa'],
+            self::CODE_BEBAN_LISTRIK   => ['listrik', 'air', 'utilitas'],
+            self::CODE_BEBAN_ATK       => ['atk', 'alat tulis', 'operasional'],
+            self::CODE_BEBAN_PEMASARAN => ['pemasaran', 'iklan', 'promosi'],
+        ][$code] ?? [];
+    }
+
     private function getAssetEntries(ChartOfAccount $account, ?int $entityId, string $startDate, string $endDate): array
     {
         $entries = [];
         $totalDebit = 0;
         $totalCredit = 0;
 
-        if ($account->code === '1301') {
+        if ($account->code === self::CODE_PERSEDIAAN) {
             // Persediaan — use stock batches as asset entries
             $batches = StockBatch::where('quantity_remaining', '>', 0)
                 ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
 
             foreach ($batches as $b) {
-                $value = (float) ($b->quantity_remaining * $b->purchase_price);
+                // Ponytail: gunakan unit_cost sebagai harga pokok bersih
+                $value = (float) ($b->quantity_remaining * ($b->unit_cost ?? $b->purchase_price));
                 if ($value <= 0) continue;
 
                 $entries[] = [
@@ -525,21 +635,31 @@ class AccountingController extends Controller
             }
         }
 
-        if ($account->code === '1101') {
-            // Kas — from sales
+        if ($account->code === self::CODE_KAS) {
+            // Kas — prorat per sale berdasarkan porsi qty per entitas (sama pola CODE_PENDAPATAN_JUAL)
+            // untuk menghindari kas masih penuh perusahaan pada entitas yang tidak mengakui seluruh sale.
             $sales = Sale::where('status', 'completed')
-                ->whereBetween('created_at', [$startDate, $endDate])
+                ->where('created_at', '>=', $startDate)
+                ->where('created_at', '<', $endDate)
                 ->get();
             foreach ($sales as $s) {
+                $entityShare = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                    ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                    ->where('sale_items.sale_id', $s->id)
+                    ->where('stock_batches.entity_id', $entityId)
+                    ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0)'));
+                $entityShare = min(1.0, max(0.0, $entityShare));
+                $amount = (float) $s->grand_total * $entityShare;
+                if ($amount <= 0) continue;
                 $entries[] = [
                     'date'        => $s->created_at->format('Y-m-d'),
                     'reference'   => $s->invoice_number,
                     'description' => "Penerimaan Kas - {$s->invoice_number}",
-                    'debit'       => (float) $s->grand_total,
+                    'debit'       => $amount,
                     'credit'      => 0,
                     'source'      => 'sales',
                 ];
-                $totalDebit += (float) $s->grand_total;
+                $totalDebit += $amount;
             }
         }
 
@@ -582,6 +702,10 @@ class AccountingController extends Controller
             'code'          => 'required|string|max:20',
             'name'          => 'required|string|max:100',
             'type'          => 'required|in:asset,liability,equity,revenue,expense',
+            'node_type'     => 'nullable|in:header,detail',
+            'parent_id'     => 'nullable|integer|exists:chart_of_accounts,id',
+            'currency'      => 'nullable|string|max:3',
+            'is_cash_bank'  => 'boolean',
             'normal_balance'=> 'required|in:debit,credit',
             'description'   => 'nullable|string|max:255',
             'entity_id'     => 'nullable|exists:entities,id',
@@ -602,10 +726,20 @@ class AccountingController extends Controller
             ], 422);
         }
 
+        if ($parentError = $this->validateParent($request->parent_id)) {
+            return $parentError;
+        }
+
+        $nodeType = $request->node_type ?? 'detail';
+
         $account = ChartOfAccount::create([
             'code'           => $request->code,
             'name'           => $request->name,
             'type'           => $request->type,
+            'node_type'      => $nodeType,
+            'parent_id'      => $request->parent_id,
+            'currency'       => $request->currency ?? ($nodeType === 'detail' ? 'IDR' : null),
+            'is_cash_bank'   => $nodeType === 'detail' ? (bool) $request->boolean('is_cash_bank') : false,
             'normal_balance' => $request->normal_balance,
             'description'    => $request->description,
             'entity_id'      => $request->entity_id,
@@ -613,6 +747,54 @@ class AccountingController extends Controller
         ]);
 
         return response()->json($account->load('entity'), 201);
+    }
+
+    /**
+     * Guard: akun Header tidak boleh dijadikan induk untuk posting/hierarki campur —
+     * hanya akun Header yang boleh menjadi parent_id akun lain.
+     */
+    private function validateParent($parentId): ?JsonResponse
+    {
+        if (! $parentId) {
+            return null;
+        }
+
+        $parent = ChartOfAccount::find($parentId);
+
+        if (! $parent || $parent->node_type !== 'header') {
+            return response()->json([
+                'errors' => ['parent_id' => ['Induk akun harus berupa akun bertipe Header.']],
+            ], 422);
+        }
+
+        return null;
+    }
+
+    /**
+     * Walk the NEW parent's ancestry chain looking for $account's own id -- catches
+     * indirect cycles (A -> parent B -> parent C -> parent back to A), not just the
+     * direct self-parent case updateAccount() already rejects on its own.
+     */
+    private function detectParentCycle(ChartOfAccount $account, int $newParentId): ?JsonResponse
+    {
+        $current = ChartOfAccount::find($newParentId);
+        $guard = 0;
+        while ($current) {
+            if ($guard++ > 50) {
+                // Existing hierarchy is already unexpectedly deep/broken -- refuse rather
+                // than loop forever or silently accept a possibly-corrupt chain.
+                return response()->json([
+                    'errors' => ['parent_id' => ['Rantai induk akun ini terlalu dalam atau tidak wajar -- perubahan ditolak untuk keamanan.']],
+                ], 422);
+            }
+            if ($current->id === $account->id) {
+                return response()->json([
+                    'errors' => ['parent_id' => ['Akun ini tidak bisa dijadikan induk untuk akun tersebut -- akan membuat siklus (akun menjadi induk dari dirinya sendiri lewat rantai turunannya).']],
+                ], 422);
+            }
+            $current = $current->parent_id ? ChartOfAccount::find($current->parent_id) : null;
+        }
+        return null;
     }
 
     /**
@@ -626,6 +808,10 @@ class AccountingController extends Controller
             'code'          => 'sometimes|required|string|max:20',
             'name'          => 'sometimes|required|string|max:100',
             'type'          => 'sometimes|required|in:asset,liability,equity,revenue,expense',
+            'node_type'     => 'sometimes|required|in:header,detail',
+            'parent_id'     => 'nullable|integer|exists:chart_of_accounts,id',
+            'currency'      => 'nullable|string|max:3',
+            'is_cash_bank'  => 'boolean',
             'normal_balance'=> 'sometimes|required|in:debit,credit',
             'description'   => 'nullable|string|max:255',
             'entity_id'     => 'nullable|exists:entities,id',
@@ -649,9 +835,32 @@ class AccountingController extends Controller
             }
         }
 
+        if ($request->filled('parent_id')) {
+            if ((int) $request->parent_id === (int) $id) {
+                return response()->json([
+                    'errors' => ['parent_id' => ['Akun tidak boleh menjadi induk dari dirinya sendiri.']],
+                ], 422);
+            }
+            if ($parentError = $this->validateParent($request->parent_id)) {
+                return $parentError;
+            }
+            if ($cycleError = $this->detectParentCycle($account, (int) $request->parent_id)) {
+                return $cycleError;
+            }
+        }
+
+        if ($request->has('node_type') && $request->node_type === 'detail' && $account->node_type === 'header') {
+            $hasChildren = ChartOfAccount::where('parent_id', $account->id)->exists();
+            if ($hasChildren) {
+                return response()->json([
+                    'errors' => ['node_type' => ['Akun ini masih punya anak akun di bawahnya -- pindahkan atau hapus anak akunnya dulu sebelum mengubah tipe jadi Detail. Header dengan anak akun harus tetap Header supaya hierarki tidak rusak.']],
+                ], 422);
+            }
+        }
+
         $account->update($request->only([
-            'code', 'name', 'type', 'normal_balance',
-            'description', 'entity_id', 'is_active',
+            'code', 'name', 'type', 'node_type', 'parent_id', 'currency', 'is_cash_bank',
+            'normal_balance', 'description', 'entity_id', 'is_active',
         ]));
 
         return response()->json($account->fresh()->load('entity'));

@@ -14,6 +14,11 @@ class SupplierController extends Controller
         return response()->json(Supplier::orderBy('name')->get());
     }
 
+    public function show(Supplier $supplier): JsonResponse
+    {
+        return response()->json($supplier);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -31,7 +36,7 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'sometimes|string|max:255',
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:1000',

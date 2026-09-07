@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Laporan Stok - Bengkel Pro', 'allowedRoles' => ['admin', 'gudang']])
+@include('partials.head', ['title' => 'Laporan Stok - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -105,33 +105,38 @@
                             Stok Menipis
                         </label>
                         <!-- Export CSV -->
-                        <button onclick="exportCsv()" 
+                        <button onclick="exportCsv()"
                             class="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                             </svg>
                             Export CSV
                         </button>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('report-tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Salin Tabel
+                        </button>
                     </div>
                 </div>
 
-                <!-- Table -->
+<!-- Table -->
                 <div class="overflow-x-auto" id="section_stock_list">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                           data-editable data-resource="/api/products">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-5 py-4 w-10">No</th>
-                                <th class="px-5 py-4">SKU</th>
-                                <th class="px-5 py-4">Nama Produk</th>
-                                <th class="px-5 py-4">Kategori</th>
-                                <th class="px-5 py-4">Merek</th>
-                                <th class="px-5 py-4 text-right">Stok</th>
-                                <th class="px-5 py-4 text-right">Min. Stok</th>
-                                <th class="px-5 py-4 text-right">Harga (Rp)</th>
-                                <th class="px-5 py-4 text-right">Nilai Stok</th>
-                                <th class="px-5 py-4">Lokasi Rak</th>
-                                <th class="px-5 py-4 text-center">Status</th>
-                                <th class="px-5 py-4 text-center">Aksi</th>
+                                <th class="px-5 py-4 w-10" data-readonly>No</th>
+                                <th class="px-5 py-4" data-field="sku" data-type="text">SKU</th>
+                                <th class="px-5 py-4" data-field="name" data-type="text">Nama Produk</th>
+                                <th class="px-5 py-4" data-field="category_id" data-type="select" data-options="srCategoryOptions">Kategori</th>
+                                <th class="px-5 py-4" data-field="brand_id" data-type="select" data-options="srBrandOptions">Merek</th>
+                                <th class="px-5 py-4 text-right" data-readonly>Stok</th>
+                                <th class="px-5 py-4 text-right" data-field="min_stock_threshold" data-type="number">Min. Stok</th>
+                                <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga (Rp)</th>
+                                <th class="px-5 py-4 text-right" data-readonly>Nilai Stok</th>
+                                <th class="px-5 py-4" data-field="rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
+                                <th class="px-5 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-5 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="report-tbody">
@@ -151,9 +156,9 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Entitas / Gudang</label>
-                                <select id="card_entity_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
-                                    <option value="">Semua Entitas (Agregat)</option>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Gudang</label>
+                                <select id="card_warehouse_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                    <option value="">Semua Gudang (Agregat)</option>
                                 </select>
                             </div>
                             <div>
@@ -189,7 +194,8 @@
 
                     <!-- Tabel Ledger Mutasi -->
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="w-full text-left text-xs border-collapse"
+                               data-readonly-table="Ledger Mutasi Kartu Stok adalah turunan read-only dari pergerakan stok (query /api/warehouse/stock-card). Kolom Saldo adalah jumlah berjalan yang dihitung ulang dari akumulasi Masuk dan Keluar, bukan nilai yang dapat di-PUT per baris. Baris hanya hasil query dan ditampilkan untuk audit trail; tidak ada endpoint persist per ledger row. Meng-edit satu baris tidak masuk akal karena Saldo akan selalu dihitung ulang dari mutasi, bukan dari nilai sel yang diedit.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                     <th class="p-3">Tanggal / Waktu</th>
@@ -215,15 +221,31 @@
 
     @include('partials.footer-scripts')
 
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let reportData = [];
+        let srCategories = [];
+        let srBrands = [];
+        let srRacks = [];
+        let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
 
         // ── Load data ──
         async function loadReport() {
             try {
-                const res = await fetch('/api/warehouse/stock-report');
+                const [res, catRes, brandRes, rackRes, whRes] = await Promise.all([
+                    fetch('/api/warehouse/stock-report'),
+                    fetch('/api/categories'),
+                    fetch('/api/brands'),
+                    fetch('/api/rack-locations'),
+                    fetch('/api/warehouse/active-entity'),
+                ]);
                 const json = await res.json();
                 reportData = json.products;
+                srCategories = await catRes.json();
+                srBrands = await brandRes.json();
+                srRacks = await rackRes.json();
+                srActiveWarehouseId = (await whRes.json()).warehouse_id ?? null;
+                registerStockReportOptions();
 
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
@@ -255,29 +277,20 @@
                 const nilai = stok * p.price;
                 const isLow = minStok > 0 && stok <= minStok;
 
-                let statusBadge = '';
-                if (stok === 0) {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-50 text-red-600 border border-red-200">Kosong</span>';
-                } else if (isLow) {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Menipis</span>';
-                } else {
-                    statusBadge = '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tersedia</span>';
-                }
-
                 const rowClass = isLow ? 'bg-amber-50/30' : '';
 
-                return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors">
+                return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}" data-id="${p.id}">
                     <td class="px-5 py-3 text-slate-400">${i + 1}</td>
-                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500">${p.sku || '-'}</td>
-                    <td class="px-5 py-3 font-semibold text-slate-700">${escHtml(p.name)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.category)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.brand)}</td>
-                    <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}">${Math.round(stok)}</td>
-                    <td class="px-5 py-3 text-right text-slate-500">${minStok}</td>
-                    <td class="px-5 py-3 text-right text-slate-600">${fmtRp(p.price)}</td>
-                    <td class="px-5 py-3 text-right font-semibold text-slate-700">${fmtRp(nilai)}</td>
-                    <td class="px-5 py-3 text-slate-500">${escHtml(p.rack)}</td>
-                    <td class="px-5 py-3 text-center">${statusBadge}</td>
+                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-field="sku" data-value="${p.sku || ''}">${p.sku || '-'}</td>
+                    <td class="px-5 py-3 font-semibold text-slate-700" data-field="name" data-value="${escHtml(p.name)}">${escHtml(p.name)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${escHtml(p.category)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
+                    <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}" data-manual-field="stock">${Math.round(stok)}</td>
+                    <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock_threshold" data-value="${minStok}">${minStok}</td>
+                    <td class="px-5 py-3 text-right text-slate-600" data-field="price_tier_1" data-value="${p.price}">${fmtRp(p.price)}</td>
+                    <td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>
+                    <td class="px-5 py-3 text-slate-500" data-field="rack_location_id" data-value="${p.rack_location_id ?? ''}">${escHtml(p.rack)}</td>
+                    <td class="px-5 py-3 text-center" data-status-badge>${statusBadge(stok, minStok)}</td>
                     <td class="px-5 py-3 text-center">
                         <button type="button" onclick="viewProductStockCard(${p.id})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-bold transition-all cursor-pointer">
                             Kartu Stok
@@ -285,6 +298,136 @@
                     </td>
                 </tr>`;
             }).join('');
+
+            tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
+                const p = data.find(x => x.id === Number(tr.dataset.productId));
+                if (p) wireStockReportStockEditor(tr, p);
+            });
+        }
+
+        // ===== Click-to-edit: SKU/Nama/Kategori/Merek/Min. Stok/Lokasi Rak/Harga are
+        // real Product fields with an existing update endpoint (PUT /api/products/{id},
+        // same one master-data/catalog use), wired via the global data-editable
+        // mechanism. Harga here is always price_tier_1 (this page has no tier selector,
+        // unlike admin/catalog), so there is no ambiguity about which column a save
+        // targets. data-field values are the real API field names (category_id/brand_id/
+        // rack_location_id/min_stock_threshold/price_tier_1), not the display column
+        // names, since the mechanism sends whatever data-field says as the PUT body key.
+        //
+        // Stok is the one exception, wired manually via data-manual-field so the table's
+        // delegated click handler ignores it. It is NOT a raw column -- it's
+        // SUM(stock_batches.quantity_remaining) -- so it is never PUT directly. Editing
+        // it posts to POST /api/warehouse/stock-adjust, which turns the edit into a
+        // stock-opname adjustment (surplus -> new StockBatch, shortage -> FIFO deduction
+        // across existing batches), the same mechanism WarehouseController::
+        // storeStockOpname/executeStockOpnameSingle already use, and logs an AuditLog
+        // entry server-side. When a gudang is switched in via the header switcher,
+        // srActiveWarehouseId is sent along so the edit is scoped to that warehouse
+        // (matching the scoped figure shown here) instead of the product's total stock.
+        // Nilai Stok and Status are pure derivations of Stok x Harga, so they are
+        // recomputed client-side after a successful save instead of being separately
+        // editable. =====
+
+        function statusBadge(stok, minStok) {
+            const isLow = minStok > 0 && stok <= minStok;
+            if (stok === 0) {
+                return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-50 text-red-600 border border-red-200">Kosong</span>';
+            }
+            if (isLow) {
+                return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Menipis</span>';
+            }
+            return '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tersedia</span>';
+        }
+
+        function registerStockReportOptions() {
+            TableRowTools.setOptions('srCategoryOptions', srCategories.map(c => ({ value: c.id, label: c.name })));
+            TableRowTools.setOptions('srBrandOptions', srBrands.map(b => ({ value: b.id, label: b.name })));
+            TableRowTools.setOptions('srRackOptions', [{ value: '', label: '(Tanpa Rak)' }].concat(srRacks.map(r => ({ value: r.id, label: r.code }))));
+        }
+
+        document.getElementById('report-tbody').closest('table').addEventListener('trt:saved', (e) => {
+            const { td, tr, field, value, recordId } = e.detail;
+            const p = reportData.find(x => x.id === Number(recordId));
+            if (!p) return;
+
+            if (field === 'sku') {
+                p.sku = value;
+            } else if (field === 'name') {
+                p.name = value;
+            } else if (field === 'category_id') {
+                p.category_id = Number(value);
+                p.category = (srCategories.find(c => String(c.id) === String(value)) || {}).name || '-';
+            } else if (field === 'brand_id') {
+                p.brand_id = Number(value);
+                p.brand = (srBrands.find(b => String(b.id) === String(value)) || {}).name || '-';
+            } else if (field === 'rack_location_id') {
+                p.rack_location_id = value ? Number(value) : null;
+                p.rack = value ? ((srRacks.find(r => String(r.id) === String(value)) || {}).code || '-') : '-';
+            } else if (field === 'min_stock_threshold') {
+                p.min_stock = Number(value);
+                refreshDerivedStockCells(tr, p);
+            } else if (field === 'price_tier_1') {
+                p.price = Number(value);
+                td.dataset.value = String(p.price);
+                td.textContent = fmtRp(p.price);
+                // "Nilai Stok" is stok * price -- keep it in sync without a full reload.
+                const valueTd = tr.querySelector('[data-nilai-stok]');
+                if (valueTd) valueTd.textContent = fmtRp((p.stock ?? 0) * p.price);
+            }
+        });
+
+        async function saveStockAdjustment(p, newStock) {
+            const res = await fetch('/api/warehouse/stock-adjust', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    product_id: p.id,
+                    stock: newStock,
+                    warehouse_id: srActiveWarehouseId,
+                }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.success) {
+                throw { message: body.message || 'Gagal menyesuaikan stok.' };
+            }
+            return body;
+        }
+
+        function wireStockReportStockEditor(tr, p) {
+            TableRowTools.makeCellEditable(tr.querySelector('[data-manual-field="stock"]'), {
+                type: 'number',
+                step: '0.0001',
+                getValue: () => p.stock,
+                onSave: (value) => saveStockAdjustment(p, Number(value)),
+                onSaved: (value) => {
+                    p.stock = Number(value);
+                    refreshDerivedStockCells(tr, p);
+                },
+                formatDisplay: (value) => Math.round(Number(value)),
+            });
+        }
+
+        // Recompute the cells that derive from Stok x Harga after either one changes,
+        // without a full table reload.
+        function refreshDerivedStockCells(tr, p) {
+            const stok = p.stock ?? 0;
+            const minStok = p.min_stock ?? 0;
+
+            const stockTd = tr.querySelector('[data-manual-field="stock"]');
+            if (stockTd) stockTd.classList.toggle('text-red-600', stok === 0);
+            if (stockTd) stockTd.classList.toggle('text-slate-800', stok !== 0);
+
+            const valueTd = tr.querySelector('[data-nilai-stok]');
+            if (valueTd) valueTd.textContent = fmtRp(stok * p.price);
+
+            const statusTd = tr.querySelector('[data-status-badge]');
+            if (statusTd) statusTd.innerHTML = statusBadge(stok, minStok);
+
+            tr.classList.toggle('bg-amber-50/30', minStok > 0 && stok <= minStok);
         }
 
         // ── Filter ──
@@ -368,7 +511,7 @@
                 btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
                 btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
                 populateProductSelect();
-                populateEntitySelect();
+                populateWarehouseSelect();
             } else {
                 cardSec.classList.add('hidden');
                 listSec.classList.remove('hidden');
@@ -391,21 +534,22 @@
             });
         }
 
-        async function populateEntitySelect() {
-            const select = document.getElementById('card_entity_id');
+        async function populateWarehouseSelect() {
+            const select = document.getElementById('card_warehouse_id');
             if (select.options.length > 1) return;
 
             try {
-                const res = await fetch('/api/warehouse/entities');
-                const entities = await res.json();
-                entities.forEach(e => {
+                const res = await fetch('/api/warehouses');
+                const warehouses = await res.json();
+                warehouses.forEach(w => {
                     const opt = document.createElement('option');
-                    opt.value = e.id;
-                    opt.textContent = e.name;
+                    opt.value = w.id;
+                    opt.textContent = w.name + ' (' + w.code + ')';
                     select.appendChild(opt);
                 });
             } catch (err) {
                 console.error(err);
+                showToast('Gagal memuat daftar gudang: ' + (err.message || 'Network error'), 'error');
             }
         }
 
@@ -417,7 +561,7 @@
 
         async function loadStockCard() {
             const productId = document.getElementById('card_product_id').value;
-            const entityId  = document.getElementById('card_entity_id').value;
+            const warehouseId = document.getElementById('card_warehouse_id').value;
             const dateFrom  = document.getElementById('card_date_from').value;
             const dateTo    = document.getElementById('card_date_to').value;
 
@@ -431,11 +575,21 @@
 
             try {
                 let url = `/api/warehouse/stock-card?product_id=${productId}`;
-                if (entityId) url += `&entity_id=${entityId}`;
+                if (warehouseId) url += `&warehouse_id=${warehouseId}`;
                 if (dateFrom) url += `&date_from=${dateFrom}`;
                 if (dateTo)   url += `&date_to=${dateTo}`;
 
                 const res = await fetch(url);
+
+                if (!res.ok) {
+                    let errMsg = 'Gagal memuat kartu stok (HTTP ' + res.status + ')';
+                    try {
+                        const errJson = await res.json();
+                        errMsg = errJson.message || errJson.error || errMsg;
+                    } catch (e) { /* response is not JSON */ }
+                    throw new Error(errMsg);
+                }
+
                 const result = await res.json();
 
                 if (!result.success) throw new Error(result.message || 'Gagal memuat');
@@ -469,6 +623,7 @@
                 }).join('');
             } catch (err) {
                 console.error(err);
+                showToast('Gagal memuat kartu stok: ' + (err.message || 'Unknown error'), 'error');
                 tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
             }
         }

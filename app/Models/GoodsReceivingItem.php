@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GoodsReceivingItem extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'receiving_id',
         'product_id',
+        'product_detail_id',
         'quantity',
         'unit_id',
         'quantity_in_base_unit',
@@ -43,6 +47,11 @@ class GoodsReceivingItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function productDetail(): BelongsTo
+    {
+        return $this->belongsTo(ProductDetail::class);
     }
 
     public function unit(): BelongsTo

@@ -66,6 +66,7 @@ class Sale extends Model
     public const STATUS_IN_PROGRESS = 'in_progress';
     public const STATUS_COMPLETED   = 'completed';
     public const STATUS_CANCELLED   = 'cancelled';
+    public const STATUS_VOIDED      = 'voided';
 
     public function customer(): BelongsTo
     {
@@ -77,6 +78,11 @@ class Sale extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function mechanic(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'mechanic_id');
     }
 
     public function voidedBy(): BelongsTo

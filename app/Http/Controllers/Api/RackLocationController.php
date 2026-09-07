@@ -16,6 +16,11 @@ class RackLocationController extends Controller
         );
     }
 
+    public function show(RackLocation $rackLocation): JsonResponse
+    {
+        return response()->json($rackLocation->load('entity'));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -42,7 +47,7 @@ class RackLocationController extends Controller
     public function update(Request $request, RackLocation $rackLocation): JsonResponse
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:255|unique:rack_locations,code,' . $rackLocation->id,
+            'code' => 'sometimes|string|max:255|unique:rack_locations,code,' . $rackLocation->id,
             'description' => 'nullable|string|max:500',
             'entity_id' => 'nullable|exists:entities,id',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',

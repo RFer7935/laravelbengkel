@@ -10,6 +10,7 @@ class PhysicalStockLog extends Model
     protected $fillable = [
         'product_id',
         'entity_id',
+        'warehouse_id',
         'rack_id',
         'reference_type',
         'reference_id',
@@ -37,6 +38,11 @@ class PhysicalStockLog extends Model
         return $this->belongsTo(Entity::class);
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
     public function rack(): BelongsTo
     {
         return $this->belongsTo(RackLocation::class, 'rack_id');
@@ -50,9 +56,16 @@ class PhysicalStockLog extends Model
     // Helper method to quickly record physical stock movements
     public static function record(array $data): self
     {
+        // Auto-resolve warehouse_id from rack if not provided
+        $warehouseId = $data['warehouse_id'] ?? null;
+        if (!$warehouseId && !empty($data['rack_id'])) {
+            $warehouseId = \App\Models\RackLocation::where('id', $data['rack_id'])->value('warehouse_id');
+        }
+
         return self::create([
             'product_id'     => $data['product_id'],
             'entity_id'      => $data['entity_id'] ?? null,
+            'warehouse_id'   => $warehouseId,
             'rack_id'        => $data['rack_id'] ?? null,
             'reference_type' => $data['reference_type'] ?? null,
             'reference_id'   => $data['reference_id'] ?? null,

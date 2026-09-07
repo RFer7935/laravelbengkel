@@ -14,6 +14,11 @@ class CategoryController extends Controller
         return response()->json(Category::orderBy('name')->get());
     }
 
+    public function show(Category $category): JsonResponse
+    {
+        return response()->json($category);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -29,7 +34,7 @@ class CategoryController extends Controller
     public function update(Request $request, Category $category): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
+            'name' => 'sometimes|string|max:255|unique:categories,name,' . $category->id,
             'description' => 'nullable|string|max:500',
         ]);
 

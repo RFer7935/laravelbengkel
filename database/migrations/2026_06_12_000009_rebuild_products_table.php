@@ -49,8 +49,11 @@ return new class extends Migration
             $table->softDeletes();
         });
 
-        // Add FULLTEXT index for product search (M5-1)
-        DB::statement('ALTER TABLE products ADD FULLTEXT idx_products_search (search_text)');
+        // Add FULLTEXT index for product search (M5-1). MySQL-only feature;
+        // other drivers (e.g. sqlite in tests) fall back to LIKE search.
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement('ALTER TABLE products ADD FULLTEXT idx_products_search (search_text)');
+        }
     }
 
     public function down(): void

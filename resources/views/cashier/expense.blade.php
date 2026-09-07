@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Catat Pengeluaran - Bengkel Pro', 'allowedRoles' => ['admin', 'kasir']])
+@include('partials.head', ['title' => 'Catat Pengeluaran - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -186,18 +186,24 @@
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Pengeluaran Hari Ini</h3>
                         <p class="text-slate-400 text-xs mt-0.5">Daftar pencatatan pengeluaran harian dan status persetujuan.</p>
                     </div>
+                    <button type="button" id="btn-copy-selected-expenses" onclick="copySelectedExpenseRows()" disabled
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                        Salin Baris Terpilih
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600">
+                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-6 py-3">Nama Pengeluaran</th>
-                                <th class="px-6 py-3">Kategori</th>
-                                <th class="px-6 py-3">Pembayar / Alokasi</th>
-                                <th class="px-6 py-3 text-right">Nominal</th>
-                                <th class="px-6 py-3 text-center">Struk</th>
-                                <th class="px-6 py-3 text-center">Status</th>
+                                <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
+                                <th class="px-6 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
+                                <th class="px-6 py-3" data-field="category" data-type="select" data-options="expenseCategoryOptions">Kategori</th>
+                                <th class="px-6 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Pembayar / Alokasi</th>
+                                <th class="px-6 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Struk</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="expense-table-body" class="divide-y divide-slate-50 font-medium">
@@ -211,6 +217,7 @@
     </main>
 
     <!-- JS Form Logic -->
+    <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let expenses = [];
 
@@ -240,7 +247,7 @@
                 renderExpenseTable();
             } catch (e) {
                 console.error('loadExpenses error:', e);
-                document.getElementById('expense-table-body').innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Gagal memuat data pengeluaran.</td></tr>';
+                document.getElementById('expense-table-body').innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400 text-sm">Gagal memuat data pengeluaran.</td></tr>';
             }
         }
 
@@ -252,9 +259,12 @@
             expenses.forEach(exp => {
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50/30 transition-colors";
+                tr.dataset.expenseId = exp.id;
+                tr.dataset.id = exp.id;
 
                 let badgeClass = "bg-amber-50 text-amber-700 border-amber-100/50";
                 let badgeText = "Pending";
+                const isPending = exp.status === "pending";
                 if (exp.status === "approved") {
                     badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-100/50";
                     badgeText = "Disetujui";
@@ -265,12 +275,20 @@
                 }
 
                 const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+                // Only pending rows carry data-field -- approved/rejected expenses are
+                // locked server-side (see ExpenseController::update), so leaving
+                // data-field off those <td>s here keeps the cell non-clickable instead
+                // of offering an edit that will always 422.
+                const f = isPending ? 'data-field' : 'data-locked-field';
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-800 font-semibold">${escHtml(exp.description)}</td>
-                    <td class="px-6 py-4 text-slate-500 font-normal">${escHtml(exp.category)}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium">${escHtml(allocLabel)}</td>
-                    <td class="px-6 py-4 text-right text-slate-850 font-bold">${formatRp(exp.amount)}</td>
+                    <td class="px-3 py-4" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
+                    </td>
+                    <td class="px-6 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
+                    <td class="px-6 py-4 text-slate-500 font-normal" ${f}="category">${escHtml(exp.category)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
+                    <td class="px-6 py-4 text-right text-slate-850 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
                             ${exp.receipt_image ? 'Ada Struk' : 'Tanpa Struk'}
@@ -281,6 +299,9 @@
                             ${badgeText}
                         </span>
                     </td>
+                    <td class="px-6 py-4 text-center text-xs whitespace-nowrap expense-row-actions">
+                        ${isPending ? '' : '<span class="text-slate-400">Terkunci</span>'}
+                    </td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -288,7 +309,7 @@
             document.getElementById('total-expense').innerText = formatRp(totalApproved);
 
             if (expenses.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
             }
         }
 
@@ -359,6 +380,71 @@
                 showToast('Gagal menyimpan pengeluaran: ' + e.message);
             }
         };
+
+        // ========== Copy selected rows (TSV) ==========
+
+        function toggleSelectAllExpenseRows(checkbox) {
+            document.querySelectorAll('#expense-table-body .expense-row-check').forEach(cb => { cb.checked = checkbox.checked; });
+            updateCopySelectedExpenseState();
+        }
+
+        function updateCopySelectedExpenseState() {
+            const checked = document.querySelectorAll('#expense-table-body .expense-row-check:checked');
+            const btn = document.getElementById('btn-copy-selected-expenses');
+            if (checked.length > 0) {
+                btn.disabled = false;
+                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
+                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            } else {
+                btn.disabled = true;
+                btn.textContent = 'Salin Baris Terpilih';
+                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
+            }
+        }
+
+        function copySelectedExpenseRows() {
+            const checked = document.querySelectorAll('#expense-table-body .expense-row-check:checked');
+            const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
+            const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
+                exp.description, exp.category, exp.allocation_type, exp.amount, exp.status,
+            ]);
+            TableRowTools.copyRowsTSV(
+                ['Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
+                rows
+            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+        }
+
+        // ========== Click-to-edit (spreadsheet-style, hanya status pending), wired via
+        // the global data-editable mechanism. Server still re-checks status===pending
+        // on every save (see ExpenseController::update) -- the data-field/data-locked-
+        // field swap above is a UX nicety, not the actual guard. ==========
+
+        const expenseCategoryOptions = [
+            { value: 'Utilitas', label: 'Utilitas (Listrik/Air/Internet)' },
+            { value: 'Kebersihan', label: 'Alat & Bahan Kebersihan' },
+            { value: 'Alat Tulis', label: 'Alat Tulis Kantor (ATK)' },
+            { value: 'Konsumsi', label: 'Konsumsi Staf & Pegawai' },
+            { value: 'Suku Cadang Urgent', label: 'Suku Cadang Urgent (Beli Eceran)' },
+            { value: 'Lainnya', label: 'Lain-lain' },
+        ];
+
+        const expenseAllocationOptions = [
+            { value: 'Gudang A', label: 'Gudang A' },
+            { value: 'Gudang B', label: 'Gudang B' },
+            { value: 'Gudang C', label: 'Gudang C' },
+            { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
+        ];
+        TableRowTools.setOptions('expenseCategoryOptions', expenseCategoryOptions);
+        TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
+
+        document.getElementById('expense-table-body').closest('table').addEventListener('trt:saved', (e) => {
+            const { recordId, record } = e.detail;
+            const idx = expenses.findIndex(x => x.id == recordId);
+            if (idx !== -1 && record) expenses[idx] = record;
+            renderExpenseTable();
+        });
     </script>
     @include('partials.footer-scripts')
 </body>

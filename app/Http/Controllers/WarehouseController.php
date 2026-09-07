@@ -5,13 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\Entity;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use App\Models\GoodsReturn;
+use App\Models\GoodsReturnItem;
 use App\Models\Product;
 use App\Models\RackLocation;
 use App\Models\StockBatch;
+use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use App\Models\Supplier;
 use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
+use App\Models\Warehouse;
+use App\Services\GoodsReceivingJournalService;
+use App\Services\GoodsReturnJournalService;
+use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,26 +29,128 @@ use Illuminate\Support\Facades\Validator;
 
 class WarehouseController extends Controller
 {
-    // ── GET: products ──
-    public function getProducts()
+    protected GoodsReceivingJournalService $receivingJournalService;
+    protected GoodsReturnJournalService $returnJournalService;
+
+    public function __construct(
+        GoodsReceivingJournalService $receivingJournalService,
+        GoodsReturnJournalService $returnJournalService
+    ) {
+        $this->receivingJournalService = $receivingJournalService;
+        $this->returnJournalService = $returnJournalService;
+    }
+
+    /**
+     * Session key holding the warehouse (gudang) the user is currently
+     * "switched into". Null means "semua gudang" (no filter).
+     */
+    private const ACTIVE_WAREHOUSE_SESSION_KEY = 'warehouse_active_warehouse_id';
+    private const ACTIVE_ENTITY_SESSION_KEY = 'warehouse_active_entity_id';
+
+    private function activeWarehouseId(): ?int
     {
+        $id = session(self::ACTIVE_WAREHOUSE_SESSION_KEY);
+        return $id ? (int) $id : null;
+    }
+
+    /** @deprecated Use activeWarehouseId instead */
+    private function activeEntityId(): ?int
+    {
+        $warehouseId = $this->activeWarehouseId();
+        if ($warehouseId) {
+            return Warehouse::where('id', $warehouseId)->value('entity_id');
+        }
+        return null;
+    }
+
+    // ── GET: gudang aktif saat ini + daftar gudang ──
+    public function getActiveEntity()
+    {
+        $activeWarehouseId = $this->activeWarehouseId();
+
+        $warehouse = $activeWarehouseId ? Warehouse::with('entity:id,name')->find($activeWarehouseId) : null;
+
+        return response()->json([
+            'warehouse_id' => $activeWarehouseId,
+            'warehouse'    => $warehouse,
+            'entity_id'    => $warehouse?->entity_id,
+            'entity'       => $warehouse?->entity,
+            'entities'     => Entity::active()->orderBy('name')->get(['id', 'name']),
+            'warehouses'   => Warehouse::with('entity:id,name')->orderBy('name')->get(['id', 'name', 'code', 'is_active']),
+        ]);
+    }
+
+    // ── GET: daftar gudang ──
+    public function getWarehouses()
+    {
+        return response()->json(
+            Warehouse::select('id', 'name', 'code', 'entity_id', 'is_active')
+                ->with('entity:id,name')
+                ->orderBy('name')
+                ->get()
+        );
+    }
+
+    // ── POST: switch gudang aktif ──
+    public function setActiveEntity(Request $request)
+    {
+        $validated = $request->validate([
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'    => 'nullable|exists:entities,id', // backward compat
+        ]);
+
+        $warehouseId = $validated['warehouse_id'] ?? null;
+
+        // If entity_id passed (backward compat), resolve warehouse_id
+        if (!$warehouseId && isset($validated['entity_id'])) {
+            $warehouseId = Warehouse::where('entity_id', $validated['entity_id'])->value('id');
+        }
+
+        if (empty($warehouseId)) {
+            session()->forget(self::ACTIVE_WAREHOUSE_SESSION_KEY);
+            session()->forget(self::ACTIVE_ENTITY_SESSION_KEY);
+        } else {
+            session([self::ACTIVE_WAREHOUSE_SESSION_KEY => (int) $warehouseId]);
+            $warehouse = Warehouse::find($warehouseId);
+            if ($warehouse) {
+                session([self::ACTIVE_ENTITY_SESSION_KEY => (int) $warehouse->entity_id]);
+            }
+        }
+
+        return $this->getActiveEntity();
+    }
+
+    // ── GET: products ──
+    public function getProducts(Request $request)
+    {
+        // Explicit warehouse_id query param (from UI dropdown) takes priority, then session, then none (all).
+        $warehouseId = $request->filled('warehouse_id')
+            ? (int) $request->warehouse_id
+            : $this->activeWarehouseId();
+
         $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
             ->orderBy('name')
             ->get()
-            ->map(fn($p) => [
-                'id'               => $p->id,
-                'name'             => $p->name,
-                'sku'              => $p->sku,
-                'base_unit'        => $p->baseUnit?->name ?? 'Pcs',
-                'base_unit_id'     => $p->base_unit_id,
-                'rack_location'    => $p->rackLocation?->code ?? '-',
-                'rack_location_id' => $p->rack_location_id,
-                'stock'            => (float) $p->total_stock,
-                'price'            => (float) ($p->price_tier_1 ?? 0),
-            ]);
+            ->map(function ($p) use ($warehouseId) {
+                $stock = $warehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
+                    : (float) $p->total_stock;
+
+                return [
+                    'id'               => $p->id,
+                    'name'             => $p->name,
+                    'sku'              => $p->sku,
+                    'base_unit'        => $p->baseUnit?->name ?? 'Pcs',
+                    'base_unit_id'     => $p->base_unit_id,
+                    'rack_location'    => $p->rackLocation?->code ?? '-',
+                    'rack_location_id' => $p->rack_location_id,
+                    'stock'            => $stock,
+                    'price'            => (float) ($p->price_tier_1 ?? 0),
+                ];
+            });
 
         return response()->json($products);
     }
@@ -58,56 +168,103 @@ class WarehouseController extends Controller
     }
 
     // ── GET: rack locations ──
+    // Rak tidak wajib punya gudang (lihat migration add_entity_id_to_rack_locations,
+    // kolom nullable). Saat gudang aktif dipilih, hanya tampilkan rak milik gudang
+    // itu ditambah rak "Gudang Umum" (entity_id null/warehouse_id null) — rak tetap kelihatan meski
+    // belum dipisah ke gudang manapun.
     public function getRackLocations()
     {
-        return response()->json(RackLocation::with('entity')->orderBy('code')->get());
+        $activeWarehouseId = $this->activeWarehouseId();
+
+        $query = RackLocation::with(['entity', 'warehouse:id,name,code'])->orderBy('code');
+
+        if ($activeWarehouseId) {
+            $query->where(function ($q) use ($activeWarehouseId) {
+                $q->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
+            });
+        }
+
+        return response()->json($query->get());
     }
 
     // ── POST: goods receiving ──
     public function storeReceiving(Request $request)
     {
         $request->validate([
-            'receipt_number'         => 'required|string',
-            'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'required|exists:entities,id',
-            'received_date'          => 'required|date',
-            'items'                  => 'required|array|min:1',
-            'items.*.product_id'     => 'required|exists:products,id',
-            'items.*.quantity'       => 'required|numeric|min:0.0001',
-            'items.*.unit_id'        => 'required|exists:units,id',
-            'items.*.purchase_price' => 'required|numeric|min:0',
+            'receipt_number'                   => 'required|string',
+            'supplier_id'                      => 'required|exists:suppliers,id',
+            'entity_id'                        => 'nullable|exists:entities,id',
+            'warehouse_id'                     => 'nullable|exists:warehouses,id',
+            'received_date'                    => 'required|date',
+            'items'                            => 'required|array|min:1',
+            'items.*.product_id'               => 'required|exists:products,id',
+            'items.*.quantity'                 => 'required|numeric|min:0.0001',
+            'items.*.unit_id'                  => 'required|exists:units,id',
+            'items.*.purchase_price'           => 'required|numeric|min:0',
+            'items.*.discount_percent'           => 'nullable|numeric|min:0|max:100',
+            'items.*.second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'items.*.sort_order'               => 'nullable|integer|min:0',
         ]);
 
         try {
             DB::beginTransaction();
 
+            // Resolve warehouse (session > body > resolve-from-entity)
+            $warehouseId = $this->resolveWarehouseId($request);
+
+            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
+            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
+            $entityId = $request->entity_id
+                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
+            if (!$entityId) {
+                throw new \Exception('Gagal menyimpan penerimaan: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
+            }
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $request->entity_id,
+                'entity_id'      => $entityId,
+                'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
             ]);
 
             foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
+                $qty   = (float) $item['quantity'];
+                $price = (float) $item['purchase_price'];
+                $disc1 = (float) ($item['discount_percent'] ?? 0);
+                $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+
+                $subtotal       = $qty * $price;
+                $afterDisc1     = $subtotal * (1 - $disc1 / 100);
+                $totalPrice     = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
 
                 GoodsReceivingItem::create([
-                    'receiving_id'          => $receiving->id,
-                    'product_id'            => $item['product_id'],
-                    'quantity'              => $qty,
-                    'unit_id'               => $item['unit_id'],
-                    'quantity_in_base_unit' => $qty,
-                    'purchase_price'        => $item['purchase_price'],
+                    'receiving_id'              => $receiving->id,
+                    'product_id'                => $item['product_id'],
+                    'quantity'                  => $qty,
+                    'unit_id'                   => $item['unit_id'],
+                    'quantity_in_base_unit'     => $qty,
+                    'purchase_price'            => $price,
+                    'discount_percent'            => $disc1,
+                    'second_discount_percent'   => $disc2,
+                    'discount_amount'           => round($discountAmount, 2),
+                    'total_price'               => round($totalPrice, 2),
+                    'sort_order'                => $item['sort_order'] ?? 0,
                 ]);
 
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
-                    'entity_id'          => $request->entity_id,
+                    'entity_id'          => $entityId,
+                    'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'],
+                    'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
+                    'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
                     'unit_id'            => $item['unit_id'],
@@ -135,6 +292,10 @@ class WarehouseController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback). Ikuti kebijakan penjualan.
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -145,6 +306,15 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceiving journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
@@ -158,7 +328,8 @@ class WarehouseController extends Controller
         $request->validate([
             'receipt_number'         => 'required|string|max:255',
             'supplier_id'            => 'required|exists:suppliers,id',
-            'entity_id'              => 'required|exists:entities,id',
+            'entity_id'              => 'nullable|exists:entities,id',
+            'warehouse_id'           => 'nullable|exists:warehouses,id',
             'received_date'          => 'required|date',
             'items'                  => 'required|array|min:1',
             'items.*.product_id'     => 'required|exists:products,id',
@@ -182,10 +353,23 @@ class WarehouseController extends Controller
                 $receiptImagePath = $request->file('receipt_image')->store('receipts', 'public');
             }
 
+            // Resolve warehouse (session > body > resolve-from-entity)
+            $warehouseId = $this->resolveWarehouseId($request);
+
+            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
+            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
+            $entityId = $request->entity_id
+                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
+            if (!$entityId) {
+                throw new \Exception('Gagal menyimpan penerimaan batch: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
+            }
+
             $receiving = GoodsReceiving::create([
                 'receipt_number' => $request->receipt_number,
                 'supplier_id'    => $request->supplier_id,
-                'entity_id'      => $request->entity_id,
+                'entity_id'      => $entityId,
+                'warehouse_id'   => $warehouseId,
                 'received_by'    => Auth::id() ?? 1,
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
@@ -223,10 +407,12 @@ class WarehouseController extends Controller
 
                 StockBatch::create([
                     'product_id'         => $item['product_id'],
-                    'entity_id'          => $request->entity_id,
+                    'entity_id'          => $entityId,
+                    'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
                     'purchase_price'     => $price,
+                    'unit_cost'          => $qty > 0 ? round($totalPrice / $qty, 2) : $price,
                     'discount_amount'    => round($discountAmount, 2),
                     'quantity_received'  => $qty,
                     'quantity_remaining' => $qty,
@@ -255,6 +441,10 @@ class WarehouseController extends Controller
                 'ip_address'   => $request->ip(),
             ]);
 
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal,
+            // penerimaan ikut batal (rollback).
+            $this->receivingJournalService->createForReceiving($receiving->fresh());
+
             DB::commit();
 
             return response()->json([
@@ -265,9 +455,324 @@ class WarehouseController extends Controller
                     'receipt_number' => $receiving->receipt_number,
                 ],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReceivingBatch journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Penerimaan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceivingBatch: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── POST: retur kepada supplier ──
+    public function storeReturn(Request $request)
+    {
+        $request->validate([
+            'receipt_number'     => 'required|string',
+            'receiving_id'       => 'required|exists:goods_receivings,id',
+            'items'              => 'required|array|min:1',
+            'items.*.stock_batch_id'   => 'required|exists:stock_batches,id',
+            'items.*.quantity'           => 'required|numeric|min:0.0001',
+            'items.*.reason'             => 'nullable|string|max:500',
+            'notes'              => 'nullable|string|max:1000',
+            // Optional nota retur fields (PMK 81/2024 Ps. 288)
+            'nota_return_number' => 'nullable|string|max:100',
+            'nota_return_date'   => 'nullable|date',
+            'buyer_name'         => 'nullable|string|max:100',
+            'buyer_address'      => 'nullable|string|max:500',
+            'buyer_npwp'         => 'nullable|string|max:50',
+            'seller_name'        => 'nullable|string|max:100',
+            'seller_address'     => 'nullable|string|max:500',
+            'seller_npwp'        => 'nullable|string|max:50',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $receiving = GoodsReceiving::findOrFail($request->receiving_id);
+            $userId = Auth::id() ?? 1;
+
+            // Resolve warehouse from receiving
+            $warehouseId = $receiving->warehouse_id;
+            $entityId = $receiving->entity_id;
+            $supplierId = $receiving->supplier_id;
+
+            // Generate return receipt number if not provided
+            $returnReceiptNumber = $request->receipt_number;
+
+            // Calculate total return value and validate quantities against batch stock
+            $totalReturnValue = 0.0;
+            $validatedItems = [];
+
+            foreach ($request->items as $item) {
+                $batch = StockBatch::findOrFail($item['stock_batch_id']);
+
+                // Batch must belong to the receiving
+                if ($batch->receiving_id !== $receiving->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Batch #' . $batch->id . ' tidak ada di bon penerimaan ini.',
+                    ], 422);
+                }
+
+                $qty = (float) $item['quantity'];
+                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+
+                // Validate: return quantity cannot exceed remaining batch stock
+                if ($qty > $batch->quantity_remaining + 0.0001) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Kuantitas retur melebihi stok tersisa pada batch #{$batch->id}.",
+                    ], 422);
+                }
+
+                $totalReturnValue += $qty * $unitCost;
+                $product = $batch->product;
+
+                $validatedItems[] = [
+                    'batch'            => $batch,
+                    'product_id'       => $product->id,
+                    'quantity'         => $qty,
+                    'unit_cost'        => $unitCost,
+                    'reason'           => $item['reason'] ?? null,
+                ];
+            }
+
+            // Create the return document
+            $return = GoodsReturn::create([
+                'receipt_number'   => $returnReceiptNumber,
+                'receiving_id'     => $receiving->id,
+                'supplier_id'      => $supplierId,
+                'entity_id'        => $entityId,
+                'warehouse_id'     => $warehouseId,
+                'created_by'       => $userId,
+                'return_date'      => now()->toDateString(),
+                'notes'            => $request->notes,
+                // Nota retur fields (optional)
+                'nota_return_number' => $request->nota_return_number,
+                'nota_return_date'   => $request->nota_return_date,
+                'buyer_name'         => $request->buyer_name,
+                'buyer_address'      => $request->buyer_address,
+                'buyer_npwp'         => $request->buyer_npwp,
+                'seller_name'        => $request->seller_name,
+                'seller_address'     => $request->seller_address,
+                'seller_npwp'        => $request->seller_npwp,
+            ]);
+
+            // Create return items and reduce batch stock
+            foreach ($validatedItems as $item) {
+                $batch = $item['batch'];
+
+                // Try to find the source GoodsReceivingItem (1:1 by receiving + product).
+                // Nullable karena pencocokan bisa ambigu bila ada banyak item product yang sama.
+                $receivingItem = GoodsReceivingItem::where('receiving_id', $batch->receiving_id)
+                    ->where('product_id', $batch->product_id)
+                    ->first();
+
+                GoodsReturnItem::create([
+                    'goods_return_id'  => $return->id,
+                    'receiving_item_id' => $receivingItem?->id,
+                    'stock_batch_id'    => $batch->id,
+                    'product_id'        => $item['product_id'],
+                    'quantity'          => $item['quantity'],
+                    'unit_cost'         => $item['unit_cost'],
+                    'reason'            => $item['reason'],
+                ]);
+
+                // Reduce batch stock — retur keluarkan dari batch asal, bukan FIFO global
+                $batch->decrement('quantity_remaining', $item['quantity']);
+            }
+
+            // Create journal for the return
+            $journal = $this->returnJournalService->createForReturn($return->fresh());
+
+            // Audit log
+            AuditLog::create([
+                'user_id'       => $userId,
+                'action'        => 'Retur Pembelian',
+                'module'        => 'Warehouse',
+                'subject_type'  => GoodsReturn::class,
+                'subject_id'    => $return->id,
+                'old_values'    => null,
+                'new_values'    => json_encode([
+                    'receipt_number' => $return->receipt_number,
+                    'receiving_id'   => $receiving->id,
+                    'items_count'    => count($validatedItems),
+                    'total_return_value' => $totalReturnValue,
+                ]),
+                'ip_address'    => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success'        => true,
+                'message'        => 'Retur pembelian berhasil disimpan',
+                'data'           => [
+                    'return_id'      => $return->id,
+                    'receipt_number' => $return->receipt_number,
+                    'total_return_value' => $totalReturnValue,
+                    'journal_id'     => $journal->id ?? null,
+                ],
+            ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeReturn journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'        => false,
+                'message'        => 'Retur dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'     => 'journal_failed',
+                'details'        => $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('storeReturn: ' . $e->getMessage());
+            return response()->json([
+                'success'        => false,
+                'message'        => 'Gagal: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    // ── GET: detail item penerimaan (untuk modal koreksi) ──
+    public function getReceivingDetail(GoodsReceiving $receiving)
+    {
+        $items = $receiving->items()->with(['product:id,name,sku', 'unit:id,name,abbreviation'])->get()
+            ->map(function ($item) use ($receiving) {
+                $batch = StockBatch::where('receiving_id', $receiving->id)
+                    ->where('product_id', $item->product_id)
+                    ->first();
+
+                return [
+                    'id'                      => $item->id,
+                    'product_id'              => $item->product_id,
+                    'product_name'            => $item->product?->name ?? '-',
+                    'sku'                     => $item->product?->sku ?? '-',
+                    'unit'                    => $item->unit?->abbreviation ?? $item->unit?->name ?? '-',
+                    'quantity'                => (float) $item->quantity,
+                    'purchase_price'          => (float) $item->purchase_price,
+                    'discount_percent'        => (float) ($item->discount_percent ?? 0),
+                    'second_discount_percent' => (float) ($item->second_discount_percent ?? 0),
+                    'discount_amount'         => (float) ($item->discount_amount ?? 0),
+                    'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
+                    'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
+                    'quantity_remaining'      => $batch ? (float) $batch->quantity_remaining : (float) $item->quantity,
+                    'batch_code'              => $batch?->batch_code,
+                    'batch_id'                => $batch?->id,
+                    'unit_cost'               => $batch ? (float) ($batch->unit_cost ?? $batch->purchase_price) : (float) $item->purchase_price,
+                ];
+            });
+
+        return response()->json([
+            'receiving' => [
+                'id'             => $receiving->id,
+                'receipt_number' => $receiving->receipt_number,
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    // ── PATCH: koreksi item penerimaan barang (delta-based) ──
+    public function updateReceivingItem(Request $request, GoodsReceivingItem $item)
+    {
+        $request->validate([
+            'delta_quantity'           => 'nullable|numeric',
+            'purchase_price'           => 'nullable|numeric|min:0',
+            'discount_percent'         => 'nullable|numeric|min:0|max:100',
+            'second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'batch_code'               => 'nullable|string|max:255',
+        ]);
+
+        $batch = StockBatch::where('receiving_id', $item->receiving_id)
+            ->where('product_id', $item->product_id)
+            ->first();
+
+        if (!$batch) {
+            return response()->json(['success' => false, 'message' => 'Stock batch terkait tidak ditemukan'], 404);
+        }
+
+        $delta = (float) ($request->input('delta_quantity', 0));
+
+        $newQuantity        = (float) $item->quantity + $delta;
+        $newQuantityBase    = (float) $item->quantity_in_base_unit + $delta;
+        $newReceived        = (float) $batch->quantity_received + $delta;
+        $newRemaining       = (float) $batch->quantity_remaining + $delta;
+
+        if ($delta != 0) {
+            if ($newQuantity <= 0 || $newReceived <= 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: qty hasil koreksi tidak boleh nol atau negatif'], 422);
+            }
+            if ($newRemaining < 0) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa hasil koreksi tidak boleh negatif (sudah terjual lebih banyak dari pengurangan yang diminta)'], 422);
+            }
+            if ($newRemaining > $newReceived) {
+                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa tidak boleh melebihi qty diterima yang baru'], 422);
+            }
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $price = $request->filled('purchase_price') ? (float) $request->purchase_price : (float) $item->purchase_price;
+            $disc1 = $request->filled('discount_percent') ? (float) $request->discount_percent : (float) ($item->discount_percent ?? 0);
+            $disc2 = $request->filled('second_discount_percent') ? (float) $request->second_discount_percent : (float) ($item->second_discount_percent ?? 0);
+
+            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent');
+
+            $itemUpdate = [
+                'quantity'              => $newQuantity,
+                'quantity_in_base_unit' => $newQuantityBase,
+            ];
+
+            $batchUpdate = [
+                'quantity_received'  => $newReceived,
+                'quantity_remaining' => $newRemaining,
+            ];
+
+            if ($priceOrDiscountChanged || $delta != 0) {
+                $subtotal      = $newQuantity * $price;
+                $afterDisc1    = $subtotal * (1 - $disc1 / 100);
+                $totalPrice    = $afterDisc1 * (1 - $disc2 / 100);
+                $discountAmount = $subtotal - $totalPrice;
+
+                $itemUpdate['purchase_price']          = $price;
+                $itemUpdate['discount_percent']         = $disc1;
+                $itemUpdate['second_discount_percent']  = $disc2;
+                $itemUpdate['discount_amount']          = round($discountAmount, 2);
+                $itemUpdate['total_price']              = round($totalPrice, 2);
+
+                $batchUpdate['purchase_price']  = $price;
+                $batchUpdate['unit_cost']       = $newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price;
+                $batchUpdate['discount_amount'] = round($discountAmount, 2);
+            }
+
+            if ($request->filled('batch_code')) {
+                $batchUpdate['batch_code'] = $request->batch_code;
+            }
+
+            $item->update($itemUpdate);
+            $batch->update($batchUpdate);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi item penerimaan berhasil disimpan',
+                'data'    => [
+                    'item'  => $item->fresh(),
+                    'batch' => $batch->fresh(),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateReceivingItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
@@ -276,16 +781,22 @@ class WarehouseController extends Controller
     public function getStockCard(Request $request)
     {
         $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'entity_id'  => 'nullable|exists:entities,id',
-            'date_from'  => 'nullable|date',
-            'date_to'    => 'nullable|date',
+            'product_id'   => 'required|exists:products,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'    => 'nullable|exists:entities,id', // backward compat
+            'date_from'    => 'nullable|date',
+            'date_to'      => 'nullable|date',
         ]);
+
+        // Resolve warehouse_id: body > session > entity_id lookup
+        $warehouseId = $request->warehouse_id
+            ?? $this->activeWarehouseId()
+            ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null);
 
         $service = new \App\Services\StockCardService();
         $data = $service->getStockCard(
             (int) $request->product_id,
-            $request->entity_id ? (int) $request->entity_id : null,
+            $warehouseId,
             $request->date_from,
             $request->date_to
         );
@@ -315,7 +826,7 @@ class WarehouseController extends Controller
 
             // Assume Row 1 is Header: SKU / Barcode, Physical Stock, Notes
             $headers = array_map(fn($h) => strtolower(trim((string)$h)), $rows[0]);
-            
+
             $skuColIndex = 0;
             $stockColIndex = 1;
             $notesColIndex = 2;
@@ -475,39 +986,56 @@ class WarehouseController extends Controller
     public function storeStockOpname(Request $request)
     {
         $request->validate([
+            'entity_id'                   => 'nullable|exists:entities,id',
+            'warehouse_id'                => 'nullable|exists:warehouses,id',
+            'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
             'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+            'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
+            'adjustments.*.notes'         => 'nullable|string|max:500',
         ]);
 
         try {
+            DB::beginTransaction();
+
             $userId = Auth::id() ?? 1;
             $count  = 0;
 
+            // Resolve warehouse_id: body > session > entity_id lookup > default
+            $warehouseId = $request->warehouse_id
+                ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+                ?? $this->activeWarehouseId();
+
+            $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : ($request->entity_id ?? null);
+
+            $opname = StockOpname::create([
+                'entity_id'    => $entityId,
+                'warehouse_id' => $warehouseId,
+                'user_id'      => $userId,
+                'opname_date'  => now(),
+                'status'       => 'selesai',
+                'notes'        => $request->notes,
+            ]);
+
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
-                $oldStock = (float) $product->total_stock;
+                $oldStock = $warehouseId
+                    ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
+                    : (float) $product->total_stock;
                 $newStock = (float) $adj['actual_stock'];
                 $diff     = $newStock - $oldStock;
 
                 if (abs($diff) < 0.0001) continue;
 
-                if ($diff > 0) {
-                    // Surplus: add new stock batch
-                    StockBatch::create([
-                        'product_id'         => $product->id,
-                        'entity_id'          => $adj['entity_id'] ?? 1,
-                        'supplier_id'        => 1,
-                        'purchase_price'     => 0,
-                        'quantity_received'  => $diff,
-                        'quantity_remaining' => $diff,
-                        'unit_id'            => $product->base_unit_id,
-                        'received_at'        => now(),
-                    ]);
+                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId); // supplier_id = null for unknown supplier
 
+                // PhysicalStockLog - dev feature (Revisi #36, #41)
+                if ($diff > 0) {
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
-                        'entity_id'      => $adj['entity_id'] ?? 1,
+                        'entity_id'      => $opname->entity_id,
+                        'warehouse_id'   => $warehouseId,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_surplus',
@@ -518,22 +1046,10 @@ class WarehouseController extends Controller
                         'user_id'        => $userId,
                     ]);
                 } else {
-                    // Shortage: FIFO deduction
-                    $toReduce = abs($diff);
-                    $batches  = StockBatch::where('product_id', $product->id)
-                        ->where('quantity_remaining', '>', 0)
-                        ->orderBy('received_at')
-                        ->get();
-                    foreach ($batches as $batch) {
-                        if ($toReduce <= 0) break;
-                        $deduct = min($batch->quantity_remaining, $toReduce);
-                        $batch->decrement('quantity_remaining', $deduct);
-                        $toReduce -= $deduct;
-                    }
-
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $product->id,
-                        'entity_id'      => $adj['entity_id'] ?? 1,
+                        'entity_id'      => $opname->entity_id,
+                        'warehouse_id'   => $warehouseId,
                         'rack_id'        => $product->rack_location_id,
                         'reference_type' => 'StockOpname',
                         'event_type'     => 'opname_shortage',
@@ -545,22 +1061,209 @@ class WarehouseController extends Controller
                     ]);
                 }
 
+                StockOpnameItem::create([
+                    'stock_opname_id' => $opname->id,
+                    'product_id'      => $product->id,
+                    'system_stock'    => $oldStock,
+                    'physical_stock'  => $newStock,
+                    'difference'      => $diff,
+                    'notes'           => $adj['notes'] ?? null,
+                ]);
+
                 AuditLog::create([
                     'user_id'      => $userId,
                     'action'       => 'Stock Opname',
                     'module'       => 'Warehouse',
                     'subject_type' => Product::class,
                     'subject_id'   => $product->id,
-                    'old_values'   => json_encode(['stock' => $oldStock]),
-                    'new_values'   => json_encode(['stock' => $newStock, 'diff' => $diff]),
+                    'old_values'   => json_encode(['stock' => $oldStock, 'warehouse_id' => $warehouseId]),
+                    'new_values'   => json_encode(['stock' => $newStock, 'diff' => $diff, 'warehouse_id' => $warehouseId]),
                     'ip_address'   => $request->ip(),
                 ]);
                 $count++;
             }
 
-            return response()->json(['success' => true, 'message' => "Stock opname selesai. $count produk disesuaikan."]);
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Stock opname selesai. $count produk disesuaikan.",
+                'data'    => ['stock_opname_id' => $opname->id],
+            ]);
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('storeStockOpname: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): void
+    {
+        $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+
+        if ($diff > 0) {
+            // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0 (dapat langsung dicek di unit_cost).
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $entityId,
+                'warehouse_id'       => $warehouseId,
+                'supplier_id'        => $supplierId,
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
+                'quantity_received'  => $diff,
+                'quantity_remaining' => $diff,
+                'unit_id'            => $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
+        } elseif ($diff < 0) {
+            // Shortage: FIFO deduction scoped to warehouse if provided
+            $toReduce = abs($diff);
+
+            $query = StockBatch::where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('received_at');
+            if ($warehouseId) {
+                $query->where('warehouse_id', $warehouseId);
+            }
+            $batches = $query->get();
+            foreach ($batches as $batch) {
+                if ($toReduce <= 0) break;
+                $deduct = min($batch->quantity_remaining, $toReduce);
+                $batch->decrement('quantity_remaining', $deduct);
+                $toReduce -= $deduct;
+            }
+        }
+    }
+
+    // ── GET: daftar riwayat stock opname ──
+    public function getStockOpnameHistory(Request $request)
+    {
+        $q = StockOpname::with(['user:id,name', 'entity:id,name'])
+            ->withCount('items')
+            ->orderByDesc('opname_date')
+            ->orderByDesc('id');
+
+        if ($request->date_from) $q->whereDate('opname_date', '>=', $request->date_from);
+        if ($request->date_to)   $q->whereDate('opname_date', '<=', $request->date_to);
+
+        return response()->json($q->limit(50)->get()->map(fn($o) => [
+            'id'           => $o->id,
+            'opname_date'  => $o->opname_date?->format('d/m/Y'),
+            'entity'       => $o->entity?->name ?? '-',
+            'petugas'      => $o->user?->name ?? '-',
+            'status'       => $o->status,
+            'notes'        => $o->notes,
+            'items_count'  => $o->items_count,
+            'created_at'   => $o->created_at->format('d/m/Y H:i'),
+        ]));
+    }
+
+    // ── GET: detail riwayat stock opname ──
+    public function getStockOpnameDetail(StockOpname $opname)
+    {
+        $items = $opname->items()
+            ->whereNull('parent_item_id')
+            ->with(['product:id,name,sku', 'corrections.product:id,name,sku'])
+            ->get()
+            ->map(fn($item) => $this->mapOpnameItem($item));
+
+        return response()->json([
+            'opname' => [
+                'id'          => $opname->id,
+                'opname_date' => $opname->opname_date?->format('d/m/Y'),
+                'entity'      => $opname->entity?->name ?? '-',
+                'petugas'     => $opname->user?->name ?? '-',
+                'status'      => $opname->status,
+                'notes'       => $opname->notes,
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    private function mapOpnameItem(StockOpnameItem $item): array
+    {
+        return [
+            'id'             => $item->id,
+            'product_id'     => $item->product_id,
+            'product_name'   => $item->product?->name ?? '-',
+            'sku'            => $item->product?->sku ?? '-',
+            'system_stock'   => (float) $item->system_stock,
+            'physical_stock' => (float) $item->physical_stock,
+            'difference'     => (float) $item->difference,
+            'notes'          => $item->notes,
+            'created_at'     => $item->created_at->format('d/m/Y H:i'),
+            'corrections'    => $item->relationLoaded('corrections')
+                ? $item->corrections->map(fn($c) => $this->mapOpnameItem($c))->values()
+                : [],
+        ];
+    }
+
+    // ── PATCH: edit baris riwayat stock opname ──
+    public function updateStockOpnameItem(Request $request, StockOpnameItem $item)
+    {
+        $request->validate([
+            'notes'          => 'nullable|string|max:500',
+            'physical_stock' => 'nullable|numeric|min:0',
+        ]);
+
+        if (!$request->filled('notes') && !$request->filled('physical_stock')) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada perubahan yang dikirim'], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            // Notes-only edit: safe to update directly, no stock impact.
+            if (!$request->filled('physical_stock')) {
+                $item->update(['notes' => $request->notes]);
+                DB::commit();
+                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrections.product']))]);
+            }
+
+            // Physical stock correction: never overwrite the historical row.
+            // Apply the extra delta as a fresh opname susulan against current system stock.
+            $product = $item->product;
+            $currentSystemStock = (float) $product->total_stock;
+            $newPhysical = (float) $request->physical_stock;
+            $diff = $newPhysical - $currentSystemStock;
+
+            if (abs($diff) >= 0.0001) {
+                $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
+                $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
+                // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
+                $this->applyOpnameStockDelta($product, $diff, null, $entityId);
+            }
+
+            $correction = StockOpnameItem::create([
+                'stock_opname_id' => $item->stock_opname_id,
+                'product_id'      => $item->product_id,
+                'parent_item_id'  => $item->id,
+                'system_stock'    => $currentSystemStock,
+                'physical_stock'  => $newPhysical,
+                'difference'      => $diff,
+                'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
+                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('updateStockOpnameItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
@@ -612,22 +1315,33 @@ class WarehouseController extends Controller
     // ── GET: stock report ──
     public function getStockReport()
     {
+        $activeWarehouseId = $this->activeWarehouseId();
+
         $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
-            ->map(fn($p) => [
-                'id'          => $p->id,
-                'sku'         => $p->sku,
-                'name'        => $p->name,
-                'category'    => $p->category?->name ?? '-',
-                'brand'       => $p->brand?->name ?? '-',
-                'unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
-                'stock'       => (float) $p->total_stock,
-                'min_stock'   => $p->min_stock_threshold ?? 0,
-                'price'       => (float) ($p->price_tier_1 ?? 0),
-                'rack'        => $p->rackLocation?->code ?? '-',
-            ]);
+            ->map(function ($p) use ($activeWarehouseId) {
+                $stock = $activeWarehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
+                    : (float) $p->total_stock;
+
+                return [
+                    'id'               => $p->id,
+                    'sku'              => $p->sku,
+                    'name'             => $p->name,
+                    'category'         => $p->category?->name ?? '-',
+                    'category_id'      => $p->category_id,
+                    'brand'            => $p->brand?->name ?? '-',
+                    'brand_id'         => $p->brand_id,
+                    'unit'             => $p->baseUnit?->abbreviation ?? 'Pcs',
+                    'stock'            => $stock,
+                    'min_stock'        => $p->min_stock_threshold ?? 0,
+                    'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'rack'             => $p->rackLocation?->code ?? '-',
+                    'rack_location_id' => $p->rack_location_id,
+                ];
+            });
 
         $summary = [
             'total_products' => $products->count(),
@@ -645,21 +1359,45 @@ class WarehouseController extends Controller
     // ── GET: dashboard stats ──
     public function getDashboardStats()
     {
+        $activeWarehouseId = $this->activeWarehouseId();
+
         $totalProducts = Product::where('product_type', 'product')->count();
 
-        $totalStock = (float) StockBatch::sum('quantity_remaining');
+        $stockBatchQuery = fn() => $activeWarehouseId
+            ? StockBatch::where('warehouse_id', $activeWarehouseId)
+            : StockBatch::query();
+
+        $totalStock = (float) $stockBatchQuery()->sum('quantity_remaining');
 
         $lowStockCount = Product::where('product_type', 'product')
             ->get()
-            ->filter(fn($p) => $p->total_stock <= ($p->min_stock_threshold ?: 5))
+            ->filter(function ($p) use ($activeWarehouseId) {
+                $stock = $activeWarehouseId
+                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
+                    : $p->total_stock;
+
+                return $stock <= ($p->min_stock_threshold ?: 5);
+            })
             ->count();
 
-        $rackTotal = \App\Models\RackLocation::count();
+        // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,
+        // supaya rak yang belum dipisah ke gudang manapun tidak hilang dari statistik.
+        $rackQuery = \App\Models\RackLocation::query();
+        if ($activeWarehouseId) {
+            $rackQuery->where(function ($q) use ($activeWarehouseId) {
+                $q->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
+            });
+        }
+        $rackTotal = $rackQuery->count();
         $rackFilled = Product::where('product_type', 'product')
             ->whereNotNull('rack_location_id')
+            ->when($activeWarehouseId, fn($q) => $q->whereHas('rackLocation', function ($rq) use ($activeWarehouseId) {
+                $rq->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
+            }))
             ->count();
 
         $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
+            ->when($activeWarehouseId, fn($q) => $q->where('warehouse_id', $activeWarehouseId))
             ->orderByDesc('id')
             ->take(5)
             ->get()
@@ -674,7 +1412,7 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) StockBatch::selectRaw('SUM(quantity_remaining * purchase_price) as total')->first()->total ?? 0;
+        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0;
 
         return response()->json([
             'total_products'  => $totalProducts,
@@ -703,6 +1441,8 @@ class WarehouseController extends Controller
                 'rackLocation:id,code,description,image_path',
                 'stockBatches' => fn($q) => $q->select('id', 'product_id', 'entity_id', 'quantity_remaining', 'purchase_price')
                     ->with('entity:id,name'),
+                'unitConversions.fromUnit:id,name,abbreviation',
+                'unitConversions.toUnit:id,name,abbreviation',
             ])
             ->where('product_type', 'product');
 
@@ -721,6 +1461,7 @@ class WarehouseController extends Controller
                 'category'         => $p->category?->name ?? '-',
                 'brand'            => $p->brand?->name ?? '-',
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
+                'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
                 'rack_image'       => $p->rackLocation?->image_path
                     ? (str_starts_with($p->rackLocation->image_path, 'http') ? $p->rackLocation->image_path : (str_starts_with($p->rackLocation->image_path, '/storage/') ? $p->rackLocation->image_path : Storage::url($p->rackLocation->image_path)))
@@ -733,6 +1474,8 @@ class WarehouseController extends Controller
                         'stock'  => (float) $batches->sum('quantity_remaining'),
                     ])
                     ->values(),
+                'stock_breakdown'  => $p->stock_breakdown,
+                'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
             ]);
 
@@ -813,6 +1556,7 @@ class WarehouseController extends Controller
                 'supplier'         => $sb->supplier?->name ?? '-',
                 'quantity'         => (float) $sb->quantity_remaining,
                 'purchase_price'   => (float) $sb->purchase_price,
+                'unit_cost'        => (float) ($sb->unit_cost ?? $sb->purchase_price),
                 'received_at'      => $sb->received_at?->format('d/m/Y'),
             ]);
 
@@ -828,8 +1572,10 @@ class WarehouseController extends Controller
             'type'              => 'required|in:in,out,transfer,opname,move_rack',
             'product_id'        => 'required|exists:products,id',
             'quantity'          => 'required|numeric|min:0.0001',
-            'from_entity_id'    => 'nullable|exists:entities,id',
-            'to_entity_id'      => 'nullable|exists:entities,id',
+            'from_warehouse_id' => 'nullable|exists:warehouses,id',
+            'to_warehouse_id'   => 'nullable|exists:warehouses,id',
+            'from_entity_id'    => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
+            'to_entity_id'      => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'from_rack_id'      => 'nullable|exists:rack_locations,id',
             'to_rack_id'        => 'nullable|exists:rack_locations,id',
             'purchase_price'    => 'nullable|numeric|min:0',
@@ -863,15 +1609,178 @@ class WarehouseController extends Controller
         }
     }
 
+    // ── POST: adjust stock from an inline table edit (stock-report / catalog "Stok" cell) ──
+    // Stok is never a raw column -- it's SUM(stock_batches.quantity_remaining) -- so an
+    // edit here is translated into the same stock-opname mechanism used elsewhere
+    // (executeStockOpnameSingle / storeStockOpname): surplus becomes a new StockBatch,
+    // shortage is deducted FIFO (received_at, then id as tiebreak) from existing batches.
+    //
+    // Two modes, decided by WHICH VALUES ARE IN THE REQUEST (not by the resolved
+    // warehouse_id):
+    //  - Mode A "warehouse" (scope=warehouse): caller explicitly names a warehouse (via
+    //    warehouse_id OR the backward-compat entity_id). The displayed "Stok" figure
+    //    came from a single gudang (e.g. stock-report while one gudang is switched in),
+    //    so the current-stock baseline AND the FIFO deduction are both scoped to that
+    //    gudang -- a surplus lands in that gudang, a shortage only touches that gudang's
+    //    batches, and a target that drives that gudang negative is rejected.
+    //  - Mode B "aggregate" (scope=aggregate): neither warehouse_id nor entity_id is sent.
+    //    The caller (e.g. admin/catalog, or stock-report on "Semua Gudang") shows the
+    //    TOTAL across all gudang, so "stock" is treated as a whole-product aggregate:
+    //    currentStock is the product's total_stock, a surplus still lands in the resolved
+    //    default gudang (session ?? gudang pertama), and a shortage is deducted FIFO
+    //    across ALL of the product's batches regardless of warehouse.
+    public function adjustStock(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'stock'      => 'required|numeric|min:0',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'entity_id'  => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
+            'reason'     => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $user     = Auth::user();
+            $product  = Product::findOrFail($request->product_id);
+            $newStock = (float) $request->stock;
+
+            // Mode is decided by presence of a value in the REQUEST, not by the
+            // resolved warehouse_id. stock-report sends warehouse_id=null explicitly
+            // on "Semua Gudang" -> that is NOT filled(), so it lands in Mode B.
+            $isWarehouseScoped = $request->filled('warehouse_id') || $request->filled('entity_id');
+            $scope = $isWarehouseScoped ? 'warehouse' : 'aggregate';
+
+            if ($isWarehouseScoped) {
+                // Mode A: gudang disebut -- perilaku lama, scope ke gudang ini.
+                $warehouseId = $request->warehouse_id
+                    ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+                    ?? $this->activeWarehouseId()
+                    ?? Warehouse::orderBy('id')->first()?->id;
+
+                $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+                $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
+            } else {
+                // Mode B: gudang tidak disebut -- agregat lintas semua gudang.
+                $warehouseId = $this->activeWarehouseId()
+                    ?? Warehouse::orderBy('id')->first()?->id;
+                $entityId   = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
+                $currentStock = (float) $product->total_stock;
+            }
+
+            $diff = $newStock - $currentStock;
+
+            if (abs($diff) < 0.0001) {
+                DB::commit();
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Stok tidak berubah.',
+                    'data'    => ['stock' => $currentStock, 'scope' => $scope],
+                ]);
+            }
+
+            if ($diff > 0) {
+                // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+                // Jika belum pernah diterima, baru pakai 0.
+                // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+                // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+                $lastBatch = StockBatch::where('product_id', $product->id)
+                    ->latest('received_at')
+                    ->first();
+                $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+                $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
+                // Surplus: single new batch in the resolved default gudang (same landing
+                // gudang for both modes -- Mode A uses the named one, Mode B uses
+                // session ?? gudang pertama).
+                StockBatch::create([
+                    'product_id'         => $product->id,
+                    'entity_id'          => $entityId,
+                    'warehouse_id'       => $warehouseId,
+                    'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
+                    'purchase_price'     => $purchasePrice,
+                    'unit_cost'          => $unitCost,
+                    'quantity_received'  => $diff,
+                    'quantity_remaining' => $diff,
+                    'unit_id'            => $product->base_unit_id,
+                    'received_at'        => now(),
+                ]);
+            } else {
+                // Shortage: FIFO across the scoped batch set. Mode A restricts to the
+                // named warehouse; Mode B spans all of the product's batches.
+                $toReduce = abs($diff);
+
+                $batchQuery = StockBatch::where('product_id', $product->id)
+                    ->where('quantity_remaining', '>', 0);
+
+                if ($isWarehouseScoped) {
+                    $batchQuery->where('warehouse_id', $warehouseId);
+                }
+
+                $batches = $batchQuery->orderBy('received_at')->orderBy('id')->get();
+
+                $available = (float) $batches->sum('quantity_remaining');
+                if ($toReduce > $available + 0.0001) {
+                    throw new \Exception("Stok tidak mencukupi untuk dikurangi. Tersedia hanya {$available}.");
+                }
+
+                foreach ($batches as $batch) {
+                    if ($toReduce <= 0) break;
+                    $deduct = min((float) $batch->quantity_remaining, $toReduce);
+                    $batch->decrement('quantity_remaining', $deduct);
+                    $toReduce -= $deduct;
+                }
+            }
+
+            AuditLog::create([
+                'user_id'      => $user?->id ?? 1,
+                'action'       => 'Penyesuaian Stok',
+                'module'       => 'Warehouse',
+                'subject_type' => Product::class,
+                'subject_id'   => $product->id,
+                'old_values'   => json_encode(['stock' => $currentStock, 'warehouse_id' => $warehouseId, 'scope' => $scope]),
+                'new_values'   => json_encode([
+                    'stock'         => $newStock,
+                    'diff'          => $diff,
+                    'warehouse_id'  => $warehouseId,
+                    'scope'         => $scope,
+                    'reason'        => $request->reason,
+                ]),
+                'ip_address'   => $request->ip(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Stok berhasil disesuaikan',
+                'data'    => ['stock' => $newStock, 'scope' => $scope],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('adjustStock: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage() ?: 'Gagal menyesuaikan stok.'], 422);
+        }
+    }
+
     private function executeStockIn(Product $product, float $qty, Request $request, $user): void
     {
-        $entityId = $request->to_entity_id ?? 1;
+        // Resolve warehouse_id: to_warehouse_id (new) > to_entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->to_warehouse_id
+            ?? ($request->to_entity_id ? Warehouse::where('entity_id', $request->to_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
+        $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
 
         StockBatch::create([
             'product_id'         => $product->id,
             'entity_id'          => $entityId,
-            'supplier_id'        => 1,
+            'warehouse_id'       => $warehouseId,
+            'supplier_id'        => null, // direct stock-in: no associated supplier record
             'purchase_price'     => $request->purchase_price ?? 0,
+            'unit_cost'          => $request->purchase_price ?? 0,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
             'unit_id'            => $product->base_unit_id,
@@ -893,9 +1802,16 @@ class WarehouseController extends Controller
 
     private function executeStockOut(Product $product, float $qty, Request $request, $user): void
     {
+        // Resolve warehouse_id: from_warehouse_id (new) > from_entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->from_warehouse_id
+            ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)
+            ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
             ->orderBy('received_at')
             ->get();
 
@@ -921,68 +1837,106 @@ class WarehouseController extends Controller
 
     private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
     {
-        $fromEntityId = $request->from_entity_id;
-        $toEntityId = $request->to_entity_id;
+        // Resolve warehouse_id: warehouse_id (new) -> entity_id->warehouse (backward compat) -> session > default
+        $fromWarehouseId = $request->from_warehouse_id
+            ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
 
-        if (!$fromEntityId || !$toEntityId) {
-            throw new \Exception('Entity asal dan tujuan wajib diisi');
+        $toWarehouseId = $request->to_warehouse_id
+            ?? ($request->to_entity_id ? Warehouse::where('entity_id', $request->to_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId();
+
+        if (!$fromWarehouseId || !$toWarehouseId) {
+            throw new \Exception('Gudang asal dan tujuan wajib diisi');
         }
-        if ($fromEntityId === $toEntityId) {
-            throw new \Exception('Entity asal dan tujuan tidak boleh sama');
+        if ($fromWarehouseId === $toWarehouseId) {
+            throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
         }
 
-        // Take from source entity (FIFO)
+        // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
+        // sehingga unit_cost + purchase_price tetap melekat pada barang yang
+        // dipindahkan — FIFO tak berbohong soal barang mana yang keluar duluan.
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
-            ->where('entity_id', $fromEntityId)
+            ->where('warehouse_id', $fromWarehouseId)
             ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
             ->get();
+
+        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
+        $moved = 0;
 
         foreach ($batches as $batch) {
             if ($remaining <= 0) break;
             $deduct = min($batch->quantity_remaining, $remaining);
             $batch->decrement('quantity_remaining', $deduct);
             $remaining -= $deduct;
+            $moved += $deduct;
+
+            // Warisi biaya dan supplier_id dari batch sumber ke batch tujuan
+            StockBatch::create([
+                'product_id'         => $product->id,
+                'entity_id'          => $toEntityId,
+                'warehouse_id'       => $toWarehouseId,
+                'supplier_id'        => $batch->supplier_id, // inherit from source batch (transfer)
+                'purchase_price'     => $batch->purchase_price,
+                'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
+                'discount_amount'    => $batch->discount_amount ?? 0,
+                'quantity_received'  => $deduct,
+                'quantity_remaining' => $deduct,
+                'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
+                'received_at'        => now(),
+            ]);
         }
 
         if ($remaining > 0) {
-            throw new \Exception("Stok di entity asal tidak mencukupi. Kurang {$remaining}");
+            throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
         }
-
-        // Add to destination entity
-        StockBatch::create([
-            'product_id'         => $product->id,
-            'entity_id'          => $toEntityId,
-            'supplier_id'        => 1,
-            'purchase_price'     => 0,
-            'quantity_received'  => $qty,
-            'quantity_remaining' => $qty,
-            'unit_id'            => $product->base_unit_id,
-            'received_at'        => now(),
-        ]);
 
         AuditLog::create([
             'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
-            'new_values' => json_encode(['qty' => $qty, 'from_entity' => $fromEntityId, 'to_entity' => $toEntityId]),
+            'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => $batches->count()]),
             'ip_address' => $request->ip(),
         ]);
     }
 
     private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): void
     {
-        $currentStock = (float) $product->total_stock;
+        // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
+        $warehouseId = $request->warehouse_id
+            ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
+
+        $currentStock = $warehouseId
+            ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
+            : (float) $product->total_stock;
         $diff = $actualQty - $currentStock;
 
         if (abs($diff) < 0.0001) return;
 
+        $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+
         if ($diff > 0) {
+            // Surplus opname: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
+            // Jika belum pernah diterima, baru pakai 0.
+            // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
+            // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
+            $lastBatch = StockBatch::where('product_id', $product->id)
+                ->latest('received_at')
+                ->first();
+            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
             StockBatch::create([
                 'product_id'         => $product->id,
-                'entity_id'          => $request->to_entity_id ?? 1,
-                'supplier_id'        => 1,
-                'purchase_price'     => 0,
+                'entity_id'          => $entityId,
+                'warehouse_id'       => $warehouseId,
+                'supplier_id'        => null, // single opname surplus: supplier unknown
+                'purchase_price'     => $purchasePrice,
+                'unit_cost'          => $unitCost,
                 'quantity_received'  => $diff,
                 'quantity_remaining' => $diff,
                 'unit_id'            => $product->base_unit_id,
@@ -991,6 +1945,7 @@ class WarehouseController extends Controller
         } else {
             $toReduce = abs($diff);
             $batches = StockBatch::where('product_id', $product->id)
+                ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                 ->where('quantity_remaining', '>', 0)
                 ->orderBy('received_at')
                 ->get();
@@ -1032,7 +1987,8 @@ class WarehouseController extends Controller
     }
 
     // ── POST: preview Excel file before save (STAGE 3 #25) ──
-    // Returns parsed rows mapped by the expected Excel headers.
+    // Returns parsed rows with validation for the 17-column MASTER_BARU structure.
+    // Response: {success, row_count, produk_baru, varian_baru, produk_diperbarui, masalah, rows, headers}
     public function previewExcel(Request $request)
     {
         $request->validate([
@@ -1045,15 +2001,23 @@ class WarehouseController extends Controller
             return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
         }
 
+        $analysis = $this->analyzeMasterRows($rows);
+
         return response()->json([
-            'success'      => true,
-            'row_count'    => count($rows),
-            'headers'      => $this->excelHeaderMap(),
-            'rows'         => $rows,
+            'success'           => true,
+            'row_count'         => count($rows),
+            'produk_baru'       => $analysis['produk_baru'],
+            'varian_baru'       => $analysis['varian_baru'],
+            'produk_diperbarui' => $analysis['produk_diperbarui'],
+            'masalah'           => $analysis['masalah'],
+            'rows'              => $analysis['rows'],
+            'new_categories'    => $analysis['new_categories'],
+            'new_brands'        => $analysis['new_brands'],
+            'headers'           => $this->excelHeaderMap(),
         ]);
     }
 
-    // ── POST: import Excel → upsert products (STAGE 3 #25) ──
+    // ── POST: import Excel → upsert products with variant details (MASTER_BARU 17 kolom) ──
     public function importExcel(Request $request)
     {
         $request->validate([
@@ -1067,58 +2031,161 @@ class WarehouseController extends Controller
             return response()->json(['success' => false, 'message' => 'File kosong atau tidak dapat dibaca'], 422);
         }
 
+        // Validate for fatal problems (lifo, barcode dup, kode_item/nama/jenis wajib)
+        $analysis = $this->analyzeMasterRows($rows);
+        $fatalMasalah = array_filter($analysis['masalah'], fn($m) => $m['fatal'] ?? false);
+        if (!empty($fatalMasalah)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pratinjau ada masalah fatal, perbaiki dulu.',
+                'masalah' => $fatalMasalah,
+            ], 422);
+        }
+
+        // Group rows by kode_item for product-level operation
+        $groups = [];
+        foreach ($rows as $r) {
+            if ($r['kode_item'] !== '') {
+                $groups[$r['kode_item']][] = $r;
+            }
+        }
+
+        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0];
+
         try {
             DB::beginTransaction();
 
-            $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+            foreach ($groups as $sku => $itemRows) {
+                $first = $itemRows[0];
 
-            foreach ($rows as $row) {
-                $sku = trim((string) ($row['sku'] ?? ''));
-                if ($sku === '') {
-                    $stats['skipped']++;
-                    continue;
+                // Resolve category (jenis)
+                $categoryId = $this->resolveCategoryId($first['jenis']);
+
+                // Resolve brand (merk) if provided
+                $brandId = null;
+                if ($first['merk'] !== '') {
+                    $brand = \App\Models\Brand::firstOrCreate(['name' => $first['merk']]);
+                    $brandId = $brand->id;
                 }
 
-                $product = Product::where('sku', $sku)->first();
+                // Resolve base unit default
+                $baseUnitId = \App\Models\Unit::where('abbreviation', 'Pcs')
+                    ->orWhere('name', 'Pcs')
+                    ->first()?->id ?? \App\Models\Unit::orderBy('id')->first()?->id;
 
-                $payload = [
-                    'sku'         => $sku,
-                    'name'        => $row['name'] ?? $product?->name ?? $sku,
-                    'price_tier_1'=> (float) ($row['price_tier_1'] ?? $row['hpp'] ?? $product?->price_tier_1 ?? 0),
-                    'price_tier_2'=> (float) ($row['price_tier_2'] ?? $row['het'] ?? $product?->price_tier_2 ?? 0),
-                    'price_tier_3'=> (float) ($row['price_tier_3'] ?? $row['sell'] ?? $product?->price_tier_3 ?? 0),
-                    'price_tier_4'=> (float) ($row['price_tier_4'] ?? $row['cost'] ?? $product?->price_tier_4 ?? 0),
-                    'product_type'=> $row['type'] === 'jasa' ? 'service' : ($product?->product_type ?? 'product'),
-                ];
-
-                if (!empty($row['brand'])) {
-                    $payload['brand_id'] = \App\Models\Brand::firstOrCreate(['name' => $row['brand']])->id;
-                }
-                if (!empty($row['category_id'])) {
-                    $payload['category_id'] = $row['category_id'];
-                }
+                // Existing product?
+                $product = \App\Models\Product::where('sku', $sku)->lockForUpdate()->first();
 
                 if ($product) {
-                    $product->update($payload);
+                    $product->category_id   = $categoryId;
+                    $product->brand_id      = $brandId;
+                    $product->name          = $first['nama_item'] ?: $sku;
+                    $product->product_type  = $first['tipe_item'];
+                    $product->hpp_method    = $first['sistem_hpp'] ?: 'fifo';
+                    $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
+                    $product->is_sellable   = $first['is_sellable'];
+                    $product->keywords      = $first['kata_kunci'];
+                    $product->base_unit_id  = $product->base_unit_id ?? $baseUnitId;
+                    $product->save();
                     $stats['updated']++;
                 } else {
-                    // Ensure base_unit & category defaults exist
-                    $payload['base_unit_id'] = $payload['base_unit_id'] ?? \App\Models\Unit::first()?->id;
-                    if (!isset($payload['category_id'])) {
-                        $payload['category_id'] = \App\Models\Category::first()?->id;
-                    }
-                    $product = Product::create($payload);
+                    $product = \App\Models\Product::create([
+                        'sku'                => $sku,
+                        'name'               => $first['nama_item'] ?: $sku,
+                        'category_id'        => $categoryId,
+                        'brand_id'           => $brandId,
+                        'product_type'       => $first['tipe_item'],
+                        'hpp_method'         => $first['sistem_hpp'] ?: 'fifo',
+                        'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
+                        'is_sellable'        => $first['is_sellable'],
+                        'keywords'           => $first['kata_kunci'],
+                        'base_unit_id'       => $baseUnitId,
+                    ]);
                     $stats['created']++;
                 }
 
-                // Store remaining text fields in notes
-                $extraRows = [];
-                foreach (['barcode','spec','match_key','keyword','notes'] as $key) {
-                    if (!empty($row[$key])) $extraRows[] = ucfirst($key) . ': ' . $row[$key];
+                // Reset is_default for all existing details of this product
+                \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
+
+                $isDefault = true;
+
+                // Process each variant row
+                foreach ($itemRows as $vRow) {
+                    if ($vRow['harga_jual'] <= 0) {
+                        $stats['skipped']++;
+                        continue;
+                    }
+
+                    // Create product_detail
+                    $detail = \App\Models\ProductDetail::create([
+                        'product_id'    => $product->id,
+                        'is_default'    => $isDefault,
+                        'title'         => $vRow['judul_item'] ?: $first['nama_item'],
+                        'price_tier_1'  => $vRow['harga_modal'] ?? 0,
+                        'price_tier_2'  => $vRow['harga_het'] ?? 0,
+                        'price_tier_3'  => $vRow['harga_jual'] ?? 0,
+                        'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
+                        'kemasan'       => $vRow['kemasan'] ?: null,
+                    ]);
+
+                    // Create or re-link product_barcode
+                    $existingBarcode = \App\Models\ProductBarcode::where('barcode', $vRow['barcode'])->first();
+                    if ($existingBarcode) {
+                        if ((int) $existingBarcode->product_id === (int) $product->id) {
+                            $existingBarcode->update(['product_detail_id' => $detail->id]);
+                            $stats['varian_diperbarui']++;
+                        } else {
+                            throw new \RuntimeException("Barcode {$vRow['barcode']} sudah dipakai oleh produk lain.");
+                        }
+                    } else {
+                        \App\Models\ProductBarcode::create([
+                            'product_id'      => $product->id,
+                            'product_detail_id' => $detail->id,
+                            'barcode'         => $vRow['barcode'],
+                        ]);
+                        $stats['varian_baru']++;
+                    }
+
+                    // Sync price_tier to product from default detail (backward-compat)
+                    if ($isDefault) {
+                        $product->price_tier_1 = $vRow['harga_modal'] ?? 0;
+                        $product->price_tier_2 = $vRow['harga_het'] ?? 0;
+                        $product->price_tier_3 = $vRow['harga_jual'] ?? 0;
+                        $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
+                    }
+
+                    $isDefault = false;
                 }
-                $product->notes = trim(($product->notes ?? '') . PHP_EOL . implode(PHP_EOL, $extraRows));
-                $product->search_text = $product->search_text ?? ($row['name'] . ' ' . $sku);
-                $product->save();
+
+                // Persist price_tier synced from the default variant (backward-compat with
+                // code paths that still read products.price_tier_* directly).
+                if ($product->isDirty()) {
+                    $product->save();
+                }
+
+                // Sync aliases (persamaan) from first row (product-level)
+                if ($first['persamaan'] !== '') {
+                    foreach (array_filter(explode(';', $first['persamaan'])) as $aliasName) {
+                        $aliasName = trim($aliasName);
+                        if ($aliasName !== '') {
+                            \App\Models\ProductAlias::firstOrCreate([
+                                'product_id' => $product->id,
+                                'alias'      => $aliasName,
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            // Rebuild search_text for all affected products (brand/aliases/barcodes
+            // were created/changed above, so re-derive the denormalized search column).
+            foreach (array_keys($groups) as $sku) {
+                $p = \App\Models\Product::where('sku', $sku)->first();
+                if ($p) {
+                    $p->load(['barcodes', 'aliases', 'brand', 'category']);
+                    $p->rebuildSearchText();
+                    $p->saveQuietly();
+                }
             }
 
             AuditLog::create([
@@ -1133,19 +2200,32 @@ class WarehouseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati",
+                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati, {$stats['varian_baru']} varian baru, {$stats['varian_diperbarui']} varian diperbarui",
                 'data'    => $stats,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
+            AuditLog::create([
+                'user_id'    => Auth::id() ?? 1,
+                'action'     => 'Impor Excel Produk - GAGAL',
+                'module'     => 'Warehouse',
+                'new_values' => json_encode(['message' => $e->getMessage()]),
+                'ip_address' => $request->ip(),
+            ]);
+
             Log::error('importExcel: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
 
     /**
-     * Parse an uploaded Excel/CSV file into a normalized array of rows.
-     * Supports PhpSpreadsheet (xlsx/xls) when available; falls back to fgetcsv for CSV.
+     * Parse an uploaded Excel/CSV file into a normalized array of rows using the
+     * MASTER_BARU (17 kolom) header map. Supports PhpSpreadsheet when available;
+     * falls back to fgetcsv for CSV.
+     *
+     * Returns one array per VARIANT row (one row per barcode). Product-level columns
+     * are expected to be filled on the first row of each kode_item.
      */
     private function parseExcelFile($file): array
     {
@@ -1183,28 +2263,54 @@ class WarehouseController extends Controller
         }
 
         $parsed = [];
+        $rowNumber = 2; // sheet row 1 = header → data starts at row 2
         foreach ($rows as $row) {
-            if (is_array($row) && count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) continue;
+            if (is_array($row) && count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) {
+                $rowNumber++;
+                continue;
+            }
+
+            $tipeItem = strtolower(trim((string) $this->val($row, $idx, 'tipe_item')));
+            if ($tipeItem === 'jasa' || $tipeItem === 'service') {
+                $tipeItem = 'service';
+            } else {
+                $tipeItem = 'product';
+            }
+
+            $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
+            if ($sistemHpp === '') {
+                $sistemHpp = 'fifo';
+            }
 
             $parsed[] = [
-                'sku'          => $this->val($row, $idx, 'sku'),
-                'name'         => $this->val($row, $idx, 'name'),
-                'brand'        => $this->val($row, $idx, 'brand'),
-                'spec'         => $this->val($row, $idx, 'spec'),
-                'type'         => strtolower((string) $this->val($row, $idx, 'type')),
-                'price_tier_1' => (float) $this->val($row, $idx, 'price_tier_1'),
-                'price_tier_2' => (float) $this->val($row, $idx, 'price_tier_2'),
-                'price_tier_3' => (float) $this->val($row, $idx, 'price_tier_3'),
-                'price_tier_4' => (float) $this->val($row, $idx, 'price_tier_4'),
-                'barcode'      => $this->val($row, $idx, 'barcode'),
-                'match_key'    => $this->val($row, $idx, 'match_key'),
-                'keyword'      => $this->val($row, $idx, 'keyword'),
-                'notes'        => $this->val($row, $idx, 'notes'),
-                'hpp'          => (float) ($this->val($row, $idx, 'hpp') ?: $this->val($row, $idx, 'price_tier_1')),
-                'het'          => (float) ($this->val($row, $idx, 'het') ?: $this->val($row, $idx, 'price_tier_2')),
-                'sell'         => (float) ($this->val($row, $idx, 'sell') ?: $this->val($row, $idx, 'price_tier_3')),
-                'cost'         => (float) ($this->val($row, $idx, 'cost') ?: $this->val($row, $idx, 'price_tier_4')),
+                'row_number'        => $rowNumber,
+                'kode_item'         => trim((string) $this->val($row, $idx, 'kode_item')),
+                'nama_item'         => trim((string) $this->val($row, $idx, 'nama_item')),
+                'jenis'             => trim((string) $this->val($row, $idx, 'jenis')),
+                'merk'              => trim((string) $this->val($row, $idx, 'merk')),
+                'tipe_item'       => $tipeItem,
+                'sistem_hpp'        => $sistemHpp,
+                'stok_minimum'      => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
+                'stok_minimum_raw'  => $this->val($row, $idx, 'stok_minimum'),
+                'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
+                'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
+                'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
+                'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
+                'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
+                'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
+                // Harga — nullable (null = tidak terbaca ATAU kosong; dibedakan di analyzeMasterRows)
+                'harga_modal'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
+                'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
+                'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
+                'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                // Raw values — untuk membedakan kosong vs tidak terbaca saat validasi
+                'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
+                'harga_het_raw'     => $this->val($row, $idx, 'harga_het'),
+                'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
+                'harga_langganan_raw' => $this->val($row, $idx, 'harga_langganan'),
             ];
+
+            $rowNumber++;
         }
 
         return $parsed;
@@ -1213,19 +2319,26 @@ class WarehouseController extends Controller
     /** Canonical header aliases matching Indonesian Excel column names (#25). */
     private function excelHeaderMap(): array
     {
+        // Sheet MASTER_BARU — 17 kolom berjenjang (product level + variant level).
+        // Header case-insensitive: file di-uppercases sebelum matching.
         return [
-            'sku'          => ['KODE ITEM', 'SKU', 'KODE'],
-            'name'         => ['NAMA ITEM', 'NAMA', 'NAMA PRODUK'],
-            'brand'        => ['MERK', 'BRAND'],
-            'spec'         => ['SPESIFIKASI', 'SPEC'],
-            'type'         => ['JENIS ITEM', 'TIPE', 'TYPE'],
-            'price_tier_1' => ['HARGA MODAL (T1)', 'HARGA MODAL', 'HPP'],
-            'price_tier_2' => ['HARGA HET (T2)', 'HARGA HET'],
-            'price_tier_3' => ['HARGA JUAL (T3)', 'HARGA JUAL'],
-            'price_tier_4' => ['HARGA LANGGANAN (T4)', 'HARGA LANGGANAN'],
-            'barcode'      => ['BARCODE'],
-            'match_key'    => ['PERSAMAAN'],
-            'keyword'      => ['KATA KUNCI'],
+            'kode_item'       => ['KODE ITEM', 'SKU', 'KODE'],
+            'nama_item'       => ['NAMA ITEM', 'NAMA', 'NAMA PRODUK'],
+            'jenis'           => ['JENIS', 'JENIS ITEM', 'KATEGORI', 'CATEGORY'],
+            'merk'            => ['MERK', 'BRAND'],
+            'tipe_item'       => ['TIPE ITEM', 'TIPE', 'TYPE'],
+            'sistem_hpp'      => ['SISTEM HPP', 'METODE HPP', 'HPP METHOD'],
+            'stok_minimum'    => ['STOK MINIMUM', 'STOK MIN', 'MIN STOCK'],
+            'status_jual'     => ['STATUS JUAL', 'STATUS_JUAL', 'STATUS'],
+            'persamaan'       => ['PERSAMAAN', 'ALIAS', 'ALIAS PRODUK'],
+            'kata_kunci'      => ['KATA KUNCI', 'KATA_KUNCI', 'KEYWORD'],
+            'judul_item'      => ['JUDUL ITEM', 'JUDUL', 'TITLE'],
+            'barcode'         => ['BARCODE'],
+            'kemasan'         => ['KEMASAN', 'PACKAGING', 'PACK'],
+            'harga_modal'     => ['HARGA MODAL', 'HARGA MODAL (T1)', 'MODAL'],
+            'harga_het'       => ['HARGA HET', 'HARGA HET (T2)', 'HET'],
+            'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T3)', 'JUAL'],
+            'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
         ];
     }
 
@@ -1236,5 +2349,292 @@ class WarehouseController extends Controller
             return trim((string) $row[$idx[$canonical]]);
         }
         return '';
+    }
+
+    /**
+     * Group, validate and enrich parsed MASTER_BARU rows before preview or import.
+     * Returns problems (with `fatal` flag), aggregate stats, per-row flags and
+     * product-level grouping. Shared by previewExcel() and importExcel() so the
+     * rules are enforced consistently in both.
+     */
+    private function analyzeMasterRows(array $rows): array
+    {
+        $skus     = array_values(array_unique(array_filter(array_map(fn($r) => $r['kode_item'], $rows))));
+        $barcodes = array_values(array_filter(array_unique(array_map(fn($r) => $r['barcode'], $rows))));
+        $jenis    = array_values(array_filter(array_unique(array_map(fn($r) => $r['jenis'], $rows))));
+        $merks    = array_values(array_filter(array_unique(array_map(fn($r) => $r['merk'] ?? '', $rows))));
+
+        $existingSkus       = \App\Models\Product::whereIn('sku', $skus)->pluck('sku')->all();
+        $existingBarcodes   = \App\Models\ProductBarcode::whereIn('barcode', $barcodes)
+            ->join('products', 'products.id', '=', 'product_barcodes.product_id')
+            ->pluck('products.sku', 'product_barcodes.barcode')->all();
+        $existingJenis      = \App\Models\Category::whereIn('name', $jenis)->pluck('name')->all();
+        $existingMerk       = \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all();
+
+        $groups = [];
+        foreach ($rows as $r) {
+            if ($r['kode_item'] !== '') {
+                $groups[$r['kode_item']][] = $r;
+            }
+        }
+
+        $masalah       = [];
+        $produkBaru    = 0;
+        $produkDiperb  = 0;
+        $varianBaru    = 0;
+        $newCategories = [];
+        $newBrands     = [];
+
+        // Product-level validation (uses the first row of each kode_item)
+        foreach ($groups as $sku => $itemRows) {
+            $first = $itemRows[0];
+
+            if (in_array($sku, $existingSkus)) {
+                $produkDiperb++;
+            } else {
+                $produkBaru++;
+            }
+
+            // sistem_hpp: only fifo / average (LIFO rejected w/ PSAK 14 / IAS 2 reason)
+            if (!in_array(strtolower($first['sistem_hpp']), ['fifo', 'average'], true)) {
+                $masalah[] = [
+                    'baris'  => $first['row_number'],
+                    'kolom'  => 'sistem_hpp',
+                    'pesan'  => 'LIFO tidak diperbolehkan PSAK 14 / IAS 2 untuk pelaporan keuangan. Pilih fifo atau average.',
+                    'fatal'  => true,
+                ];
+            }
+
+            if ($first['nama_item'] === '') {
+                $masalah[] = ['baris' => $first['row_number'], 'kolom' => 'nama_item', 'pesan' => 'nama_item wajib diisi.', 'fatal' => true];
+            }
+
+            if ($first['jenis'] === '') {
+                $masalah[] = ['baris' => $first['row_number'], 'kolom' => 'jenis', 'pesan' => 'jenis (kategori) wajib diisi.', 'fatal' => true];
+            }
+
+            // kategori / brand baru — hanya ditandai, akan dibuat saat apply
+            if ($first['jenis'] !== '' && !in_array($first['jenis'], $existingJenis) && !in_array($first['jenis'], $newCategories)) {
+                $newCategories[] = $first['jenis'];
+            }
+            if ($first['merk'] !== '' && !in_array($first['merk'], $existingMerk) && !in_array($first['merk'], $newBrands)) {
+                $newBrands[] = $first['merk'];
+            }
+        }
+
+        // Variant-level validation (barcode, harga_jual) per row
+        $rowsOut = [];
+        foreach ($rows as $r) {
+            $sku = $r['kode_item'];
+            $bc  = $r['barcode'];
+            $isProductNew = ($sku !== '' && !in_array($sku, $existingSkus));
+            $owningSku    = $bc !== '' ? ($existingBarcodes[$bc] ?? null) : null;
+            $isVarianNew  = false;
+
+            if ($sku === '') {
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item wajib diisi.', 'fatal' => true];
+            }
+
+            if ($bc === '') {
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'barcode', 'pesan' => 'barcode wajib diisi.', 'fatal' => true];
+            } elseif ($owningSku !== null) {
+                if ($owningSku !== $sku) {
+                    $masalah[] = [
+                        'baris'  => $r['row_number'],
+                        'kolom'  => 'barcode',
+                        'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
+                        'fatal'  => true,
+                    ];
+                }
+                // else: barcode milik produk yang sama → update existing (OK)
+            } else {
+                $isVarianNew = true;
+                $varianBaru++;
+            }
+
+            // harga_jual wajib & harus terbaca sebagai angka (null = kosong/tak terbaca → fatal)
+            if ($r['harga_jual'] === null) {
+                $raw = $r['harga_jual_raw'] ?? '';
+                $psn = $raw !== ''
+                    ? "harga_jual baris {$r['row_number']}: '{$raw}' tidak terbaca sebagai angka."
+                    : "harga_jual baris {$r['row_number']} wajib diisi agar produk bisa dijual di POS.";
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'harga_jual', 'pesan' => $psn, 'fatal' => true];
+            } elseif ($r['harga_jual'] <= 0) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_jual',
+                    'pesan'  => "harga_jual baris {$r['row_number']} harus lebih besar dari 0.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_modal opsional, tapi kalau diisi harus terbaca (null = tidak terbaca → fatal)
+            $modalRaw = $r['harga_modal_raw'] ?? '';
+            if ($modalRaw !== '' && $r['harga_modal'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_modal',
+                    'pesan'  => "harga_modal baris {$r['row_number']}: '{$modalRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_het opsional: tidak terbaca → fatal
+            $hetRaw = $r['harga_het_raw'] ?? '';
+            if ($hetRaw !== '' && $r['harga_het'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_het',
+                    'pesan'  => "harga_het baris {$r['row_number']}: '{$hetRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // harga_langganan opsional: tidak terbaca → fatal
+            $langRaw = $r['harga_langganan_raw'] ?? '';
+            if ($langRaw !== '' && $r['harga_langganan'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'harga_langganan',
+                    'pesan'  => "harga_langganan baris {$r['row_number']}: '{$langRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            // stok_minimum opsional: tidak terbaca → fatal
+            $stokRaw = $r['stok_minimum_raw'] ?? '';
+            if ($stokRaw !== '' && $r['stok_minimum'] === null) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'stok_minimum',
+                    'pesan'  => "stok_minimum baris {$r['row_number']}: '{$stokRaw}' tidak terbaca sebagai angka.",
+                    'fatal'  => true,
+                ];
+            }
+
+            $rowsOut[] = array_merge($r, [
+                'produk_baru'   => $isProductNew,
+                'varian_baru'   => $isVarianNew,
+                'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
+                'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
+            ]);
+            // Hapus raw fields dari output (hanya untuk validasi)
+            foreach (['harga_modal_raw','harga_het_raw','harga_jual_raw','harga_langganan_raw','stok_minimum_raw'] as $rawField) {
+                unset($rowsOut[count($rowsOut) - 1][$rawField]);
+            }
+        }
+
+        // Internal barcode duplicates (same barcode appearing in multiple rows of file)
+        $seen = [];
+        foreach ($rows as $r) {
+            $bc = $r['barcode'];
+            if ($bc === '') {
+                continue;
+            }
+            if (isset($seen[$bc])) {
+                $masalah[] = [
+                    'baris'  => $r['row_number'],
+                    'kolom'  => 'barcode',
+                    'pesan'  => "Barcode {$bc} kembar di dalam file (baris {$seen[$bc]}).",
+                    'fatal'  => true,
+                ];
+            } else {
+                $seen[$bc] = $r['row_number'];
+            }
+        }
+
+        return [
+            'masalah'           => $masalah,
+            'produk_baru'       => $produkBaru,
+            'produk_diperbarui' => $produkDiperb,
+            'varian_baru'       => $varianBaru,
+            'rows'              => $rowsOut,
+            'new_categories'    => $newCategories,
+            'new_brands'        => $newBrands,
+            'groups'            => $groups,
+        ];
+    }
+
+    /**
+     * Parse an Indonesian-localized number string (titik ribuan + koma desimal)
+     * into a float using the shared App\Services\LocalNumberParser (worker B).
+     *
+     * Returns null when the cell is empty ("", "-", null) OR when the value cannot
+     * be read as a number — the *caller* decides whether that is acceptable:
+     *  - mandatory money column  : null = FATAL problem (must be readable)
+     *  - optional column         : null = use default value, no problem
+     */
+    private function parseFloatLocalized(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $value = trim((string) $value);
+        if ($value === '' || $value === '-') {
+            return null;
+        }
+
+        $parsed = \App\Services\LocalNumberParser::toFloat($value);
+        return $parsed === null ? null : (float) $parsed;
+    }
+
+    private function parseIntLocalized(mixed $value): ?int
+    {
+        $f = $this->parseFloatLocalized($value);
+        return $f === null ? null : (int) $f;
+    }
+
+    /**
+     * Normalize status_jual cell to boolean (default true).
+     * Accepts: dijual/tidak dijual, ya/tidak, 1/0, true/false.
+     */
+    private function parseSellable(?string $value): bool
+    {
+        $v = strtolower(trim((string) $value));
+        if ($v === '') {
+            return true; // default true
+        }
+        if (in_array($v, ['tidak dijual', 'tidak', 'no', '0', 'false', 'n', 'tidak jual'], true)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Resolve a category by name (create-on-apply semantics in import; lookup in preview).
+     */
+    private function resolveCategoryId(?string $name): ?int
+    {
+        $name = trim((string) $name);
+        if ($name === '') {
+            return \App\Models\Category::orderBy('id')->first()?->id;
+        }
+        return \App\Models\Category::firstOrCreate(['name' => $name])->id;
+    }
+
+    /**
+     * Resolve warehouse_id from request (session > body > entity_id lookup).
+     */
+    private function resolveWarehouseId(Request $request): ?int
+    {
+        // Priority 1: Explicit warehouse_id from request
+        if ($request->filled('warehouse_id')) {
+            return (int) $request->warehouse_id;
+        }
+
+        // Priority 2: Active warehouse from session
+        $activeWarehouseId = $this->activeWarehouseId();
+        if ($activeWarehouseId) {
+            return $activeWarehouseId;
+        }
+
+        // Priority 3: Resolve from entity_id (backward compat)
+        if ($request->filled('entity_id')) {
+            return Warehouse::where('entity_id', $request->entity_id)->value('id');
+        }
+
+        // Default: first warehouse
+        return Warehouse::orderBy('id')->first()?->id;
     }
 }
