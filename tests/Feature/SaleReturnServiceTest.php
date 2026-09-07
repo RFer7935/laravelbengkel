@@ -77,7 +77,7 @@ class SaleReturnServiceTest extends TestCase
         return $product;
     }
 
-    protected function makeCompletedSale(Product $product, int $qty = 1, float $unitPrice = null): Sale
+    protected function makeCompletedSale(Product $product, int $qty = 1, ?float $unitPrice = null): Sale
     {
         $unitPrice = $unitPrice ?? $product->price_tier_1;
         $taxRate = 11;
