@@ -219,6 +219,27 @@ class StockCardService
             $ledger[] = $mov;
         }
 
+        // --- Reconciliation data ---
+        // actual_stock = Σ quantity_remaining with SAME warehouse filter as the
+        // card. JANGAN use $product->total_stock: that accessor sums across ALL
+        // warehouses and would emit false warnings when filtering a single warehouse.
+        $actualStockQuery = DB::table('stock_batches')
+            ->where('product_id', $productId);
+        if ($warehouseId) {
+            $actualStockQuery->where('warehouse_id', $warehouseId);
+        }
+        $actualStock = (float) $actualStockQuery->sum('quantity_remaining');
+
+        $variance = (float) $runningBalance - $actualStock;
+
+        // Reconciliation only meaningful when ending_stock (card run-rate balance)
+        // can be compared to today's physical stock. A past date_to means the
+        // card shows a historical snapshot that legitimately differs from today —
+        // that is NOT a discrepancy. date_from is fine: beginning balance already
+        // folds in everything before date_from, so ending_stock must still equal
+        // current stock.
+        $reconcilable = !($dateTo && $dateTo->lt(Carbon::today()));
+
         return [
             'product' => [
                 'id'         => $product->id,
@@ -239,6 +260,9 @@ class StockCardService
             'total_in'        => collect($ledger)->sum('qty_in'),
             'total_out'       => collect($ledger)->sum('qty_out'),
             'ledger'          => $ledger,
+            'actual_stock'    => $actualStock,
+            'variance'        => $variance,
+            'reconcilable'    => $reconcilable,
         ];
     }
 }

@@ -192,6 +192,14 @@
                         </div>
                     </div>
 
+                    <!-- Pernyataan Rekonsiliasi Kartu Stok -->
+                    <div id="card_recon_alert" class="hidden mt-2">
+                        <div id="card_recon_inner" class="p-3 rounded-3xl border border-slate-100 flex items-center gap-2">
+                            <span id="card_recon_icon" class="text-base"></span>
+                            <span id="card_recon_text"></span>
+                        </div>
+                    </div>
+
                     <!-- Tabel Ledger Mutasi -->
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
                         <table class="w-full text-left text-xs border-collapse"
@@ -599,6 +607,36 @@
                 document.getElementById('card_sum_in').textContent  = '+' + data.total_in + ' ' + data.product.unit;
                 document.getElementById('card_sum_out').textContent = '-' + data.total_out + ' ' + data.product.unit;
                 document.getElementById('card_sum_end').textContent = data.ending_stock + ' ' + data.product.unit;
+
+                // --- Reconciliation marker ---
+                const reconAlert = document.getElementById('card_recon_alert');
+                const reconInner = document.getElementById('card_recon_inner');
+                const reconIcon  = document.getElementById('card_recon_icon');
+                const reconText  = document.getElementById('card_recon_text');
+
+                reconAlert.classList.add('hidden');
+
+                if (data.reconcilable !== false) {
+                    const variance = data.variance ?? 0;
+                    const isCloseEnough = Math.abs(variance) < 0.0001;
+
+                    if (isCloseEnough) {
+                        reconIcon.textContent = '✓';
+                        reconIcon.className = 'text-emerald-600 font-bold text-lg';
+                        reconText.textContent = `Kartu stok selaras dengan stok fisik (kartu ${data.ending_stock} = fisik ${data.actual_stock})`;
+                        reconText.className = 'text-xs text-emerald-700 font-medium';
+                        reconInner.className = 'p-3 rounded-3xl border border-emerald-200 bg-emerald-50/50 flex items-center gap-2';
+                    } else {
+                        const direction = variance > 0 ? 'lebih besar' : 'lebih kecil';
+                        reconIcon.textContent = '⚠';
+                        reconIcon.className = 'text-rose-600 font-bold text-lg';
+                        reconText.innerHTML = `Selisih <b>${Math.abs(variance).toFixed(2)} ${data.product.unit}</b>: kartu <b>${direction}</b> stok fisik.<br class="my-1">Kartu: <b>${data.ending_stock}</b> | Fisik: <b>${data.actual_stock}</b>`;
+                        reconText.className = 'text-xs text-rose-700 font-medium';
+                        reconInner.className = 'p-3 rounded-3xl border border-rose-300 bg-rose-50/50 flex items-center gap-2';
+                    }
+
+                    reconAlert.classList.remove('hidden');
+                }
 
                 if (!data.ledger || data.ledger.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
