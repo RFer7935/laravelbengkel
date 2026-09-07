@@ -34,9 +34,9 @@
 
                     <!-- Tabs -->
                     <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400">
-                        <button class="pb-2.5 pr-4 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none">Umum</button>
-                        <button class="pb-2.5 px-4 focus:outline-none hover:text-slate-600">Bengkel</button>
-                        <button class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Langganan</button>
+                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="pb-2.5 pr-4 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none">Umum</button>
+                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="pb-2.5 px-4 focus:outline-none hover:text-slate-600">Bengkel</button>
+                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Langganan</button>
                     </div>
 
                     <!-- Inputs -->
@@ -97,7 +97,7 @@
                         <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, SKU, alias, atau kompatibilitas motor..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
-                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
+                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
                             <!-- Barcode/Scanner Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
@@ -614,12 +614,20 @@
         let posServiceFee = 0;
         let posServiceName = "";
 
+        // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
+        // ASUMSI orchestrator — bukan keputusan final pemilik.
+        // Satu baris di bawah ini bisa diubah untuk memetakan tab ke tier lain.
+        const TAB_TIER = { umum: 1, bengkel: 2, langganan: 3 };
+        const TIER_LABEL = { 1: 'Umum (Eceran)', 2: 'Bengkel (Grosir)', 3: 'Langganan (Agen)' };
+        let activeTier = TAB_TIER.umum; // default: Umum = Tier 1 Eceran
+
         // ── Barcode Scanner Support ──
         let scanMode = true;                 // Mode Scan aktif secara default
         let barcodeIndex = new Map();        // barcode (lc) → product lookup
         let scanBuffer = "";                 // karakter buffer untuk global capture
         let scanBufferTimer = null;          // idle timeout
         let lastScanTime = 0;                // timestamp karakter terakhir (untuk heuristik kecepatan)
+        let scanFieldSnapshot = null;        // { el, value, caretPos } — simpan field saat burst scanner dimulai
 
         // ── API Data Loader ──
         async function loadPosData() {
@@ -699,8 +707,11 @@
             renderCatalog();
             renderCart();
             loadTodaySales();
-            // Initialise scan toggle button visual state (scanMode = true by default)
+            // Inisialisasi visual tab harga, required plat, dan label struk
             updateScanToggleVisual();
+            updateTabVisuals();
+            togglePlateRequired();
+            updateReceiptCustomerDisplay();
         }
 
         // ── Load Today's Sales History ──
@@ -1120,15 +1131,62 @@
         }
 
 
-        // No customer dropdown — using free-text input. Default tier 1 (Eceran).
+        // No customer dropdown — using free-text input. Default tier from activeTab (Umum = Tier 1 Eceran).
+        // Tab selection determines price tier.
 
         function getProductPriceForActiveTier(p) {
-            if (!selectedCustomer) return p.t1;
-            const tier = parseInt(selectedCustomer.tier);
+            const tier = parseInt(activeTier) || 1;
             if (tier === 4) return p.t4;
             if (tier === 3) return p.t3;
             if (tier === 2) return p.t2;
             return p.t1;
+        }
+
+        // ── Tab Handler: switch price tier and update UI ──
+        function switchPriceTier(key) {
+            const newTier = TAB_TIER[key];
+            if (newTier === undefined) return;
+            activeTier = newTier;
+            updateTabVisuals();
+            recalculateCartPrices();
+            togglePlateRequired();
+            updateReceiptCustomerDisplay();
+        }
+
+        function updateTabVisuals() {
+            // Reset semua tombol
+            ['umum', 'bengkel', 'langganan'].forEach(t => {
+                const btn = document.getElementById('tab-' + t);
+                if (btn) {
+                    btn.classList.remove('border-emerald-600', 'text-emerald-800');
+                }
+            });
+            // Tunujuk tab aktif
+            const activeKey = Object.keys(TAB_TIER).find(k => TAB_TIER[k] === activeTier);
+            if (activeKey) {
+                const btn = document.getElementById('tab-' + activeKey);
+                if (btn) {
+                    btn.classList.add('border-emerald-600', 'text-emerald-800');
+                }
+            }
+        }
+
+        function togglePlateRequired() {
+            const plateInput = document.getElementById('pos-plate-number');
+            if (!plateInput) return;
+            // Untuk Umum (Tier 1), plat tidak wajib. Untuk Bengkel/Langganan (Tier 2/3), wajib.
+            if (activeTier === TAB_TIER.umum) {
+                plateInput.removeAttribute('required');
+            } else {
+                plateInput.setAttribute('required', '');
+            }
+        }
+
+        function updateReceiptCustomerDisplay() {
+            const el = document.getElementById('rec-customer');
+            if (el) {
+                el.innerText = TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
+            }
         }
 
         function recalculateCartPrices() {
@@ -1248,10 +1306,13 @@
         function updateScanToggleVisual() {
             const btn = document.getElementById("scan-toggle-btn");
             if (!btn) return;
+            btn.setAttribute('aria-pressed', scanMode);
             if (scanMode) {
-                btn.classList.remove("text-emerald-700", "hover:text-emerald-800");
+                btn.setAttribute('title', 'Mode scan AKTIF — klik untuk nonaktifkan');
+                btn.classList.remove("text-emerald-700", "hover:text-emerald-800", "text-slate-400", "bg-slate-100", "border", "border-slate-300", "hover:text-slate-600");
                 btn.classList.add("text-white", "bg-emerald-600", "hover:bg-emerald-700", "shadow-md", "shadow-emerald-900/25");
             } else {
+                btn.setAttribute('title', 'Mode scan MATI — klik untuk mengaktifkan');
                 btn.classList.remove("text-white", "bg-emerald-600", "hover:bg-emerald-700", "shadow-md", "shadow-emerald-900/25");
                 btn.classList.add("text-emerald-700", "hover:text-emerald-800");
             }
@@ -1324,6 +1385,15 @@
             const code = scanBuffer.trim();
             scanBuffer = "";
             lastScanTime = 0;
+            // Jika ini burst scanner yang terkonfirmasi, kembalikan field ke nilai semula
+            // (karakter scanner sudah masuk ke field, padahal tidak seharusnya)
+            if (scanFieldSnapshot) {
+                const { el, value } = scanFieldSnapshot;
+                if (el && typeof el.value === 'string') {
+                    el.value = value;
+                }
+                scanFieldSnapshot = null;
+            }
             if (!code) return;
             processScanResult(code);
         }
@@ -1333,6 +1403,7 @@
             function resetScanBuffer() {
                 scanBuffer = "";
                 lastScanTime = 0;
+                scanFieldSnapshot = null;
             }
 
             document.addEventListener('keydown', function (e) {
@@ -1344,9 +1415,6 @@
                 const activeEl = document.activeElement;
                 // Jika fokus di #catalog-search, biarkan handler input yang tangani (point 2)
                 if (activeEl && activeEl.id === 'catalog-search') return;
-                // Abaikan jika fokus di input/textarea/select lain atau elemen editable
-                // (mis. field nama customer, plat nomor, nominal bayar) → jangan ganggu ketikan manual
-                if (isProtectedInput(activeEl)) return;
 
                 // Enter / Tab → akhiri scan (scanner kirim Enter setelah barcode)
                 if (e.key === 'Enter' || e.key === 'Tab') {
@@ -1368,6 +1436,16 @@
                 if (scanBuffer.length > 0 && (now - lastScanTime) > 50) {
                     // Jeda terlalu besar → tidak pola scanner, reset buffer
                     resetScanBuffer();
+                }
+
+                // Simpan snapshot field saat burst scanner dimulai (karakter pertama)
+                if (scanBuffer.length === 0 && isProtectedInput(activeEl) && activeEl) {
+                    scanFieldSnapshot = {
+                        el: activeEl,
+                        value: activeEl.value !== undefined ? activeEl.value : '',
+                        selectionStart: activeEl.selectionStart,
+                        selectionEnd: activeEl.selectionEnd
+                    };
                 }
 
                 lastScanTime = now;
@@ -1774,7 +1852,8 @@
             }
             
             const plate = document.getElementById("pos-plate-number").value.trim();
-            if (!plate) {
+            // Plat wajib hanya untuk Bengkel/Langganan (Tier 2/3), tidak untuk Umum (Tier 1)
+            if (!plate && activeTier !== TAB_TIER.umum) {
                 showToast("Harap masukkan plat nomor!");
                 return;
             }
@@ -1790,7 +1869,7 @@
             
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
-            document.getElementById("rec-customer").innerText = customerName;
+            updateReceiptCustomerDisplay();
             document.getElementById("rec-phone").innerText = phone || '-';
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
@@ -2056,19 +2135,26 @@
                 window.posMode = t.mode || "purchase";
                 window.posServiceFee = t.serviceFee || 0;
                 window.posServiceName = t.serviceName || "";
+                window.activeTier = t.activeTier || TAB_TIER.umum;
+                activeTier = window.activeTier;
                 cart = t.cart ? t.cart.slice() : [];
                 window.POS = Object.assign(window.POS || {}, {
                     cart: cart, mode: t.mode, taxMode: t.taxMode,
                     serviceFee: t.serviceFee, serviceName: t.serviceName,
-                    selectedMechanic: t.selectedMechanic, notes: t.notes
+                    selectedMechanic: t.selectedMechanic, notes: t.notes,
+                    activeTier: activeTier
                 });
                 if (typeof renderCart === "function") renderCart();
+                updateTabVisuals();
+                togglePlateRequired();
+                updateReceiptCustomerDisplay();
             }
             function _collect() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
                 t.mode = window.posMode || "purchase";
+                t.activeTier = activeTier;
                 t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
@@ -2086,8 +2172,9 @@
             }
             function _resetGlobals() {
                 window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
+                window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
                 cart = [];
-                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" };
+                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
             }
             function _counter() { return tabs.length + 1; }
@@ -2098,7 +2185,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" };
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 tabs.push(t);
                 switchTab(id);
                 return id;
@@ -2111,6 +2198,7 @@
                 activeTabId = id;
                 _syncGlobals(t);
                 renderTabHeaders();
+                recalculateCartPrices();
                 if (typeof updateTotals === "function") updateTotals();
             }
             function closeTab(id) {
@@ -2135,9 +2223,12 @@
             function resetActiveTab() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = "";
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 _resetGlobals();
                 renderTabHeaders();
+                updateTabVisuals();
+                togglePlateRequired();
+                updateReceiptCustomerDisplay();
                 if (typeof clearCart === "function") clearCart();
                 if (typeof updateTotals === "function") updateTotals();
             }
@@ -2193,7 +2284,7 @@
             }
 
             _load();
-            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "" });
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
 
