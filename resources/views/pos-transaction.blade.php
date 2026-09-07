@@ -303,6 +303,10 @@
                         <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transaksi Hari Ini</h2>
                     </div>
                     <div class="flex items-center gap-3">
+                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3M16 7V4a4 4 0 0 0-8 0v3m4 0h.01M7 20h10a2 2 0 0 0 2-2v-5H5v5a2 2 0 0 0 2 2z"/></svg>
+                            Retur
+                        </button>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
                             class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
                             Salin Tabel
@@ -369,6 +373,75 @@
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
                 <button onclick="closeSplitPayment()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">Batal</button>
                 <button onclick="applySplitPayment()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer">Terapkan Split</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RETUR PRODUK DARI KONSUMEN (B2) MODAL -->
+    <div id="return-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-amber-50/30">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5 text-amber-700">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3M16 7V4a4 4 0 0 0-8 0v3m4 0h.01M7 20h10a2 2 0 0 0 2-2v-5H5v5a2 2 0 0 0 2 2z"/>
+                    </svg>
+                    <h3 class="text-sm font-extrabold text-amber-900 uppercase tracking-wide">Retur dari Konsumen</h3>
+                </div>
+                <button onclick="closeReturnModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-4">
+                <!-- Pencarian Invoice -->
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Cari Invoice / Struk</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="return-invoice-search" placeholder="Masukkan nomor invoice..." class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 transition-all">
+                        <button onclick="searchSaleForReturn()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 mr-1"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1116.65 16.65 7.5 7.5 0 0112 19.5a7.5 7.5 0 017.5-7.5 7.5 7.5 0 01-1.85 5.15z"/></svg>
+                            Cari
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hasil Pencarian -->
+                <div id="return-search-results" class="space-y-2 max-h-40 overflow-y-auto">
+                    <div class="text-[11px] text-slate-400">Masukkan nomor invoice untuk mencari transaksi.</div>
+                </div>
+
+                <!-- Item yang dapat diretur -->
+                <div id="return-items-section" class="hidden">
+                    <div class="border-t border-slate-100 pt-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="text-xs font-bold text-slate-800">Baris yang Dapat Diretur</h4>
+                            <div id="return-sale-info" class="text-[10px] text-slate-500"></div>
+                        </div>
+                        <div id="return-items-container" class="space-y-2 max-h-64 overflow-y-auto">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alasan retur -->
+                <div id="return-reason-section" class="hidden">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Alasan Retur</label>
+                    <textarea id="return-reason" rows="2" placeholder="Barang tidak sesuai..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600"></textarea>
+                </div>
+            </div>
+
+            <!-- Modal Actions -->
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeReturnModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button onclick="submitReturn()" class="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3M16 7V4a4 4 0 0 0-8 0v3m4 0h.01M7 20h10a2 2 0 0 0 2-2v-5H5v5a2 2 0 0 0 2 2z"/></svg>
+                    Proses Retur
+                </button>
             </div>
         </div>
     </div>
@@ -2133,6 +2206,236 @@
             window.resetActiveTab = resetActiveTab;
             window.renderTabHeaders = renderTabHeaders;
         })();
+    </script>
+
+    <!-- Retur Produk dari Konsumen (B2) -->
+    <script>
+        let returnTargetSale = null;
+        let returnSelectedItems = []; // [{sale_item_id, quantity, product_name, unit_price, remain}]
+
+        const formatRupiah = (val) => new Intl.NumberFormat('id-ID', {
+            style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+        }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+        function openReturnModal() {
+            returnTargetSale = null;
+            returnSelectedItems = [];
+            document.getElementById("return-invoice-search").value = "";
+            document.getElementById("return-search-results").innerHTML = '<div class="text-[11px] text-slate-400">Masukkan nomor invoice untuk mencari transaksi.</div>';
+            document.getElementById("return-items-section").classList.add("hidden");
+            document.getElementById("return-reason-section").classList.add("hidden");
+            document.getElementById("return-reason").value = "";
+            document.getElementById("return-modal").classList.remove("hidden");
+        }
+
+        function closeReturnModal() {
+            document.getElementById("return-modal").classList.add("hidden");
+        }
+
+        async function searchSaleForReturn() {
+            const query = document.getElementById("return-invoice-search").value.trim();
+            const results = document.getElementById("return-search-results");
+
+            if (!query || query.length < 3) {
+                results.innerHTML = '<div class="text-[11px] text-rose-500">Masukkan minimal 3 karakter.</div>';
+                return;
+            }
+
+            results.innerHTML = '<div class="text-[11px] text-slate-400">Mencari...</div>';
+
+            try {
+                const res = await fetch(`/api/sales/return/search?invoice_number=${encodeURIComponent(query)}`);
+                const sales = await res.json();
+
+                if (!sales || sales.length === 0) {
+                    results.innerHTML = '<div class="text-[11px] text-slate-500">Invoice tidak ditemukan.</div>';
+                    return;
+                }
+
+                results.innerHTML = sales.map(s => `
+                    <div class="border border-slate-200 rounded-xl p-3 cursor-pointer hover:bg-slate-50 transition-colors" onclick="selectReturnSale(${s.id})">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">${s.invoice_number}</div>
+                                <div class="text-[10px] text-slate-500">${s.customer_name || 'Umum'} • ${s.created_at || ''}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs font-bold text-slate-800">${formatRupiah(s.grand_total)}</div>
+                                <span class="text-[10px] text-emerald-600">${s.items ? s.items.length : 0} item</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                returnTargetSale = null;
+            } catch (e) {
+                console.error('Gagal cari invoice:', e);
+                results.innerHTML = '<div class="text-[11px] text-rose-500">Gagal mencari. Coba lagi.</div>';
+            }
+        }
+
+        function selectReturnSale(saleId) {
+            fetch(`/api/sales/${saleId}/return`)
+                .then(r => r.json())
+                .then(sale => {
+                    returnTargetSale = sale;
+                    document.getElementById("return-search-results").innerHTML = `
+                        <div class="border border-amber-200 bg-amber-50 rounded-xl p-3">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <div class="text-xs font-bold text-amber-800">Terpilih: ${sale.invoice_number}</div>
+                                    <div class="text-[10px] text-amber-700">${sale.customer_name || 'Umum'} • Total: ${formatRupiah(sale.grand_total || 0)}</div>
+                                </div>
+                                <button onclick="clearReturnSaleSelection()" class="text-[10px] text-rose-600 hover:text-rose-800">Ganti</button>
+                            </div>
+                        </div>`;
+                    returnSelectedItems = [];
+                    loadReturnItems(sale.id);
+                })
+                .catch(() => showToast("Gagal memuat detail invoice.", "error"));
+        }
+
+        function clearReturnSaleSelection() {
+            returnTargetSale = null;
+            returnSelectedItems = [];
+            document.getElementById("return-search-results").innerHTML = '<div class="text-[11px] text-slate-400">Masukkan nomor invoice untuk mencari transaksi.</div>';
+            document.getElementById("return-items-section").classList.add("hidden");
+            document.getElementById("return-reason-section").classList.add("hidden");
+        }
+
+        async function loadReturnItems(saleId) {
+            try {
+                const res = await fetch(`/api/sales/${saleId}/return`);
+                const sale = await res.json();
+
+                returnTargetSale = sale;
+                document.getElementById("return-sale-info").innerHTML = `
+                    <span class="text-slate-400">Invoice:</span>
+                    <span class="font-bold text-slate-800">${sale.invoice_number}</span>
+                    <span class="text-slate-400"> | Total:</span>
+                    <span class="font-bold text-emerald-700">${formatRupiah(sale.grand_total || 0)}</span>
+                `;
+
+                const items = sale.items || [];
+                const container = document.getElementById("return-items-container");
+                container.innerHTML = items.map(item => {
+                    const maxQty = item.remain_returnable || 0;
+                    return `
+                        <div class="border border-slate-200 rounded-xl p-3 transition-all">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex-1">
+                                    <div class="text-xs font-bold text-slate-800">${item.custom_print_name || item.product_name || 'Produk'}</div>
+                                    <div class="text-[10px] text-slate-500">
+                                        @ ${formatRupiah(item.unit_price)} • Terjual: ${item.quantity}
+                                        • Sudah retur: ${item.already_returned}
+                                        • Bisa retur: <span class="font-bold text-rose-600">${maxQty}</span>
+                                    </div>
+                                </div>
+                                <input type="checkbox" data-item-id="${item.id}" data-max="${maxQty}" data-unit-price="${item.unit_price}" data-product="${(item.custom_print_name || item.product_name || 'Produk').replace(/"/g, '&quot;')}" onchange="toggleReturnItem(this.checked, ${item.id}, ${maxQty})" class="return-item-checkbox shrink-0 mt-0.5">
+                            </div>
+                            <div class="flex items-center gap-2 text-xs" id="return-qty-row-${item.id}">
+                                <input type="number" min="0" max="${maxQty}" value="${maxQty}" data-item-id="${item.id}" data-max="${maxQty}" onkeyup="validateReturnQty(this, ${maxQty})" class="return-qty-input w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-bold text-xs focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 disabled:opacity-40" disabled>
+                                <span class="text-slate-400">dari maks ${maxQty}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById("return-items-section").classList.remove("hidden");
+                document.getElementById("return-reason-section").classList.remove("hidden");
+            } catch (e) {
+                console.error('Gagal load items:', e);
+                document.getElementById("return-items-container").innerHTML = '<div class="text-[11px] text-rose-500">Gagal memuat item.</div>';
+            }
+        }
+
+        function toggleReturnItem(checked, itemId, maxQty) {
+            const qtyRow = document.getElementById("return-qty-row-" + itemId);
+            if (qtyRow) qtyRow.querySelector('input[type="number"]').disabled = !checked;
+
+            if (checked) {
+                returnSelectedItems.push({
+                    sale_item_id: itemId,
+                    quantity: Math.min(maxQty, maxQty),
+                    remain: maxQty
+                });
+            } else {
+                returnSelectedItems = returnSelectedItems.filter(it => it.sale_item_id !== itemId);
+            }
+            updateReturnSelectedCount();
+        }
+
+        function validateReturnQty(input, maxQty) {
+            let val = parseInt(input.value) || 0;
+            if (val > maxQty) val = maxQty;
+            if (val < 0) val = 0;
+            input.value = val;
+
+            // Update returnSelectedItems
+            const itemId = parseInt(input.dataset.itemId);
+            const existing = returnSelectedItems.find(it => it.sale_item_id === itemId);
+            if (existing) {
+                existing.quantity = val;
+            } else {
+                returnSelectedItems.push({ sale_item_id: itemId, quantity: val, remain: maxQty });
+            }
+            updateReturnSelectedCount();
+        }
+
+        function updateReturnSelectedCount() {
+            returnSelectedItems = returnSelectedItems.filter(it => it.quantity > 0);
+        }
+
+        async function submitReturn() {
+            if (!returnTargetSale) {
+                showToast("Pilih invoice terlebih dahulu!", "error");
+                return;
+            }
+
+            const selected = returnSelectedItems.filter(it => it.quantity > 0);
+            if (selected.length === 0) {
+                showToast("Pilih minimal satu item untuk diretur!", "error");
+                return;
+            }
+
+            const reason = document.getElementById("return-reason").value.trim();
+            const payload = {
+                sale_id: returnTargetSale.id,
+                returns: selected.map(it => ({
+                    sale_item_id: it.sale_item_id,
+                    quantity: it.quantity
+                })),
+                reason: reason || null
+            };
+
+            try {
+                const res = await fetch('/api/returns', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await res.json();
+
+                if (!res.ok) {
+                    const msg = result.message || result.details || 'Gagal memproses retur!';
+                    showToast(msg, "error");
+                    if (result.error_code === 'journal_failed') {
+                        closeReturnModal();
+                    }
+                    return;
+                }
+
+                showToast(result.message || "Retur berhasil diproses!");
+                closeReturnModal();
+                loadTodaySales();
+            } catch (e) {
+                console.error('Retur gagal:', e);
+                showToast("Gagal memproses retur!", "error");
+            }
+        }
     </script>
     @include('partials.footer-scripts')
 </body>

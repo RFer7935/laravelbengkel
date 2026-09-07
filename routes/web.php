@@ -229,6 +229,12 @@ Route::prefix('api')->group(function () {
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
+    // Retur penjualan (B2)
+    Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales']);
+    Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn']);
+    Route::post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);
+    Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
+    Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
     // Editing sale fields now changes financial/customer records, so this one route
     // (only this one -- index/show/store/updateStatus/void above are untouched and
     // still have no auth at all, out of scope here) gets role middleware.
