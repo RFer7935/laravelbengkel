@@ -109,6 +109,7 @@ class FifoStockService
             foreach ($sale->items as $item) {
                 $totalQtyBack = 0;
                 $lastEntityId = null;
+                $lastWarehouseId = null;
 
                 foreach ($item->itemBatches as $itemBatch) {
                     $stockBatch = StockBatch::lockForUpdate()->find($itemBatch->stock_batch_id);
@@ -117,6 +118,7 @@ class FifoStockService
                         $stockBatch->save();
                         $totalQtyBack += (float) $itemBatch->quantity_deducted;
                         $lastEntityId = $stockBatch->entity_id;
+                        $lastWarehouseId = $stockBatch->warehouse_id;
                     }
                 }
 
@@ -127,6 +129,7 @@ class FifoStockService
                     \App\Models\PhysicalStockLog::record([
                         'product_id'     => $item->product_id,
                         'entity_id'      => $lastEntityId,
+                        'warehouse_id'   => $lastWarehouseId,
                         'rack_id'        => $product?->rack_location_id,
                         'reference_type' => Sale::class,
                         'reference_id'   => $sale->id,
