@@ -14,7 +14,20 @@ class StockCardService
     // KONTRAK: physical_stock_logs yang dibaca kartu stok HANYA mutasi yang tidak
     // terwakili stock_batches/sale_item_batches. JANGAN tambah 'opname_surplus',
     // 'sale', 'receiving' — itu sudah dihitung dari tabel batch (double-count).
-    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale'];
+    //
+    // LOG_EVENTS: digunakan untuk mengambil MUTASI ke ledger.
+    // SELAIN itu, ada LIST_AWAL_EVENTS yang terpisah untuk menghitung SALDO AWAL
+    // sebelum date_from. Pastikan 'sale_return' dan 'purchase_return' ditambahkan
+    // di KEDUA tempat ini agar tidak terulang jebakanya yang bisa menyebabkan
+    // saldo awal kartu stok tidak akurat.
+    //
+    // CATTION: 'rack_transfer' HANYA ada di LOG_EVENTS, TIDAK di list awal, karena
+    // perpindahan rak tidak mengubah jumlah stok. JANGAN pindahkan ke list awal.
+    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale', 'sale_return', 'purchase_return'];
+
+    // Event types yang melibatkan perubahan stok fisik (untuk saldo awal sebelum date_from).
+    // Kami pisahkan dari LOG_EVENTS karena rack_transfer tidak mengubah kuantitas.
+    private const AwalEvents = ['opname_shortage', 'void_sale', 'bundle_assembly', 'sale_return', 'purchase_return'];
 
     /**
      * Get stock card ledger entries for a product.
@@ -53,10 +66,10 @@ class StockCardService
             if ($warehouseId) $outBefore->where('sb.warehouse_id', $warehouseId);
             $totalOutBefore = (float) $outBefore->sum('sib.quantity_deducted');
 
-            // Include physical stock logs adjustment before $dateFrom (opname shortage, void_sale, bundle_assembly)
+            // Include physical stock logs adjustment before $dateFrom (opname_shortage, void_sale, bundle_assembly, sales/purchase returns)
             $logAdjBeforeQuery = DB::table('physical_stock_logs')
                 ->where('product_id', $productId)
-                ->whereIn('event_type', ['opname_shortage', 'void_sale', 'bundle_assembly'])
+                ->whereIn('event_type', self::AwalEvents)
                 ->where('created_at', '<', $dateFrom);
             if ($warehouseId) $logAdjBeforeQuery->where('warehouse_id', $warehouseId);
             $logAdjBefore = (float) $logAdjBeforeQuery->sum('qty_change');
@@ -177,6 +190,8 @@ class StockCardService
                 'rack_transfer'   => 'Transfer Rak',
                 'bundle_assembly' => 'Assembly Bundling',
                 'void_sale'       => 'Void Transaksi (Stok Kembali)',
+                'sale_return'     => 'Retur Konsumen (Stok Kembali)',
+                'purchase_return' => 'Retur ke Supplier',
                 default           => 'Penyesuaian Fisik',
             };
 

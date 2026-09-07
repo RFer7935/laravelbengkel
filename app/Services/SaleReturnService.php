@@ -10,6 +10,7 @@ use App\Models\SalesReturn as ReturnDocument;
 use App\Models\SaleReturnItem as ReturnItemModel;
 use App\Models\SaleReturnItemBatch as ReturnItemBatchModel;
 use App\Models\JournalEntry;
+use App\Models\PhysicalStockLog;
 use App\Exceptions\JournalException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -158,6 +159,29 @@ class SaleReturnService
 
                 // Kembalikan stok ke batch asal dan dapatkan HPP dari batch yang dikembalikan
                 $this->returnStockToBatches($returnItem, $saleItem, $returnQty);
+
+                // Catat log stok fisik untuk retur konsumen (qty masuk kembali)
+                $warehouseId = \DB::table('return_item_batches as rib')
+                    ->join('stock_batches as sb', 'rib.stock_batch_id', '=', 'sb.id')
+                    ->where('rib.return_item_id', $returnItem->id)
+                    ->value('sb.warehouse_id');
+
+                $currentStock = (float) ($saleItem->product?->total_stock ??
+                    \DB::table('stock_batches')->where('product_id', $saleItem->product_id)->sum('quantity_remaining'));
+
+                PhysicalStockLog::record([
+                    'product_id'     => $saleItem->product_id,
+                    'warehouse_id'   => $warehouseId,
+                    'rack_id'        => $saleItem->product?->rack_location_id,
+                    'reference_type' => ReturnDocument::class,
+                    'reference_id'   => $returnDocument->id,
+                    'event_type'     => 'sale_return',
+                    'qty_before'     => $currentStock - $returnQty,
+                    'qty_change'     => $returnQty,
+                    'qty_after'      => $currentStock,
+                    'notes'          => 'Retur konsumen - Invoice asal: ' . $sale->invoice_number,
+                    'user_id'        => $returnDocument->refunded_by,
+                ]);
 
                 // Hitung HPP yang dikembalikan dari batch yang sudah ditambahkan di returnStockToBatches
                 $itemHpp = 0;

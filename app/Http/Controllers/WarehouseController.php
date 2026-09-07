@@ -588,6 +588,25 @@ class WarehouseController extends Controller
 
                 // Reduce batch stock — retur keluarkan dari batch asal, bukan FIFO global
                 $batch->decrement('quantity_remaining', $item['quantity']);
+
+                // Catat log stok fisik untuk retur pembelian (qty keluar / negatif)
+                $returQty = (float) $item['quantity'];
+                $currentStock = (float) (\App\Models\Product::find($item['product_id'])?->total_stock ?? 0);
+
+                \App\Models\PhysicalStockLog::record([
+                    'product_id'     => $item['product_id'],
+                    'entity_id'      => $batch->entity_id,
+                    'warehouse_id'   => $batch->warehouse_id,
+                    'rack_id'        => \App\Models\Product::where('id', $item['product_id'])->value('rack_location_id'),
+                    'reference_type' => GoodsReturn::class,
+                    'reference_id'   => $return->id,
+                    'event_type'     => 'purchase_return',
+                    'qty_before'     => $currentStock + $returQty,
+                    'qty_change'     => -$returQty,
+                    'qty_after'      => $currentStock,
+                    'notes'          => 'Retur ke Supplier - Bon asal: ' . $receiving->receipt_number,
+                    'user_id'        => $userId,
+                ]);
             }
 
             // Create journal for the return
