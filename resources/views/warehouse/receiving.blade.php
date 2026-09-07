@@ -1,5 +1,5 @@
 @include('partials.head', ['title' => 'Penerimaan Barang - Bengkel Pro'])
-<body class="h-full bg-slate-50 flex overflow-hidden">
+<body class="h-full bg-slate-50 flex overflow-y-auto">
 
     <!-- LEFT SIDEBAR -->
     @include('partials.sidebar-universal', ['active' => 'penerimaan'])
