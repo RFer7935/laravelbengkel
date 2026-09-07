@@ -79,6 +79,34 @@ class GoodsReturnTest extends TestCase
         ]);
     }
 
+    /**
+     * Bind a mock GoodsReturnJournalService that throws JournalException.
+     */
+    protected function bindFailingReturnJournal(): void
+    {
+        app()->instance(\App\Services\GoodsReturnJournalService::class, new class extends \App\Services\GoodsReturnJournalService {
+            public function __construct() { /* skip parent JournalService DI */ }
+            public function createForReturn(\App\Models\GoodsReturn $return): ?\App\Models\JournalEntry
+            {
+                throw new \App\Exceptions\JournalException('Simulated journal failure for rollback test');
+            }
+        });
+    }
+
+    /**
+     * Restore the real GoodsReturnJournalService binding after test.
+     */
+    protected function restoreRealReturnJournal(): void
+    {
+        app()->forgetInstance(\App\Services\GoodsReturnJournalService::class);
+        // Force re-resolution on next use
+        app()->bind(\App\Services\GoodsReturnJournalService::class, function ($app) {
+            return new \App\Services\GoodsReturnJournalService(
+                $app->make(\App\Services\JournalService::class)
+            );
+        });
+    }
+
     protected function createReceivingWithStock(int $qty = 10, float $price = 40000, float $pajakNominal = 0): array
     {
         // Create receiving (bon penerimaan)
@@ -259,7 +287,75 @@ class GoodsReturnTest extends TestCase
         $receiving = $data['receiving'];
         $batch = $data['batch'];
 
-        // First return should succeed
+        // State sebelum return
+        $batchQtyBefore = (float) $batch->quantity_remaining;
+        $goodsReturnCountBefore = GoodsReturn::count();
+        $journalCountBefore = JournalEntry::where('reference_type', GoodsReturn::class)->count();
+
+        // Bind mock journal service yang melempar exception
+        $this->bindFailingReturnJournal();
+
+        $journalExceptionThrown = false;
+        try {
+            $response = $this->postJson('/api/warehouse/retur', [
+                'receipt_number' => 'RET-JOURNAL-FAIL',
+                'receiving_id' => $receiving->id,
+                'items' => [
+                    [
+                        'stock_batch_id' => $batch->id,
+                        'quantity' => 3,
+                        'reason' => 'Diuji untuk journal failure',
+                    ],
+                ],
+            ]);
+
+            // Response should be 500 karena transaksi di-rollaback
+            $response->assertStatus(500);
+            $response->assertJson(['success' => false]);
+
+        } catch (\App\Exceptions\JournalException $e) {
+            $journalExceptionThrown = true;
+            $this->assertStringContainsString('Simulated journal failure', $e->getMessage());
+        } finally {
+            $this->restoreRealReturnJournal();
+        }
+
+        // Pastikan exception memang dilempar (bukan request yang gagal karena lain)
+        $this->assertTrue($journalExceptionThrown || !$response['success'], 
+            'JournalException harus dilempar atau response berisi success=false');
+
+        // ROLLBACK VERIFICATION: tidak ada GoodsReturn yang tercipta
+        $this->assertEquals($goodsReturnCountBefore, GoodsReturn::count(),
+            'Tidak boleh ada GoodsReturn baru setelah journal failure');
+
+        // ROLLBACK VERIFICATION: tidak ada GoodsReturnItem yang tercipta
+        $this->assertEquals(0, GoodsReturnItem::count(),
+            'Tidak boleh ada GoodsReturnItem baru setelah journal failure');
+
+        // ROLLBACK VERIFICATION: tidak ada journal_entries baru
+        $this->assertEquals(
+            $journalCountBefore,
+            JournalEntry::where('reference_type', GoodsReturn::class)->count(),
+            'Tidak boleh ada journal entry baru setelah journal failure'
+        );
+
+        // ROLLBACK VERIFICATION: batch quantity KEMBALI seperti semula (tidak berkurang)
+        $batch->refresh();
+        $this->assertEquals($batchQtyBefore, (float) $batch->quantity_remaining,
+            'Batch quantity harus tetap sama setelah rollback');
+    }
+
+    public function test_duplicate_returns_on_same_receiving(): void
+    {
+        $this->actingAs($this->user);
+
+        $data = $this->createReceivingWithStock(10, 50000);
+        $receiving = $data['receiving'];
+        $batch = $data['batch'];
+
+        $batchQtyBefore = (float) $batch->quantity_remaining;
+
+        // First return
         $response1 = $this->postJson('/api/warehouse/retur', [
             'receipt_number' => 'RET-1',
             'receiving_id' => $receiving->id,
@@ -275,7 +371,7 @@ class GoodsReturnTest extends TestCase
         $response1->assertStatus(200);
         $response1->assertJson(['success' => true]);
 
-        // Second return on same receiving also succeeds (each return has unique ID = unique journal reference)
+        // Second return on same receiving - also succeeds (unique GoodsReturn ID = unique journal reference)
         $response2 = $this->postJson('/api/warehouse/retur', [
             'receipt_number' => 'RET-2',
             'receiving_id' => $receiving->id,
@@ -291,13 +387,21 @@ class GoodsReturnTest extends TestCase
         $response2->assertStatus(200);
         $response2->assertJson(['success' => true]);
 
-        // Both returns created
+        // Both returns created with unique receipt numbers
         $this->assertEquals(1, GoodsReturn::where('receipt_number', 'RET-1')->count());
         $this->assertEquals(1, GoodsReturn::where('receipt_number', 'RET-2')->count());
 
+        // Verify both journal entries created
+        $journal1 = JournalEntry::where('reference_type', GoodsReturn::class)
+            ->where('description', 'like', '%RET-1%')->first();
+        $journal2 = JournalEntry::where('reference_type', GoodsReturn::class)
+            ->where('description', 'like', '%RET-2%')->first();
+        $this->assertNotNull($journal1, 'Journal RET-1 harus dibuat');
+        $this->assertNotNull($journal2, 'Journal RET-2 harus dibuat');
+
         // Verify batch stock after both returns (10 - 3 - 2 = 5)
         $batch->refresh();
-        $this->assertEquals(5, (float) $batch->quantity_remaining,
+        $this->assertEquals($batchQtyBefore - 5, (float) $batch->quantity_remaining,
             'Both returns should have deducted stock: 3 + 2 = 5');
     }
 
