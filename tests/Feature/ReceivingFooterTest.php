@@ -314,7 +314,8 @@ class ReceivingFooterTest extends TestCase
         $totalAkhir = 1000000 - 15000 + 5000 + 11000;
         $receiving->update(['total_akhir' => $totalAkhir]);
 
-        $this->assertEquals(1001100, $receiving->total_akhir, 'Total akhir harus dihitung dengan benar');
+        // total_akhir = 1000000 - 15000 + 5000 + 11000 = 1001000
+        $this->assertEquals(1001000, $receiving->total_akhir, 'Total akhir harus dihitung dengan benar');
     }
 
     // === Test 6: Penjualan memakai unit_cost sebagai HPP ===

@@ -53,8 +53,11 @@ class GoodsReceivingJournalService
 
         $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
 
-        // total_akhir sudah disimpan diGoodsReceiving
-        $totalUtang = (float) ($receiving->total_akhir ?? $totalPersediaan + $pajakNominal);
+        // Sumber kebenaran tunggal agar jurnal selalu seimbang (PSAK 214):
+        // total_akhir = Σ (qty × unit_cost) + pajak_nominal.
+        // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain;
+        // debit pakai persediaan, kredit pakai persediaan + pajak supaya selalu seimbang.
+        $totalUtang = $totalPersediaan + $pajakNominal;
 
         $entry = [
             'entity_id'       => $receiving->entity_id,
@@ -85,9 +88,12 @@ class GoodsReceivingJournalService
                 'PPN masukan ' . $this->receiptNumber($receiving), $i++);
         }
 
-        // Cr: Utang Usaha = total_akhir
-        $lines[] = $this->cLine('2-1101', $totalUtang,
-            'Utang usaha ' . $this->receiptNumber($receiving), $i++);
+        // Cr: Utang Usaha = total_akhir (persediaan + pajak). Lewati bila nol
+        // supaya tidak menghasilkan baris debit=0 & credit=0.
+        if ($totalUtang > 0) {
+            $lines[] = $this->cLine('2-1101', $totalUtang,
+                'Utang usaha ' . $this->receiptNumber($receiving), $i++);
+        }
 
         return $this->journalService->createEntry($entry, $lines);
     }
