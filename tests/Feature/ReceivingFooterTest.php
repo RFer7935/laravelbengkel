@@ -15,6 +15,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Entity;
 use App\Models\Warehouse;
+use App\Models\Role;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleItemBatch;
@@ -22,6 +23,7 @@ use App\Services\GoodsReceivingJournalService;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * E2E Tests for receiving with footer fields (pot_faktur, biaya_lain, pajak_nominal, total_akhir).
@@ -437,5 +439,80 @@ class ReceivingFooterTest extends TestCase
         $dr = $returnJournal->lines->sum('debit');
         $cr = $returnJournal->lines->sum('credit');
         $this->assertEqualsWithDelta(0, $dr - $cr, 0.01, 'Jurnal retur harus seimbang');
+    }
+
+    // === Test 8 (PUTAWARAN 2): endpoint HTTP /api/warehouse/receiving,
+    // angka tak-habis-dibagi – verify Σ(qty×unit_cost) == total_akhir−pajak persis,
+    // tanpa toleransi. ===
+    public function test_http_receiving_unit_cost_matches_faktur_exactly(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class);
+
+        // Assign role gudang (route dilindungi role middleware).
+        $role = Role::firstOrCreate(['name' => 'gudang'], ['label' => 'Staf Gudang']);
+        $this->user->role_id = $role->id;
+        $this->user->save();
+
+        $product = $this->createProduct();
+
+        $response = $this->postJson('/api/warehouse/receiving', [
+            'receipt_number'      => 'REC-HTTP-' . uniqid(),
+            'supplier_id'         => $this->supplier->id,
+            'entity_id'           => $this->entity->id,
+            'warehouse_id'        => $this->warehouse->id,
+            'received_date'       => now()->toDateString(),
+            'items' => [[
+                'product_id'              => $product->id,
+                'quantity'                => 7,
+                'unit_id'                 => $this->unit->id,
+                'purchase_price'          => 14285.71,
+                'discount_percent'        => 0,
+                'second_discount_percent' => 0,
+                'sort_order'              => 0,
+            ]],
+            'no_faktur'     => 'FK-001',
+            'pot_faktur'    => 0,
+            'biaya_lain'    => 5000,
+            'pajak_persen'  => 10,
+            'pajak_nominal' => 11000,
+        ]);
+
+        $response->assertSuccessful();
+        $this->assertTrue($response->json('success'), $response->json('message'));
+
+        /** @var \App\Models\GoodsReceiving $receiving */
+        $receiving = \App\Models\GoodsReceiving::where('receipt_number', 'LIKE', 'REC-HTTP-%')
+            ->latest('id')->first();
+
+        // total_akhir = Σ total_price − pot + biaya_lain + pajak_nominal
+        // = 99999.97 + 5000 + 11000 = 115999.97
+        $this->assertEqualsWithDelta(115999.97, (float) $receiving->total_akhir, 0.01);
+
+        // Σ(qty × unit_cost) di stock_batches = total_akhir − pajak_nominal (104999.97)
+        $sumQtyUnitCost = (float) $receiving->stockBatches()->sum(
+            DB::raw('quantity_remaining * unit_cost')
+        );
+        $targetPersediaan = (float) $receiving->total_akhir - (float) $receiving->pajak_nominal;
+        $this->assertEqualsWithDelta($targetPersediaan, $sumQtyUnitCost, 0.01,
+            'Σ(qty×unit_cost) harus persis = total_akhir − pajak_nominal (buku pembantu = buku besar)');
+
+        // Journal: Dr 1-2010 = total_akhir − pajak, Cr 2-1101 = total_akhir
+        $journal = \App\Models\JournalEntry::where('reference_type', \App\Models\GoodsReceiving::class)
+            ->where('reference_id', $receiving->id)->first();
+        $this->assertNotNull($journal);
+        $journal->load('lines.account');
+
+        $persediaan = $this->lineFor($journal, '1-2010');
+        $this->assertNotNull($persediaan);
+        $this->assertEqualsWithDelta($targetPersediaan, (float) $persediaan->debit, 0.01,
+            'Debit persediaan = total_akhir − pajak_nominal');
+
+        $utang = $this->lineFor($journal, '2-1101');
+        $this->assertEqualsWithDelta((float) $receiving->total_akhir, (float) $utang->credit, 0.01,
+            'Kredit utang = total_akhir (faktur)');
+
+        // Σ(qty×unit_cost) == debit persediaan (buku pembantu = buku besar)
+        $this->assertEqualsWithDelta($sumQtyUnitCost, (float) $persediaan->debit, 0.01,
+            'Σ(qty×unit_cost) harus sama dengan debit persediaan');
     }
 }

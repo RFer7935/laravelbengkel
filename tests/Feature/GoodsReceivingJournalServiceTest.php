@@ -366,7 +366,7 @@ class GoodsReceivingJournalServiceTest extends TestCase
 
         // Verifikasi unit_cost di stock_batch = purchase_price
         $batch = StockBatch::where('receiving_id', $receiving->id)->first();
-        $this->assertEquals($batch->purchase_price, $batch->unit_cost,
+        $this->assertEqualsWithDelta((float) $batch->purchase_price, (float) $batch->unit_cost, 0.0001,
             'unit_cost = purchase_price ketika tidak ada diskon');
     }
 

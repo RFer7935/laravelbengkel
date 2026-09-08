@@ -29,7 +29,7 @@ class StockBatch extends Model
 
     protected $casts = [
         'purchase_price' => 'decimal:2',
-        'unit_cost' => 'decimal:2',
+        'unit_cost' => 'decimal:6',
         'quantity_received' => 'decimal:4',
         'quantity_remaining' => 'decimal:4',
         'received_at' => 'datetime',
