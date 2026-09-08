@@ -318,10 +318,12 @@ class WarehouseController extends Controller
                     // Item terakhir menyerap sisa pembulatan per unit agar
                     // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
                     // Selisih pembulatan masuk aset (persediaan), bukan utang.
+                    // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
+                    // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
                     $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 2) : $item['purchase_price'];
+                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 6) : $item['purchase_price'];
                 } else {
-                    $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+                    $unitCost = $qty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 6) : $item['purchase_price'];
                 }
                 $persediaanSum += $qty * $unitCost;
 
@@ -549,10 +551,12 @@ class WarehouseController extends Controller
                 if ($idx === $lastIdx) {
                     // Item terakhir menyerap sisa pembulatan per unit agar
                     // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
+                    // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
+                    // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
                     $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 2) : $item['purchase_price'];
+                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 6) : $item['purchase_price'];
                 } else {
-                    $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+                    $unitCost = $qty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 6) : $item['purchase_price'];
                 }
                 $persediaanSum += $qty * $unitCost;
 
