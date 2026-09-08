@@ -287,6 +287,13 @@ class WarehouseController extends Controller
             // Second pass: create items and stock batches with allocated unit_cost
             $potAllocSoFar = 0;
             $biayaAllocSoFar = 0;
+            // Target persediaan = total_akhir − pajak_nominal (= Σ total_price − pot + biaya_lain).
+            // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain — item terakhir
+            // menyerap sisa pembulatan PER UNIT agar Σ(qty × unit_cost) persis = target.
+            $targetPersediaan = $totalAkhir - $pajakNominal;
+            $persediaanSum = 0.0;
+            $itemCount = count($itemData);
+            $lastIdx = $itemCount - 1;
 
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
@@ -297,7 +304,7 @@ class WarehouseController extends Controller
                 $alokasiBiaya = round($biayaLain * $weight, 2);
 
                 // Adjust rounding: last item absorbs the remainder so Σ alokasi == original exactly
-                if ($idx === count($itemData) - 1) {
+                if ($idx === $lastIdx) {
                     $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
                     $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
                 }
@@ -306,7 +313,17 @@ class WarehouseController extends Controller
                 $biayaAllocSoFar += $alokasiBiaya;
 
                 $totalPrice = $item['total_price'];
-                $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+
+                if ($idx === $lastIdx) {
+                    // Item terakhir menyerap sisa pembulatan per unit agar
+                    // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
+                    // Selisih pembulatan masuk aset (persediaan), bukan utang.
+                    $remainingTarget = $targetPersediaan - $persediaanSum;
+                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 2) : $item['purchase_price'];
+                } else {
+                    $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+                }
+                $persediaanSum += $qty * $unitCost;
 
                 GoodsReceivingItem::create([
                     'receiving_id'               => $receiving->id,
@@ -502,6 +519,13 @@ class WarehouseController extends Controller
             // Second pass: create items and stock batches with allocated unit_cost
             $potAllocSoFar = 0;
             $biayaAllocSoFar = 0;
+            // Target persediaan = total_akhir − pajak_nominal (= Σ total_price − pot + biaya_lain).
+            // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain — item terakhir
+            // menyerap sisa pembulatan PER UNIT agar Σ(qty × unit_cost) persis = target.
+            $targetPersediaan = $totalAkhir - $pajakNominal;
+            $persediaanSum = 0.0;
+            $itemCount = count($itemData);
+            $lastIdx = $itemCount - 1;
 
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
@@ -512,7 +536,7 @@ class WarehouseController extends Controller
                 $alokasiBiaya = round($biayaLain * $weight, 2);
 
                 // Adjust rounding: last item absorbs the remainder
-                if ($idx === count($itemData) - 1) {
+                if ($idx === $lastIdx) {
                     $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
                     $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
                 }
@@ -521,7 +545,16 @@ class WarehouseController extends Controller
                 $biayaAllocSoFar += $alokasiBiaya;
 
                 $totalPrice = $item['total_price'];
-                $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+
+                if ($idx === $lastIdx) {
+                    // Item terakhir menyerap sisa pembulatan per unit agar
+                    // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
+                    $remainingTarget = $targetPersediaan - $persediaanSum;
+                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 2) : $item['purchase_price'];
+                } else {
+                    $unitCost = $qty > 0 ? round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 2) : $item['purchase_price'];
+                }
+                $persediaanSum += $qty * $unitCost;
 
                 GoodsReceivingItem::create([
                     'receiving_id'           => $receiving->id,

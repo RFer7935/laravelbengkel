@@ -24,6 +24,7 @@ use App\Models\SaleItem as ModelSaleItem;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Exceptions\JournalException;
 use InvalidArgumentException;
 
@@ -203,42 +204,66 @@ class GoodsReceivingJournalServiceTest extends TestCase
         $this->assertEquals(512345.67, $utang->credit);
     }
 
-    // === Test 3: pot_faktur dan biaya_lain sudah dialokasikan ke unit_cost (PSAK 214)
-    // unit_cost per item = (total_price - alokasi_pot + alokasi_biaya) / qty
+    // === Test 3: pot_faktur & biaya_lain sudah dialokasikan ke unit_cost (PSAK 214).
+    //  Σ(qty×unit_cost) = total_akhir − pajak persis: item terakhir menyerap sisa
+    //  pembulatan per unit, jadi tidak ada rupiah menguap ke utang. =========
     public function test_pot_faktur_biaya_lain_dialokasikan_ke_unit_cost(): void
     {
-        $product = $this->createProduct();
+        $product1 = $this->createProduct();
+        $product2 = $this->createProduct();
+        $product3 = $this->createProduct();
+
         $receiving = $this->createReceiving([
             'pot_faktur'   => 10000,
             'biaya_lain'   => 5000,
             'pajak_nominal'=> 0,
         ]);
 
-        // 3 item, masing-masing total_price = 100000, 100000, 100000
-        // Total = 300000
-        // Alokasi pot = 10000 (proporsional: tiap item 3333.33, 3333.33, 3333.34)
-        // Alokasi biaya = 5000 (proporsional: tiap item 1666.67, 1666.67, 1666.66)
-        // unit_cost = (100000 - alokasi_pot + alokasi_biaya) / 10
-
-        $this->addItemAndBatch($receiving, $product, [
+        // 3 item, tiap qty 10, masing-masing total_price = 100000 (Σ = 300000)
+        // pot_faktur 10000: alokasi 3333.33, 3333.33, 3333.34  (Σ 10000)
+        // biaya_lain 5000:  1666.67, 1666.67, 1666.66        (Σ 5000)
+        // unit_cost = (total_price - alokasi_pot + alokasi_biaya) / qty
+        //   item1: (100000 - 3333.33 + 1666.67)/10 = 9833.334 → 9833.33
+        //   item2: sama → 9833.33
+        //   item3: menyerap sisa agar Σ(qty×unit_cost) = total_akhir = 295000
+        //          => unit_cost3 = (295000 - 2×98333.30)/10 = 9833.34
+        $this->addItemAndBatch($receiving, $product1, [
             'quantity'      => 10,
-            'purchase_price'=> 100000,
+            'purchase_price'=> 10000,
             'total_price'   => 100000,
-            'unit_cost'     => 9166.67, // (100000 - 3333.33 + 1666.67) / 10
+            'unit_cost'     => 9833.33,
+        ]);
+        $this->addItemAndBatch($receiving, $product2, [
+            'quantity'      => 10,
+            'purchase_price'=> 10000,
+            'total_price'   => 100000,
+            'unit_cost'     => 9833.33,
+        ]);
+        $this->addItemAndBatch($receiving, $product3, [
+            'quantity'      => 10,
+            'purchase_price'=> 10000,
+            'total_price'   => 100000,
+            'unit_cost'     => 9833.34,
         ]);
 
-        // Update total_akhir = 300000 - 10000 + 5000 = 295000
+        // total_akhir = 300000 - 10000 + 5000 = 295000
         $receiving->update(['total_akhir' => 295000]);
 
         $journal = $this->journalService->createForReceiving($receiving);
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
-        // Persediaan = Σ qty × unit_cost = 9166.67 × 10 = 91666.7 (but we only have 1 item test)
-        // Untuk 3 item dengan alokasi lengkap, lihat test terpisah
+        // Σ(qty × unit_cost) = total_akhir (pajak = 0)
+        $sumQtyUnitCost = (float) $receiving->stockBatches()
+            ->sum(DB::raw('quantity_remaining * unit_cost'));
+        $this->assertEqualsWithDelta(295000, $sumQtyUnitCost, 0.01,
+            'Σ(qty×unit_cost) harus sama dengan total_akhir (pajak = 0)');
+
+        // Dr 1-2010 = total_akhir − pajak = 295000
         $persediaan = $this->lineFor($journal, '1-2010');
         $this->assertNotNull($persediaan);
-        $this->assertEquals(91666.7, $persediaan->debit, 0.1);
+        $this->assertEqualsWithDelta(295000, $persediaan->debit, 0.01,
+            'Debit persediaan = total_akhir − pajak_nominal');
     }
 
     // === Test 4: Idempotensi ===
@@ -345,7 +370,7 @@ class GoodsReceivingJournalServiceTest extends TestCase
             'unit_cost = purchase_price ketika tidak ada diskon');
     }
 
-    // === Test 7: Jurnal tidak seimbang jika total tidak cocok ===
+    // === Test 7: Jurnal tetap seimbang; total_akhir (faktur) = sumber kebenaran utang ===
     public function test_journal_must_be_balanced(): void
     {
         $product = $this->createProduct();
@@ -358,15 +383,65 @@ class GoodsReceivingJournalServiceTest extends TestCase
             'unit_cost'     => 50000,
         ]);
 
-        // total_akhir tidak sesuai (harus 500000, tapi diisi 0)
-        $receiving->update(['total_akhir' => 0]);
+        // total_akhir = faktur = Σ total_price (tanpa pot/biaya/pajak) = 500000.
+        // Service memakai total_akhir sebagai sumber kebenaran utang; debit
+        // persediaan = total_akhir − pajak = 500000; jurnal seimbang.
+        $receiving->update(['total_akhir' => 500000]);
 
-        // Service harus tetap menghitung total yang benar
         $journal = $this->journalService->createForReceiving($receiving);
         $this->assertNotNull($journal);
 
-        // Karena total_akhir = 0, service menghitung: 500000 - 0 + 0 + 0 = 500000
+        // Cr 2-1101 = total_akhir (faktur)
         $utang = $this->lineFor($journal, '2-1101');
         $this->assertEquals(500000, $utang->credit);
+    }
+
+    // === Test 8 (PUTAWARAN 2): Angka tak-habis-dibagi - unit_cost rounding verification ===
+    // 1 item: total_price 100000, qty 7, biaya_lain 5000 → unit_cost 15000 (habis dibagi 7).
+    // Memverifikasi: (a) jurnal seimbang, (b) kredit 2-1101 = total_akhir, (c) Σ(qty×unit_cost) = debit persediaan.
+    public function test_tak_habis_bagi_rounding_verification(): void
+    {
+        $product = $this->createProduct();
+
+        $receiving = $this->createReceiving([
+            'pot_faktur'      => 0,
+            'biaya_lain'      => 5000,
+            'pajak_nominal'   => 0,
+        ]);
+
+        // 1 item: total_price 100000, qty 7, biaya_lain 5000 → unit_cost = 105000/7 = 15000
+        $this->addItemAndBatch($receiving, $product, [
+            'quantity'      => 7,
+            'purchase_price'=> 14285.71, // 100000 / 7 ≈ 14285.71 (per unit)
+            'total_price'   => 100000,   // tersimpan sebagai 100000 (rounded 2 desimal)
+            'unit_cost'     => 15000,    // (100000 + 5000) / 7 = 15000
+        ]);
+
+        // total_akhir = 100000 + 5000 = 105000
+        $receiving->update(['total_akhir' => 105000]);
+
+        $journal = $this->journalService->createForReceiving($receiving);
+        $this->assertNotNull($journal);
+        $this->assertJournalBalanced($journal);
+
+        // (a) Jurnal seimbang: dr = cr = 105000
+        $dr = $journal->lines->sum('debit');
+        $cr = $journal->lines->sum('credit');
+        $this->assertEqualsWithDelta(0, $dr - $cr, 0.01, 'Jurnal harus seimbang');
+
+        // (b) Kredit 2-1101 = total_akhir (faktur) = 105000
+        $utang = $this->lineFor($journal, '2-1101');
+        $this->assertEquals(105000, $utang->credit, 'Kredit utang = total_akhir');
+
+        // (c) Σ(qty×unit_cost) = debit persediaan = 105000
+        $sumQtyUnitCost = (float) $receiving->stockBatches()->value(
+            DB::raw('quantity_remaining * unit_cost')
+        );
+        $this->assertEqualsWithDelta(105000, $sumQtyUnitCost, 0.01,
+            'Σ(qty×unit_cost) harus sama dengan total_akhir − pajak');
+
+        $persediaan = $this->lineFor($journal, '1-2010');
+        $this->assertEqualsWithDelta(105000, $persediaan->debit, 0.01,
+            'Debit persediaan = total_akhir − pajak_nominal = 105000');
     }
 }

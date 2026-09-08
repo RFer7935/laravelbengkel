@@ -5,19 +5,20 @@ namespace App\Services;
 use App\Models\GoodsReceiving;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Menghubungkan penerimaan barang (GoodsReceiving) ke jurnal akuntansi.
  *
- * Jurnal utama (PSAK 214):
- *   Dr  1-2010 PERSEDIAAN BARANG  Σ (qty × unit_cost) = total_price - pot_faktur + biaya_lain
- *   Dr  1-1410 PPN MASUKAN        pajak_nominal (hanya bila > 0)
- *       Cr  2-1101 HUTANG USAHA    total_akhir = Σ (qty × unit_cost) + pajak_nominal
- *
- * Biaya perolehan persediaan (unit_cost) sudah disimpan di stock_batches secara
- * proporsional dari pot_faktur dan biaya_lain. purchase_price tetap harga faktur
- * mentah per unit untuk tampilan.
+  * Jurnal utama (PSAK 214):
+  *   Dr  1-2010 PERSEDIAAN BARANG  total_akhir − pajak_nominal
+  *   Dr  1-1410 PPN MASUKAN        pajak_nominal (hanya bila > 0)
+  *       Cr  2-1101 HUTANG USAHA    total_akhir (nilai faktur — sumber kebenaran utang)
+  *
+  * Utang ditentukan oleh FAKTUR, bukan Σ(qty × unit_cost) yang bisa meleset karena
+  * pembulatan per unit. Selisih pembulatan diserap ke persediaan (aset), bukan ke
+  * utang — agar saldo 2-1101 nol saat bon dilunasi sesuai faktur. Biaya perolehan
+  * (unit_cost) sudah dialokasikan ke stock_batches secara proporsional pot_faktur /
+  * biaya_lain (lihat WarehouseController). purchase_price tetap harga faktur mentah.
  *
  * PPN tidak masuk kos persediaan — ia aset pajak tersendiri (1-1410).
  */
@@ -37,27 +38,16 @@ class GoodsReceivingJournalService
      */
     public function createForReceiving(GoodsReceiving $receiving): ?JournalEntry
     {
-        // Total persediaan = Σ (qty × unit_cost) dari stock_batches
-        // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain
-        $totalPersediaan = (float) $receiving->stockBatches()->sum(
-            DB::raw('quantity_remaining * unit_cost')
-        );
-
-        // Kalau tidak ada data stock_batches, gunakan formula manual
-        if ($totalPersediaan == 0) {
-            $totalItems = (float) $receiving->items()->sum('total_price');
-            $potFaktur = (float) ($receiving->pot_faktur ?? 0);
-            $biayaLain = (float) ($receiving->biaya_lain ?? 0);
-            $totalPersediaan = $totalItems - $potFaktur + $biayaLain;
-        }
-
         $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
 
-        // Sumber kebenaran tunggal agar jurnal selalu seimbang (PSAK 214):
-        // total_akhir = Σ (qty × unit_cost) + pajak_nominal.
-        // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain;
-        // debit pakai persediaan, kredit pakai persediaan + pajak supaya selalu seimbang.
-        $totalUtang = $totalPersediaan + $pajakNominal;
+        // Sumber kebenaran tunggal: nilai UTANG = faktur pemasok (total_akhir).
+        // Faktur menentukan kewajiban kepada pemasok; Σ(qty × unit_cost) bisa
+        // meleset akibat pembulatan per unit (lihat WarehouseController). Selisih
+        // pembulatan harus diserap ASET (persediaan), bukan ke kewajiban.
+        $totalUtang = (float) $receiving->total_akhir;
+
+        // Debit persediaan = total_utang − pajak; PPN masuk aset tersendiri (1-1410).
+        $persediaanDebit = $totalUtang - $pajakNominal;
 
         $entry = [
             'entity_id'       => $receiving->entity_id,
@@ -76,9 +66,9 @@ class GoodsReceivingJournalService
         $lines = [];
         $i = 1;
 
-        // Dr: Persediaan Barang = Σ (qty × unit_cost)
-        if ($totalPersediaan > 0) {
-            $lines[] = $this->dLine('1-2010', $totalPersediaan,
+        // Dr: Persediaan Barang = total_akhir − pajak_nominal (faktur minus PPN).
+        if ($persediaanDebit > 0) {
+            $lines[] = $this->dLine('1-2010', $persediaanDebit,
                 'Persediaan barang masuk ' . $this->receiptNumber($receiving), $i++);
         }
 
