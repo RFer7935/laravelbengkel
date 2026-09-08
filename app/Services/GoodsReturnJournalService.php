@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GoodsReturn;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Menghubungkan dokumen retur pembelian (GoodsReturn) ke jurnal akuntansi.
@@ -46,9 +47,12 @@ class GoodsReturnJournalService
         }
 
         // Total nilai semua item pada bon penerimaan asal (untuk pro-rata PPN)
-        $totalReceivingItems = (float) $receiving->items()->sum('total_price');
+        // Pakai stock_batches.unit_cost yang sudah dialokasikan pot_faktur/biaya_lain
+        $totalReceivingItems = (float) $receiving->stockBatches()->sum(
+            DB::raw('quantity_received * unit_cost')
+        );
 
-        // Pajak nominal pada bon asal (per-halaman bon, bukan per item)
+        // Pajak nominal pada bon asal (per-bon, bukan per-item)
         $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
 
         // Pro-rata PPN: pajak_nominal × (nilai retur / total nilai semua item)

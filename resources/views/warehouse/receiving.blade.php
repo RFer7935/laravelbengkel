@@ -52,6 +52,46 @@
                         <input type="hidden" id="warehouse_pemilik" value="">
                     </div>
                 </div>
+
+                <!-- Footer Fields (No Faktur, Potongan, Biaya Lain, PPN, Total) -->
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-4 pt-4 border-t border-slate-100">
+                    <!-- No Faktur -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Faktur</label>
+                        <input type="text" id="no_faktur" placeholder="Opsional"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <!-- Potongan Faktur -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Potongan Faktur (Rp)</label>
+                        <input type="number" id="pot_faktur" value="0" min="0" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <!-- Biaya Lain -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Biaya Lain (Rp)</label>
+                        <input type="number" id="biaya_lain" value="0" min="0" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <!-- PPN Persen -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (%)</label>
+                        <input type="number" id="pajak_persen" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <!-- PPN Nominal -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (Rp)</label>
+                        <input type="number" id="pajak_nominal" value="0" min="0" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600" onchange="calculateTotalAkhir()">
+                    </div>
+                    <!-- Total Akhir (readonly, calculated) -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Total Akhir</label>
+                        <input type="text" id="total_akhir" value="0" readonly
+                            class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-bold text-emerald-800">
+                    </div>
+                </div>
             </div>
 
             <!-- Item Input Card -->
@@ -400,18 +440,17 @@
             document.getElementById('hasil_konversi').value = convQty + ' ' + baseUnit;
         }
 
-        function renderTable() {
+function renderTable() {
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
             if (addedItems.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
                 document.getElementById('item_count').innerText = '0 Item';
-                return;
-            }
-            addedItems.forEach((item, index) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/40 transition-colors';
-                tr.innerHTML = `
+            } else {
+                addedItems.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/40 transition-colors';
+                    tr.innerHTML = `
                     <td class="px-6 py-4 text-slate-400 font-normal">${index + 1}</td>
                     <td class="px-6 py-4">
                         <div class="font-bold text-slate-800">${item.prodName}</div>
@@ -429,9 +468,11 @@
                             <button type="button" onclick="removeItem(${index})" class="text-rose-600 hover:text-rose-800 font-bold focus:outline-none cursor-pointer ml-1">Hapus</button>
                         </div>
                     </td>`;
-                tbody.appendChild(tr);
-            });
-            document.getElementById('item_count').innerText = addedItems.length + ' Item';
+                    tbody.appendChild(tr);
+                });
+                document.getElementById('item_count').innerText = addedItems.length + ' Item';
+            }
+            calculateTotalAkhir();
         }
 
         function moveItemUp(index) {
@@ -509,6 +550,24 @@
             selectedProduct = null;
         }
 
+        // ── Calculate Total Akhir ──
+        // total_akhir = Σ total_price item (after per-item discount) - pot_faktur + biaya_lain + pajak_nominal
+        function calculateTotalAkhir() {
+            const subtotal = addedItems.reduce((sum, item) => {
+                const total = item.qty * item.buyPrice;
+                const afterDisc1 = total * (1 - (item.discountPercent || 0) / 100);
+                const afterDisc2 = afterDisc1 * (1 - (item.secondDiscountPercent || 0) / 100);
+                return sum + afterDisc2;
+            }, 0);
+
+            const potFaktur = parseFloat(document.getElementById('pot_faktur')?.value) || 0;
+            const biayaLain = parseFloat(document.getElementById('biaya_lain')?.value) || 0;
+            const pajakNominal = parseFloat(document.getElementById('pajak_nominal')?.value) || 0;
+
+            const totalAkhir = subtotal - potFaktur + biayaLain + pajakNominal;
+            document.getElementById('total_akhir').value = totalAkhir.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
         async function submitPenerimaan() {
             if (addedItems.length === 0) {
                 SwalError('Kesalahan', 'Tidak ada item untuk disimpan!');
@@ -543,6 +602,11 @@
                         warehouse_id: parseInt(warehouseId),
                         received_date: new Date().toISOString().split('T')[0],
                         notes: '',
+                        no_faktur: document.getElementById('no_faktur')?.value || null,
+                        pot_faktur: parseFloat(document.getElementById('pot_faktur')?.value) || 0,
+                        pajak_persen: parseFloat(document.getElementById('pajak_persen')?.value) || 0,
+                        pajak_nominal: parseFloat(document.getElementById('pajak_nominal')?.value) || 0,
+                        biaya_lain: parseFloat(document.getElementById('biaya_lain')?.value) || 0,
                         items: addedItems.map((item, idx) => ({
                             product_id: parseInt(item.productId),
                             quantity: item.conversionQty,
