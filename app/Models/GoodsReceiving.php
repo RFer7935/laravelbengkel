@@ -6,6 +6,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class GoodsReceiving extends Model
 {
@@ -65,5 +66,13 @@ class GoodsReceiving extends Model
     public function stockBatches(): HasMany
     {
         return $this->hasMany(StockBatch::class, 'receiving_id');
+    }
+
+    /**
+     * Jurnal akuntansi yang mereferensi penerimaan ini (poly reference).
+     */
+    public function journalEntries(): MorphMany
+    {
+        return $this->morphMany(JournalEntry::class, 'reference');
     }
 }
