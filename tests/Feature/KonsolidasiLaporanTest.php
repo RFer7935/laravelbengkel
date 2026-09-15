@@ -598,4 +598,88 @@ class KonsolidasiLaporanTest extends TestCase
         $this->assertGreaterThanOrEqual(3000000, $consolidatedOpex,
             'Consolidated OPEX harus mencakup biaya bersama dari alias legacy "shared"');
     }
+
+    /**
+     * Test: Trial balance seimbang dengan fixture produk menggunakan GoodsReceiving yang benar.
+     * Fixture lama (StockBatch::create langsung) membuat persediaan debit tanpa utang kredit.
+     * Fixture baru menggunakan GoodsReceiving + JournalService sehingga ada jurnal:
+     *   Dr 1-2010 Persediaan
+     *   Cr 2-1101 Hutang Usaha
+     */
+    public function test_trial_balance_balanced_with_product_sale_using_goods_receiving(): void
+    {
+        // Buat warehouse & role untuk akses
+        $adminRole = \App\Models\Role::firstOrCreate(
+            ['name' => 'super_admin'],
+            ['label' => 'Super Admin']
+        );
+        $this->user->role_id = $adminRole->id;
+        $this->user->save();
+
+        $warehouse = \App\Models\Warehouse::create([
+            'entity_id' => $this->gudang1->id,
+            'name' => 'Gudang A WH',
+            'code' => 'GA',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->user);
+
+        // Buat barang masuk via API (membuat jurnal GoodsReceivingJournalService)
+        $response = $this->postJson('/api/warehouse/receiving', [
+            'receipt_number' => 'GR-001',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->gudang1->id,
+            'warehouse_id' => $warehouse->id,
+            'received_date' => now()->toDateString(),
+            'items' => [
+                [
+                    'product_id' => $this->createProduct(100000, 10)->id,
+                    'quantity' => 5,
+                    'unit_id' => $this->unit->id,
+                    'purchase_price' => 50000,
+                ]
+            ],
+        ]);
+
+        $response->assertStatus(200);
+
+        // Buat penjualan jasa (tanpa stok)
+        $serviceProduct = $this->createProduct(50000, 5, 'service');
+        $sale = Sale::create([
+            'invoice_number' => 'INV-FINAL-01',
+            'customer_id' => null,
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 50000,
+            'payment_method' => 'cash',
+            'cash_received' => 50000,
+            'change_amount' => 0,
+            'tax_mode' => 'exclude',
+            'status' => Sale::STATUS_COMPLETED,
+            'bon_status' => 'lunas',
+            'cashier_id' => $this->user->id,
+        ]);
+
+        SaleItem::create([
+            'sale_id' => $sale->id,
+            'product_id' => $serviceProduct->id,
+            'quantity' => 1,
+            'unit_price' => 50000,
+            'subtotal' => 50000,
+        ]);
+
+        // Call trial balance
+        $response = $this->getJson('/api/accounting/trial-balance');
+
+        $response->assertStatus(200);
+        $data = $response->json();
+
+        // Verify balanced
+        $this->assertEqualsWithDelta(0, $data['consolidated']['total_debit'] - $data['consolidated']['total_credit'], 0.01,
+            "Trial balance tidak seimbang: debit={$data['consolidated']['total_debit']}, credit={$data['consolidated']['total_credit']}");
+        $this->assertTrue($data['consolidated']['is_balanced'], 'is_balanced flag harus true');
+    }
 }

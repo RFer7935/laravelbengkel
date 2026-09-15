@@ -51,6 +51,10 @@ class AccountingController extends Controller
     private const CODE_BEBAN_PENYUSUTAN = '6-5001';
     private const CODE_PERSEDIAAN = '1-2010';
     private const CODE_KAS = '1-1110';
+    // Additional accounts for balanced trial balance
+    private const CODE_HUTANG_USAHA = '2-1101';
+    private const CODE_PPN_MASUKAN = '1-1410';
+    private const CODE_PPN_KELUARAN = '2-4110';
 
     /**
      * Batas atas EKSKLUSIF suatu periode (hari pertama periode berikutnya).
@@ -555,6 +559,36 @@ class AccountingController extends Controller
                         ->where('sales.created_at', '<', $endDate)
                         ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
                     break;
+
+                // Additional accounts for balanced trial balance
+                case self::CODE_HUTANG_USAHA:
+                    // Accounts Payable per entity
+                    $balance = (float) GoodsReceiving::where('entity_id', $entity->id)
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
+                        ->sum('total_akhir');
+                    break;
+
+                case self::CODE_PPN_MASUKAN:
+                    // PPN Input per entity
+                    $balance = (float) GoodsReceiving::where('entity_id', $entity->id)
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
+                        ->where('pajak_nominal', '>', 0)
+                        ->sum('pajak_nominal');
+                    break;
+
+                case self::CODE_PPN_KELUARAN:
+                    // PPN Output per entity (from product sales linked to this entity)
+                    $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                        ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                        ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                        ->where('stock_batches.entity_id', $entity->id)
+                        ->where('sales.status', 'completed')
+                        ->where('sales.created_at', '>=', $startDate)
+                        ->where('sales.created_at', '<', $endDate)
+                        ->sum('sales.tax_amount');
+                    break;
             }
 
             $isDebit = $account->normal_balance === 'debit';
@@ -683,6 +717,26 @@ class AccountingController extends Controller
                         ->where('created_at', '>=', $startDate)
                         ->where('created_at', '<', $endDate)
                         ->sum('grand_total');
+                    break;
+
+                // Additional accounts for balanced trial balance
+                case self::CODE_HUTANG_USAHA:
+                    // Accounts Payable - sum of all goods receiving totals
+                    $balance = (float) GoodsReceiving::sum('total_akhir');
+                    break;
+
+                case self::CODE_PPN_MASUKAN:
+                    // PPN Input - sum from goods receiving
+                    $balance = (float) GoodsReceiving::where('pajak_nominal', '>', 0)
+                        ->sum('pajak_nominal');
+                    break;
+
+                case self::CODE_PPN_KELUARAN:
+                    // PPN Output - sum from completed sales
+                    $balance = (float) Sale::where('status', 'completed')
+                        ->where('created_at', '>=', $startDate)
+                        ->where('created_at', '<', $endDate)
+                        ->sum('tax_amount');
                     break;
             }
 
