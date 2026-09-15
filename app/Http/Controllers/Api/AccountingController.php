@@ -111,17 +111,25 @@ class AccountingController extends Controller
 
     /**
      * Trial balance konsolidasi + internal breakdown.
-     * Consolidated: semua entitas + akun dengan entity_id NULL.
-     * Internal breakdown: per entitas dengan disclaimer.
+     * Default: seluruh badan usaha.
+     * Dengan entity_id: internal scope per gudang + disclaimer.
      */
     public function trialBalance(Request $request): JsonResponse
     {
         $period = $request->period ?? 'monthly';
         $month = $request->month ?? now()->month;
         $year = $request->year ?? now()->year;
-        $requestedEntityId = $request->entity_id;
+        $entityId = $request->entity_id;
 
-        $entities = Entity::all();
+        $scope = $entityId ? 'internal' : 'consolidated';
+        $disclaimer = $entityId ? 'Analisis internal per gudang — bukan laporan keuangan.' : null;
+
+        // Determine entities for internal breakdown
+        if ($entityId) {
+            $entities = Entity::where('id', $entityId)->get();
+        } else {
+            $entities = Entity::all();
+        }
 
         // Consolidated balances (all entities + NULL)
         $consolidated = $this->calculateConsolidatedBalances($period, $month, $year);
@@ -141,7 +149,7 @@ class AccountingController extends Controller
             ];
         }
 
-        return response()->json([
+        $response = [
             'consolidated'       => [
                 'accounts'     => $consolidated['accounts'],
                 'total_debit'  => $consolidated['total_debit'],
@@ -149,10 +157,17 @@ class AccountingController extends Controller
                 'is_balanced'  => $consolidated['is_balanced'],
             ],
             'internal_breakdown' => $internalBreakdown,
+            'scope'              => $scope,
             'period'             => $period,
             'month'              => $month,
             'year'               => $year,
-        ]);
+        ];
+
+        if ($disclaimer) {
+            $response['disclaimer'] = $disclaimer;
+        }
+
+        return response()->json($response);
     }
 
     /**
@@ -581,10 +596,9 @@ class AccountingController extends Controller
         $startDate = self::periodStart((int) $year, (int) $month, $period);
         $endDate = self::periodEndExclusive($startDate, $period);
 
-        // Get unique account codes (across all entities + NULL)
+        // Get unique account codes (across all entities + NULL).
+        // Use pluck to avoid MySQL only_full_group_by issues.
         $accounts = ChartOfAccount::where('is_active', true)
-            ->select('code', 'name', 'type', 'node_type', 'normal_balance')
-            ->groupBy('code')
             ->orderBy('code')
             ->get()
             ->keyBy('code');
