@@ -11,6 +11,7 @@ use App\Models\GoodsReceiving;
 use App\Models\StockBatch;
 use App\Models\SaleItemBatch;
 use App\Models\Setting;
+use App\Services\DerivedBalanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -630,141 +631,16 @@ class AccountingController extends Controller
         $startDate = self::periodStart((int) $year, (int) $month, $period);
         $endDate = self::periodEndExclusive($startDate, $period);
 
-        // Get unique account codes (across all entities + NULL).
-        // Use pluck to avoid MySQL only_full_group_by issues.
-        $accounts = ChartOfAccount::where('is_active', true)
-            ->orderBy('code')
-            ->get()
-            ->keyBy('code');
+        /** @var DerivedBalanceService $service */
+        $service = app(DerivedBalanceService::class);
+        $result = $service->trialBalanceForPeriod($startDate, $endDate);
 
-        $resultAccounts = [];
-        $totalDebit = 0;
-        $totalCredit = 0;
-
-        foreach ($accounts as $code => $account) {
-            $balance = 0;
-
-            switch ($code) {
-                case self::CODE_PENDAPATAN_JASA:
-                    // Service revenue - ALL service sales (not per entity)
-                    $balance = (float) Sale::where('status', 'completed')
-                        ->whereHas('items.product', fn($q) => $q->where('product_type', 'service'))
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('grand_total');
-                    break;
-
-                case self::CODE_PENDAPATAN_JUAL:
-                    // Product revenue - ALL entities (no entity filter)
-                    $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
-                        ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
-                        ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-                        ->where('sales.status', 'completed')
-                        ->where('sales.created_at', '>=', $startDate)
-                        ->where('sales.created_at', '<', $endDate)
-                        ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal'));
-                    break;
-
-                case self::CODE_HPP:
-                    // HPP - ALL entities (no entity filter)
-                    $balance = (float) SaleItemBatch::join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
-                        ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
-                        ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-                        ->where('sales.status', 'completed')
-                        ->where('sales.created_at', '>=', $startDate)
-                        ->where('sales.created_at', '<', $endDate)
-                        ->sum(DB::raw('sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted'));
-                    break;
-
-                case self::CODE_BEBAN_GAJI:
-                    // Payroll - counted ONCE (not per entity)
-                    $balance = (float) \App\Models\Payroll::where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('net_salary');
-                    break;
-
-                case self::CODE_BEBAN_SEWA:
-                case self::CODE_BEBAN_LISTRIK:
-                case self::CODE_BEBAN_ATK:
-                case self::CODE_BEBAN_PEMASARAN:
-                    $cats = self::expenseCategoryKeywords($code);
-                    $balance = (float) Expense::where('status', 'approved')
-                        ->where(function ($q) use ($cats) {
-                            foreach ($cats as $c) {
-                                $q->orWhere('category', 'like', "%{$c}%");
-                            }
-                        })
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('amount');
-                    break;
-
-                case self::CODE_BEBAN_PENYUSUTAN:
-                    $balance = 0;
-                    break;
-
-                case self::CODE_PERSEDIAAN:
-                    // Inventory - ALL entities (including NULL entity_id)
-                    $balance = (float) StockBatch::where('quantity_remaining', '>', 0)
-                        ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
-                        ->first()
-                        ->total ?? 0;
-                    break;
-
-                case self::CODE_KAS:
-                    // Cash - ALL sales grand_total (prorat total = 1.0 across all entities)
-                    $balance = (float) Sale::where('status', 'completed')
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('grand_total');
-                    break;
-
-                // Additional accounts for balanced trial balance
-                case self::CODE_HUTANG_USAHA:
-                    // Accounts Payable - sum of all goods receiving totals
-                    $balance = (float) GoodsReceiving::sum('total_akhir');
-                    break;
-
-                case self::CODE_PPN_MASUKAN:
-                    // PPN Input - sum from goods receiving
-                    $balance = (float) GoodsReceiving::where('pajak_nominal', '>', 0)
-                        ->sum('pajak_nominal');
-                    break;
-
-                case self::CODE_PPN_KELUARAN:
-                    // PPN Output - sum from completed sales
-                    $balance = (float) Sale::where('status', 'completed')
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
-                        ->sum('tax_amount');
-                    break;
-            }
-
-            $isDebit = $account->normal_balance === 'debit';
-            $displayBalance = $balance;
-
-            if ($isDebit) {
-                $totalDebit += $displayBalance;
-            } else {
-                $totalCredit += $displayBalance;
-            }
-
-            $resultAccounts[] = [
-                'id'             => null, // consolidated view
-                'code'           => $account->code,
-                'name'           => $account->name,
-                'type'           => $account->type,
-                'normal_balance' => $account->normal_balance,
-                'balance'        => $displayBalance,
-            ];
-        }
-
-        $isBalanced = abs($totalDebit - $totalCredit) < 0.01;
+        $isBalanced = abs($result['total_debit'] - $result['total_credit']) < 0.01;
 
         return [
-            'accounts'      => $resultAccounts,
-            'total_debit'   => $totalDebit,
-            'total_credit'  => $totalCredit,
+            'accounts'      => $result['accounts'],
+            'total_debit'   => $result['total_debit'],
+            'total_credit'  => $result['total_credit'],
             'is_balanced'   => $isBalanced,
         ];
     }
