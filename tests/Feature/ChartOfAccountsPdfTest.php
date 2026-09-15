@@ -160,7 +160,7 @@ class ChartOfAccountsPdfTest extends TestCase
         $trial = $this->actingAs($user)->getJson('/api/accounting/trial-balance');
         $trial->assertStatus(200);
 
-        $entityBlock = collect($trial->json('entities'))->firstWhere('entity_id', $entity->id);
+        $entityBlock = collect($trial->json('internal_breakdown'))->firstWhere('entity_id', $entity->id);
         $this->assertNotNull($entityBlock, 'Trial balance harus memuat entitas yang baru dibuat.');
 
         $accountsByCode = collect($entityBlock['accounts'])->keyBy('code');
