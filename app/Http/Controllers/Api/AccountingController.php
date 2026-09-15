@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Entity;
 use App\Models\Sale;
 use App\Models\Expense;
+use App\Models\GoodsReceiving;
 use App\Models\StockBatch;
 use App\Models\SaleItemBatch;
 use App\Models\Setting;
