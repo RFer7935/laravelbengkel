@@ -400,6 +400,11 @@
             document.getElementById('entity-saldo')?.addEventListener('change', () => {
                 loadSaldoAwal();
             });
+
+            // Reload SPT when entity dropdown changes (pajak - pertahankan reload behavior)
+            document.getElementById('entity-spt')?.addEventListener('change', () => {
+                loadLaporanSPT();
+            });
         });
 
         // ══════════ TAB 1: LABA/RUGI ══════════
@@ -761,27 +766,34 @@
             if (tab === 'saldo-awal') loadSaldoAwal();
         }
 
-        // Load entity selects for neraca-saldo and saldo-awal
-        // Note: entity-spt is NOT touched per owner's decision
+        // Load entity selects for neraca-saldo, spt, and saldo-awal
+        // entity-spt uses original placeholder (pajak - untouched per owner's decision)
         async function loadEntitySelects() {
             try {
                 const res = await fetch('/api/reports/profit-loss');
                 const data = await res.json();
                 const internalBreakdown = data.internal_breakdown || [];
 
-                // Only populate neraca and saldo dropdowns (NOT spt - per owner's decision)
-                ['entity-neraca', 'entity-saldo'].forEach(id => {
+                ['entity-neraca', 'entity-spt', 'entity-saldo'].forEach(id => {
                     const sel = document.getElementById(id);
                     if (!sel) return;
                     const currentVal = sel.value;
-                    sel.innerHTML = '<option value="">Pilihan Gudang (Analisis Internal, Bukan Laporan Keuangan)</option>';
+
+                    // entity-spt: pajak dokumen - pertahankan placeholder asli
+                    // entity-neraca & entity-saldo: laporan keuangan - label baru
+                    const isPajak = id === 'entity-spt';
+                    const placeholder = isPajak
+                        ? '<option value="">Semua Entitas</option>'
+                        : '<option value="">Pilihan Gudang (Analisis Internal, Bukan Laporan Keuangan)</option>';
+
+                    sel.innerHTML = placeholder;
                     internalBreakdown.forEach(e => {
                         const opt = document.createElement('option');
                         opt.value = e.entity_id;
                         opt.textContent = e.entity_name;
                         sel.appendChild(opt);
                     });
-                    // Default = konsolidasi (empty value) - no entity selection means consolidated
+                    if (currentVal) sel.value = currentVal;
                 });
             } catch (e) {
                 console.error('Load entities fail:', e);
