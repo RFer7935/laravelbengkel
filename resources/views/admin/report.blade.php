@@ -28,64 +28,30 @@
                 <button onclick="switchTab('akuntansi')" id="tab-btn-akuntansi" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">5. Akuntansi & SPT</button>
             </div>
 
-            <!-- TAB 1: LABA RUGI PER ENTITAS -->
+            <!-- TAB 1: LABA RUGI KONSOLIDASI -->
             <div id="tab-content-laba-rugi" class="space-y-6">
-                <!-- Entity Comparison Grid -->
-                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                    <!-- Gudang A Card -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-                        <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang A</span>
-                            <span id="lr-net-andi" class="text-xl font-extrabold text-emerald-600">Rp 0</span>
-                        </div>
-                        <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
-                            <div class="flex justify-between"><span>Omset:</span> <span id="lr-oms-andi" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>HPP:</span> <span id="lr-hpp-andi" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>OPEX:</span> <span id="lr-opex-andi" class="text-rose-500">Rp 0</span></div>
-                        </div>
+                <!-- Consolidated Summary Card (SATU angka untuk seluruh badan usaha) -->
+                <div class="shrink-0 bg-emerald-950 text-white rounded-3xl p-6 shadow-md flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-300 block tracking-wide uppercase mb-1">Total Konsolidasi</span>
+                        <span id="lr-net-total" class="text-2xl font-extrabold text-white">Rp 0</span>
                     </div>
-                    <!-- Gudang B Card -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-                        <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang B</span>
-                            <span id="lr-net-budi" class="text-xl font-extrabold text-[#12A26A]">Rp 0</span>
-                        </div>
-                        <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
-                            <div class="flex justify-between"><span>Omset:</span> <span id="lr-oms-budi" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>HPP:</span> <span id="lr-hpp-budi" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>OPEX:</span> <span id="lr-opex-budi" class="text-rose-500">Rp 0</span></div>
-                        </div>
-                    </div>
-                    <!-- Gudang C Card -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-                        <div>
-                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">Net Profit - Gudang C</span>
-                            <span id="lr-net-ceci" class="text-xl font-extrabold text-teal-600">Rp 0</span>
-                        </div>
-                        <div class="border-t border-slate-50 mt-4 pt-3 text-[10px] text-slate-400 font-semibold space-y-1">
-                            <div class="flex justify-between"><span>Omset:</span> <span id="lr-oms-ceci" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>HPP:</span> <span id="lr-hpp-ceci" class="text-slate-600">Rp 0</span></div>
-                            <div class="flex justify-between"><span>OPEX:</span> <span id="lr-opex-ceci" class="text-rose-500">Rp 0</span></div>
-                        </div>
-                    </div>
-                    <!-- Total Card -->
-                    <div class="bg-emerald-950 text-white rounded-3xl p-6 shadow-md flex flex-col justify-between">
-                        <div>
-                            <span class="text-xs font-bold text-emerald-300 block tracking-wide uppercase mb-1">Total Konsolidasi</span>
-                            <span id="lr-net-total" class="text-2xl font-extrabold text-white">Rp 0</span>
-                        </div>
-                        <div class="border-t border-emerald-800/60 mt-4 pt-3 text-[10px] text-emerald-200/70 font-semibold space-y-1">
-                            <div class="flex justify-between"><span>Total Omset:</span> <span id="lr-oms-total" class="text-white font-bold">Rp 0</span></div>
-                            <div class="flex justify-between"><span>Total HPP:</span> <span id="lr-hpp-total" class="text-emerald-100/80">Rp 0</span></div>
-                            <div class="flex justify-between"><span>Total OPEX:</span> <span id="lr-opex-total" class="text-rose-300">Rp 0</span></div>
-                        </div>
+                    <div class="border-t border-emerald-800/60 mt-4 pt-3 text-[10px] text-emerald-200/70 font-semibold space-y-1">
+                        <div class="flex justify-between"><span>Total Omset:</span> <span id="lr-oms-total" class="text-white font-bold">Rp 0</span></div>
+                        <div class="flex justify-between"><span>Total HPP:</span> <span id="lr-hpp-total" class="text-emerald-100/80">Rp 0</span></div>
+                        <div class="flex justify-between"><span>Total OPEX:</span> <span id="lr-opex-total" class="text-rose-300">Rp 0</span></div>
                     </div>
                 </div>
 
+                <!-- Internal Breakdown per Gudang (analisis internal, bukan laporan keuangan) -->
+                <div id="internal-breakdown-container" class="space-y-4">
+                    <!-- Cards and detail table populated dynamically via renderLabaRugi() -->
+                </div>
+
                 <!-- Ledger Table Laba/Rugi -->
-                <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
-                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Laba Rugi Komparatif</h3>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Laba Rugi Konsolidasi</h3>
                         <div class="flex items-center gap-3">
                             <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
                             <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('labarugi-table')).then(() => showToast('Tabel disalin (format TSV).'))"
@@ -96,64 +62,40 @@
                     </div>
                     <div class="overflow-x-auto">
                         <table id="labarugi-table" class="w-full text-left text-sm text-slate-600"
-                               data-readonly-table="Laba Rugi Komparatif: hasil kalkulasi akuntansi turunan dari transaksi, bukan baris tersimpan sendiri.">
+                               data-readonly-table="Laba Rugi Konsolidasi: hasil kalkulasi akuntansi turunan dari transaksi, bukan baris tersimpan sendiri.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Komponen Keuangan</th>
-                                    <th class="px-6 py-4 text-right">Gudang A</th>
-                                    <th class="px-6 py-4 text-right">Gudang B</th>
-                                    <th class="px-6 py-4 text-right">Gudang C</th>
-                                    <th class="px-6 py-4 text-right font-extrabold text-slate-800">Total Konsolidasi</th>
+                                    <th class="px-6 py-4 text-right">Total Konsolidasi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 font-medium">
                                 <tr>
                                     <td class="px-6 py-4 font-bold text-slate-800">Pendapatan Produk (Suku Cadang)</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsprod-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsprod-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsprod-ceci">Rp 0</td>
-                                    <td class="px-6 py-4 text-right font-bold text-slate-850" id="row-omsprod-total">Rp 0</td>
+                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsprod-total">Rp 0</td>
                                 </tr>
                                 <tr>
                                     <td class="px-6 py-4 font-bold text-slate-800">Pendapatan Jasa Servis</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsjasa-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsjasa-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsjasa-ceci">Rp 0</td>
-                                    <td class="px-6 py-4 text-right font-bold text-slate-850" id="row-omsjasa-total">Rp 0</td>
+                                    <td class="px-6 py-4 text-right text-slate-700" id="row-omsjasa-total">Rp 0</td>
                                 </tr>
                                 <tr class="bg-emerald-50/20">
                                     <td class="px-6 py-4 font-extrabold text-emerald-800">Total Omset Penjualan</td>
-                                    <td class="px-6 py-4 text-right text-emerald-700 font-bold" id="row-oms-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-emerald-700 font-bold" id="row-oms-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-emerald-700 font-bold" id="row-oms-ceci">Rp 0</td>
                                     <td class="px-6 py-4 text-right font-extrabold text-emerald-850" id="row-oms-total">Rp 0</td>
                                 </tr>
                                 <tr>
                                     <td class="px-6 py-4 font-bold text-slate-800">Harga Pokok Penjualan (HPP)</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-hpp-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-hpp-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700" id="row-hpp-ceci">Rp 0</td>
                                     <td class="px-6 py-4 text-right font-bold text-slate-850" id="row-hpp-total">Rp 0</td>
                                 </tr>
                                 <tr class="bg-slate-50/50">
                                     <td class="px-6 py-4 font-extrabold text-slate-850">Laba Kotor (Gross Profit)</td>
-                                    <td class="px-6 py-4 text-right text-slate-700 font-bold" id="row-gross-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700 font-bold" id="row-gross-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-slate-700 font-bold" id="row-gross-ceci">Rp 0</td>
                                     <td class="px-6 py-4 text-right font-extrabold text-slate-850" id="row-gross-total">Rp 0</td>
                                 </tr>
                                 <tr>
                                     <td class="px-6 py-4 font-bold text-slate-800">Pengeluaran Operasional (OPEX)</td>
-                                    <td class="px-6 py-4 text-right text-rose-600" id="row-opex-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-rose-600" id="row-opex-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-rose-600" id="row-opex-ceci">Rp 0</td>
                                     <td class="px-6 py-4 text-right font-bold text-rose-700" id="row-opex-total">Rp 0</td>
                                 </tr>
                                 <tr class="bg-emerald-50">
                                     <td class="px-6 py-4 font-black text-emerald-900">Laba Bersih (Net Profit)</td>
-                                    <td class="px-6 py-4 text-right text-emerald-800 font-extrabold text-base" id="row-net-andi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-emerald-800 font-extrabold text-base" id="row-net-budi">Rp 0</td>
-                                    <td class="px-6 py-4 text-right text-emerald-800 font-extrabold text-base" id="row-net-ceci">Rp 0</td>
                                     <td class="px-6 py-4 text-right font-black text-emerald-950 text-base" id="row-net-total">Rp 0</td>
                                 </tr>
                             </tbody>
@@ -448,6 +390,19 @@
             // Load default tab (laba-rugi) and pegawai
             loadLabaRugi();
             loadPegawaiTable();
+
+            // Reload neraca saldo when entity dropdown changes
+            document.getElementById('entity-neraca')?.addEventListener('change', () => {
+                loadNeracaSaldo();
+            });
+
+            // Reload saldo awal when entity dropdown changes
+            document.getElementById('entity-saldo')?.addEventListener('change', () => {
+                loadSaldoAwal();
+            });
+
+            // NOTE: entity-spt auto-reload listener NOT added per pemilik's instruction
+            // to keep pajak block untouched (original fikri code has no such listener)
         });
 
         // ══════════ TAB 1: LABA/RUGI ══════════
@@ -463,16 +418,9 @@
         }
 
         function renderLabaRugi(data) {
-            const entities = data.entities || [];
-            const totals = data.totals || {};
-            // entity name → slug for IDs
-            const slugMap = {};
-            entities.forEach(e => {
-                const name = (e.entity_name || '').toLowerCase();
-                if (name.includes('andi')) slugMap[e.entity_id] = 'andi';
-                else if (name.includes('budi')) slugMap[e.entity_id] = 'budi';
-                else if (name.includes('ceci')) slugMap[e.entity_id] = 'ceci';
-            });
+            const consolidated = data.consolidated || {};
+            const internalBreakdown = data.internal_breakdown || [];
+            const serviceRevenue = parseFloat(data.service_revenue) || 0;
 
             // Helper to set element text
             const setId = (id, val) => {
@@ -480,40 +428,146 @@
                 if (el) el.innerText = formatRp(val || 0);
             };
 
-            // Set entity cards
-            entities.forEach(e => {
-                const slug = slugMap[e.entity_id];
-                if (!slug) return;
-                setId(`lr-net-${slug}`, e.net_profit);
-                setId(`lr-oms-${slug}`, e.total_revenue);
-                setId(`lr-hpp-${slug}`, e.hpp);
-                setId(`lr-opex-${slug}`, e.opex);
+            // Set consolidated totals (main headline numbers)
+            setId('lr-net-total', consolidated.net_profit || 0);
+            setId('lr-oms-total', consolidated.revenue || 0);
+            setId('lr-hpp-total', consolidated.hpp || 0);
+            setId('lr-opex-total', consolidated.opex || 0);
 
-                // Ledger rows
-                setId(`row-omsprod-${slug}`, e.prod_revenue);
-                setId(`row-omsjasa-${slug}`, 0); // service rev per-entity not allocatable yet
-                setId(`row-oms-${slug}`, e.total_revenue);
-                setId(`row-hpp-${slug}`, e.hpp);
-                setId(`row-gross-${slug}`, e.gross_profit);
-                setId(`row-opex-${slug}`, e.opex);
-                setId(`row-net-${slug}`, e.net_profit);
+            // Set consolidated ledger rows
+            // consolidated.revenue already includes service_revenue
+            const totalRev = consolidated.revenue || 0;
+            setId('row-omsprod-total', totalRev - serviceRevenue);
+            setId('row-omsjasa-total', serviceRevenue);
+            setId('row-oms-total', totalRev);
+            setId('row-hpp-total', consolidated.hpp || 0);
+            setId('row-gross-total', consolidated.gross_profit || 0);
+            setId('row-opex-total', consolidated.opex || 0);
+            setId('row-net-total', consolidated.net_profit || 0);
+
+            // Build internal breakdown container (per-gudang cards + table)
+            const container = document.getElementById('internal-breakdown-container');
+            if (!container) return;
+
+            if (internalBreakdown.length === 0) {
+                container.innerHTML = '<div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-5 shadow-sm text-center text-slate-400">Tidak ada data gudang.</div>';
+                return;
+            }
+
+            // Colors for entity cards
+            const entityColors = [
+                'text-emerald-600', 'text-[#12A26A]', 'text-teal-600',
+                'text-blue-600', 'text-violet-600', 'text-amber-600'
+            ];
+
+            let html = `
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Analisis Internal per Gudang — bukan laporan keuangan</h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            `;
+
+            internalBreakdown.forEach((e, idx) => {
+                const colorClass = entityColors[idx % entityColors.length];
+                const netProfit = e.net_profit || 0;
+                const revColor = netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600';
+                const cardId = `card-e${e.entity_id}`;
+
+                html += `
+                    <div id="${cardId}" class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-bold text-slate-400 block tracking-wide uppercase mb-1">${e.entity_name}</span>
+                            <span class="text-xl font-extrabold ${colorClass}">${formatRp(netProfit)}</span>
+                        </div>
+                        <div class="border-t border-slate-50 mt-3 pt-2 text-[10px] text-slate-400 font-semibold space-y-1">
+                            <div class="flex justify-between"><span>Omset:</span> <span class="text-slate-600">${formatRp(e.total_revenue || 0)}</span></div>
+                            <div class="flex justify-between"><span>HPP:</span> <span class="text-slate-600">${formatRp(e.hpp || 0)}</span></div>
+                            <div class="flex justify-between"><span>OPEX:</span> <span class="text-rose-500">${formatRp(e.opex || 0)}</span></div>
+                        </div>
+                    </div>
+                `;
             });
 
-            // Total card
-            const totalRev = (totals.revenue || 0) + (parseFloat(data.service_revenue) || 0);
-            setId('lr-net-total', totals.net);
-            setId('lr-oms-total', totalRev);
-            setId('lr-hpp-total', totals.hpp);
-            setId('lr-opex-total', totals.opex);
+            html += `
+                    </div>
+                </div>
+            `;
 
-            // Total ledger rows
-            setId('row-omsprod-total', totals.prod_revenue);
-            setId('row-omsjasa-total', data.service_revenue);
-            setId('row-oms-total', totalRev);
-            setId('row-hpp-total', totals.hpp);
-            setId('row-gross-total', totals.gross_profit);
-            setId('row-opex-total', totals.opex);
-            setId('row-net-total', totals.net);
+            // Detail table per entity
+            html += `
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                    <div class="p-6 border-b border-slate-100">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Detail Laba Rugi per Gudang</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-600">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                    <th class="px-4 py-3">Komponen</th>
+            `;
+            internalBreakdown.forEach((e, idx) => {
+                html += `<th class="px-4 py-3 text-right">${e.entity_name}</th>`;
+            });
+            html += `</tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 font-medium">
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">Omset Produk</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right">${formatRp((e.prod_revenue || 0) + (e.service_revenue || 0))}</td>`;
+            });
+            html += `</tr>
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">Pendapatan Jasa</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right">${formatRp(e.service_revenue || 0)}</td>`;
+            });
+            html += `</tr>
+                                <tr class="bg-emerald-50/20 font-extrabold text-emerald-800">
+                                    <td class="px-4 py-3">Total Omset</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right font-bold text-emerald-700">${formatRp(e.total_revenue || 0)}</td>`;
+            });
+            html += `</tr>
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">HPP</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right">${formatRp(e.hpp || 0)}</td>`;
+            });
+            html += `</tr>
+                                <tr class="bg-slate-50/50 font-extrabold text-slate-850">
+                                    <td class="px-4 py-3">Laba Kotor</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right font-bold">${formatRp(e.gross_profit || 0)}</td>`;
+            });
+            html += `</tr>
+                                <tr>
+                                    <td class="px-4 py-3 font-bold text-slate-800">OPEX</td>
+            `;
+            internalBreakdown.forEach(e => {
+                html += `<td class="px-4 py-3 text-right text-rose-600">${formatRp(e.opex || 0)}</td>`;
+            });
+            html += `</tr>
+                                <tr class="bg-emerald-50 font-black text-emerald-900">
+                                    <td class="px-4 py-3">Laba Bersih</td>
+            `;
+            internalBreakdown.forEach(e => {
+                const np = e.net_profit || 0;
+                const cls = np >= 0 ? 'text-emerald-950' : 'text-rose-800';
+                html += `<td class="px-4 py-3 text-right font-bold ${cls}">${formatRp(np)}</td>`;
+            });
+            html += `</tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = html;
         }
 
         // ══════════ TAB 2: STOK AKTUAL ══════════
@@ -710,19 +764,28 @@
             if (tab === 'saldo-awal') loadSaldoAwal();
         }
 
-        // Load entity selects
+        // Load entity selects for neraca-saldo, spt, and saldo-awal
+        // entity-spt uses original placeholder (pajak - untouched per owner's decision)
         async function loadEntitySelects() {
             try {
                 const res = await fetch('/api/reports/profit-loss');
                 const data = await res.json();
-                const entities = data.entities || [];
+                const internalBreakdown = data.internal_breakdown || [];
 
                 ['entity-neraca', 'entity-spt', 'entity-saldo'].forEach(id => {
                     const sel = document.getElementById(id);
                     if (!sel) return;
                     const currentVal = sel.value;
-                    sel.innerHTML = '<option value="">Semua Entitas</option>';
-                    entities.forEach(e => {
+
+                    // entity-spt: pajak dokumen - pertahankan placeholder asli
+                    // entity-neraca & entity-saldo: laporan keuangan - label baru
+                    const isPajak = id === 'entity-spt';
+                    const placeholder = isPajak
+                        ? '<option value="">Semua Entitas</option>'
+                        : '<option value="">Pilihan Gudang (Analisis Internal, Bukan Laporan Keuangan)</option>';
+
+                    sel.innerHTML = placeholder;
+                    internalBreakdown.forEach(e => {
                         const opt = document.createElement('option');
                         opt.value = e.entity_id;
                         opt.textContent = e.entity_name;
@@ -778,11 +841,11 @@
                 const account = data.account || {};
 
                 let html = `
-                    <div class="p-6 border-b border-slate-100">
+                    <div class="shrink-0 p-6 border-b border-slate-100">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Buku Besar: ${account.name}</h3>
                         <p class="text-xs text-slate-400 mt-1">Kode: ${account.code} | Tipe: ${account.type} | Saldo Normal: ${account.normal_balance}</p>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div class="shrink-0 overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Buku Besar: entri jurnal turunan dari transaksi, ditampilkan per akun/bulan -- bukan baris tersimpan sendiri.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
@@ -823,6 +886,13 @@
                         </table>
                     </div>`;
 
+                // Show disclaimer if present (internal scope)
+                if (data.disclaimer) {
+                    html += `<div class="shrink-0 p-4 bg-slate-50 border-t border-slate-100">
+                        <p class="text-[10px] text-slate-500 italic">${data.disclaimer}</p>
+                    </div>`;
+                }
+
                 container.innerHTML = html;
             } catch (e) {
                 container.innerHTML = '<div class="p-10 text-center text-rose-500">Gagal memuat Buku Besar.</div>';
@@ -830,7 +900,7 @@
             }
         }
 
-        // Load Neraca Saldo (Trial Balance)
+// Load Neraca Saldo (Trial Balance)
         async function loadNeracaSaldo() {
             const container = document.getElementById('neraca-saldo-container');
             if (!container) return;
@@ -845,57 +915,118 @@
             try {
                 const res = await fetch(`/api/accounting/trial-balance?entity_id=${entityId}&period=${period}&month=${month}&year=${year}`);
                 const data = await res.json();
-                const entities = data.entities || [];
+
+                // New API: consolidated + internal_breakdown
+                const consolidated = data.consolidated || {};
+                const internalBreakdown = data.internal_breakdown || [];
 
                 let html = '';
-                entities.forEach(entity => {
-                    const accounts = entity.accounts || [];
-                    html += `
-                        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
-                            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
-                                <h3 class="text-sm font-bold text-slate-800">Neraca Saldo - ${entity.entity_name}</h3>
-                                <span class="text-[10px] text-slate-400">${period === 'yearly' ? 'Tahunan' : 'Bulanan'} ${data.month}/${data.year}</span>
-                            </div>
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Neraca Saldo per entitas: saldo turunan dari buku besar, dihitung ulang setiap kali, bukan baris tersimpan sendiri.">
-                                    <thead>
-                                        <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                            <th class="px-4 py-3">Kode</th>
-                                            <th class="px-4 py-3">Nama Akun</th>
-                                            <th class="px-4 py-3">Tipe</th>
-                                            <th class="px-4 py-3 text-right">Debit</th>
-                                            <th class="px-4 py-3 text-right">Kredit</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-100">`;
 
-                    if (accounts.length === 0) {
-                        html += '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
-                    } else {
-                        accounts.forEach(a => {
-                            const isDebit = a.normal_balance === 'debit';
-                            html += `<tr class="hover:bg-slate-50/50">
-                                <td class="px-4 py-2.5 text-xs font-mono font-bold text-slate-500">${a.code}</td>
-                                <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${a.name}</td>
-                                <td class="px-4 py-2.5 text-xs text-slate-500">${a.type}</td>
-                                <td class="px-4 py-2.5 text-right text-xs ${isDebit ? 'font-bold text-rose-600' : 'text-slate-400'}">${isDebit ? formatRp(a.balance) : '-'}</td>
-                                <td class="px-4 py-2.5 text-right text-xs ${!isDebit ? 'font-bold text-emerald-600' : 'text-slate-400'}">${!isDebit ? formatRp(a.balance) : '-'}</td>
-                            </tr>`;
-                        });
-                    }
+                // Consolidated block - main report
+                html += `
+                    <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                        <div class="shrink-0 p-4 border-b border-slate-100 bg-slate-50/50">
+                            <h3 class="text-sm font-bold text-slate-800">Neraca Saldo Konsolidasi</h3>
+                            <span class="text-[10px] text-slate-400">${period === 'yearly' ? 'Tahunan' : 'Bulanan'} ${period === 'monthly' ? month : year}</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Neraca Saldo konsolidasi: saldo turunan dari buku besar, dihitung ulang setiap kali, bukan baris tersimpan sendiri.">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                        <th class="px-4 py-3">Kode</th>
+                                        <th class="px-4 py-3">Nama Akun</th>
+                                        <th class="px-4 py-3">Tipe</th>
+                                        <th class="px-4 py-3 text-right">Debit</th>
+                                        <th class="px-4 py-3 text-right">Kredit</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">`;
 
-                    html += `</tbody>
-                                    <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold">
-                                        <tr class="text-xs text-slate-800">
-                                            <td colspan="3" class="px-4 py-3 uppercase">Total</td>
-                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.total_debit)}</td>
-                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.total_credit)}</td>
-                                        </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
-                        </div>`;
-                });
+                const accounts = consolidated.accounts || [];
+                if (accounts.length === 0) {
+                    html += '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
+                } else {
+                    accounts.forEach(a => {
+                        const isDebit = a.normal_balance === 'debit';
+                        html += `<tr class="hover:bg-slate-50/50">
+                            <td class="px-4 py-2.5 text-xs font-mono font-bold text-slate-500">${a.code}</td>
+                            <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${a.name}</td>
+                            <td class="px-4 py-2.5 text-xs text-slate-500">${a.type}</td>
+                            <td class="px-4 py-2.5 text-right text-xs ${isDebit ? 'font-bold text-rose-600' : 'text-slate-400'}">${isDebit ? formatRp(a.balance) : '-'}</td>
+                            <td class="px-4 py-2.5 text-right text-xs ${!isDebit ? 'font-bold text-emerald-600' : 'text-slate-400'}">${!isDebit ? formatRp(a.balance) : '-'}</td>
+                        </tr>`;
+                    });
+                }
+
+                html += `</tbody>
+                                <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                    <tr class="text-xs text-slate-800">
+                                        <td colspan="3" class="px-4 py-3 uppercase">Total</td>
+                                        <td class="px-4 py-3 text-right text-rose-700">${formatRp(consolidated.total_debit || 0)}</td>
+                                        <td class="px-4 py-3 text-right text-emerald-700">${formatRp(consolidated.total_credit || 0)}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                `;
+
+                // Internal breakdown blocks - per entity (secondary analysis)
+                // Filter: if entityId selected, show only that entity's breakdown
+                const breakdownToShow = entityId 
+                    ? internalBreakdown.filter(e => String(e.entity_id) === String(entityId))
+                    : internalBreakdown;
+
+                if (breakdownToShow.length > 0) {
+                    breakdownToShow.forEach(entity => {
+                        const accounts = entity.accounts || [];
+                        html += `
+                            <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                                <div class="shrink-0 p-4 border-b border-slate-100 bg-slate-50/50">
+                                    <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} <span class="text-[10px] text-slate-400">— Analisis Internal</span></h3>
+                                    <span class="text-[10px] text-slate-400">${entity.disclaimer}</span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Neraca Saldo per entitas: saldo turunan dari buku besar, dihitung ulang setiap kali.">
+                                        <thead>
+                                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                                <th class="px-4 py-3">Kode</th>
+                                                <th class="px-4 py-3">Nama Akun</th>
+                                                <th class="px-4 py-3">Tipe</th>
+                                                <th class="px-4 py-3 text-right">Debit</th>
+                                                <th class="px-4 py-3 text-right">Kredit</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">`;
+
+                        if (accounts.length === 0) {
+                            html += '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
+                        } else {
+                            accounts.forEach(a => {
+                                const isDebit = a.normal_balance === 'debit';
+                                html += `<tr class="hover:bg-slate-50/50">
+                                    <td class="px-4 py-2.5 text-xs font-mono font-bold text-slate-500">${a.code}</td>
+                                    <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${a.name}</td>
+                                    <td class="px-4 py-2.5 text-xs text-slate-500">${a.type}</td>
+                                    <td class="px-4 py-2.5 text-right text-xs ${isDebit ? 'font-bold text-rose-600' : 'text-slate-400'}">${isDebit ? formatRp(a.balance) : '-'}</td>
+                                    <td class="px-4 py-2.5 text-right text-xs ${!isDebit ? 'font-bold text-emerald-600' : 'text-slate-400'}">${!isDebit ? formatRp(a.balance) : '-'}</td>
+                                </tr>`;
+                            });
+                        }
+
+                        html += `</tbody>
+                                        <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                            <tr class="text-xs text-slate-800">
+                                                <td colspan="3" class="px-4 py-3 uppercase">Total</td>
+                                                <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.total_debit || 0)}</td>
+                                                <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.total_credit || 0)}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>`;
+                    });
+                }
 
                 container.innerHTML = html || '<div class="p-6 text-center text-slate-400">Tidak ada data entitas.</div>';
             } catch (e) {
@@ -1018,51 +1149,104 @@
             try {
                 const res = await fetch(`/api/accounting/initial-balance?entity_id=${entityId}`);
                 const data = await res.json();
-                const entities = data.entities || [];
 
                 let html = '';
-                entities.forEach(entity => {
+
+                if (entityId) {
+                    // Internal scope — single entity
+                    html += buildSaldoAwalBlock(data, true);
+                } else {
+                    // Consolidated scope — konsolidasi dulu, lalu rincian per gudang
                     html += `
-                        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
-                            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
-                                <h3 class="text-sm font-bold text-slate-800">${entity.entity_name}</h3>
+                        <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                            <div class="shrink-0 p-4 border-b border-slate-100 bg-slate-50/50">
+                                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Saldo Awal Konsolidasi</h3>
                             </div>
-                            <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div class="bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-2xl p-5 border border-emerald-200/50">
-                                    <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">Nilai Persediaan</span>
-                                    <div class="text-xl font-extrabold text-emerald-800 mt-2">${formatRp(entity.inventory_value)}</div>
-                                    <p class="text-[10px] text-emerald-500 mt-1">Total stok aktif</p>
+                            <div class="p-6">
+                    `;
+
+                    // Konsolidasi cards
+                    html += buildSaldoAwalCards(data, false);
+
+                    // Equity accounts (consolidated)
+                    html += buildEquityAccounts(data.equity_accounts || []);
+
+                    html += `</div></div>`;
+
+                    // Internal breakdown per entity (secondary analysis)
+                    const internalBreakdown = data.internal_breakdown || [];
+                    internalBreakdown.forEach(entity => {
+                        html += `
+                            <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden mb-6">
+                                <div class="shrink-0 p-4 border-b border-slate-100 bg-slate-50/50">
+                                    <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} <span class="text-[10px] text-slate-400">— Analisis Internal</span></h3>
+                                    <span class="text-[10px] text-slate-400">${entity.disclaimer}</span>
                                 </div>
-                                <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-5 border border-blue-200/50">
-                                    <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Estimasi Kas</span>
-                                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(entity.cash_from_sales)}</div>
-                                    <p class="text-[10px] text-blue-500 mt-1">Dari penjualan completed</p>
-                                </div>
-                                <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-2xl p-5 border border-indigo-200/50">
-                                    <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">Estimasi Modal</span>
-                                    <div class="text-xl font-extrabold text-indigo-800 mt-2">${formatRp(entity.estimated_net_worth)}</div>
-                                    <p class="text-[10px] text-indigo-500 mt-1">Total aset diperkirakan</p>
-                                </div>
-                            </div>
-                            <div class="border-t border-slate-100 p-4">
-                                <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Akun Modal / Ekuitas</h4>
-                                <div class="grid gap-2">
-                                    ${(entity.equity_accounts || []).map(a =>
-                                        `<div class="flex justify-between items-center px-4 py-2 bg-slate-50 rounded-xl">
-                                            <span class="text-xs font-semibold text-slate-700">[${a.code}] ${a.name}</span>
-                                            <span class="text-xs font-bold text-indigo-600">${a.normal_balance === 'credit' ? 'Kredit' : 'Debit'}</span>
-                                        </div>`
-                                    ).join('')}
-                                </div>
-                            </div>
-                        </div>`;
-                });
+                                <div class="p-6">
+                        `;
+
+                        html += buildSaldoAwalCards(entity, false);
+                        html += buildEquityAccounts(entity.equity_accounts || []);
+
+                        html += `</div></div>`;
+                    });
+                }
 
                 container.innerHTML = html || '<div class="p-6 text-center text-slate-400">Tidak ada data.</div>';
             } catch (e) {
                 container.innerHTML = '<div class="p-6 text-center text-rose-500">Gagal memuat data saldo awal.</div>';
                 console.error('Load saldo awal fail:', e);
             }
+        }
+
+        function buildSaldoAwalCards(data, isInternal) {
+            let html = '<div class="grid grid-cols-1 md:grid-cols-3 gap-6">';
+            html += `
+                <div class="bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-2xl p-5 border border-emerald-200/50">
+                    <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">Nilai Persediaan</span>
+                    <div class="text-xl font-extrabold text-emerald-800 mt-2">${formatRp(data.inventory_value || 0)}</div>
+                    <p class="text-[10px] text-emerald-500 mt-1">Total stok aktif</p>
+                </div>
+                <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-5 border border-blue-200/50">
+                    <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Estimasi Kas</span>
+                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(data.cash_from_sales || 0)}</div>
+                    <p class="text-[10px] text-blue-500 mt-1">Dari penjualan completed</p>
+                </div>
+                <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-2xl p-5 border border-indigo-200/50">
+                    <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">Estimasi Modal</span>
+                    <div class="text-xl font-extrabold text-indigo-800 mt-2">${formatRp(data.estimated_net_worth || 0)}</div>
+                    <p class="text-[10px] text-indigo-500 mt-1">Total aset diperkirakan</p>
+                </div>
+            `;
+            html += '</div>';
+            return html;
+        }
+
+        function buildEquityAccounts(accounts) {
+            if (!accounts || accounts.length === 0) {
+                return '<div class="text-[10px] text-slate-400">Tidak ada akun ekuitas.</div>';
+            }
+            let html = '<div class="border-t border-slate-100 p-4"><h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Akun Modal / Ekuitas</h4><div class="grid gap-2">';
+            accounts.forEach(a => {
+                html += `<div class="flex justify-between items-center px-4 py-2 bg-slate-50 rounded-xl">
+                    <span class="text-xs font-semibold text-slate-700">[${a.code}] ${a.name}</span>
+                    <span class="text-xs font-bold text-indigo-600">${a.normal_balance === 'credit' ? 'Kredit' : 'Debit'}</span>
+                </div>`;
+            });
+            html += '</div></div>';
+            return html;
+        }
+
+        function buildSaldoAwalBlock(data, isInternal) {
+            let html = '<div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">';
+            html += `<div class="shrink-0 p-4 border-b border-slate-100 bg-slate-50/50">
+                <h3 class="text-sm font-bold text-slate-800">${data.entity_name || 'Entitas'}</h3>
+            </div>`;
+            html += `<div class="p-6">`;
+            html += buildSaldoAwalCards(data, isInternal);
+            html += buildEquityAccounts(data.equity_accounts || []);
+            html += `</div></div>`;
+            return html;
         }
 
         // Load entity selects when accounting tab is shown
