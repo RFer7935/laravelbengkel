@@ -10,7 +10,7 @@
         @include('partials.header-warehouse', ['title' => 'Perpindahan Lokasi Rak'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6">
+        <div class="p-8 space-y-6 shrink-0">
             
             <!-- Move Item Form Card -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
