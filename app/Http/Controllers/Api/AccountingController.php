@@ -584,7 +584,7 @@ class AccountingController extends Controller
         // Get unique account codes (across all entities + NULL)
         $accounts = ChartOfAccount::where('is_active', true)
             ->select('code', 'name', 'type', 'node_type', 'normal_balance')
-            ->distinct('code')
+            ->groupBy('code')
             ->orderBy('code')
             ->get()
             ->keyBy('code');
