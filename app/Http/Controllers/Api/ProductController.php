@@ -286,7 +286,7 @@ class ProductController extends Controller
             'notes' => 'nullable|string|max:2000',
             'specification' => 'sometimes|nullable|string|max:65535',
             'keywords' => 'sometimes|nullable|string|max:1000',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             'barcodes.*' => 'string|max:255',

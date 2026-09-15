@@ -37,13 +37,13 @@ class BackupDatabaseCommand extends Command
         $sqlPath = $backupDir . '/' . $filename;
         $gzPath = $sqlPath . '.gz';
 
-        // Build mysqldump command
+        // Build mysqldump command (MYSQL_PWD env — password tidak terekspos di process list)
         $command = sprintf(
-            'mysqldump --host=%s --port=%s --user=%s --password=%s --single-transaction --routines --triggers --no-tablespaces %s',
+            'MYSQL_PWD=%s mysqldump --host=%s --port=%s --user=%s --single-transaction --routines --triggers --no-tablespaces %s',
+            escapeshellarg($dbPass),
             escapeshellarg($dbHost),
             escapeshellarg($dbPort),
             escapeshellarg($dbUser),
-            escapeshellarg($dbPass),
             escapeshellarg($dbName)
         );
 

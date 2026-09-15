@@ -45,7 +45,7 @@ class StockOpnameHistoryTest extends TestCase
             'phone' => '0800000000',
             'address' => 'Jl. Test',
         ]);
-        $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
+        $this->pcs = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'pcs']);
 
         $category = Category::create(['name' => 'Kategori Test']);
         $brand    = Brand::create(['name' => 'Brand Test']);

@@ -53,7 +53,7 @@ class StockTransferTest extends TestCase
         $this->warehouseB = Warehouse::create(['name' => 'Gudang B', 'code' => 'GB', 'entity_id' => $this->entity2->id]);
 
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);
-        $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'P']);
+        $this->unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);
     }
 
     protected function createProductWithBatch(int $warehouseId, float $quantity, float $purchasePrice, float $unitCost): Product

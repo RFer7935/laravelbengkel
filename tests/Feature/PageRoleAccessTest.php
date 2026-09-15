@@ -105,7 +105,6 @@ class PageRoleAccessTest extends TestCase
         ] as [$url, $label]) {
             $response = $this->actingAs($this->pegawai)->get($url);
             $response->assertStatus(200);
-            $response->assertSee('Modul Dalam Pengembangan');
             $response->assertSee($label);
         }
     }

@@ -27,6 +27,8 @@ class Employee extends Model
         'is_active' => 'boolean',
     ];
 
+    // ponytail: appends = 2 query ekstra per baris (total_kasbon, total_debt);
+    // optimalkan dengan agregat + map di EmployeeController@index saat pegawai > 200
     protected $appends = ['total_kasbon', 'total_debt'];
 
     public function user(): BelongsTo

@@ -7,9 +7,9 @@ use App\Models\Debt;
 use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PayrollController extends Controller
 {
@@ -38,6 +38,42 @@ class PayrollController extends Controller
     }
 
     /**
+     * Komponen payroll: komisi bulan itu, kasbon approved (belum pernah dibayar),
+     * cicilan hutang jatuh tempo bulan itu. Dipakai preview() + store().
+     * Kasbon 'paid' = sudah dipotong di payroll sebelumnya — tidak dipotong ulang.
+     * ponytail: kasbon tanpa kolom periode — semua approved terpotong sekaligus di payroll ini;
+     * cicilan kasbon per bulan: tambah kolom payroll_id di kasbons + whereNull('payroll_id')
+     */
+    private function calculateComponents(Employee $employee, string $month): array
+    {
+        $commissionTotal = $employee->commissions()
+            ->where('period_month', $month)
+            ->sum('commission_amount');
+
+        $kasbonTotal = Kasbon::where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->sum('amount');
+
+        $debtDeduction = 0;
+        $activeDebts = $employee->debts()->where('status', 'active')->get();
+        $monthNum = substr($month, 5, 2);
+        $year = substr($month, 0, 4);
+        foreach ($activeDebts as $debt) {
+            $pendingInstallment = $debt->installments()
+                ->whereMonth('due_date', $monthNum)
+                ->whereYear('due_date', $year)
+                ->where('status', 'pending')
+                ->first();
+
+            if ($pendingInstallment) {
+                $debtDeduction += $pendingInstallment->amount;
+            }
+        }
+
+        return [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year];
+    }
+
+    /**
      * Calculate payroll preview for an employee in a given month.
      */
     public function preview(Request $request): JsonResponse
@@ -50,31 +86,7 @@ class PayrollController extends Controller
         $employee = Employee::findOrFail($validated['employee_id']);
         $month = $validated['month'];
 
-        // Commission: sum from commission records for this month
-        $commissionTotal = $employee->commissions()
-            ->where('period_month', $month)
-            ->sum('commission_amount');
-
-        // Kasbon: sum approved kasbons that haven't been deducted
-        $kasbonTotal = Kasbon::where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->sum('amount');
-
-        // Debt: find active debts and get installment amount
-        $debtDeduction = 0;
-        $activeDebts = $employee->debts()->where('status', 'active')->get();
-        foreach ($activeDebts as $debt) {
-            // Check if there's a pending installment for this month
-            $pendingInstallment = $debt->installments()
-                ->whereMonth('due_date', substr($month, 5, 2))
-                ->whereYear('due_date', substr($month, 0, 4))
-                ->where('status', 'pending')
-                ->first();
-
-            if ($pendingInstallment) {
-                $debtDeduction += $pendingInstallment->amount;
-            }
-        }
+        [$commissionTotal, $kasbonTotal, $debtDeduction] = $this->calculateComponents($employee, $month);
 
         $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
 
@@ -111,34 +123,13 @@ class PayrollController extends Controller
             return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
         }
 
-        // Calculate components
-        $commissionTotal = $employee->commissions()
-            ->where('period_month', $month)
-            ->sum('commission_amount');
+        return DB::transaction(function () use ($employee, $month, $existing) {
+            [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year] =
+                $this->calculateComponents($employee, $month);
 
-        $kasbonTotal = Kasbon::where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->sum('amount');
+            $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
 
-        $debtDeduction = 0;
-        $activeDebts = $employee->debts()->where('status', 'active')->get();
-        foreach ($activeDebts as $debt) {
-            $pendingInstallment = $debt->installments()
-                ->whereMonth('due_date', substr($month, 5, 2))
-                ->whereYear('due_date', substr($month, 0, 4))
-                ->where('status', 'pending')
-                ->first();
-
-            if ($pendingInstallment) {
-                $debtDeduction += $pendingInstallment->amount;
-            }
-        }
-
-        $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
-
-        if ($existing) {
-            // Update existing draft
-            $existing->update([
+            $payload = [
                 'base_salary'       => $employee->base_salary,
                 'commission_amount' => $commissionTotal,
                 'kasbon_deduction'  => $kasbonTotal,
@@ -147,55 +138,52 @@ class PayrollController extends Controller
                 'status'            => 'paid',
                 'paid_at'           => now(),
                 'paid_by'           => auth()->id(),
-            ]);
-            $payroll = $existing;
-        } else {
-            $payroll = Payroll::create([
-                'employee_id'       => $employee->id,
-                'period_month'      => $month,
-                'base_salary'       => $employee->base_salary,
-                'commission_amount' => $commissionTotal,
-                'kasbon_deduction'  => $kasbonTotal,
-                'debt_deduction'    => $debtDeduction,
-                'net_salary'        => max(0, $netSalary),
-                'status'            => 'paid',
-                'paid_at'           => now(),
-                'paid_by'           => auth()->id(),
-            ]);
-        }
+            ];
 
-        // Mark kasbons as paid
-        Kasbon::where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->update(['status' => 'paid']);
-
-        // Mark debt installments as paid
-        foreach ($activeDebts as $debt) {
-            $installment = $debt->installments()
-                ->whereMonth('due_date', substr($month, 5, 2))
-                ->whereYear('due_date', substr($month, 0, 4))
-                ->where('status', 'pending')
-                ->first();
-
-            if ($installment) {
-                $installment->update([
-                    'status'    => 'paid',
-                    'paid_date' => now(),
-                    'payroll_id'=> $payroll->id,
+            if ($existing) {
+                // Update existing draft
+                $existing->update($payload);
+                $payroll = $existing;
+            } else {
+                $payroll = Payroll::create($payload + [
+                    'employee_id'  => $employee->id,
+                    'period_month' => $month,
                 ]);
+            }
 
-                // Update remaining debt amount
-                $debt->decrement('remaining_amount', $installment->amount);
-                if ($debt->remaining_amount <= 0) {
-                    $debt->update(['status' => 'paid']);
+            // Tandai hanya kasbon yang benar-benar dipotong di payroll ini (approved).
+            Kasbon::where('employee_id', $employee->id)
+                ->where('status', 'approved')
+                ->update(['status' => 'paid']);
+
+            // Mark debt installments as paid
+            foreach ($activeDebts as $debt) {
+                $installment = $debt->installments()
+                    ->whereMonth('due_date', $monthNum)
+                    ->whereYear('due_date', $year)
+                    ->where('status', 'pending')
+                    ->first();
+
+                if ($installment) {
+                    $installment->update([
+                        'status'    => 'paid',
+                        'paid_date' => now(),
+                        'payroll_id'=> $payroll->id,
+                    ]);
+
+                    // Update remaining debt amount
+                    $debt->decrement('remaining_amount', $installment->amount);
+                    if ($debt->remaining_amount <= 0) {
+                        $debt->update(['status' => 'paid']);
+                    }
                 }
             }
-        }
 
-        return response()->json([
-            'message' => 'Payroll berhasil dibayar.',
-            'data'    => $payroll->load('employee'),
-        ], 201);
+            return response()->json([
+                'message' => 'Payroll berhasil dibayar.',
+                'data'    => $payroll->load('employee'),
+            ], 201);
+        });
     }
 
     public function destroy(Payroll $payroll): JsonResponse
