@@ -47,7 +47,7 @@ class StockOpnameTest extends TestCase
         $this->entity = Entity::create(['name' => 'Gudang Utama', 'type' => 'warehouse']);
         $this->warehouse = Warehouse::create(['name' => 'Gudang A', 'code' => 'GA', 'entity_id' => $this->entity->id]);
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);
-        $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'P']);
+        $this->unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);
     }
 
     protected function createProductWithBatch(float $quantity, float $purchasePrice, float $unitCost): Product

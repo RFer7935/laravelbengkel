@@ -343,11 +343,11 @@ class BackupController extends Controller
                         $dbPass = config('database.connections.mysql.password');
 
                         $command = sprintf(
-                            'mysql --host=%s --port=%s --user=%s --password=%s %s < %s 2>&1',
+                            'MYSQL_PWD=%s mysql --host=%s --port=%s --user=%s %s < %s 2>&1',
+                            escapeshellarg($dbPass),
                             escapeshellarg($dbHost),
                             escapeshellarg($dbPort),
                             escapeshellarg($dbUser),
-                            escapeshellarg($dbPass),
                             escapeshellarg($dbName),
                             escapeshellarg($tempSql)
                         );
@@ -401,11 +401,11 @@ class BackupController extends Controller
 
         // Execute mysql restore
         $command = sprintf(
-            'mysql --host=%s --port=%s --user=%s --password=%s %s < %s 2>&1',
+            'MYSQL_PWD=%s mysql --host=%s --port=%s --user=%s %s < %s 2>&1',
+            escapeshellarg($dbPass),
             escapeshellarg($dbHost),
             escapeshellarg($dbPort),
             escapeshellarg($dbUser),
-            escapeshellarg($dbPass),
             escapeshellarg($dbName),
             escapeshellarg($tempSql)
         );

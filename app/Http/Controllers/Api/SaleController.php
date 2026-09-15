@@ -254,7 +254,7 @@ class SaleController extends Controller
                     'customer_id' => $validated['customer_id'] ?? null,
                     'customer_name' => $validated['customer_name'] ?? null,
                     'customer_phone' => $validated['customer_phone'] ?? null,
-                    'cashier_id' => Auth::id() ?? 1,
+                    'cashier_id' => Auth::id(),
                     'mechanic_id' => $validated['mechanic_id'] ?? null,
                     'plate_number' => $validated['plate_number'] ?? null,
                     'motorcycle_type' => $validated['motorcycle_type'] ?? null,
@@ -426,7 +426,7 @@ class SaleController extends Controller
             $sale->update([
                 'status' => 'voided',
                 'void_reason' => $validated['reason'],
-                'voided_by' => Auth::id() ?? 1,
+                'voided_by' => Auth::id(),
                 'voided_at' => now(),
             ]);
 

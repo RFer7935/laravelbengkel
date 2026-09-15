@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Entity;
 use App\Models\Expense;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -135,16 +136,18 @@ class ExpenseController extends Controller
     {
         $expenses = Expense::where('status', 'approved')->get();
 
-        $total = $expenses->sum('amount');
-        $allocations = ['Andi' => 0, 'Budi' => 0, 'Ceci' => 0];
+        $entityNames = Entity::orderBy('id')->pluck('name');
+        $entityCount = $entityNames->count();
+        $allocations = array_fill_keys($entityNames->all(), 0.0);
 
+        $total = $expenses->sum('amount');
         foreach ($expenses as $exp) {
             if ($exp->allocation_type === 'Dibagi Rata') {
-                $third = $exp->amount / 3;
-                $allocations['Andi'] += $third;
-                $allocations['Budi'] += $third;
-                $allocations['Ceci'] += $third;
-            } elseif (isset($allocations[$exp->allocation_type])) {
+                $share = $exp->amount / max(1, $entityCount);
+                foreach (array_keys($allocations) as $name) {
+                    $allocations[$name] += $share;
+                }
+            } elseif (array_key_exists($exp->allocation_type, $allocations)) {
                 $allocations[$exp->allocation_type] += $exp->amount;
             }
         }

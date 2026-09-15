@@ -177,7 +177,12 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
-    Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class);
+    // Write (store/update/destroy) = super_admin saja; read (index/show) tetap untuk semua
+    // role login — banner pengumuman dikonsumsi semua dashboard.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['store', 'update', 'destroy']);
+    });
+    Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['index', 'show']);
 
     // Permission management API (Revisi #5)
     Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);

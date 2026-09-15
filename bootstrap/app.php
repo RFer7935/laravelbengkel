@@ -15,8 +15,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
-            'audit' => \App\Http\Middleware\TrackAudit::class,
-            'hide.hpp' => \App\Http\Middleware\HideHpp::class,
         ]);
         $middleware->web(append: [
             \App\Http\Middleware\TrackUserActivity::class,

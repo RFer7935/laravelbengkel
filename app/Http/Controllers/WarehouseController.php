@@ -226,7 +226,7 @@ class WarehouseController extends Controller
                 'supplier_id'    => $request->supplier_id,
                 'entity_id'      => $entityId,
                 'warehouse_id'   => $warehouseId,
-                'received_by'    => Auth::id() ?? 1,
+                'received_by'    => Auth::id(),
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
             ]);
@@ -279,7 +279,7 @@ class WarehouseController extends Controller
             }
 
             AuditLog::create([
-                'user_id'      => Auth::id() ?? 1,
+                'user_id'      => Auth::id(),
                 'action'       => 'Penerimaan Barang',
                 'module'       => 'Warehouse',
                 'subject_type' => GoodsReceiving::class,
@@ -370,7 +370,7 @@ class WarehouseController extends Controller
                 'supplier_id'    => $request->supplier_id,
                 'entity_id'      => $entityId,
                 'warehouse_id'   => $warehouseId,
-                'received_by'    => Auth::id() ?? 1,
+                'received_by'    => Auth::id(),
                 'received_date'  => $request->received_date,
                 'notes'          => $request->notes,
                 'receipt_image'  => $receiptImagePath,
@@ -428,7 +428,7 @@ class WarehouseController extends Controller
             }
 
             AuditLog::create([
-                'user_id'      => Auth::id() ?? 1,
+                'user_id'      => Auth::id(),
                 'action'       => 'Penerimaan Barang (Batch)',
                 'module'       => 'Warehouse',
                 'subject_type' => GoodsReceiving::class,
@@ -497,7 +497,7 @@ class WarehouseController extends Controller
             DB::beginTransaction();
 
             $receiving = GoodsReceiving::findOrFail($request->receiving_id);
-            $userId = Auth::id() ?? 1;
+            $userId = Auth::id();
 
             // Resolve warehouse from receiving
             $warehouseId = $receiving->warehouse_id;
@@ -925,11 +925,11 @@ class WarehouseController extends Controller
                 'qty_change'     => 0,
                 'qty_after'      => (float) $product->total_stock,
                 'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $request->input('reason', 'Penataan gudang'),
-                'user_id'        => Auth::id() ?? 1,
+                'user_id'        => Auth::id(),
             ]);
 
             AuditLog::create([
-                'user_id'      => Auth::id() ?? 1,
+                'user_id'      => Auth::id(),
                 'action'       => 'Perpindahan Rak',
                 'module'       => 'Warehouse',
                 'subject_type' => Product::class,
@@ -969,13 +969,18 @@ class WarehouseController extends Controller
         if ($request->date_from) $q->whereDate('created_at', '>=', $request->date_from);
         if ($request->date_to)   $q->whereDate('created_at', '<=', $request->date_to);
 
-        return response()->json($q->limit(50)->get()->map(fn($l) => [
+        $logs = $q->limit(50)->get();
+        // ponytail: satu pluck id=>name untuk 50 baris, bukan 50 query find()
+        $productNames = Product::whereIn('id', $logs->pluck('subject_id')->filter()->unique()->values())
+            ->pluck('name', 'id');
+
+        return response()->json($logs->map(fn($l) => [
             'id'         => $l->id,
             'old_rack'   => json_decode($l->old_values ?? '{}', true)['rack'] ?? '-',
             'new_rack'   => json_decode($l->new_values ?? '{}', true)['rack'] ?? '-',
             'reason'     => json_decode($l->new_values ?? '{}', true)['reason'] ?? '-',
             'product_name' => $l->subject_type === Product::class
-                ? (Product::find($l->subject_id)?->name ?? '-')
+                ? ($productNames[$l->subject_id] ?? '-')
                 : '-',
             'actor'      => $l->user?->name ?? 'System',
             'created_at' => $l->created_at->format('d/m/Y H:i'),
@@ -999,7 +1004,7 @@ class WarehouseController extends Controller
         try {
             DB::beginTransaction();
 
-            $userId = Auth::id() ?? 1;
+            $userId = Auth::id();
             $count  = 0;
 
             // Resolve warehouse_id: body > session > entity_id lookup > default
@@ -1369,15 +1374,17 @@ class WarehouseController extends Controller
 
         $totalStock = (float) $stockBatchQuery()->sum('quantity_remaining');
 
-        $lowStockCount = Product::where('product_type', 'product')
-            ->get()
-            ->filter(function ($p) use ($activeWarehouseId) {
-                $stock = $activeWarehouseId
-                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
-                    : $p->total_stock;
+        // ponytail: threshold default 5 saat null sulit diekspresikan bersih di SQL murni;
+        // satu query agregat + filter PHP — semantik identik, query count turun dari O(n) ke 2.
+        $stockByProduct = DB::table('stock_batches')
+            ->when($activeWarehouseId, fn($sq) => $sq->where('warehouse_id', $activeWarehouseId))
+            ->selectRaw('product_id, SUM(quantity_remaining) AS qty')
+            ->groupBy('product_id')
+            ->pluck('qty', 'product_id');
 
-                return $stock <= ($p->min_stock_threshold ?: 5);
-            })
+        $lowStockCount = Product::where('product_type', 'product')
+            ->get(['id', 'min_stock_threshold'])
+            ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= ($p->min_stock_threshold ?: 5))
             ->count();
 
         // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,
@@ -1734,7 +1741,7 @@ class WarehouseController extends Controller
             }
 
             AuditLog::create([
-                'user_id'      => $user?->id ?? 1,
+                'user_id'      => $user?->id,
                 'action'       => 'Penyesuaian Stok',
                 'module'       => 'Warehouse',
                 'subject_type' => Product::class,
@@ -1793,7 +1800,7 @@ class WarehouseController extends Controller
         }
 
         AuditLog::create([
-            'user_id' => $user?->id ?? 1, 'action' => 'Item Masuk', 'module' => 'Warehouse',
+            'user_id' => $user?->id, 'action' => 'Item Masuk', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
             'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
             'ip_address' => $request->ip(),
@@ -1828,7 +1835,7 @@ class WarehouseController extends Controller
         }
 
         AuditLog::create([
-            'user_id' => $user?->id ?? 1, 'action' => 'Item Keluar', 'module' => 'Warehouse',
+            'user_id' => $user?->id, 'action' => 'Item Keluar', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
             'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
             'ip_address' => $request->ip(),
@@ -1895,7 +1902,7 @@ class WarehouseController extends Controller
         }
 
         AuditLog::create([
-            'user_id' => $user?->id ?? 1, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
+            'user_id' => $user?->id, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
             'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => $batches->count()]),
             'ip_address' => $request->ip(),
@@ -1958,7 +1965,7 @@ class WarehouseController extends Controller
         }
 
         AuditLog::create([
-            'user_id' => $user?->id ?? 1, 'action' => 'Stock Opname', 'module' => 'Warehouse',
+            'user_id' => $user?->id, 'action' => 'Stock Opname', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
             'old_values' => json_encode(['stock' => $currentStock]),
             'new_values' => json_encode(['stock' => $actualQty, 'diff' => $diff]),
@@ -1978,7 +1985,7 @@ class WarehouseController extends Controller
         $product->save();
 
         AuditLog::create([
-            'user_id' => $user?->id ?? 1, 'action' => 'Pindah Rak', 'module' => 'Warehouse',
+            'user_id' => $user?->id, 'action' => 'Pindah Rak', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
             'old_values' => json_encode(['rack' => $oldRack]),
             'new_values' => json_encode(['rack' => RackLocation::find($toRackId)?->code ?? '-']),
@@ -2189,7 +2196,7 @@ class WarehouseController extends Controller
             }
 
             AuditLog::create([
-                'user_id'    => Auth::id() ?? 1,
+                'user_id'    => Auth::id(),
                 'action'     => 'Impor Excel Produk',
                 'module'     => 'Warehouse',
                 'new_values' => json_encode($stats),
@@ -2207,7 +2214,7 @@ class WarehouseController extends Controller
             DB::rollBack();
 
             AuditLog::create([
-                'user_id'    => Auth::id() ?? 1,
+                'user_id'    => Auth::id(),
                 'action'     => 'Impor Excel Produk - GAGAL',
                 'module'     => 'Warehouse',
                 'new_values' => json_encode(['message' => $e->getMessage()]),

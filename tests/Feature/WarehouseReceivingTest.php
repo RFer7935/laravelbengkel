@@ -54,7 +54,7 @@ class WarehouseReceivingTest extends TestCase
             'is_active' => true,
         ]);
         $this->supplier = Supplier::create(['name' => 'Supplier A']);
-        $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);
+        $this->pcs = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'Pcs']);
 
         $category = \App\Models\Category::create(['name' => 'Sparepart']);
         $brand = \App\Models\Brand::create(['name' => 'Honda']);
