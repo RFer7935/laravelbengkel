@@ -10,7 +10,7 @@
         @include('partials.header-warehouse', ['title' => 'Stock Opname'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6">
+        <div class="p-8 space-y-6 shrink-0">
 
             <!-- Products Table Card -->
             <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">

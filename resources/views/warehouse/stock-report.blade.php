@@ -10,7 +10,7 @@
         @include('partials.header-warehouse', ['title' => 'Laporan Stok'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6">
+        <div class="p-8 space-y-6 shrink-0">
 
             <!-- Summary Cards -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
