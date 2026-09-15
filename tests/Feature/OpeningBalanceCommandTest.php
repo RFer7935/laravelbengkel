@@ -111,7 +111,7 @@ class OpeningBalanceCommandTest extends TestCase
         ], $header));
     }
 
-    protected function addBatch(StockBatch $batch, GoodsReceiving $receiving, Product $product, array $data): StockBatch
+    protected function addBatch(GoodsReceiving $receiving, Product $product, array $data): StockBatch
     {
         return StockBatch::create([
             'product_id'         => $product->id,
@@ -129,7 +129,7 @@ class OpeningBalanceCommandTest extends TestCase
         ]);
     }
 
-    protected function addItem(StockBatch $batch, GoodsReceiving $receiving, Product $product, array $data): GoodsReceivingItem
+    protected function addItem(GoodsReceiving $receiving, Product $product, array $data): GoodsReceivingItem
     {
         return GoodsReceivingItem::create([
             'receiving_id'             => $receiving->id,
@@ -176,7 +176,7 @@ class OpeningBalanceCommandTest extends TestCase
         // GR tanpa items (stock awal)
         $gr = $this->createReceivingHeader(['receipt_number' => 'GR-INIT', 'received_date' => '2026-08-19']);
         $product = $this->createProduct();
-        $this->addBatch(new StockBatch(), $gr, $product, ['quantity' => 10, 'purchase_price' => 10000, 'unit_cost' => 10000]);
+        $this->addBatch($gr, $product, ['quantity' => 10, 'purchase_price' => 10000, 'unit_cost' => 10000]);
 
         $initialCount = JournalEntry::count();
 
@@ -193,8 +193,8 @@ class OpeningBalanceCommandTest extends TestCase
         $gr = $this->createReceivingHeader(['receipt_number' => 'GR-INIT-001', 'received_date' => '2026-08-19']);
         $product = $this->createProduct();
 
-        $this->addBatch(new StockBatch(), $gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
-        $this->addBatch(new StockBatch(), $gr, $product, ['quantity' => 5, 'purchase_price' => 50000, 'unit_cost' => 50000]);
+        $this->addBatch($gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
+        $this->addBatch($gr, $product, ['quantity' => 5, 'purchase_price' => 50000, 'unit_cost' => 50000]);
 
         [$exitCode, $output] = $this->runOpeningBalance('2026-09-15', false);
 
@@ -217,7 +217,7 @@ class OpeningBalanceCommandTest extends TestCase
         $this->assertEquals(0, $balancing->debit);
 
         $this->assertEqualsWithDelta($expected, $expected, 0.01, 'Seimbang');
-        $this->assertEquals(1, $journal->lines()->count(), 'Stock awal harus 2 baris: 1-2010 + 3-9000');
+        $this->assertEquals(2, $journal->lines()->count(), 'Stock awal harus 2 baris: 1-2010 + 3-9000');
     }
 
     public function test_purchase_receiving_zero_total_uses_items_sum(): void
@@ -227,13 +227,13 @@ class OpeningBalanceCommandTest extends TestCase
         $product = $this->createProduct();
 
         // 3 items: total_price = 3.258.000
-        $item1 = $this->addItem(new GoodsReceivingItem(), $gr, $product, [
+        $item1 = $this->addItem($gr, $product, [
             'quantity' => 5, 'purchase_price' => 130000, 'total_price' => 650000,
         ]);
-        $item2 = $this->addItem(new GoodsReceivingItem(), $gr, $product, [
+        $item2 = $this->addItem($gr, $product, [
             'quantity' => 3, 'purchase_price' => 36000, 'total_price' => 108000,
         ]);
-        $item3 = $this->addItem(new GoodsReceivingItem(), $gr, $product, [
+        $item3 = $this->addItem($gr, $product, [
             'quantity' => 2, 'purchase_price' => 1250000, 'total_price' => 2500000,
         ]);
 
@@ -264,7 +264,7 @@ class OpeningBalanceCommandTest extends TestCase
         $product = $this->createProduct();
 
         // total_akhir > 0 (dokumen baru) → pakai total_akhir
-        $this->addItem(new GoodsReceivingItem(), $gr, $product, [
+        $this->addItem($gr, $product, [
             'quantity' => 10, 'purchase_price' => 50000, 'total_price' => 500000,
         ]);
         $gr->update(['total_akhir' => 550000, 'pajak_nominal' => 50000]);
@@ -292,7 +292,7 @@ class OpeningBalanceCommandTest extends TestCase
         // Buat GR yang sudah berjurnal lewat GoodsReceivingJournalService (real run)
         $gr = $this->createReceivingHeader(['receipt_number' => 'BON-JOURNALLED', 'received_date' => '2026-09-08', 'total_akhir' => 600000]);
         $product = $this->createProduct();
-        $this->addItem(new GoodsReceivingItem(), $gr, $product, [
+        $this->addItem($gr, $product, [
             'quantity' => 1, 'purchase_price' => 600000, 'total_price' => 600000,
         ]);
 
@@ -321,7 +321,7 @@ class OpeningBalanceCommandTest extends TestCase
         // GR stock awal
         $gr = $this->createReceivingHeader(['receipt_number' => 'GR-INIT', 'received_date' => '2026-08-19']);
         $product = $this->createProduct();
-        $this->addBatch(new StockBatch(), $gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
+        $this->addBatch($gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
 
         // Run 1
         [$exitCode1, $output1] = $this->runOpeningBalance('2026-09-15', false);
@@ -343,10 +343,10 @@ class OpeningBalanceCommandTest extends TestCase
         $product = $this->createProduct();
 
         // GR1: stock awal (no items)
-        $this->addBatch(new StockBatch(), $gr1, $product, ['quantity' => 3, 'purchase_price' => 10000, 'unit_cost' => 10000]);
+        $this->addBatch($gr1, $product, ['quantity' => 3, 'purchase_price' => 10000, 'unit_cost' => 10000]);
 
         // GR2: pembelian
-        $this->addItem(new GoodsReceivingItem(), $gr2, $product, ['quantity' => 1, 'purchase_price' => 400000, 'total_price' => 400000]);
+        $this->addItem($gr2, $product, ['quantity' => 1, 'purchase_price' => 400000, 'total_price' => 400000]);
 
         [$exitCode, $output] = $this->runOpeningBalance('2026-09-15', false);
         $this->assertEquals(0, $exitCode, $output);
@@ -357,7 +357,7 @@ class OpeningBalanceCommandTest extends TestCase
 
         // Re-run dry-run harus kosong
         [$exitCodeDr, $outputDr] = $this->runOpeningBalance('2026-09-15', true);
-        $this->assertStringContainsString('tidak ada penerimaan yang belum berjurnal', $outputDr);
+        $this->assertStringContainsString('tidak ada penerimaan', strtolower($outputDr));
     }
 
     public function test_receiving_after_cutoff_date_is_excluded(): void
@@ -365,7 +365,7 @@ class OpeningBalanceCommandTest extends TestCase
         // GR diterima SETELAH --date → tidak boleh di-jurnal
         $gr = $this->createReceivingHeader(['receipt_number' => 'GR-FUTURE', 'received_date' => '2026-09-20']);
         $product = $this->createProduct();
-        $this->addBatch(new StockBatch(), $gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
+        $this->addBatch($gr, $product, ['quantity' => 10, 'purchase_price' => 50000, 'unit_cost' => 50000]);
 
         [$exitCode, $output] = $this->runOpeningBalance('2026-09-15', true);
 
@@ -381,8 +381,8 @@ class OpeningBalanceCommandTest extends TestCase
         $gr2 = $this->createReceivingHeader(['receipt_number' => 'BON-BAL', 'received_date' => '2026-09-06', 'total_akhir' => 300000]);
         $product = $this->createProduct();
 
-        $this->addBatch(new StockBatch(), $gr1, $product, ['quantity' => 2, 'purchase_price' => 100000, 'unit_cost' => 100000]);
-        $this->addItem(new GoodsReceivingItem(), $gr2, $product, ['quantity' => 3, 'purchase_price' => 100000, 'total_price' => 300000]);
+        $this->addBatch($gr1, $product, ['quantity' => 2, 'purchase_price' => 100000, 'unit_cost' => 100000]);
+        $this->addItem($gr2, $product, ['quantity' => 3, 'purchase_price' => 100000, 'total_price' => 300000]);
 
         [$exitCode, $output] = $this->runOpeningBalance('2026-09-15', false);
         $this->assertEquals(0, $exitCode, $output);

@@ -177,6 +177,7 @@ class OpeningBalanceCommand extends Command
             'lines' => $lines,
             'type' => 'stock_awal',
             'value' => $value,
+            'contra_account' => self::ACCOUNT_BALANCING,
             'total_debit' => $value,
             'total_credit' => $value,
         ];
@@ -237,6 +238,7 @@ class OpeningBalanceCommand extends Command
             'lines' => $lines,
             'type' => 'pembelian',
             'value' => $value,
+            'contra_account' => self::ACCOUNT_HUTANG_USAHA,
             'total_debit' => $persediaanDebit + $pajakNominal,
             'total_credit' => $value,
         ];
