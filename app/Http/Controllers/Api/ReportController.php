@@ -16,104 +16,130 @@ use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
-    /**
-     * P&L per entity.
-     * Revenue from sale_items→sale_item_batches→stock_batches (entity_id).
-     * HPP from sale_item_batches.hpp_at_sale.
-     * OPEX from expenses (approved) grouped by entity_id.
-     * Service revenue (no stock_batch link) shown as unallocated.
+/**
+     * P&L consolidated + internal breakdown per entity.
+     * Consolidated: SATU angka untuk seluruh badan usaha.
+     * Internal breakdown: rincian per gudang dengan disclaimer.
      */
     public function profitLoss(): JsonResponse
     {
         $entities = Entity::all()->keyBy('id');
+        $entityCount = max($entities->count(), 1);
 
-        // Product revenue per entity via stock_batch chain.
-        // Revenue is split proportionally per batch row:
-        //   quantity_deducted × (subtotal ÷ sale_item.quantity)
-        // where sale_items.subtotal already = net after per-item discount
-        // (SaleController stores subtotal = (qty × unit_price) − discount_amount),
-        // so the proportional share reflects value actually paid, not gross price.
-        $prodRevenue = DB::table('sale_item_batches')
+        // Total product revenue & HPP (consolidated - ALL entities including NULL)
+        $totalFinancials = DB::table('sale_item_batches')
             ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
             ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where(function ($q) {
                 $q->whereNull('sales.status')
-                  ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
+                    ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
             })
             ->select(
-                'stock_batches.entity_id',
                 DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
                 DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
             )
-            ->groupBy('stock_batches.entity_id')
-            ->get()
-            ->keyBy('entity_id');
+            ->first();
 
-        // Service revenue (items where product_type='service') not linked to stock_batches
+        $totalRevenue = (float) ($totalFinancials->revenue ?? 0);
+        $totalHpp = (float) ($totalFinancials->hpp ?? 0);
+
+        // Service revenue (not linked to stock_batches) - goes fully to consolidated
         $serviceRevenue = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->where('products.product_type', 'service')
             ->where(function ($q) {
                 $q->whereNull('sales.status')
-                  ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
+                    ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
             })
             ->select(DB::raw('COALESCE(SUM(sale_items.subtotal), 0) as total'))
             ->first()
             ->total ?? 0;
 
-        // OPEX per entity (approved expenses)
+        $serviceRevenue = (float) $serviceRevenue;
+
+        // Consolidated revenue = product revenue + service revenue
+        $consolidatedRevenue = $totalRevenue + $serviceRevenue;
+        $consolidatedGrossProfit = $consolidatedRevenue - $totalHpp;
+
+        // OPEX - normal expenses per entity (not shared)
         $opexByEntity = Expense::where('status', 'approved')
+            ->where('allocation_type', '!=', 'shared')
             ->select('entity_id', DB::raw('SUM(amount) as total'))
             ->groupBy('entity_id')
             ->get()
             ->keyBy('entity_id');
 
-        // Shared expenses — split equally among entities
+        // Shared expenses - full amount in consolidated, but we need total normal OPEX
         $sharedOpex = Expense::where('status', 'approved')
             ->where('allocation_type', 'shared')
             ->sum('amount');
-        $entityCount = max($entities->count(), 1);
-        $sharedOpexPerEntity = $sharedOpex / $entityCount;
 
-        // Build per-entity result
-        $result = [];
-        $totals = ['revenue' => 0, 'hpp' => 0, 'opex' => 0, 'net' => 0, 'prod_revenue' => 0, 'service_revenue' => 0];
+        // Consolidated OPEX = normal OPEX (all entities) + shared OPEX (full, not split)
+        $totalNormalOpex = 0;
+        foreach ($opexByEntity as $opex) {
+            $totalNormalOpex += (float) $opex->total;
+        }
+        $consolidatedOpex = $totalNormalOpex + $sharedOpex;
+        $consolidatedNetProfit = $consolidatedGrossProfit - $consolidatedOpex;
 
+        // Internal breakdown per entity (with shared costs distributed)
+        $internalBreakdown = [];
         foreach ($entities as $eid => $entity) {
-            $prodRev = (float) ($prodRevenue[$eid]->revenue ?? 0);
-            $hpp = (float) ($prodRevenue[$eid]->hpp ?? 0);
-            $opex = (float) ($opexByEntity[$eid]->total ?? 0) + $sharedOpexPerEntity;
+            // Product revenue & HPP per entity
+            $entityFinancials = DB::table('sale_item_batches')
+                ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
+                ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
+                ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                ->where('stock_batches.entity_id', $eid)
+                ->where(function ($q) {
+                    $q->whereNull('sales.status')
+                        ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
+                })
+                ->select(
+                    DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
+                    DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
+                )
+                ->first();
+
+            $prodRev = (float) ($entityFinancials->revenue ?? 0);
+            $hpp = (float) ($entityFinancials->hpp ?? 0);
+
+            // Normal OPEX for this entity
+            $normalOpex = (float) ($opexByEntity[$eid]->total ?? 0);
+            // Shared OPEX distributed equally
+            $sharedOpexPerEntity = $sharedOpex / $entityCount;
+            $opex = $normalOpex + $sharedOpexPerEntity;
+
             $gross = $prodRev - $hpp;
             $net = $gross - $opex;
 
-            $result[] = [
+            $internalBreakdown[] = [
                 'entity_id'       => $eid,
                 'entity_name'     => $entity->name,
                 'prod_revenue'    => $prodRev,
-                'service_revenue' => 0, // not allocatable by entity yet
+                'service_revenue' => 0,
                 'total_revenue'   => $prodRev,
                 'hpp'             => $hpp,
                 'gross_profit'    => $gross,
                 'opex'            => $opex,
                 'net_profit'      => $net,
+                'disclaimer'      => 'Analisis internal per gudang — bukan laporan keuangan.',
             ];
-
-            $totals['prod_revenue'] += $prodRev;
-            $totals['revenue'] += $prodRev;
-            $totals['hpp'] += $hpp;
-            $totals['opex'] += $opex;
-            $totals['net'] += $net;
         }
 
-        $totals['gross_profit'] = $totals['revenue'] - $totals['hpp'];
-
         return response()->json([
-            'entities'          => $result,
-            'totals'            => $totals,
-            'service_revenue'   => (float) $serviceRevenue,
-            'entity_count'      => $entityCount,
+            'consolidated'       => [
+                'revenue'      => $consolidatedRevenue,
+                'hpp'          => $totalHpp,
+                'gross_profit' => $consolidatedGrossProfit,
+                'opex'         => $consolidatedOpex,
+                'net_profit'   => $consolidatedNetProfit,
+            ],
+            'internal_breakdown' => $internalBreakdown,
+            'service_revenue'    => $serviceRevenue,
+            'entity_count'       => $entityCount,
         ]);
     }
 
