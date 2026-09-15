@@ -2,13 +2,24 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\JournalException;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
+use App\Services\ExpenseJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ExpenseController extends Controller
 {
+    protected ExpenseJournalService $expenseJournalService;
+
+    public function __construct(ExpenseJournalService $expenseJournalService)
+    {
+        $this->expenseJournalService = $expenseJournalService;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Expense::with(['entity', 'creator']);
@@ -107,14 +118,33 @@ class ExpenseController extends Controller
             return response()->json(['message' => 'Hanya pengeluaran dengan status Pending yang bisa disetujui.'], 422);
         }
 
-        $expense->update([
-            'status'       => 'approved',
-            'approved_by'  => $request->user()->id,
-            'approved_at'  => now(),
-        ]);
+        try {
+            DB::beginTransaction();
 
-        $expense->load(['entity', 'creator', 'approver']);
-        return response()->json($expense);
+            $expense->update([
+                'status'       => 'approved',
+                'approved_by'  => $request->user()->id,
+                'approved_at'  => now(),
+            ]);
+
+            // Posting jurnal dalam transaksi yang sama: jika jurnal gagal
+            // (JournalException), persetujuan ikut batal (rollback).
+            $this->expenseJournalService->createForApproval($expense->fresh());
+
+            DB::commit();
+
+            $expense->load(['entity', 'creator', 'approver']);
+            return response()->json($expense);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('Expense approve journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Persetujuan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function reject(Request $request, Expense $expense): JsonResponse
