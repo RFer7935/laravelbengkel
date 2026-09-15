@@ -16,7 +16,13 @@ use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
-/**
+    /**
+     * Allocation types yang dikenang sebagai "biaya bersama" (dibagi rata antar gudang).
+     * 'Dibagi Rata' adalah nilai utama yang dipakai aplikasi, 'shared' adalah alias legacy.
+     */
+    private const ALLOCATION_SHARED_TYPES = ['Dibagi Rata', 'shared'];
+
+    /**
      * P&L consolidated + internal breakdown per entity.
      * Consolidated: SATU angka untuk seluruh badan usaha.
      * Internal breakdown: rincian per gudang dengan disclaimer.
@@ -63,17 +69,17 @@ class ReportController extends Controller
         $consolidatedRevenue = $totalRevenue + $serviceRevenue;
         $consolidatedGrossProfit = $consolidatedRevenue - $totalHpp;
 
-        // OPEX - normal expenses per entity (not shared)
+        // OPEX - normal expenses per entity (NOT shared allocation types)
         $opexByEntity = Expense::where('status', 'approved')
-            ->where('allocation_type', '!=', 'shared')
+            ->whereNotIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
             ->select('entity_id', DB::raw('SUM(amount) as total'))
             ->groupBy('entity_id')
             ->get()
             ->keyBy('entity_id');
 
-        // Shared expenses - full amount in consolidated, but we need total normal OPEX
+        // Shared expenses - full amount in consolidated, split in internal_breakdown
         $sharedOpex = Expense::where('status', 'approved')
-            ->where('allocation_type', 'shared')
+            ->whereIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
             ->sum('amount');
 
         // Consolidated OPEX = normal OPEX (all entities) + shared OPEX (full, not split)

@@ -191,7 +191,7 @@ class KonsolidasiLaporanTest extends TestCase
 
     /**
      * Test: Profit/Loss consolidated bukan sekadar penjumlahan internal_breakdown
-     * saat ada biaya bersama (shared expenses).
+     * saat ada biaya bersama (Dibagi Rata).
      */
     public function test_profit_loss_consolidated_not_just_sum_of_internal_breakdown(): void
     {
@@ -266,14 +266,14 @@ class KonsolidasiLaporanTest extends TestCase
             'hpp_at_sale' => 100000,
         ]);
 
-        // Create a shared expense (allocation_type = 'shared')
+        // Create a shared expense (allocation_type = 'Dibagi Rata')
         Expense::create([
             'entity_id' => null, // Shared expense
             'category' => 'sewa',
             'description' => 'Sewa kantor utama',
             'amount' => 5000000,
             'status' => 'approved',
-            'allocation_type' => 'shared',
+            'allocation_type' => 'Dibagi Rata',
             'created_at' => now(),
         ]);
 
@@ -304,8 +304,7 @@ class KonsolidasiLaporanTest extends TestCase
         // The consolidated is computed from TOTALS, not from summing per-entity results
         // This matters for products + service revenue where rounding could differ
 
-        // Verify the consolidated opex includes shared expense fully
-        $this->assertGreaterThanOrEqual(5000000, $consolidatedOpex,
+        // Verify the consolidated opex includes shared expense fully        $this->assertGreaterThanOrEqual(5000000, $consolidatedOpex,
             'Consolidated OPEX harus mencakup biaya bersama penuh');
 
         // Check that internal_breakdown has disclaimer
@@ -536,5 +535,44 @@ class KonsolidasiLaporanTest extends TestCase
         // Verify consolidated net worth includes all inventory + cash
         $expectedCash = 111000; // One sale's grand_total
         $this->assertGreaterThanOrEqual($expectedCash, $data['cash_from_sales']);
+    }
+
+    /**
+     * Test: Alias 'shared' tetap dikenali sebagai biaya bersama (legacy compatibility).
+     */
+    public function test_shared_alias_still_recognized_as_allocation_type(): void
+    {
+        // Simpan expense dengan alias lama 'shared'
+        Expense::create([
+            'entity_id' => null,
+            'category' => 'sewa',
+            'description' => 'Biaya bersama alias legacy',
+            'amount' => 3000000,
+            'status' => 'approved',
+            'allocation_type' => 'shared', // alias lama
+            'created_at' => now(),
+        ]);
+
+        // Buat expense normal per entitas
+        Expense::create([
+            'entity_id' => $this->gudang1->id,
+            'category' => 'operasional',
+            'description' => 'Biaya operasional Gudang A',
+            'amount' => 1000000,
+            'status' => 'approved',
+            'allocation_type' => 'Dibagi Rata',
+            'created_at' => now(),
+        ]);
+
+        $response = $this->getJson('/api/reports/profit-loss');
+
+        $response->assertStatus(200);
+
+        $data = $response->json();
+
+        // Consolidated OPEX harus mencakup biaya bersama 'shared' alias
+        $consolidatedOpex = $data['consolidated']['opex'];
+        $this->assertGreaterThanOrEqual(3000000, $consolidatedOpex,
+            'Consolidated OPEX harus mencakup biaya bersama dari alias legacy "shared"');
     }
 }
