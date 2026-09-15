@@ -401,10 +401,8 @@
                 loadSaldoAwal();
             });
 
-            // Reload SPT when entity dropdown changes (pajak - pertahankan reload behavior)
-            document.getElementById('entity-spt')?.addEventListener('change', () => {
-                loadLaporanSPT();
-            });
+            // NOTE: entity-spt auto-reload listener NOT added per pemilik's instruction
+            // to keep pajak block untouched (original fikri code has no such listener)
         });
 
         // ══════════ TAB 1: LABA/RUGI ══════════
