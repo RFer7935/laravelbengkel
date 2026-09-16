@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Entity;
 use App\Models\PhysicalStockLog;
 use App\Models\Product;
@@ -11,6 +12,7 @@ use App\Models\Role;
 use App\Models\SaleItemBatch;
 use App\Models\SaleItem;
 use App\Models\Sale;
+use App\Models\SaleReturnItemBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
@@ -81,22 +83,28 @@ class RestoreOrphanedStockTest extends TestCase
     }
 
     /**
+     * Helper: create a customer (reused by sale/return helpers).
+     */
+    private function createCustomer(): Customer
+    {
+        return Customer::create([
+            'name'          => 'Pelanggan Test',
+            'phone'         => '08123456789',
+            'address'       => 'Jl. Test',
+            'business_type' => 'retail',
+            'price_tier'    => 1,
+        ]);
+    }
+
+    /**
      * Helper: create a sale_item_batches record attached to a proper Sale → SaleItem chain.
      * This is used for batches whose stock deduction IS explained by a real sale.
      */
     private function createSaleItemBatch(StockBatch $batch, float $qty): SaleItemBatch
     {
-        $customer = \App\Models\Customer::create([
-            'name'         => 'Pelanggan Test',
-            'phone'        => '08123456789',
-            'address'      => 'Jl. Test',
-            'business_type' => 'retail',
-            'price_tier'   => 1,
-        ]);
-
         $sale = Sale::create([
             'invoice_number'  => 'INV-TEST-' . uniqid(),
-            'customer_id'     => $customer->id,
+            'customer_id'     => $this->createCustomer()->id,
             'cashier_id'      => $this->user->id,
             'subtotal'        => 120000,
             'discount_amount' => 0,
@@ -110,18 +118,50 @@ class RestoreOrphanedStockTest extends TestCase
         ]);
 
         $saleItem = SaleItem::create([
-            'sale_id'      => $sale->id,
-            'product_id'   => $this->product->id,
-            'quantity'     => $qty,
-            'unit_price'   => 120000,
-            'subtotal'     => 120000,
+            'sale_id'    => $sale->id,
+            'product_id' => $this->product->id,
+            'quantity'   => $qty,
+            'unit_price' => 120000,
+            'subtotal'   => 120000,
         ]);
 
         return SaleItemBatch::create([
-            'sale_item_id'      => $saleItem->id,
-            'stock_batch_id'     => $batch->id,
-            'quantity_deducted'  => $qty,
-            'hpp_at_sale'        => $batch->unit_cost,
+            'sale_item_id'     => $saleItem->id,
+            'stock_batch_id'   => $batch->id,
+            'quantity_deducted' => $qty,
+            'hpp_at_sale'      => $batch->unit_cost,
+        ]);
+    }
+
+    /**
+     * Helper: create a return_item_batches record attached to a proper SalesReturn → ReturnItem chain.
+     * This is used for batches whose stock was returned (added back) by a customer return.
+     */
+    private function createReturnItemBatch(StockBatch $batch, SaleItemBatch $saleItemBatch, float $qty): \App\Models\SaleReturnItemBatch
+    {
+        $saleItem = $saleItemBatch->saleItem;
+
+        $salesReturn = \App\Models\SalesReturn::create([
+            'sale_id'      => $saleItem->sale_id,
+            'customer_id'  => $this->createCustomer()->id,
+            'refunded_by'  => $this->user->id,
+            'refunded_at'  => now(),
+            'reason'       => 'Retur unit rusak',
+            'status'       => 'completed',
+        ]);
+
+        $returnItem = \App\Models\SaleReturnItem::create([
+            'return_id'           => $salesReturn->id,
+            'sale_item_id'        => $saleItem->id,
+            'quantity_returned'   => $qty,
+        ]);
+
+        return \App\Models\SaleReturnItemBatch::create([
+            'return_item_id'    => $returnItem->id,
+            'sale_item_batch_id' => $saleItemBatch->id,
+            'stock_batch_id'    => $batch->id,
+            'quantity_returned'  => $qty,
+            'hpp_at_return'      => $batch->unit_cost,
         ]);
     }
 
@@ -249,5 +289,47 @@ class RestoreOrphanedStockTest extends TestCase
         $this->assertEquals(0.0, $batch2->fresh()->quantity_remaining);
         $this->assertEquals(0, PhysicalStockLog::count());
         $this->assertEquals(0, JournalEntry::count());
+    }
+
+    // ── Regression: fan-out JOIN bug — multiple sale_item_batches rows + 1 return
+    //   With the old LEFT JOIN approach, SUM(return_item_batches.quantity_returned)
+    //   was inflated by the number of sale_item_batches rows (Cartesian product).
+    //   This test ensures the correlated sub-query fix works: a batch whose
+    //   deductions are fully explained by 3 sale rows + 1 return row should
+    //   have yatim = 0 and NOT be restored. ──
+
+    public function test_fanout_join_does_not_inflate_return_quantity(): void
+    {
+        // Batch received 10, remaining 0.
+        // Sale deductions: 5 + 5 + 2 = 12 (3 sale_item_batches rows)
+        // Return: 2 (1 return_item_batches row)
+        // yatim = 10 - 0 - 12 + 2 = 0 → NOT orphaned
+        $batch = $this->createBatch(10, 0, 126000);
+
+        // Create 3 sale_item_batches rows for this batch
+        $sib1 = $this->createSaleItemBatch($batch, 5.0);
+        $sib2 = $this->createSaleItemBatch($batch, 5.0);
+        $sib3 = $this->createSaleItemBatch($batch, 2.0);
+
+        // Create 1 return_item_batches row (returns 2 from the same batch)
+        $this->createReturnItemBatch($batch, $sib3, 2.0);
+
+        // The old buggy query would compute total_returned = 2 * 3 = 6,
+        // giving yatim = 10 - 0 - 12 + 6 = 4 → falsely flagged as orphaned.
+        // The fix (correlated subquery) computes total_returned = 2,
+        // giving yatim = 10 - 0 - 12 + 2 = 0 → NOT orphaned.
+
+        $this->artisan('stock:restore-orphaned')
+            ->assertExitCode(0);
+
+        // Batch must remain unchanged (yatim = 0)
+        $this->assertEquals(0.0, $batch->fresh()->quantity_remaining, 'Batch with fully-explained multi-sale + single return must not be restored.');
+        $this->assertEquals(0, PhysicalStockLog::count(), 'No physical_stock_logs should be created for an explained batch.');
+
+        // Also verify with dry-run
+        $this->artisan('stock:restore-orphaned --dry-run')
+            ->assertExitCode(0);
+
+        $this->assertEquals(0.0, $batch->fresh()->quantity_remaining);
     }
 }

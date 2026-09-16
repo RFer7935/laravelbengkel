@@ -104,8 +104,14 @@ class RestoreOrphanedStockCommand extends Command
     /**
      * Hitung yatim untuk setiap batch.
      *
-     * Menggunakan DB query langsung (bukan Eloquent relationship) agar
-     * konsisten dengan pola kode yang ada dan menghindari N+1.
+     * KRITIS: gunakan correlated subquery (bukan multi-table LEFT JOIN) untuk
+     * masing-masing agregat. JOIN bersamaan ke sale_item_batches,
+     * return_item_batches, dan goods_return_items menyebabkan fan-out
+     * (Cartesian product) yang menghitung ganda jumlah retur:
+     *   contoh: 3 baris sale_item_batches + 1 baris return_item_batches
+     *   → SUM(return_item_batches.quantity_returned) = 2 × 3 = 6 (salah!)
+     *
+     * Dengan correlated subquery, tiap agregat dihitung terisolasi per batch.
      *
      * @return \Illuminate\Support\Collection
      */
@@ -121,21 +127,19 @@ class RestoreOrphanedStockCommand extends Command
                 'sb.quantity_remaining',
                 'sb.unit_cost',
             ])
-            ->selectRaw('COALESCE(SUM(sib.quantity_deducted), 0) as total_sold')
-            ->selectRaw('COALESCE(SUM(rib.quantity_returned), 0) as total_returned')
-            ->selectRaw('COALESCE(SUM(grp.quantity), 0) as total_goods_return')
-            ->leftJoin('sale_item_batches as sib', 'sib.stock_batch_id', '=', 'sb.id')
-            ->leftJoin('return_item_batches as rib', 'rib.stock_batch_id', '=', 'sb.id')
-            ->leftJoin('goods_return_items as grp', 'grp.stock_batch_id', '=', 'sb.id')
-            ->groupBy('sb.id', 'sb.product_id', 'sb.entity_id', 'sb.warehouse_id', 'sb.quantity_received', 'sb.quantity_remaining', 'sb.unit_cost')
-            ->havingRaw(
-                'quantity_received - quantity_remaining - COALESCE(SUM(sib.quantity_deducted), 0) + COALESCE(SUM(rib.quantity_returned), 0) - COALESCE(SUM(grp.quantity), 0) > ?',
+            ->selectRaw('COALESCE((SELECT SUM(sib.quantity_deducted) FROM sale_item_batches sib WHERE sib.stock_batch_id = sb.id), 0) as total_sold')
+            ->selectRaw('COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib WHERE rib.stock_batch_id = sb.id), 0) as total_returned')
+            ->selectRaw('COALESCE((SELECT SUM(grp.quantity) FROM goods_return_items grp WHERE grp.stock_batch_id = sb.id), 0) as total_goods_return')
+            ->whereRaw(
+                'sb.quantity_received - sb.quantity_remaining'
+                . ' - COALESCE((SELECT SUM(sib.quantity_deducted) FROM sale_item_batches sib WHERE sib.stock_batch_id = sb.id), 0)'
+                . ' + COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib WHERE rib.stock_batch_id = sb.id), 0)'
+                . ' - COALESCE((SELECT SUM(grp.quantity) FROM goods_return_items grp WHERE grp.stock_batch_id = sb.id), 0)'
+                . ' > ?',
                 [self::EPSILON]
             )
             ->orderBy('sb.id')
             ->get();
-
-        $batchIds = $rows->pluck('id')->all();
 
         // Eager load product names
         $products = Product::whereIn('id', $rows->pluck('product_id')->unique()->toArray())
