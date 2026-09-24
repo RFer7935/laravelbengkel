@@ -30,7 +30,7 @@ class LedgerBalanceService
      * @param  string|null  $to       Tanggal akhir (eksklusif) Y-m-d, atau null = sampai akhir.
      * @param  int|null     $entityId Filter per gudang (journal_entries.entity_id), atau null = semua.
      * @return array{
-     *     accounts: list<array{id:int, code:string, name:string, type:string, normal_balance:string, debit:float, credit:float, balance:float}>,
+     *     accounts: list<array{id:int, code:string, name:string, type:string, normal_balance:string, debit:float, credit:float, debit_total:float, credit_total:float, balance:float}>,
      *     total_debit: float,
      *     total_credit: float
      * }
@@ -50,19 +50,36 @@ class LedgerBalanceService
         foreach ($accounts as $account) {
             $totals = $this->sumLinesForAccount($account->id, $from, $to, $entityId);
 
-            $isDebit = $account->normal_balance === 'debit';
-            $balance = $isDebit
+            $isDebitNormal = $account->normal_balance === 'debit';
+            $balance = $isDebitNormal
                 ? ($totals['debit'] - $totals['credit'])
                 : ($totals['credit'] - $totals['debit']);
 
-            // Balance selalu magnitude positif dalam arah normal_balance
-            $displayBalance = max(0, $balance);
+            // Signed balance: positive = normal direction, negative = abnormal.
+            // Trial balance rule: if balance >= 0 put in account's normal column;
+            // if balance < 0 put ABS(balance) in the OPPOSITE column.
+            $debitTotal = 0.0;
+            $creditTotal = 0.0;
 
-            if ($isDebit) {
-                $totalDebit += $displayBalance;
+            if ($balance >= 0) {
+                if ($isDebitNormal) {
+                    $debitTotal = $balance;
+                } else {
+                    $creditTotal = $balance;
+                }
             } else {
-                $totalCredit += $displayBalance;
+                $absBalance = abs($balance);
+                if ($isDebitNormal) {
+                    // Debit-normal account with credit balance → opposite (credit) column
+                    $creditTotal = $absBalance;
+                } else {
+                    // Credit-normal account with debit balance → opposite (debit) column
+                    $debitTotal = $absBalance;
+                }
             }
+
+            $totalDebit += $debitTotal;
+            $totalCredit += $creditTotal;
 
             $result[] = [
                 'id'              => $account->id,
@@ -72,7 +89,9 @@ class LedgerBalanceService
                 'normal_balance'  => $account->normal_balance,
                 'debit'           => (float) $totals['debit'],
                 'credit'          => (float) $totals['credit'],
-                'balance'         => (float) $displayBalance,
+                'debit_total'     => (float) $debitTotal,
+                'credit_total'    => (float) $creditTotal,
+                'balance'         => (float) $balance,
             ];
         }
 

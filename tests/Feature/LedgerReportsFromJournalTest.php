@@ -15,12 +15,14 @@ use App\Models\SaleItem;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Expense;
+use App\Models\ChartOfAccount;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Services\SaleJournalService;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\ExpenseJournalService;
 use App\Services\LedgerBalanceService;
+use App\Services\JournalService;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\AccountingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -647,5 +649,74 @@ class LedgerReportsFromJournalTest extends TestCase
         $this->assertNotNull($gudang241100);
         $this->assertEqualsWithDelta(0, $gudang241100['balance'], 1,
             'Derived 4-1100 for gudang2 should be 0 (sale came from gudang1 stock, not gudang2)');
+    }
+
+    /**
+     * Test: A debit-normal account with a credit balance (abnormal) must appear
+     * in the opposite column, making trial balance balanced.
+     * Scenario: Pay supplier from BCA account (credit) with no inflow (debit).
+     */
+    public function test_trial_balance_puts_abnormal_debit_balance_in_credit_column(): void
+    {
+        // Get BCA account (debit-normal)
+        $bcaAccount = ChartOfAccount::where('code', '1-1120')->first();
+        $hutangAccount = ChartOfAccount::where('code', '2-1101')->first();
+
+        $this->assertNotNull($bcaAccount, 'BCA 1-1120 must exist');
+        $this->assertEquals('debit', $bcaAccount->normal_balance, 'BCA is asset, debit-normal');
+
+        // Create supplier for the scenario
+        $supplier = Supplier::create(['name' => 'Supplier Abnormal Test']);
+
+        // Create a journal entry that credits BCA (paying supplier from BCA bank):
+        // Dr 2-1101 Hutang Usaha 1,000,000
+        // Cr 1-1120 BANK BCA 1,000,000
+        // This gives BCA a credit balance (abnormal for debit-normal asset)
+        $journalService = app(JournalService::class);
+
+        $journal = $journalService->createEntry(
+            [
+                'entry_date' => now()->format('Y-m-d'),
+                'posting_period' => now()->format('Y-m'),
+                'description' => 'Pembayaran ke supplier dari BCA - test abnormal balance',
+            ],
+            [
+                ['account_code' => '2-1101', 'debit' => 1000000, 'credit' => 0, 'memo' => 'Utang usaha'],
+                ['account_code' => '1-1120', 'debit' => 0, 'credit' => 1000000, 'memo' => 'BCA credit'],
+            ]
+        );
+
+        $this->assertNotNull($journal, 'Journal should be created');
+
+        // Get trial balance
+        $response = $this->getJson('/api/accounting/trial-balance');
+        $response->assertStatus(200);
+
+        $data = $response->json();
+        $consolidated = $data['consolidated'];
+
+        // Verify balanced
+        $totalDebit = $consolidated['total_debit'];
+        $totalCredit = $consolidated['total_credit'];
+
+        $this->assertEqualsWithDelta(0, $totalDebit - $totalCredit, 0.01,
+            "Trial balance should be balanced: debit={$totalDebit}, credit={$totalCredit}");
+        $this->assertTrue($consolidated['is_balanced'], 'is_balanced must be true');
+
+        // Verify BCA appears in credit column with 1,000,000
+        $bcaAccountInTb = collect($consolidated['accounts'])->firstWhere('code', '1-1120');
+        $this->assertNotNull($bcaAccountInTb, 'BCA should exist in trial balance');
+
+        // Balance should be signed: -1,000,000 (credit balance for debit-normal account)
+        $this->assertEqualsWithDelta(-1000000, $bcaAccountInTb['balance'], 1,
+            'BCA balance should be -1000000 (signed credit balance)');
+
+        // Verify the account contributes to credit_total
+        $this->assertEqualsWithDelta(1000000, $bcaAccountInTb['credit_total'], 1,
+            'BCA should appear in credit column with 1000000');
+
+        // Verify credit column includes BCA's abnormal balance
+        $this->assertEqualsWithDelta(1000000, $totalCredit, 1,
+            'total_credit should include BCA credit column');
     }
 }
