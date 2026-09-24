@@ -97,10 +97,47 @@ class SaleController extends Controller
     /**
      * Show single sale with full detail.
      */
-    public function show(Sale $sale): JsonResponse
+    public function show(Sale $sale, Request $request): JsonResponse
     {
         $sale->load(['customer', 'cashier', 'voidedBy', 'items.product', 'items.itemBatches.stockBatch.entity']);
-        return response()->json($sale);
+
+        $data = $sale->toArray();
+
+        if (!($request->user() && $request->user()->hasRole('super_admin'))) {
+            $data = $this->stripCostFields($data);
+        }
+
+        return response()->json($data);
+    }
+
+    private function stripCostFields(array $data): array
+    {
+        if (isset($data['items']) && is_array($data['items'])) {
+            foreach ($data['items'] as &$item) {
+                if (is_array($item)) {
+                    // Strip hpp from nested product
+                    if (isset($item['product']) && is_array($item['product'])) {
+                        unset($item['product']['hpp']);
+                    }
+
+                    // Strip cost fields from item_batches
+                    if (isset($item['item_batches']) && is_array($item['item_batches'])) {
+                        foreach ($item['item_batches'] as &$batch) {
+                            if (is_array($batch)) {
+                                unset($batch['hpp_at_sale']);
+                                if (isset($batch['stock_batch']) && is_array($batch['stock_batch'])) {
+                                    unset($batch['stock_batch']['purchase_price'], $batch['stock_batch']['unit_cost']);
+                                }
+                            }
+                        }
+                        unset($batch);
+                    }
+                }
+            }
+            unset($item);
+        }
+
+        return $data;
     }
 
     /**

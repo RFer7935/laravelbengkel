@@ -13,26 +13,33 @@ class StockBatchController extends Controller
      * Return available stock batches grouped by product.
      * Used by POS to show real stock from DB.
      */
-    public function available(): JsonResponse
+    public function available(Request $request): JsonResponse
     {
+        $isSuperAdmin = $request->user() && $request->user()->hasRole('super_admin');
+
         $batches = StockBatch::with(['product:id,sku,name,min_stock_threshold', 'entity:id,name'])
             ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
             ->get()
             ->groupBy('product_id')
-            ->map(function ($productBatches, $productId) {
+            ->map(function ($productBatches, $productId) use ($isSuperAdmin) {
                 $product = $productBatches->first()->product;
                 $totalStock = $productBatches->sum('quantity_remaining');
 
-                $batchesDetail = $productBatches->map(function ($b) {
-                    return [
+                $batchesDetail = $productBatches->map(function ($b) use ($isSuperAdmin) {
+                    $detail = [
                         'id' => $b->id,
                         'entity_id' => $b->entity_id,
                         'entity_name' => $b->entity?->name,
                         'quantity_remaining' => (float) $b->quantity_remaining,
-                        'purchase_price' => (float) $b->purchase_price,
                         'received_at' => $b->received_at?->format('Y-m-d'),
                     ];
+
+                    if ($isSuperAdmin) {
+                        $detail['purchase_price'] = (float) $b->purchase_price;
+                    }
+
+                    return $detail;
                 });
 
                 return [
