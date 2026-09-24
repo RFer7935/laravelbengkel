@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Product;
+use App\Models\Customer;
 use App\Models\Setting;
 use App\Services\FifoStockService;
 use App\Services\SaleJournalService;
@@ -151,10 +152,22 @@ class SaleController extends Controller
                 $taxRate = (float) Setting::get('tax_rate', 11);
                 $taxMode = $validated['tax_mode'] ?? 'exclude';
 
+                // If customer selected, force tier from customer's price_tier (ignore browser-sent tier)
+                $customerTier = null;
+                if (!empty($validated['customer_id'])) {
+                    $customer = Customer::find($validated['customer_id']);
+                    if ($customer) {
+                        $customerTier = (int) $customer->price_tier;
+                    }
+                }
+
                 foreach ($validated['items'] as $index => $item) {
                     // D1: Price lock - server determines price from product tier
                     $product = Product::findOrFail($item['product_id']);
                     $tier = $item['price_tier_used'] ?? 1;
+                    if ($customerTier !== null) {
+                        $tier = $customerTier;
+                    }
                     $unitPrice = (float) $product->{'price_tier_' . $tier};
 
                     $itemLineTotal = $item['quantity'] * $unitPrice;
