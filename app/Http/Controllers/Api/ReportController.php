@@ -44,40 +44,18 @@ class ReportController extends Controller
         $entities = Entity::all()->keyBy('id');
         $entityCount = max($entities->count(), 1);
 
-        // Total product revenue & HPP (consolidated - ALL entities including NULL)
-        $totalFinancials = DB::table('sale_item_batches')
-            ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
-            ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
-            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereBetween('sales.created_at', [$from, $to])
-            ->select(
-                DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
-                DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
-            )
-            ->first();
+        // ── Consolidated P&L read from journal_entries + journal_lines (source of truth) ──
+        // Captures sale returns (4-1600), HPP reversal (5-1300 Cr), stock adjustments
+        // (5-2201 surplus / 5-2202 shortage) and OPEX (6-xxxx, incl. payroll 6-3001) —
+        // all of which the old derived calculation missed.
+        $pnl = $this->journalPnL($from, $to);
 
-        $totalRevenue = (float) ($totalFinancials->revenue ?? 0);
-        $totalHpp = (float) ($totalFinancials->hpp ?? 0);
+        $consolidatedRevenue = $pnl['netSales'] + $pnl['serviceRevenue'];
+        $consolidatedGrossProfit = $consolidatedRevenue - $pnl['hpp'];
+        $consolidatedOpex = $pnl['opex'];
+        $consolidatedNetProfit = $pnl['netProfit'];
 
-        // Service revenue (not linked to stock_batches) - goes fully to consolidated
-        $serviceRevenue = DB::table('sale_items')
-            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->join('products', 'products.id', '=', 'sale_items.product_id')
-            ->where('products.product_type', 'service')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereBetween('sales.created_at', [$from, $to])
-            ->select(DB::raw('COALESCE(SUM(sale_items.subtotal), 0) as total'))
-            ->first()
-            ->total ?? 0;
-
-        $serviceRevenue = (float) $serviceRevenue;
-
-        // Consolidated revenue = product revenue + service revenue
-        $consolidatedRevenue = $totalRevenue + $serviceRevenue;
-        $consolidatedGrossProfit = $consolidatedRevenue - $totalHpp;
-
-        // OPEX - normal expenses per entity (NOT shared allocation types)
+        // OPEX by entity & shared (kept for the per-warehouse internal breakdown below)
         $opexByEntity = Expense::where('status', 'approved')
             ->whereNotIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
             ->whereBetween('expense_date', [$from, $to])
@@ -86,21 +64,13 @@ class ReportController extends Controller
             ->get()
             ->keyBy('entity_id');
 
-        // Shared expenses - full amount in consolidated, split in internal_breakdown
         $sharedOpex = Expense::where('status', 'approved')
             ->whereIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
             ->whereBetween('expense_date', [$from, $to])
             ->sum('amount');
 
-        // Consolidated OPEX = normal OPEX (all entities) + shared OPEX (full, not split)
-        $totalNormalOpex = 0;
-        foreach ($opexByEntity as $opex) {
-            $totalNormalOpex += (float) $opex->total;
-        }
-        $consolidatedOpex = $totalNormalOpex + $sharedOpex;
-        $consolidatedNetProfit = $consolidatedGrossProfit - $consolidatedOpex;
-
-        // Internal breakdown per entity (with shared costs distributed)
+        // Internal breakdown per entity (OLD derived calculation — sale journals have
+        // entity_id NULL, so per-warehouse revenue stays attributed via stock_batches).
         $internalBreakdown = [];
         foreach ($entities as $eid => $entity) {
             // Product revenue & HPP per entity
@@ -145,20 +115,122 @@ class ReportController extends Controller
 
         return response()->json([
             'consolidated'       => [
-                'revenue'      => $consolidatedRevenue,
-                'hpp'          => $totalHpp,
-                'gross_profit' => $consolidatedGrossProfit,
-                'opex'         => $consolidatedOpex,
-                'net_profit'   => $consolidatedNetProfit,
+                'revenue'      => round($consolidatedRevenue, 2),
+                'hpp'          => round($pnl['hpp'], 2),
+                'gross_profit' => round($consolidatedGrossProfit, 2),
+                'opex'         => round($consolidatedOpex, 2),
+                'net_profit'   => round($consolidatedNetProfit, 2),
             ],
             'internal_breakdown' => $internalBreakdown,
-            'service_revenue'    => $serviceRevenue,
+            'service_revenue'    => round($pnl['serviceRevenue'], 2),
+            'sales_returns'      => round($pnl['salesReturns'], 2),
+            'stock_adjustments'  => round($pnl['stockAdjustments'], 2),
+            'other_income'       => round($pnl['otherIncome'], 2),
+            'other_expense'      => round($pnl['otherExpense'], 2),
+            'lines'              => $pnl['lines'],
             'entity_count'       => $entityCount,
             'period'             => [
                 'from' => $from->format('Y-m-d'),
                 'to'   => $to->format('Y-m-d'),
             ],
         ]);
+    }
+
+    /**
+     * Aggregated P&L computed from journal_entries + journal_lines (consolidated: no
+     * entity filter — sale journals carry entity_id NULL, warehouse journals carry
+     * entity_id; both are summed so the consolidated number is the whole business).
+     *
+     * Code PREFIXES from the shared chart (database/seeders/ChartOfAccountsPdfSeeder.php):
+     *   4-1 net sales  (4-1100/4-1101 revenue; 4-1500 POTONGAN & 4-1600 RETUR as contra)
+     *   4-2 service revenue (4-2000)
+     *   5-1 HPP        (5-1300; 5-1600 retur beli, 5-199X01 potongan beli as contra)
+     *   5-2 stock adjustments (5-2201 surplus, 5-2202 shortage, 5-2100/5-2200)
+     *   6-  OPEX       (incl. 6-3001 payroll)
+     *   7-  other income ; 8-  other expense
+     *
+     * Profit contribution per account = credit - debit. This holds for revenue AND
+     * contra accounts alike (a debit to 4-1600 still reduces profit), so Σ(credit-debit)
+     * over all income-statement accounts equals net_profit.
+     */
+    private function journalPnL(Carbon $from, Carbon $to): array
+    {
+        $rows = DB::table('journal_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'journal_lines.account_id')
+            ->where('coa.entity_id', null)
+            ->where('coa.is_active', true)
+            ->whereIn('coa.group_code', [4, 5, 6, 7, 8])
+            ->whereDate('journal_entries.entry_date', '>=', $from->format('Y-m-d'))
+            ->whereDate('journal_entries.entry_date', '<=', $to->format('Y-m-d'))
+            ->groupBy('coa.code', 'coa.name', 'coa.type', 'coa.normal_balance', 'coa.group_code')
+            ->select(
+                'coa.code',
+                'coa.name',
+                'coa.type',
+                'coa.normal_balance',
+                'coa.group_code',
+                DB::raw('COALESCE(SUM(journal_lines.debit), 0) as debit'),
+                DB::raw('COALESCE(SUM(journal_lines.credit), 0) as credit'),
+            )
+            ->orderBy('coa.code')
+            ->get();
+
+        $netSales = $serviceRevenue = $hpp = $opex = $otherIncome = $otherExpense = $returns = 0.0;
+        $stockAdjustments = 0.0;
+        $lines = [];
+        $netProfit = 0.0;
+
+        foreach ($rows as $r) {
+            $debit = (float) $r->debit;
+            $credit = (float) $r->credit;
+            $net = $credit - $debit; // contribution to net profit
+            $netProfit += $net;
+
+            $lines[] = [
+                'code'   => $r->code,
+                'name'   => $r->name,
+                'type'   => $r->type,
+                'debit'  => round($debit, 2),
+                'credit' => round($credit, 2),
+                'net'    => round($net, 2),
+            ];
+
+            // 4-1600 RETUR JUAL amount (capture before the 4-1 bucket; 4-16 ⊂ 4-1).
+            if (str_starts_with($r->code, '4-16')) {
+                $returns += $net; // debit-driven → negative; flipped below to a positive magnitude
+            }
+            if (str_starts_with($r->code, '4-1')) {
+                $netSales += $net;
+            } elseif (str_starts_with($r->code, '4-2')) {
+                $serviceRevenue += $net;
+            } elseif (str_starts_with($r->code, '5-1')) {
+                $hpp += $net;
+            } elseif (str_starts_with($r->code, '5-2')) {
+                $hpp += $net;
+                $stockAdjustments += $net;
+            } elseif (str_starts_with($r->code, '6-')) {
+                $opex += $net;
+            } elseif (str_starts_with($r->code, '7-')) {
+                $otherIncome += $net;
+            } elseif (str_starts_with($r->code, '8-')) {
+                $otherExpense += $net;
+            }
+        }
+
+        // Cost buckets are accumulated in profit-direction (negative); flip to cost-direction.
+        return [
+            'netSales'         => round($netSales, 2),
+            'serviceRevenue'   => round($serviceRevenue, 2),
+            'hpp'              => round(-$hpp, 2),           // 5-1xxx + net 5-2xxx (positive cost)
+            'stockAdjustments' => round(-$stockAdjustments, 2), // net 5-2xxx (neg = surplus income)
+            'opex'             => round(-$opex, 2),
+            'otherIncome'      => round($otherIncome, 2),
+            'otherExpense'     => round(-$otherExpense, 2),
+            'salesReturns'     => round(-$returns, 2),        // magnitude of retur jual
+            'netProfit'        => round($netProfit, 2),       // = Σ(credit - debit) over P&L
+            'lines'            => $lines,
+        ];
     }
 
     /**

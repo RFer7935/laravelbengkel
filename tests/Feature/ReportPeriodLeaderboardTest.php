@@ -13,6 +13,8 @@ use App\Models\StockBatch;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Expense;
+use App\Services\SaleJournalService;
+use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\Auth;
  * Tests for P6 Reports: period filter, completed-only revenue,
  * mechanic leaderboard, sales recap, purchase recap.
  *
- * Tests dir .gitignored; git add -f required.
+ * Tests dir is .gitignored; git add -f required.
  */
 class ReportPeriodLeaderboardTest extends TestCase
 {
@@ -32,12 +34,14 @@ class ReportPeriodLeaderboardTest extends TestCase
     protected Entity $gudang2;
     protected Supplier $supplier;
     protected Unit $unit;
+    protected SaleJournalService $saleJournalService;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seed(RoleSeeder::class);
+        $this->seed(ChartOfAccountsPdfSeeder::class);
         $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
         $this->user = User::factory()->create([
             'role_id' => $superAdminRole->id,
@@ -54,6 +58,8 @@ class ReportPeriodLeaderboardTest extends TestCase
         ]);
 
         $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
+
+        $this->saleJournalService = app(SaleJournalService::class);
     }
 
     protected function createProduct(float $price, string $type = 'product'): Product
@@ -134,6 +140,9 @@ class ReportPeriodLeaderboardTest extends TestCase
             'hpp_at_sale' => 50000,
         ]);
 
+        // Create journal for outside sale (entry_date in previous month → excluded)
+        $this->saleJournalService->createForCompletedSale($saleOutside);
+
         // Create sale inside range (current month)
         $saleInside = $this->createSale(150000, 'completed', '-IN');
         SaleItem::create([
@@ -148,6 +157,9 @@ class ReportPeriodLeaderboardTest extends TestCase
             'quantity_deducted' => 1,
             'hpp_at_sale' => 50000,
         ]);
+
+        // Create journal for inside sale (entry_date current month → included)
+        $this->saleJournalService->createForCompletedSale($saleInside);
 
         // Call with current month range
         $from = now()->startOfMonth()->format('Y-m-d');
@@ -217,6 +229,9 @@ class ReportPeriodLeaderboardTest extends TestCase
             'quantity_deducted' => 1,
             'hpp_at_sale' => 50000,
         ]);
+
+        // Create journal only for completed sale (draft/in-progress/cancelled don't get journals)
+        $this->saleJournalService->createForCompletedSale($saleCompleted);
 
         $response = $this->getJson('/api/reports/profit-loss');
         $response->assertStatus(200);

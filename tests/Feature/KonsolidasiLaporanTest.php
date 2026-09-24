@@ -13,6 +13,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Expense;
 use App\Models\CashierLog;
+use App\Services\ExpenseJournalService;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,7 @@ class KonsolidasiLaporanTest extends TestCase
     protected Entity $gudang2;
     protected Supplier $supplier;
     protected Unit $unit;
+    protected ExpenseJournalService $expenseJournalService;
 
     protected function setUp(): void
     {
@@ -55,6 +57,8 @@ class KonsolidasiLaporanTest extends TestCase
         ]);
 
         $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
+
+        $this->expenseJournalService = app(ExpenseJournalService::class);
     }
 
     protected function createProduct(float $price, float $stock = 10, string $type = 'product'): Product
@@ -288,7 +292,7 @@ class KonsolidasiLaporanTest extends TestCase
         ]);
 
         // Create a shared expense (allocation_type = 'Dibagi Rata')
-        Expense::create([
+        $sharedExpense = Expense::create([
             'entity_id' => null,
             'category' => 'sewa',
             'description' => 'Sewa kantor utama',
@@ -299,6 +303,8 @@ class KonsolidasiLaporanTest extends TestCase
             'created_by' => $this->user->id,
             'created_at' => now(),
         ]);
+        // Journal the expense so consolidated OPEX reads it from journal_lines
+        $this->expenseJournalService->createForApproval($sharedExpense);
 
         // Call profit loss API
         $response = $this->getJson('/api/reports/profit-loss');
