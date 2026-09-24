@@ -144,10 +144,14 @@
                                     <span class="text-slate-400 font-semibold">Komisi Servis:</span>
                                     <span id="calc-commission" class="text-emerald-600 font-bold">Rp 0</span>
                                 </div>
-                                <div class="flex justify-between">
-                                    <span class="text-slate-400 font-semibold">Potongan Kasbon:</span>
-                                    <span id="calc-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
-                                </div>
+                                 <div class="flex justify-between">
+                                     <span class="text-slate-400 font-semibold">Potongan Kasbon:</span>
+                                     <span id="calc-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
+                                 </div>
+                                 <div class="flex justify-between">
+                                     <span class="text-slate-400 font-semibold">Potongan Cicilan Utang:</span>
+                                     <span id="calc-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                                 </div>
                                 <div class="border-t border-slate-200 pt-3 flex justify-between text-sm font-extrabold">
                                     <span class="text-slate-700">Gaji Bersih:</span>
                                     <span id="calc-net" class="text-[#12A26A]">Rp 0</span>
@@ -162,8 +166,18 @@
                                 <span>Bayar Gaji & Cetak Slip</span>
                             </button>
                         </div>
-                    </div>
-                </div>
+                     </div>
+
+                     <!-- Kasbon Menunggu Persetujuan -->
+                     <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                         <h3 class="text-lg font-bold text-slate-800 mb-2">Kasbon Menunggu Persetujuan</h3>
+                         <p class="text-slate-400 text-xs mb-4">Kasbon yang belum disetujui.</p>
+
+                         <div id="kasbon-pending-list" class="space-y-2 text-xs">
+                             <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
+                         </div>
+                     </div>
+                 </div>
 
             </div>
         </div>
@@ -211,8 +225,8 @@
                             <span class="text-[9px] font-bold text-[#12A26A] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100/50 uppercase block w-fit mt-1">Lunas / Terbayar</span>
                         </div>
                         <div class="text-right text-xs text-slate-500">
-                            <div class="font-bold">No. Slip: SLP/202605/004</div>
-                            <div>Tanggal: 25 Mei 2026</div>
+                            <div class="font-bold" id="modal-slip-number">No. Slip: SLP/--/--/---</div>
+                            <div id="modal-slip-date">Tanggal: -</div>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-4 text-xs">
@@ -244,10 +258,14 @@
                             <span>Keterangan Potongan</span>
                             <span>Jumlah (Rp)</span>
                         </div>
-                        <div class="flex justify-between">
-                            <span class="text-slate-500">Potongan Pelunasan Kasbon</span>
-                            <span id="modal-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
-                        </div>
+                         <div class="flex justify-between">
+                             <span class="text-slate-500">Potongan Pelunasan Kasbon</span>
+                             <span id="modal-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
+                         </div>
+                         <div class="flex justify-between">
+                             <span class="text-slate-500">Potongan Cicilan Utang</span>
+                             <span id="modal-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                         </div>
                     </div>
                     <div class="border-t border-slate-300 pt-4 flex justify-between items-baseline">
                         <span class="text-xs font-bold text-slate-700">GAJI BERSIH (NET SALARY)</span>
@@ -514,8 +532,9 @@
                 const data = await res.json();
                 document.getElementById('calc-base').innerText = formatRp(data.base_salary);
                 document.getElementById('calc-commission').innerText = formatRp(data.commission_amount);
-                document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
-                document.getElementById('calc-net').innerText = formatRp(data.net_salary);
+                 document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                 document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 document.getElementById('calc-net').innerText = formatRp(data.net_salary);
                 payBtn.disabled = false;
                 payBtn.className = "w-full bg-[#006341] hover:bg-[#005034] text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm cursor-pointer";
             } catch (err) {
@@ -611,6 +630,7 @@
             if (!selectedEmployee) return;
             const now = new Date();
             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const yearMonth = month.replace('-', '');
             try {
                 const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal');
@@ -621,8 +641,28 @@
                 document.getElementById('modal-base-salary').innerText = formatRp(data.base_salary);
                 document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
                 document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('modal-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
                 document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
                 document.getElementById('modal-emp-sign').innerText = emp.name;
+
+                // Set slip number from payroll response if exists
+                const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
+                if (existingRes.ok) {
+                    const existingPayrolls = await existingRes.json();
+                    const existing = existingPayrolls.find(p => p.period_month === month);
+                    if (existing) {
+                        const id = String(existing.id).padStart(3, '0');
+                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                        document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
+                    } else {
+                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
+                        document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                    }
+                } else {
+                    document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
+                    document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                }
+
                 document.getElementById('slip-modal').classList.remove('hidden');
             } catch (err) {
                 showToast('Gagal buka slip: ' + err.message);
@@ -638,6 +678,7 @@
             if (!selectedEmployee) return;
             const now = new Date();
             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const yearMonth = month.replace('-', '');
             try {
                 const res = await fetch('/api/payrolls', {
                     method: 'POST',
@@ -648,10 +689,17 @@
                     const errData = await res.json();
                     throw new Error(errData.message || 'Gagal bayar');
                 }
+                const resp = await res.json();
+                const payroll = resp.data;
+                const id = String(payroll.id).padStart(3, '0');
+                document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at).toLocaleDateString('id-ID')}`;
                 showToast('Slip gaji berhasil dicetak & dibayarkan!');
+                window.print();
                 document.getElementById('calc-base').innerText = 'Rp 0';
                 document.getElementById('calc-commission').innerText = 'Rp 0';
                 document.getElementById('calc-kasbon').innerText = 'Rp 0';
+                document.getElementById('calc-debt').innerText = 'Rp 0';
                 document.getElementById('calc-net').innerText = 'Rp 0';
                 document.getElementById('pay-btn').disabled = true;
                 document.getElementById('pay-btn').className = "w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all text-sm";
@@ -662,12 +710,73 @@
             }
         };
 
+        // ========== Pending Kasbon ==========
+        async function loadPendingKasbons() {
+            const container = document.getElementById('kasbon-pending-list');
+            try {
+                const res = await fetch('/api/kasbons?status=pending', { headers: csrfHeaders() });
+                if (!res.ok) throw new Error('Gagal memuat kasbon');
+                const kasbons = await res.json();
+                renderPendingKasbons(kasbons);
+            } catch (err) {
+                container.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">Gagal memuat kasbon.</div>';
+            }
+        }
+
+        function renderPendingKasbons(kasbons) {
+            const container = document.getElementById('kasbon-pending-list');
+            if (!kasbons.length) {
+                container.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">Tidak ada kasbon menunggu.</div>';
+                return;
+            }
+            container.innerHTML = kasbons.map(k => `
+                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <div>
+                        <div class="font-semibold text-slate-800">${k.employee?.name || 'Kasbon'} - Rp ${formatRp(k.amount)}</div>
+                        <div class="text-[10px] text-slate-500">${k.reason || 'Tanpa alasan'}</div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="approveKasbon(${k.id})" class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-200">Setujui</button>
+                        <button onclick="rejectKasbon(${k.id})" class="px-3 py-1 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200">Tolak</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function approveKasbon(id) {
+            try {
+                const res = await fetch(`/api/kasbons/${id}/approve`, {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                });
+                if (!res.ok) throw new Error('Gagal');
+                showToast('Kasbon disetujui!');
+                loadPendingKasbons();
+            } catch (err) {
+                showToast('Gagal setujui kasbon: ' + err.message);
+            }
+        }
+
+        async function rejectKasbon(id) {
+            try {
+                const res = await fetch(`/api/kasbons/${id}/reject`, {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                });
+                if (!res.ok) throw new Error('Gagal');
+                showToast('Kasbon ditolak!');
+                loadPendingKasbons();
+            } catch (err) {
+                showToast('Gagal tolak kasbon: ' + err.message);
+            }
+        }
+
         // ========== Init ==========
-        document.addEventListener('DOMContentLoaded', () => loadSummary('monthly'));
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSummary('monthly');
+            loadPendingKasbons();
+        });
     </script>
-    @include('partials.footer-scripts')
-</body>
-</html>
     @include('partials.footer-scripts')
 </body>
 </html>
