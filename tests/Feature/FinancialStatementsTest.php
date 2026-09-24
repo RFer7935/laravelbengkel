@@ -104,7 +104,8 @@ class FinancialStatementsTest extends TestCase
         $grJournalService->createForReceiving($gr);
 
         // Test balance sheet
-        $response = $this->getJson('/api/financial-statements/balance-sheet?to=' . now()->format('Y-m-d'));
+        $toDate = now()->addDay()->format('Y-m-d');
+        $response = $this->getJson('/api/financial-statements/balance-sheet?to=' . $toDate);
         $response->assertStatus(200);
 
         $data = $response->json();
@@ -194,10 +195,10 @@ class FinancialStatementsTest extends TestCase
         $saleJournalService = app(\App\Services\SaleJournalService::class);
         $saleJournalService->createForCompletedSale($sale);
 
-        // Expense (creates journal: Dr 6-4002 Opex, Cr 1-1110 Kas)
+        // Expense (creates journal: Dr Kebersihan (6-4002), Cr 1-1110 Kas)
         $expense = Expense::create([
             'description' => 'Test expense',
-            'category' => 'Operasional',
+            'category' => 'Kebersihan',
             'amount' => 10000,
             'entity_id' => $this->gudang1->id,
             'expense_date' => now()->subDay()->format('Y-m-d'),
@@ -210,7 +211,9 @@ class FinancialStatementsTest extends TestCase
         $expenseJournalService->createForApproval($expense);
 
         // Test income statement
-        $response = $this->getJson('/api/financial-statements/income-statement?from=' . now()->subDays(10)->format('Y-m-d') . '&to=' . now()->format('Y-m-d'));
+        $fromDate = now()->subDays(10)->format('Y-m-d');
+        $toDate = now()->addDay()->format('Y-m-d');
+        $response = $this->getJson('/api/financial-statements/income-statement?from=' . $fromDate . '&to=' . $toDate);
         $response->assertStatus(200);
 
         $data = $response->json();
@@ -309,7 +312,7 @@ class FinancialStatementsTest extends TestCase
 
         // Test cash flow
         $from = now()->subDays(5)->format('Y-m-d');
-        $to = now()->format('Y-m-d');
+        $to = now()->addDay()->format('Y-m-d');
 
         $response = $this->getJson('/api/financial-statements/cash-flow?from=' . $from . '&to=' . $to);
         $response->assertStatus(200);
@@ -402,7 +405,7 @@ class FinancialStatementsTest extends TestCase
 
         // Test equity changes
         $from = now()->subDays(5)->format('Y-m-d');
-        $to = now()->format('Y-m-d');
+        $to = now()->addDay()->format('Y-m-d');
 
         $response = $this->getJson('/api/financial-statements/equity-changes?from=' . $from . '&to=' . $to);
         $response->assertStatus(200);
