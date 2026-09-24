@@ -117,12 +117,13 @@ class SaleController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
-            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.unit_price' => 'nullable|numeric|min:0', // D1: ignored, price locked server-side
             'items.*.discount_amount' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|in:fixed,percentage',
             'items.*.custom_print_name' => 'nullable|string|max:255',
             'items.*.price_tier_used' => 'nullable|integer|between:1,4',
             'items.*.is_damaged' => 'nullable|boolean',
+            'items.*.note' => 'nullable|string|max:500', // D8: item note
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'mode' => 'nullable|in:purchase,install',
@@ -151,22 +152,31 @@ class SaleController extends Controller
                 $taxMode = $validated['tax_mode'] ?? 'exclude';
 
                 foreach ($validated['items'] as $index => $item) {
-                    $itemSubtotal = $item['quantity'] * $item['unit_price'];
+                    // D1: Price lock - server determines price from product tier
+                    $product = Product::findOrFail($item['product_id']);
+                    $tier = $item['price_tier_used'] ?? 1;
+                    $unitPrice = (float) $product->{'price_tier_' . $tier};
+
+                    $itemLineTotal = $item['quantity'] * $unitPrice;
                     $itemDiscount = 0;
 
                     if (isset($item['discount_amount']) && $item['discount_amount'] > 0) {
                         if (($item['discount_type'] ?? 'fixed') === 'percentage') {
-                            $itemDiscount = $itemSubtotal * ($item['discount_amount'] / 100);
+                            $itemDiscount = $itemLineTotal * ($item['discount_amount'] / 100);
                         } else {
                             $itemDiscount = $item['discount_amount'];
                         }
                     }
 
-                    $itemSubtotal -= $itemDiscount;
+                    // D1: Clamp discount to never exceed line subtotal
+                    if ($itemDiscount > $itemLineTotal) {
+                        $itemDiscount = $itemLineTotal;
+                    }
+
+                    $itemSubtotal = $itemLineTotal - $itemDiscount;
                     $subtotal += $itemSubtotal;
 
                     // Per-item tax (PPN): exempt products & "none" mode = 0
-                    $product = Product::find($item['product_id']);
                     $isExempt = $product && $product->is_tax_exempt;
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
                     $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
@@ -177,11 +187,12 @@ class SaleController extends Controller
                     $itemsData[] = [
                         'product_id' => $item['product_id'],
                         'quantity' => $item['quantity'],
-                        'unit_price' => $item['unit_price'],
-                        'discount_amount' => $item['discount_amount'] ?? 0,
+                        'unit_price' => $unitPrice,
+                        'discount_amount' => round($itemDiscount, 2),
                         'discount_type' => $item['discount_type'] ?? 'fixed',
                         'custom_print_name' => $item['custom_print_name'] ?? null,
-                        'price_tier_used' => $item['price_tier_used'] ?? null,
+                        'note' => $item['note'] ?? null,
+                        'price_tier_used' => $tier,
                         'is_damaged' => $item['is_damaged'] ?? false,
                         'subtotal' => $itemSubtotal,
                         'tax_amount' => round($itemTaxAmount, 2),

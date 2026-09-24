@@ -158,14 +158,17 @@
                             <span>Subtotal</span>
                             <span id="cart-subtotal" class="text-slate-800 font-bold">Rp0</span>
                         </div>
-                        <div class="flex justify-between items-center">
-                            <span>Diskon Global</span>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-slate-400 font-medium">-</span>
-                                <input type="number" id="cart-global-discount" oninput="updateTotals()" value="0" min="0" max="100" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
-                                <span class="text-slate-400 font-medium">%</span>
-                            </div>
-                        </div>
+                         <div class="flex justify-between items-center">
+                             <span>Diskon Global</span>
+                             <div class="flex items-center gap-1.5">
+                                 <span class="text-slate-400 font-medium">-</span>
+                                 <input type="number" id="cart-global-discount" oninput="updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
+                                 <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                     <option value="percentage">%</option>
+                                     <option value="fixed">Rp</option>
+                                 </select>
+                             </div>
+                         </div>
                         <div class="flex justify-between items-center">
                             <span>Pajak</span>
                             <select id="cart-tax-mode" onchange="setTaxMode(this.value)" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
@@ -713,10 +716,13 @@
             togglePlateRequired();
             updateReceiptCustomerDisplay();
         }
+        
+        // ── Local date helper (avoids UTC day-rollover before 07:00 WIB) ──
+        function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
         // ── Load Today's Sales History ──
         function loadTodaySales() {
-            const today = new Date().toISOString().split('T')[0];
+            const today = localToday();
             const tbody = document.getElementById('sales-today-body');
             tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
 
@@ -742,15 +748,15 @@
                             <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
                             <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
                             <td class="py-3 pr-2 text-center">
-                                <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
-                                    ${s.status === 'void' ? 'Void' : 'Selesai'}
-                                </span>
-                            </td>
-                            <td class="py-3 text-right flex gap-1 justify-end">
-                                <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.02 48.02 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
-                                </button>
-                                ${s.status !== 'void' ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
+                                 <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
+                                     ${(s.status === 'void' || s.status === 'voided') ? 'Void' : 'Selesai'}
+                                 </span>
+                             </td>
+                             <td class="py-3 text-right flex gap-1 justify-end">
+                                 <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
+                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+                                 </button>
+                                 ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                             </td>
                         </tr>
                     `).join('');
@@ -1200,7 +1206,7 @@
             const list = document.getElementById("pos-mechanic-list");
             list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Memuat mekanik...</div>";
 
-            fetch('/api/attendances?date=' + new Date().toISOString().split('T')[0])
+            fetch('/api/attendances?date=' + localToday())
                 .then(r => r.json())
                 .then(attendance => {
                     list.innerHTML = "";
@@ -1208,13 +1214,7 @@
                     const activeMechs = (attendance || []).filter(a => a.status === 'present' || a.status === 'Hadir');
                     
                     if (activeMechs.length === 0) {
-                        // Fallback: show all employees
-                        fetch('/api/employees')
-                            .then(r => r.json())
-                            .then(emps => {
-                                renderMechanicCards(emps);
-                            })
-                            .catch(() => renderMechanicCards([]));
+                        list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Belum ada montir yang absen Hadir hari ini</div>";
                         return;
                     }
                     renderMechanicCards(activeMechs.map(a => ({
@@ -1568,7 +1568,8 @@
                     product: product,
                     price: price,
                     qty: 1,
-                    discount: 0
+                    discount: 0,
+                    discountType: 'fixed'
                 });
             }
             renderCart();
@@ -1606,7 +1607,7 @@
                 }
                 
                 const customName = item.customPrintName || item.product.name;
-                const itemSubtotal = (item.price * item.qty) - item.discount;
+                const itemSubtotal = (item.price * item.qty) - itemDiscountRp(item);
                 const div = document.createElement("div");
                 div.className = "flex flex-col py-3 border-b border-slate-50 space-y-2";
                 
@@ -1619,10 +1620,9 @@
                             <div class="text-left">
                                 <input type="text" value="${customName}" oninput="updateCustomPrintName(${index}, this.value)"
                                     class="text-xs font-bold text-slate-800 leading-tight max-w-[130px] bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">
-                                <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
-                                    @ <input type="number" value="${item.price}" oninput="updateCustomPrice(${index}, this.value)" min="0"
-                                        class="w-16 inline-block bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none text-[9px] font-semibold text-slate-400 focus:text-slate-800 px-1 py-0.5">
-                                </span>
+                                 <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
+                                     @ <span class="text-[9px] font-semibold text-slate-400">${formatRp(item.price)}</span>
+                                 </span>
                             </div>
                         </div>
                         
@@ -1637,11 +1637,16 @@
                     </div>
                     
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
-                        <div class="flex items-center gap-1">
-                            <span class="text-slate-400 font-semibold">Diskon:</span>
-                            <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this.value)" min="0" max="${item.price * item.qty}"
-                                class="w-20 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
-                        </div>
+                         <div class="flex items-center gap-1">
+                             <span class="text-slate-400 font-semibold">Diskon:</span>
+                             <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this.value)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
+                                 class="w-16 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
+                             <select onchange="updateItemDiscountType(${index}, this.value)"
+                                 class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                 <option value="fixed" ${item.discountType === 'fixed' ? 'selected' : ''}>Rp</option>
+                                 <option value="percentage" ${item.discountType === 'percentage' ? 'selected' : ''}>%</option>
+                             </select>
+                         </div>
                         <div class="flex items-center gap-1 flex-1">
                             <input type="text" value="${item.note || ''}" oninput="updateItemNote(${index}, this.value)" placeholder="Catatan item..."
                                 class="w-full max-w-[150px] px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] focus:outline-none focus:border-emerald-600 focus:bg-white">
@@ -1688,17 +1693,19 @@
             cart[index].note = val;
         }
 
-        function updateCustomPrice(index, val) {
-            const price = parseInt(val) || 0;
-            cart[index].price = price;
+        function updateItemDiscountType(index, val) {
+            // When switching type, reset discount to 0 to avoid stale values
+            // (e.g., 5000 Rp is not meaningfully convertible to %)
+            cart[index].discountType = val;
+            cart[index].discount = 0;
             renderCart();
         }
 
         function updateItemDiscount(index, val) {
-            let discount = parseInt(val) || 0;
+            let discount = parseFloat(val) || 0;
             const item = cart[index];
-            const maxDiscount = item.price * item.qty;
-            if (discount > maxDiscount) discount = maxDiscount;
+            const maxVal = (item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty;
+            if (discount > maxVal) discount = maxVal;
             if (discount < 0) discount = 0;
             item.discount = discount;
             updateTotals();
@@ -1715,8 +1722,12 @@
                 return;
             }
             item.qty += amount;
-            if (item.discount > item.price * item.qty) {
-                item.discount = item.price * item.qty;
+            // Clamp discount based on type
+            if ((item.discountType || 'fixed') === 'percentage') {
+                if (item.discount > 100) item.discount = 100;
+            } else {
+                const maxDisc = item.price * item.qty;
+                if (item.discount > maxDisc) item.discount = maxDisc;
             }
             renderCart();
         }
@@ -1764,9 +1775,23 @@
             updateTotals();
         });
 
+        // Helper: item discount in Rupiah.
+        // fixed  → item.discount is Rupiah.
+        // percentage → item.discount is a percent; = price*qty*pct/100, capped at price*qty.
+        function itemDiscountRp(item) {
+            const lineTotal = item.price * item.qty;
+            let disc;
+            if ((item.discountType || 'fixed') === 'percentage') {
+                disc = lineTotal * (item.discount / 100);
+            } else {
+                disc = item.discount;
+            }
+            return Math.max(0, Math.min(disc, lineTotal));
+        }
+
         // Tax calc for a single item's taxable amount
         function itemTaxable(item) {
-            return (item.price * item.qty) - item.discount;
+            return (item.price * item.qty) - itemDiscountRp(item);
         }
 
         // Per-item tax: exempt products or "none" mode = 0
@@ -1797,9 +1822,18 @@
                 subtotal += itemTaxable(item);
             });
 
-            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
-            const clampedDiscount = Math.max(0, Math.min(100, globalDiscountPct));
-            const discountAmt = Math.round(subtotal * (clampedDiscount / 100));
+            const discInput = parseFloat(document.getElementById("cart-global-discount").value) || 0;
+            const discType = document.getElementById("cart-global-discount-type").value || 'percentage';
+            let discountAmt = 0;
+            let globalDiscountPct = 0;
+
+            if (discType === 'percentage') {
+                globalDiscountPct = Math.max(0, Math.min(100, discInput));
+                discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
+            } else {
+                discountAmt = Math.max(0, discInput);
+                globalDiscountPct = 0;
+            }
             const afterDiscount = subtotal - discountAmt;
             const taxAmt = calcTax(afterDiscount);
             // include: price already contains tax -> total = afterDiscount; else tax added on top
@@ -1807,11 +1841,11 @@
             // Service fee always added on top
             const recTotal = grandTotal + (parseFloat(window.posServiceFee) || 0);
 
-            return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct: clampedDiscount };
+            return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type: discType };
         }
 
         function updateTotals() {
-            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct } = hitungTotal();
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
@@ -1883,7 +1917,7 @@
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             
             cart.forEach(item => {
-                const itemSub = (item.price * item.qty) - item.discount;
+                const itemSub = (item.price * item.qty) - itemDiscountRp(item);
                 
                 const row = document.createElement("div");
                 row.className = "space-y-0.5";
@@ -1894,17 +1928,17 @@
                     </div>
                     <div class="flex justify-between text-[9px] text-slate-500">
                         <span>${item.qty} Pcs x ${formatRp(item.price)}</span>
-                        ${item.discount > 0 ? `<span>Disc: -${formatRp(item.discount)}</span>` : ''}
+                        ${itemDiscountRp(item) > 0 ? `<span>Disc: -${formatRp(itemDiscountRp(item))}</span>` : ''}
                     </div>
                 `;
                 itemsList.appendChild(row);
             });
             
             // Use the shared hitungTotal() to ensure identical calculations
-            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct } = hitungTotal();
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type } = hitungTotal();
             
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
-            document.getElementById("rec-discount-label").innerText = `Diskon (${globalDiscountPct}%):`;
+            document.getElementById("rec-discount-label").innerText = discount_type === 'percentage' ? `Diskon (${globalDiscountPct}%):` : `Diskon (Rp):`;
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
             document.getElementById("rec-tax-label").innerText = taxLabelText();
             document.getElementById("rec-tax").innerText = formatRp(taxAmt);
@@ -2028,8 +2062,9 @@
             const items = cart.map(item => ({
                 product_id: item.product.id,
                 quantity: item.qty,
-                unit_price: item.price,
-                discount: item.discount,
+                price_tier_used: activeTier,
+                discount_amount: item.discount,
+                discount_type: item.discountType || 'fixed',
                 custom_print_name: item.customPrintName || item.product.name,
                 note: item.note || null,
             }));
@@ -2058,10 +2093,11 @@
             };
 
             // Add global discount if set
-            const globalDiscountPct = parseFloat(document.getElementById("cart-global-discount").value) || 0;
-            if (globalDiscountPct > 0) {
-                payload.discount_amount = globalDiscountPct;
-                payload.discount_type = 'percentage';
+            const discVal = parseFloat(document.getElementById("cart-global-discount").value) || 0;
+            const discType = document.getElementById("cart-global-discount-type").value || 'percentage';
+            if (discVal > 0) {
+                payload.discount_amount = discVal;
+                payload.discount_type = discType;
             }
 
             // Send to server

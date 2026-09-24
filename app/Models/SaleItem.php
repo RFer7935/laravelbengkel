@@ -12,6 +12,7 @@ class SaleItem extends Model
         'sale_id',
         'product_id',
         'custom_print_name',
+        'note',
         'quantity',
         'unit_price',
         'discount_amount',
