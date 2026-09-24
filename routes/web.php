@@ -271,11 +271,12 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::middleware('role:super_admin,kasir')->get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
+    // Payroll preview must come before apiResource payrolls (route matching order)
     Route::middleware('role:super_admin')->group(function () {
         Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
         Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
-        Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
         Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
+        Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
     });
 
     // Employees and me/employee (dashboard-pegawai, admin/employee, cashier views)
