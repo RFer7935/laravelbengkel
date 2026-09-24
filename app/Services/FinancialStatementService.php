@@ -245,13 +245,19 @@ class FinancialStatementService
                     $investing += $netCash;
                 } elseif ($this->isFinancingAccount($counterAccount)) {
                     $financing += $netCash;
+                } else {
+                    // Counter-account (e.g. 1-1230 PIUTANG KARYAWAN for kasbon) is in
+                    // no I/F category — default to operating so EVERY cash line is classified.
+                    $operating += $netCash;
                 }
             }
         }
 
         $netCash = $operating + $investing + $financing;
         $computedClosing = $openingCash + $netCash;
-        $balanced = abs($computedClosing - $closingCash) < 0.01;
+        // Net must equal closing − opening, otherwise unbalanced.
+        $expectedNet = $closingCash - $openingCash;
+        $balanced = abs($netCash - $expectedNet) < 0.01 && abs($computedClosing - $closingCash) < 0.01;
 
         return [
             'operating' => round($operating, 2),
@@ -269,7 +275,10 @@ class FinancialStatementService
     // -------------------------------------------------------------------------
 
     /**
-     * Sum account balances for a given type (debit-normal direction).
+     * Sum signed account balances for a given type.
+     * Uses debit−credit for expense (5-/6-/8-) and credit−debit for revenue (4-/7-).
+     * A credit balance on a debit-normal cost account (e.g. 5-2201 stock surplus)
+     * correctly REDUCES cost because the signed balance is negative.
      */
     protected function sumDebitNormal(string $type, ?string $prefix, string $from, string $to): float
     {
@@ -291,8 +300,10 @@ class FinancialStatementService
         $total = 0.0;
         foreach ($query->get() as $account) {
             $balance = $this->getAccountBalance($account->code, $from, $to);
-            // Sum the normal-direction (positive) balance.
-            $total += max(0, $balance);
+            // Use signed balance: debit−credit for expense, credit−debit for revenue.
+            // Negative balances on contra accounts (e.g. 5-2201 credit = stock surplus)
+            // reduce cost/revenue rather than being silently dropped.
+            $total += $balance;
         }
 
         return $total;
