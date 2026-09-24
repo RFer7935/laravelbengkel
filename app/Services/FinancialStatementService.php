@@ -214,7 +214,6 @@ class FinancialStatementService
                 ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
                 ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
                 ->where('journal_lines.account_id', $id)
-                ->whereNull('chart_of_accounts.entity_id')
                 ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
                 ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
                 ->select(
@@ -348,7 +347,6 @@ class FinancialStatementService
         $result = DB::table('journal_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->where('journal_lines.account_id', $account->id)
-            ->whereNull('journal_entries.entity_id')
             ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
             ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
             ->select(
