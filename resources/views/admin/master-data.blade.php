@@ -96,6 +96,20 @@
                         <button onclick="openUnitAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Satuan Baru</button>
                     </div>
 
+                    <!-- Tipe Motor (Revisi) -->
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Tipe Motor</h4>
+                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
+                            </div>
+                            <ul id="list-motorcycle-type" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
+                                <li class="py-2.5 text-slate-400">Memuat...</li>
+                            </ul>
+                        </div>
+                        <button onclick="openMotorcycleTypeAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Tipe Motor Baru</button>
+                    </div>
+
                     <!-- Lokasi Rak -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
                         <div class="space-y-4">
@@ -243,6 +257,11 @@
                                     <option value="">Memuat...</option>
                                 </select>
                             </div>
+                            <!-- Tipe Motor -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Motor Cocok</label>
+                                <div id="prod-motorcycle-types" class="flex flex-wrap gap-3 text-xs"></div>
+                            </div>
                             <!-- Alias / Kata Kunci -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Kunci / Alias</label>
@@ -253,6 +272,13 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
                                 <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            </div>
+                            <!-- Pantau Stok Minimum -->
+                            <div>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" id="prod-alert-flag" class="w-4 h-4 text-emerald-600 border-slate-300 rounded">
+                                    <span class="text-sm text-slate-700">Pantau stok minimum</span>
+                                </label>
                             </div>
                             <!-- Harga Beli Modal / HPP (Rp) — angka sensitif, hanya super_admin dapat melihat & mengedit -->
                             @if(auth()->user()?->hasRole('super_admin'))
@@ -416,7 +442,7 @@
                                     <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis</th>
                                     <!-- 7 Merk: brand -->
                                     <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
-                                    <!-- 8 Harga Produk: price_tier_1 (modal) & price_tier_2 (HET) -->
+                                    <!-- 8 Harga Produk: price_tier_1 (Eceran/HET) & price_tier_2 (Bengkel) -->
                                     <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga Produk</th>
                                     <!-- 9 Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan) -->
                                     <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Jual</th>
@@ -426,13 +452,15 @@
                                     <th class="px-4 py-3" data-field="hpp_method" data-type="text">Sistem HPP</th>
                                     <!-- 12 Stok Minimum -->
                                     <th class="px-4 py-3 text-center" data-field="min_stock_threshold" data-type="number">Stok Min</th>
-                                    <!-- 13 Status Jual -->
+                                    <!-- 13 Pantau Stok Minimum (is_flagged_for_alert) -->
+                                    <th class="px-4 py-3 text-center" data-field="is_flagged_for_alert" data-type="select" data-options="alertOptions">Pantau Stok</th>
+                                    <!-- 14 Status Jual -->
                                     <th class="px-4 py-3 text-center" data-field="is_sellable" data-type="select" data-options="sellableOptions">Status Jual</th>
-                                    <!-- 14 Persamaan: aliases[].alias -->
+                                    <!-- 15 Persamaan: aliases[].alias -->
                                     <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
-                                    <!-- 15 Kata Kunci -->
+                                    <!-- 16 Kata Kunci -->
                                     <th class="px-4 py-3" data-field="keywords" data-type="text">Kata Kunci</th>
-                                    <!-- 16 Aksi -->
+                                    <!-- 17 Aksi -->
                                     <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
                             </thead>
@@ -843,6 +871,63 @@
             </form>
         </div>
     </div>
+    
+    <!-- 14. Add Motorcycle Type Modal -->
+    <div id="motorcycle-type-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMotorcycleTypeAddModal()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Tipe Motor Baru</h4>
+                <button onclick="closeMotorcycleTypeAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 50 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveMotorcycleTypeAdd(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Tipe Motor</label>
+                    <input type="text" id="add-motorcycle-type-name" required placeholder="Misal: Vario, Sonic, Bike" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Merk / Brand (Opsional)</label>
+                    <select id="add-motorcycle-type-brand" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <option value="">Tidak Spesifik</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeMotorcycleTypeAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Tambah Tipe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 15. Edit Motorcycle Type Modal -->
+    <div id="motorcycle-type-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMotorcycleTypeEditModal()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ubah Tipe Motor</h4>
+                <button onclick="closeMotorcycleTypeEditModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 50 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveMotorcycleTypeEdit(event)" class="space-y-4">
+                <input type="hidden" id="edit-motorcycle-type-id" value="">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Tipe Motor</label>
+                    <input type="text" id="edit-motorcycle-type-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Merk / Brand (Opsional)</label>
+                    <select id="edit-motorcycle-type-brand" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <option value="">Tidak Spesifik</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeMotorcycleTypeEditModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
@@ -1126,6 +1211,18 @@
             unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
         }
 
+        function renderMotorcycleTypeCheckboxes(selectedIds = []) {
+            const container = document.getElementById('prod-motorcycle-types');
+            if (!container) return;
+            container.innerHTML = motorcycleTypes.map(mt => {
+                const checked = selectedIds.includes(mt.id) ? 'checked' : '';
+                return `<label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" name="prod-motorcycle-type" value="${mt.id}" ${checked} class="w-3.5 h-3.5 text-emerald-600 border-slate-300 rounded">
+                    <span class="text-xs text-slate-600">${mt.brand ? mt.brand + ' ' : ''}${mt.name}</span>
+                </label>`;
+            }).join('');
+        }
+
         // ========== Tab Switching ==========
         function switchTab(tabName) {
             activeTab = tabName;
@@ -1150,6 +1247,8 @@
                 const form = card.querySelector('form');
                 if (form) form.reset();
                 resetUnitConversionRows();
+            } else {
+                renderMotorcycleTypeCheckboxes();
             }
         }
 
@@ -1186,6 +1285,7 @@
             renderLookupTable('table-supplier', suppliers);
             renderList('list-brand', brands, 'name');
             renderList('list-unit', units, 'name');
+            renderList('list-motorcycle-type', motorcycleTypes, 'name');
             // Derive unique entities from rack locations for the entity_id select options
             const entityMap = new Map();
             rackLocations.forEach(r => { if (r.entity?.id) entityMap.set(r.entity.id, r.entity); });
@@ -1202,6 +1302,7 @@
                 'list-kategori': 'kategori',
                 'list-brand': 'brand',
                 'list-unit': 'unit',
+                'list-motorcycle-type': 'motorcycle-type',
                 'list-rak': 'rak',
                 'list-supplier': 'supplier'
             };
@@ -1290,6 +1391,8 @@
                 openBrandEditModal(id);
             } else if (type === 'unit') {
                 openUnitEditModal(id);
+            } else if (type === 'motorcycle-type') {
+                openMotorcycleTypeEditModal(id);
             }
         }
 
@@ -1360,6 +1463,122 @@
                 } else {
                     showToast('Gagal mengubah merk.', 'error');
                 }
+            }
+        }
+
+        // ========== Motorcycle Type Add / Edit Modal ==========
+        async function loadBrandsForModal() {
+            if (brands.length) return brands;
+            try {
+                const res = await fetch('/api/brands', { headers: apiHeaders });
+                const data = await res.json();
+                brands.push(...data.filter(b => !brands.some(existing => existing.id === b.id)));
+                return brands;
+            } catch(e) {
+                return [];
+            }
+        }
+
+        function populateMotorcycleTypeBrandDropdown() {
+            const select = document.getElementById('add-motorcycle-type-brand');
+            loadBrandsForModal().then(allBrands => {
+                select.innerHTML = '<option value="">Tidak Spesifik</option>' +
+                    allBrands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+            });
+        }
+
+        function openMotorcycleTypeAddModal() {
+            document.getElementById('add-motorcycle-type-name').value = '';
+            document.getElementById('add-motorcycle-type-brand').value = '';
+            populateMotorcycleTypeBrandDropdown();
+            document.getElementById('motorcycle-type-add-modal').classList.remove('hidden');
+        }
+
+        function closeMotorcycleTypeAddModal() {
+            document.getElementById('motorcycle-type-add-modal').classList.add('hidden');
+        }
+
+        async function saveMotorcycleTypeAdd(e) {
+            e.preventDefault();
+            const name = document.getElementById('add-motorcycle-type-name').value.trim();
+            const brandId = document.getElementById('add-motorcycle-type-brand').value;
+            const brandName = brandId ? (brands.find(b => String(b.id) === String(brandId))?.name || '') : '';
+
+            if (!name) {
+                showToast('Nama tipe motor tidak boleh kosong', 'warning');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/motorcycle-types', {
+                    method: 'POST',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ name, brand: brandName || null })
+                });
+                if (res.ok) {
+                    closeMotorcycleTypeAddModal();
+                    await loadMotorcycleTypes();
+                    renderLookupLists();
+                    showToast(`Tipe motor "${name}" berhasil ditambahkan!`, 'success');
+                } else {
+                    const err = await res.json();
+                    showToast(err.message || 'Gagal menambahkan tipe motor.', 'error');
+                }
+            } catch(ex) {
+                showToast('Error: ' + ex.message, 'error');
+            }
+        }
+
+        async function openMotorcycleTypeEditModal(id) {
+            const mt = motorcycleTypes.find(item => item.id === id);
+            if (!mt) return;
+            
+            await loadBrandsForModal();
+            const brandSelect = document.getElementById('edit-motorcycle-type-brand');
+            brandSelect.innerHTML = '<option value="">Tidak Spesifik</option>' +
+                brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+            const brandOption = Array.from(brandSelect.options).find(opt => opt.textContent === (mt.brand || ''));
+            brandSelect.value = brandOption ? brandOption.value : '';
+
+            document.getElementById('edit-motorcycle-type-id').value = mt.id;
+            document.getElementById('edit-motorcycle-type-name').value = mt.name || '';
+            document.getElementById('motorcycle-type-edit-modal').classList.remove('hidden');
+        }
+
+        function closeMotorcycleTypeEditModal() {
+            document.getElementById('motorcycle-type-edit-modal').classList.add('hidden');
+        }
+
+        async function saveMotorcycleTypeEdit(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-motorcycle-type-id').value;
+            const name = document.getElementById('edit-motorcycle-type-name').value.trim();
+            const brandId = document.getElementById('edit-motorcycle-type-brand').value;
+            const brandName = brandId ? (brands.find(b => String(b.id) === String(brandId))?.name || '') : '';
+
+            if (!name) {
+                showToast('Nama tipe motor tidak boleh kosong', 'warning');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/motorcycle-types/${id}`, {
+                    method: 'PUT',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ name, brand: brandName || null })
+                });
+                if (res.ok) {
+                    closeMotorcycleTypeEditModal();
+                    await loadMotorcycleTypes();
+                    renderLookupLists();
+                    populateDropdowns();
+                    showToast('Tipe motor berhasil diperbarui!', 'success');
+                } else {
+                    const err = await res.json();
+                    showToast(err.message || 'Gagal memperbarui tipe motor.', 'error');
+                }
+            } catch(ex) {
+                showToast('Error: ' + ex.message, 'error');
             }
         }
 
@@ -1777,6 +1996,9 @@
                 'list-kategori': '/api/categories/',
                 'list-rak': '/api/rack-locations/',
                 'list-supplier': '/api/suppliers/',
+                'list-brand': '/api/brands/',
+                'list-unit': '/api/units/',
+                'list-motorcycle-type': '/api/motorcycle-types/',
             };
             const url = typeMap[listId];
             if (!url) return;
@@ -1793,9 +2015,15 @@
                 await loadCategories();
                 await loadRackLocations();
                 await loadSuppliers();
+                await loadBrands();
+                await loadUnits();
+                await loadMotorcycleTypes();
                 renderLookupLists();
                 populateDropdowns();
                 showToast('Data berhasil dihapus.');
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Gagal menghapus data. Mungkin data sedang digunakan.', 'error');
             }
         }
 
@@ -1868,6 +2096,10 @@
                     { value: 1, label: 'Dijual' },
                     { value: 0, label: 'Tidak Dijual' },
                 ]);
+                TableRowTools.setOptions('alertOptions', [
+                    { value: 1, label: 'Aktif' },
+                    { value: 0, label: 'Non-aktif' },
+                ]);
             }
 
             products.forEach(p => {
@@ -1897,8 +2129,9 @@
                 const stockStr = stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-');
                 const stockColor = stockVal > 10 ? 'text-emerald-600' : (stockVal > 0 ? 'text-amber-600' : 'text-rose-600');
                 const productType = p.product_type || 'product';
-                const hppMethod = p.hpp_method || 'standar';
+                const hppMethod = p.hpp_method || 'fifo';
                 const minStock = p.min_stock_threshold != null ? p.min_stock_threshold : 0;
+                const isFlaggedForAlert = p.is_flagged_for_alert ? 1 : 0;
                 const isSellable = p.is_sellable ? true : false;
                 const statusSellStr = isSellable ? 'Dijual' : 'Tidak Dijual';
                 const statusSellColor = isSellable ? 'text-emerald-700' : 'text-rose-600';
@@ -1908,9 +2141,9 @@
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
 
-                // Harga Produk: price_tier_1 (modal) & price_tier_2 (HET)
-                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : ''}">HET ${formatRp(p.price_tier_2)}</div>`;
-                // Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan)
+                // Harga Produk: price_tier_1 (Eceran/HET) & price_tier_2 (Bengkel)
+                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : ''}">Bengkel ${formatRp(p.price_tier_2)}</div>`;
+                // Harga Jual: price_tier_3 (Langganan) & price_tier_4 (Dealer)
                 const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400" data-field="price_tier_4" data-value="${p.price_tier_4 != null ? Math.round(parseFloat(p.price_tier_4)) : ''}">${formatRp(p.price_tier_4)}</div>`;
 
                 const imgHtml = p.image_url
@@ -1943,23 +2176,25 @@
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
-                    <!-- 8. Harga Produk (price_tier_1 modal & price_tier_2 HET) -->
+                    <!-- 8. Harga Produk (price_tier_1 Eceran/HET & price_tier_2 Bengkel) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${hargaProdukHtml}</td>
-                    <!-- 9. Harga Jual (price_tier_3 jual & price_tier_4 langganan) -->
+                    <!-- 9. Harga Jual (price_tier_3 Langganan & price_tier_4 Dealer) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
                     <!-- 10. Tipe Item -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType}</td>
                     <!-- 11. Sistem HPP -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="hpp_method" data-value="${hppMethod}">${escapeHtml(hppMethod)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>FIFO</td>
                     <!-- 12. Stok Minimum -->
                     <td class="px-4 py-3 text-center font-mono text-xs" data-field="min_stock_threshold" data-value="${minStock}">${minStock}</td>
-                    <!-- 13. Status Jual (is_sellable) -->
+                    <!-- 13. Pantau Stok Minimum (is_flagged_for_alert) -->
+                    <td class="px-4 py-3 text-center font-mono text-xs font-semibold text-emerald-700" data-field="is_flagged_for_alert" data-value="${isFlaggedForAlert ? 1 : 0}">${isFlaggedForAlert ? 'Aktif' : 'Non-aktif'}</td>
+                    <!-- 14. Status Jual (is_sellable) -->
                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${statusSellColor}" data-field="is_sellable" data-value="${isSellable ? 1 : 0}">${statusSellStr}</td>
-                    <!-- 14. Persamaan (aliases[].alias) -->
+                    <!-- 15. Persamaan (aliases[].alias) -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases" data-value="${aliasVal}">${aliasStr}</td>
-                    <!-- 15. Kata Kunci -->
+                    <!-- 16. Kata Kunci -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
-                    <!-- 16. Aksi -->
+                    <!-- 17. Aksi -->
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer">Ubah</button>
@@ -2010,7 +2245,7 @@
                                 const newChild = document.createElement('tr');
                                 newChild.className = 'variant-child-row bg-slate-25';
                                 newChild.dataset.parentId = p.id;
-                                newChild.innerHTML = '<td colspan="17" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
+                                newChild.innerHTML = '<td colspan="18" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
                                         return '<div class="flex gap-4 py-0.5 font-mono">' +
@@ -2060,7 +2295,7 @@
                 .map(function (c) { return c.closest('tr'); });
             if (!rows.length) return;
 
-            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Produk', 'Harga Jual', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Status Jual', 'Persamaan', 'Kata Kunci'];
+            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Produk', 'Harga Jual', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Pantau Stok', 'Status Jual', 'Persamaan', 'Kata Kunci'];
 
             const data = rows.map(function (tr) {
                 const productId = Number(tr.dataset.productId);
@@ -2079,8 +2314,9 @@
                     Math.round(parseFloat(p.price_tier_1) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_2) || 0),
                     Math.round(parseFloat(p.price_tier_3) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_4) || 0),
                     p.product_type || '',
-                    p.hpp_method || '',
+                    'FIFO',
                     p.min_stock_threshold || 0,
+                    p.is_flagged_for_alert ? 1 : 0,
                     p.is_sellable ? 'Dijual' : 'Tidak Dijual',
                     (p.aliases || []).map(function (a) { return a.alias; }).join(', '),
                     p.keywords || '',
@@ -2093,9 +2329,9 @@
         }
 
         // ---- Click-to-edit (spreadsheet-style), wired via
-        // the global data-editable mechanism for: sku, barcode, name, title,
-        // category_id, brand_id, price_tier_1, price_tier_3, product_type, hpp_method,
-        // min_stock_threshold, is_sellable, aliases, keywords.
+// the global data-editable mechanism for: sku, barcode, name, title,
+// category_id, brand_id, price_tier_1, price_tier_3, product_type,
+// min_stock_threshold, is_sellable, aliases, keywords.
         // sku & barcode are click-to-edit (not click-to-copy) — a click must NOT touch the
         // clipboard or it breaks the Excel-paste flow; users copy editable cells via
         // range-select + Ctrl+C. Judul Item (data-field="title") is editable too — no
@@ -2270,6 +2506,8 @@
                 document.getElementById('prod-alias').value = '';
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
+            document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
+            renderMotorcycleTypeCheckboxes((p.motorcycle_types || []).map(mt => mt.id));
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -2330,6 +2568,9 @@
             const t3 = document.getElementById('prod-t3').value;
             const t4 = document.getElementById('prod-t4').value;
             const minStock = document.getElementById('prod-min-stock').value;
+            const isAlertFlagged = document.getElementById('prod-alert-flag').checked;
+            const motorcycleTypeIds = Array.from(document.querySelectorAll('#prod-motorcycle-types input[type="checkbox"]:checked'))
+                .map(cb => parseInt(cb.value));
 
             const unitConversions = collectUnitConversionRows();
             const ucError = validateUnitConversionRows(unitConversions);
@@ -2351,12 +2592,13 @@
                 price_tier_3: parseFloat(t3),
                 price_tier_4: parseFloat(t4),
                 min_stock_threshold: parseInt(minStock) || 0,
-                is_flagged_for_alert: false,
+                is_flagged_for_alert: isAlertFlagged,
                 specification: specification || null,
                 barcodes: barcodes.length ? barcodes : [],
                 is_original: isOriginal,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
+                motorcycle_type_ids: motorcycleTypeIds,
             };
 
             // HPP (angka sensitif) hanya dikirim untuk peran super_admin —
