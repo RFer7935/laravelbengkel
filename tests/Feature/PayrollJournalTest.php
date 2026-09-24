@@ -240,25 +240,33 @@ class PayrollJournalTest extends TestCase
     // (d) Missing account 1-1230 → payroll status NOT paid (transaction rolls back)
     public function test_payroll_not_paid_when_account_1230_missing(): void
     {
-        // Delete account 1-1230 to simulate it being missing
-        $account = \DB::table('chart_of_accounts')
+        // Create an approved kasbon directly in DB (bypass approve endpoint,
+        // which would itself fail if 1-1230 were already missing)
+        $kasbon = Kasbon::create([
+            'employee_id'   => $this->employee->id,
+            'amount'        => 500000,
+            'reason'        => 'Test kasbon',
+            'status'        => 'approved',
+            'requested_by'  => $this->user->id,
+            'approved_by'   => $this->user->id,
+            'approved_at'   => now(),
+        ]);
+
+        // Make account 1-1230 unfindable by its code (avoids FK constraint issues
+        // from journal_lines that may reference it in prior tests within same run)
+        \DB::table('chart_of_accounts')
             ->where('code', '1-1230')
             ->where('entity_id', null)
-            ->first();
+            ->update(['code' => 'X-1-1230-DELETED']);
 
-        $accountId = $account->id ?? null;
-
-        if ($accountId) {
-            \DB::table('chart_of_accounts')->where('id', $accountId)->delete();
-        }
-
-        // Attempt to create payroll - should fail with 500
+        // Attempt to create payroll - the payroll journal must credit 1-1230
+        // for the kasbon_deduction, but account 1-1230 is missing → JournalException
         $res = $this->postJson('/api/payrolls', [
             'employee_id' => $this->employee->id,
             'month'       => '2026-09',
         ]);
 
-        // Should return 500 because journal fails
+        // Should return 500 because journal fails (1-1230 not found)
         $res->assertStatus(500);
         $this->assertArrayHasKey('error_code', $res->json());
         $this->assertEquals('journal_failed', $res->json('error_code'));
@@ -267,28 +275,9 @@ class PayrollJournalTest extends TestCase
         $payroll = Payroll::where('employee_id', $this->employee->id)
             ->where('period_month', '2026-09')->first();
 
-        // Either payroll doesn't exist, or status is not 'paid'
-        if ($payroll) {
-            $this->assertNotEquals('paid', $payroll->status, 'Payroll status should NOT be paid');
-        }
+        $this->assertNull($payroll, 'Payroll record should not exist — transaction rolled back');
 
-        // Restore account (in case of test cleanup issues)
-        if ($accountId) {
-            \DB::table('chart_of_accounts')->insert([
-                'id'           => $accountId,
-                'code'         => '1-1230',
-                'name'         => 'PIUTANG KARYAWAN',
-                'type'         => 'asset',
-                'node_type'    => 'detail',
-                'currency'     => 'IDR',
-                'is_cash_bank' => false,
-                'group_code'   => 1,
-                'normal_balance' => 'debit',
-                'is_active'    => true,
-                'entity_id'    => null,
-                'created_at'   => now(),
-                'updated_at'   => now(),
-            ]);
-        }
+        // Verify NO journal entry created for this payroll
+        $this->assertEquals(0, JournalEntry::where('reference_type', Payroll::class)->count());
     }
 }
