@@ -452,6 +452,19 @@ class LedgerReportsFromJournalTest extends TestCase
 
         $this->grJournalService->createForReceiving($gr1);
 
+        // Create stock batch in gudang1 (derived calculation reads 1-2010 from StockBatch, not journal)
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->gudang1->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 100000,
+            'unit_cost' => 100000,
+            'quantity_received' => 3,
+            'quantity_remaining' => 3,
+            'unit_id' => $this->unit->id,
+            'received_at' => now(),
+        ]);
+
         // Goods receiving in gudang2
         $gr2 = GoodsReceiving::create([
             'receipt_number' => 'GR-GB-002',
@@ -474,6 +487,19 @@ class LedgerReportsFromJournalTest extends TestCase
 
         $this->grJournalService->createForReceiving($gr2);
 
+        // Create stock batch in gudang2 (for derived internal breakdown)
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->gudang2->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 100000,
+            'unit_cost' => 100000,
+            'quantity_received' => 4,
+            'quantity_remaining' => 4,
+            'unit_id' => $this->unit->id,
+            'received_at' => now(),
+        ]);
+
         // Request trial balance with entity_id = gudang1
         $response = $this->getJson('/api/accounting/trial-balance?entity_id=' . $this->gudang1->id);
         $response->assertStatus(200);
@@ -495,5 +521,131 @@ class LedgerReportsFromJournalTest extends TestCase
         $this->assertNotNull($persediaan1);
         $this->assertEqualsWithDelta(300000, $persediaan1['balance'], 1,
             'Persediaan 1-2010 should only show gudang1 entries');
+    }
+
+    /**
+     * Test: Consolidated trial balance reads from journal (Σ journal lines),
+     * while internal_breakdown for the warehouse whose stock was sold SHOWS
+     * the revenue (derived from operational tables, not journal_entity_id).
+     * This verifies the fix for the problem where sale journals have entity_id=NULL.
+     */
+    public function test_internal_breakdown_shows_revenue_despite_journal_entity_id_null(): void
+    {
+        // Create a product and goods receiving in gudang1 (to make trial balance balanced)
+        $product = $this->createProduct(100000, 10);
+
+        $gr = \App\Models\GoodsReceiving::create([
+            'receipt_number' => 'GR-TEST-001',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->gudang1->id,
+            'warehouse_id' => null,
+            'total_akhir' => 500000,
+            'pajak_nominal' => 0,
+            'received_by' => $this->user->id,
+            'received_date' => now(),
+        ]);
+
+        \App\Models\GoodsReceivingItem::create([
+            'receiving_id' => $gr->id,
+            'product_id' => $product->id,
+            'quantity' => 5,
+            'total_price' => 500000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 5,
+            'purchase_price' => 100000,
+        ]);
+
+        // Create stock batch so FIFO can deduct (mirrors WarehouseController receiving)
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->gudang1->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 100000,
+            'unit_cost' => 100000,
+            'quantity_received' => 5,
+            'quantity_remaining' => 5,
+            'unit_id' => $this->unit->id,
+            'received_at' => now(),
+        ]);
+
+        $this->grJournalService->createForReceiving($gr);
+
+        // Create a customer
+        $customer = \App\Models\Customer::create([
+            'name' => 'Customer Uji',
+            'phone' => '08123456789',
+            'address' => 'Jl. Test',
+            'business_type' => 'retail',
+            'price_tier' => 1,
+        ]);
+
+        // Create a real sale via API (journal will have entity_id=NULL)
+        $saleResponse = $this->postJson('/api/sales', [
+            'customer_id' => $customer->id,
+            'payment_method' => 'cash',
+            'cash_received' => 100000,
+            'tax_mode' => 'none',
+            'items' => [
+                ['product_id' => $product->id, 'quantity' => 1, 'unit_price' => 100000],
+            ],
+        ]);
+
+        $saleResponse->assertStatus(201);
+        $saleId = $saleResponse->json('data.id');
+
+        // Verify the journal was created and has entity_id=NULL (the problem condition)
+        $journalEntry = \App\Models\JournalEntry::where('reference_type', \App\Models\Sale::class)
+            ->where('reference_id', $saleId)
+            ->first();
+
+        $this->assertNotNull($journalEntry, 'Journal entry should be created for sale');
+        $this->assertNull($journalEntry->entity_id, 'Sale journal should have entity_id=NULL (problem condition)');
+
+        // Test 1: Consolidated trial balance reflects journal entries
+        $trialResponse = $this->getJson('/api/accounting/trial-balance');
+        $trialResponse->assertStatus(200);
+        $consolidated = $trialResponse->json('consolidated');
+        $internalBreakdown = $trialResponse->json('internal_breakdown');
+
+        // Verify consolidated has correct scope
+        $this->assertEquals('consolidated', $trialResponse->json('scope'));
+        $this->assertNull($trialResponse->json('disclaimer'), 'Consolidated should not have disclaimer');
+
+        // Verify consolidated 4-1100 (Pendapatan Jual) = 100000 from journal
+        $consolidated41100 = collect($consolidated['accounts'])->firstWhere('code', '4-1100');
+        $this->assertNotNull($consolidated41100, 'Account 4-1100 should exist');
+        $this->assertEqualsWithDelta(100000, $consolidated41100['balance'], 1,
+            'Consolidated 4-1100 should show 100000 from journal (credit)');
+
+        // Verify consolidated 1-1110 (Kas) = 100000 from journal
+        $consolidated11110 = collect($consolidated['accounts'])->firstWhere('code', '1-1110');
+        $this->assertNotNull($consolidated11110, 'Account 1-1110 should exist');
+        $this->assertEqualsWithDelta(100000, $consolidated11110['balance'], 1,
+            'Consolidated 1-1110 should show 100000 from journal (debit)');
+
+        // Test 2: Internal breakdown for gudang1 shows REVENUE (derived calculation)
+        $gudang1Block = collect($internalBreakdown)->firstWhere('entity_id', $this->gudang1->id);
+        $this->assertNotNull($gudang1Block, 'Internal breakdown should include gudang1');
+        $this->assertEquals('internal', $gudang1Block['scope'] ?? 'internal');
+
+        // Derived 4-1100 for gudang1 = 100000 (sale stock came from gudang1)
+        $gudang141100 = collect($gudang1Block['accounts'])->firstWhere('code', '4-1100');
+        $this->assertNotNull($gudang141100, '4-1100 should exist in gudang1 internal breakdown');
+        $this->assertEqualsWithDelta(100000, $gudang141100['balance'], 1,
+            'Derived 4-1100 for gudang1 should show 100000 revenue (attributed via stock_batches.entity_id)');
+
+        // Derived 1-1110 (Kas) for gudang1 = 100000 (sale came from gudang1)
+        $gudang11110 = collect($gudang1Block['accounts'])->firstWhere('code', '1-1110');
+        $this->assertNotNull($gudang11110, '1-1110 should exist in gudang1 internal breakdown');
+        $this->assertEqualsWithDelta(100000, $gudang11110['balance'], 1,
+            'Derived 1-1110 for gudang1 should show 100000 cash');
+
+        // Test 3: Internal breakdown for gudang2 has ZERO revenue (derived) because stock was in gudang1
+        $gudang2Block = collect($internalBreakdown)->firstWhere('entity_id', $this->gudang2->id);
+        $this->assertNotNull($gudang2Block, 'Internal breakdown should include gudang2');
+        $gudang241100 = collect($gudang2Block['accounts'])->firstWhere('code', '4-1100');
+        $this->assertNotNull($gudang241100);
+        $this->assertEqualsWithDelta(0, $gudang241100['balance'], 1,
+            'Derived 4-1100 for gudang2 should be 0 (sale came from gudang1 stock, not gudang2)');
     }
 }
