@@ -97,10 +97,39 @@ class SaleController extends Controller
     /**
      * Show single sale with full detail.
      */
-    public function show(Sale $sale): JsonResponse
+    public function show(Sale $sale, Request $request): JsonResponse
     {
         $sale->load(['customer', 'cashier', 'voidedBy', 'items.product', 'items.itemBatches.stockBatch.entity']);
-        return response()->json($sale);
+
+        $data = $sale->toArray();
+
+        if (!($request->user() && $request->user()->hasRole('super_admin'))) {
+            $data = $this->stripCostFields($data);
+        }
+
+        return response()->json($data);
+    }
+
+    private function stripCostFields(array $data): array
+    {
+        if (isset($data['items']) && is_array($data['items'])) {
+            foreach ($data['items'] as &$item) {
+                if (is_array($item) && isset($item['itemBatches']) && is_array($item['itemBatches'])) {
+                    foreach ($item['itemBatches'] as &$batch) {
+                        if (is_array($batch)) {
+                            unset($batch['hpp_at_sale']);
+                            if (isset($batch['stockBatch']) && is_array($batch['stockBatch'])) {
+                                unset($batch['stockBatch']['purchase_price'], $batch['stockBatch']['unit_cost']);
+                            }
+                        }
+                    }
+                    unset($batch);
+                }
+            }
+            unset($item);
+        }
+
+        return $data;
     }
 
     /**

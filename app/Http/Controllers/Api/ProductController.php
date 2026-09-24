@@ -414,6 +414,15 @@ class ProductController extends Controller
             unset($detail);
         }
 
+        if (isset($data['suppliers']) && is_array($data['suppliers'])) {
+            foreach ($data['suppliers'] as &$supplier) {
+                if (is_array($supplier) && isset($supplier['pivot'])) {
+                    unset($supplier['pivot']['last_purchase_price']);
+                }
+            }
+            unset($supplier);
+        }
+
         return $data;
     }
 }
