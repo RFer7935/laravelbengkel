@@ -363,7 +363,7 @@
             if (String(unitId) === String(baseUnitId)) return 1.0;
             const rules = productConversions[product.id] || [];
             for (const r of rules) {
-                const f = parseFloat(r.conversion_factor);
+                const f = parseFloat(r.factor ?? r.conversion_factor);
                 if (!f || f <= 0) continue;
                 // direct: 1 unitId = factor × base
                 if (String(r.from_unit_id) === String(unitId) && String(r.to_unit_id) === String(baseUnitId)) {
@@ -392,6 +392,13 @@
                 warehouses = await whRes.json();
                 units = await unitRes.json();
                 rackLocations = await rackRes.json();
+
+                // ── Populate productConversions from products data (avoids extra API calls) ──
+                products.forEach(p => {
+                    if (p.unit_conversions) {
+                        productConversions[p.id] = p.unit_conversions;
+                    }
+                });
 
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
@@ -470,19 +477,21 @@
             if (!selectedProduct) {
                 document.getElementById('kode_batch').value = '';
                 document.getElementById('hasil_konversi').value = '';
+                const hasilInput = document.getElementById('hasil_konversi');
+                if (hasilInput) hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
                 document.getElementById('harga_beli').value = 0;
                 return;
             }
 
-            // Fetch full product detail to obtain unit conversion rules.
+            // Fetch full product detail to obtain unit conversion rules (fallback if not in products list).
             if (!productConversions[prodId]) {
                 try {
                     const res = await fetch(`/api/products/${prodId}`);
                     const detail = await res.json();
-                    if (detail && detail.unitConversions) {
-                        productConversions[prodId] = detail.unitConversions;
-                    } else if (detail && detail.data && detail.data.unitConversions) {
-                        productConversions[prodId] = detail.data.unitConversions;
+                    const detailData = detail.data || detail;
+                    const conv = detailData.unit_conversions || detailData.unitConversions;
+                    if (conv) {
+                        productConversions[prodId] = conv;
                     } else {
                         productConversions[prodId] = [];
                     }
@@ -509,37 +518,42 @@
         }
 
         function calculateConversion() {
+            const hasilInput = document.getElementById('hasil_konversi');
             if (!selectedProduct) return;
 
             const qty = parseFloat(document.getElementById('qty_masuk').value) || 0;
             const unitId = document.getElementById('satuan_masuk').value;
 
             if (!qty || !unitId) {
-                document.getElementById('hasil_konversi').value = '';
+                hasilInput.value = '';
+                hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
                 return;
             }
 
             const selectedUnit = units.find(u => u.id == unitId);
             const baseUnit = selectedProduct.base_unit || 'Pcs';
+            const unitLabel = selectedUnit ? (selectedUnit.abbreviation || selectedUnit.name) : (unitId || '');
 
             const baseUnitId = selectedProduct.base_unit_id;
             const isBase = String(unitId) === String(baseUnitId);
 
             if (isBase) {
-                document.getElementById('hasil_konversi').value = qty + ' ' + baseUnit;
+                hasilInput.value = qty + ' ' + baseUnit;
+                hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
                 return;
             }
 
             const factor = getConversionFactor(selectedProduct, unitId);
             if (factor === null) {
-                // No rule — computed server-side / not convertible
-                document.getElementById('hasil_konversi').value = 'hasil konversi dihitung server';
+                // No conversion rule — show red error text, block adding the row
+                hasilInput.value = 'Belum ada aturan konversi ' + unitLabel + ' → ' + baseUnit;
+                hasilInput.className = hasilInput.className.replace(/text-slate-500/g, 'text-rose-500');
                 return;
             }
 
             const baseQty = qty * factor;
-            const unitLabel = selectedUnit ? (selectedUnit.abbreviation || selectedUnit.name) : '';
-            document.getElementById('hasil_konversi').value = baseQty + ' ' + baseUnit + '  (1 ' + (unitLabel || unitId) + ' = ' + factor + ' ' + baseUnit + ')';
+            hasilInput.value = qty + ' ' + unitLabel + ' = ' + baseQty + ' ' + baseUnit;
+            hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
         }
 
 function renderTable() {
@@ -616,10 +630,10 @@ function renderTable() {
                 try {
                     const res = await fetch(`/api/products/${prodId}`);
                     const detail = await res.json();
-                    if (detail && detail.unitConversions) {
-                        productConversions[prodId] = detail.unitConversions;
-                    } else if (detail && detail.data && detail.data.unitConversions) {
-                        productConversions[prodId] = detail.data.unitConversions;
+                    const detailData = detail.data || detail;
+                    const conv = detailData.unit_conversions || detailData.unitConversions;
+                    if (conv) {
+                        productConversions[prodId] = conv;
                     } else {
                         productConversions[prodId] = [];
                     }
@@ -635,7 +649,10 @@ function renderTable() {
             if (!isBase) {
                 const factor = getConversionFactor(p, unitId);
                 if (factor === null) {
-                    SwalError('Kesalahan', 'Belum ada aturan konversi untuk satuan yang dipilih. Hubungi admin.');
+                    const selUnit = units.find(u => u.id == unitId);
+                    const unitLbl = selUnit ? (selUnit.abbreviation || selUnit.name) : unitId;
+                    const baseLbl = p.base_unit || 'Pcs';
+                    SwalError('Kesalahan', 'Belum ada aturan konversi ' + unitLbl + ' → ' + baseLbl + '. Hubungi admin.');
                     return;
                 }
                 convQty = qty * factor;

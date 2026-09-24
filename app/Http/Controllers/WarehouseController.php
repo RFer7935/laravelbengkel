@@ -141,6 +141,7 @@ class WarehouseController extends Controller
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
+            ->with('unitConversions')
             ->orderBy('name')
             ->get()
             ->map(function ($p) use ($warehouseId) {
@@ -158,6 +159,11 @@ class WarehouseController extends Controller
                     'rack_location_id' => $p->rack_location_id,
                     'stock'            => $stock,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'unit_conversions' => $p->unitConversions->map(fn ($uc) => [
+                        'from_unit_id' => (int) $uc->from_unit_id,
+                        'to_unit_id'   => (int) $uc->to_unit_id,
+                        'factor'       => (float) $uc->conversion_factor,
+                    ])->values(),
                 ];
             });
 
