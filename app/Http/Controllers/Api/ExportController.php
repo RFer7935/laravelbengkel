@@ -259,11 +259,11 @@ class ExportController extends Controller
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Produk');
 
-        $headers = ['No', 'SKU', 'KODE ITEM (GENERATE)', 'ORIGINAL', 'NAMA ITEM', 'BARCODE', 'MERK', 'SPESIFIKASI', 'JENIS ITEM', 'HARGA MODAL (T1)', 'KODE HARGA MODAL', 'HARGA HET (T2)', 'HARGA JUAL (T3)', 'HARGA LANGGANAN (T4)', 'PERSAMAAN', 'KATA KUNCI', 'Stok Total', 'Min Stok'];
+        $headers = ['No', 'SKU', 'KODE ITEM (GENERATE)', 'ORIGINAL', 'NAMA ITEM', 'BARCODE', 'MERK', 'SPESIFIKASI', 'JENIS ITEM', 'HARGA ECERAN (T1)', 'KODE HARGA MODAL', 'HARGA BENGKEL (T2)', 'HARGA LANGGANAN (T3)', 'HARGA DEALER (T4)', 'PERSAMAAN', 'KATA KUNCI', 'Stok Total', 'Min Stok'];
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:R1');
 
-        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases'])->orderBy('name')->get();
+        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'substitutes'])->orderBy('name')->get();
 
         $row = 2;
         foreach ($products as $i => $p) {
@@ -271,7 +271,7 @@ class ExportController extends Controller
             $barcodes = $p->barcodes->pluck('barcode')->join(', ');
             $aliases = $p->aliases->pluck('alias')->join(', ');
             $hargaModalCode = $this->generateKodeHargaModal($p->hpp);
-            $persamaan = $p->substitutes?->pluck('substitute_product_id')->map(fn($id) => Product::find($id)?->sku ?? $id)->join(', ');
+            $persamaan = $p->substitutes?->pluck('name')->filter()->join(', ');
             $kataKunci = $aliases;
 
             $sheet->fromArray([

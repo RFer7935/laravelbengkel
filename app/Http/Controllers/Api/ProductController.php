@@ -77,16 +77,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
-            'hpp_method' => [
-                'nullable',
-                function ($attribute, $value, $fail) {
-                    if ($value === 'lifo') {
-                        $fail("Metode HPP 'lifo' dilarang oleh PSAK 14 / IAS 2. Hanya 'fifo' dan 'average' yang didukung.");
-                    } elseif ($value !== null && $value !== '' && !in_array($value, ['fifo', 'average'], true)) {
-                        $fail("Metode HPP tidak valid. Hanya 'fifo' dan 'average' yang didukung.");
-                    }
-                },
-            ],
+            'hpp_method' => 'nullable|in:fifo',
             'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
@@ -271,16 +262,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
-            'hpp_method' => [
-                'sometimes',
-                function ($attribute, $value, $fail) {
-                    if ($value === 'lifo') {
-                        $fail("Metode HPP 'lifo' dilarang oleh PSAK 14 / IAS 2. Hanya 'fifo' dan 'average' yang didukung.");
-                    } elseif ($value !== null && $value !== '' && !in_array($value, ['fifo', 'average'], true)) {
-                        $fail("Metode HPP tidak valid. Hanya 'fifo' dan 'average' yang didukung.");
-                    }
-                },
-            ],
+            'hpp_method' => 'sometimes|in:fifo',
             'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
