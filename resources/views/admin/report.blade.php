@@ -30,6 +30,21 @@
 
             <!-- TAB 1: LABA RUGI KONSOLIDASI -->
             <div id="tab-content-laba-rugi" class="space-y-6">
+                <!-- Date Filter -->
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                            <span>Dari:</span>
+                            <input type="date" id="lr-from" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        </label>
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                            <span>Sampai:</span>
+                            <input type="date" id="lr-to" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        </label>
+                        <button type="button" onclick="loadLabaRugi()" class="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Terapkan</button>
+                        <span id="lr-period-text" class="text-xs text-slate-400 font-medium"></span>
+                    </div>
+                </div>
                 <!-- Consolidated Summary Card (SATU angka untuk seluruh badan usaha) -->
                 <div class="shrink-0 bg-emerald-950 text-white rounded-3xl p-6 shadow-md flex flex-col justify-between">
                     <div>
@@ -98,6 +113,67 @@
                                     <td class="px-6 py-4 font-black text-emerald-900">Laba Bersih (Net Profit)</td>
                                     <td class="px-6 py-4 text-right font-black text-emerald-950 text-base" id="row-net-total">Rp 0</td>
                                 </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sales Recap Card (M9-4) -->
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Penjualan</h3>
+                            <select id="sales-recap-group" onchange="loadSalesRecap()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="day">Harian</option>
+                                <option value="week">Mingguan</option>
+                                <option value="month">Bulanan</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="loadSalesRecap()"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="sales-recap-table" class="w-full text-left text-sm text-slate-600">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                    <th class="px-6 py-4">Periode</th>
+                                    <th class="px-6 py-4 text-right">Transaksi</th>
+                                    <th class="px-6 py-4 text-right">Kotor</th>
+                                    <th class="px-6 py-4 text-right">Diskon</th>
+                                    <th class="px-6 py-4 text-right">PPN</th>
+                                    <th class="px-6 py-4 text-right font-bold text-emerald-800">Bersih</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-recap-body" class="divide-y divide-slate-100 font-medium">
+                                <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Purchase Recap Card (M9-5) -- uses existing /api/warehouse/purchase-summary -->
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Pembelian per Supplier</h3>
+                        <button type="button" onclick="loadPurchaseSummary()"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="purchase-summary-table" class="w-full text-left text-sm text-slate-600">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                    <th class="px-6 py-4">Supplier</th>
+                                    <th class="px-6 py-4 text-right">No. Nota</th>
+                                    <th class="px-6 py-4 text-right">Item</th>
+                                    <th class="px-6 py-4 text-right font-bold text-emerald-800">Total Nilai</th>
+                                </tr>
+                            </thead>
+                            <tbody id="purchase-summary-body" class="divide-y divide-slate-100 font-medium">
+                                <tr><td colspan="4" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -379,6 +455,7 @@
             // Load data when tab is first shown
             if (tabName === 'laba-rugi') loadLabaRugi();
             if (tabName === 'stok') loadStokTable();
+            if (tabName === 'pegawai') loadPegawaiTable();
             if (tabName === 'void') loadVoidTable();
         }
 
@@ -408,10 +485,18 @@
         // ══════════ TAB 1: LABA/RUGI ══════════
         async function loadLabaRugi() {
             try {
-                const res = await fetch('/api/reports/profit-loss');
+                const params = new URLSearchParams();
+                const from = document.getElementById('lr-from')?.value;
+                const to = document.getElementById('lr-to')?.value;
+                if (from) params.append('from', from);
+                if (to) params.append('to', to);
+                const res = await fetch('/api/reports/profit-loss?' + params.toString());
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 renderLabaRugi(data);
+                // Also load sales recap and purchase summary in the same tab
+                loadSalesRecap();
+                loadPurchaseSummary();
             } catch (e) {
                 console.error('Load Laba/Rugi fail:', e);
             }
@@ -421,6 +506,15 @@
             const consolidated = data.consolidated || {};
             const internalBreakdown = data.internal_breakdown || [];
             const serviceRevenue = parseFloat(data.service_revenue) || 0;
+
+            // Show period text
+            const periodEl = document.getElementById('lr-period-text');
+            if (periodEl) {
+                const p = data.period || {};
+                periodEl.innerText = p.from && p.to
+                    ? `Periode: ${p.from} — ${p.to}`
+                    : '';
+            }
 
             // Helper to set element text
             const setId = (id, val) => {
@@ -645,45 +739,117 @@
             tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
 
             try {
-                const [empRes, commRes] = await Promise.all([
-                    fetch('/api/employees'),
-                    fetch('/api/commissions')
-                ]);
-                const employees = await empRes.json();
-                const commissions = await commRes.json();
+                const params = new URLSearchParams();
+                const from = document.getElementById('lr-from')?.value;
+                const to = document.getElementById('lr-to')?.value;
+                if (from) params.append('from', from);
+                if (to) params.append('to', to);
+                const res = await fetch('/api/reports/mechanic-leaderboard?' + params.toString());
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const leaderboard = data.leaderboard || [];
 
-                const perf = {};
-                (employees || []).forEach(e => { perf[e.id] = { name: e.name, count: 0, revenue: 0, commission: 0 }; });
-                (commissions || []).forEach(c => {
-                    const eid = c.employee_id || c.employee?.id;
-                    if (perf[eid]) {
-                        perf[eid].count++;
-                        const rev = parseFloat(c.service_revenue || c.amount || 0);
-                        perf[eid].revenue += rev;
-                        perf[eid].commission += parseFloat(c.commission_amount || c.commission || 0);
-                    }
-                });
-
-                const sorted = Object.values(perf).sort((a, b) => b.commission - a.commission);
                 tbody.innerHTML = '';
-                if (sorted.length === 0) {
+                if (leaderboard.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Belum ada data komisi</td></tr>';
                     return;
                 }
-                sorted.forEach(p => {
+
+                leaderboard.forEach(p => {
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/50 transition-colors';
                     tr.innerHTML = `
                         <td class="px-6 py-4 font-bold text-slate-800">${p.name}</td>
-                        <td class="px-6 py-4 text-center font-bold text-slate-700">${p.count} Antrean</td>
-                        <td class="px-6 py-4 text-right text-slate-700">${formatRp(p.revenue)}</td>
-                        <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.commission)}</td>
+                        <td class="px-6 py-4 text-center font-bold text-slate-700">${p.vehicles} Kendaraan</td>
+                        <td class="px-6 py-4 text-right text-slate-700">${formatRp(p.service_revenue)}</td>
+                        <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.total_revenue)}</td>
                     `;
                     tbody.appendChild(tr);
                 });
             } catch (e) {
                 tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
                 console.error('Load pegawai fail:', e);
+            }
+        }
+
+        // ══════════ Sales Recap (M9-4) ══════════
+        async function loadSalesRecap() {
+            const tbody = document.getElementById('sales-recap-body');
+            if (!tbody) return;
+
+            const params = new URLSearchParams();
+            const from = document.getElementById('lr-from')?.value;
+            const to = document.getElementById('lr-to')?.value;
+            if (from) params.append('from', from);
+            if (to) params.append('to', to);
+            const group = document.getElementById('sales-recap-group')?.value || 'day';
+            params.append('group', group);
+
+            try {
+                const res = await fetch('/api/reports/sales-recap?' + params.toString());
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const rows = data.recap || [];
+
+                tbody.innerHTML = '';
+                if (rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Tidak ada data penjualan.</td></tr>';
+                    return;
+                }
+                rows.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-3 font-mono text-xs text-slate-500">${r.period}</td>
+                        <td class="px-6 py-3 text-right">${r.transactions}</td>
+                        <td class="px-6 py-3 text-right">${formatRp(r.gross)}</td>
+                        <td class="px-6 py-3 text-right text-slate-600">-${formatRp(r.discount)}</td>
+                        <td class="px-6 py-3 text-right text-slate-600">${formatRp(r.tax)}</td>
+                        <td class="px-6 py-3 text-right font-bold text-emerald-800">${formatRp(r.net)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-rose-500">Gagal memuat data.</td></tr>';
+                console.error('Load sales recap fail:', e);
+            }
+        }
+
+        // ══════════ Purchase Recap (M9-5) — uses existing /api/warehouse/purchase-summary ══════════
+        async function loadPurchaseSummary() {
+            const tbody = document.getElementById('purchase-summary-body');
+            if (!tbody) return;
+
+            const params = new URLSearchParams();
+            const from = document.getElementById('lr-from')?.value;
+            const to = document.getElementById('lr-to')?.value;
+            if (from) params.append('date_from', from);
+            if (to) params.append('date_to', to);
+
+            try {
+                const res = await fetch('/api/warehouse/purchase-summary?' + params.toString());
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400">Tidak ada data pembelian.</td></tr>';
+                    return;
+                }
+                data.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-3 font-bold text-slate-800">${r.name}</td>
+                        <td class="px-6 py-3 text-right font-mono text-xs text-slate-500">${r.total_receipts}</td>
+                        <td class="px-6 py-3 text-right">${formatFloat(r.total_items)}</td>
+                        <td class="px-6 py-3 text-right font-bold text-emerald-800">${formatRp(r.total_value)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-rose-500">Gagal memuat data.</td></tr>';
+                console.error('Load purchase summary fail:', e);
             }
         }
 
