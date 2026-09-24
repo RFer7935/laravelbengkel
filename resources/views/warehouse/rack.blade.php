@@ -173,6 +173,14 @@
             }
         }
 
+        // ── Rack image fallback helper ──
+        function rackImgFallback(img) {
+            const d = document.createElement('div');
+            d.className = 'w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs';
+            d.textContent = 'Foto tidak tersedia';
+            img.replaceWith(d);
+        }
+
         // ── Load rack locations ──
         async function loadRackLocations() {
             try {
@@ -198,7 +206,7 @@
                     grid.innerHTML = rackLocations.map(r => {
                         const imgUrl = r.image_url || r.image_path;
                         const imgHtml = imgUrl
-                            ? `<img src="${imgUrl}" alt="${r.code}" class="w-full h-28 object-cover rounded-xl border border-slate-100" onerror="this.outerHTML='<div class=\'w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs\'>[Tanpa Foto]</div>'">`
+                            ? `<img src="${imgUrl}" alt="${r.code}" class="w-full h-28 object-cover rounded-xl border border-slate-100" onerror="rackImgFallback(this)">`
                             : `<div class="w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs">[Tanpa Foto]</div>`;
                         const entityLabel = r.entity ? r.entity.name : 'Gudang Umum';
                         return `
