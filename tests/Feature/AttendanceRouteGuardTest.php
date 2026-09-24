@@ -77,13 +77,15 @@ class AttendanceRouteGuardTest extends TestCase
 
     public function test_write_is_rejected_for_guest()
     {
+        // Auth middleware catches unauthenticated guests first (401), before role middleware
+        // returns 403 for authenticated users with wrong role.
         $res = $this->postJson('/api/attendances/bulk', [
             'date' => now()->toDateString(),
             'records' => [
                 ['employee_id' => $this->employee->id, 'status' => 'Hadir'],
             ],
         ]);
-        $res->assertStatus(403);
+        $res->assertStatus(401);
     }
 
     public function test_update_is_rejected_for_pegawai()

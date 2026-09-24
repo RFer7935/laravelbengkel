@@ -15,6 +15,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\AccountingSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -39,6 +40,7 @@ class AccountingPeriodBoundaryTest extends TestCase
         Entity::create(['name' => 'Entitas Legacy Seeder', 'is_active' => true]);
         $this->seed(AccountingSeeder::class);
         $this->seed(ChartOfAccountsPdfSeeder::class);
+        $this->seed(RoleSeeder::class);
     }
 
     /**
@@ -72,7 +74,9 @@ class AccountingPeriodBoundaryTest extends TestCase
             'unit_id' => $unit->id, 'received_at' => $createdAt->copy()->subDay(),
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role_id' => \App\Models\Role::where('name', 'super_admin')->first()->id,
+        ]);
 
         $response = $this->actingAs($user)->postJson('/api/sales', [
             'customer_id' => $customer->id,
@@ -99,7 +103,9 @@ class AccountingPeriodBoundaryTest extends TestCase
         $lastMomentOfMonth = Carbon::now()->endOfMonth();
         $this->createCompletedSaleAt($entity, $lastMomentOfMonth);
 
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role_id' => \App\Models\Role::where('name', 'super_admin')->first()->id,
+        ]);
         $trial = $this->actingAs($user)->getJson('/api/accounting/trial-balance');
         $trial->assertStatus(200);
 
@@ -128,7 +134,9 @@ class AccountingPeriodBoundaryTest extends TestCase
         $firstMomentOfNextMonth = Carbon::now()->startOfMonth()->addMonthNoOverflow();
         $this->createCompletedSaleAt($entity, $firstMomentOfNextMonth);
 
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role_id' => \App\Models\Role::where('name', 'super_admin')->first()->id,
+        ]);
         $trial = $this->actingAs($user)->getJson('/api/accounting/trial-balance');
         $trial->assertStatus(200);
 

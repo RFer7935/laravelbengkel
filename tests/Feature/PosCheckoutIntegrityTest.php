@@ -33,7 +33,12 @@ class PosCheckoutIntegrityTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['password' => 'password123']);
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $kasirRole = \App\Models\Role::where('name', 'kasir')->first();
+        $this->user = User::factory()->create([
+            'password' => 'password123',
+            'role_id' => $kasirRole->id,
+        ]);
         Auth::login($this->user);
 
         $this->entity = Entity::firstOrCreate(['name' => 'Toko Utama']);

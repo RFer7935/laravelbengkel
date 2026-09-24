@@ -10,6 +10,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Services\ExpenseJournalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Auth;
 use App\Exceptions\JournalException;
 
@@ -28,7 +29,9 @@ class ExpenseJournalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $role = \App\Models\Role::where('name', 'super_admin')->first();
+        $this->user = User::factory()->create(['role_id' => $role->id]);
         Auth::login($this->user);
 
         $this->entity = Entity::create(['name' => 'Lokasi Utama', 'type' => 'warehouse']);

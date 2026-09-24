@@ -13,6 +13,7 @@ use App\Models\StockBatch;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Expense;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 
@@ -36,7 +37,11 @@ class ReportPeriodLeaderboardTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $this->user = User::factory()->create([
+            'role_id' => $superAdminRole->id,
+        ]);
         Auth::login($this->user);
 
         $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);

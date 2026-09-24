@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\StockBatch;
 use App\Models\GoodsReceiving;
 use App\Models\Sale;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -31,8 +32,13 @@ class FifoStockTest extends TestCase
     {
         parent::setUp();
 
+        $this->seed(RoleSeeder::class);
+        $kasirRole = \App\Models\Role::where('name', 'kasir')->first();
+        $this->user = User::factory()->create([
+            'role_id' => $kasirRole->id,
+        ]);
+
         // Setup common data
-        $this->user = User::factory()->create();
 
         $this->andi = Entity::create(['name' => 'Andi', 'is_active' => true]);
         $this->budi = Entity::create(['name' => 'Budi', 'is_active' => true]);
