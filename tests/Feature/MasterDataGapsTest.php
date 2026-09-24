@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class MasterDataGapsTest extends TestCase
@@ -25,10 +26,7 @@ class MasterDataGapsTest extends TestCase
     {
         parent::setUp();
 
-        // Run migrations
-        $this->artisan('migrate', ['--database' => 'testing'])->run();
-
-        // Seed roles
+        // Seed roles - RefreshDatabase handles migrations
         $this->seed(\Database\Seeders\RoleSeeder::class);
 
         // Create super_admin user for API testing
@@ -48,7 +46,7 @@ class MasterDataGapsTest extends TestCase
         $this->brand = Brand::create(['name' => 'Test Brand']);
     }
 
-    /** @test */
+    #[Test]
     public function pc_rejects_hpp_method_average_with_422()
     {
         $payload = [
@@ -63,14 +61,14 @@ class MasterDataGapsTest extends TestCase
             'hpp_method' => 'average',
         ];
 
-        $response = $this->actingAs($this->adminUser, 'sanctum')
+        $response = $this->actingAs($this->adminUser)
             ->postJson('/api/products', $payload);
 
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['hpp_method']);
     }
 
-    /** @test */
+    #[Test]
     public function create_product_with_is_flagged_for_alert_true_stores_true()
     {
         $payload = [
@@ -85,7 +83,7 @@ class MasterDataGapsTest extends TestCase
             'is_flagged_for_alert' => true,
         ];
 
-        $response = $this->actingAs($this->adminUser, 'sanctum')
+        $response = $this->actingAs($this->adminUser)
             ->postJson('/api/products', $payload);
 
         $response->assertStatus(201);
@@ -95,7 +93,7 @@ class MasterDataGapsTest extends TestCase
         $this->assertTrue($product->is_flagged_for_alert === true || $product->is_flagged_for_alert === 1);
     }
 
-    /** @test */
+    #[Test]
     public function update_with_motorcycle_type_ids_syncs_the_pivot()
     {
         // Create motorcycle types
@@ -115,7 +113,7 @@ class MasterDataGapsTest extends TestCase
         ]);
 
         // Update with motorcycle_type_ids
-        $response = $this->actingAs($this->adminUser, 'sanctum')
+        $response = $this->actingAs($this->adminUser)
             ->putJson("/api/products/{$product->id}", [
                 'motorcycle_type_ids' => [$mt1->id, $mt2->id],
             ]);
@@ -129,7 +127,7 @@ class MasterDataGapsTest extends TestCase
         $this->assertTrue($product->motorcycleTypes->contains('id', $mt2->id));
     }
 
-    /** @test */
+    #[Test]
     public function export_endpoint_does_not_error_on_substitutes()
     {
         // Create products with substitutes
@@ -159,7 +157,7 @@ class MasterDataGapsTest extends TestCase
         $product1->substitutes()->attach($product2->id);
 
         // Test export
-        $response = $this->actingAs($this->adminUser, 'sanctum')
+        $response = $this->actingAs($this->adminUser)
             ->get('/api/export/products');
 
         $response->assertStatus(200);
