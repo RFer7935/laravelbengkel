@@ -18,6 +18,7 @@ use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
+use App\Services\UnitConversionService;
 use App\Services\GoodsReturnJournalService;
 use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
@@ -31,13 +32,16 @@ class WarehouseController extends Controller
 {
     protected GoodsReceivingJournalService $receivingJournalService;
     protected GoodsReturnJournalService $returnJournalService;
+    protected UnitConversionService $unitConversionService;
 
     public function __construct(
         GoodsReceivingJournalService $receivingJournalService,
-        GoodsReturnJournalService $returnJournalService
+        GoodsReturnJournalService $returnJournalService,
+        UnitConversionService $unitConversionService
     ) {
         $this->receivingJournalService = $receivingJournalService;
         $this->returnJournalService = $returnJournalService;
+        $this->unitConversionService = $unitConversionService;
     }
 
     /**
@@ -237,11 +241,23 @@ class WarehouseController extends Controller
             $itemData = [];
             $totalPriceSum = 0;
 
+            // Prefetch products (with base unit) to resolve unit conversion rules
+            $productIds = array_unique(array_column($request->items, 'product_id'));
+            $products = Product::whereIn('id', $productIds)
+                ->with('baseUnit:id,name,abbreviation')
+                ->get()->keyBy('id');
+
             foreach ($request->items as $item) {
                 $qty   = (float) $item['quantity'];
                 $price = (float) $item['purchase_price'];
                 $disc1 = (float) ($item['discount_percent'] ?? 0);
                 $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+
+                $product = $products[$item['product_id']] ?? null;
+                $factor = $product
+                    ? $this->unitConversionService->factorToBase($product, (int) $item['unit_id'])
+                    : 1.0;
+                $baseQty = $qty * $factor;
 
                 $subtotal       = $qty * $price;
                 $afterDisc1     = $subtotal * (1 - $disc1 / 100);
@@ -259,6 +275,8 @@ class WarehouseController extends Controller
                     'total_price'           => round($totalPrice, 2),
                     'sort_order'            => $item['sort_order'] ?? 0,
                     'rack_location_id'      => $item['rack_location_id'] ?? null,
+                    'conversion_factor'     => $factor,
+                    'base_qty'              => $baseQty,
                 ];
                 $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
             }
@@ -297,6 +315,9 @@ class WarehouseController extends Controller
 
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
+                $baseQty = $item['base_qty'];
+                $factor = $item['conversion_factor'];
+                $baseUnitId = $products[$item['product_id']]->base_unit_id ?? $item['unit_id'];
 
                 // Proportional allocation: weight = total_price / totalPriceSum
                 $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
@@ -321,18 +342,18 @@ class WarehouseController extends Controller
                     // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
                     // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
                     $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 6) : $item['purchase_price'];
+                    $unitCost = $baseQty > 0 ? (float) round($remainingTarget / $baseQty, 6) : ($item['purchase_price'] / $factor);
                 } else {
-                    $unitCost = $qty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 6) : $item['purchase_price'];
+                    $unitCost = $baseQty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $baseQty, 6) : ($item['purchase_price'] / $factor);
                 }
-                $persediaanSum += $qty * $unitCost;
+                $persediaanSum += $baseQty * $unitCost;
 
                 GoodsReceivingItem::create([
                     'receiving_id'               => $receiving->id,
                     'product_id'                 => $item['product_id'],
                     'quantity'                   => $qty,
                     'unit_id'                    => $item['unit_id'],
-                    'quantity_in_base_unit'      => $qty,
+                    'quantity_in_base_unit'      => $baseQty,
                     'purchase_price'             => $item['purchase_price'],
                     'discount_percent'             => $item['discount_percent'],
                     'second_discount_percent'    => $item['second_discount_percent'],
@@ -347,12 +368,12 @@ class WarehouseController extends Controller
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'],
+                    'purchase_price'     => $item['purchase_price'] / $factor,
                     'unit_cost'          => $unitCost,
                     'discount_amount'    => $item['discount_amount'],
-                    'quantity_received'  => $qty,
-                    'quantity_remaining' => $qty,
-                    'unit_id'            => $item['unit_id'],
+                    'quantity_received'  => $baseQty,
+                    'quantity_remaining' => $baseQty,
+                    'unit_id'            => $baseUnitId,
                     'received_at'        => now(),
                 ]);
 
@@ -400,6 +421,10 @@ class WarehouseController extends Controller
                 'error_code'  => 'journal_failed',
                 'details'     => $e->getMessage(),
             ], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            Log::error('storeReceiving validation: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
@@ -467,11 +492,23 @@ class WarehouseController extends Controller
             $itemData = [];
             $totalPriceSum = 0;
 
+            // Prefetch products (with base unit) to resolve unit conversion rules
+            $productIds = array_unique(array_column($request->items, 'product_id'));
+            $products = Product::whereIn('id', $productIds)
+                ->with('baseUnit:id,name,abbreviation')
+                ->get()->keyBy('id');
+
             foreach ($request->items as $item) {
                 $qty = (float) $item['quantity'];
                 $price = (float) $item['purchase_price'];
                 $disc1 = (float) ($item['discount_percent'] ?? 0);
                 $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+
+                $product = $products[$item['product_id']] ?? null;
+                $factor = $product
+                    ? $this->unitConversionService->factorToBase($product, (int) $item['unit_id'])
+                    : 1.0;
+                $baseQty = $qty * $factor;
 
                 // Stacking discount: disc1 applied first, then disc2 of remaining
                 $subtotal = $qty * $price;
@@ -493,6 +530,8 @@ class WarehouseController extends Controller
                     'type'                 => $item['type'] ?? 'produk',
                     'sort_order'           => $item['sort_order'] ?? 0,
                     'rack_location_id'     => $item['rack_location_id'] ?? null,
+                    'conversion_factor'    => $factor,
+                    'base_qty'             => $baseQty,
                 ];
                 $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
             }
@@ -531,6 +570,9 @@ class WarehouseController extends Controller
 
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
+                $baseQty = $item['base_qty'];
+                $factor = $item['conversion_factor'];
+                $baseUnitId = $products[$item['product_id']]->base_unit_id ?? $item['unit_id'];
 
                 // Proportional allocation: weight = total_price / totalPriceSum
                 $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
@@ -554,18 +596,18 @@ class WarehouseController extends Controller
                     // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
                     // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
                     $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $qty > 0 ? (float) round($remainingTarget / $qty, 6) : $item['purchase_price'];
+                    $unitCost = $baseQty > 0 ? (float) round($remainingTarget / $baseQty, 6) : ($item['purchase_price'] / $factor);
                 } else {
-                    $unitCost = $qty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $qty, 6) : $item['purchase_price'];
+                    $unitCost = $baseQty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $baseQty, 6) : ($item['purchase_price'] / $factor);
                 }
-                $persediaanSum += $qty * $unitCost;
+                $persediaanSum += $baseQty * $unitCost;
 
                 GoodsReceivingItem::create([
                     'receiving_id'           => $receiving->id,
                     'product_id'             => $item['product_id'],
                     'quantity'               => $qty,
                     'unit_id'                => $item['unit_id'],
-                    'quantity_in_base_unit'  => $qty,
+                    'quantity_in_base_unit'  => $baseQty,
                     'purchase_price'         => $item['purchase_price'],
                     'discount_percent'          => $item['discount_percent'],
                     'second_discount_percent'   => $item['second_discount_percent'],
@@ -583,12 +625,12 @@ class WarehouseController extends Controller
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => $request->supplier_id,
                     'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'],
+                    'purchase_price'     => $item['purchase_price'] / $factor,
                     'unit_cost'          => $unitCost,
                     'discount_amount'    => $item['discount_amount'],
-                    'quantity_received'  => $qty,
-                    'quantity_remaining' => $qty,
-                    'unit_id'            => $item['unit_id'],
+                    'quantity_received'  => $baseQty,
+                    'quantity_remaining' => $baseQty,
+                    'unit_id'            => $baseUnitId,
                     'received_at'        => now(),
                 ]);
 
@@ -636,6 +678,10 @@ class WarehouseController extends Controller
                 'error_code'  => 'journal_failed',
                 'details'     => $e->getMessage(),
             ], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            Log::error('storeReceivingBatch validation: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReceivingBatch: ' . $e->getMessage());
@@ -1499,7 +1545,7 @@ class WarehouseController extends Controller
             ->select('s.id', 's.name',
                 DB::raw('COUNT(DISTINCT gr.id) as total_receipts'),
                 DB::raw('SUM(gri.quantity) as total_items'),
-                DB::raw('SUM(gri.quantity * gri.purchase_price) as total_value'))
+                DB::raw('SUM(gri.total_price) as total_value'))
             ->groupBy('s.id', 's.name');
 
         if ($request->date_from) $q->whereDate('gr.received_date', '>=', $request->date_from);
