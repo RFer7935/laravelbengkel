@@ -104,6 +104,8 @@ Route::middleware(['auth'])->group(function () {
             Route::middleware('role:super_admin,gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
             Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
             Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
+            Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
+            Route::post('/supplier-payments', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'store']);
         });
     });
 
