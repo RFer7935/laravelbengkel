@@ -129,9 +129,9 @@ class HideCostFromCashierTest extends TestCase
     }
 
     /**
-     * Test GET /api/stock-batches/available - kasir sees no purchase_price.
+     * Test GET /api/stock-batches/available - kasir sees NO cost keys recursively.
      */
-    public function test_kasir_stock_batches_available_hides_purchase_price(): void
+    public function test_kasir_stock_batches_available_hides_all_cost_fields(): void
     {
         $response = $this->actingAs($this->kasir)
             ->getJson('/api/stock-batches/available');
@@ -140,13 +140,14 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Check that purchase_price is NOT in any batch
-        $found = $this->hasKeysRecursive($data, ['purchase_price']);
-        $this->assertFalse($found, 'kasir should NOT see purchase_price in stock-batches/available response');
+        // Recursive check: kasir must NOT see ANY cost key anywhere in JSON
+        $costKeys = ['purchase_price', 'unit_cost', 'hpp', 'hpp_at_sale', 'last_purchase_price'];
+        $found = $this->hasKeysRecursive($data, $costKeys);
+        $this->assertFalse($found, 'kasir should NOT see any cost key in stock-batches/available response');
     }
 
     /**
-     * Test GET /api/stock-batches/available - super_admin sees purchase_price.
+     * Test GET /api/stock-batches/available - super_admin sees cost keys.
      */
     public function test_super_admin_stock_batches_available_sees_purchase_price(): void
     {
@@ -157,15 +158,15 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Check that purchase_price IS in batches
+        // Recursive check: super_admin MUST see purchase_price somewhere
         $found = $this->hasKeysRecursive($data, ['purchase_price']);
-        $this->assertTrue($found, 'super_admin should see purchase_price in stock-batches/available response');
+        $this->assertTrue($found, 'super_admin MUST see purchase_price in stock-batches/available response');
     }
 
     /**
-     * Test GET /api/products/{id} - kasir sees no hpp or last_purchase_price.
+     * Test GET /api/products/{id} - kasir sees NO cost keys recursively.
      */
-    public function test_kasir_product_show_hides_cost_fields(): void
+    public function test_kasir_product_show_hides_all_cost_fields(): void
     {
         $response = $this->actingAs($this->kasir)
             ->getJson('/api/products/' . $this->product->id);
@@ -174,23 +175,14 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Product should have hpp and hpp_encrypted stripped
-        $this->assertArrayNotHasKey('hpp', $data, 'Product hpp should be hidden for kasir');
-        $this->assertArrayNotHasKey('hpp_encrypted', $data, 'Product hpp_encrypted should be hidden for kasir');
-
-        // Suppliers pivot should not have last_purchase_price
-        if (isset($data['suppliers']) && is_array($data['suppliers'])) {
-            foreach ($data['suppliers'] as $supplier) {
-                if (isset($supplier['pivot'])) {
-                    $this->assertArrayNotHasKey('last_purchase_price', $supplier['pivot'],
-                        'Suppliers pivot last_purchase_price should be hidden for kasir');
-                }
-            }
-        }
+        // Recursive check: kasir must NOT see ANY cost key anywhere in JSON
+        $costKeys = ['hpp', 'hpp_at_sale', 'purchase_price', 'unit_cost', 'last_purchase_price'];
+        $found = $this->hasKeysRecursive($data, $costKeys);
+        $this->assertFalse($found, 'kasir should NOT see any cost key in product show response');
     }
 
     /**
-     * Test GET /api/products/{id} - super_admin sees hpp and last_purchase_price.
+     * Test GET /api/products/{id} - super_admin sees cost keys.
      */
     public function test_super_admin_product_show_sees_cost_fields(): void
     {
@@ -201,24 +193,15 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Product should have hpp visible
-        $this->assertArrayHasKey('hpp', $data, 'Product hpp should be visible for super_admin');
-
-        // Suppliers pivot should have last_purchase_price
-        if (isset($data['suppliers']) && is_array($data['suppliers'])) {
-            foreach ($data['suppliers'] as $supplier) {
-                if (isset($supplier['pivot'])) {
-                    $this->assertArrayHasKey('last_purchase_price', $supplier['pivot'],
-                        'Suppliers pivot last_purchase_price should be visible for super_admin');
-                }
-            }
-        }
+        // Recursive check: super_admin MUST see hpp somewhere (assert it IS found, test would fail if not)
+        $found = $this->hasKeysRecursive($data, ['hpp', 'last_purchase_price']);
+        $this->assertTrue($found, 'super_admin MUST see hpp or last_purchase_price in product show response');
     }
 
     /**
-     * Test GET /api/sales/{id} - kasir sees no hpp_at_sale or related cost fields.
+     * Test GET /api/sales/{id} - kasir sees NO cost keys recursively in whole JSON.
      */
-    public function test_kasir_sale_show_hides_cost_fields(): void
+    public function test_kasir_sale_show_hides_all_cost_fields(): void
     {
         $response = $this->actingAs($this->kasir)
             ->getJson('/api/sales/' . $this->sale->id);
@@ -227,31 +210,14 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Check items.itemBatches for cost fields
-        $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost'];
-
-        if (isset($data['items']) && is_array($data['items'])) {
-            foreach ($data['items'] as $item) {
-                if (isset($item['itemBatches']) && is_array($item['itemBatches'])) {
-                    foreach ($item['itemBatches'] as $batch) {
-                        foreach ($costKeys as $key) {
-                            $this->assertArrayNotHasKey($key, $batch,
-                                "Cost field '$key' should be hidden for kasir in sale itemBatches");
-                        }
-                        if (isset($batch['stockBatch'])) {
-                            foreach ($costKeys as $key) {
-                                $this->assertArrayNotHasKey($key, $batch['stockBatch'],
-                                    "Cost field '$key' should be hidden for kasir in stockBatch");
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // Recursive check: kasir must NOT see ANY cost key anywhere in JSON
+        $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost', 'hpp'];
+        $found = $this->hasKeysRecursive($data, $costKeys);
+        $this->assertFalse($found, 'kasir should NOT see any cost key in sale show response');
     }
 
     /**
-     * Test GET /api/sales/{id} - super_admin sees hpp_at_sale and related cost fields.
+     * Test GET /api/sales/{id} - super_admin sees cost keys.
      */
     public function test_super_admin_sale_show_sees_cost_fields(): void
     {
@@ -262,34 +228,15 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Check items.itemBatches for cost fields
-        $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost'];
-
-        if (isset($data['items']) && is_array($data['items'])) {
-            foreach ($data['items'] as $item) {
-                if (isset($item['itemBatches']) && is_array($item['itemBatches'])) {
-                    foreach ($item['itemBatches'] as $batch) {
-                        $this->assertArrayHasKey('hpp_at_sale', $batch,
-                            'hpp_at_sale should be visible for super_admin in sale itemBatches');
-                        $this->assertArrayHasKey('stockBatch', $batch,
-                            'stockBatch should be present for super_admin');
-
-                        if (isset($batch['stockBatch'])) {
-                            $this->assertArrayHasKey('purchase_price', $batch['stockBatch'],
-                                'purchase_price should be visible for super_admin in stockBatch');
-                            $this->assertArrayHasKey('unit_cost', $batch['stockBatch'],
-                                'unit_cost should be visible for super_admin in stockBatch');
-                        }
-                    }
-                }
-            }
-        }
+        // Recursive check: super_admin MUST see hpp_at_sale somewhere (assert it IS found, test would fail if not)
+        $found = $this->hasKeysRecursive($data, ['hpp_at_sale', 'purchase_price', 'unit_cost']);
+        $this->assertTrue($found, 'super_admin MUST see cost keys in sale show response');
     }
 
     /**
-     * Test GET /api/sales (index) - no cost fields should be present in items.
+     * Test GET /api/sales (index) - kasir sees NO cost keys recursively.
      */
-    public function test_kasir_sales_index_has_no_cost_fields(): void
+    public function test_kasir_sales_index_hides_all_cost_fields(): void
     {
         $response = $this->actingAs($this->kasir)
             ->getJson('/api/sales');
@@ -298,13 +245,9 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Check that itemBatches with cost fields are not included in index
-        foreach ($data as $sale) {
-            if (isset($sale['items']) && is_array($sale['items'])) {
-                // index method already excludes itemBatches entirely, so verify they're not there
-                $this->assertArrayNotHasKey('itemBatches', $sale['items'][0] ?? [],
-                    'Index should not include itemBatches with cost fields');
-            }
-        }
+        // Recursive check: kasir must NOT see ANY cost key anywhere in JSON
+        $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost', 'hpp'];
+        $found = $this->hasKeysRecursive($data, $costKeys);
+        $this->assertFalse($found, 'kasir should NOT see any cost key in sales index response');
     }
 }

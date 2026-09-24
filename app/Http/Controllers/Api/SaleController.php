@@ -114,16 +114,24 @@ class SaleController extends Controller
     {
         if (isset($data['items']) && is_array($data['items'])) {
             foreach ($data['items'] as &$item) {
-                if (is_array($item) && isset($item['itemBatches']) && is_array($item['itemBatches'])) {
-                    foreach ($item['itemBatches'] as &$batch) {
-                        if (is_array($batch)) {
-                            unset($batch['hpp_at_sale']);
-                            if (isset($batch['stockBatch']) && is_array($batch['stockBatch'])) {
-                                unset($batch['stockBatch']['purchase_price'], $batch['stockBatch']['unit_cost']);
+                if (is_array($item)) {
+                    // Strip hpp from nested product
+                    if (isset($item['product']) && is_array($item['product'])) {
+                        unset($item['product']['hpp']);
+                    }
+
+                    // Strip cost fields from item_batches
+                    if (isset($item['item_batches']) && is_array($item['item_batches'])) {
+                        foreach ($item['item_batches'] as &$batch) {
+                            if (is_array($batch)) {
+                                unset($batch['hpp_at_sale']);
+                                if (isset($batch['stock_batch']) && is_array($batch['stock_batch'])) {
+                                    unset($batch['stock_batch']['purchase_price'], $batch['stock_batch']['unit_cost']);
+                                }
                             }
                         }
+                        unset($batch);
                     }
-                    unset($batch);
                 }
             }
             unset($item);
