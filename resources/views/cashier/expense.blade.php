@@ -76,11 +76,7 @@
                                     <label for="allocation" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Alokasi Beban Pembayar</label>
                                     <select id="allocation" required
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                        <option value="" disabled selected>Pilih Alokasi...</option>
-                                        <option value="Gudang A">Gudang A</option>
-                                        <option value="Gudang B">Gudang B</option>
-                                        <option value="Gudang C">Gudang C</option>
-                                        <option value="Dibagi Rata">Dibagi Rata (3 Gudang)</option>
+                                        <option value="" disabled selected>Memuat gudang...</option>
                                     </select>
                                 </div>
 
@@ -129,8 +125,11 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                                 </svg>
                                 <span class="text-xs font-semibold block text-slate-400">Struk belum terpilih</span>
-                                <span class="text-[10px] text-slate-400">Pilih file untuk melihat struk mockup digital di sini.</span>
+                                <span class="text-[10px] text-slate-400">Pilih file untuk melihat struk digital di sini.</span>
                             </div>
+
+                            <!-- Real selected image preview -->
+                            <img id="preview-image" src="" alt="Preview struk" class="hidden w-full h-full object-contain rounded-xl">
 
                             <!-- Styled Simulated Mockup Receipt (Hidden by default, shown after file selected) -->
                             <div id="preview-mockup" class="hidden w-full h-full bg-white text-left p-6 font-mono text-xs text-slate-700 flex flex-col justify-between shadow-inner rounded-xl border border-slate-200/50">
@@ -223,6 +222,7 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             loadExpenses();
+            loadAllocationOptions();
         });
 
         function csrfHeaders() {
@@ -251,6 +251,27 @@
             }
         }
 
+        async function loadAllocationOptions() {
+            const select = document.getElementById('allocation');
+            select.innerHTML = '<option value="" disabled selected>Pilih Alokasi...</option>';
+            try {
+                const res = await fetch('/api/expenses/entities', { headers: csrfHeaders() });
+                const entities = await res.json();
+                entities.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = e.name;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('loadAllocationOptions error:', e);
+            }
+            const divOpt = document.createElement('option');
+            divOpt.value = 'Dibagi Rata';
+            divOpt.textContent = 'Dibagi Rata';
+            select.appendChild(divOpt);
+        }
+
         async function renderExpenseTable() {
             const tbody = document.getElementById("expense-table-body");
             tbody.innerHTML = "";
@@ -274,7 +295,7 @@
                     badgeText = "Ditolak";
                 }
 
-                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
                 // Only pending rows carry data-field -- approved/rejected expenses are
                 // locked server-side (see ExpenseController::update), so leaving
                 // data-field off those <td>s here keeps the cell non-clickable instead
@@ -324,21 +345,20 @@
             const file = e.target.files[0];
             if (!file) return;
             document.getElementById('upload-label').innerText = file.name;
-            const itemName = document.getElementById('desc').value || "PENGELUARAN KHUSUS";
-            const itemPrice = parseInt(document.getElementById('amount').value) || 120000;
-            const formattedPrice = formatRp(itemPrice);
-            document.getElementById('preview-item-name').innerText = itemName.toUpperCase();
-            document.getElementById('preview-item-price').innerText = formattedPrice;
-            document.getElementById('preview-total-price').innerText = formattedPrice;
-            document.getElementById('preview-total-paid').innerText = formattedPrice;
             document.getElementById('preview-empty').classList.add('hidden');
-            document.getElementById('preview-mockup').classList.remove('hidden');
+            document.getElementById('preview-mockup').classList.add('hidden');
+            const img = document.getElementById('preview-image');
+            img.src = URL.createObjectURL(file);
+            img.classList.remove('hidden');
         };
 
         window.resetForm = function() {
             document.getElementById('upload-label').innerText = "Pilih Foto Struk...";
             document.getElementById('preview-empty').classList.remove('hidden');
             document.getElementById('preview-mockup').classList.add('hidden');
+            const img = document.getElementById('preview-image');
+            img.src = '';
+            img.classList.add('hidden');
         };
 
         window.saveExpense = async function(e) {
@@ -346,24 +366,35 @@
             const desc = document.getElementById('desc').value.trim();
             const category = document.getElementById('category').value;
             const amount = parseInt(document.getElementById('amount').value);
-            const allocation_type = document.getElementById('allocation').value;
+            const allocVal = document.getElementById('allocation').value;
+            const fileInput = document.getElementById('receipt-file');
 
-            if (!desc || !category || isNaN(amount) || !allocation_type) {
+            if (!desc || !category || isNaN(amount) || !allocVal) {
                 showToast('Harap isi semua field!');
                 return;
             }
 
+            const entity_id = allocVal === 'Dibagi Rata' ? null : allocVal;
+            const allocation_type = allocVal === 'Dibagi Rata' ? 'Dibagi Rata' : 'entity';
+
             try {
+                const form = new FormData();
+                form.append('description', desc);
+                form.append('category', category);
+                form.append('amount', amount);
+                form.append('entity_id', entity_id);
+                form.append('allocation_type', allocation_type);
+                form.append('expense_date', new Date().toISOString().split('T')[0]);
+                if (fileInput.files && fileInput.files[0]) {
+                    form.append('receipt', fileInput.files[0]);
+                }
+
                 const res = await fetch('/api/expenses', {
                     method: 'POST',
-                    headers: csrfHeaders(),
-                    body: JSON.stringify({
-                        description: desc,
-                        category: category,
-                        amount: amount,
-                        allocation_type: allocation_type,
-                        expense_date: new Date().toISOString().split('T')[0],
-                    }),
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
+                    body: form,
                 });
 
                 if (!res.ok) {
