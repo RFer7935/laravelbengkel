@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\SalesReturn as ReturnDocument;
+use App\Services\JournalService;
 use App\Services\SaleReturnService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -12,19 +14,20 @@ use Illuminate\Support\Facades\DB;
 /**
  * Command: returns:repair-journal
  *
- * Post koreksi jurnal untuk retur penjualan yang diskonitem bug (F1-A1).
- * Bug: SaleController::store menyimpan discount_amount rupiah namun discount_type
- * 'percentage', sehingga SaleReturnService menginterpretasikan nilai rupiah
- * sebagai persen → net unit price negatif → tidak ada baris 4-1600, 2-4110, kas.
+ * Post koreksi jurnal untuk retur penjualan yang diskon bug (F1-A1).
+ * Bug: SaleController::store menyimpan discount_amount rupiah namun
+ * discount_type 'percentage', sehingga SaleReturnService menginterpretasikan
+ * nilai rupiah sebagai persen → net unit price negatif → tidak ada baris
+ * 4-1600, 2-4110, kas (hanya baris dengan value > 0 yang ditambahkan).
  *
- * Untuk setiap SalesReturn:
- * - Jika journal entry-nya TIDAK punya baris 4-1600 (RETUR JUAL) TAPI
- *   nilai penjualan yang diretur > 0 → buat jurnal koreksi terpisah.
+ * Untuk setiap SalesReturn yang punya journal entry (reference_type=SalesReturn)
+ * TANPA baris 4-1600 (RETUR JUAL) dan nilai penjualan yang diretur > 0 →
+ * buat jurnal koreksi terpisah.
  *
  * Jurnal koreksi:
- *   Dr 4-1600 RETUR JUAL          = nilai penjualan (net)
- *   Dr 2-4110 PPN KELUAR (jika ada)
- *       Cr  Kas/Piutang           = uang yang dikembalikan
+ *   Dr 4-1600 RETUR JUAL            = net sales value
+ *   Dr 2-4110 PPN KELUAR (jika ada) = tax
+ *       Cr  Kas/Piutang             = cash refunded
  *
  * Idempotent: cek ada tidaknya jurnal koreksi dengan reference_type=JournalEntry
  * dan reference_id = ID jurnal asli.
@@ -36,11 +39,13 @@ class RepairSaleReturnJournalCommand extends Command
     protected $description = 'Perbaiki jurnal koreksi untuk retur penjualan yang diskon bug';
 
     protected SaleReturnService $returnService;
+    protected JournalService $journalService;
 
-    public function __construct(SaleReturnService $returnService)
+    public function __construct(SaleReturnService $returnService, JournalService $journalService)
     {
         parent::__construct();
         $this->returnService = $returnService;
+        $this->journalService = $journalService;
     }
 
     public function handle(): int
@@ -64,47 +69,50 @@ class RepairSaleReturnJournalCommand extends Command
             return Command::SUCCESS;
         }
 
-        // Real mode: create correction journals
         return $this->createCorrectionJournals($corrections);
     }
 
     /**
-     * Cari SalesReturn yang:
-     * - Punya journal entry (reference_type=SalesReturn)
-     * - Journal tidak punya baris 4-1600
-     * - Nilai penjualan yang diretur > 0
+     * Cari SalesReturn yang punya journal entry tanpa baris 4-1600
+     * dan nilai penjualan yang diretur > 0.
      */
     protected function findReturnsWithMissingRevenue()
     {
-        return ReturnDocument::with('sale')
-            ->whereHas('journalEntries', fn($q) =>
-                $q->where('reference_type', ReturnDocument::class)
-            )
-            ->get()
-            ->filter(function ($return) {
-                // Cek ada tidaknya baris 4-1600 di journal
-                $has41600 = JournalLine::where('journal_entry_id', function ($q) use ($return) {
-                    $q->select('id')
-                        ->from('journal_entries')
-                        ->where('reference_type', ReturnDocument::class)
-                        ->where('reference_id', $return->id);
-                })
-                    ->exists();
+        $returAccountId = ChartOfAccount::where('code', '4-1600')->value('id');
 
-                if ($has41600) {
-                    return false;
-                }
+        if (!$returAccountId) {
+            $this->error('Akun 4-1600 (RETUR JUAL) tidak ditemukan di chart of accounts.');
+            return collect();
+        }
 
-                // Hitung nilai penjualan via helper SaleReturnService
-                $values = $this->returnService->calculateReturnJournalValues($return);
+        // Load all returns with their sale; filter in PHP.
+        return ReturnDocument::with('sale')->orderBy('id')->get()->filter(function ($return) use ($returAccountId) {
+            $journal = JournalEntry::where('reference_type', ReturnDocument::class)
+                ->where('reference_id', $return->id)
+                ->first();
 
-                return $values['salesValue'] > 0;
-            })
-            ->values();
+            // Tidak ada journal affliate retur → di luar ruang lingkup perbaikan ini
+            if (!$journal) {
+                return false;
+            }
+
+            // Sudah ada baris 4-1600 → tidak butuh koreksi
+            $has41600 = JournalLine::where('journal_entry_id', $journal->id)
+                ->where('account_id', $returAccountId)
+                ->exists();
+            if ($has41600) {
+                return false;
+            }
+
+            // Hitung nilai via helper SaleReturnService (no duplicate formula)
+            $values = $this->returnService->calculateReturnJournalValues($return);
+
+            return $values['salesValue'] > 0;
+        })->values();
     }
 
     /**
-     * Bangun data koreksi untuk tiap return.
+     * Bangun data koreksi untuk tiap return, lewati yang sudah dikoreksi.
      *
      * @return array[{return, originalEntry, salesValue, taxValue, refundedCash, paymentMethod}]
      */
@@ -113,7 +121,6 @@ class RepairSaleReturnJournalCommand extends Command
         $corrections = [];
 
         foreach ($returns as $return) {
-            // Cek sudah ada koreksi (idempotent)
             $originalEntry = JournalEntry::where('reference_type', ReturnDocument::class)
                 ->where('reference_id', $return->id)
                 ->first();
@@ -122,6 +129,7 @@ class RepairSaleReturnJournalCommand extends Command
                 continue;
             }
 
+            // Idempotent: skip jika koreksi sudah ada
             $hasCorrection = JournalEntry::where('reference_type', JournalEntry::class)
                 ->where('reference_id', $originalEntry->id)
                 ->exists();
@@ -161,19 +169,17 @@ class RepairSaleReturnJournalCommand extends Command
     }
 
     /**
-     * Buat jurnal koreksi.
+     * Buat jurnal koreksi per return.
      */
     protected function createCorrectionJournals(array $corrections): int
     {
         $successCount = 0;
-        $journalService = app(\App\Services\JournalService::class);
 
         foreach ($corrections as $data) {
             $return = $data['return'];
             $salesValue = $data['salesValue'];
             $taxValue = $data['taxValue'];
             $refundedCash = $data['refundedCash'];
-            $paymentMethod = $data['paymentMethod'];
 
             $lines = [];
             $i = 1;
@@ -183,7 +189,7 @@ class RepairSaleReturnJournalCommand extends Command
                 'account_code' => '4-1600',
                 'debit' => $salesValue,
                 'credit' => 0,
-                'memo' => "Koreksi jurnal retur #" . $return->id,
+                'memo' => "Koreksi jurnal retur #{$return->id}",
                 'sort_order' => $i++,
             ];
 
@@ -193,34 +199,34 @@ class RepairSaleReturnJournalCommand extends Command
                     'account_code' => '2-4110',
                     'debit' => $taxValue,
                     'credit' => 0,
-                    'memo' => "PPN koreksi retur #" . $return->id,
+                    'memo' => "PPN koreksi retur #{$return->id}",
                     'sort_order' => $i++,
                 ];
             }
 
             // Cr Kas/Piutang
-            $kasAccount = $this->resolveRefundAccount($paymentMethod);
+            $kasAccount = $this->resolveRefundAccount($data['paymentMethod']);
             $lines[] = [
                 'account_code' => $kasAccount,
                 'debit' => 0,
                 'credit' => $refundedCash,
-                'memo' => "Refund koreksi retur #" . $return->id,
+                'memo' => "Refund koreksi retur #{$return->id}",
                 'sort_order' => $i++,
             ];
 
-            // HPP lines from original already posted; koreksi hanya 4-1600/2-4110/cash
+            $originalEntry = $data['originalEntry'];
 
             $entry = [
                 'reference_type' => JournalEntry::class,
-                'reference_id' => $data['originalEntry']->id, // link to original return journal
+                'reference_id' => $originalEntry->id,
                 'entry_date' => now()->format('Y-m-d'),
                 'posting_period' => now()->format('Y-m'),
-                'description' => "Koreksi jurnal retur #" . $return->id,
-                'created_by' => $data['originalEntry']->created_by ?? null,
+                'description' => "Koreksi jurnal retur #{$return->id}",
+                'created_by' => $originalEntry->created_by ?? null,
             ];
 
             try {
-                $journalService->createEntry($entry, $lines);
+                $this->journalService->createEntry($entry, $lines);
                 $successCount++;
                 $this->info("✓ Jurnal koreksi retur #{$return->id} dibuat.");
             } catch (\Exception $e) {
