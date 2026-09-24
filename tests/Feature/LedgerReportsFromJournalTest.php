@@ -106,6 +106,9 @@ class LedgerReportsFromJournalTest extends TestCase
             'product_id' => $product->id,
             'quantity' => 5,
             'total_price' => 500000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 5,
+            'purchase_price' => 100000,
         ]);
 
         $journal = $this->grJournalService->createForReceiving($gr);
@@ -166,6 +169,7 @@ class LedgerReportsFromJournalTest extends TestCase
             'entity_id' => $this->gudang1->id,
             'expense_date' => now()->subDays(2),
             'status' => 'approved',
+            'allocation_type' => 'entity',
             'created_by' => $this->user->id,
         ]);
 
@@ -247,6 +251,9 @@ class LedgerReportsFromJournalTest extends TestCase
             'product_id' => $product->id,
             'quantity' => 3,
             'total_price' => 300000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 3,
+            'purchase_price' => 100000,
         ]);
 
         $this->grJournalService->createForReceiving($gr);
@@ -330,6 +337,9 @@ class LedgerReportsFromJournalTest extends TestCase
             'product_id' => $product->id,
             'quantity' => 2,
             'total_price' => 200000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 2,
+            'purchase_price' => 100000,
         ]);
 
         $this->grJournalService->createForReceiving($gr);
@@ -383,11 +393,15 @@ class LedgerReportsFromJournalTest extends TestCase
             ->first(fn($a) => $a['code'] === '1-1110');
 
         $this->assertNotNull($trialBalanceKas, 'Kas account should exist in trial balance');
+        $this->assertArrayHasKey('balance', $trialBalanceKas, 'Trial balance account should have balance key');
 
         // Get general ledger for 1-1110
         $account = \App\Models\ChartOfAccount::where('code', '1-1110')->first();
         $generalLedgerResponse = $this->getJson('/api/accounting/general-ledger?account_id=' . $account->id);
+        $generalLedgerResponse->assertStatus(200);
         $generalLedger = $generalLedgerResponse->json();
+
+        $this->assertArrayHasKey('balance', $generalLedger, 'General ledger should have balance key');
 
         $this->assertEqualsWithDelta(
             $trialBalanceKas['balance'], $generalLedger['balance'], 0.01,
@@ -431,6 +445,9 @@ class LedgerReportsFromJournalTest extends TestCase
             'product_id' => $product->id,
             'quantity' => 3,
             'total_price' => 300000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 3,
+            'purchase_price' => 100000,
         ]);
 
         $this->grJournalService->createForReceiving($gr1);
@@ -450,6 +467,9 @@ class LedgerReportsFromJournalTest extends TestCase
             'product_id' => $product->id,
             'quantity' => 4,
             'total_price' => 400000,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 4,
+            'purchase_price' => 100000,
         ]);
 
         $this->grJournalService->createForReceiving($gr2);

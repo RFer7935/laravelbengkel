@@ -125,10 +125,9 @@ class LedgerBalanceService
 
         $isDebit = $account->normal_balance === 'debit';
 
-        // Saldo awal = kumulatif SEMUA journal lines sebelum $from
-        $openingBalance = $this->computeRunningBalance(
-            $account->id, $isDebit, $from, null, $entityId
-        );
+        // Saldo awal = kumulatif SEMUA journal lines sebelum $from (entry_date < $from)
+        // Jika $from null (no period start), tidak ada saldo awal — semua termasuk periode.
+        $openingBalance = $this->openingBalance($account->id, $isDebit, $from, $entityId);
 
         // Baris periode [from, to)
         $lines = DB::table('journal_lines')
@@ -139,7 +138,7 @@ class LedgerBalanceService
             ->when($entityId, fn ($q) => $q->where('journal_entries.entity_id', $entityId))
             ->orderBy('journal_entries.entry_date')
             ->orderBy('journal_lines.sort_order')
-            ->thenBy('journal_lines.id')
+            ->orderBy('journal_lines.id')
             ->get();
 
         $entries = [];
@@ -183,22 +182,26 @@ class LedgerBalanceService
     }
 
     /**
-     * Hitung running balance (signed) untuk satu akun dalam rentang tanggal.
+     * Hitung opening balance (signed) untuk satu akun: kumulatif SEMUA
+     * journal lines sebelum $from (entry_date < $from).
+     * Jika $from null, kembalikan 0 (tidak ada periode terbuka).
      *
-     * @param  int          $accountId
-     * @param  bool         $isDebitNormal  true = normal balance debit
-     * @param  string|null  $from   Tanggal mulai (inklusif), atau null.
-     * @param  string|null  $to     Tanggal akhir (eksklusif), atau null.
-     * @param  int|null     $entityId  Filter per gudang, atau null = semua.
+     * @param  int       $accountId
+     * @param  bool      $isDebitNormal  true = normal balance debit
+     * @param  string|null $from  Tanggal batas (eksklusif).
+     * @param  int|null  $entityId
      * @return float  Signed balance (positif = normal direction)
      */
-    protected function computeRunningBalance(int $accountId, bool $isDebitNormal, ?string $from, ?string $to, ?int $entityId): float
+    protected function openingBalance(int $accountId, bool $isDebitNormal, ?string $from, ?int $entityId): float
     {
-        $lines = DB::table('journal_lines')
+        if ($from === null) {
+            return 0.0;
+        }
+
+        $line = DB::table('journal_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->where('journal_lines.account_id', $accountId)
-            ->when($from, fn ($q) => $q->where('journal_entries.entry_date', '>=', $from))
-            ->when($to, fn ($q) => $q->where('journal_entries.entry_date', '<', $to))
+            ->where('journal_entries.entry_date', '<', $from)
             ->when($entityId, fn ($q) => $q->where('journal_entries.entity_id', $entityId))
             ->select(
                 DB::raw('COALESCE(SUM(journal_lines.debit), 0) as sum_debit'),
@@ -207,8 +210,8 @@ class LedgerBalanceService
             ->first();
 
         return $isDebitNormal
-            ? ((float)$lines->sum_debit - (float)$lines->sum_credit)
-            : ((float)$lines->sum_credit - (float)$lines->sum_debit);
+            ? ((float)$line->sum_debit - (float)$line->sum_credit)
+            : ((float)$line->sum_credit - (float)$line->sum_debit);
     }
 
     /**
