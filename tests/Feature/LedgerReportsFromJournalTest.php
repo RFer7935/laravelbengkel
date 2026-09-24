@@ -23,8 +23,10 @@ use App\Services\GoodsReceivingJournalService;
 use App\Services\ExpenseJournalService;
 use App\Services\LedgerBalanceService;
 use App\Services\JournalService;
+use App\Models\Role;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\AccountingSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -49,8 +51,11 @@ class LedgerReportsFromJournalTest extends TestCase
         // Seed company-level accounts
         $this->seed(ChartOfAccountsPdfSeeder::class);
         $this->seed(AccountingSeeder::class);
+        $this->seed(RoleSeeder::class);
 
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->create([
+            'role_id' => Role::where('name', 'super_admin')->first()->id,
+        ]);
         $this->actingAs($this->user);
 
         $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
