@@ -1211,14 +1211,25 @@
             unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
         }
 
+        function formatMotorcycleLabel(mt) {
+            const name = mt.name || '';
+            const brand = mt.brand || '';
+            if (!brand) return name;
+            if (name.toLowerCase().startsWith(brand.toLowerCase() + ' ')) {
+                return name;
+            }
+            return brand + ' ' + name;
+        }
+
         function renderMotorcycleTypeCheckboxes(selectedIds = []) {
             const container = document.getElementById('prod-motorcycle-types');
             if (!container) return;
-            container.innerHTML = motorcycleTypes.map(mt => {
+             container.innerHTML = motorcycleTypes.map(mt => {
                 const checked = selectedIds.includes(mt.id) ? 'checked' : '';
+                const label = formatMotorcycleLabel(mt);
                 return `<label class="flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" name="prod-motorcycle-type" value="${mt.id}" ${checked} class="w-3.5 h-3.5 text-emerald-600 border-slate-300 rounded">
-                    <span class="text-xs text-slate-600">${mt.brand ? mt.brand + ' ' : ''}${mt.name}</span>
+                    <span class="text-xs text-slate-600">${label}</span>
                 </label>`;
             }).join('');
         }
