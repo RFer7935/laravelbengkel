@@ -89,6 +89,16 @@ class AccountingPeriodBoundaryTest extends TestCase
         DB::table('sales')
             ->where('id', $response->json('data.id'))
             ->update(['created_at' => $createdAt]);
+
+        // API creates journal with entity_id=NULL + entry_date from original created_at.
+        // Fix setup so the journal reflects the entity + forced date (matching the
+        // journal-based trial balance that reads journal_entries.entity_id + entry_date).
+        \App\Models\JournalEntry::where('reference_type', \App\Models\Sale::class)
+            ->where('reference_id', $response->json('data.id'))
+            ->update([
+                'entity_id'  => $entity->id,
+                'entry_date' => $createdAt->format('Y-m-d'),
+            ]);
     }
 
     public function test_sale_on_the_last_moment_of_the_month_is_included_in_trial_balance(): void

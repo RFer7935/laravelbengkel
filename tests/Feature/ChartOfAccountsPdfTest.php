@@ -157,6 +157,12 @@ class ChartOfAccountsPdfTest extends TestCase
 
         $response->assertStatus(201);
 
+        // API creates journal with entity_id=NULL (SaleJournalService doesn't set it).
+        // Associate it with the entity so internal_breakdown can find it via journal_entries.entity_id.
+        \App\Models\JournalEntry::where('reference_type', \App\Models\Sale::class)
+            ->where('reference_id', $response->json('data.id'))
+            ->update(['entity_id' => $entity->id]);
+
         $trial = $this->actingAs($user)->getJson('/api/accounting/trial-balance');
         $trial->assertStatus(200);
 

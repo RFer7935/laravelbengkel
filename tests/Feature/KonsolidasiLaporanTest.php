@@ -384,6 +384,9 @@ class KonsolidasiLaporanTest extends TestCase
             'hpp_at_sale' => 50000,
         ]);
 
+        // Create journal for sale1 (ledger-based trial balance reads from journal_entries)
+        app(\App\Services\SaleJournalService::class)->createForCompletedSale($sale1);
+
         // Create service sale (no stock batch)
         $serviceProduct = $this->createProduct(50000, 5, 'service');
         $serviceSale = Sale::create([
@@ -410,6 +413,9 @@ class KonsolidasiLaporanTest extends TestCase
             'unit_price' => 50000,
             'subtotal' => 50000,
         ]);
+
+        // Create journal for serviceSale (ledger-based trial balance reads from journal_entries)
+        app(\App\Services\SaleJournalService::class)->createForCompletedSale($serviceSale);
 
         // Get a revenue account
         $revenueAccount = \App\Models\ChartOfAccount::where('code', '4-1100')->first();
@@ -530,6 +536,9 @@ class KonsolidasiLaporanTest extends TestCase
             'quantity_deducted' => 1,
             'hpp_at_sale' => 50000,
         ]);
+
+        // Create journal for the sale (initialBalance reads cash_from_sales from 1-1110 journal entries)
+        app(\App\Services\SaleJournalService::class)->createForCompletedSale($sale);
 
         // Call initial balance without entity_id
         $response = $this->getJson('/api/accounting/initial-balance');
