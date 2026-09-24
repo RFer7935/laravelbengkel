@@ -510,6 +510,19 @@ class FinancialStatementsTest extends TestCase
         ]);
         app(GoodsReceivingJournalService::class)->createForReceiving($gr);
 
+        // Create stock batch with sufficient quantity for sale
+        $batch = StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->gudang1->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 20000,
+            'unit_cost' => 20000,
+            'quantity_received' => 10,
+            'quantity_remaining' => 10,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->subDays(6),
+        ]);
+
         // --- Period: sale (2 items sold, 40000 HPP total) ---
         // Dr 1-1110 Kas 200000, Dr 5-1300 HPP 40000, Cr 4-1100 Pendapatan 200000, Cr 1-2010 Persediaan 40000
         $sale = Sale::create([

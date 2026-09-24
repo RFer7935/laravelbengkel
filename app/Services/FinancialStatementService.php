@@ -273,8 +273,15 @@ class FinancialStatementService
      */
     protected function sumDebitNormal(string $type, ?string $prefix, string $from, string $to): float
     {
+        // Revenue type should sum credit-normal accounts only (excludes contra-revenue
+        // like 4-1500 Potongan / 4-1600 Retur which have debit normal balance).
+        // Expense type should sum debit-normal accounts only (excludes contra-HPP
+        // like 5-1600 Retur Beli / 5-199X01 Potongan Beli which have credit normal).
+        $expectedNormal = $type === 'revenue' ? 'credit' : 'debit';
+
         $query = ChartOfAccount::whereNull('entity_id')
             ->where('type', $type)
+            ->where('normal_balance', $expectedNormal)
             ->where('is_active', true);
 
         if ($prefix !== null) {
@@ -284,9 +291,7 @@ class FinancialStatementService
         $total = 0.0;
         foreach ($query->get() as $account) {
             $balance = $this->getAccountBalance($account->code, $from, $to);
-            // For debit-normal accounts, positive balance = normal (debit)
-            // For credit-normal accounts (revenue), positive balance = credit = normal
-            // sumDebitNormal actually sums the NORMAL-direction balance, so count positive balance
+            // Sum the normal-direction (positive) balance.
             $total += max(0, $balance);
         }
 
