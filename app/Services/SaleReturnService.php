@@ -136,11 +136,23 @@ class SaleReturnService
                 $unitPrice = (float) $saleItem->unit_price;
                 $unitDiscount = 0;
                 if ($saleItem->discount_type === 'percentage') {
+                    // Legacy percentage rows: discount_amount is a percent.
                     $unitDiscount = $unitPrice * ((float) $saleItem->discount_amount / 100);
                 } else {
+                    // FIXED: discount_amount is the rupiah total for the line,
+                    // prorated per unit. quantity > 0 is guaranteed by DB schema.
                     $unitDiscount = (float) $saleItem->discount_amount / (float) $saleItem->quantity;
                 }
                 $netUnitPrice = $unitPrice - $unitDiscount;
+                // Fail loudly — never silently skip a return because the
+                // computed net price went negative (e.g. rupiah amount misread
+                // as a percentage).
+                if ($netUnitPrice < 0) {
+                    throw new \InvalidArgumentException(
+                        "Harga bersih item '{$itemName}' negatif (unit_price={$unitPrice}, "
+                        . "unit_discount={$unitDiscount}) — discount_amount tidak konsisten."
+                    );
+                }
                 $itemSalesValue = $netUnitPrice * $returnQty;
 
                 // Hitung PPN per item
