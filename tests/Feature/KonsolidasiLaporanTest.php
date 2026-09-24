@@ -294,7 +294,7 @@ class KonsolidasiLaporanTest extends TestCase
         // Create a shared expense (allocation_type = 'Dibagi Rata')
         $sharedExpense = Expense::create([
             'entity_id' => null,
-            'category' => 'sewa',
+            'category' => 'Lainnya', // mapped to 6-4002 (CATEGORY_ACCOUNT)
             'description' => 'Sewa kantor utama',
             'amount' => 5000000,
             'status' => 'approved',
@@ -582,9 +582,9 @@ class KonsolidasiLaporanTest extends TestCase
     public function test_shared_alias_still_recognized_as_allocation_type(): void
     {
         // Simpan expense dengan alias lama 'shared'
-        Expense::create([
+        $sharedExpense = Expense::create([
             'entity_id' => null,
-            'category' => 'sewa',
+            'category' => 'Lainnya', // mapped to 6-4002 (CATEGORY_ACCOUNT)
             'description' => 'Biaya bersama alias legacy',
             'amount' => 3000000,
             'status' => 'approved',
@@ -593,11 +593,13 @@ class KonsolidasiLaporanTest extends TestCase
             'created_by' => $this->user->id,
             'created_at' => now(),
         ]);
+        // Journal the shared expense so consolidated OPEX reads it from journal_lines
+        $this->expenseJournalService->createForApproval($sharedExpense);
 
         // Buat expense normal per entitas
-        Expense::create([
+        $entityExpense = Expense::create([
             'entity_id' => $this->gudang1->id,
-            'category' => 'operasional',
+            'category' => 'Lainnya', // mapped to 6-4002 (CATEGORY_ACCOUNT)
             'description' => 'Biaya operasional Gudang A',
             'amount' => 1000000,
             'status' => 'approved',
@@ -606,6 +608,7 @@ class KonsolidasiLaporanTest extends TestCase
             'created_by' => $this->user->id,
             'created_at' => now(),
         ]);
+        $this->expenseJournalService->createForApproval($entityExpense);
 
         $response = $this->getJson('/api/reports/profit-loss');
 

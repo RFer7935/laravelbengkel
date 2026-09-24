@@ -39,15 +39,17 @@ class ChartOfAccountsPdfTest extends TestCase
     public function test_seeder_produces_exact_pdf_account_count(): void
     {
         // 5-1600 RETUR PEMBELIAN adalah tambahan lokal di luar PDF sumber;
-        // eksklusi dari verifikasi jumlah akun PDF yang harus persis 122.
+        // 1-1230 PIUTANG KARYAWAN adalah akun tambahan wave 4 (F2) — satu-satunya
+        // akun di luar PDF yang ditambahkan oleh aplikasi.
+        // Dihilangkan 5-1600; 1-1230 tetap termasuk sehingga total = 122 + 1 = 123.
         $active = ChartOfAccount::where('is_active', true)
             ->whereNull('entity_id')
             ->where('code', '!=', '5-1600')
             ->get();
 
-        $this->assertCount(122, $active, 'Total akun PDF harus 122 (hasil verifikasi silang per grup).');
+        $this->assertCount(123, $active, 'Total akun harus 123 (122 PDF + 1-1230 wave 4).');
         $this->assertCount(33, $active->where('node_type', 'header'));
-        $this->assertCount(89, $active->where('node_type', 'detail'));
+        $this->assertCount(90, $active->where('node_type', 'detail'));
     }
 
     public function test_every_detail_account_has_a_valid_header_parent_chain(): void
