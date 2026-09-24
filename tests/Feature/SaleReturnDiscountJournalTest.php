@@ -40,7 +40,7 @@ class SaleReturnDiscountJournalTest extends TestCase
         $this->seed(ChartOfAccountsPdfSeeder::class);
 
         $this->user = User::factory()->create(['role_id' => Role::where('name', 'kasir')->value('id')]);
-        $this->entity = Entity::firstOrCreate(['name' => 'Gudang Utama', 'type' => 'warehouse']);
+        $this->entity = Entity::firstOrCreate(['name' => 'Gudang Utama']);
 
         $this->product = $this->createProduct(155000); // price_tier_1 = 155000
     }
