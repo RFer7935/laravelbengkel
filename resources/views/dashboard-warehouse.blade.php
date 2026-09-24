@@ -108,6 +108,7 @@
                         <!-- Product -->
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Produk</label>
+                            <input type="text" id="mv-product-search" placeholder="Cari barang..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-1.5" oninput="filterMvProduct()">
                             <select id="mv-product" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                                 <option value="">-- Pilih --</option>
                             </select>
@@ -475,6 +476,13 @@
     let products = [], suppliers = [], warehouses = [], rackLocations = [], units = [];
     let searchTimer;
 
+    function rackImgFallback(img) {
+        const d = document.createElement('div');
+        d.className = 'w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400';
+        d.innerHTML = '<svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg>';
+        img.replaceWith(d);
+    }
+
     window.switchWarehouseTab = function(tab) {
         ['cari','pindah','terima','bundling'].forEach(t => {
             const panel = document.getElementById('wh-panel-' + t);
@@ -810,11 +818,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     function renderProductCard(p) {
         const imgHtml = renderCardThumb(p);
-        const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
-        const rackImgHtml = `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || 'RAK A1'})', event)" title="Lihat gambar rak">`;
+        const rackImgSrc = p.rack_image || p.image_url;
+        const rackImgHtml = rackImgSrc
+            ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || '-'})', event)" title="Lihat gambar rak">`
+            : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const stockList = p.stock_per_entity || [];
         const stockHtml = stockList.map(s => {
-            const entName = s.entity_name || s.entity || 'Gudang';
+            const entName = s.entity_name || s.entity || '-';
             const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${entName}:</span> ${stPcs}</span>`;
         }).join('');
@@ -867,16 +877,21 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             if (breakdown.length > 0) {
                 breakdown.forEach(s => {
-                    const entityName = s.entity_name || 'GUDANG';
-                    const rackLabel  = s.rack_code || p.rack_code || 'RAK A1';
-                    const rackImgSrc = s.image_url || p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
-                    const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
+                    const entityName = s.entity_name || '-';
+                    const rackLabel  = s.rack_code || p.rack_code || '-';
+                    const rackImgSrc = s.image_url || p.rack_image || p.image_url;
+                    const imgLink = rackImgSrc
+                        ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
+                        : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
                     breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${fmtStockWithConversions(s.base_qty || 0, baseUnit, s.conversions || [])} (${rackLabel}) ${imgLink}</div>`;
                 });
             } else {
-                const rackImgSrc = p.rack_image || p.image_url || '/storage/racks/rack_a1.jpg';
-                const imgLink = `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (Gudang A - ${p.rack_code || 'RAK A1'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`;
-                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">GUDANG A</span> : ${totalPcs} ${baseUnit} (${p.rack_code || 'RAK A1'}) ${imgLink}</div>`;
+                const rackImgSrc = p.rack_image || p.image_url;
+                const entityFromList = (p.stock_per_entity && p.stock_per_entity[0]) ? p.stock_per_entity[0].entity : '-';
+                const imgLink = rackImgSrc
+                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityFromList} - ${p.rack_code || '-'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
+                    : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
+                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityFromList.toUpperCase()}</span> : ${totalPcs} ${baseUnit} (${p.rack_code || '-'}) ${imgLink}</div>`;
             }
 
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
@@ -959,6 +974,18 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'move_rack' && type !== 'in');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;
     };
+
+    function filterMvProduct() {
+        const search = document.getElementById('mv-product-search').value.toLowerCase().trim();
+        const select = document.getElementById('mv-product');
+        if (!select) return;
+        const options = select.querySelectorAll('option');
+        options.forEach(opt => {
+            const text = opt.textContent.toLowerCase();
+            const show = opt.value === '' || text.includes(search);
+            opt.style.display = show ? '' : 'none';
+        });
+    }
 
     window.submitStockMove = async function() {
         const type = document.querySelector('#mv-form-fields .flex.items-end')?.dataset?.mvType || 'in';
