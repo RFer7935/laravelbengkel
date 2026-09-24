@@ -101,8 +101,8 @@ class FinancialStatementService
      */
     public function incomeStatement(string $from, string $to): array
     {
-        // Pendapatan (4-xxxx): total from journal
-        $pendapatan = $this->sumDebitNormal('revenue', $from, $to);
+        // Pendapatan (4-xxxx): total from journal (revenue type = 4-xxxx & 7-xxxx)
+        $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to);
 
         // Potongan Jual (4-1500) and Retur Jual (4-1600) - contra-revenue (credit balance, subtract)
         $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to));
@@ -112,8 +112,8 @@ class FinancialStatementService
         $pendapatanBersih = max(0, $pendapatan - $potonganJual - $returJual);
 
         // Beban Pokok Penjualan (5-1300 HPP from journal)
-        // HPP is expense type, normal balance debit from journal
-        $hpp = $this->sumDebitNormal('expense', $from, $to);
+        // HPP is expense type, normal balance debit from journal, only 5-xxxx (cost group)
+        $hpp = $this->sumDebitNormal('expense', '5', $from, $to);
 
         // Laba Bruto = Pendapatan - HPP
         $labaBruto = $pendapatanBersih - $hpp;
@@ -209,15 +209,17 @@ class FinancialStatementService
             $code = $cashAccount->code;
             $id = $cashAccount->id;
 
-            // Get all journal lines for this cash account
+            // Get all journal lines for this cash account in the period [from, to] inclusive
             $lines = collect(DB::table('journal_lines')
                 ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
                 ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
                 ->where('journal_lines.account_id', $id)
                 ->whereNull('chart_of_accounts.entity_id')
                 ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
-                ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<', $to))
+                ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
                 ->select(
+                    'journal_lines.id',
+                    'journal_lines.journal_entry_id',
                     'journal_lines.debit',
                     'journal_lines.credit',
                     'journal_entries.entry_date',
@@ -226,18 +228,22 @@ class FinancialStatementService
                 ->get());
 
             foreach ($lines as $line) {
-                $amount = (float) $line->debit;
-                $amountNet = $amount; // debit in = cash in
+                // Net cash effect for this cash account line (debit = cash in, credit = cash out)
+                $netCash = (float) $line->debit - (float) $line->credit;
 
-                // Find counter account from same entry
-                $counterAccount = $this->getCounterAccountCode($id, $line->entry_date, $from, $to);
+                if ($netCash == 0) {
+                    continue;
+                }
+
+                // Find counter account from the same journal entry
+                $counterAccount = $this->getCounterAccountCode($id, $line->journal_entry_id);
 
                 if ($this->isOperatingAccount($counterAccount)) {
-                    $operating += $amountNet;
+                    $operating += $netCash;
                 } elseif ($this->isInvestingAccount($counterAccount)) {
-                    $investing += $amountNet;
+                    $investing += $netCash;
                 } elseif ($this->isFinancingAccount($counterAccount)) {
-                    $financing += $amountNet;
+                    $financing += $netCash;
                 }
             }
         }
@@ -267,17 +273,19 @@ class FinancialStatementService
     protected function sumDebitNormal(string $type, ?string $prefix, string $from, string $to): float
     {
         $query = ChartOfAccount::whereNull('entity_id')
-            ->where($prefix === '6' ? 'type' : 'type', $type)
+            ->where('type', $type)
             ->where('is_active', true);
 
-        if ($prefix === '6') {
-            $query->where('code', 'like', '6-%');
+        if ($prefix !== null) {
+            $query->where('code', 'like', $prefix . '-%');
         }
 
         $total = 0.0;
         foreach ($query->get() as $account) {
             $balance = $this->getAccountBalance($account->code, $from, $to);
             // For debit-normal accounts, positive balance = normal (debit)
+            // For credit-normal accounts (revenue), positive balance = credit = normal
+            // sumDebitNormal actually sums the NORMAL-direction balance, so count positive balance
             $total += max(0, $balance);
         }
 
@@ -342,7 +350,7 @@ class FinancialStatementService
             ->where('journal_lines.account_id', $account->id)
             ->whereNull('journal_entries.entity_id')
             ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
-            ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<', $to))
+            ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
             ->select(
                 DB::raw('COALESCE(SUM(journal_lines.debit), 0) as debit'),
                 DB::raw('COALESCE(SUM(journal_lines.credit), 0) as credit')
@@ -363,15 +371,11 @@ class FinancialStatementService
     /**
      * Get counter account code from journal entry.
      */
-    protected function getCounterAccountCode(int $accountId, string $date, string $from, string $to): ?string
+    protected function getCounterAccountCode(int $accountId, int $journalEntryId): ?string
     {
         $counter = DB::table('journal_lines')
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_lines.journal_entry_id', $journalEntryId)
             ->where('journal_lines.account_id', '!=', $accountId)
-            ->where('journal_entries.entry_date', $date)
-            ->where('journal_entries.entity_id', null)
-            ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
-            ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<', $to))
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
             ->select('chart_of_accounts.code')
             ->first();
