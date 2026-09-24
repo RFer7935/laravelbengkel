@@ -185,9 +185,13 @@ Route::middleware(['auth'])->group(function () {
     Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['index', 'show']);
 
     // Permission management API (Revisi #5)
-    Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
-    Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
-    Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
+    // GET+PUT only super_admin — any authenticated user could previously
+    // read/overwrite the entire permission matrix.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
+        Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
+        Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
+    });
 
     Route::middleware('role:super_admin,gudang')->group(function () {
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
@@ -318,6 +322,15 @@ Route::prefix('api')->group(function () {
         Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy'])->where('filename', '.*');
         Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
         Route::post('backups/{filename}/restore', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
+
+        // ===== Backup schedule settings (Revisi #5) =====
+        Route::get('settings/schedule', [\App\Http\Controllers\Api\ScheduleSettingController::class, 'index']);
+        Route::put('settings/schedule', [\App\Http\Controllers\Api\ScheduleSettingController::class, 'update']);
+
+        // ===== Export file management (listed/downloaded/deleted from backup page) =====
+        Route::get('exports', [\App\Http\Controllers\Api\ExportController::class, 'index']);
+        Route::get('exports/{filename}/download', [\App\Http\Controllers\Api\ExportController::class, 'download'])->where('filename', '.*');
+        Route::delete('exports/{filename}', [\App\Http\Controllers\Api\ExportController::class, 'destroy'])->where('filename', '.*');
     });
 
     // ===== Export (Excel) =====

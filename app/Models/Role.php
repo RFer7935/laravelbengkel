@@ -10,6 +10,11 @@ class Role extends Model
 {
     protected $fillable = ['name', 'label'];
 
+    public function getRouteKeyName(): string
+    {
+        return 'name';
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
