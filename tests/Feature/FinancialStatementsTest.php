@@ -17,10 +17,13 @@ use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Models\Expense;
 use App\Models\Role;
+use App\Models\Employee;
+use App\Models\Kasbon;
 use App\Services\JournalService;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\SaleJournalService;
 use App\Services\ExpenseJournalService;
+use App\Services\PayrollJournalService;
 use App\Services\SaleReturnService;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\RoleSeeder;
@@ -688,6 +691,277 @@ class FinancialStatementsTest extends TestCase
             $cf['opening_cash'] + $cf['net_cash'],
             0.01,
             'Cash flow must reconcile: opening + net = closing'
+        );
+    }
+
+    /**
+     * Test (a): stock surplus (5-2201 credit balance) reduces HPP and keeps balance sheet balanced.
+     * A credit balance on debit-normal 5-2201 ITEM MASUK = stock surplus. It must REDUCE cost (signed
+     * balance), not be silently dropped by max(0, ..). Net profit must equal SQL Σ(revenue) - Σ(cost+opex).
+     */
+    public function test_stock_surplus_reduces_hpp_and_balances_balance_sheet(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $product = $this->createProduct(100000, 10);
+
+        // Pre-period: cash injection for opening cash
+        // Dr 1-1110 Kas 100000, Cr 3-1000 Modal 100000
+        app(JournalService::class)->createEntry([
+            'entity_id'       => $this->gudang1->id,
+            'entry_date'      => now()->subDays(10)->format('Y-m-d'),
+            'posting_period'  => now()->subDays(10)->format('Y-m'),
+            'description'     => 'Pre-period cash injection',
+            'created_by'      => $this->superAdmin->id,
+        ], [
+            ['account_code' => '1-1110', 'debit' => 100000, 'credit' => 0, 'memo' => 'Kas masuk', 'sort_order' => 1],
+            ['account_code' => '3-1000', 'debit' => 0, 'credit' => 100000, 'memo' => 'Modal', 'sort_order' => 2],
+        ]);
+
+        // Period: goods receiving — Dr 1-2010 Persediaan 100000, Cr 2-1101 Hutang 100000
+        $gr = GoodsReceiving::create([
+            'receipt_number' => 'GR-SURP-001',
+            'supplier_id'    => $this->supplier->id,
+            'entity_id'      => $this->gudang1->id,
+            'total_akhir'    => 100000,
+            'pajak_nominal'  => 0,
+            'received_by'    => $this->superAdmin->id,
+            'received_date'  => now()->subDays(3)->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id'           => $gr->id,
+            'product_id'             => $product->id,
+            'quantity'               => 1,
+            'total_price'            => 100000,
+            'unit_id'                => $this->unit->id,
+            'quantity_in_base_unit'  => 1,
+            'purchase_price'         => 100000,
+        ]);
+        app(GoodsReceivingJournalService::class)->createForReceiving($gr);
+
+        StockBatch::create([
+            'product_id'        => $product->id,
+            'entity_id'         => $this->gudang1->id,
+            'supplier_id'       => $this->supplier->id,
+            'purchase_price'    => 100000,
+            'unit_cost'         => 100000,
+            'quantity_received' => 1,
+            'quantity_remaining' => 1,
+            'unit_id'           => $this->unit->id,
+            'received_at'       => now()->subDays(3),
+        ]);
+
+        // Period: sale — Dr 1-1110 Kas 100000, Dr 5-1300 HPP 100000, Cr 4-1100 Pendapatan 100000, Cr 1-2010 Persediaan 100000
+        $sale = Sale::create([
+            'invoice_number'   => 'INV-SURP-001',
+            'customer_id'      => null,
+            'subtotal'         => 100000,
+            'discount_amount'  => 0,
+            'tax_rate'         => 0,
+            'tax_amount'       => 0,
+            'grand_total'      => 100000,
+            'payment_method'   => 'cash',
+            'cash_received'    => 100000,
+            'change_amount'    => 0,
+            'tax_mode'         => 'none',
+            'status'           => 'completed',
+            'bon_status'       => 'lunas',
+            'cashier_id'       => $this->superAdmin->id,
+            'created_at'       => now()->subDays(2),
+            'updated_at'       => now()->subDays(2),
+        ]);
+        SaleItem::create([
+            'sale_id'    => $sale->id,
+            'product_id' => $product->id,
+            'quantity'   => 1,
+            'unit_price' => 100000,
+            'subtotal'   => 100000,
+        ]);
+        $sale->items()->first()->itemBatches()->create([
+            'stock_batch_id'   => $product->stockBatches()->first()->id,
+            'quantity_deducted' => 1,
+            'hpp_at_sale'       => 100000,
+        ]);
+        app(SaleJournalService::class)->createForCompletedSale($sale);
+
+        // Stock surplus: Cr 5-2201 ITEM MASUK 130000 (credit balance on debit-normal = surplus)
+        // Dr 2-1101 Hutang Usaha 130000 (counter to keep balanced)
+        app(JournalService::class)->createEntry([
+            'entity_id'      => null,
+            'entry_date'     => now()->subDay()->format('Y-m-d'),
+            'posting_period' => now()->subDay()->format('Y-m'),
+            'description'    => 'Stock surplus (5-2201 credit balance)',
+            'created_by'     => $this->superAdmin->id,
+        ], [
+            ['account_code' => '2-1101', 'debit'  => 130000, 'credit' => 0,      'memo' => 'Hutang atas surplus stok', 'sort_order' => 1],
+            ['account_code' => '5-2201', 'debit'  => 0,      'credit' => 130000, 'memo' => 'ITEM MASUK surplus',       'sort_order' => 2],
+        ]);
+
+        $from = now()->subDays(7)->format('Y-m-d');
+        $to   = now()->format('Y-m-d');
+
+        // ---- Income statement ----
+        $is = $this->getJson("/api/financial-statements/income-statement?from={$from}&to={$to}")->json();
+
+        // SQL net profit = Σ(credit - debit) for revenue + Σ(debit - credit) for 5-/6- (signed)
+        $sqlRevenue = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->where('coa.type', 'revenue')
+            ->whereDate('je.entry_date', '>=', $from)
+            ->whereDate('je.entry_date', '<=', $to)
+            ->sum(DB::raw('credit - debit'));
+
+        $sqlHpp = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->where('coa.code', 'LIKE', '5-%')
+            ->whereDate('je.entry_date', '>=', $from)
+            ->whereDate('je.entry_date', '<=', $to)
+            ->sum(DB::raw('debit - credit'));
+
+        $sqlNetProfit = $sqlRevenue - $sqlHpp;
+        $this->assertEqualsWithDelta($sqlNetProfit, $is['laba_periode_berjalan'], 0.01,
+            'Net profit must equal SQL Σ: revenue - signed HPP (including 5-2201 surplus)');
+
+        // ---- Balance sheet ----
+        $bs = $this->getJson("/api/financial-statements/balance-sheet?to={$to}")->json();
+        $this->assertTrue($bs['balanced'], 'Balance sheet must be balanced with stock surplus');
+
+        // Paste real output
+        // pendapatan=100000 hpp=-30000 (50000 base - 130000 surplus → net -80000, but
+        // incomeStatement uses laba_bruto = pendapatan - hpp, giving net 180000... actually
+        // hpp includes ALL 5-xxxx: 5-1300=50000 + 5-2201=-130000 → hpp=-80000;
+        // net = 100000 - (-80000) = 180000)
+        fwrite(STDERR, "STOCK-SURPLUS IS: pendapatan={$is['pendapatan']} hpp={$is['hpp']} laba={$is['laba_periode_berjalan']} hppSQL={$sqlHpp} revSQL={$sqlRevenue}\n");
+    }
+
+    /**
+     * Test (b): approved kasbon (Dr 1-1230 / Cr 1-1110) in period → cash flow net == closing − opening.
+     * Before fix B, the 1-1230 counter-account line was dropped (not operating/investing/financing).
+     * Now defaults to operating, so every cash line is classified and net reconciles.
+     */
+    public function test_kasbon_cash_flow_net_equals_closing_minus_opening(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // Pre-period: cash injection for opening
+        // Dr 1-1110 Kas 200000, Cr 3-1000 Modal 200000
+        app(JournalService::class)->createEntry([
+            'entity_id'      => $this->gudang1->id,
+            'entry_date'     => now()->subDays(10)->format('Y-m-d'),
+            'posting_period' => now()->subDays(10)->format('Y-m'),
+            'description'    => 'Pre-period cash injection',
+            'created_by'     => $this->superAdmin->id,
+        ], [
+            ['account_code' => '1-1110', 'debit'  => 200000, 'credit' => 0,      'memo' => 'Kas masuk', 'sort_order' => 1],
+            ['account_code' => '3-1000', 'debit'  => 0,      'credit' => 200000, 'memo' => 'Modal',    'sort_order' => 2],
+        ]);
+
+        $product = $this->createProduct(100000, 10);
+
+        // Goods receiving for inventory (needed for sale)
+        $gr = GoodsReceiving::create([
+            'receipt_number' => 'GR-KASBON-001',
+            'supplier_id'    => $this->supplier->id,
+            'entity_id'      => $this->gudang1->id,
+            'total_akhir'    => 100000,
+            'pajak_nominal'  => 0,
+            'received_by'    => $this->superAdmin->id,
+            'received_date'  => now()->subDays(3)->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id'          => $gr->id,
+            'product_id'            => $product->id,
+            'quantity'              => 1,
+            'total_price'           => 100000,
+            'unit_id'               => $this->unit->id,
+            'quantity_in_base_unit' => 1,
+            'purchase_price'        => 100000,
+        ]);
+        app(GoodsReceivingJournalService::class)->createForReceiving($gr);
+
+        StockBatch::create([
+            'product_id'         => $product->id,
+            'entity_id'          => $this->gudang1->id,
+            'supplier_id'        => $this->supplier->id,
+            'purchase_price'     => 100000,
+            'unit_cost'          => 100000,
+            'quantity_received'  => 1,
+            'quantity_remaining' => 1,
+            'unit_id'            => $this->unit->id,
+            'received_at'        => now()->subDays(3),
+        ]);
+
+        // Sale: cash in 300000
+        $sale = Sale::create([
+            'invoice_number'   => 'INV-KASBON-001',
+            'customer_id'      => null,
+            'subtotal'         => 300000,
+            'discount_amount'  => 0,
+            'tax_rate'         => 0,
+            'tax_amount'       => 0,
+            'grand_total'      => 300000,
+            'payment_method'   => 'cash',
+            'cash_received'    => 300000,
+            'change_amount'    => 0,
+            'tax_mode'         => 'none',
+            'status'           => 'completed',
+            'bon_status'       => 'lunas',
+            'cashier_id'       => $this->superAdmin->id,
+            'created_at'       => now()->subDays(2),
+            'updated_at'       => now()->subDays(2),
+        ]);
+        SaleItem::create([
+            'sale_id'    => $sale->id,
+            'product_id' => $product->id,
+            'quantity'   => 1,
+            'unit_price' => 300000,
+            'subtotal'   => 300000,
+        ]);
+        $sale->items()->first()->itemBatches()->create([
+            'stock_batch_id'    => $product->stockBatches()->first()->id,
+            'quantity_deducted' => 1,
+            'hpp_at_sale'       => 100000,
+        ]);
+        app(SaleJournalService::class)->createForCompletedSale($sale);
+
+        // Approved kasbon: Dr 1-1230 PIUTANG KARYAWAN 50000, Cr 1-1110 KAS 50000
+        $employee = Employee::create([
+            'name'     => 'Test Employee',
+            'position' => 'Mekanik',
+            'base_salary' => 0,
+            'is_active' => true,
+        ]);
+        $kasbon = Kasbon::create([
+            'employee_id'   => $employee->id,
+            'amount'        => 50000,
+            'reason'        => 'Kasbon uji kasbon cash flow',
+            'status'        => 'approved',
+            'requested_by'  => $this->superAdmin->id,
+            'approved_by'   => $this->superAdmin->id,
+            'approved_at'   => now()->subDay(),
+        ]);
+        app(PayrollJournalService::class)->forKasbon($kasbon);
+
+        $from = now()->subDays(7)->format('Y-m-d');
+        $to   = now()->format('Y-m-d');
+
+        $cf = $this->getJson("/api/financial-statements/cash-flow?from={$from}&to={$to}")->json();
+
+        // opening=200000, cash_in=300000, kasbon_out=50000
+        // net = 300000 - 50000 = 250000 (operating, both revenue and 1-1230 default to operating)
+        // closing = 200000 + 250000 = 450000
+        fwrite(STDERR, "KASBON CF: opening={$cf['opening_cash']} net={$cf['net_cash']} closing={$cf['closing_cash']} balanced=" . ($cf['balanced'] ? 'true' : 'false') . " operating={$cf['operating']}\n");
+
+        $this->assertTrue($cf['balanced'], 'Cash flow must be balanced with kasbon in period');
+        $this->assertEqualsWithDelta(
+            $cf['closing_cash'] - $cf['opening_cash'],
+            $cf['net_cash'],
+            0.01,
+            'Cash flow net must equal closing − opening (kasbon classified as operating)'
         );
     }
 }
