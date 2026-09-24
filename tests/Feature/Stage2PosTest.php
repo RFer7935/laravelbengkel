@@ -37,7 +37,8 @@ class Stage2PosTest extends TestCase
 
         $this->product = Product::firstOrCreate(
             ['sku' => 'SKU001'],
-            ['name' => 'Produk Test', 'unit_id' => $unit->id, 'base_unit_id' => $unit->id, 'brand_id' => $brand->id, 'category_id' => $cat->id, 'entity_id' => $entity->id, 'selling_price' => 100000, 'purchase_price' => 80000, 'is_active' => true]
+            ['name' => 'Produk Test', 'unit_id' => $unit->id, 'base_unit_id' => $unit->id, 'brand_id' => $brand->id, 'category_id' => $cat->id, 'entity_id' => $entity->id, 'selling_price' => 100000, 'purchase_price' => 80000, 'is_active' => true,
+             'price_tier_1' => 100000, 'price_tier_2' => 100000, 'price_tier_3' => 100000, 'price_tier_4' => 100000]
         );
         StockBatch::create([
             'product_id' => $this->product->id, 'entity_id' => $entity->id,
