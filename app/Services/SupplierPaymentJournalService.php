@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\JournalEntry;
+use App\Models\JournalLine;
+use App\Models\GoodsReceiving;
+use App\Models\GoodsReturn;
+use App\Models\SupplierPayment;
+use App\Exceptions\JournalException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Menghubungkan pembayaran hutang usaha (SupplierPayment) ke jurnal akuntansi.
+ *
+ *   Dr  2-1101 HUTANG USAHA    amount
+ *       Cr  1-1110/1-1120/1-1121/1-1122/1-1130  (Kas Kecil/BCA/Mandiri/BRI/BNI)
+ */
+class SupplierPaymentJournalService
+{
+    protected JournalService $journalService;
+
+    public function __construct(JournalService $journalService)
+    {
+        $this->journalService = $journalService;
+    }
+
+    /**
+     * Buat jurnal untuk pembayaran hutang usaha.
+     *
+     * @throws JournalException Jika akun tidak ditemukan atau jurnal tidak seimbang.
+     */
+    public function createForPayment(SupplierPayment $payment): ?JournalEntry
+    {
+        $receiving = $payment->receiving()->firstOrFail();
+
+        $entry = [
+            'entity_id'      => $receiving->entity_id,
+            'reference_type' => SupplierPayment::class,
+            'reference_id'   => $payment->id,
+            'entry_date'     => $payment->paid_at->format('Y-m-d'),
+            'posting_period' => $payment->paid_at->format('Y-m'),
+            'description'    => 'Pembayaran hutang ' . ($receiving->receipt_number ?? "ID {$receiving->id}"),
+            'created_by'     => $payment->created_by,
+        ];
+
+        $lines = [];
+        $i = 1;
+
+        // Dr: Utang Usaha = amount
+        $lines[] = $this->dLine('2-1101', (float) $payment->amount,
+            'Pembayaran hutang ' . ($receiving->receipt_number ?? "ID {$receiving->id}"), $i++);
+
+        // Cr: Kas/Bank = amount (account_code from payment)
+        $lines[] = $this->cLine($payment->account_code, (float) $payment->amount,
+            'Pembayaran keluar ke supplier', $i++);
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Hitung outstanding hutang usaha untuk suatu bon penerimaan.
+     *
+     * Outstanding = Σcredit(2-1101) - Σdebit(2-1101)
+     * - Σcredit dari jurnal penerimaan (2-1101 = total_akhir)
+     * - Σdebit dari jurnal retur pembelian
+     * - Σdebit dari jurnal pembayaran supplier
+     */
+    public function outstandingFor(GoodsReceiving $receiving): array
+    {
+        // Entry IDs for receiving, returns belonging to receiving, and payments
+        $receivingEntryId = JournalEntry::where('reference_type', GoodsReceiving::class)
+            ->where('reference_id', $receiving->id)
+            ->value('id');
+
+        $returnEntryIds = JournalEntry::where('reference_type', GoodsReturn::class)
+            ->whereIn('reference_id', GoodsReturn::where('receiving_id', $receiving->id)->pluck('id'))
+            ->pluck('id');
+
+        $paymentEntryIds = JournalEntry::where('reference_type', SupplierPayment::class)
+            ->whereIn('reference_id', SupplierPayment::where('goods_receiving_id', $receiving->id)->pluck('id'))
+            ->pluck('id');
+
+        // Get account id for 2-1101
+        $accountId = DB::table('chart_of_accounts')
+            ->where('code', '2-1101')
+            ->value('id');
+
+        $allEntryIds = collect([$receivingEntryId])
+            ->merge($returnEntryIds)
+            ->merge($paymentEntryIds)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $sums = JournalLine::join('journal_entries as je', 'journal_lines.journal_entry_id', '=', 'je.id')
+            ->join('chart_of_accounts as coa', 'journal_lines.account_id', '=', 'coa.id')
+            ->whereIn('je.id', $allEntryIds)
+            ->where('coa.code', '2-1101')
+            ->selectRaw("
+                COALESCE(SUM(journal_lines.credit), 0) as total_credit,
+                COALESCE(SUM(journal_lines.debit), 0) as total_debit
+            ")
+            ->first();
+
+        $totalCredit = (float) ($sums->total_credit ?? 0);
+        $totalDebit = (float) ($sums->total_debit ?? 0);
+        $outstanding = $totalCredit - $totalDebit;
+
+        // Calculate paid and returned separately
+        $paid = 0.0;
+        $returned = 0.0;
+
+        if ($paymentEntryIds->isNotEmpty()) {
+            $paidSums = JournalLine::join('journal_entries as je', 'journal_lines.journal_entry_id', '=', 'je.id')
+                ->join('chart_of_accounts as coa', 'journal_lines.account_id', '=', 'coa.id')
+                ->whereIn('je.id', $paymentEntryIds)
+                ->where('coa.code', '2-1101')
+                ->sum('journal_lines.debit');
+            $paid = (float) $paidSums;
+        }
+
+        if ($returnEntryIds->isNotEmpty()) {
+            $returnSums = JournalLine::join('journal_entries as je', 'journal_lines.journal_entry_id', '=', 'je.id')
+                ->join('chart_of_accounts as coa', 'journal_lines.account_id', '=', 'coa.id')
+                ->whereIn('je.id', $returnEntryIds)
+                ->where('coa.code', '2-1101')
+                ->sum('journal_lines.debit');
+            $returned = (float) $returnSums;
+        }
+
+        $payments = SupplierPayment::where('goods_receiving_id', $receiving->id)
+            ->orderBy('paid_at', 'desc')
+            ->get()
+            ->map(fn($p) => [
+                'id'        => $p->id,
+                'amount'      => (float) $p->amount,
+                'paid_at'     => $p->paid_at?->format('d/m/Y'),
+                'account_code'=> $p->account_code,
+                'notes'       => $p->notes,
+            ]);
+
+        return [
+            'receiving_id' => $receiving->id,
+            'total_payable'=> $totalCredit,
+            'paid'         => $paid,
+            'returned'     => $returned,
+            'outstanding'  => $outstanding,
+            'payments'     => $payments,
+        ];
+    }
+
+    protected function dLine(string $code, float $amount, string $memo, int $sort): array
+    {
+        return [
+            'account_code' => $code,
+            'debit'        => $amount,
+            'credit'       => 0,
+            'memo'         => $memo,
+            'sort_order'   => $sort,
+        ];
+    }
+
+    protected function cLine(string $code, float $amount, string $memo, int $sort): array
+    {
+        return [
+            'account_code' => $code,
+            'debit'        => 0,
+            'credit'       => $amount,
+            'memo'         => $memo,
+            'sort_order'   => $sort,
+        ];
+    }
+}

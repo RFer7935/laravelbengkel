@@ -243,23 +243,24 @@
                         Refresh Riwayat
                     </button>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
-                        <thead>
-                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-6 py-4">No. Bon</th>
-                                <th class="px-6 py-4">Supplier</th>
-                                <th class="px-6 py-4">Tgl Terima</th>
-                                <th class="px-6 py-4">Tgl Penerimaan</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                            <tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                 <div class="overflow-x-auto">
+                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
+                         <thead>
+                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
+                                 <th class="px-6 py-4">No. Bon</th>
+                                 <th class="px-6 py-4">Supplier</th>
+                                 <th class="px-6 py-4">Tgl Terima</th>
+                                 <th class="px-6 py-4">Tgl Penerimaan</th>
+                                 <th class="px-6 py-4 text-right">Sisa Utang</th>
+                                 <th class="px-6 py-4 text-center">Aksi</th>
+                             </tr>
+                         </thead>
+                         <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
+                             <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                         </tbody>
+                     </table>
+                 </div>
+             </div>
 
             <!-- Modal: Pilih Item untuk Retur -->
             <div id="return_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
@@ -275,6 +276,54 @@
                         <div class="mt-4">
                             <button type="button" onclick="submitReturn()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
                                 Simpan Retur
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal: Bayar Hutang Supplier -->
+            <div id="payment_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+                <div class="bg-white rounded-3xl max-w-xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="payment_modal_title">Bayar Hutang Supplier</h4>
+                        <button type="button" onclick="closePayModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nilai Bayar (Rp)</label>
+                            <input type="number" id="pay_amount" value="0" min="0" step="0.01"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal</label>
+                                <input type="date" id="pay_date"
+                                    class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Akun Kas/Bank</label>
+                                <select id="pay_account_code" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
+                                    <option value="1-1110">Kas Kecil</option>
+                                    <option value="1-1120">BANK BCA</option>
+                                    <option value="1-1121">BANK Mandiri</option>
+                                    <option value="1-1122">BANK BRI</option>
+                                    <option value="1-1130">BANK BNI</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Catatan</label>
+                            <input type="text" id="pay_notes" placeholder="Opsional"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                            <span>Sisa Utang:</span>
+                            <span id="pay_outstanding_display" class="font-bold text-slate-800">Rp 0</span>
+                        </div>
+                        <div class="pt-2">
+                            <button type="button" onclick="submitPayment()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
+                                Simpan Pembayaran
                             </button>
                         </div>
                     </div>
@@ -1024,6 +1073,7 @@ function renderTable() {
         let receivingHistory = [];
         let selectedReceiving = null;
         let returnItems = [];
+        let selectedPaymentReceiving = null;
 
         async function loadReceivingHistory() {
             try {
@@ -1036,26 +1086,62 @@ function renderTable() {
             }
         }
 
-        function renderHistoryTable() {
+        function formatRupiah(n) {
+            n = parseFloat(n) || 0;
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
+        }
+
+        async function renderHistoryTable() {
             const tbody = document.getElementById('history_table');
             if (!receivingHistory.length) {
-                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
                 return;
             }
             tbody.innerHTML = receivingHistory.map(r => `
-                <tr class="hover:bg-slate-50/40 transition-colors">
-                    <td class="px-6 py-4 text-slate-800 font-bold">${r.receipt_number ?? '-'}</td>
+                <tr class="hover:bg-slate-50/40 transition-colors" data-receiving-id="${r.id}">
+                    <td class="px-6 py-4 text-slate-800 font-bold" id="h_receipt_${r.id}">${r.receipt_number ?? '-'}</td>
                     <td class="px-6 py-4">${r.supplier || '-'}</td>
                     <td class="px-6 py-4">${r.received_date ?? '-'}</td>
                     <td class="px-6 py-4">${r.created_at?.split(' ')[0] ?? '-'}</td>
+                    <td class="px-6 py-4 text-right text-slate-500 font-bold" id="h_outstanding_${r.id}">-</td>
                     <td class="px-6 py-4 text-center">
                         <button type="button" onclick="openReturnModal(${r.id})"
                             class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
                             Retur
                         </button>
+                        <button type="button" onclick="openPayModal(${r.id})"
+                            class="pay_btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all cursor-pointer hidden">
+                            Bayar
+                        </button>
                     </td>
                 </tr>
             `).join('');
+            await refreshOutstandingColumn();
+        }
+
+        async function refreshOutstandingColumn() {
+            const rows = receivingHistory;
+            const results = await Promise.allSettled(rows.map(r =>
+                fetch(`/api/warehouse/receivings/${r.id}/outstanding`).then(res => res.json())
+            ));
+            rows.forEach((r, idx) => {
+                const cell = document.getElementById(`h_outstanding_${r.id}`);
+                if (!cell) return;
+                const res = results[idx];
+                if (res.status === 'fulfilled' && res.value?.success && res.value?.data) {
+                    const os = res.value.data;
+                    const outstanding = parseFloat(os.outstanding) || 0;
+                    cell.innerHTML = formatRupiah(outstanding);
+                    cell.classList.toggle('text-emerald-700', outstanding > 0);
+                    cell.classList.toggle('text-slate-500', outstanding <= 0);
+                    const payBtn = cell.closest('tr').querySelector('.pay_btn');
+                    if (payBtn) {
+                        payBtn.classList.toggle('hidden', outstanding <= 0);
+                    }
+                    // store outstanding on the row element for openPayModal
+                    cell.closest('tr').dataset.outstanding = outstanding;
+                }
+            });
         }
 
         async function openReturnModal(receivingId) {
@@ -1179,6 +1265,104 @@ function renderTable() {
                 }
             } catch (e) {
                 console.error('submitReturn:', e);
+                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
+            }
+        }
+
+        async function openPayModal(receivingId) {
+            selectedPaymentReceiving = receivingHistory.find(r => r.id == receivingId);
+            if (!selectedPaymentReceiving) return;
+
+            try {
+                const res = await fetch(`/api/warehouse/receivings/${receivingId}/outstanding`);
+                const data = await res.json();
+                if (!data.success) {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat data utang.' });
+                    return;
+                }
+                const os = data.data;
+                const outstanding = parseFloat(os.outstanding) || 0;
+
+                // Set defaults
+                document.getElementById('pay_amount').value = outstanding;
+                document.getElementById('pay_date').value = new Date().toISOString().split('T')[0];
+                document.getElementById('pay_account_code').value = '1-1110';
+                document.getElementById('pay_notes').value = '';
+                document.getElementById('pay_outstanding_display').textContent = formatRupiah(outstanding);
+
+                document.getElementById('payment_modal').classList.remove('hidden');
+            } catch (e) {
+                console.error('openPayModal:', e);
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka modal pembayaran.' });
+            }
+        }
+
+        function closePayModal() {
+            document.getElementById('payment_modal').classList.add('hidden');
+            selectedPaymentReceiving = null;
+        }
+
+        async function submitPayment() {
+            if (!selectedPaymentReceiving) return;
+
+            const amount = parseFloat(document.getElementById('pay_amount').value) || 0;
+            const paidAt = document.getElementById('pay_date').value;
+            const accountCode = document.getElementById('pay_account_code').value;
+            const notes = document.getElementById('pay_notes').value || null;
+
+            if (amount <= 0) {
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Jumlah pembayaran harus lebih dari 0.' });
+                return;
+            }
+
+            const row = document.querySelector(`[data-receiving-id="${selectedPaymentReceiving.id}"]`);
+            const currentOs = row?.dataset?.outstanding;
+
+            if (amount > parseFloat(currentOs || 0) + 0.01) {
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (Rp ${formatRupiah(currentOs || 0)}).` });
+                return;
+            }
+
+            const confirmResult = await Swal.fire({
+                title: 'Konfirmasi Pembayaran',
+                text: `Bayar Rp ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Bayar',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!confirmResult.isConfirmed) return;
+
+            try {
+                const res = await fetch('/api/warehouse/supplier-payments', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        goods_receiving_id: selectedPaymentReceiving.id,
+                        amount: amount,
+                        paid_at: paidAt,
+                        account_code: accountCode,
+                        notes: notes,
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Pembayaran berhasil disimpan.' });
+                    closePayModal();
+                    await loadReceivingHistory();
+                } else {
+                    const msg = data.message || (data.outstanding ? `Sisa utang: Rp ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
+                    await Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+                }
+            } catch (e) {
+                console.error('submitPayment:', e);
                 await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
             }
         }
