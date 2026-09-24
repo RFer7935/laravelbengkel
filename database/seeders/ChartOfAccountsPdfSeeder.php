@@ -304,6 +304,33 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 ->where('id', $returPembelian->id)
                 ->update(['parent_id' => $codeToId['5-1000']]);
         }
+
+        // --- Tambahan lokal: akun 1-1230 PIUTANG KARYAWAN ---
+        // AKUN BARU paket F2 (defect A2). BUKAN bagian dari PDF sumber.
+        // Akun aset (debit balance), parent 1-1200 PIUTANG, entity_id = NULL.
+        // Diluar ACCOUNTS agar verifikasi jumlah 122/33/89 tetap tajam.
+        $piutangKaryawan = ChartOfAccount::updateOrCreate(
+            ['code' => '1-1230', 'entity_id' => null],
+            [
+                'name'           => 'PIUTANG KARYAWAN',
+                'type'           => 'asset',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 1,
+                'normal_balance' => 'debit',
+                'description'    => null,
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+
+        // Parent: 1-1200 PIUTANG (sudah ada di ACCOUNTS, jadi pasti ada di $codeToId)
+        if (isset($codeToId['1-1200'])) {
+            DB::table('chart_of_accounts')
+                ->where('id', $piutangKaryawan->id)
+                ->update(['parent_id' => $codeToId['1-1200']]);
+        }
     }
 
     /**

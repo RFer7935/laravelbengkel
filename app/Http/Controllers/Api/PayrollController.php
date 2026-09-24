@@ -8,6 +8,8 @@ use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
 use App\Services\CommissionService;
+use App\Services\PayrollJournalService;
+use App\Exceptions\JournalException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +18,7 @@ class PayrollController extends Controller
 {
     public function __construct(
         protected CommissionService $commissionService,
+        protected PayrollJournalService $journalService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -126,67 +129,78 @@ class PayrollController extends Controller
             return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
         }
 
-        return DB::transaction(function () use ($employee, $month, $existing) {
-            [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year] =
-                $this->calculateComponents($employee, $month);
+        try {
+            return DB::transaction(function () use ($employee, $month, $existing) {
+                [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year] =
+                    $this->calculateComponents($employee, $month);
 
-            $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
+                $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
 
-            $payload = [
-                'base_salary'       => $employee->base_salary,
-                'commission_amount' => $commissionTotal,
-                'kasbon_deduction'  => $kasbonTotal,
-                'debt_deduction'    => $debtDeduction,
-                'net_salary'        => max(0, $netSalary),
-                'status'            => 'paid',
-                'paid_at'           => now(),
-                'paid_by'           => auth()->id(),
-            ];
+                $payload = [
+                    'base_salary'       => $employee->base_salary,
+                    'commission_amount' => $commissionTotal,
+                    'kasbon_deduction'  => $kasbonTotal,
+                    'debt_deduction'    => $debtDeduction,
+                    'net_salary'        => max(0, $netSalary),
+                    'status'            => 'paid',
+                    'paid_at'           => now(),
+                    'paid_by'           => auth()->id(),
+                ];
 
-            if ($existing) {
-                // Update existing draft
-                $existing->update($payload);
-                $payroll = $existing;
-            } else {
-                $payroll = Payroll::create($payload + [
-                    'employee_id'  => $employee->id,
-                    'period_month' => $month,
-                ]);
-            }
-
-            // Tandai hanya kasbon yang benar-benar dipotong di payroll ini (approved).
-            Kasbon::where('employee_id', $employee->id)
-                ->where('status', 'approved')
-                ->update(['status' => 'paid']);
-
-            // Mark debt installments as paid
-            foreach ($activeDebts as $debt) {
-                $installment = $debt->installments()
-                    ->whereMonth('due_date', $monthNum)
-                    ->whereYear('due_date', $year)
-                    ->where('status', 'pending')
-                    ->first();
-
-                if ($installment) {
-                    $installment->update([
-                        'status'    => 'paid',
-                        'paid_date' => now(),
-                        'payroll_id'=> $payroll->id,
+                if ($existing) {
+                    // Update existing draft
+                    $existing->update($payload);
+                    $payroll = $existing;
+                } else {
+                    $payroll = Payroll::create($payload + [
+                        'employee_id'  => $employee->id,
+                        'period_month' => $month,
                     ]);
+                }
 
-                    // Update remaining debt amount
-                    $debt->decrement('remaining_amount', $installment->amount);
-                    if ($debt->remaining_amount <= 0) {
-                        $debt->update(['status' => 'paid']);
+                // Tandai hanya kasbon yang benar-benar dipotong di payroll ini (approved).
+                Kasbon::where('employee_id', $employee->id)
+                    ->where('status', 'approved')
+                    ->update(['status' => 'paid']);
+
+                // Mark debt installments as paid
+                foreach ($activeDebts as $debt) {
+                    $installment = $debt->installments()
+                        ->whereMonth('due_date', $monthNum)
+                        ->whereYear('due_date', $year)
+                        ->where('status', 'pending')
+                        ->first();
+
+                    if ($installment) {
+                        $installment->update([
+                            'status'    => 'paid',
+                            'paid_date' => now(),
+                            'payroll_id'=> $payroll->id,
+                        ]);
+
+                        // Update remaining debt amount
+                        $debt->decrement('remaining_amount', $installment->amount);
+                        if ($debt->remaining_amount <= 0) {
+                            $debt->update(['status' => 'paid']);
+                        }
                     }
                 }
-            }
 
+                // Post journal: Dr 6-3001 + Dr 6-3020 / Cr 1-1110 + Cr 1-1230
+                $this->journalService->forPayroll($payroll);
+
+                return response()->json([
+                    'message' => 'Payroll berhasil dibayar.',
+                    'data'    => $payroll->load('employee'),
+                ], 201);
+            });
+        } catch (JournalException $e) {
             return response()->json([
-                'message' => 'Payroll berhasil dibayar.',
-                'data'    => $payroll->load('employee'),
-            ], 201);
-        });
+                'message'    => 'Pembayaran payroll dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function destroy(Payroll $payroll): JsonResponse
