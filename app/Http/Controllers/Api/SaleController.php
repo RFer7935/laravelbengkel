@@ -239,7 +239,7 @@ class SaleController extends Controller
                         'quantity' => $item['quantity'],
                         'unit_price' => $unitPrice,
                         'discount_amount' => round($itemDiscount, 2),
-                        'discount_type' => $item['discount_type'] ?? 'fixed',
+                        'discount_type' => 'fixed',  // Rule: discount_amount is always rupiah
                         'custom_print_name' => $item['custom_print_name'] ?? null,
                         'note' => $item['note'] ?? null,
                         'price_tier_used' => $tier,
