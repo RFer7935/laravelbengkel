@@ -70,13 +70,120 @@ class SaleReturnService
     }
 
     /**
+     * Hitung nilai jurnal retur dari SalesReturn yang sudah selesai.
+     *
+     * Public helper untuk reuse: dipanggil oleh processReturn() setelah
+     * items dan batches dibuat, serta oleh repair command.
+     * Menyimpan formula diskon sebagai satu sumber tunggal.
+     *
+     * @return array{salesValue: float, taxValue: float, hppValue: float,
+     *               refundedCash: float, paymentMethod: string}
+     *
+     * @throws \InvalidArgumentException bila net unit price < 0
+     */
+    public function calculateReturnJournalValues(ReturnDocument $return): array
+    {
+        $return->load([
+            'items.saleItem.product',
+            'items.batches.stockBatch',
+            'sale'
+        ]);
+
+        $sale = $return->sale;
+        $taxMode = $sale->tax_mode ?? 'exclude';
+        $paymentMethod = $sale->payment_method;
+
+        $salesValue = 0.0;
+        $taxValue = 0.0;
+        $hppValue = 0.0;
+
+        foreach ($return->items as $returnItem) {
+            $saleItem = $returnItem->saleItem;
+            $itemName = $saleItem->product?->name
+                ?? $saleItem->custom_print_name
+                ?? 'Produk';
+            $returnQty = (float) $returnItem->quantity_returned;
+
+            // Per-unit discount calculation (single source of truth)
+            $netUnitPrice = $this->calculateNetUnitPrice($saleItem, $itemName);
+            $itemSalesValue = $netUnitPrice * $returnQty;
+
+            // Tax per item
+            $itemTax = 0;
+            if ((float) $saleItem->tax_rate > 0) {
+                if ($taxMode === 'include') {
+                    $itemTax = round($itemSalesValue * (float) $saleItem->tax_rate / (100 + (float) $saleItem->tax_rate), 2);
+                } else {
+                    $itemTax = round($itemSalesValue * (float) $saleItem->tax_rate / 100, 2);
+                }
+            }
+
+            // HPP from returned batches
+            foreach ($returnItem->batches as $batch) {
+                $hppValue += (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
+            }
+
+            $salesValue += $itemSalesValue;
+            $taxValue += $itemTax;
+        }
+
+        $refundedCash = round($salesValue + $taxValue, 2);
+
+        return [
+            'salesValue' => round($salesValue, 2),
+            'taxValue' => round($taxValue, 2),
+            'hppValue' => round($hppValue, 2),
+            'refundedCash' => $refundedCash,
+            'paymentMethod' => $paymentMethod,
+        ];
+    }
+
+    /**
+     * Hitung harga bersih per unit, luluskan jurnal retur.
+     *
+     * - Untuk discount_type='fixed': diskon diperkirakan sebagai rupiah
+     *   per unit = discount_amount / quantity.
+     * - Untuk discount_type='percentage' (baris legacy): diskon = unit_price * percent.
+     *
+     * @throws \InvalidArgumentException jika net unit price < 0
+     */
+    protected function calculateNetUnitPrice(SaleItem $item, string $itemName): float
+    {
+        $unitPrice = (float) $item->unit_price;
+        $unitDiscount = 0;
+
+        if ($item->discount_type === 'percentage') {
+            // Legacy percentage rows: discount_amount is a percent.
+            $unitDiscount = $unitPrice * ((float) $item->discount_amount / 100);
+        } else {
+            // FIXED: discount_amount is the rupiah total for the line,
+            // prorated per unit. quantity > 0 is guaranteed by DB schema.
+            $unitDiscount = (float) $item->discount_amount / (float) $item->quantity;
+        }
+
+        $netUnitPrice = $unitPrice - $unitDiscount;
+
+        // Fail loudly — never silently skip a return because the
+        // computed net price went negative (e.g. rupiah amount misread
+        // as a percentage).
+        if ($netUnitPrice < 0) {
+            throw new \InvalidArgumentException(
+                "Harga bersih item '{$itemName}' negatif (unit_price={$unitPrice}, "
+                . "unit_discount={$unitDiscount}) — discount_amount tidak konsisten."
+            );
+        }
+
+        return $netUnitPrice;
+    }
+
+    /**
      * Proses retur penjualan.
      *
      * @param int $saleId Invoice yang diretur
      * @param array $returns Array of ['sale_item_id' => int, 'quantity' => float]
      * @param string|null $reason Alasan retur
      * @return array Result with return document and journal entry
-     *
+     * @throws \InvalidArgumentException jika validasi gagal
      * @throws JournalException jika jurnal gagal (rollback otomatis)
      */
     public function processReturn(int $saleId, array $returns, ?string $reason = null): array
@@ -98,11 +205,6 @@ class SaleReturnService
                 'reason' => $reason,
                 'status' => ReturnDocument::STATUS_PENDING,
             ]);
-
-            $totalReturnedSalesValue = 0; // untuk 4-1600
-            $totalReturnedTax = 0;       // untuk 2-4110
-            $totalReturnedHpp = 0;       // untuk 1-2010/5-1300
-            $totalRefundedCash = 0;      // untuk Kas/Piutang
 
             foreach ($returns as $ret) {
                 $saleItem = SaleItem::where('sale_id', $sale->id)
@@ -132,47 +234,10 @@ class SaleReturnService
                     'quantity_returned' => $returnQty,
                 ]);
 
-                // Hitung nilai penjualan yang diretur (per item)
-                $unitPrice = (float) $saleItem->unit_price;
-                $unitDiscount = 0;
-                if ($saleItem->discount_type === 'percentage') {
-                    // Legacy percentage rows: discount_amount is a percent.
-                    $unitDiscount = $unitPrice * ((float) $saleItem->discount_amount / 100);
-                } else {
-                    // FIXED: discount_amount is the rupiah total for the line,
-                    // prorated per unit. quantity > 0 is guaranteed by DB schema.
-                    $unitDiscount = (float) $saleItem->discount_amount / (float) $saleItem->quantity;
-                }
-                $netUnitPrice = $unitPrice - $unitDiscount;
-                // Fail loudly — never silently skip a return because the
-                // computed net price went negative (e.g. rupiah amount misread
-                // as a percentage).
-                if ($netUnitPrice < 0) {
-                    throw new \InvalidArgumentException(
-                        "Harga bersih item '{$itemName}' negatif (unit_price={$unitPrice}, "
-                        . "unit_discount={$unitDiscount}) — discount_amount tidak konsisten."
-                    );
-                }
-                $itemSalesValue = $netUnitPrice * $returnQty;
-
-                // Hitung PPN per item
-                $itemTax = 0;
-                if ((float) $saleItem->tax_rate > 0) {
-                    // PPN diikututi tax_mode sale
-                    $taxMode = $sale->tax_mode ?? 'exclude';
-                    if ($taxMode === 'include') {
-                        // Jika include, tax sudah termasuk, kembalikan sebagian
-                        $taxRate = (float) $saleItem->tax_rate;
-                        $itemTax = round($itemSalesValue * $taxRate / (100 + $taxRate), 2);
-                    } else {
-                        $itemTax = round($itemSalesValue * (float) $saleItem->tax_rate / 100, 2);
-                    }
-                }
-
-                // Kembalikan stok ke batch asal dan dapatkan HPP dari batch yang dikembalikan
+                // Kembalikan stok ke batch asal
                 $this->returnStockToBatches($returnItem, $saleItem, $returnQty);
 
-                // Catat log stok fisik untuk retur konsumen (qty masuk kembali)
+                // Catat log stok fisik untuk retur konsumen
                 $warehouseId = \DB::table('return_item_batches as rib')
                     ->join('stock_batches as sb', 'rib.stock_batch_id', '=', 'sb.id')
                     ->where('rib.return_item_id', $returnItem->id)
@@ -194,30 +259,19 @@ class SaleReturnService
                     'notes'          => 'Retur konsumen - Invoice asal: ' . $sale->invoice_number,
                     'user_id'        => $returnDocument->refunded_by,
                 ]);
-
-                // Hitung HPP yang dikembalikan dari batch yang sudah ditambahkan di returnStockToBatches
-                $itemHpp = 0;
-                foreach ($returnItem->batches as $batch) {
-                    $itemHpp += (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
-                }
-
-                $totalReturnedSalesValue += $itemSalesValue;
-                $totalReturnedTax += $itemTax;
-                $totalReturnedHpp += $itemHpp;
-
-                // Uang yang dikembalikan = nilai penjualan + PPN (grand total yang diretur)
-                // Cash refunded = sales value + tax (uang yang dikembalikan ke pelanggan)
-                $totalRefundedCash += $itemSalesValue + $itemTax;
             }
+
+            // Hitung nilai jurnal menggunakan helper (tanpa duplikasi formula)
+            $values = $this->calculateReturnJournalValues($returnDocument);
 
             // Buat jurnal retur
             $journalEntry = $this->createReturnJournal(
                 $returnDocument,
                 $sale,
-                $totalReturnedSalesValue,
-                $totalReturnedTax,
-                $totalReturnedHpp,
-                $totalRefundedCash,
+                $values['salesValue'],
+                $values['taxValue'],
+                $values['hppValue'],
+                $values['refundedCash'],
                 $sale->payment_method
             );
 
@@ -226,9 +280,9 @@ class SaleReturnService
             return [
                 'return' => $returnDocument->load('items.saleItem.product', 'items.batches.stockBatch'),
                 'journal' => $journalEntry,
-                'total_returned_hpp' => $totalReturnedHpp,
-                'total_returned_sales_value' => $totalReturnedSalesValue,
-                'total_returned_tax' => $totalReturnedTax,
+                'total_returned_hpp' => $values['hppValue'],
+                'total_returned_sales_value' => $values['salesValue'],
+                'total_returned_tax' => $values['taxValue'],
             ];
         }, 3);
     }
