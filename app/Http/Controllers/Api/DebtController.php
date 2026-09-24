@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
+use App\Services\PayrollJournalService;
+use App\Exceptions\JournalException;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,6 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class DebtController extends Controller
 {
+    public function __construct(
+        protected PayrollJournalService $journalService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = Debt::with('employee', 'installments');
@@ -46,25 +52,36 @@ class DebtController extends Controller
         $validated['end_date'] = $startDate->copy()->addMonths($validated['installment_count'])->format('Y-m-d');
         $validated['created_by'] = auth()->id();
 
-        $debt = DB::transaction(function () use ($validated, $startDate, $installmentAmount) {
-            $debt = Debt::create($validated);
+        try {
+            $debt = DB::transaction(function () use ($validated, $startDate, $installmentAmount) {
+                $debt = Debt::create($validated);
 
-            // Generate installments
-            for ($i = 1; $i <= $validated['installment_count']; $i++) {
-                $dueDate = $startDate->copy()->addMonths($i - 1);
-                DebtInstallment::create([
-                    'debt_id'            => $debt->id,
-                    'installment_number' => $i,
-                    'amount'             => $i < $validated['installment_count'] ? $installmentAmount : round($validated['total_amount'] - ($installmentAmount * ($validated['installment_count'] - 1)), 2),
-                    'due_date'           => $dueDate->format('Y-m-d'),
-                    'status'             => 'pending',
-                ]);
-            }
+                // Generate installments
+                for ($i = 1; $i <= $validated['installment_count']; $i++) {
+                    $dueDate = $startDate->copy()->addMonths($i - 1);
+                    DebtInstallment::create([
+                        'debt_id'            => $debt->id,
+                        'installment_number' => $i,
+                        'amount'             => $i < $validated['installment_count'] ? $installmentAmount : round($validated['total_amount'] - ($installmentAmount * ($validated['installment_count'] - 1)), 2),
+                        'due_date'           => $dueDate->format('Y-m-d'),
+                        'status'             => 'pending',
+                    ]);
+                }
 
-            return $debt;
-        });
+                // Post journal: Dr 1-1230 / Cr 1-1110 = total_amount
+                $this->journalService->forDebt($debt);
 
-        return response()->json($debt->load(['employee', 'installments']), 201);
+                return $debt;
+            });
+
+            return response()->json($debt->load(['employee', 'installments']), 201);
+        } catch (JournalException $e) {
+            return response()->json([
+                'message'    => 'Pembuatan hutang dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function show(Debt $debt): JsonResponse

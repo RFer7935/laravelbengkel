@@ -4,11 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kasbon;
+use App\Services\PayrollJournalService;
+use App\Exceptions\JournalException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class KasbonController extends Controller
 {
+    public function __construct(
+        protected PayrollJournalService $journalService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = Kasbon::with('employee');
@@ -82,13 +89,26 @@ class KasbonController extends Controller
             return response()->json(['message' => 'Kasbon sudah diproses.'], 400);
         }
 
-        $kasbon->update([
-            'status'      => 'approved',
-            'approved_by' => auth()->id(),
-            'approved_at' => now(),
-        ]);
+        try {
+            return DB::transaction(function () use ($kasbon) {
+                $kasbon->update([
+                    'status'      => 'approved',
+                    'approved_by' => auth()->id(),
+                    'approved_at' => now(),
+                ]);
 
-        return response()->json($kasbon->load('employee'));
+                // Post journal: Dr 1-1230 / Cr 1-1110 = kasbon amount
+                $this->journalService->forKasbon($kasbon);
+
+                return response()->json($kasbon->load('employee'));
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message'    => 'Persetujuan kasbon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function reject(Request $request, Kasbon $kasbon): JsonResponse
