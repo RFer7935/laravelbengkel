@@ -622,15 +622,18 @@ class FinancialStatementsTest extends TestCase
         $is = $isResp->json();
 
         // SQL net profit = revenue - HPP - opex (within period, inclusive)
+        // Revenue: sum(credit - debit) for ALL revenue-type accounts
+        // (contra-revenue 4-1600 returns negative, correctly reducing net revenue)
         $sqlRevenue = (float) DB::table('journal_lines as jl')
             ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
             ->whereNull('coa.entity_id')
-            ->whereIn('coa.code', ['4-1100', '4-1101', '4-2000']) // revenue detail accounts
+            ->where('coa.type', 'revenue')
             ->where('je.entry_date', '>=', $from)
             ->where('je.entry_date', '<=', $to)
-            ->sum(DB::raw('credit - debit')); // credit-normal → credit - debit
+            ->sum(DB::raw('credit - debit'));
 
+        // HPP: sum(debit - credit) for 5-xxxx expense accounts
         $sqlHpp = (float) DB::table('journal_lines as jl')
             ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
@@ -638,8 +641,9 @@ class FinancialStatementsTest extends TestCase
             ->where('coa.code', 'LIKE', '5-%')
             ->where('je.entry_date', '>=', $from)
             ->where('je.entry_date', '<=', $to)
-            ->sum(DB::raw('debit - credit')); // debit-normal → debit - credit
+            ->sum(DB::raw('debit - credit'));
 
+        // Opex: sum(debit - credit) for 6-xxxx expense accounts
         $sqlOpex = (float) DB::table('journal_lines as jl')
             ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
