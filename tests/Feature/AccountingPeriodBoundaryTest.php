@@ -89,6 +89,7 @@ class AccountingPeriodBoundaryTest extends TestCase
         DB::table('sales')
             ->where('id', $response->json('data.id'))
             ->update(['created_at' => $createdAt]);
+
     }
 
     public function test_sale_on_the_last_moment_of_the_month_is_included_in_trial_balance(): void
