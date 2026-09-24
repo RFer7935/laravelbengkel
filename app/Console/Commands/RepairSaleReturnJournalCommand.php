@@ -9,7 +9,6 @@ use App\Models\SalesReturn as ReturnDocument;
 use App\Services\JournalService;
 use App\Services\SaleReturnService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Command: returns:repair-journal
@@ -174,6 +173,7 @@ class RepairSaleReturnJournalCommand extends Command
     protected function createCorrectionJournals(array $corrections): int
     {
         $successCount = 0;
+        $failCount = 0;
 
         foreach ($corrections as $data) {
             $return = $data['return'];
@@ -230,17 +230,20 @@ class RepairSaleReturnJournalCommand extends Command
                 $successCount++;
                 $this->info("✓ Jurnal koreksi retur #{$return->id} dibuat.");
             } catch (\Exception $e) {
+                $failCount++;
                 $this->error("✗ Gagal jurnal koreksi retur #{$return->id}: {$e->getMessage()}");
             }
         }
 
-        if ($successCount < count($corrections)) {
-            $this->warn("Catatan: Beberapa koreksi mungkin gagal atau sudah ada.");
+        if ($successCount > 0) {
+            $this->info("✓ Berhasil: {$successCount} jurnal koreksi diterbitkan.");
+        }
+        if ($failCount > 0) {
+            $this->warn("Catatan: {$failCount} koreksi gagal.");
         }
 
-        $this->info("✓ Berhasil: {$successCount} jurnal koreksi diterbitkan.");
-
-        return $successCount > 0 ? Command::SUCCESS : Command::FAILURE;
+        // SUCCESS bila tidak ada failure (termasuk saat tidak ada yang perlu dikoreksi)
+        return $failCount > 0 ? Command::FAILURE : Command::SUCCESS;
     }
 
     /**
