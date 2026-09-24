@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
 use App\Models\Expense;
+use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
 use App\Models\Product;
@@ -13,6 +14,7 @@ use App\Models\StockBatch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class ReportController extends Controller
 {
@@ -26,9 +28,19 @@ class ReportController extends Controller
      * P&L consolidated + internal breakdown per entity.
      * Consolidated: SATU angka untuk seluruh badan usaha.
      * Internal breakdown: rincian per gudang dengan disclaimer.
+     *
+     * Optional from/to (Y-m-d) filter: default = current month start.
+     * Revenue & HPP only count sales.status = 'completed'.
      */
-    public function profitLoss(): JsonResponse
+    public function profitLoss(Request $request): JsonResponse
     {
+        $from = $request->filled('from')
+            ? Carbon::parse($request->input('from'))->startOfDay()
+            : now()->copy()->startOfMonth();
+        $to = $request->filled('to')
+            ? Carbon::parse($request->input('to'))->endOfDay()
+            : now()->copy()->endOfDay();
+
         $entities = Entity::all()->keyBy('id');
         $entityCount = max($entities->count(), 1);
 
@@ -37,10 +49,8 @@ class ReportController extends Controller
             ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
             ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->where(function ($q) {
-                $q->whereNull('sales.status')
-                    ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
-            })
+            ->where('sales.status', Sale::STATUS_COMPLETED)
+            ->whereBetween('sales.created_at', [$from, $to])
             ->select(
                 DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
                 DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
@@ -55,10 +65,8 @@ class ReportController extends Controller
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->where('products.product_type', 'service')
-            ->where(function ($q) {
-                $q->whereNull('sales.status')
-                    ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
-            })
+            ->where('sales.status', Sale::STATUS_COMPLETED)
+            ->whereBetween('sales.created_at', [$from, $to])
             ->select(DB::raw('COALESCE(SUM(sale_items.subtotal), 0) as total'))
             ->first()
             ->total ?? 0;
@@ -72,6 +80,7 @@ class ReportController extends Controller
         // OPEX - normal expenses per entity (NOT shared allocation types)
         $opexByEntity = Expense::where('status', 'approved')
             ->whereNotIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
+            ->whereBetween('expense_date', [$from, $to])
             ->select('entity_id', DB::raw('SUM(amount) as total'))
             ->groupBy('entity_id')
             ->get()
@@ -80,6 +89,7 @@ class ReportController extends Controller
         // Shared expenses - full amount in consolidated, split in internal_breakdown
         $sharedOpex = Expense::where('status', 'approved')
             ->whereIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
+            ->whereBetween('expense_date', [$from, $to])
             ->sum('amount');
 
         // Consolidated OPEX = normal OPEX (all entities) + shared OPEX (full, not split)
@@ -99,10 +109,8 @@ class ReportController extends Controller
                 ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                 ->where('stock_batches.entity_id', $eid)
-                ->where(function ($q) {
-                    $q->whereNull('sales.status')
-                        ->orWhereNotIn('sales.status', ['void', Sale::STATUS_VOIDED]);
-                })
+                ->where('sales.status', Sale::STATUS_COMPLETED)
+                ->whereBetween('sales.created_at', [$from, $to])
                 ->select(
                     DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
                     DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
@@ -146,6 +154,126 @@ class ReportController extends Controller
             'internal_breakdown' => $internalBreakdown,
             'service_revenue'    => $serviceRevenue,
             'entity_count'       => $entityCount,
+            'period'             => [
+                'from' => $from->format('Y-m-d'),
+                'to'   => $to->format('Y-m-d'),
+            ],
+        ]);
+    }
+
+    /**
+     * Mechanic leaderboard (M9-7).
+     * Per-mechanic: vehicle count, service revenue, total revenue.
+     * Only counts completed sales within the from/to period.
+     */
+    public function mechanicLeaderboard(Request $request): JsonResponse
+    {
+        $from = $request->filled('from')
+            ? Carbon::parse($request->input('from'))->startOfDay()
+            : now()->copy()->startOfMonth();
+        $to = $request->filled('to')
+            ? Carbon::parse($request->input('to'))->endOfDay()
+            : now()->copy()->endOfDay();
+
+        $rows = DB::table('employees as e')
+            ->join('sales as s', 's.mechanic_id', '=', 'e.id')
+            ->where('s.status', Sale::STATUS_COMPLETED)
+            ->whereBetween('s.created_at', [$from, $to])
+            ->select(
+                'e.id as employee_id',
+                'e.name',
+                DB::raw('COUNT(s.id) as vehicles'),
+                DB::raw('COALESCE(SUM(s.service_fee), 0) as service_revenue'),
+                DB::raw('COALESCE(SUM(s.grand_total), 0) as total_revenue')
+            )
+            ->groupBy('e.id', 'e.name')
+            ->orderByDesc('total_revenue')
+            ->get();
+
+        $leaderboard = $rows->map(function ($r) {
+            return [
+                'employee_id'      => (int) $r->employee_id,
+                'name'             => $r->name,
+                'vehicles'         => (int) $r->vehicles,
+                'service_revenue'  => (float) $r->service_revenue,
+                'total_revenue'    => (float) $r->total_revenue,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'leaderboard' => $leaderboard,
+            'period'      => [
+                'from' => $from->format('Y-m-d'),
+                'to'   => $to->format('Y-m-d'),
+            ],
+        ]);
+    }
+
+    /**
+     * Sales recap (M9-4).
+     * Group by day|week|month within from/to range for completed sales.
+     * Returns rows: period, transactions, gross, discount, tax, net.
+     */
+    public function salesRecap(Request $request): JsonResponse
+    {
+        $group = $request->input('group', 'day');
+        $validGroups = ['day', 'week', 'month'];
+        if (!in_array($group, $validGroups, true)) {
+            $group = 'day';
+        }
+
+        $from = $request->filled('from')
+            ? Carbon::parse($request->input('from'))->startOfDay()
+            : now()->copy()->startOfMonth();
+        $to = $request->filled('to')
+            ? Carbon::parse($request->input('to'))->endOfDay()
+            : now()->copy()->endOfDay();
+
+        // MySQL date_format expressions for grouping
+        $dateFormat = match ($group) {
+            'day'   => '%Y-%m-%d',
+            'week'  => '%Y-%u',
+            'month' => '%Y-%m',
+        };
+
+        $rows = DB::table('sales')
+            ->where('status', Sale::STATUS_COMPLETED)
+            ->whereBetween('created_at', [$from, $to])
+            ->select(
+                DB::raw("DATE_FORMAT(created_at, '{$dateFormat}') as period"),
+                DB::raw('COUNT(*) as transactions'),
+                DB::raw('COALESCE(SUM(subtotal), 0) as gross'),
+                DB::raw('COALESCE(SUM(discount_amount), 0) as discount'),
+                DB::raw('COALESCE(SUM(tax_amount), 0) as tax'),
+                DB::raw('COALESCE(SUM(grand_total), 0) as net')
+            )
+            ->groupBy('period')
+            ->orderBy('period')
+            ->get();
+
+        $recap = $rows->map(function ($r) use ($group) {
+            $label = match ($group) {
+                'day'   => $r->period,
+                'week'  => 'Week ' . $r->period,
+                'month' => $r->period,
+            };
+            return [
+                'period'       => $label,
+                'transactions' => (int) $r->transactions,
+                'gross'        => (float) $r->gross,
+                'discount'     => (float) $r->discount,
+                'tax'          => (float) $r->tax,
+                'net'          => (float) $r->net,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'group'  => $group,
+            'recap'  => $recap,
+            'period' => [
+                'from' => $from->format('Y-m-d'),
+                'to'   => $to->format('Y-m-d'),
+            ],
         ]);
     }
 
