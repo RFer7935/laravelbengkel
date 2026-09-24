@@ -83,20 +83,14 @@ class CustomerController extends Controller
 
     /**
      * Get transaction history for a customer.
-     * Empty until M5 (POS) is built.
      */
     public function history(Customer $customer): JsonResponse
     {
-        try {
-            $history = $customer->sales()
-                ->with('saleItems')
-                ->orderBy('created_at', 'desc')
-                ->limit(20)
-                ->get();
-        } catch (\RuntimeException $e) {
-            // M5 not yet implemented — return empty
-            $history = collect();
-        }
+        $history = $customer->sales()
+            ->with('items')
+            ->orderBy('created_at', 'desc')
+            ->limit(20)
+            ->get();
 
         return response()->json([
             'customer' => $customer,

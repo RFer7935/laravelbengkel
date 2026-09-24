@@ -37,6 +37,7 @@
                         <button id="tab-umum" onclick="switchPriceTier('umum')" class="pb-2.5 pr-4 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none">Umum</button>
                         <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="pb-2.5 px-4 focus:outline-none hover:text-slate-600">Bengkel</button>
                         <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Langganan</button>
+                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Dealer</button>
                     </div>
 
                     <!-- Inputs -->
@@ -45,6 +46,21 @@
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Pelanggan</label>
                             <input type="text" id="pos-customer-name" placeholder="Contoh: Budi Santoso" 
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                        </div>
+                        <!-- Customer Picker (search + dropdown) -->
+                        <div id="pos-customer-picker" class="relative">
+                            <input type="text" id="pos-customer-search" placeholder="Cari pelanggan..."
+                                oninput="onCustomerSearch()"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                            <button type="button" id="pos-customer-clear" onclick="clearCustomer()"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 hidden text-slate-400 hover:text-slate-600 focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                            <div id="customer-dropdown" class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                <!-- matching customers rendered here -->
+                            </div>
                         </div>
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Plat Nomor</label>
@@ -620,8 +636,8 @@
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
         // ASUMSI orchestrator — bukan keputusan final pemilik.
         // Satu baris di bawah ini bisa diubah untuk memetakan tab ke tier lain.
-        const TAB_TIER = { umum: 1, bengkel: 2, langganan: 3 };
-        const TIER_LABEL = { 1: 'Umum (Eceran)', 2: 'Bengkel (Grosir)', 3: 'Langganan (Agen)' };
+        const TAB_TIER = { umum: 1, bengkel: 2, langganan: 3, dealer: 4 };
+        const TIER_LABEL = { 1: 'Umum (Eceran)', 2: 'Bengkel (Grosir)', 3: 'Langganan (Agen)', 4: 'Dealer (Resmi)' };
         let activeTier = TAB_TIER.umum; // default: Umum = Tier 1 Eceran
 
         // ── Barcode Scanner Support ──
@@ -1137,8 +1153,9 @@
         }
 
 
-        // No customer dropdown — using free-text input. Default tier from activeTab (Umum = Tier 1 Eceran).
-        // Tab selection determines price tier.
+        // Customer picker: search input + dropdown. Picking a customer sets selectedCustomer,
+        // fills name+phone, and switches activeTier to the customer's price_tier (re-pricing cart).
+        // Typing a free name without picking keeps selectedCustomer = null and uses tab tier.
 
         function getProductPriceForActiveTier(p) {
             const tier = parseInt(activeTier) || 1;
@@ -1161,7 +1178,7 @@
 
         function updateTabVisuals() {
             // Reset semua tombol
-            ['umum', 'bengkel', 'langganan'].forEach(t => {
+            ['umum', 'bengkel', 'langganan', 'dealer'].forEach(t => {
                 const btn = document.getElementById('tab-' + t);
                 if (btn) {
                     btn.classList.remove('border-emerald-600', 'text-emerald-800');
@@ -1180,7 +1197,7 @@
         function togglePlateRequired() {
             const plateInput = document.getElementById('pos-plate-number');
             if (!plateInput) return;
-            // Untuk Umum (Tier 1), plat tidak wajib. Untuk Bengkel/Langganan (Tier 2/3), wajib.
+            // Untuk Umum (Tier 1), plat tidak wajib. Untuk Bengkel/Langganan/Dealer (Tier 2/3/4), wajib.
             if (activeTier === TAB_TIER.umum) {
                 plateInput.removeAttribute('required');
             } else {
@@ -1201,6 +1218,80 @@
             });
             renderCart();
         }
+
+        // ── Customer Picker Functions ──
+        function onCustomerSearch() {
+            const query = document.getElementById('pos-customer-search').value.toLowerCase().trim();
+            const dropdown = document.getElementById('customer-dropdown');
+            
+            if (!query) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+            
+            const matches = customers.filter(c => 
+                (c.name && c.name.toLowerCase().includes(query)) ||
+                (c.phone && c.phone.toLowerCase().includes(query))
+            ).slice(0, 10);
+            
+            if (matches.length === 0) {
+                dropdown.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">Tidak ditemukan pelanggan</div>';
+            } else {
+                dropdown.innerHTML = matches.map(c => `
+                    <div class="p-3 cursor-pointer hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-b-0" onclick="selectCustomer(${c.id})">
+                        <div class="text-sm font-semibold text-slate-800">${c.name}</div>
+                        <div class="text-xs text-slate-500">${c.phone || '-'}</div>
+                        <div class="text-[10px] text-emerald-600">${TIER_LABEL[c.tier] || ''}</div>
+                    </div>
+                `).join('');
+            }
+            dropdown.classList.remove('hidden');
+        }
+
+        function selectCustomer(id) {
+            const c = customers.find(c => c.id === id);
+            if (!c) return;
+            
+            selectedCustomer = c;
+            document.getElementById('pos-customer-name').value = c.name;
+            document.getElementById('pos-phone').value = c.phone || '';
+            
+            // Switch to customer's tier and re-price cart
+            const key = Object.keys(TAB_TIER).find(k => TAB_TIER[k] === c.tier);
+            if (key) switchPriceTier(key);
+            
+            // Show clear button
+            document.getElementById('pos-customer-clear').classList.remove('hidden');
+            
+            // Close dropdown
+            document.getElementById('customer-dropdown').classList.add('hidden');
+            document.getElementById('pos-customer-search').value = '';
+            
+            showToast(`Pelanggan: ${c.name} (${TIER_LABEL[c.tier] || ''})`);
+        }
+
+        function clearCustomer() {
+            selectedCustomer = null;
+            document.getElementById('pos-customer-name').value = '';
+            document.getElementById('pos-phone').value = '';
+            document.getElementById('pos-customer-search').value = '';
+            document.getElementById('customer-dropdown').classList.add('hidden');
+            document.getElementById('pos-customer-clear').classList.remove('hidden');
+            
+            // Hide clear button
+            document.getElementById('pos-customer-clear').classList.add('hidden');
+            
+            // Switch back to Umum (tier 1)
+            switchPriceTier('umum');
+        }
+
+        // Close customer dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            const picker = document.getElementById('pos-customer-picker');
+            if (picker && !picker.contains(e.target)) {
+                document.getElementById('customer-dropdown').classList.add('hidden');
+            }
+        });
 
         function renderMechanics() {
             const list = document.getElementById("pos-mechanic-list");
@@ -2073,7 +2164,7 @@
                 mode: currentMode,
                 service_fee: serviceFee,
                 service_name: serviceName || null,
-                customer_id: null,
+                customer_id: selectedCustomer ? selectedCustomer.id : null,
                 customer_name: customerName,
                 customer_phone: phone,
                 plate_number: plate,
