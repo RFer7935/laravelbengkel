@@ -104,7 +104,7 @@ class FinancialStatementsTest extends TestCase
         $grJournalService->createForReceiving($gr);
 
         // Test balance sheet
-        $toDate = now()->addDay()->format('Y-m-d');
+        $toDate = now()->format('Y-m-d');
         $response = $this->getJson('/api/financial-statements/balance-sheet?to=' . $toDate);
         $response->assertStatus(200);
 
@@ -212,7 +212,7 @@ class FinancialStatementsTest extends TestCase
 
         // Test income statement
         $fromDate = now()->subDays(10)->format('Y-m-d');
-        $toDate = now()->addDay()->format('Y-m-d');
+        $toDate = now()->format('Y-m-d');
         $response = $this->getJson('/api/financial-statements/income-statement?from=' . $fromDate . '&to=' . $toDate);
         $response->assertStatus(200);
 
@@ -312,7 +312,7 @@ class FinancialStatementsTest extends TestCase
 
         // Test cash flow
         $from = now()->subDays(5)->format('Y-m-d');
-        $to = now()->addDay()->format('Y-m-d');
+        $to = now()->format('Y-m-d');
 
         $response = $this->getJson('/api/financial-statements/cash-flow?from=' . $from . '&to=' . $to);
         $response->assertStatus(200);
@@ -405,7 +405,7 @@ class FinancialStatementsTest extends TestCase
 
         // Test equity changes
         $from = now()->subDays(5)->format('Y-m-d');
-        $to = now()->addDay()->format('Y-m-d');
+        $to = now()->format('Y-m-d');
 
         $response = $this->getJson('/api/financial-statements/equity-changes?from=' . $from . '&to=' . $to);
         $response->assertStatus(200);
