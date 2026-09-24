@@ -17,7 +17,7 @@ class AttendanceController extends Controller
 
         if ($request->filled('date')) {
             $query->whereDate('date', $request->input('date'));
-        } else {
+        } elseif (! $request->filled('month')) {
             $query->whereDate('date', Carbon::today());
         }
 

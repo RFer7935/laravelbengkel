@@ -7,12 +7,17 @@ use App\Models\Debt;
 use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
+use App\Services\CommissionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PayrollController extends Controller
 {
+    public function __construct(
+        protected CommissionService $commissionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = Payroll::with('employee');
@@ -46,9 +51,7 @@ class PayrollController extends Controller
      */
     private function calculateComponents(Employee $employee, string $month): array
     {
-        $commissionTotal = $employee->commissions()
-            ->where('period_month', $month)
-            ->sum('commission_amount');
+        $commissionTotal = $this->commissionService->forMonth($employee, $month);
 
         $kasbonTotal = Kasbon::where('employee_id', $employee->id)
             ->where('status', 'approved')
