@@ -12,7 +12,9 @@ use App\Models\Category;
 use App\Models\Brand;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -35,7 +37,12 @@ class PosCustomerTierTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['password' => 'password123']);
+        $this->seed(RoleSeeder::class);
+        $kasirRole = Role::where('name', 'kasir')->first();
+        $this->user = User::factory()->create([
+            'password' => 'password123',
+            'role_id' => $kasirRole->id,
+        ]);
         $this->actingAs($this->user);
 
         $this->entity = Entity::firstOrCreate(['name' => 'Toko Utama']);

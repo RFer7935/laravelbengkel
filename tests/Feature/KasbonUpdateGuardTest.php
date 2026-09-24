@@ -156,6 +156,8 @@ class KasbonUpdateGuardTest extends TestCase
             'reason' => 'Tanpa login',
         ]);
 
-        $res->assertStatus(403);
+        // Auth middleware catches unauthenticated guests first (401), before
+        // role middleware returns 403 for authenticated users with wrong role.
+        $res->assertStatus(401);
     }
 }

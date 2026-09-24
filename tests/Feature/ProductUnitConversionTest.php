@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Unit;
 use App\Models\UnitConversion;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,7 +25,9 @@ class ProductUnitConversionTest extends TestCase
     {
         parent::setUp();
 
-        User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $this->user = User::factory()->create(['role_id' => $superAdminRole->id]);
 
         $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
         $this->dus = Unit::create(['name' => 'Dus', 'abbreviation' => 'dus']);

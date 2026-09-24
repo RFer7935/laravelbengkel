@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\AccountingSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -118,7 +119,10 @@ class ChartOfAccountsPdfTest extends TestCase
      */
     public function test_trial_balance_maps_sales_to_new_pdf_codes(): void
     {
-        $user = User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $user = User::factory()->create(['role_id' => $superAdminRole->id]);
+
         $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true]);
         $supplier = Supplier::create([
             'name' => 'Supplier Uji', 'contact_person' => 'Budi',

@@ -189,12 +189,12 @@ class ChartOfAccountUpdateGuardTest extends TestCase
     {
         $account = $this->makeAccount();
 
-        // This route has 'role' middleware but no outer 'auth' middleware (same shape as
-        // /api/sales and /api/kasbons) -- EnsureRole itself aborts 403 for a null user.
+        // Auth middleware now catches unauthenticated guests first (401), before
+        // role middleware returns 403 for authenticated users with wrong role.
         $res = $this->putJson("/api/accounting/accounts/{$account->id}", [
             'name' => 'Tanpa Login',
         ]);
 
-        $res->assertStatus(403);
+        $res->assertStatus(401);
     }
 }

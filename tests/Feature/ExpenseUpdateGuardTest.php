@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Expense;
+use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -28,7 +30,9 @@ class ExpenseUpdateGuardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $role = Role::where('name', 'super_admin')->first();
+        $this->user = User::factory()->create(['role_id' => $role->id]);
     }
 
     private function makeExpense(string $status): Expense

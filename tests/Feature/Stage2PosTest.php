@@ -13,7 +13,9 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Entity;
+use App\Models\Role;
 use App\Models\Setting;
+use Database\Seeders\RoleSeeder;
 
 class Stage2PosTest extends TestCase
 {
@@ -23,7 +25,12 @@ class Stage2PosTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['password' => 'password123']);
+        $this->seed(RoleSeeder::class);
+        $kasirRole = Role::where('name', 'kasir')->first();
+        $this->user = User::factory()->create([
+            'password' => 'password123',
+            'role_id' => $kasirRole->id,
+        ]);
         $this->actingAs($this->user);
 
         Setting::set('tax_rate', 11);

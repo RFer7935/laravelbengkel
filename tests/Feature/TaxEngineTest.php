@@ -11,6 +11,7 @@ use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -30,7 +31,11 @@ class TaxEngineTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create();
+        $this->seed(RoleSeeder::class);
+        $kasirRole = \App\Models\Role::where('name', 'kasir')->first();
+        $this->user = User::factory()->create([
+            'role_id' => $kasirRole->id,
+        ]);
 
         $this->entity = Entity::create(['name' => 'Andi', 'is_active' => true]);
 

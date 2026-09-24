@@ -10,6 +10,8 @@ use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\UnitConversion;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -331,9 +333,11 @@ class ProductStockBreakdownDusTest extends TestCase
 
     public function test_rejects_indirect_cycle_via_api(): void
     {
+        $this->seed(RoleSeeder::class);
         $dus = Unit::create(['name' => 'Dus', 'abbreviation' => 'dus']);
         $lusin = Unit::create(['name' => 'Lusin', 'abbreviation' => 'lusin']);
-        $user = \App\Models\User::factory()->create();
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $user = \App\Models\User::factory()->create(['role_id' => $superAdminRole->id]);
 
         // Inconsistent 3-cycle: Dus→Pcs (12), Lusin→Dus (2), Pcs→Lusin (1)
         // → 1 Dus = 12 Pcs, 1 Lusin = 2 Dus = 24 Pcs, 1 Pcs = 1 Lusin → 1 Pcs = 24 Pcs → contradiction
