@@ -17,9 +17,15 @@ use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Models\Expense;
 use App\Models\Role;
+use App\Services\JournalService;
+use App\Services\GoodsReceivingJournalService;
+use App\Services\SaleJournalService;
+use App\Services\ExpenseJournalService;
+use App\Services\SaleReturnService;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tests for PSAK 201 financial statements (F4 defect A4).
@@ -457,5 +463,214 @@ class FinancialStatementsTest extends TestCase
         $this->actingAs($this->superAdmin)
             ->getJson('/api/financial-statements/balance-sheet')
             ->assertStatus(200);
+    }
+
+    /**
+     * Comprehensive test with real journal data + SQL verification.
+     * Creates: receiving, sale, return, expense, AND a pre-period journal.
+     */
+    public function test_financial_statements_match_sql_verification(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $product = $this->createProduct(100000, 10);
+
+        // --- Pre-period journal: cash in before `from` (opening cash ≠ 0) ---
+        // Dr 1-1110 Kas 50000, Cr 3-1000 Modal 50000
+        app(JournalService::class)->createEntry([
+            'entity_id'       => $this->gudang1->id,
+            'entry_date'      => now()->subDays(10)->format('Y-m-d'),
+            'posting_period'  => now()->subDays(10)->format('Y-m'),
+            'description'     => 'Pre-period cash injection',
+            'created_by'      => $this->superAdmin->id,
+        ], [
+            ['account_code' => '1-1110', 'debit' => 50000, 'credit' => 0, 'memo' => 'Kas masuk', 'sort_order' => 1],
+            ['account_code' => '3-1000', 'debit' => 0, 'credit' => 50000, 'memo' => 'Modal', 'sort_order' => 2],
+        ]);
+
+        // --- Period: receiving ---
+        // Dr 1-2010 Persediaan 100000, Cr 2-1101 Hutang Usaha 100000
+        $gr = GoodsReceiving::create([
+            'receipt_number' => 'GR-SQL-001',
+            'supplier_id'    => $this->supplier->id,
+            'entity_id'      => $this->gudang1->id,
+            'total_akhir'    => 100000,
+            'pajak_nominal'  => 0,
+            'received_by'    => $this->superAdmin->id,
+            'received_date'  => now()->subDays(6)->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id'    => $gr->id,
+            'product_id'      => $product->id,
+            'quantity'        => 1,
+            'total_price'     => 100000,
+            'unit_id'         => $this->unit->id,
+            'quantity_in_base_unit' => 1,
+            'purchase_price'  => 100000,
+        ]);
+        app(GoodsReceivingJournalService::class)->createForReceiving($gr);
+
+        // --- Period: sale (2 items sold, 40000 HPP total) ---
+        // Dr 1-1110 Kas 200000, Dr 5-1300 HPP 40000, Cr 4-1100 Pendapatan 200000, Cr 1-2010 Persediaan 40000
+        $sale = Sale::create([
+            'invoice_number'   => 'INV-SQL-001',
+            'customer_id'      => null,
+            'subtotal'         => 200000,
+            'discount_amount'  => 0,
+            'tax_rate'         => 0,
+            'tax_amount'       => 0,
+            'grand_total'      => 200000,
+            'payment_method'   => 'cash',
+            'cash_received'    => 200000,
+            'change_amount'    => 0,
+            'tax_mode'         => 'none',
+            'status'           => 'completed',
+            'bon_status'       => 'lunas',
+            'cashier_id'       => $this->superAdmin->id,
+            'created_at'       => now()->subDays(5),
+            'updated_at'       => now()->subDays(5),
+        ]);
+        SaleItem::create([
+            'sale_id'     => $sale->id,
+            'product_id'  => $product->id,
+            'quantity'    => 2,
+            'unit_price'  => 100000,
+            'subtotal'    => 200000,
+        ]);
+        $sale->items()->first()->itemBatches()->create([
+            'stock_batch_id'   => $product->stockBatches()->first()->id,
+            'quantity_deducted' => 2,
+            'hpp_at_sale'       => 20000,
+        ]);
+        app(SaleJournalService::class)->createForCompletedSale($sale);
+
+        // --- Period: sale return (return 1 of 2 items = 100000 revenue, 20000 HPP) ---
+        app(SaleReturnService::class)->processReturn($sale->id, [
+            ['sale_item_id' => $sale->items->first()->id, 'quantity' => 1],
+        ]);
+
+        // --- Period: expense ---
+        // Dr 6-4002 Overhead 10000, Cr 1-1110 Kas 10000
+        $expense = Expense::create([
+            'description'      => 'Test expense SQL',
+            'category'         => 'Kebersihan',
+            'amount'           => 10000,
+            'entity_id'        => $this->gudang1->id,
+            'expense_date'     => now()->subDays(3)->format('Y-m-d'),
+            'status'           => 'approved',
+            'allocation_type'  => 'entity',
+            'created_by'       => $this->superAdmin->id,
+        ]);
+        app(ExpenseJournalService::class)->createForApproval($expense);
+
+        // --- Date range ---
+        $from = now()->subDays(7)->format('Y-m-d');  // after pre-period journal
+        $to   = now()->format('Y-m-d');              // today (inclusive)
+
+        // ---- SQL: cash balance before from (opening) and through to (closing) ----
+        $cashSql = function (string $op, string $date) {
+            $q = DB::table('journal_lines as jl')
+                ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+                ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+                ->whereNull('coa.entity_id')
+                ->where('coa.code', 'LIKE', '1-11%');
+            if ($op === '<') {
+                $q->where('je.entry_date', '<', $date);
+            } else {
+                $q->where('je.entry_date', $op, $date);
+            }
+            return (float) $q->sum(DB::raw('debit - credit'));
+        };
+        $sqlOpeningCash = $cashSql('<', $from);
+        $sqlClosingCash = $cashSql('<=', $to);
+
+        // ---- Balance sheet ----
+        $bsResp = $this->getJson("/api/financial-statements/balance-sheet?to={$to}");
+        $bsResp->assertStatus(200);
+        $bs = $bsResp->json();
+
+        $this->assertTrue($bs['balanced'], 'Balance sheet must be balanced');
+
+        // total_assets == SQL Σ of 1-xxxx asset balances through `to` (inclusive)
+        $sqlAssets = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->where('coa.code', 'LIKE', '1-%')
+            ->where('coa.type', 'asset')
+            ->where('je.entry_date', '<=', $to)
+            ->sum(DB::raw('debit - credit'));
+        $this->assertEqualsWithDelta($sqlAssets, $bs['total_assets'], 0.01,
+            'total_assets must equal SQL Σ of 1-xxxx asset balances');
+
+        // ---- Income statement ----
+        $isResp = $this->getJson("/api/financial-statements/income-statement?from={$from}&to={$to}");
+        $isResp->assertStatus(200);
+        $is = $isResp->json();
+
+        // SQL net profit = revenue - HPP - opex (within period, inclusive)
+        $sqlRevenue = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->whereIn('coa.code', ['4-1100', '4-1101', '4-2000']) // revenue detail accounts
+            ->where('je.entry_date', '>=', $from)
+            ->where('je.entry_date', '<=', $to)
+            ->sum(DB::raw('credit - debit')); // credit-normal → credit - debit
+
+        $sqlHpp = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->where('coa.code', 'LIKE', '5-%')
+            ->where('je.entry_date', '>=', $from)
+            ->where('je.entry_date', '<=', $to)
+            ->sum(DB::raw('debit - credit')); // debit-normal → debit - credit
+
+        $sqlOpex = (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->whereNull('coa.entity_id')
+            ->where('coa.code', 'LIKE', '6-%')
+            ->where('je.entry_date', '>=', $from)
+            ->where('je.entry_date', '<=', $to)
+            ->sum(DB::raw('debit - credit'));
+
+        $sqlNetProfit = $sqlRevenue - $sqlHpp - $sqlOpex;
+        $this->assertEqualsWithDelta($sqlNetProfit, $is['laba_periode_berjalan'], 0.01,
+            'Net profit must equal SQL computed revenue - HPP - opex');
+
+        // ---- Equity changes ----
+        $eqResp = $this->getJson("/api/financial-statements/equity-changes?from={$from}&to={$to}");
+        $eqResp->assertStatus(200);
+        $eq = $eqResp->json();
+
+        $this->assertEqualsWithDelta(
+            $eq['equity_closing'],
+            $eq['equity_opening'] + $eq['laba_periode'] + $eq['other_movements'],
+            0.01,
+            'Equity closing must equal opening + profit + other'
+        );
+
+        // ---- Cash flow ----
+        $cfResp = $this->getJson("/api/financial-statements/cash-flow?from={$from}&to={$to}");
+        $cfResp->assertStatus(200);
+        $cf = $cfResp->json();
+
+        // Opening cash == SQL balance before from
+        $this->assertEqualsWithDelta($sqlOpeningCash, $cf['opening_cash'], 0.01,
+            'Cash flow opening must equal SQL cash balance before from');
+
+        // Closing cash == SQL balance through to (inclusive)
+        $this->assertEqualsWithDelta($sqlClosingCash, $cf['closing_cash'], 0.01,
+            'Cash flow closing must equal SQL cash balance through to');
+
+        // opening + net == closing
+        $this->assertEqualsWithDelta(
+            $cf['closing_cash'],
+            $cf['opening_cash'] + $cf['net_cash'],
+            0.01,
+            'Cash flow must reconcile: opening + net = closing'
+        );
     }
 }
