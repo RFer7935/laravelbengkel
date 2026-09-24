@@ -138,7 +138,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Check that purchase_price is NOT in any batch
         $found = $this->hasKeysRecursive($data, ['purchase_price']);
@@ -155,7 +155,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Check that purchase_price IS in batches
         $found = $this->hasKeysRecursive($data, ['purchase_price']);
@@ -172,7 +172,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Product should have hpp and hpp_encrypted stripped
         $this->assertArrayNotHasKey('hpp', $data, 'Product hpp should be hidden for kasir');
@@ -199,7 +199,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Product should have hpp visible
         $this->assertArrayHasKey('hpp', $data, 'Product hpp should be visible for super_admin');
@@ -225,7 +225,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Check items.itemBatches for cost fields
         $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost'];
@@ -260,7 +260,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Check items.itemBatches for cost fields
         $costKeys = ['hpp_at_sale', 'purchase_price', 'unit_cost'];
@@ -296,7 +296,7 @@ class HideCostFromCashierTest extends TestCase
 
         $response->assertStatus(200);
 
-        $data = $response->json()->all();
+        $data = $response->json();
 
         // Check that itemBatches with cost fields are not included in index
         foreach ($data as $sale) {
