@@ -20,6 +20,8 @@ use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\UnitConversionService;
 use App\Services\GoodsReturnJournalService;
+use App\Services\StockAdjustmentJournalService;
+use App\Models\PhysicalStockLog;
 use App\Exceptions\JournalException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,15 +35,18 @@ class WarehouseController extends Controller
     protected GoodsReceivingJournalService $receivingJournalService;
     protected GoodsReturnJournalService $returnJournalService;
     protected UnitConversionService $unitConversionService;
+    protected StockAdjustmentJournalService $stockAdjustmentJournalService;
 
     public function __construct(
         GoodsReceivingJournalService $receivingJournalService,
         GoodsReturnJournalService $returnJournalService,
-        UnitConversionService $unitConversionService
+        UnitConversionService $unitConversionService,
+        StockAdjustmentJournalService $stockAdjustmentJournalService
     ) {
         $this->receivingJournalService = $receivingJournalService;
         $this->returnJournalService = $returnJournalService;
         $this->unitConversionService = $unitConversionService;
+        $this->stockAdjustmentJournalService = $stockAdjustmentJournalService;
     }
 
     /**
@@ -1243,6 +1248,8 @@ class WarehouseController extends Controller
 
             $userId = Auth::id();
             $count  = 0;
+            $totalValueIn = 0.0;
+            $totalValueOut = 0.0;
 
             // Resolve warehouse_id: body > session > entity_id lookup > default
             $warehouseId = $request->warehouse_id
@@ -1270,7 +1277,10 @@ class WarehouseController extends Controller
 
                 if (abs($diff) < 0.0001) continue;
 
-                $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId); // supplier_id = null for unknown supplier
+                // capture value from applyOpnameStockDelta for journaling
+                $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId);
+                $totalValueIn += $result['in'];
+                $totalValueOut += $result['out'];
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
                 if ($diff > 0) {
@@ -1325,6 +1335,20 @@ class WarehouseController extends Controller
                 $count++;
             }
 
+            // Journal: one entry per opname, summing all surplus/shortage values
+            if ($totalValueIn > 0 || $totalValueOut > 0) {
+                $this->stockAdjustmentJournalService->post(
+                    StockOpname::class,
+                    $opname->id,
+                    round($totalValueIn, 2),
+                    round($totalValueOut, 2),
+                    $opname->opname_date?->format('Y-m-d') ?? now()->format('Y-m-d'),
+                    $entityId,
+                    $userId,
+                    $request->notes ?? 'Stock opname'
+                );
+            }
+
             DB::commit();
 
             return response()->json([
@@ -1332,6 +1356,15 @@ class WarehouseController extends Controller
                 'message' => "Stock opname selesai. $count produk disesuaikan.",
                 'data'    => ['stock_opname_id' => $opname->id],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeStockOpname journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => 'Stock opname dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockOpname: ' . $e->getMessage());
@@ -1340,9 +1373,12 @@ class WarehouseController extends Controller
     }
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
-    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): void
+    // Returns ['in' => float, 'out' => float] value moved for journal creation.
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): array
     {
         $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
+        $valueIn = 0.0;
+        $valueOut = 0.0;
 
         if ($diff > 0) {
             // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
@@ -1352,8 +1388,9 @@ class WarehouseController extends Controller
             $lastBatch = StockBatch::where('product_id', $product->id)
                 ->latest('received_at')
                 ->first();
-            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
             $purchasePrice = $lastBatch?->purchase_price ?? 0;
+            $valueIn = round($diff * $unitCost, 2);
 
             StockBatch::create([
                 'product_id'         => $product->id,
@@ -1380,11 +1417,15 @@ class WarehouseController extends Controller
             $batches = $query->get();
             foreach ($batches as $batch) {
                 if ($toReduce <= 0) break;
-                $deduct = min($batch->quantity_remaining, $toReduce);
+                $deduct = min((float) $batch->quantity_remaining, $toReduce);
+                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+                $valueOut += round($deduct * $unitCost, 2);
                 $batch->decrement('quantity_remaining', $deduct);
                 $toReduce -= $deduct;
             }
         }
+
+        return ['in' => $valueIn, 'out' => $valueOut];
     }
 
     // ── GET: daftar riwayat stock opname ──
@@ -1479,11 +1520,17 @@ class WarehouseController extends Controller
             $newPhysical = (float) $request->physical_stock;
             $diff = $newPhysical - $currentSystemStock;
 
+            $valueIn = 0.0;
+            $valueOut = 0.0;
+            $entityId = null;
+
             if (abs($diff) >= 0.0001) {
                 $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
-                $entityId    = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
+                $entityId = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
                 // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
-                $this->applyOpnameStockDelta($product, $diff, null, $entityId);
+                $result = $this->applyOpnameStockDelta($product, $diff, null, $entityId);
+                $valueIn = $result['in'];
+                $valueOut = $result['out'];
             }
 
             $correction = StockOpnameItem::create([
@@ -1496,6 +1543,20 @@ class WarehouseController extends Controller
                 'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
             ]);
 
+            // Journal: only if there's a value change
+            if (($valueIn > 0 || $valueOut > 0) && $entityId) {
+                $this->stockAdjustmentJournalService->post(
+                    StockOpnameItem::class,
+                    $correction->id,
+                    $valueIn,
+                    $valueOut,
+                    now()->format('Y-m-d'),
+                    $entityId,
+                    Auth::id(),
+                    $request->notes ?? "Koreksi opname dari baris #{$item->id}"
+                );
+            }
+
             DB::commit();
 
             return response()->json([
@@ -1503,6 +1564,15 @@ class WarehouseController extends Controller
                 'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
                 'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('updateStockOpnameItem journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => 'Koreksi opname dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('updateStockOpnameItem: ' . $e->getMessage());
@@ -1832,13 +1902,44 @@ class WarehouseController extends Controller
             $product = Product::findOrFail($request->product_id);
             $qty = (float) $request->quantity;
 
-            match ($request->type) {
+            $result = match ($request->type) {
                 'in' => $this->executeStockIn($product, $qty, $request, $user),
                 'out' => $this->executeStockOut($product, $qty, $request, $user),
                 'transfer' => $this->executeStockTransfer($product, $qty, $request, $user),
                 'opname' => $this->executeStockOpnameSingle($product, $qty, $request, $user),
                 'move_rack' => $this->executeMoveRack($product, $request, $user),
+                default => ['in' => 0.0, 'out' => 0.0],
             };
+
+            // Journal for stock additions/removals (not transfer/move_rack — same business, no ledger impact)
+            if (in_array($request->type, ['in', 'out', 'opname'])) {
+                $entityId = $this->resolveEntityIdForStockMove($request);
+
+                // Create PhysicalStockLog as the journal reference
+                $log = PhysicalStockLog::record([
+                    'product_id'     => $product->id,
+                    'entity_id'      => $entityId,
+                    'warehouse_id'   => $this->resolveWarehouseIdForStockMove($request),
+                    'reference_type' => 'StockMove',
+                    'event_type'     => 'stock_move_' . $request->type,
+                    'qty_before'     => 0,
+                    'qty_change'     => $request->type === 'in' ? $qty : -$qty,
+                    'qty_after'      => 0,
+                    'notes'          => $request->notes ?? 'Pergerakan stok: ' . $request->type,
+                    'user_id'        => $user?->id,
+                ]);
+
+                $this->stockAdjustmentJournalService->post(
+                    PhysicalStockLog::class,
+                    $log->id,
+                    $result['in'],
+                    $result['out'],
+                    now()->format('Y-m-d'),
+                    $entityId,
+                    $user?->id,
+                    $request->notes ?? 'Pergerakan stok: ' . $request->type
+                );
+            }
 
             DB::commit();
 
@@ -1846,6 +1947,15 @@ class WarehouseController extends Controller
                 'success' => true,
                 'message' => 'Pergerakan stok berhasil',
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('storeStockMove journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => 'Pergerakan stok dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockMove: ' . $e->getMessage());
@@ -1914,6 +2024,8 @@ class WarehouseController extends Controller
             }
 
             $diff = $newStock - $currentStock;
+            $valueIn = 0.0;
+            $valueOut = 0.0;
 
             if (abs($diff) < 0.0001) {
                 DB::commit();
@@ -1932,8 +2044,9 @@ class WarehouseController extends Controller
                 $lastBatch = StockBatch::where('product_id', $product->id)
                     ->latest('received_at')
                     ->first();
-                $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+                $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
                 $purchasePrice = $lastBatch?->purchase_price ?? 0;
+                $valueIn = round($diff * $unitCost, 2);
 
                 // Surplus: single new batch in the resolved default gudang (same landing
                 // gudang for both modes -- Mode A uses the named one, Mode B uses
@@ -1972,6 +2085,8 @@ class WarehouseController extends Controller
                 foreach ($batches as $batch) {
                     if ($toReduce <= 0) break;
                     $deduct = min((float) $batch->quantity_remaining, $toReduce);
+                    $batchUnitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+                    $valueOut += round($deduct * $batchUnitCost, 2);
                     $batch->decrement('quantity_remaining', $deduct);
                     $toReduce -= $deduct;
                 }
@@ -1994,6 +2109,33 @@ class WarehouseController extends Controller
                 'ip_address'   => $request->ip(),
             ]);
 
+            // Journal: post surplus/shortage adjustment. PhysicalStockLog serves as reference.
+            if ($valueIn > 0 || $valueOut > 0) {
+                $log = PhysicalStockLog::record([
+                    'product_id'     => $product->id,
+                    'entity_id'      => $entityId,
+                    'warehouse_id'   => $warehouseId,
+                    'reference_type' => 'StockAdjust',
+                    'event_type'     => $diff > 0 ? 'adjust_surplus' : 'adjust_shortage',
+                    'qty_before'     => $currentStock,
+                    'qty_change'     => $diff,
+                    'qty_after'      => $newStock,
+                    'notes'          => $request->reason ?? 'Penyesuaian stok',
+                    'user_id'        => $user?->id,
+                ]);
+
+                $this->stockAdjustmentJournalService->post(
+                    PhysicalStockLog::class,
+                    $log->id,
+                    $valueIn,
+                    $valueOut,
+                    now()->format('Y-m-d'),
+                    (int) $entityId,
+                    $user?->id,
+                    $request->reason ?? 'Penyesuaian stok'
+                );
+            }
+
             DB::commit();
 
             return response()->json([
@@ -2001,6 +2143,15 @@ class WarehouseController extends Controller
                 'message' => 'Stok berhasil disesuaikan',
                 'data'    => ['stock' => $newStock, 'scope' => $scope],
             ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('adjustStock journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => 'Penyesuaian stok dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('adjustStock: ' . $e->getMessage());
@@ -2008,7 +2159,7 @@ class WarehouseController extends Controller
         }
     }
 
-    private function executeStockIn(Product $product, float $qty, Request $request, $user): void
+    private function executeStockIn(Product $product, float $qty, Request $request, $user): array
     {
         // Resolve warehouse_id: to_warehouse_id (new) > to_entity_id->warehouse (backward compat) > session > default
         $warehouseId = $request->to_warehouse_id
@@ -2018,13 +2169,15 @@ class WarehouseController extends Controller
 
         $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
 
+        $unitCost = (float) ($request->purchase_price ?? 0);
+
         StockBatch::create([
             'product_id'         => $product->id,
             'entity_id'          => $entityId,
             'warehouse_id'       => $warehouseId,
             'supplier_id'        => null, // direct stock-in: no associated supplier record
-            'purchase_price'     => $request->purchase_price ?? 0,
-            'unit_cost'          => $request->purchase_price ?? 0,
+            'purchase_price'     => $unitCost,
+            'unit_cost'          => $unitCost,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
             'unit_id'            => $product->base_unit_id,
@@ -2042,9 +2195,11 @@ class WarehouseController extends Controller
             'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
             'ip_address' => $request->ip(),
         ]);
+
+        return ['in' => round($qty * $unitCost, 2), 'out' => 0.0];
     }
 
-    private function executeStockOut(Product $product, float $qty, Request $request, $user): void
+    private function executeStockOut(Product $product, float $qty, Request $request, $user): array
     {
         // Resolve warehouse_id: from_warehouse_id (new) > from_entity_id->warehouse (backward compat) > session > default
         $warehouseId = $request->from_warehouse_id
@@ -2052,6 +2207,7 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
 
+        $valueOut = 0.0;
         $remaining = $qty;
         $batches = StockBatch::where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)
@@ -2061,7 +2217,9 @@ class WarehouseController extends Controller
 
         foreach ($batches as $batch) {
             if ($remaining <= 0) break;
-            $deduct = min($batch->quantity_remaining, $remaining);
+            $deduct = min((float) $batch->quantity_remaining, $remaining);
+            $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+            $valueOut += round($deduct * $unitCost, 2);
             $batch->decrement('quantity_remaining', $deduct);
             $remaining -= $deduct;
         }
@@ -2077,6 +2235,8 @@ class WarehouseController extends Controller
             'new_values' => json_encode(['qty' => $qty, 'notes' => $request->notes]),
             'ip_address' => $request->ip(),
         ]);
+
+        return ['in' => 0.0, 'out' => $valueOut];
     }
 
     private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
@@ -2146,7 +2306,7 @@ class WarehouseController extends Controller
         ]);
     }
 
-    private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): void
+    private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): array
     {
         // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
         $warehouseId = $request->warehouse_id
@@ -2159,9 +2319,13 @@ class WarehouseController extends Controller
             : (float) $product->total_stock;
         $diff = $actualQty - $currentStock;
 
-        if (abs($diff) < 0.0001) return;
+        if (abs($diff) < 0.0001) {
+            return ['in' => 0.0, 'out' => 0.0];
+        }
 
         $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+        $valueIn = 0.0;
+        $valueOut = 0.0;
 
         if ($diff > 0) {
             // Surplus opname: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
@@ -2171,8 +2335,9 @@ class WarehouseController extends Controller
             $lastBatch = StockBatch::where('product_id', $product->id)
                 ->latest('received_at')
                 ->first();
-            $unitCost = $lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0;
+            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
             $purchasePrice = $lastBatch?->purchase_price ?? 0;
+            $valueIn = round($diff * $unitCost, 2);
 
             StockBatch::create([
                 'product_id'         => $product->id,
@@ -2195,7 +2360,9 @@ class WarehouseController extends Controller
                 ->get();
             foreach ($batches as $batch) {
                 if ($toReduce <= 0) break;
-                $deduct = min($batch->quantity_remaining, $toReduce);
+                $deduct = min((float) $batch->quantity_remaining, $toReduce);
+                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
+                $valueOut += round($deduct * $unitCost, 2);
                 $batch->decrement('quantity_remaining', $deduct);
                 $toReduce -= $deduct;
             }
@@ -2208,6 +2375,8 @@ class WarehouseController extends Controller
             'new_values' => json_encode(['stock' => $actualQty, 'diff' => $diff]),
             'ip_address' => $request->ip(),
         ]);
+
+        return ['in' => $valueIn, 'out' => $valueOut];
     }
 
     private function executeMoveRack(Product $product, Request $request, $user): void
@@ -2880,5 +3049,29 @@ class WarehouseController extends Controller
 
         // Default: first warehouse
         return Warehouse::orderBy('id')->first()?->id;
+    }
+
+    /**
+     * Resolve entity_id for storeStockMove (in/out/opname types).
+     */
+    private function resolveEntityIdForStockMove(Request $request): ?int
+    {
+        $warehouseId = $this->resolveWarehouseIdForStockMove($request);
+        return $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null;
+    }
+
+    /**
+     * Resolve warehouse_id for storeStockMove.
+     */
+    private function resolveWarehouseIdForStockMove(Request $request): ?int
+    {
+        return $request->warehouse_id
+            ?? ($request->to_warehouse_id ?? null)
+            ?? ($request->from_warehouse_id ?? null)
+            ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
+            ?? ($request->to_entity_id ? Warehouse::where('entity_id', $request->to_entity_id)->value('id') : null)
+            ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
+            ?? $this->activeWarehouseId()
+            ?? Warehouse::orderBy('id')->first()?->id;
     }
 }
