@@ -686,7 +686,7 @@
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
             try {
                 for (let r of ['kasir', 'gudang', 'pegawai']) {
-                    await fetch(`/api/roles/${r}/permissions`, {
+                    const res = await fetch(`/api/roles/${r}/permissions`, {
                         method: 'PUT',
                         headers: {
                             'Content-Type': 'application/json',
@@ -697,6 +697,11 @@
                             permission_ids: rolePermissionMap[r]
                         })
                     });
+                    if (!res.ok) {
+                        const text = await res.text().catch(() => res.statusText);
+                        SwalError('Gagal', `Role ${res.status}: ${text}`);
+                        return;
+                    }
                 }
                 SwalSuccess('Berhasil', 'Hak akses modul berhasil diperbarui.');
             } catch(e) {

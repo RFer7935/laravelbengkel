@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleSeeder::class,
+            PermissionSeeder::class,
             EntitySeeder::class,
             // M2-A: Reference/Lookup Tables
             CategorySeeder::class,

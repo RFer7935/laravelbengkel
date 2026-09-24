@@ -700,6 +700,8 @@
         document.addEventListener('DOMContentLoaded', () => {
             loadBackups();
             loadJadwalCard();
+            loadSchedule();
+            loadExportFiles();
         });
     </script>
 
