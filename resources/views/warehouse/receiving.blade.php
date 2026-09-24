@@ -305,6 +305,28 @@
         let rackLocations = [];
         let addedItems = [];
         let selectedProduct = null;
+        let productConversions = {};   // prodId -> [{from_unit_id,to_unit_id,conversion_factor}]
+
+        // ── Resolve the conversion factor: 1 typed unit = factor × base unit.
+        // Mirrors UnitConversionService::factorToBase on the server.
+        function getConversionFactor(product, unitId) {
+            const baseUnitId = product.base_unit_id;
+            if (String(unitId) === String(baseUnitId)) return 1.0;
+            const rules = productConversions[product.id] || [];
+            for (const r of rules) {
+                const f = parseFloat(r.conversion_factor);
+                if (!f || f <= 0) continue;
+                // direct: 1 unitId = factor × base
+                if (String(r.from_unit_id) === String(unitId) && String(r.to_unit_id) === String(baseUnitId)) {
+                    return f;
+                }
+                // reverse: 1 base = factor × unitId  => 1 unitId = (1/factor) × base
+                if (String(r.from_unit_id) === String(baseUnitId) && String(r.to_unit_id) === String(unitId)) {
+                    return 1.0 / f;
+                }
+            }
+            return null;
+        }
 
         // ── Load all master data ──
         async function loadMasterData() {
@@ -351,7 +373,7 @@
                 generateReceiptNumber();
 
                 // ── Init product details ──
-                updateProductDetails();
+                await updateProductDetails();
 
             } catch (e) {
                 console.error('loadMasterData:', e);
@@ -379,7 +401,7 @@
             document.getElementById('no_bon').value = 'BON-' + dd + mm + yy + '-' + seq;
         }
 
-        function selectWarehouse(warehouseId) {
+        async function selectWarehouse(warehouseId) {
             document.getElementById('warehouse_pemilik').value = warehouseId;
             warehouses.forEach(w => {
                 const btn = document.getElementById('btn_' + w.id);
@@ -389,10 +411,10 @@
                         : 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
                 }
             });
-            updateProductDetails();
+            await updateProductDetails();
         }
 
-        function updateProductDetails() {
+        async function updateProductDetails() {
             const prodId = document.getElementById('prod_select').value;
             selectedProduct = products.find(p => p.id == prodId);
 
@@ -401,6 +423,24 @@
                 document.getElementById('hasil_konversi').value = '';
                 document.getElementById('harga_beli').value = 0;
                 return;
+            }
+
+            // Fetch full product detail to obtain unit conversion rules.
+            if (!productConversions[prodId]) {
+                try {
+                    const res = await fetch(`/api/products/${prodId}`);
+                    const detail = await res.json();
+                    if (detail && detail.unitConversions) {
+                        productConversions[prodId] = detail.unitConversions;
+                    } else if (detail && detail.data && detail.data.unitConversions) {
+                        productConversions[prodId] = detail.data.unitConversions;
+                    } else {
+                        productConversions[prodId] = [];
+                    }
+                } catch (e) {
+                    console.error('load product conversions:', e);
+                    productConversions[prodId] = [];
+                }
             }
 
             // Auto-fill buy price
@@ -432,12 +472,25 @@
 
             const selectedUnit = units.find(u => u.id == unitId);
             const baseUnit = selectedProduct.base_unit || 'Pcs';
-            const unitLabel = selectedUnit ? selectedUnit.abbreviation || selectedUnit.name : baseUnit;
 
-            // Simple conversion: if unit matches base_unit, 1:1, else use qty * 1
-            // In real scenario you'd use unit_conversions table
-            const convQty = (selectedProduct.base_unit_id == unitId) ? qty : qty;
-            document.getElementById('hasil_konversi').value = convQty + ' ' + baseUnit;
+            const baseUnitId = selectedProduct.base_unit_id;
+            const isBase = String(unitId) === String(baseUnitId);
+
+            if (isBase) {
+                document.getElementById('hasil_konversi').value = qty + ' ' + baseUnit;
+                return;
+            }
+
+            const factor = getConversionFactor(selectedProduct, unitId);
+            if (factor === null) {
+                // No rule — computed server-side / not convertible
+                document.getElementById('hasil_konversi').value = 'hasil konversi dihitung server';
+                return;
+            }
+
+            const baseQty = qty * factor;
+            const unitLabel = selectedUnit ? (selectedUnit.abbreviation || selectedUnit.name) : '';
+            document.getElementById('hasil_konversi').value = baseQty + ' ' + baseUnit + '  (1 ' + (unitLabel || unitId) + ' = ' + factor + ' ' + baseUnit + ')';
         }
 
 function renderTable() {
@@ -496,7 +549,7 @@ function renderTable() {
             renderTable();
         }
 
-        function addItemToTable() {
+        async function addItemToTable() {
             const prodId = document.getElementById('prod_select').value;
             if (!prodId) { SwalError('Kesalahan', 'Pilih produk terlebih dahulu!'); return; }
 
@@ -508,6 +561,37 @@ function renderTable() {
             if (!unitId) { SwalError('Kesalahan', 'Pilih satuan!'); return; }
 
             const unit = units.find(u => u.id == unitId);
+
+            // Ensure conversions are loaded
+            if (!productConversions[prodId]) {
+                try {
+                    const res = await fetch(`/api/products/${prodId}`);
+                    const detail = await res.json();
+                    if (detail && detail.unitConversions) {
+                        productConversions[prodId] = detail.unitConversions;
+                    } else if (detail && detail.data && detail.data.unitConversions) {
+                        productConversions[prodId] = detail.data.unitConversions;
+                    } else {
+                        productConversions[prodId] = [];
+                    }
+                } catch (e) {
+                    console.error('load product conversions:', e);
+                    productConversions[prodId] = [];
+                }
+            }
+
+            const baseUnitId = p.base_unit_id;
+            const isBase = String(unitId) === String(baseUnitId);
+            let convQty = qty;
+            if (!isBase) {
+                const factor = getConversionFactor(p, unitId);
+                if (factor === null) {
+                    SwalError('Kesalahan', 'Belum ada aturan konversi untuk satuan yang dipilih. Hubungi admin.');
+                    return;
+                }
+                convQty = qty * factor;
+            }
+
             const rackId = document.getElementById('rak_select').value;
             const rack = rackLocations.find(r => r.id == rackId);
             const batchCode = document.getElementById('kode_batch').value;
@@ -515,8 +599,6 @@ function renderTable() {
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
             const discountPercent = parseFloat(document.getElementById('disc1').value) || 0;
             const secondDiscountPercent = parseFloat(document.getElementById('disc2').value) || 0;
-
-            const convQty = (p.base_unit_id == unitId) ? qty : qty;
 
             addedItems.push({
                 productId: p.id,
@@ -646,6 +728,19 @@ function renderTable() {
             const p = products.find(item => item.id == prodId);
             if (!p) return;
 
+            // Fetch current barcodes from product detail API
+            let originalBarcodes = [];
+            try {
+                const detailRes = await fetch(`/api/products/${prodId}`);
+                const detail = await detailRes.json();
+                const barcodes = detail?.barcodes || detail?.data?.barcodes || [];
+                originalBarcodes = barcodes.map(b => typeof barcodes[0] === 'object' ? b.barcode : b).filter(b => b);
+            } catch (e) {
+                console.error('fetch barcodes:', e);
+            }
+
+            const currentBarcode = originalBarcodes.length > 0 ? originalBarcodes[0] : '';
+
             const { value: formValues } = await Swal.fire({
                 title: 'Quick Edit Master Produk',
                 html:
@@ -655,8 +750,9 @@ function renderTable() {
                             <input id="swal-prod-name" class="swal2-input !m-0 !w-full" value="${p.name}">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Barcode</label>
-                            <input id="swal-prod-barcode" class="swal2-input !m-0 !w-full" value="${p.barcode || ''}" placeholder="Barcode">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Barcode Utama</label>
+                            <input id="swal-prod-barcode" class="swal2-input !m-0 !w-full" value="${currentBarcode}" placeholder="Barcode">
+                            <small class="text-slate-400">${originalBarcodes.length > 1 ? '(Produk memiliki ' + originalBarcodes.length + ' barcode. Semua akan dipertahankan.)' : ''}</small>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal / HPP (Rp)</label>
@@ -678,6 +774,33 @@ function renderTable() {
             });
 
             if (formValues) {
+                // Decide whether to send barcodes:
+                // - If barcode unchanged (same as what was displayed), don't send key → preserves existing
+                // - Otherwise, send full list with edited barcode replacing/added
+                const newData = {
+                    name: formValues.name,
+                    hpp: formValues.hpp
+                };
+
+                const inputBarcode = formValues.barcode;
+                const barcodeChanged = inputBarcode !== currentBarcode;
+
+                if (barcodeChanged) {
+                    // Either add new barcode or replace the first one
+                    let finalBarcodes = [];
+                    if (originalBarcodes.length > 0 && currentBarcode) {
+                        // Replace first with new, keep rest
+                        finalBarcodes = [inputBarcode, ...originalBarcodes.slice(1)].filter(b => b);
+                    } else if (inputBarcode) {
+                        // No original barcodes, add new one
+                        finalBarcodes = [inputBarcode];
+                    }
+                    if (finalBarcodes.length > 0) {
+                        newData.barcodes = finalBarcodes;
+                    }
+                    // Never send empty array
+                }
+
                 try {
                     const res = await fetch(`/api/products/${prodId}`, {
                         method: 'PUT',
@@ -685,18 +808,14 @@ function renderTable() {
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': csrfToken
                         },
-                        body: JSON.stringify({
-                            name: formValues.name,
-                            barcodes: formValues.barcode ? [formValues.barcode] : [],
-                            hpp: formValues.hpp
-                        })
+                        body: JSON.stringify(newData)
                     });
 
                     if (res.ok) {
                         Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Master data produk berhasil diperbarui!', timer: 1500, showConfirmButton: false });
                         await loadMasterData();
                         document.getElementById('prod_select').value = prodId;
-                        updateProductDetails();
+                        await updateProductDetails();
                     } else {
                         Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui master produk.' });
                     }
@@ -926,7 +1045,7 @@ function renderTable() {
             tbody.innerHTML = receivingHistory.map(r => `
                 <tr class="hover:bg-slate-50/40 transition-colors">
                     <td class="px-6 py-4 text-slate-800 font-bold">${r.receipt_number ?? '-'}</td>
-                    <td class="px-6 py-4">${r.supplier?.name ?? '-'}</td>
+                    <td class="px-6 py-4">${r.supplier || '-'}</td>
                     <td class="px-6 py-4">${r.received_date ?? '-'}</td>
                     <td class="px-6 py-4">${r.created_at?.split(' ')[0] ?? '-'}</td>
                     <td class="px-6 py-4 text-center">
