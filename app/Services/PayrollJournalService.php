@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Debt;
+use App\Models\JournalEntry;
+use App\Models\Kasbon;
+use App\Models\Payroll;
+use App\Models\Employee;
+use App\Exceptions\JournalException;
+
+/**
+ * Menghubungkan dokumen payroll/kasbon/hutang pegawai ke jurnal akuntansi (SAK EP).
+ *
+ * Basis akrual: entry_date & posting_period diambil dari tanggal transaksi/paid_at.
+ *
+ * - Kasbon disetujui: dana dicairkan ke pegawai →
+ *     Dr 1-1230 PIUTANG KARYAWAN = amount
+ *     Cr 1-1110 KAS KECIL        = amount
+ *
+ * - Hutang pegawai dibuat (DebtController::store): perusahaan meminjam untuk pegawai →
+ *     Dr 1-1230 PIUTANG KARYAWAN = total_amount
+ *     Cr 1-1110 KAS KECIL        = total_amount
+ *
+ * - Payroll dibayar (PayrollController::store, status=paid):
+ *     Dr 6-3001 BIAYA GAJI PEGAWAI = base_salary
+ *     Dr 6-3020 BIAYA KOMISI       = commission (if > 0)
+ *         Cr 1-1110 KAS KECIL      = net_salary
+ *         Cr 1-1230 PIUTANG KARYAWAN = kasbon_deduction + debt_deduction (if > 0)
+ *
+ * Invarian: base + commission = net + (kasbon_deduction + debt_deduction).
+ * Idempoten: satu referensi hanya boleh punya SATU jurnal.
+ *
+ * @package App\Services
+ */
+class PayrollJournalService
+{
+    protected JournalService $journalService;
+
+    public function __construct(JournalService $journalService)
+    {
+        $this->journalService = $journalService;
+    }
+
+    /**
+     * Jurnal ketika kasbon disetujui (dana dicairkan ke pegawai).
+     *
+     * @throws JournalException jika akun tidak ditemukan, tidak seimbang, duplikat, dll.
+     */
+    public function forKasbon(Kasbon $kasbon): ?JournalEntry
+    {
+        $amount = (float) $kasbon->amount;
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $entry = [
+            'reference_type' => Kasbon::class,
+            'reference_id'   => $kasbon->id,
+            'entry_date'     => $this->formatDate($kasbon->approved_at),
+            'posting_period' => $this->postingPeriodFrom($kasbon->approved_at),
+            'description'    => 'Kasbon disetujui ' . $this->kasbonLabel($kasbon),
+            'created_by'     => $kasbon->approved_by,
+        ];
+
+        $lines = [];
+        $i = 1;
+
+        // Dr: Piutang Karyawan (perusahaan harus mengembalikan kasbon ke pegawai)
+        $lines[] = $this->dLine('1-1230', $amount,
+            'Piutang kasbon ' . $this->kasbonLabel($kasbon), $i++);
+
+        // Cr: Kas Kecil
+        $lines[] = $this->cLine('1-1110', $amount,
+            'Kas keluar kasbon ' . $this->kasbonLabel($kasbon), $i++);
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Jurnal ketika hutang pegawai dibuat.
+     *
+     * @throws JournalException
+     */
+    public function forDebt(Debt $debt): ?JournalEntry
+    {
+        $amount = (float) $debt->total_amount;
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $entry = [
+            'reference_type' => Debt::class,
+            'reference_id'   => $debt->id,
+            'entry_date'     => $this->formatDate($debt->start_date),
+            'posting_period' => $this->postingPeriodFrom($debt->start_date),
+            'description'    => 'Hutang pegawai dibuat ' . $this->debtLabel($debt),
+            'created_by'     => $debt->created_by,
+        ];
+
+        $lines = [];
+        $i = 1;
+
+        // Dr: Piutang Karyawan (perusahaan meminjam uang ke pegawai)
+        $lines[] = $this->dLine('1-1230', $amount,
+            'Piutang hutang ' . $this->debtLabel($debt), $i++);
+
+        // Cr: Kas Kecil
+        $lines[] = $this->cLine('1-1110', $amount,
+            'Kas keluar hutang ' . $this->debtLabel($debt), $i++);
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Jurnal ketika payroll dibayar (status = paid).
+     *
+     * entry_date = paid_at date (keputusan: memakai paid_at, bukan akhir bulan).
+     * Idempoten: journal sudah ada untuk Payroll yang sama → langsung return null.
+     *
+     * @throws JournalException jika tidak seimbang, akun tidak ditemukan, duplikat, dll.
+     */
+    public function forPayroll(Payroll $payroll): ?JournalEntry
+    {
+        // Hanya payroll dengan status 'paid' yang dijurnal
+        if ($payroll->status !== 'paid') {
+            return null;
+        }
+
+        // Idempotent: cek dulu apakah sudah ada jurnal untuk payroll ini
+        $exists = JournalEntry::where('reference_type', Payroll::class)
+            ->where('reference_id', $payroll->id)
+            ->exists();
+        if ($exists) {
+            return null;
+        }
+
+        $baseSalary    = (float) $payroll->base_salary;
+        $commission    = (float) $payroll->commission_amount;
+        $netSalary     = (float) $payroll->net_salary;
+        $kasbonDed     = (float) $payroll->kasbon_deduction;
+        $debtDed       = (float) $payroll->debt_deduction;
+
+        // entry_date = paid_at date
+        $paidAt = $payroll->paid_at;
+        $entryDate = $paidAt ? $paidAt->format('Y-m-d') : now()->format('Y-m-d');
+        $postingPeriod = $paidAt ? $paidAt->format('Y-m') : now()->format('Y-m');
+
+        $entry = [
+            'reference_type' => Payroll::class,
+            'reference_id'   => $payroll->id,
+            'entry_date'     => $entryDate,
+            'posting_period' => $postingPeriod,
+            'description'    => 'Payroll dibayar ' . $this->payrollLabel($payroll),
+            'created_by'     => $payroll->paid_by,
+        ];
+
+        $lines = [];
+        $i = 1;
+
+        // Dr: Biaya Gaji Pegawai
+        $lines[] = $this->dLine('6-3001', $baseSalary,
+            'Gaji pokok ' . $this->payrollLabel($payroll), $i++);
+
+        // Dr: Biaya Komisi (hanya jika > 0)
+        if ($commission > 0) {
+            $lines[] = $this->dLine('6-3020', $commission,
+                'Komisi ' . $this->payrollLabel($payroll), $i++);
+        }
+
+        // Cr: Kas Kecil = net_salary (kecuali jika 0)
+        if ($netSalary > 0) {
+            $lines[] = $this->cLine('1-1110', $netSalary,
+                'Net gaji ' . $this->payrollLabel($payroll), $i++);
+        }
+
+        // Cr: Piutang Karyawan = kasbon_deduction + debt_deduction (hanya jika > 0)
+        $totalDeduction = $kasbonDed + $debtDed;
+        if ($totalDeduction > 0) {
+            $memo = [];
+            if ($kasbonDed > 0) {
+                $memo[] = 'kasbon ' . $kasbonDed;
+            }
+            if ($debtDed > 0) {
+                $memo[] = 'hutang ' . $debtDed;
+            }
+            $lines[] = $this->cLine('1-1230', $totalDeduction,
+                'Pokok kasbon/hutang ' . $this->payrollLabel($payroll) . ' (' . implode(', ', $memo) . ')', $i++);
+        }
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    protected function kasbonLabel(Kasbon $kasbon): string
+    {
+        return 'ID ' . $kasbon->id;
+    }
+
+    protected function debtLabel(Debt $debt): string
+    {
+        return 'ID ' . $debt->id;
+    }
+
+    protected function payrollLabel(Payroll $payroll): string
+    {
+        return 'ID ' . $payroll->id;
+    }
+
+    /**
+     * Format tanggal ke 'Y-m-d' (bisa Carbon, string, atau null → now).
+     */
+    protected function formatDate($date): string
+    {
+        if (! $date) {
+            return now()->format('Y-m-d');
+        }
+
+        return $date instanceof \Carbon\CarbonInterface
+            ? $date->format('Y-m-d')
+            : \Illuminate\Support\Carbon::parse($date)->format('Y-m-d');
+    }
+
+    /**
+     * Posting period = 'Y-m' dari tanggal.
+     */
+    protected function postingPeriodFrom($date): string
+    {
+        if (! $date) {
+            return now()->format('Y-m');
+        }
+
+        $carbon = $date instanceof \Carbon\CarbonInterface
+            ? $date
+            : \Illuminate\Support\Carbon::parse($date);
+
+        return $carbon->format('Y-m');
+    }
+
+    protected function dLine(string $code, float $amount, string $memo, int $sort): array
+    {
+        return [
+            'account_code' => $code,
+            'debit'        => $amount,
+            'credit'       => 0,
+            'memo'         => $memo,
+            'sort_order'   => $sort,
+        ];
+    }
+
+    protected function cLine(string $code, float $amount, string $memo, int $sort): array
+    {
+        return [
+            'account_code' => $code,
+            'debit'        => 0,
+            'credit'       => $amount,
+            'memo'         => $memo,
+            'sort_order'   => $sort,
+        ];
+    }
+}
