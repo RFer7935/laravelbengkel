@@ -285,6 +285,8 @@ Route::prefix('api')->group(function () {
     Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
 
     // ===== M8: OPEX / Expense Management =====
+    Route::get('expenses/entities', [\App\Http\Controllers\Api\ExpenseController::class, 'entities']);
+    Route::get('expenses/recap', [\App\Http\Controllers\Api\ExpenseController::class, 'recap']);
     Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
     Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
     Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);

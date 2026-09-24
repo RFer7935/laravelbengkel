@@ -65,12 +65,17 @@ class ExpenseController extends Controller
             'allocation_type' => 'required|string|max:50',
             'expense_date'    => 'required|date',
             'entity_id'       => 'nullable|exists:entities,id',
+            'receipt'         => 'nullable|image|max:5120',
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
         ]);
 
         $validated['created_by'] = $request->user()->id;
         $validated['status'] = 'pending';
+
+        if ($request->hasFile('receipt')) {
+            $validated['receipt_image'] = $request->file('receipt')->store('receipts', 'public');
+        }
 
         $expense = Expense::create($validated);
         $expense->load(['entity', 'creator']);
@@ -160,43 +165,101 @@ class ExpenseController extends Controller
     }
 
     /**
+     * Active entities for OPEX allocation (kasir-readable; avoids the
+     * role-gated /api/warehouse/entities route).
+     */
+    public function entities(): JsonResponse
+    {
+        return response()->json(Entity::active()->orderBy('name')->get(['id', 'name']));
+    }
+
+    /**
      * Get allocation breakdown stats for dashboard.
+     * Returns per-entity totals (read from entity_id, not the entity name
+     * stored in allocation_type) plus the shared ("Dibagi Rata") total.
      */
     public function stats(): JsonResponse
     {
         $expenses = Expense::where('status', 'approved')->get();
+        $entities = Entity::active()->orderBy('name')->get(['id', 'name']);
 
-        $entityNames = Entity::orderBy('id')->pluck('name');
-        $entityCount = $entityNames->count();
-        $allocations = array_fill_keys($entityNames->all(), 0.0);
-
-        $total = $expenses->sum('amount');
-        foreach ($expenses as $exp) {
-            if ($exp->allocation_type === 'Dibagi Rata') {
-                $share = $exp->amount / max(1, $entityCount);
-                foreach (array_keys($allocations) as $name) {
-                    $allocations[$name] += $share;
-                }
-            } elseif (array_key_exists($exp->allocation_type, $allocations)) {
-                $allocations[$exp->allocation_type] += $exp->amount;
-            }
+        $perEntity = [];
+        foreach ($entities as $e) {
+            $perEntity[$e->id] = ['id' => $e->id, 'name' => $e->name, 'total' => 0.0];
         }
 
-        $grandTotal = array_sum($allocations) ?: 1;
+        $entityCount = max(1, $entities->count());
+        $nameToId = $entities->pluck('id', 'name')->all();
+        $sharedTotal = 0.0;
+        $grandTotal = 0.0;
+
+        foreach ($expenses as $exp) {
+            if ($exp->allocation_type === 'Dibagi Rata') {
+                $share = $exp->amount / $entityCount;
+                foreach ($perEntity as &$pe) {
+                    $pe['total'] += $share;
+                }
+                unset($pe);
+                $sharedTotal += $exp->amount;
+            } elseif ($exp->allocation_type === 'entity' && $exp->entity_id) {
+                foreach ($perEntity as &$pe) {
+                    if ($pe['id'] == $exp->entity_id) {
+                        $pe['total'] += $exp->amount;
+                    }
+                }
+                unset($pe);
+            } elseif (isset($nameToId[$exp->allocation_type])) {
+                // backward-compat: old rows stored the entity name in allocation_type
+                $eid = $nameToId[$exp->allocation_type];
+                $perEntity[$eid]['total'] += $exp->amount;
+            }
+            $grandTotal += $exp->amount;
+        }
 
         $allocData = [];
-        foreach ($allocations as $name => $val) {
+        foreach ($perEntity as $pe) {
             $allocData[] = [
-                'entity'  => $name,
-                'amount'  => round($val),
-                'percent' => round(($val / $grandTotal) * 100, 1),
+                'id'      => $pe['id'],
+                'name'    => $pe['name'],
+                'total'   => round($pe['total']),
+                'percent' => $grandTotal > 0 ? round(($pe['total'] / $grandTotal) * 100, 1) : 0,
             ];
         }
 
         return response()->json([
-            'total'       => round($total),
+            'total'       => round($grandTotal),
             'pending'     => Expense::where('status', 'pending')->count(),
             'allocations' => $allocData,
+            'shared'      => round($sharedTotal),
+        ]);
+    }
+
+    /**
+     * OPEX recap per category for a date range (approved expenses only).
+     */
+    public function recap(Request $request): JsonResponse
+    {
+        $from = $request->filled('from') ? $request->input('from') : now()->startOfMonth()->toDateString();
+        $to   = $request->filled('to')   ? $request->input('to')   : now()->endOfMonth()->toDateString();
+
+        $validated = $request->validate([
+            'from' => 'nullable|date',
+            'to'   => 'nullable|date',
+        ]);
+
+        $expenses = Expense::where('status', 'approved')
+            ->whereDate('expense_date', '>=', $from)
+            ->whereDate('expense_date', '<=', $to)
+            ->get();
+
+        $byCategory = $expenses->groupBy('category')->map(fn ($group) => round($group->sum('amount')));
+        $grandTotal = $expenses->sum('amount');
+
+        return response()->json([
+            'from'        => $from,
+            'to'          => $to,
+            'by_category' => $byCategory,
+            'total'       => round($grandTotal),
         ]);
     }
 }

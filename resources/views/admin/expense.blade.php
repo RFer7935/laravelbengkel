@@ -21,7 +21,7 @@
             <div class="flex justify-between items-center">
                 <div>
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Manajemen OPEX & Alokasi Entitas</h2>
-                    <p class="text-slate-500 text-sm mt-1">Setujui pengeluaran harian kasir dan kelola pembagian beban Andi/Budi/Ceci.</p>
+                    <p class="text-slate-500 text-sm mt-1">Setujui pengeluaran harian kasir dan kelola pembagian beban per entitas gudang.</p>
                 </div>
             </div>
 
@@ -38,6 +38,42 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pembagian Beban</span>
                     <span class="text-2xl font-extrabold text-[#12A26A] mt-2 block">3 Entity Owner</span>
+                </div>
+             </section>
+
+            <!-- Rekap OPEX per Kategori -->
+            <section class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm shrink-0">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">Rekap OPEX per Kategori</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    <div>
+                        <label for="recap-from" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Dari</label>
+                        <input type="date" id="recap-from" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label for="recap-to" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Ke</label>
+                        <input type="date" id="recap-to" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div class="flex items-end">
+                        <button id="load-recap" type="button" class="w-full px-4 py-2 bg-[#006341] hover:bg-[#005034] text-white rounded-lg text-sm font-semibold transition-all">
+                            Muat Rekap
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                <th class="px-4 py-3">Kategori</th>
+                                <th class="px-4 py-3 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recap-table-body">
+                            <tr><td colspan="2" class="px-4 py-8 text-center text-slate-400 text-sm">Pilih rentang tanggal dan klik Muat Rekap.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-4 text-right text-base font-bold text-slate-800">
+                    Grand Total: <span id="recap-total" class="text-[#006341]">Rp 0</span>
                 </div>
             </section>
 
@@ -83,40 +119,9 @@
                         <h3 class="text-lg font-bold text-slate-800 mb-2">Alokasi Beban Gudang</h3>
                         <p class="text-slate-400 text-xs mb-6">Porsi total pengeluaran operasional yang dibebankan ke masing-masing entitas gudang.</p>
 
-                        <!-- Progress stack for Gudang A/Gudang B/Gudang C -->
+                        <!-- Progress stack, populated dynamically by renderAllocationBars() from /api/expenses/stats -->
                         <div class="space-y-5" id="allocation-stats">
-                            <!-- Gudang A -->
-                            <div class="space-y-1.5" data-entity="Gudang A">
-                                <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Gudang A</span>
-                                    <span id="alloc-val-Andi" class="text-slate-800" data-val="825000">Rp 825.000 (33.6%)</span>
-                                </div>
-                                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                                    <div id="alloc-bar-Andi" class="bg-emerald-600 h-2.5 rounded-full" style="width: 33.6%"></div>
-                                </div>
-                            </div>
-
-                            <!-- Gudang B -->
-                            <div class="space-y-1.5" data-entity="Gudang B">
-                                <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Gudang B</span>
-                                    <span id="alloc-val-Budi" class="text-slate-800" data-val="975000">Rp 975.000 (39.8%)</span>
-                                </div>
-                                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                                    <div id="alloc-bar-Budi" class="bg-teal-600 h-2.5 rounded-full" style="width: 39.8%"></div>
-                                </div>
-                            </div>
-
-                            <!-- Gudang C -->
-                            <div class="space-y-1.5" data-entity="Gudang C">
-                                <div class="flex justify-between text-xs font-bold">
-                                    <span class="text-slate-700">Gudang C</span>
-                                    <span id="alloc-val-Ceci" class="text-slate-800" data-val="650000">Rp 650.000 (26.6%)</span>
-                                </div>
-                                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                                    <div id="alloc-bar-Ceci" class="bg-sky-600 h-2.5 rounded-full" style="width: 26.6%"></div>
-                                </div>
-                            </div>
+                            <div class="text-xs text-slate-400">Memuat alokasi...</div>
                         </div>
                     </div>
                 </div>
@@ -130,8 +135,10 @@
     <script>
         let expenses = [];
 
-        document.addEventListener("DOMContentLoaded", () => {
+         document.addEventListener("DOMContentLoaded", () => {
             loadExpenses();
+            loadStats();
+            loadAllocationOptions();
         });
 
         function csrfHeaders() {
@@ -155,16 +162,6 @@
             return div.innerHTML;
         }
 
-        function formatDateDisplay(dateStr) {
-            if (!dateStr) return '';
-            const raw = String(dateStr).split(/[T ]/)[0];
-            const parts = raw.split('-');
-            if (parts.length !== 3) return dateStr;
-            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-            const [y, m, d] = parts;
-            return `${d} ${months[parseInt(m, 10) - 1] || m} ${y}`;
-        }
-
         async function loadExpenses() {
             try {
                 const res = await fetch('/api/expenses', { headers: csrfHeaders() });
@@ -176,13 +173,53 @@
             }
         }
 
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/expenses/stats', { headers: csrfHeaders() });
+                const data = await res.json();
+                renderAllocationBars(data);
+            } catch (e) {
+                console.error('loadStats error:', e);
+            }
+        }
+
+        function renderAllocationBars(data) {
+            const container = document.getElementById('allocation-stats');
+            const allocs = data.allocations || [];
+            const colors = ['bg-emerald-600', 'bg-teal-600', 'bg-sky-600', 'bg-indigo-600', 'bg-purple-600'];
+            container.innerHTML = '';
+            allocs.forEach((a, i) => {
+                const bar = document.createElement('div');
+                bar.className = 'space-y-1.5';
+                bar.innerHTML = `
+                    <div class="flex justify-between text-xs font-bold">
+                        <span class="text-slate-700">${escHtml(a.name)}</span>
+                        <span class="text-slate-800" data-val="${Math.round(a.total)}">${formatRp(a.total)} (${a.percent}%)</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                        <div class="h-2.5 rounded-full ${colors[i % colors.length]}" style="width: ${a.percent}%"></div>
+                    </div>
+                `;
+                container.appendChild(bar);
+            });
+        }
+
+        function formatDateDisplay(dateStr) {
+            if (!dateStr) return '';
+            const raw = String(dateStr).split(/[T ]/)[0];
+            const parts = raw.split('-');
+            if (parts.length !== 3) return dateStr;
+            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            const [y, m, d] = parts;
+            return `${d} ${months[parseInt(m, 10) - 1] || m} ${y}`;
+        }
+
         async function renderOpex() {
             const tbody = document.getElementById("opex-table-body");
             tbody.innerHTML = "";
 
             let totalOpexVal = 0;
             let pendingCountVal = 0;
-            const allocations = { "Andi": 0, "Budi": 0, "Ceci": 0 };
 
             expenses.forEach(exp => {
                 const tr = document.createElement("tr");
@@ -196,15 +233,7 @@
                 if (exp.status === "approved") {
                     badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-100/50";
                     badgeText = "Disetujui";
-                    const amt = parseFloat(exp.amount || 0);
-                    totalOpexVal += amt;
-                    if (exp.allocation_type === "Dibagi Rata") {
-                        allocations["Andi"] += amt / 3;
-                        allocations["Budi"] += amt / 3;
-                        allocations["Ceci"] += amt / 3;
-                    } else if (allocations[exp.allocation_type] !== undefined) {
-                        allocations[exp.allocation_type] += amt;
-                    }
+                    totalOpexVal += parseFloat(exp.amount || 0);
                 } else if (exp.status === "rejected") {
                     badgeClass = "bg-rose-50 text-rose-700 border-rose-100/50";
                     badgeText = "Ditolak";
@@ -212,7 +241,7 @@
                     pendingCountVal++;
                 }
 
-                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : 'Entitas ' + exp.allocation_type;
+                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
                 const rawDate = exp.expense_date ? String(exp.expense_date).split(/[T ]/)[0] : '';
                 const dateDisplay = rawDate ? formatDateDisplay(rawDate) : 'Hari ini';
 
@@ -234,7 +263,7 @@
                         <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
                     <td class="px-4 py-4 text-slate-400 font-normal" ${f}="expense_date" data-value="${rawDate}">${escHtml(dateDisplay)}</td>
-                    <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
+                    <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}${exp.receipt_image ? `<div class="mt-1"><a href="/storage/${escHtml(exp.receipt_image)}" target="_blank" class="text-[10px] text-emerald-600 font-bold underline">Lihat struk</a></div>` : ''}</td>
                     <td class="px-4 py-4 text-slate-500" ${f}="category">${escHtml(exp.category)}</td>
                     <td class="px-4 py-4 text-slate-600 font-semibold" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
                     <td class="px-4 py-4 text-right text-slate-800 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
@@ -248,18 +277,9 @@
                 tbody.appendChild(tr);
             });
 
-            // Update stats
+            // Update stat cards (bars rendered by loadStats/renderAllocationBars)
             document.getElementById('total-opex').innerText = formatRp(totalOpexVal);
             document.getElementById('pending-count').innerText = `${pendingCountVal} Pengajuan`;
-
-            // Update allocation progress bars
-            const grandTotal = allocations["Andi"] + allocations["Budi"] + allocations["Ceci"] || 1;
-            for (let entity in allocations) {
-                const val = allocations[entity];
-                const pct = ((val / grandTotal) * 100).toFixed(1);
-                document.getElementById(`alloc-val-${entity}`).innerText = `${formatRp(Math.round(val))} (${pct}%)`;
-                document.getElementById(`alloc-bar-${entity}`).style.width = `${pct}%`;
-            }
 
             if (expenses.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">Belum ada data OPEX.</td></tr>';
@@ -302,6 +322,39 @@
             }
         };
 
+        // ========== Recap per Category ==========
+
+        function loadRecap() {
+            const from = document.getElementById('recap-from').value || new Date().toISOString().split('T')[0];
+            const to   = document.getElementById('recap-to').value   || new Date().toISOString().split('T')[0];
+
+            fetch(`/api/expenses/recap?from=${from}&to=${to}`, { headers: csrfHeaders() })
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('recap-table-body');
+                    tbody.innerHTML = '';
+                    if (Object.keys(data.by_category).length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="2" class="px-4 py-8 text-center text-slate-400 text-sm">Belum ada data OPEX.</td></tr>';
+                    } else {
+                        for (const [cat, total] of Object.entries(data.by_category)) {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td class="px-4 py-2 text-slate-700">${escHtml(cat)}</td>
+                                <td class="px-4 py-2 text-right text-slate-800 font-bold">${formatRp(total)}</td>
+                            `;
+                            tbody.appendChild(tr);
+                        }
+                    }
+                    document.getElementById('recap-total').innerText = formatRp(data.total);
+                })
+                .catch(e => {
+                    console.error('loadRecap error:', e);
+                    document.getElementById('recap-table-body').innerHTML = '<tr><td colspan="2" class="px-4 py-8 text-center text-slate-400 text-sm">Gagal memuat data.</td></tr>';
+                });
+        }
+
+        document.getElementById('load-recap').addEventListener('click', loadRecap);
+
         // ========== Copy selected rows (TSV) ==========
 
         function toggleSelectAllExpenseRows(checkbox) {
@@ -342,13 +395,20 @@
         // the global data-editable mechanism. Server still re-checks status===pending
         // on every save (see ExpenseController::update). ==========
 
-        const expenseAllocationOptions = [
-            { value: 'Andi', label: 'Entitas Andi' },
-            { value: 'Budi', label: 'Entitas Budi' },
-            { value: 'Ceci', label: 'Entitas Ceci' },
+        let expenseAllocationOptions = [
             { value: 'Dibagi Rata', label: 'Dibagi Rata' },
         ];
-        TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
+        async function loadAllocationOptions() {
+            try {
+                const res = await fetch('/api/expenses/entities', { headers: csrfHeaders() });
+                const entities = await res.json();
+                expenseAllocationOptions = entities.map(e => ({ value: e.name, label: e.name }));
+                expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
+            } catch (e) {
+                console.error('loadAllocationOptions error:', e);
+            }
+            TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
+        }
 
         document.getElementById('opex-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { recordId, record } = e.detail;
