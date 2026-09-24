@@ -158,6 +158,11 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.catalog');
         })->name('admin.catalog');
 
+        // F4: PSAK 201 Financial Statements page (super_admin only)
+        Route::get('/admin/financial-statements', function () {
+            return view('admin.financial-statements');
+        })->name('admin.financial-statements');
+
         // Restored -- these were dropped in commit 57ac8be (23 Jul) during a refactor,
         // leaving admin/catalog.blade.php's preview/PDF/Excel entirely dead for ~5 weeks.
         // Kept behind role:super_admin (this group), same as the page route above and
@@ -313,6 +318,14 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Debts (admin/employee only)
     Route::middleware('role:super_admin')->group(function () {
         Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
+    });
+
+    // ===== F4: PSAK 201 Financial Statements (guarded super_admin) =====
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('financial-statements/balance-sheet', [\App\Http\Controllers\Api\FinancialStatementController::class, 'balanceSheet']);
+        Route::get('financial-statements/income-statement', [\App\Http\Controllers\Api\FinancialStatementController::class, 'incomeStatement']);
+        Route::get('financial-statements/equity-changes', [\App\Http\Controllers\Api\FinancialStatementController::class, 'equityChanges']);
+        Route::get('financial-statements/cash-flow', [\App\Http\Controllers\Api\FinancialStatementController::class, 'cashFlow']);
     });
 
     // ===== M8: OPEX / Expense Management =====
