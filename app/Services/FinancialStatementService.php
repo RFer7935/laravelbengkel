@@ -36,7 +36,9 @@ class FinancialStatementService
      */
     public function balanceSheet(string $asOf): array
     {
-        $balances = $this->ledgerService->balances('1970-01-01', $asOf);
+        // LedgerBalanceService uses [from, to) exclusive; FinancialStatementService
+        // convention is inclusive `to`. Convert: inclusive $asOf → exclusive $asOf+1.
+        $balances = $this->ledgerService->balances('1970-01-01', now()->parse($asOf)->addDay()->format('Y-m-d'));
 
         $assetsCurrent = 0.0;
         $assetsNonCurrent = 0.0;
