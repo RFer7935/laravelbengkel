@@ -177,6 +177,55 @@
                              <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
                          </div>
                      </div>
+
+                     <!-- Utang Pegawai (Cicilan) -->
+                     <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                         <div class="flex justify-between items-center mb-3">
+                             <div>
+                                 <h3 class="text-lg font-bold text-slate-800">Utang Pegawai (Cicilan)</h3>
+                                 <p class="text-slate-400 text-xs mt-0.5">Utang jangka panjang yang terbayar per cicilan.</p>
+                             </div>
+                             <button onclick="openCreateDebtModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                 </svg>
+                                 <span>Tambah Utang</span>
+                             </button>
+                         </div>
+
+<div id="debt-list" class="space-y-2 text-xs">
+                              <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
+                          </div>
+                      </div>
+
+                      <!-- Kalender Absensi Pegawai -->
+                      <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                          <div class="flex items-center justify-between mb-4">
+                              <h3 class="text-lg font-bold text-slate-800">Kalender Absensi</h3>
+                              <div class="flex items-center gap-2">
+                                  <select id="attendance-emp-select" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600"></select>
+                                  <button id="calendar-prev" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                  </button>
+                                  <span id="calendar-month-year" class="text-sm font-semibold text-slate-700 min-w-[100px] text-center"></span>
+                                  <button id="calendar-next" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                  </button>
+                              </div>
+                          </div>
+                          <div class="grid grid-cols-7 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                              <div class="text-center py-2">Min</div>
+                              <div class="text-center py-2">Sen</div>
+                              <div class="text-center py-2">Sel</div>
+                              <div class="text-center py-2">Rab</div>
+                              <div class="text-center py-2">Kam</div>
+                              <div class="text-center py-2">Jum</div>
+                              <div class="text-center py-2">Sab</div>
+                          </div>
+                          <div id="attendance-calendar-days" class="grid grid-cols-7 text-xs text-slate-600"></div>
+                      </div>
+                  </div>
+                     </div>
                  </div>
 
             </div>
@@ -295,7 +344,76 @@
         </div>
     </div>
 
-    <!-- JS Logic -->
+     <!-- ===== CREATE DEBT MODAL ===== -->
+     <div id="create-debt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+         <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+             <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
+                 <div>
+                     <h3 class="text-lg font-bold text-slate-800">Buat Utang Pegawai</h3>
+                     <p class="text-slate-400 text-xs mt-0.5">Utang jangka panjang dengan cicilan per bulan.</p>
+                 </div>
+                 <button onclick="closeCreateDebtModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                     </svg>
+                 </button>
+             </div>
+             <div class="p-8 space-y-4 font-sans text-slate-700 flex-1 overflow-y-auto">
+                 <div>
+                     <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pegawai</label>
+                     <select id="debt-employee-select" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                         <option value="" disabled selected>Pilih Pegawai...</option>
+                     </select>
+                 </div>
+                 <div>
+                     <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Jumlah Utang (Rp)</label>
+                     <input type="number" id="debt-amount" placeholder="Contoh: 5000000" min="1" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                 </div>
+                 <div class="grid grid-cols-2 gap-4">
+                     <div>
+                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Jumlah Cicilan</label>
+                         <input type="number" id="debt-installment-count" placeholder="Contoh: 12" min="1" max="120" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                     </div>
+                     <div>
+                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Mulai Bulan</label>
+                         <input type="month" id="debt-start-date" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                     </div>
+                 </div>
+                 <div>
+                     <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Keterangan</label>
+                     <input type="text" id="debt-description" placeholder="Contoh: Pinjaman pulang pergi" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                 </div>
+             </div>
+             <div class="px-8 py-6 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
+                 <button onclick="closeCreateDebtModal()" class="px-5 py-2 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer">Batal</button>
+                 <button onclick="submitCreateDebt()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-6 rounded-xl text-xs transition-all cursor-pointer">Simpan</button>
+             </div>
+         </div>
+     </div>
+
+     <!-- ===== INSTALLMENT SCHEDULE MODAL ===== -->
+     <div id="installment-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+         <div class="bg-white w-full max-w-2xl rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+             <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
+                 <div>
+                     <h3 class="text-lg font-bold text-slate-800" id="installment-emp-name">Jadwal Cicilan</h3>
+                     <p class="text-slate-400 text-xs mt-0.5" id="installment-debt-info">Utang #0</p>
+                 </div>
+                 <button onclick="closeInstallmentModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                     </svg>
+                 </button>
+             </div>
+             <div class="p-8 overflow-y-auto">
+                 <div class="space-y-2 text-xs" id="installment-list">
+                     <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
+                 </div>
+             </div>
+         </div>
+     </div>
+
+     <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let employeesData = {};
@@ -771,10 +889,275 @@
             }
         }
 
+        // ========== Debt List ==========
+        async function loadDebts() {
+            const container = document.getElementById('debt-list');
+            try {
+                const res = await fetch('/api/debts?status=active', { headers: csrfHeaders() });
+                if (!res.ok) throw new Error('Gagal');
+                const debts = await res.json();
+                renderDebtList(debts, container);
+            } catch (err) {
+                container.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">Gagal memuat utang.</div>';
+            }
+        }
+
+        function renderDebtList(debts, container) {
+            if (!debts.length) {
+                container.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">Belum ada utang pegawai.</div>';
+                return;
+            }
+            container.innerHTML = debts.map(d => {
+                const empName = d.employee?.name || 'Tanpa nama';
+                const paid = d.installments?.filter(i => i.status === 'paid').length || 0;
+                const total = d.installments?.length || d.installment_count;
+                const statusColor = d.status === 'active' ? 'text-amber-600' : d.status === 'paid' ? 'text-emerald-600' : 'text-slate-400';
+                return `
+                    <div class="border border-slate-100 rounded-xl p-3 hover:bg-slate-50/50 transition-colors cursor-pointer" onclick="openInstallmentModal(${d.id})">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="font-semibold text-slate-800 text-sm">${empName}</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">${d.description || '-'}</div>
+                            </div>
+                            <div class="text-right text-xs">
+                                <div class="text-slate-500">Pokok</div>
+                                <div class="font-bold text-slate-800">${formatRp(d.total_amount)}</div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center mt-2 pt-2 border-t border-slate-50 text-[10px]">
+                            <span class="text-slate-400">Cicilan: ${paid}/${total} lunas</span>
+                            <span class="font-semibold uppercase ${statusColor}">${d.status}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function openCreateDebtModal() {
+            // Load employees for the select
+            const select = document.getElementById('debt-employee-select');
+            try {
+                const res = await fetch('/api/employees?is_active=1', { headers: csrfHeaders() });
+                const employees = await res.json();
+                select.innerHTML = '<option value="" disabled selected>Pilih Pegawai...</option>';
+                employees.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = `${e.name} (${e.position})`;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                select.innerHTML = '<option value="" disabled>PGagal memuat</option>';
+            }
+            document.getElementById('create-debt-modal').classList.remove('hidden');
+        }
+
+        function closeCreateDebtModal() {
+            document.getElementById('create-debt-modal').classList.add('hidden');
+        }
+
+        async function submitCreateDebt() {
+            const empId = document.getElementById('debt-employee-select').value;
+            const amount = document.getElementById('debt-amount').value;
+            const installments = document.getElementById('debt-installment-count').value;
+            const startDate = document.getElementById('debt-start-date').value;
+            const description = document.getElementById('debt-description').value.trim();
+
+            if (!empId || !amount || !installments || !startDate) return;
+
+            const startDateStr = startDate + '-01';
+
+            try {
+                const res = await fetch('/api/debts', {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify({
+                        employee_id: parseInt(empId),
+                        total_amount: parseFloat(amount),
+                        installment_count: parseInt(installments),
+                        description: description || null,
+                        start_date: startDateStr,
+                    })
+                });
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.message || Object.values(errData.errors || {}).flat().join(', '));
+                }
+                showToast('Utang pegawai berhasil dibuat!');
+                closeCreateDebtModal();
+                loadDebts();
+            } catch (err) {
+                showToast('Gagal: ' + err.message);
+            }
+        }
+
+        async function openInstallmentModal(debtId) {
+            const modal = document.getElementById('installment-modal');
+            const list = document.getElementById('installment-list');
+            modal.classList.remove('hidden');
+            list.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">Memuat...</div>';
+
+            try {
+                const res = await fetch(`/api/debts/${debtId}`, { headers: csrfHeaders() });
+                if (!res.ok) throw new Error('Gagal');
+                const debt = await res.json();
+
+                document.getElementById('installment-emp-name').textContent = (debt.employee?.name || 'Tanpa nama') + ' — Cicilan Utang';
+                document.getElementById('installment-debt-info').textContent = `Utang #${debt.id} • ${formatRp(debt.total_amount)}`;
+
+                const installments = debt.installments || [];
+                const paid = installments.filter(i => i.status === 'paid').length;
+                const total = installments.length;
+
+                list.innerHTML = `
+                    <div class="flex justify-between items-center mb-3 text-xs">
+                        <span class="text-slate-400">Lunas: ${paid}/${total} cicilan</span>
+                        <span class="font-semibold ${debt.status === 'paid' ? 'text-emerald-600' : debt.status === 'active' ? 'text-amber-600' : 'text-slate-400'}">Status: ${debt.status}</span>
+                    </div>
+                    <table class="w-full text-xs border-collapse">
+                        <thead><tr class="border-b border-slate-100 text-[9px] font-bold text-slate-400 uppercase">
+                            <th class="text-left py-2">#</th><th class="text-left py-2">Jatuh Tempo</th><th class="text-right py-2">Jumlah</th><th class="text-center py-2">Status</th><th class="text-left py-2">Lunas</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-slate-50 font-medium">
+                            ${installments.map(i => `
+                                <tr>
+                                    <td class="py-2">${i.installment_number}</td>
+                                    <td class="py-2">${i.due_date}</td>
+                                    <td class="py-2 text-right">${formatRp(i.amount)}</td>
+                                    <td class="py-2 text-center">
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${i.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                            ${i.status === 'paid' ? 'Lunas' : 'Pending'}
+                                        </span>
+                                    </td>
+                                    <td class="py-2 text-[10px] text-slate-400">${i.paid_date || '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (err) {
+                list.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">Gagal memuat cicilan.</div>';
+            }
+        }
+
+        function closeInstallmentModal() {
+            document.getElementById('installment-modal').classList.add('hidden');
+        }
+
+        // ========== Attendance Calendar ==========
+        let attendanceCurrentMonth = new Date();
+
+        async function loadAttendanceEmployees() {
+            const select = document.getElementById('attendance-emp-select');
+            try {
+                const res = await fetch('/api/employees?is_active=1', { headers: csrfHeaders() });
+                const employees = await res.json();
+                select.innerHTML = '<option value="">Semua Pegawai</option>';
+                employees.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.id;
+                    opt.textContent = `${e.name} (${e.position})`;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                select.innerHTML = '<option value="">Semua Pegawai</option>';
+            }
+            select.onchange = () => loadAttendanceCalendar();
+        }
+
+        async function loadAttendanceCalendar() {
+            const empId = document.getElementById('attendance-emp-select').value;
+            const now = attendanceCurrentMonth;
+            const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const url = empId 
+                ? `/api/attendances?month=${monthStr}&employee_id=${empId}`
+                : `/api/attendances?month=${monthStr}`;
+            try {
+                const res = await fetch(url, { headers: csrfHeaders() });
+                if (!res.ok) throw new Error('Gagal');
+                const data = await res.json();
+                const list = Array.isArray(data) ? data : (data.data || []);
+
+                const map = {};
+                list.forEach(a => {
+                    const ds = a.date || a.check_in || a.created_at;
+                    if (ds) map[ds.split('T')[0]] = a;
+                });
+                renderAttendanceCalendar(map);
+            } catch (e) {
+                const grid = document.getElementById('attendance-calendar-days');
+                grid.innerHTML = '<div class="text-center text-rose-500 py-6">Gagal memuat absensi.</div>';
+            }
+        }
+
+        function renderAttendanceCalendar(attendanceMap) {
+            const grid = document.getElementById('attendance-calendar-days');
+            const label = document.getElementById('calendar-month-year');
+
+            const now = attendanceCurrentMonth;
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            label.textContent = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+            const firstDay = new Date(year, month, 1);
+            const startDay = (firstDay.getDay() + 6) % 7;
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let html = '';
+            for (let i = 0; i < startDay; i++) {
+                html += '<div></div>';
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const rec = attendanceMap[dateStr];
+                let bg = 'bg-white';
+                let statusText = '';
+
+                if (rec) {
+                    if (rec.status === 'Hadir') {
+                        bg = 'bg-emerald-50 text-emerald-700';
+                        statusText = 'Ha';
+                    } else if (rec.status === 'Izin') {
+                        bg = 'bg-amber-50 text-amber-700';
+                        statusText = 'Iz';
+                    } else if (rec.status === 'Sakit') {
+                        bg = 'bg-orange-50 text-orange-700';
+                        statusText = 'St';
+                    } else if (rec.status === 'Alfa') {
+                        bg = 'bg-rose-50 text-rose-700';
+                        statusText = 'Al';
+                    }
+                }
+
+                const today = new Date();
+                if (d === today.getDate() && month === today.getMonth() && year === today.getFullYear() && !rec) {
+                    bg = 'bg-slate-50 ring-1 ring-emerald-500';
+                }
+
+                html += `<div class="${bg} border-b border-slate-50 h-10 flex items-center justify-center cursor-pointer transition-colors relative"><span class="absolute top-0.5 text-[7px]">${statusText}</span><span class="self-end pb-0.5">${d}</span></div>`;
+            }
+
+            grid.innerHTML = html;
+        }
+
+        document.getElementById('calendar-prev').addEventListener('click', () => {
+            attendanceCurrentMonth.setMonth(attendanceCurrentMonth.getMonth() - 1);
+            loadAttendanceCalendar();
+        });
+
+        document.getElementById('calendar-next').addEventListener('click', () => {
+            attendanceCurrentMonth.setMonth(attendanceCurrentMonth.getMonth() + 1);
+            loadAttendanceCalendar();
+        });
+
         // ========== Init ==========
         document.addEventListener('DOMContentLoaded', () => {
             loadSummary('monthly');
             loadPendingKasbons();
+            loadDebts();
+            loadAttendanceEmployees();
+            loadAttendanceCalendar();
         });
     </script>
     @include('partials.footer-scripts')

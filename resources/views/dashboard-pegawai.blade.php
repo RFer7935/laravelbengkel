@@ -11,7 +11,14 @@
         @include('partials.header-pegawai')
 
         <!-- Content Body -->
-        <div class="p-8 space-y-8">
+        <div class="p-8 space-y-8" id="pegawai-content">
+            <div id="pegawai-not-linked" class="hidden">
+                <div class="bg-amber-50 border border-amber-200 rounded-3xl p-6 shadow-sm text-center">
+                    <h3 class="text-lg font-bold text-amber-800 mb-2">Akun belum terhubung</h3>
+                    <p class="text-amber-700 text-sm">Akun ini belum terhubung ke data pegawai. Hubungi admin untuk mengaitkan pegawai ke akun Anda.</p>
+                </div>
+            </div>
+            <div id="pegawai-data" class="hidden space-y-8">
             
             <!-- Statistics Cards: Absensi & Kasbon -->
             <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -113,12 +120,34 @@
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            loadPegawaiStats();
-            loadPegawaiCalendar();
-            loadPegawaiAbsensi();
+            loadMeEmployee();
         });
 
-        let pegawaiCurrentMonth = new Date();
+        // ========== Load logged-in employee ==========
+        async function loadMeEmployee() {
+            const notLinked = document.getElementById('pegawai-not-linked');
+            const dataContainer = document.getElementById('pegawai-data');
+            try {
+                const res = await fetch('/api/me/employee', { headers: { 'Accept': 'application/json' } });
+                const employee = await res.json();
+
+                if (!employee || employee === null) {
+                    notLinked.classList.remove('hidden');
+                    return;
+                }
+
+                pegawaiEmployeeId = employee.id;
+                dataContainer.classList.remove('hidden');
+                notLinked.classList.add('hidden');
+
+                loadPegawaiStats();
+                loadPegawaiCalendar();
+                loadPegawaiAbsensi();
+            } catch (err) {
+                notLinked.classList.remove('hidden');
+                console.error('me/employee load fail:', err);
+            }
+        }
 
         function renderPegawaiCalendar(attendanceMap) {
             const grid = document.getElementById('pegawai-calendar-days');
@@ -172,10 +201,11 @@
         }
 
         async function loadPegawaiCalendar() {
+            if (!pegawaiEmployeeId) return;
             try {
                 const now = pegawaiCurrentMonth;
                 const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                const res = await fetch(`/api/attendances?month=${monthStr}`);
+                const res = await fetch(`/api/attendances?month=${monthStr}&employee_id=${pegawaiEmployeeId}`, { headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.data || []);
 
@@ -203,7 +233,10 @@
 
         async function loadPegawaiStats() {
             try {
-                const kasbonRes = await fetch('/api/kasbons');
+                const kasbonUrl = pegawaiEmployeeId 
+                    ? `/api/kasbons?employee_id=${pegawaiEmployeeId}` 
+                    : '/api/kasbons';
+                const kasbonRes = await fetch(kasbonUrl, { headers: { 'Accept': 'application/json' } });
                 const kasbonData = await kasbonRes.json();
 
                 let totalKasbon = 0;
@@ -216,7 +249,10 @@
                 document.getElementById('pegawai-total-kasbon').textContent = 
                     'Rp ' + totalKasbon.toLocaleString('id-ID');
 
-                const attRes = await fetch('/api/attendances');
+                const attUrl = pegawaiEmployeeId
+                    ? `/api/attendances?employee_id=${pegawaiEmployeeId}`
+                    : '/api/attendances';
+                const attRes = await fetch(attUrl, { headers: { 'Accept': 'application/json' } });
                 const attData = await attRes.json();
                 const attList = Array.isArray(attData) ? attData : (attData.data || []);
 
@@ -247,8 +283,9 @@
         }
 
         async function loadPegawaiAbsensi() {
+            if (!pegawaiEmployeeId) return;
             try {
-                const res = await fetch('/api/attendances');
+                const res = await fetch(`/api/attendances?employee_id=${pegawaiEmployeeId}`, { headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.data || []);
 
