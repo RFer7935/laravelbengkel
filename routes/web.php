@@ -220,54 +220,71 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // ===== M2-M3 API Routes: Master Data & Price Engine =====
-// Note: No auth middleware — your partner adds that later (Phase 2 plan).
-Route::prefix('api')->group(function () {
-    Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
-    Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
-    Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
-    Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
-    Route::apiResource('rack-locations', \App\Http\Controllers\Api\RackLocationController::class);
-    Route::apiResource('suppliers', \App\Http\Controllers\Api\SupplierController::class);
-    Route::apiResource('units', \App\Http\Controllers\Api\UnitController::class);
-    Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
-    Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
-    Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
+// Auth required for all /api routes. Unauthenticated JSON requests get 401.
+Route::middleware('auth')->prefix('api')->group(function () {
+    // Master Data (admin/master-data = super_admin, gudang)
+    Route::middleware('role:super_admin,gudang')->group(function () {
+        Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
+        Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
+        Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
+        Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
+        Route::apiResource('rack-locations', \App\Http\Controllers\Api\RackLocationController::class);
+        Route::apiResource('suppliers', \App\Http\Controllers\Api\SupplierController::class);
+        Route::apiResource('units', \App\Http\Controllers\Api\UnitController::class);
+        Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
+    });
+
+    // Products (pos-transaction, master-data, catalog, warehouse views)
+    Route::middleware('role:super_admin,kasir,gudang')->group(function () {
+        Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
+        Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
+    });
 
     // ===== M4: Customer Management =====
-    Route::apiResource('customers', \App\Http\Controllers\Api\CustomerController::class);
-    Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::apiResource('customers', \App\Http\Controllers\Api\CustomerController::class);
+        Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
+    });
 
     // ===== M1 & POS: Transaction & FIFO =====
-    Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
-    Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
-    Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
-    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
-    Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
-    // Retur penjualan (B2) - returns credit financial records
-    Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales']);
-    Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn']);
-    Route::middleware('role:super_admin,kasir')->post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);
-    Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
-    Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
-    // Editing sale fields now changes financial/customer records, so this one route
-    // (only this one -- index/show/store/updateStatus/void above are untouched and
-    // still have no auth at all, out of scope here) gets role middleware. POST returns
-    // above is also protected since it reverses financials + restocks inventory.
+    // Sales index/show → pos-transaction, dashboard-cashier, pegawai/riwayat, pegawai/antrean
+    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+        Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
+        Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
+    });
+    // Sales store → pos-transaction only
+    Route::middleware('role:super_admin,kasir')->post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
+    Route::middleware('role:super_admin,kasir')->get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales']);
+    Route::middleware('role:super_admin,kasir')->get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn']);
+    Route::middleware('role:super_admin,kasir')->post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
     Route::middleware('role:super_admin,kasir')->put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update']);
-    Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
+    Route::middleware('role:super_admin,kasir')->put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
+
+    // Retur penjualan (B2) - returns credit financial records
+    Route::middleware('role:super_admin,kasir')->post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);
+
+    // Returns index/show - no view consumer, super_admin only
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
+        Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
+    });
+    Route::middleware('role:super_admin,kasir')->get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
 
     // ===== M7: Human Resource (HRIS) =====
-    Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
-    Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
-    Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
-    // Pegawai yang sedang login → Employee miliknya (atau null bila belum ditautkan ke user).
-    Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
-    // Attendance data feeds payroll/commission. Read stays open to any authenticated
-    // role (dashboard-pegawai lets a pegawai view their OWN history) -- write
-    // (create/edit/delete, including the click-to-edit save below) is restricted to
-    // super_admin/kasir. A pegawai must never be able to edit their own attendance
-    // record. Previously this whole resource sat in the unauthenticated api-prefix
-    // group with no restriction at all.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('employees/summary', [\App\Http\Controllers\Api\EmployeeController::class, 'summary']);
+        Route::get('employees/{employee}/timeline', [\App\Http\Controllers\Api\EmployeeController::class, 'timeline']);
+        Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
+        Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
+    });
+
+    // Employees and me/employee (dashboard-pegawai, admin/employee, cashier views)
+    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+        Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+        Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
+    });
+
+    // Attendances: read open to all authenticated, write restricted to super_admin,kasir
     Route::middleware('auth')->group(function () {
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
@@ -278,38 +295,51 @@ Route::prefix('api')->group(function () {
         Route::put('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'update']);
         Route::delete('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'destroy']);
     });
-    Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
-    Route::get('payrolls/preview', [\App\Http\Controllers\Api\PayrollController::class, 'preview']);
-    Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
-    // Update carved out of the apiResource below and given role middleware since it now
-    // changes kasbon amount (payroll-sensitive) -- index/store/show/destroy are
-    // untouched and still have no auth at all, out of scope here.
-    Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
+
+    // Commissions (admin/employee only)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
+    });
+
+    // Kasbons (admin/employee, dashboard-pegawai, cashier/attendance, dashboard-cashier)
+    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+        Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
+        Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
+        Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+    });
     Route::middleware('role:super_admin,kasir')->put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
-    Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
-    Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
-    Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
+
+    // Debts (admin/employee only)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::apiResource('debts', \App\Http\Controllers\Api\DebtController::class);
+    });
 
     // ===== M8: OPEX / Expense Management =====
-    Route::get('expenses/entities', [\App\Http\Controllers\Api\ExpenseController::class, 'entities']);
-    Route::get('expenses/recap', [\App\Http\Controllers\Api\ExpenseController::class, 'recap']);
-    Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
-    Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
-    Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
-    Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('expenses/entities', [\App\Http\Controllers\Api\ExpenseController::class, 'entities']);
+        Route::get('expenses/recap', [\App\Http\Controllers\Api\ExpenseController::class, 'recap']);
+        Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
+        Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
+        Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
+        Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
+    });
 
     // ===== M9: Reports & Analytics =====
-    Route::get('reports/dashboard-stats', [\App\Http\Controllers\Api\ReportController::class, 'dashboardStats']);
-    Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
-    Route::get('reports/mechanic-leaderboard', [\App\Http\Controllers\Api\ReportController::class, 'mechanicLeaderboard']);
-    Route::get('reports/sales-recap', [\App\Http\Controllers\Api\ReportController::class, 'salesRecap']);
-    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
-    Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('reports/dashboard-stats', [\App\Http\Controllers\Api\ReportController::class, 'dashboardStats']);
+        Route::get('reports/profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'profitLoss']);
+        Route::get('reports/mechanic-leaderboard', [\App\Http\Controllers\Api\ReportController::class, 'mechanicLeaderboard']);
+        Route::get('reports/sales-recap', [\App\Http\Controllers\Api\ReportController::class, 'salesRecap']);
+        Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
+    });
+    Route::middleware('role:super_admin,pegawai')->get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
 
     // ===== Server Health Monitoring =====
-    Route::get('server/health', [\App\Http\Controllers\Api\ServerHealthController::class, 'health']);
-    Route::get('server/online-users', [\App\Http\Controllers\Api\ServerHealthController::class, 'onlineUsers']);
-    Route::post('server/heartbeat', [\App\Http\Controllers\Api\ServerHealthController::class, 'heartbeat']);
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('server/health', [\App\Http\Controllers\Api\ServerHealthController::class, 'health']);
+        Route::get('server/online-users', [\App\Http\Controllers\Api\ServerHealthController::class, 'onlineUsers']);
+        Route::post('server/heartbeat', [\App\Http\Controllers\Api\ServerHealthController::class, 'heartbeat']);
+    });
 
     // ===== Backup Management =====
     // ===== Sistem Backup & Restore (Protected) =====
@@ -335,37 +365,35 @@ Route::prefix('api')->group(function () {
         Route::delete('exports/{filename}', [\App\Http\Controllers\Api\ExportController::class, 'destroy'])->where('filename', '.*');
     });
 
-    // ===== Export (Excel) =====
-    Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);
-    Route::get('export/products', [\App\Http\Controllers\Api\ExportController::class, 'exportProducts']);
-    Route::get('export/sales', [\App\Http\Controllers\Api\ExportController::class, 'exportSales']);
-    Route::get('export/customers', [\App\Http\Controllers\Api\ExportController::class, 'exportCustomers']);
-    Route::get('export/inventory', [\App\Http\Controllers\Api\ExportController::class, 'exportInventory']);
-    Route::get('export/expenses', [\App\Http\Controllers\Api\ExportController::class, 'exportExpenses']);
-    Route::get('export/payroll', [\App\Http\Controllers\Api\ExportController::class, 'exportPayroll']);
+    // ===== Export (Excel) - super_admin only (admin/backup only)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('export/all', [\App\Http\Controllers\Api\ExportController::class, 'exportAll']);
+        Route::get('export/products', [\App\Http\Controllers\Api\ExportController::class, 'exportProducts']);
+        Route::get('export/sales', [\App\Http\Controllers\Api\ExportController::class, 'exportSales']);
+        Route::get('export/customers', [\App\Http\Controllers\Api\ExportController::class, 'exportCustomers']);
+        Route::get('export/inventory', [\App\Http\Controllers\Api\ExportController::class, 'exportInventory']);
+        Route::get('export/expenses', [\App\Http\Controllers\Api\ExportController::class, 'exportExpenses']);
+        Route::get('export/payroll', [\App\Http\Controllers\Api\ExportController::class, 'exportPayroll']);
+    });
 
     // ===== M10: Accounting & Tax Reports =====
-    Route::get('accounting/chart-of-accounts', [\App\Http\Controllers\Api\AccountingController::class, 'chartOfAccounts']);
-    Route::get('accounting/trial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'trialBalance']);
-    Route::get('accounting/general-ledger', [\App\Http\Controllers\Api\AccountingController::class, 'generalLedger']);
-    Route::get('accounting/tax-report', [\App\Http\Controllers\Api\AccountingController::class, 'taxReport']);
-    Route::get('accounting/initial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'initialBalance']);
-
-    // ===== M10b: COA Management CRUD =====
-    Route::get('accounting/accounts/all', [\App\Http\Controllers\Api\AccountingController::class, 'allAccounts']);
-    Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
-    // Chart of Accounts now supports editing every column (code/node_type/hierarchy/
-    // normal_balance/...) via click-to-edit -- same open-api-prefix gap as sales/kasbons/
-    // attendance before those were closed. admin/settings.blade.php (this data's only UI)
-    // already sits behind role:super_admin, so this route matches that.
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('accounting/chart-of-accounts', [\App\Http\Controllers\Api\AccountingController::class, 'chartOfAccounts']);
+        Route::get('accounting/trial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'trialBalance']);
+        Route::get('accounting/general-ledger', [\App\Http\Controllers\Api\AccountingController::class, 'generalLedger']);
+        Route::get('accounting/tax-report', [\App\Http\Controllers\Api\AccountingController::class, 'taxReport']);
+        Route::get('accounting/initial-balance', [\App\Http\Controllers\Api\AccountingController::class, 'initialBalance']);
+        Route::get('accounting/accounts/all', [\App\Http\Controllers\Api\AccountingController::class, 'allAccounts']);
+        Route::post('accounting/accounts', [\App\Http\Controllers\Api\AccountingController::class, 'storeAccount']);
+    });
     Route::middleware('role:super_admin')->group(function () {
         Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
         Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
     });
 
     // ===== Tax Settings (global PPN rate) =====
-    Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);
-    Route::put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update']);
+    Route::middleware('role:super_admin,kasir')->get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);
+    Route::middleware('role:super_admin')->put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update']);
 });
 
 require __DIR__.'/auth.php';
