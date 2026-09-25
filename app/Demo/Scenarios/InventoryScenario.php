@@ -54,87 +54,81 @@ class InventoryScenario implements Scenario
         $isSmall = $ctx->scale === 'small';
         $opnameDates = $isSmall ? ['2026-07-08'] : ['2026-08-15', '2026-09-20'];
 
-        if (!in_array($date->format('Y-m-d'), $opnameDates)) {
-            return;
-        }
-
-        // Skip if already processed for this date
         $dateKey = $date->format('Y-m-d');
-        if (isset($this->opnameDatesDone[$dateKey])) {
+        if (!in_array($dateKey, $opnameDates) || isset($this->opnameDatesDone[$dateKey])) {
             return;
         }
 
-        $warehouses = DB::table('warehouses')->pluck('id')->toArray();
-        if (empty($warehouses)) {
+        // Find warehouses that actually have stock
+        $warehouseIds = DB::table('stock_batches')
+            ->where('quantity_remaining', '>', 0)
+            ->distinct()
+            ->pluck('warehouse_id')
+            ->filter()
+            ->toArray();
+
+        if (empty($warehouseIds)) {
             return;
         }
 
-        $warehouseId = $warehouses[array_rand($warehouses)];
+        $warehouseId = $warehouseIds[array_rand($warehouseIds)];
         $entityId = DB::table('warehouses')->where('id', $warehouseId)->value('entity_id');
 
-        // Ask for exactly 6 adjustment lines
+        // Get 6 products with stock in this specific warehouse
         $products = $this->productsWithStockInWarehouse($warehouseId, 6);
-        if (empty($products)) {
+        if ($products->isEmpty()) {
             return;
         }
 
+        $products = $products->all();
         $adjustments = [];
+        $hasSurplus = false;
+        $hasShortage = false;
+
         for ($i = 0; $i < count($products); $i++) {
             $prod = $products[$i];
             $currentStock = (float) $prod->available;
-            if ($currentStock < 0.0001) {
+            if ($currentStock < 1) {
                 continue;
             }
 
-            // Ensure at least one surplus and one shortage
+            // Line 0: surplus; Line 1: shortage; rest: random
             if ($i === 0) {
-                // First: surplus
                 $newStock = $currentStock + mt_rand(1, 3);
+                $hasSurplus = true;
             } elseif ($i === 1) {
-                // Second: shortage (damaged/lost)
                 $reduce = min(2, (int) $currentStock);
                 $newStock = $currentStock - $reduce;
+                $hasShortage = true;
             } else {
-                // Remaining: random
                 if (mt_rand(1, 100) <= 60) {
                     $newStock = $currentStock + mt_rand(1, 2);
+                    $hasSurplus = true;
                 } else {
                     $reduce = min(2, (int) $currentStock);
                     $newStock = $currentStock - $reduce;
+                    $hasShortage = true;
                 }
-            }
-
-            // Skip if no actual change
-            if (abs($newStock - $currentStock) < 0.0001) {
-                continue;
             }
 
             $adjustments[] = [
                 'product_id'   => $prod->id,
                 'actual_stock' => (float) $newStock,
                 'entity_id'    => $entityId,
-                'notes'        => $newStock > $currentStock ? 'Opname surplus' : 'Opname shortage (kasus/dus)',
+                'notes'        => $newStock > $currentStock ? 'Opname surplus' : 'Opname shortage (stok fisik)',
             ];
         }
 
-        // Ensure at least one surplus and one shortage line
-        $hasSurplus = collect($adjustments)->contains(fn($a) => $a['actual_stock'] > DB::table('stock_batches')->where('product_id', $a['product_id'])->where('warehouse_id', $warehouseId)->sum('quantity_remaining'));
-        $hasShortage = collect($adjustments)->contains(fn($a) => $a['actual_stock'] < DB::table('stock_batches')->where('product_id', $a['product_id'])->where('warehouse_id', $warehouseId)->sum('quantity_remaining'));
-
-        if (!$hasSurplus && count($adjustments) > 0) {
-            // Force first adjustment to be surplus
-            $adjustments[0]['actual_stock'] += 1;
+        // Ensure at least 1 surplus and 1 shortage
+        if (!$hasSurplus && !empty($adjustments)) {
+            $adjustments[0]['actual_stock'] = $products[0]->available + 1;
         }
-        if (!$hasShortage && count($adjustments) > 1) {
-            // Force second adjustment to be shortage
-            $prod = $products[1] ?? null;
-            if ($prod) {
-                $current = (float) DB::table('stock_batches')->where('product_id', $prod->id)->sum('quantity_remaining');
-                $adjustments[1]['actual_stock'] = max(0, $current - 1);
-            }
+        if (!$hasShortage && count($adjustments) >= 2) {
+            $curr = (float) $products[1]->available;
+            $adjustments[1]['actual_stock'] = max(0, $curr - 1);
         }
 
-        if (empty($adjustments)) {
+        if (count($adjustments) < 2) {
             return;
         }
 
@@ -161,28 +155,27 @@ class InventoryScenario implements Scenario
             return;
         }
 
-        // ~10% chance per day for large (spread), ~15% for small
+        // ~10% chance per day for large, ~15% for small
         $prob = $ctx->scale === 'small' ? 15 : 10;
         if (mt_rand(1, 100) > $prob) {
             return;
         }
 
-        // Pick a warehouse pair
         $warehouses = DB::table('warehouses')->pluck('id')->toArray();
         if (count($warehouses) < 2) {
             return;
         }
 
-        $fromWh = $warehouses[array_rand($warehouses)];
-        $toWh = $warehouses[array_rand($warehouses)];
-        if ($fromWh === $toWh) {
-            $toWh = $warehouses[array_rand($warehouses) === 0 ? 1 : 0];
-        }
-
-        // Find a product with stock in warehouse
-        $product = $this->pickProductWithStockInWarehouse($fromWh);
+        // Find a product with stock in a source warehouse
+        $product = $this->pickStockTransferCandidate();
         if (!$product) {
             return;
+        }
+
+        // Pick different target warehouse
+        $toWh = $warehouses[array_rand($warehouses)];
+        while ($toWh === $product->warehouse_id) {
+            $toWh = $warehouses[array_rand($warehouses)];
         }
 
         $quantity = min(mt_rand(1, 3), (int) floor($product->available));
@@ -190,18 +183,15 @@ class InventoryScenario implements Scenario
             return;
         }
 
-        $entityId = DB::table('warehouses')->where('id', $fromWh)->value('entity_id');
-        $time = sprintf('%02d:%02d', mt_rand(8, 15), mt_rand(0, 59));
-        $ctx->at($time);
+        $ctx->at(sprintf('%02d:%02d', mt_rand(8, 15), mt_rand(0, 59)));
 
         $ctx->post('/warehouse/stock-move', [
-            'type'           => 'transfer',
-            'product_id'     => $product->id,
-            'quantity'       => $quantity,
-            'from_warehouse_id' => $fromWh,
+            'type'            => 'transfer',
+            'product_id'      => $product->product_id,
+            'quantity'        => $quantity,
+            'from_warehouse_id' => $product->warehouse_id,
             'to_warehouse_id'   => $toWh,
-            'entity_id'      => $entityId,
-            'notes'          => 'Transfer stok demo ' . $date->format('Y-m-d'),
+            'notes'           => 'Transfer stok demo ' . $date->format('Y-m-d'),
         ]);
 
         $this->moveCount++;
@@ -223,11 +213,8 @@ class InventoryScenario implements Scenario
             return;
         }
 
-        // Pick a warehouse and product with stock
-        $warehouses = DB::table('warehouses')->pluck('id')->toArray();
-        $warehouseId = $warehouses[array_rand($warehouses)];
-
-        $product = $this->pickProductWithStockInWarehouse($warehouseId);
+        // Find a product with stock in a specific warehouse
+        $product = $this->pickStockAdjustCandidate();
         if (!$product) {
             return;
         }
@@ -236,18 +223,18 @@ class InventoryScenario implements Scenario
         $reduce = min(2, (int) $currentStock);
         $newStock = max(0, $currentStock - $reduce);
 
-        if ($newStock < 0.0001) {
+        if ($newStock >= $currentStock) {
             return;
         }
 
-        $entityId = DB::table('warehouses')->where('id', $warehouseId)->value('entity_id');
-        $time = sprintf('%02d:%02d', mt_rand(8, 15), mt_rand(0, 59));
-        $ctx->at($time);
+        $entityId = DB::table('warehouses')->where('id', $product->warehouse_id)->value('entity_id');
+
+        $ctx->at(sprintf('%02d:%02d', mt_rand(8, 15), mt_rand(0, 59)));
 
         $ctx->post('/warehouse/stock-adjust', [
-            'product_id' => $product->id,
-            'stock'      => $newStock,
-            'warehouse_id' => $warehouseId,
+            'product_id'   => $product->product_id,
+            'stock'        => (float) $newStock,
+            'warehouse_id' => $product->warehouse_id,
             'entity_id'    => $entityId,
             'reason'       => 'Barang rusak/cacat - penyesuaian demo ' . $date->format('Y-m-d'),
         ]);
@@ -256,7 +243,7 @@ class InventoryScenario implements Scenario
     }
 
     /**
-     * Get products with stock in a specific warehouse.
+     * Get products with stock in a specific warehouse, ordered randomly.
      */
     protected function productsWithStockInWarehouse(int $warehouseId, int $count): \Illuminate\Support\Collection
     {
@@ -273,18 +260,33 @@ class InventoryScenario implements Scenario
     }
 
     /**
-     * Pick a single product with stock in a warehouse.
+     * Pick a random product with stock in a known warehouse (for transfers).
      */
-    protected function pickProductWithStockInWarehouse(int $warehouseId): ?object
+    protected function pickStockTransferCandidate(): ?object
     {
         return DB::table('products as p')
             ->join('stock_batches as sb', 'p.id', '=', 'sb.product_id')
             ->where('p.product_type', 'product')
-            ->where('sb.warehouse_id', $warehouseId)
+            ->where('sb.quantity_remaining', '>', 1)
+            ->select('p.id as product_id', 'sb.warehouse_id', DB::raw('SUM(sb.quantity_remaining) as available'))
+            ->groupBy('p.id', 'sb.warehouse_id')
+            ->orderByRaw('RAND()')
+            ->limit(1)
+            ->first();
+    }
+
+    /**
+     * Pick a random product with stock in a specific warehouse (for adjustments).
+     */
+    protected function pickStockAdjustCandidate(): ?object
+    {
+        return DB::table('products as p')
+            ->join('stock_batches as sb', 'p.id', '=', 'sb.product_id')
+            ->where('p.product_type', 'product')
             ->where('sb.quantity_remaining', '>', 0)
-            ->select('p.id', DB::raw('SUM(sb.quantity_remaining) as available'))
-            ->groupBy('p.id')
-            ->inRandomOrder()
+            ->select('p.id as product_id', 'sb.warehouse_id', DB::raw('SUM(sb.quantity_remaining) as available'))
+            ->groupBy('p.id', 'sb.warehouse_id')
+            ->orderByRaw('RAND()')
             ->limit(1)
             ->first();
     }
