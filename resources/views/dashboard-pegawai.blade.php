@@ -39,7 +39,7 @@
                         <span class="text-3xl font-extrabold text-slate-800 tracking-tight" id="pegawai-absensi-month">0</span>
                         <span class="text-xs font-semibold text-slate-400 ml-1">hari</span>
                     </div>
-                    <div class="mt-2 text-[11px] text-slate-400">Bulan {{ date('F Y') }}</div>
+                     <div class="mt-2 text-[11px] text-slate-400" id="pegawai-month-subtitle">Bulan {{ date('F Y') }}</div>
                 </div>
 
                 <!-- 3. Total Kasbon -->
@@ -87,7 +87,7 @@
                 <div class="flex items-center justify-between mb-6">
                     <div>
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Absensi</h3>
-                        <p class="text-sm text-slate-500 mt-1">Riwayat absensi bulan ini</p>
+                        <p class="text-sm text-slate-500 mt-1" id="pegawai-riwayat-subtitle">Riwayat absensi bulan ini</p>
                     </div>
                     <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('pegawai-absensi-table').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
                         class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -120,6 +120,22 @@
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let pegawaiCurrentMonth = new Date();
+        let pegawaiEmployeeId = null;
+
+        function currentMonthStr() {
+            const y = pegawaiCurrentMonth.getFullYear();
+            const m = pegawaiCurrentMonth.getMonth() + 1;
+            return y + '-' + String(m).padStart(2, '0');
+        }
+        function monthYearLabel(d) {
+            return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        }
+        function formatTime(val) {
+            if (!val) return '-';
+            const t = new Date(val);
+            return isNaN(t.getTime()) ? val : t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
             loadMeEmployee();
         });
@@ -212,7 +228,7 @@
 
                 const map = {};
                 list.forEach(a => {
-                    const ds = a.date || a.check_in || a.created_at;
+                    const ds = a.date || a.check_in_time || a.created_at;
                     if (ds) map[ds.split('T')[0]] = a;
                 });
 
@@ -225,59 +241,41 @@
         document.getElementById('pegawai-cal-prev').addEventListener('click', () => {
             pegawaiCurrentMonth.setMonth(pegawaiCurrentMonth.getMonth() - 1);
             loadPegawaiCalendar();
+            loadPegawaiAbsensi();
+            loadPegawaiStats();
         });
 
         document.getElementById('pegawai-cal-next').addEventListener('click', () => {
             pegawaiCurrentMonth.setMonth(pegawaiCurrentMonth.getMonth() + 1);
             loadPegawaiCalendar();
+            loadPegawaiAbsensi();
+            loadPegawaiStats();
         });
 
         async function loadPegawaiStats() {
+            if (!pegawaiEmployeeId) return;
+            const monthStr = currentMonthStr();
             try {
-                const kasbonUrl = pegawaiEmployeeId 
-                    ? `/api/kasbons?employee_id=${pegawaiEmployeeId}` 
-                    : '/api/kasbons';
-                const kasbonRes = await fetch(kasbonUrl, { headers: { 'Accept': 'application/json' } });
+                // --- Kasbon berjalan = approved only (paid excluded from payroll) ---
+                const kasbonRes = await fetch(`/api/kasbons?employee_id=${pegawaiEmployeeId}&summary=1`, { headers: { 'Accept': 'application/json' } });
                 const kasbonData = await kasbonRes.json();
-
                 let totalKasbon = 0;
-                if (Array.isArray(kasbonData)) {
-                    totalKasbon = kasbonData.reduce((sum, k) => sum + parseFloat(k.amount || 0), 0);
-                } else if (kasbonData.data && Array.isArray(kasbonData.data)) {
-                    totalKasbon = kasbonData.data.reduce((sum, k) => sum + parseFloat(k.amount || 0), 0);
+                if (kasbonData && typeof kasbonData.total_approved === 'number') {
+                    totalKasbon = kasbonData.total_approved;
                 }
+                document.getElementById('pegawai-total-kasbon').textContent = 'Rp ' + totalKasbon.toLocaleString('id-ID');
 
-                document.getElementById('pegawai-total-kasbon').textContent = 
-                    'Rp ' + totalKasbon.toLocaleString('id-ID');
+                // --- Absensi: present-type (Hadir) days; weekly = current week (server now), monthly = selected month ---
+                const res = await fetch(`/api/attendances?employee_id=${pegawaiEmployeeId}&month=${monthStr}&summary=1`, { headers: { 'Accept': 'application/json' } });
+                const att = await res.json();
+                const s = att && att.summary ? att.summary : { weekly: 0, monthly: 0 };
 
-                const attUrl = pegawaiEmployeeId
-                    ? `/api/attendances?employee_id=${pegawaiEmployeeId}`
-                    : '/api/attendances';
-                const attRes = await fetch(attUrl, { headers: { 'Accept': 'application/json' } });
-                const attData = await attRes.json();
-                const attList = Array.isArray(attData) ? attData : (attData.data || []);
+                document.getElementById('pegawai-absensi-week').textContent = s.weekly;
+                document.getElementById('pegawai-absensi-month').textContent = s.monthly;
 
-                const now = new Date();
-                const dayOfWeek = now.getDay();
-                const startOfWeek = new Date(now);
-                startOfWeek.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
-                startOfWeek.setHours(0, 0, 0, 0);
-
-                const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-                const weekCount = attList.filter(a => {
-                    const d = new Date(a.date || a.check_in || a.created_at);
-                    return d >= startOfWeek;
-                }).length;
-
-                const monthCount = attList.filter(a => {
-                    const d = new Date(a.date || a.check_in || a.created_at);
-                    return d >= startOfMonth;
-                }).length;
-
-                document.getElementById('pegawai-absensi-week').textContent = weekCount;
-                document.getElementById('pegawai-absensi-month').textContent = monthCount;
-
+                // Update subtitles for selected month
+                document.getElementById('pegawai-month-subtitle').textContent = 'Bulan ' + monthYearLabel(pegawaiCurrentMonth);
+                document.getElementById('pegawai-riwayat-subtitle').textContent = 'Riwayat absensi bulan ' + pegawaiCurrentMonth.toLocaleDateString('id-ID', { month: 'long' });
             } catch (e) {
                 console.error('Pegawai stats load fail:', e);
             }
@@ -286,7 +284,8 @@
         async function loadPegawaiAbsensi() {
             if (!pegawaiEmployeeId) return;
             try {
-                const res = await fetch(`/api/attendances?employee_id=${pegawaiEmployeeId}`, { headers: { 'Accept': 'application/json' } });
+                const monthStr = currentMonthStr();
+                const res = await fetch(`/api/attendances?employee_id=${pegawaiEmployeeId}&month=${monthStr}`, { headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.data || []);
 
@@ -297,30 +296,20 @@
                     return;
                 }
 
-                const now = new Date();
-                const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-                const monthData = list.filter(a => {
-                    const d = new Date(a.date || a.check_in || a.created_at);
-                    return d >= startOfMonth;
-                }).sort((a, b) => {
-                    const da = new Date(a.date || a.check_in || a.created_at);
-                    const db = new Date(b.date || b.check_in || b.created_at);
+                const rows = list.slice().sort((a, b) => {
+                    const da = new Date(a.date || a.check_in_time || a.created_at);
+                    const db = new Date(b.date || b.check_in_time || b.created_at);
                     return db - da;
                 });
 
-                if (monthData.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-sm text-slate-400">Belum ada data absensi bulan ini.</td></tr>';
-                    return;
-                }
-
-                tbody.innerHTML = monthData.map(a => {
-                    const date = a.date || a.check_in || a.created_at;
+                tbody.innerHTML = rows.map(a => {
+                    const date = a.date || a.check_in_time || a.created_at;
                     const d = new Date(date);
                     const formattedDate = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-                    const checkIn = a.check_in ? new Date(a.check_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
-                    const checkOut = a.check_out ? new Date(a.check_out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
-                    const status = a.status || 'hadir';
-                    const statusBadge = status === 'hadir' 
+                    const checkIn = formatTime(a.check_in_time);
+                    const checkOut = formatTime(a.check_out_time);
+                    const status = a.status || 'Hadir';
+                    const statusBadge = status === 'Hadir'
                         ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[10px] font-extrabold uppercase"><span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span> Hadir</span>'
                         : '<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-100 rounded-full text-[10px] font-extrabold uppercase"><span class="w-1.5 h-1.5 bg-amber-500 rounded-full"></span> ' + status.charAt(0).toUpperCase() + status.slice(1) + '</span>';
 
