@@ -363,16 +363,35 @@ class PurchasingScenario implements Scenario
             return;
         }
 
-        // Find a RANDOM eligible batch received at least 2 days earlier
+        // Find a RANDOM eligible batch received at least 2 days earlier whose
+        // receiving still has outstanding > the return value. A return posted
+        // after full payment would push 2-1101 into debit (supplier credit),
+        // so skip fully-paid receivings.
         // Select sb.* only — `select *` with the join would overwrite `id`
         // with gr.id, so stock_batch_id would be wrong (419 "tidak ada di bon").
-        $batch = DB::table('stock_batches as sb')
+        $candidates = DB::table('stock_batches as sb')
             ->join('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->where('sb.quantity_remaining', '>', 0)
             ->where('gr.received_date', '<', $date->copy()->subDays(2)->toDateString())
             ->select('sb.*')
             ->inRandomOrder()
-            ->first();
+            ->limit(10)
+            ->get();
+
+        $batch = null;
+        $returnQty = 0;
+
+        foreach ($candidates as $candidate) {
+            $qty = min(3, (int) $candidate->quantity_remaining);
+            $osResp = $ctx->get('/warehouse/receivings/' . $candidate->receiving_id . '/outstanding');
+            $outstanding = (float) ($osResp['data']['outstanding'] ?? 0);
+
+            if ($outstanding > $qty * (float) $candidate->unit_cost) {
+                $batch = $candidate;
+                $returnQty = $qty;
+                break;
+            }
+        }
 
         if (!$batch) {
             return;
@@ -382,8 +401,6 @@ class PurchasingScenario implements Scenario
 
         $ctx->as('gudang');
         $ctx->at('10:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
-
-        $returnQty = min(3, (int) $batch->quantity_remaining);
 
         $returnNumber = 'RT-DEMO-' . str_pad((string) $this->returnSeq, 3, '0', STR_PAD_LEFT);
         $this->returnSeq++;
