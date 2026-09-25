@@ -104,7 +104,7 @@ class PurchasingScenario implements Scenario
             $items = [];
             $sort  = 0;
             foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $ctx);
+                $items[] = $this->buildItem($product, $ctx, true); // opening: 20-60
                 $sort++;
             }
 
@@ -140,7 +140,7 @@ class PurchasingScenario implements Scenario
             $warehouseId = $warehouses[mt_rand(0, count($warehouses) - 1)];
             $items = [];
             foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $ctx);
+                $items[] = $this->buildItem($product, $ctx, false); // restock: 20-40
             }
 
             $this->sendReceiving($date, $ctx, $warehouseId, $items);
@@ -148,7 +148,7 @@ class PurchasingScenario implements Scenario
         }
     }
 
-    protected function buildItem($product, DemoContext $ctx): array
+protected function buildItem($product, DemoContext $ctx, bool $isOpening = true): array
     {
         $hasDisc1 = mt_rand(1, 100) <= 30;  // ~30% with first discount
         $hasDisc2 = mt_rand(1, 100) <= 10;  // ~10% with second discount
@@ -161,12 +161,12 @@ class PurchasingScenario implements Scenario
         $unitId = $this->resolvePurchaseUnit($product);
         $factor = $unitId === $baseUnitId ? 1.0 : $this->conversionFactor($product, $unitId);
 
-        // When receiving in a non-base unit, purchase_price is per purchase unit
-        // (e.g. per Dus = price_per_pcs * factor). Quantity is in purchase unit.
+        // Quantities: opening 20-60, restock 20-40 per product in base units
         if ($unitId === $baseUnitId) {
-            $qty   = (int) mt_rand(20, 60);
+            $qty = (int) mt_rand($isOpening ? 20 : 20, $isOpening ? 60 : 40);
             $price = $pricePerBase;
         } else {
+            // When receiving in purchase unit (e.g., Dus): 2-5 units
             $qty   = (int) mt_rand(2, 5);
             $price = (int) round($pricePerBase * $factor);
         }
@@ -265,22 +265,27 @@ class PurchasingScenario implements Scenario
     {
         $ctx->as('gudang');
 
-        // Don't pay receivings from the last 10 days of the simulation
-        $lastDay = $ctx->scale === 'small'
+        // Payment window per scale:
+        // Small (07-01 to 07-10): pay 3-5 days after receiving, leave last 2 days unpaid
+        // Large (07-01 to 09-24): pay 7-30 days after receiving, leave last 10 days unpaid
+        $isSmall = $ctx->scale === 'small';
+        $lastDay = $isSmall
             ? Carbon::parse('2026-07-10')
             : Carbon::parse('2026-09-24');
 
-        $recentCutoff = $lastDay->copy()->subDays(10);
+        $recentCutoff = $lastDay->copy()->subDays($isSmall ? 2 : 10);
+        $minAge = $isSmall ? 3 : 7;
+        $maxAge = $isSmall ? 5 : 30;
 
         foreach ($this->unpaidReceivings as $key => $receiving) {
             // Fix: earlier->diffInDays(later) gives positive age (Carbon 3.11 is signed)
             $age = (int) $receiving['created_at']->diffInDays($date);
 
-            if ($age < 7 || $age > 30) {
+            if ($age < $minAge || $age > $maxAge) {
                 continue;
             }
 
-            // Skip if within last 10 days of simulation
+            // Skip if within last N days of simulation
             if ($receiving['created_at']->gte($recentCutoff)) {
                 continue;
             }
@@ -336,12 +341,14 @@ class PurchasingScenario implements Scenario
         }
 
         // Spread returns over the whole run, not just first 15 days
-        // Probabilistic: ~5% chance per day after day 3
+        // Small scale: ~20% chance (1 return needed in ~7 eligible days)
+        // Large scale: ~5% chance (4 returns needed in ~84 eligible days)
+        $chance = ($ctx->scale === 'small') ? 20 : 5;
         if ($date->lt('2026-07-04')) {
             return;
         }
 
-        if (mt_rand(1, 100) > 5) {
+        if (mt_rand(1, 100) > $chance) {
             return;
         }
 
