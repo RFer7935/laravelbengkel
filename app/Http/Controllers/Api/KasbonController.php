@@ -28,7 +28,24 @@ class KasbonController extends Controller
             $query->where('employee_id', $request->input('employee_id'));
         }
 
-        return response()->json($query->latest()->get());
+        $kasbons = $query->latest()->get();
+
+        // Dashboard-pegawai "Total Kasbon (Kasbon berjalan)" = approved only.
+        // Paid = already deducted from payroll (not outstanding); pending/rejected
+        // are not disbursed. Old callers (cashier/attendance, admin/employee) never
+        // send summary=1, so the plain array shape is preserved for them.
+        if ($request->boolean('summary') && $request->filled('employee_id')) {
+            $totalApproved = Kasbon::where('employee_id', $request->input('employee_id'))
+                ->where('status', 'approved')
+                ->sum('amount');
+
+            return response()->json([
+                'data'            => $kasbons,
+                'total_approved'  => (float) $totalApproved,
+            ]);
+        }
+
+        return response()->json($kasbons);
     }
 
     public function store(Request $request): JsonResponse

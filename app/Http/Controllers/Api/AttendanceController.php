@@ -31,10 +31,53 @@ class AttendanceController extends Controller
 
         if ($request->filled('month')) {
             $query->whereYear('date', substr($request->input('month'), 0, 4))
-                  ->whereMonth('date', substr($request->input('month'), 5, 2));
+                ->whereMonth('date', substr($request->input('month'), 5, 2));
         }
 
-        return response()->json($query->orderBy('employee_id')->get());
+        $attendances = $query->orderBy('employee_id')->get();
+
+        // Dashboard-pegawai helper: when summary=1, also return present-type counts
+        // (present-type = 'Hadir') so the counters have a server-tested source.
+        // Old shape (plain array) is preserved for all other callers (cashier/attendance,
+        // pos-transaction, admin/employee, dashboard-cashier) which expect Array.isArray().
+        if ($request->boolean('summary') && $request->filled('employee_id')) {
+            $now = Carbon::now();
+            $n = (int) $now->format('N'); // 1=Mon .. 7=Sun
+            $weekStart = $now->copy()->subDays($n - 1)->startOfDay();
+            $weekEnd = $weekStart->copy()->addDay(7);
+
+            $month = $request->filled('month')
+                ? $request->input('month')
+                : $now->format('Y-m');
+            $year = substr($month, 0, 4);
+            $mon = substr($month, 5, 2);
+
+            $base = Attendance::where('employee_id', $request->input('employee_id'));
+
+            $weekly = (clone $base)
+                ->whereDate('date', '>=', $weekStart->toDateString())
+                ->whereDate('date', '<', $weekEnd->toDateString())
+                ->where('status', 'Hadir')
+                ->count();
+
+            $monthly = (clone $base)
+                ->whereYear('date', $year)
+                ->whereMonth('date', $mon)
+                ->where('status', 'Hadir')
+                ->count();
+
+            return response()->json([
+                'data'    => $attendances,
+                'summary' => [
+                    'weekly'      => $weekly,
+                    'monthly'     => $monthly,
+                    'week_start'  => $weekStart->toDateString(),
+                    'month'       => $month,
+                ],
+            ]);
+        }
+
+        return response()->json($attendances);
     }
 
     public function store(Request $request): JsonResponse
