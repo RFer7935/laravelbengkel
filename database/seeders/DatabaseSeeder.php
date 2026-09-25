@@ -87,7 +87,6 @@ class DatabaseSeeder extends Seeder
         // Employee seeder perlu dijalankan setelah user dibuat (butuh mencari user by username)
         $this->call([
             EmployeeSeeder::class,
-            StockBatchSeeder::class,
         ]);
     }
 }
