@@ -24,10 +24,40 @@ class MasterDataScenario implements Scenario
 {
     public function setup(DemoContext $ctx): void
     {
+        $this->createWarehouses($ctx);
         $this->createProducts($ctx);
         $this->createSuppliers($ctx);
         $this->createCustomers($ctx);
         $this->createEmployees($ctx);
+    }
+
+    /**
+     * Create 3 warehouses (one per entity) via API.
+     */
+    protected function createWarehouses(DemoContext $ctx): void
+    {
+        $entities = DB::table('entities')->get();
+
+        foreach ($entities as $i => $entity) {
+            // Use entity name directly (entities are named 'Gudang A', 'Gudang B', 'Gudang C')
+            $warehouseName = $entity->name;
+            $warehouseCode = 'WH-' . substr($entity->name, -1); // WH-A, WH-B, WH-C
+
+            // Check if warehouse already exists for this entity
+            if (DB::table('warehouses')->where('entity_id', $entity->id)->exists()) {
+                continue;
+            }
+
+            $resp = $ctx->post('/warehouses', [
+                'name' => $warehouseName,
+                'code' => $warehouseCode,
+                'entity_id' => $entity->id,
+                'address' => 'Jl. Gudang ' . $entity->name . ' No. ' . ($i + 1),
+                'is_active' => true,
+            ]);
+
+            // Warehouse is already created via API; nothing more needed.
+        }
     }
 
     public function day(Carbon $date, DemoContext $ctx): void

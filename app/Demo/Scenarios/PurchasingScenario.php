@@ -85,8 +85,8 @@ class PurchasingScenario implements Scenario
             $partitioned[$i % 3][] = $product;
         }
 
-        $dayOfYear = (int) $date->copy()->sub('2026-07-01')->days; // 0, 1, 2
-        $dayOffset = min($dayOfYear, 2);
+        $dayOffset = (int) \Carbon\Carbon::parse('2026-07-01')->startOfDay()->diffInDays($date->copy()->startOfDay());
+        $dayOffset = min($dayOffset, 2);
         $toReceive = $partitioned[$dayOffset];
 
         if (empty($toReceive)) {
