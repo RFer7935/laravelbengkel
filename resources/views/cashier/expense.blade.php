@@ -135,7 +135,7 @@
                             <div id="preview-file-info" class="hidden w-full h-full bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center p-4 text-slate-500">
                                 <div id="preview-file-icon" class="w-12 h-12 mb-2 text-slate-400">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-12 h-12">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2H8a2 2 0 00-2 2v8a2 2 0 022 2h8m0 0v8a2 2 0 01-2 2H8a2 2 0 01-2-2v-8h16" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                     </svg>
                                 </div>
                                 <div id="preview-file-name" class="text-sm font-medium text-slate-600"></div>
