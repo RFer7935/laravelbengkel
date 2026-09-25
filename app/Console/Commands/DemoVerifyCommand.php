@@ -211,62 +211,57 @@ class DemoVerifyCommand extends Command
                 continue;
             }
 
-            // Get document ids matching the status filter
-            $query = DB::table($table)->select('id');
-            if ($statusCol !== null && $statusVal !== null) {
-                $query->where($statusCol, $statusVal);
-            }
+            // Count total matching documents
+            $totalDocs = DB::table($table)
+                ->when($statusCol !== null && $statusVal !== null,
+                    fn($q) => $q->where($statusCol, $statusVal))
+                ->count();
 
-            $totalDocs = $query->count();
             if ($totalDocs === 0) {
                 $this->line("PASS check4-{$label}: missing=0 of 0");
                 continue;
             }
 
-            // For voided sales: the reversal journal has reference_type=JournalEntry::class
-            // and reference_id = original journal_entry.id. The original JE has
-            // reference_type=Sale::class and reference_id=sale.id.
-            if ($refType === 'App\Models\JournalEntry') {
-                $missing = 0;
-                $ids = $query->pluck('id')->all();
-                foreach ($ids as $saleId) {
-                    $origEntryId = DB::table('journal_entries')
-                        ->where('reference_type', 'App\Models\Sale')
-                        ->where('reference_id', $saleId)
-                        ->value('id');
-                    if ($origEntryId === null) {
-                        $missing++;
-                        continue;
-                    }
-                    $hasReversal = DB::table('journal_entries')
-                        ->where('reference_type', 'App\Models\JournalEntry')
-                        ->where('reference_id', $origEntryId)
-                        ->exists();
-                    if (! $hasReversal) {
-                        $missing++;
-                    }
-                }
-                $count = $missing;
-            } else {
-                // Standard: count documents without a matching journal entry
-                $inClause = str_repeat('?,', count($documentIds = $query->pluck('id')->all()) - 1) . '?';
-                $bindings = array_merge([$refType], $documentIds);
-                $rows = DB::select("
-                    SELECT d.id
-                    FROM (
-                        SELECT id FROM {$table}
-                        " . ($statusCol !== null && $statusVal !== null ? "WHERE {$statusCol} = ?" : "") . "
-                    ) d
-                    LEFT JOIN journal_entries je
-                      ON je.reference_type = ?
-                      AND je.reference_id = d.id
-                    WHERE je.id IS NULL
-                ", $bindings);
-                $count = count($rows);
-                $documentIds = $totalDocs;
+            // Build WHERE clause and bindings
+            $whereClause = '';
+            $bindings = [];
+            if ($statusCol !== null && $statusVal !== null) {
+                $whereClause = "d.{$statusCol} = ? AND ";
+                $bindings[] = $statusVal;
             }
 
-            $status = $count === 0 ? 'PASS' : 'FAIL';
+            if ($refType === 'App\Models\JournalEntry') {
+                // Voided sales: need BOTH original JE (ref=Sale) AND reversal JE (ref=JournalEntry).
+                // The reversal's reference_id points to the original JE's id.
+                $bindings[] = $refType;          // rev.reference_type
+                $bindings[] = 'App\\Models\\Sale'; // orig.reference_type
+                $count = DB::select("
+                    SELECT COUNT(*) AS missing
+                    FROM {$table} d
+                    WHERE {$whereClause}NOT EXISTS (
+                        SELECT 1 FROM journal_entries rev
+                        JOIN journal_entries orig
+                          ON orig.id = rev.reference_id
+                         AND orig.reference_type = ?
+                        WHERE rev.reference_type = ?
+                          AND orig.reference_id = d.id
+                    )
+                ", $bindings)[0]->missing;
+            } else {
+                // Standard: count documents without a matching journal entry
+                $bindings[] = $refType;
+                $count = DB::select("
+                    SELECT COUNT(*) AS missing
+                    FROM {$table} d
+                    WHERE {$whereClause}NOT EXISTS (
+                        SELECT 1 FROM journal_entries je
+                        WHERE je.reference_type = ?
+                          AND je.reference_id = d.id
+                    )
+                ", $bindings)[0]->missing;
+            }
+
+            $status = $count == 0 ? 'PASS' : 'FAIL';
             $this->line("{$status} check4-{$label}: missing={$count} of {$totalDocs}");
 
             if ($count > 0) {

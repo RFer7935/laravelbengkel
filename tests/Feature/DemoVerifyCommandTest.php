@@ -279,4 +279,113 @@ class DemoVerifyCommandTest extends TestCase
             ->assertExitCode(1)
             ->expectsOutputToContain('FAIL check3b-negative-cash');
     }
+
+    // (g) goods_receiving WITH matching journal → check4-goods_receivings PASS
+    public function test_goods_receiving_with_journal_passes_check4(): void
+    {
+        $this->actingAs($this->kasir());
+
+        $entityId = Entity::first()->id;
+        $supplier = \App\Models\Supplier::first();
+
+        // Create goods_receiving row
+        $receivingId = DB::table('goods_receivings')->insertGetId([
+            'receipt_number' => 'RCV-TEST-01',
+            'entity_id' => $entityId,
+            'supplier_id' => $supplier->id,
+            'received_by' => User::first()->id,
+            'received_date' => '2026-07-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Create a balanced journal linked to it via reference_type/reference_id
+        $journalService = app(JournalService::class);
+        $journalService->createEntry(
+            [
+                'entry_date' => '2026-07-01',
+                'posting_period' => '2026-07',
+                'entity_id' => $entityId,
+                'reference_type' => 'App\Models\GoodsReceiving',
+                'reference_id' => $receivingId,
+                'description' => 'Test receiving journal',
+            ],
+            [
+                ['account_code' => '1-2010', 'debit' => 50000],
+                ['account_code' => '2-1101', 'credit' => 50000],
+            ]
+        );
+
+        // check4-goods_receivings should show PASS (1 doc has matching journal)
+        $this->artisan('demo:verify')
+            ->expectsOutputToContain('PASS check4-goods_receivings: missing=0 of 1');
+    }
+
+    // (h) goods_receiving WITHOUT journal → exit 1, "FAIL check4-goods_receivings: missing=1"
+    public function test_goods_receiving_without_journal_fails_check4(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        $entityId = Entity::first()->id;
+        $supplier = \App\Models\Supplier::first();
+
+        // Create goods_receiving WITHOUT any journal
+        DB::table('goods_receivings')->insertGetId([
+            'receipt_number' => 'RCV-TEST-NO-JRN',
+            'entity_id' => $entityId,
+            'supplier_id' => $supplier->id,
+            'received_by' => User::first()->id,
+            'received_date' => '2026-07-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->artisan('demo:verify')
+            ->assertExitCode(1)
+            ->expectsOutputToContain('FAIL check4-goods_receivings: missing=1 of 1');
+    }
+
+    // (i) approved expense without journal → FAIL check4-approved_expenses;
+    //     pending expense without journal → not counted
+    public function test_approved_expense_without_journal_fails_check4(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        $entityId = Entity::first()->id;
+        $userId = User::first()->id;
+
+        // Approved expense without journal → should be counted as missing
+        DB::table('expenses')->insert([
+            'entity_id' => $entityId,
+            'description' => 'Approved expense no journal',
+            'category' => 'ATK',
+            'amount' => 50000,
+            'allocation_type' => 'Andi',
+            'status' => 'approved',
+            'expense_date' => '2026-07-01',
+            'created_by' => $userId,
+            'approved_by' => $userId,
+            'approved_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Pending expense without journal → should NOT be counted (status != approved)
+        DB::table('expenses')->insert([
+            'entity_id' => $entityId,
+            'description' => 'Pending expense no journal',
+            'category' => 'ATK',
+            'amount' => 30000,
+            'allocation_type' => 'Andi',
+            'status' => 'pending',
+            'expense_date' => '2026-07-01',
+            'created_by' => $userId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->artisan('demo:verify')
+            ->assertExitCode(1)
+            ->expectsOutputToContain('FAIL check4-approved_expenses: missing=1 of 1');
+    }
 }
