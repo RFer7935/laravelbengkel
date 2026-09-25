@@ -478,17 +478,32 @@ class ReportController extends Controller
         // 4. Kasbon berjalan (approved only, not paid - paid means deducted from payroll)
         $kasbonBerjalan = Kasbon::where('status', 'approved')->sum('amount');
 
-        // 5. Omzet last month (full previous month) for growth calculation
+        // 5. Omzet last month (full previous month) for reference
         $lastMonthStart = $startOfMonth->copy()->subMonth()->startOfMonth();
         $lastMonthEnd = $startOfMonth->copy()->subMonth()->endOfMonth();
         $omzetLastMonth = Sale::where('status', 'completed')
             ->whereBetween('created_at', [$lastMonthStart, $lastMonthEnd])
             ->sum('grand_total');
 
-        // 6. Growth badge: (current_month - last_month) / last_month * 100
-        // Hide badge when last month is 0
-        $growth = $omzetLastMonth > 0
-            ? round((($monthlyOmset - $omzetLastMonth) / $omzetLastMonth) * 100, 1)
+        // 6. Growth badge: month-to-date vs SAME period last month (clamp day to last month's length).
+        // E.g. if today is Sep 25, compare Sep 1-25 with Aug 1-25.
+        $growthPeriodEnd = $now->copy()->startOfDay();
+        $growthLastPeriodEnd = $startOfMonth->copy()->subMonth()->addDays($now->day - 1)->endOfDay();
+        // Clamp: if last month doesn't have this day, use end of last month
+        if ($growthLastPeriodEnd > $lastMonthEnd) {
+            $growthLastPeriodEnd = $lastMonthEnd->copy();
+        }
+
+        $growthCurrentPeriod = Sale::where('status', 'completed')
+            ->whereBetween('created_at', [$startOfMonth, $growthPeriodEnd])
+            ->sum('grand_total');
+        $growthLastPeriod = Sale::where('status', 'completed')
+            ->whereBetween('created_at', [$lastMonthStart, $growthLastPeriodEnd])
+            ->sum('grand_total');
+
+        // Growth: (current_period - last_period) / last_period * 100. Hide badge when last period is 0.
+        $growth = $growthLastPeriod > 0
+            ? round((($growthCurrentPeriod - $growthLastPeriod) / $growthLastPeriod) * 100, 1)
             : null;
 
         // 7. Monthly chart data (last 5 months)

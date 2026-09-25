@@ -270,6 +270,16 @@
             return m + ' menit';
         }
 
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function getGaugeColor(percent) {
             if (percent < 50) return { bar: 'from-emerald-400 to-emerald-600', label: 'bg-emerald-50 text-emerald-600' };
             if (percent < 75) return { bar: 'from-amber-400 to-amber-600', label: 'bg-amber-50 text-amber-600' };
@@ -323,16 +333,16 @@
                  const kasbonEl = document.getElementById('stat-kasbon');
                  if (kasbonEl) kasbonEl.innerText = formatRp(data.kasbon_berjalan || 0);
 
-                 // Growth badge
-                 const growthEl = document.getElementById('stat-omset-growth');
-                 if (data.growth !== null && data.omzet_last_month > 0) {
-                     const sign = data.growth >= 0 ? '+' : '';
-                     growthEl.textContent = sign + data.growth + '%';
-                     growthEl.className = 'text-xs font-extrabold ml-1.5 ' + (data.growth >= 0 ? 'text-[#12A26A]' : 'text-rose-500');
-                     growthEl.classList.remove('hidden');
-                 } else {
-                     growthEl.classList.add('hidden');
-                 }
+// Growth badge - growth can be null (hidden) or a number (positive or negative)
+                  const growthEl = document.getElementById('stat-omset-growth');
+                  if (data.growth !== null) {
+                      const sign = data.growth >= 0 ? '+' : '';
+                      growthEl.textContent = sign + data.growth + '%';
+                      growthEl.className = 'text-xs font-extrabold ml-1.5 ' + (data.growth >= 0 ? 'text-[#12A26A]' : 'text-rose-500');
+                      growthEl.classList.remove('hidden');
+                  } else {
+                      growthEl.classList.add('hidden');
+                  }
 
                  const chartData = data.chart || [];
                  if (chartData.length > 0) renderChart(chartData);
@@ -359,11 +369,12 @@
                 feedEl.innerHTML = items.map(item => {
                     const isExpense = item.type === 'expense';
                     const amount = formatRp(item.amount || 0);
-                    const what = isExpense ? item.description : item.description;
-                    const who = isExpense ? item.creator_name : (item.employee_name || item.creator_name || 'Tidak diketahui');
-                    const date = item.created_at || '';
+                    const what = escapeHtml(isExpense ? item.description : item.description);
+                    const who = escapeHtml(isExpense ? (item.creator_name ?? 'Tidak diketahui') : (item.employee_name || item.creator_name || 'Tidak diketahui'));
+                    const date = escapeHtml(item.created_at || '');
+                    const link = escapeHtml(item.link || '#');
 
-                    return `<a href="${item.link}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">
+                    return `<a href="${link}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">
                         <div class="flex gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
                             <div>

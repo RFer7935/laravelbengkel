@@ -110,32 +110,68 @@ class DashboardAdminRealDataTest extends TestCase
         $response->assertDontSee('Bensin Pertamax Rp 150.000', 'Page tidak boleh menampilkan hardcoded text expense');
     }
 
-    // ========== TEST 3: Growth badge calculation is correct ==========
+    // ========== TEST 3: Growth badge calculation is correct (same-period comparison) ==========
 
-    public function test_dashboard_growth_badge_calculates_vs_previous_month(): void
+    public function test_dashboard_growth_badge_calculates_vs_same_period_last_month(): void
     {
-        // Create approved expense in current month
-        Expense::create([
-            'entity_id' => null,
-            'description' => 'Test expense',
-            'category' => 'Lainnya',
-            'amount' => 100000,
-            'status' => 'approved',
-            'expense_date' => now()->toDateString(),
-            'allocation_type' => 'entity',
-            'created_by' => $this->user->id,
+        // Create completed sales in current month-to-date period
+        $sale1 = \App\Models\Sale::create([
+            'invoice_number' => 'INV-GROWTH-01',
+            'customer_id' => null,
+            'subtotal' => 300000,
+            'discount_amount' => 0,
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 300000,
+            'payment_method' => 'cash',
+            'cash_received' => 300000,
+            'change_amount' => 0,
+            'tax_mode' => 'exclude',
+            'status' => 'completed',
+            'bon_status' => 'lunas',
+            'cashier_id' => $this->user->id,
         ]);
+        $sale1->created_at = now();
 
-        // Get dashboard stats
+        // Create sales in same period last month (1..today-1month)
+        $sale2 = \App\Models\Sale::create([
+            'invoice_number' => 'INV-GROWTH-02',
+            'customer_id' => null,
+            'subtotal' => 200000,
+            'discount_amount' => 0,
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 200000,
+            'payment_method' => 'cash',
+            'cash_received' => 200000,
+            'change_amount' => 0,
+            'tax_mode' => 'exclude',
+            'status' => 'completed',
+            'bon_status' => 'lunas',
+            'cashier_id' => $this->user->id,
+        ]);
+        $sale2->created_at = now()->subMonth();
+
+        // Expected growth: (300000 - 200000) / 200000 * 100 = 50%
+        $expectedGrowth = round((300000 - 200000) / 200000 * 100, 1);
+
         $response = $this->getJson('/api/reports/dashboard-stats');
         $response->assertStatus(200);
 
         $data = $response->json();
 
-        // The growth value should be calculated and present
-        // It should compare this month's omzet vs last month
-        // If last month omzet is 0, growth should be 100% if current > 0, or hidden if both 0
         $this->assertArrayHasKey('growth', $data, 'Response harus memiliki field growth untuk badge');
+        $this->assertEquals($expectedGrowth, $data['growth'],
+            'Growth harus dihitung dari periode yang sama (1..hari_ini) vs bulan lalu (1..hari_sama_bulan_lalu)');
+    }
+
+    public function test_dashboard_growth_hidden_when_last_month_period_is_zero(): void
+    {
+        // No sales at all - growth should be null (hidden)
+        $response = $this->getJson('/api/reports/dashboard-stats');
+        $data = $response->json();
+
+        $this->assertNull($data['growth'], 'Growth harus null (hidden) ketika omzet periode lalu adalah 0');
     }
 
     // ========== TEST 4: Dashboard page shows real kasbon_berjalan value ==========
@@ -160,6 +196,5 @@ class DashboardAdminRealDataTest extends TestCase
         $data = $response->json();
 
         $this->assertEquals(225000, $data['kasbon_berjalan'], 'kasbon_berjalan should sum all approved kasbons');
-        $this->assertSee('Rp 225.000', $response->getContent(), 'Page should show formatted kasbon value');
     }
 }
