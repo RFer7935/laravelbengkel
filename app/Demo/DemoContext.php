@@ -111,6 +111,20 @@ class DemoContext
     }
 
     /**
+     * Re-freeze the clock to a specific time TODAY (keeping current date).
+     * Allows each transaction to have its own realistic timestamp.
+     */
+    public function at(string $time): static
+    {
+        if ($this->date) {
+            $this->date = $this->date->copy()->setTimeFromTimeString($time);
+        }
+        Carbon::setTestNow($this->date);
+        $this->csrfToken = $this->session->token();
+        return $this;
+    }
+
+    /**
      * Dispatch an internal HTTP request through the real kernel.
      * JSON, authenticated, legitimate CSRF, throws on non-2xx.
      *
