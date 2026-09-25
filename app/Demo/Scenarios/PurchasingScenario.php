@@ -153,21 +153,29 @@ class PurchasingScenario implements Scenario
         $hasDisc1 = mt_rand(1, 100) <= 30;  // ~30% with first discount
         $hasDisc2 = mt_rand(1, 100) <= 10;  // ~10% with second discount
 
-        // purchase_price derives from product's price_tier_1 (60-75%)
+        // purchase_price per BASE unit derives from product's price_tier_1 (60-75%)
         $tier1 = (float) ($product->price_tier_1 ?? 0);
-        $purchasePrice = max(1, (int) ($tier1 * (mt_rand(60, 75) / 100)));
+        $pricePerBase = max(1, (int) ($tier1 * (mt_rand(60, 75) / 100)));
 
-        // Quantities: opening 20-60, restock 20-40 per product (base units)
-        $qty = (int) mt_rand(20, 60);
-
-        // Unit: use purchase unit ONLY if product has its own unit conversions
+        $baseUnitId = (int) $product->base_unit_id;
         $unitId = $this->resolvePurchaseUnit($product);
+        $factor = $unitId === $baseUnitId ? 1.0 : $this->conversionFactor($product, $unitId);
+
+        // When receiving in a non-base unit, purchase_price is per purchase unit
+        // (e.g. per Dus = price_per_pcs * factor). Quantity is in purchase unit.
+        if ($unitId === $baseUnitId) {
+            $qty   = (int) mt_rand(20, 60);
+            $price = $pricePerBase;
+        } else {
+            $qty   = (int) mt_rand(2, 5);
+            $price = (int) round($pricePerBase * $factor);
+        }
 
         return [
             'product_id'              => $product->id,
             'quantity'              => $qty,
             'unit_id'               => $unitId,
-            'purchase_price'        => $purchasePrice,
+            'purchase_price'        => $price,
             'discount_percent'      => $hasDisc1 ? mt_rand(5, 15) : 0,
             'second_discount_percent' => $hasDisc2 ? mt_rand(5, 10) : 0,
             'sort_order'            => 0,
@@ -193,6 +201,19 @@ class PurchasingScenario implements Scenario
         }
 
         return (int) $product->base_unit_id;
+    }
+
+    /**
+     * Get the conversion factor (base units per 1 purchase unit) using
+     * UnitConversionService, confirming the service's resolution logic.
+     */
+    protected function conversionFactor($product, int $unitId): float
+    {
+        /** @var \App\Services\UnitConversionService $ucs */
+        $ucs = app(\App\Services\UnitConversionService::class);
+        $productModel = \App\Models\Product::find($product->id);
+
+        return $ucs->factorToBase($productModel, $unitId);
     }
 
     protected function sendReceiving(
