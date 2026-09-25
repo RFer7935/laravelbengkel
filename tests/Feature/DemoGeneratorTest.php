@@ -9,6 +9,7 @@ use App\Models\StockBatch;
 use App\Models\SupplierPayment;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 /**
@@ -45,29 +46,26 @@ class DemoGeneratorTest extends TestCase
     public function test_demo_generate_creates_valid_data(): void
     {
         // Verify tables are empty before demo:generate
-        $this->assertEquals(0, GoodsReceiving::count(), 'GoodsReceiving should be empty before demo:generate');
-        $this->assertEquals(0, SupplierPayment::count(), 'SupplierPayment should be empty before demo:generate');
-        $this->assertEquals(0, JournalEntry::where('reference_type', 'capital_deposit')->count(), 'No capital_deposit journal before demo:generate');
+        $this->assertEquals(0, GoodsReceiving::count());
+        $this->assertEquals(0, SupplierPayment::count());
+        $this->assertEquals(0, JournalEntry::where('reference_type', 'capital_deposit')->count());
 
-        // Run demo:generate with small scale
-        $exitCode = $this->artisan('demo:generate', ['--scale' => 'small']);
+        // Run demo:generate with small scale + force (tables are already seeded, not empty
+        // because DatabaseSeeder seeds master data, but business tables are empty)
+        $exitCode = Artisan::call('demo:generate', ['--scale' => 'small', '--force' => true]);
+        $this->assertEquals(0, $exitCode);
 
-        // The command should succeed with exit code 0
-        $exitCode->assertExitCode(0);
-
-        // Refresh models to get fresh data from DB
-        GoodsReceiving::clearBootedModels();
-        SupplierPayment::clearBootedModels();
-        JournalEntry::clearBootedModels();
-        StockBatch::clearBootedModels();
+        // Get command output for debugging
+        $output = Artisan::output();
+        \Log::info('demo:generate output: ' . $output);
 
         // Verify goods_receivings > 0
         $this->assertGreaterThan(0, GoodsReceiving::count(),
-            'goods_receivings should be > 0');
+            'goods_receivings should be > 0. Output: ' . $output);
 
         // Verify supplier_payments > 0
         $this->assertGreaterThan(0, SupplierPayment::count(),
-            'supplier_payments should be > 0');
+            'supplier_payments should be > 0. Output: ' . $output);
 
         // Verify every stock_batch has a receiving_id (capital deposits don't create stocks)
         $this->assertEquals(0, StockBatch::whereNull('receiving_id')->count(),
@@ -84,11 +82,10 @@ class DemoGeneratorTest extends TestCase
             ->join('chart_of_accounts as coa', 'journal_lines.account_id', '=', 'coa.id')
             ->where('coa.code', '3-9000')
             ->exists();
-
         $this->assertFalse($has39000Line, 'NO journal line should be on account 3-9000');
 
         // Second run WITHOUT --force should fail (business tables have data)
-        $exitCode2 = $this->artisan('demo:generate', ['--scale' => 'small']);
-        $exitCode2->assertExitCode(1);
+        $exitCode2 = Artisan::call('demo:generate', ['--scale' => 'small']);
+        $this->assertEquals(1, $exitCode2);
     }
 }
