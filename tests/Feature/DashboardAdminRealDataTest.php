@@ -130,8 +130,8 @@ class DashboardAdminRealDataTest extends TestCase
             'status' => 'completed',
             'bon_status' => 'lunas',
             'cashier_id' => $this->user->id,
+            'created_at' => now(),
         ]);
-        $sale1->created_at = now();
 
         // Create sales in same period last month (1..today-1month)
         $sale2 = \App\Models\Sale::create([
@@ -149,8 +149,8 @@ class DashboardAdminRealDataTest extends TestCase
             'status' => 'completed',
             'bon_status' => 'lunas',
             'cashier_id' => $this->user->id,
+            'created_at' => now()->subMonth(),
         ]);
-        $sale2->created_at = now()->subMonth();
 
         // Expected growth: (300000 - 200000) / 200000 * 100 = 50%
         $expectedGrowth = round((300000 - 200000) / 200000 * 100, 1);
