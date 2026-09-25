@@ -72,7 +72,7 @@ class DemoContext
         Auth::login($user);
         $this->session->save();
 
-        // Auth::login() may migrate/regenerate the session id; re-read token.
+        // Auth::login() may migrate/regenerate the session id; re-read token and id.
         $this->csrfToken = $this->session->token();
 
         return $this;
@@ -94,8 +94,30 @@ class DemoContext
     }
 
     /**
+     * Get the current session cookie name (e.g., 'laravel_session').
+     * Required for CSRF verification to find the session in real HTTP requests.
+     */
+    public function getSessionCookieName(): string
+    {
+        return $this->session->getName();
+    }
+
+    /**
+     * Get the current session ID (used as cookie value).
+     */
+    public function getSessionCookieValue(): string
+    {
+        return $this->session->getId();
+    }
+
+    /**
      * Dispatch an internal HTTP request through the real kernel.
      * JSON, authenticated, legitimate CSRF, throws on non-2xx.
+     *
+     * NOTE: Session cookie MUST be set in the request for CSRF/VerifyCsrfToken
+     * to work in a real (non-phpunit) environment. Under phpunit, CSRF is
+     * disabled, but in CLI/artisan context the cookie is required for the
+     * session middleware to locate the correct session store.
      */
     private function dispatch(string $method, string $path, array $payload = []): array
     {
@@ -116,8 +138,13 @@ class DemoContext
             $request->headers->set('Content-Type', 'application/json');
         }
 
-        // Attach the authenticated session so StartSession, VerifyCsrfToken
-        // and Auth middleware all see the same session + user.
+        // Set session cookie in request header — critical for CSRF verification
+        // especially when session has been migrated (e.g., after Auth::login()).
+        $cookieName = $this->session->getName();
+        $cookieValue = $this->session->getId();
+        $request->headers->set('Cookie', "{$cookieName}={$cookieValue}");
+
+        // Attach the authenticated session for middleware to use.
         $request->setLaravelSession($this->session);
 
         $kernel   = app('Illuminate\Contracts\Http\Kernel');
