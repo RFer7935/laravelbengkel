@@ -25,7 +25,7 @@
                 </div>
                 <div class="bg-white border border-slate-100 rounded-2xl px-5 py-3 text-center shadow-sm">
                     <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Pengeluaran Hari Ini</span>
-                    <span id="total-expense" class="text-lg font-extrabold text-rose-600 mt-0.5 block">Rp 375.000</span>
+                    <span id="total-expense" class="text-lg font-extrabold text-rose-600 mt-0.5 block">Rp 0</span>
                 </div>
             </div>
 
@@ -84,7 +84,7 @@
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Unggah Struk / Bukti Kwitansi</label>
                                     <div class="relative flex items-center">
-                                        <input type="file" id="receipt-file" accept="image/*" onchange="previewReceipt(event)" class="hidden">
+                                        <input type="file" id="receipt-file" accept=".pdf,image/*" onchange="previewReceipt(event)" class="hidden">
                                         <label for="receipt-file" class="w-full px-4 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-slate-500 text-sm flex items-center justify-center gap-2 cursor-pointer hover:border-emerald-500 hover:text-emerald-700 hover:bg-emerald-50/20 transition-all">
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 group-hover:text-emerald-600">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
@@ -131,45 +131,15 @@
                             <!-- Real selected image preview -->
                             <img id="preview-image" src="" alt="Preview struk" class="hidden w-full h-full object-contain rounded-xl">
 
-                            <!-- Styled Simulated Mockup Receipt (Hidden by default, shown after file selected) -->
-                            <div id="preview-mockup" class="hidden w-full h-full bg-white text-left p-6 font-mono text-xs text-slate-700 flex flex-col justify-between shadow-inner rounded-xl border border-slate-200/50">
-                                <div>
-                                    <div class="text-center font-bold text-sm tracking-tight text-slate-800">SPBU COCO 31.1234</div>
-                                    <div class="text-center text-[10px] text-slate-400 mt-0.5">JL. RAYA SERPONG KM 8, TANGERANG</div>
-                                    <div class="border-b border-dashed border-slate-300 my-3"></div>
-                                    
-                                    <div class="flex justify-between text-[10px] text-slate-500">
-                                        <span>TANGGAL: 25/05/2026</span>
-                                        <span>WAKTU: 14:10</span>
-                                    </div>
-                                    <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
-                                        <span>NO. TRANSAKSI: TX-88273</span>
-                                        <span>PETUGAS: BUDI</span>
-                                    </div>
-                                    <div class="border-b border-dashed border-slate-300 my-3"></div>
-
-                                    <div class="space-y-1.5">
-                                        <div class="flex justify-between font-bold text-slate-800">
-                                            <span id="preview-item-name">BENSIN PERTAMAX</span>
-                                            <span id="preview-item-price">Rp 150.000</span>
-                                        </div>
-                                        <div class="text-[10px] text-slate-400">11.62 LTR x Rp 12.900</div>
-                                    </div>
+                            <!-- Non-image file preview (PDF, etc.) -->
+                            <div id="preview-file-info" class="hidden w-full h-full bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center p-4 text-slate-500">
+                                <div id="preview-file-icon" class="w-12 h-12 mb-2 text-slate-400">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-12 h-12">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2H8a2 2 0 00-2 2v8a2 2 0 022 2h8m0 0v8a2 2 0 01-2 2H8a2 2 0 01-2-2v-8h16" />
+                                    </svg>
                                 </div>
-
-                                <div>
-                                    <div class="border-b border-dashed border-slate-300 my-3"></div>
-                                    <div class="flex justify-between font-extrabold text-sm text-slate-800">
-                                        <span>TOTAL</span>
-                                        <span id="preview-total-price">Rp 150.000</span>
-                                    </div>
-                                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
-                                        <span>BAYAR (CASH)</span>
-                                        <span id="preview-total-paid">Rp 150.000</span>
-                                    </div>
-                                    <div class="border-b border-dashed border-slate-300 my-3"></div>
-                                    <div class="text-center text-[9px] text-slate-400">TERIMA KASIH ATAS KUNJUNGAN ANDA</div>
-                                </div>
+                                <div id="preview-file-name" class="text-sm font-medium text-slate-600"></div>
+                                <div id="preview-file-size" class="text-xs text-slate-400 mt-1"></div>
                             </div>
 
                         </div>
@@ -346,19 +316,32 @@
             if (!file) return;
             document.getElementById('upload-label').innerText = file.name;
             document.getElementById('preview-empty').classList.add('hidden');
-            document.getElementById('preview-mockup').classList.add('hidden');
-            const img = document.getElementById('preview-image');
-            img.src = URL.createObjectURL(file);
-            img.classList.remove('hidden');
+            document.getElementById('preview-image').classList.add('hidden');
+            document.getElementById('preview-file-info').classList.add('hidden');
+            if (file.type.startsWith('image/')) {
+                const img = document.getElementById('preview-image');
+                img.src = URL.createObjectURL(file);
+                img.classList.remove('hidden');
+            } else {
+                document.getElementById('preview-file-name').textContent = file.name;
+                document.getElementById('preview-file-size').textContent = formatFileSize(file.size);
+                document.getElementById('preview-file-info').classList.remove('hidden');
+            }
         };
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
 
         window.resetForm = function() {
             document.getElementById('upload-label').innerText = "Pilih Foto Struk...";
             document.getElementById('preview-empty').classList.remove('hidden');
-            document.getElementById('preview-mockup').classList.add('hidden');
+            document.getElementById('preview-image').classList.add('hidden');
+            document.getElementById('preview-file-info').classList.add('hidden');
             const img = document.getElementById('preview-image');
             img.src = '';
-            img.classList.add('hidden');
         };
 
         window.saveExpense = async function(e) {

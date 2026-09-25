@@ -29,11 +29,11 @@
             <section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Total OPEX Terhitung (Mei)</span>
-                    <span id="total-opex" class="text-2xl font-extrabold text-slate-800 mt-2 block">Rp 2.450.000</span>
+                    <span id="total-opex" class="text-2xl font-extrabold text-slate-800 mt-2 block">Rp 0</span>
                 </div>
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Menunggu Persetujuan</span>
-                    <span id="pending-count" class="text-2xl font-extrabold text-amber-600 mt-2 block">2 Pengajuan</span>
+                    <span id="pending-count" class="text-2xl font-extrabold text-amber-600 mt-2 block">0 Pengajuan</span>
                 </div>
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pembagian Beban</span>

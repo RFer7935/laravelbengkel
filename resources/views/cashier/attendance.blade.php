@@ -27,11 +27,11 @@
                 <div class="flex gap-4">
                     <div class="bg-white border border-slate-100 rounded-2xl px-5 py-3 text-center shadow-sm">
                         <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Hadir Hari Ini</span>
-                        <span id="total-present" class="text-lg font-extrabold text-[#12A26A] mt-0.5 block">4 / 6</span>
+                        <span id="total-present" class="text-lg font-extrabold text-[#12A26A] mt-0.5 block">0 / 0</span>
                     </div>
                     <div class="bg-white border border-slate-100 rounded-2xl px-5 py-3 text-center shadow-sm">
                         <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total Kasbon Pending</span>
-                        <span id="total-kasbon-pending" class="text-lg font-extrabold text-slate-700 mt-0.5 block">Rp 120.000</span>
+                        <span id="total-kasbon-pending" class="text-lg font-extrabold text-slate-700 mt-0.5 block">Rp 0</span>
                     </div>
                 </div>
             </div>
