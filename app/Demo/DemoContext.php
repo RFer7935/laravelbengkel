@@ -138,11 +138,10 @@ class DemoContext
             $request->headers->set('Content-Type', 'application/json');
         }
 
-        // Set session cookie in request header — critical for CSRF verification
-        // especially when session has been migrated (e.g., after Auth::login()).
-        $cookieName = $this->session->getName();
-        $cookieValue = $this->session->getId();
-        $request->headers->set('Cookie', "{$cookieName}={$cookieValue}");
+        // Set session cookie in request cookies — critical for CSRF verification.
+        // Must be encrypted + prefixed so EncryptCookies middleware accepts it.
+        $name = $this->session->getName();
+        $request->cookies->set($name, app('encrypter')->encrypt(\Illuminate\Cookie\CookieValuePrefix::create($name, app('encrypter')->getKey()) . $this->session->getId(), false));
 
         // Attach the authenticated session for middleware to use.
         $request->setLaravelSession($this->session);
