@@ -475,8 +475,8 @@ class ReportController extends Controller
         // 3. Total gaji dibayar
         $totalGaji = Payroll::sum('net_salary');
 
-        // 4. Kasbon berjalan (approved or paid, not rejected)
-        $kasbonBerjalan = Kasbon::whereIn('status', ['approved', 'paid'])->sum('amount');
+        // 4. Kasbon berjalan (approved only, not paid - paid means deducted from payroll)
+        $kasbonBerjalan = Kasbon::where('status', 'approved')->sum('amount');
 
         // 5. Monthly chart data (last 5 months)
         $chartData = [];
