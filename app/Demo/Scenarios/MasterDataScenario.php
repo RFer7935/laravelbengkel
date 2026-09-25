@@ -63,9 +63,9 @@ class MasterDataScenario implements Scenario
         $ctx->at('08:30');
 
         $count = 0;
-        $target = 60;
+        $target = $ctx->scale === 'small' ? 5 : 60; // small: 5 products + 1 service = 6 total
         $serviceCount = 0;
-        $serviceTargets = 6;
+        $serviceTargets = $ctx->scale === 'small' ? 1 : 6;
 
         // Regular products
         foreach ($cats as $catId) {
@@ -174,6 +174,10 @@ class MasterDataScenario implements Scenario
             ['PT Sentosa Jaya', 'Citra', '0818223344', 'Gd. Sentosa Lt. 4, Karawaci'],
         ];
 
+        if ($ctx->scale === 'small') {
+            $supplierData = array_slice($supplierData, 0, 2);
+        }
+
         foreach ($supplierData as $i => $s) {
             $ctx->at('07:30');
             $resp = $ctx->post('/suppliers', [
@@ -202,7 +206,8 @@ class MasterDataScenario implements Scenario
 
         $businessTypes = ['retail', 'bengkel', 'langganan', 'dealer'];
 
-        for ($i = 1; $i <= 40; $i++) {
+        $customerCount = $ctx->scale === 'small' ? 4 : 40;
+        for ($i = 1; $i <= $customerCount; $i++) {
             $ctx->at('07:45');
             $tier = mt_rand(1, 4);
             $resp = $ctx->post('/customers', [

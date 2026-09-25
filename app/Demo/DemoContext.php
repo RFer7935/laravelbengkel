@@ -27,6 +27,8 @@ class DemoContext
 
     public Carbon $date;
 
+    public string $scale = 'large';
+
     /** model_type => [id, id, ...] */
     public array $ids = [];
 

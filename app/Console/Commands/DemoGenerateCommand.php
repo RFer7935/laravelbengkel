@@ -43,6 +43,7 @@ class DemoGenerateCommand extends Command
         $this->info("Generating {$scale} demo dataset (seed {$seed})...");
 
         $ctx = new DemoContext($seed);
+        $ctx->scale = $scale;
 
         // Build ALL scenario instances ONCE (state persists across days).
         $scenarios = [];
