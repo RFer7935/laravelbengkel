@@ -54,13 +54,11 @@ class CapitalScenario implements Scenario
             ->where('username', 'admin_bengkel')
             ->value('id');
 
-        $entityId = DB::table('entities')->value('id');
-
         /** @var JournalService $journalService */
         $journalService = app(JournalService::class);
 
         $entry = [
-            'entity_id'      => $entityId,
+            'entity_id'      => null, // capital deposit at company level (no specific warehouse)
             'reference_type' => 'capital_deposit',
             'reference_id'   => 1,
             'entry_date'     => $date->format('Y-m-d'),
