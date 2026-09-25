@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\GoodsReceiving;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
+use App\Models\PhysicalStockLog;
 use App\Models\StockBatch;
 use App\Models\SupplierPayment;
 use Database\Seeders\DatabaseSeeder;
@@ -67,9 +68,33 @@ class DemoGeneratorTest extends TestCase
         $this->assertGreaterThan(0, SupplierPayment::count(),
             'supplier_payments should be > 0. Output: ' . $output);
 
-        // Verify every stock_batch has a receiving_id (capital deposits don't create stocks)
-        $this->assertEquals(0, StockBatch::whereNull('receiving_id')->count(),
-            'All stock_batches must have a receiving_id');
+        // Provenance assertion: every batch with receiving_id NULL must be either
+        // an opname-surplus batch (PhysicalStockLog opname_surplus for same product+warehouse)
+        // or a transfer destination (another batch of same product+unit_cost with receiving_id in different warehouse)
+
+        $nullReceivingBatches = StockBatch::whereNull('receiving_id')->get(['id', 'product_id', 'warehouse_id', 'unit_cost']);
+
+        $unexplainedIds = [];
+        foreach ($nullReceivingBatches as $batch) {
+            $isOpnameSurplus = PhysicalStockLog::where('product_id', $batch->product_id)
+                ->where('warehouse_id', $batch->warehouse_id)
+                ->where('event_type', 'opname_surplus')
+                ->exists();
+
+            $isTransferDest = StockBatch::where('product_id', $batch->product_id)
+                ->where('unit_cost', $batch->unit_cost)
+                ->whereNotNull('receiving_id')
+                ->where('warehouse_id', '!=', $batch->warehouse_id)
+                ->exists();
+
+            if (! $isOpnameSurplus && ! $isTransferDest) {
+                $unexplainedIds[] = $batch->id;
+            }
+        }
+
+        $this->assertEmpty($unexplainedIds,
+            'All stock_batches with receiving_id NULL must have provenance. Unexplained batch ids: '
+            . implode(',', $unexplainedIds));
 
         // Verify journal_entries with reference_type capital_deposit = 1
         $capitalJournals = JournalEntry::where('reference_type', 'capital_deposit')->count();
