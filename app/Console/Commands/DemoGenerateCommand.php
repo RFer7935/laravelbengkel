@@ -16,12 +16,6 @@ use Illuminate\Support\Facades\DB;
  *
  * Generates a large, realistic demo dataset by sending internal HTTP requests
  * through the real application stack.
- *
- * Contract:
- *   - Day loop: 2026-07-01 .. 2026-09-24 (small: ..2026-07-10)
- *   - Clock frozen per day via Carbon::setTestNow()
- *   - Scenarios run in contract order each day
- *   - Summary table of counts + cash + stock value printed at the end
  */
 class DemoGenerateCommand extends Command
 {
@@ -30,10 +24,10 @@ class DemoGenerateCommand extends Command
     protected $description = 'Generate demo data through real application flows';
 
     /**
-     * Scenario short-name → class name (without namespace prefix).
-     * Instantiated ONCE before the day loop so state persists across days.
+     * All scenario short-names in contract order.
+     * Instantiated ONCE before the loop and reused for state persistence.
      */
-    private const SCENARIO_ORDER = ['Capital', 'Purchasing', 'Inventory', 'Sales', 'HrOpex'];
+    private const SCENARIO_ORDER = ['MasterData', 'Capital', 'Purchasing', 'Inventory', 'Sales', 'HrOpex'];
 
     public function handle(): int
     {
@@ -41,7 +35,6 @@ class DemoGenerateCommand extends Command
         $force = (bool) $this->option('force');
         $seed  = 20260701;
 
-        // Guard: refuse if business tables already have data (unless --force).
         if (! $force && $this->tablesHaveData()) {
             $this->error('Business tables already have data. Run --force or migrate:fresh first.');
             return self::FAILURE;
@@ -51,20 +44,27 @@ class DemoGenerateCommand extends Command
 
         $ctx = new DemoContext($seed);
 
-        // One-time setup: every scenario gets setup() called in contract order.
-        $this->info('Running scenario setup() ...');
-        foreach (['MasterData', ...self::SCENARIO_ORDER] as $name) {
-            $this->callScenario($name, 'setup', [$ctx]);
-        }
-
-        // Instantiate scenarios ONCE and keep instances (they may hold state
-        // across days, e.g. unpaid receivings tracked by PurchasingScenario).
+        // Build ALL scenario instances ONCE (state persists across days).
         $scenarios = [];
         foreach (self::SCENARIO_ORDER as $name) {
             $class = "App\\Demo\\Scenarios\\{$name}Scenario";
-            $scenarios[$name] = class_exists($class) ? new $class() : null;
-            if (! $scenarios[$name]) {
+            if (class_exists($class)) {
+                $scenarios[$name] = new $class();
+            } else {
                 $this->warn("  {$name}Scenario not yet implemented (stub)");
+            }
+        }
+
+        // Freeze the clock at day 1 morning BEFORE setup so master data gets
+        // 2026-07-01 timestamps (not today's date).
+        Carbon::setTestNow(Carbon::parse('2026-07-01 07:00:00'));
+        $ctx->date = Carbon::parse('2026-07-01 07:00:00');
+
+        // One-time setup: ALL scenarios in contract order.
+        $this->info('Running scenario setup() ...');
+        foreach (self::SCENARIO_ORDER as $name) {
+            if (isset($scenarios[$name])) {
+                $scenarios[$name]->setup($ctx);
             }
         }
 
@@ -78,14 +78,11 @@ class DemoGenerateCommand extends Command
             $day++;
             $this->line("  Day {$day}/{$dayCount}: {$startDate->format('Y-m-d')}");
 
-            // Realistic time: weekday mornings earlier, afternoons later.
-            $hour    = 9 + ($day % 8); // 09:00 .. 16:00 cycling
+            $hour    = 9 + ($day % 8);
             $testNow = $startDate->copy()->setTime($hour, mt_rand(0, 59), mt_rand(0, 59));
             Carbon::setTestNow($testNow);
             $ctx->date = $testNow;
 
-            // Run scenarios in contract order per day.
-            // Pass a COPY — $startDate is mutated by addDay() at the end.
             foreach ($scenarios as $name => $scenario) {
                 if ($scenario) {
                     $scenario->day($startDate->copy(), $ctx);
@@ -100,23 +97,6 @@ class DemoGenerateCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Instantiate and invoke a scenario setup() method by short name.
-     */
-    protected function callScenario(string $name, string $method, array $args): void
-    {
-        $class = "App\\Demo\\Scenarios\\{$name}Scenario";
-        if (! class_exists($class)) {
-            $this->warn("  {$name}Scenario not yet implemented (stub)");
-            return;
-        }
-        $scenario = new $class();
-        $scenario->$method(...$args);
-    }
-
-    /**
-     * Check whether any business table already has rows.
-     */
     protected function tablesHaveData(): bool
     {
         return JournalEntry::exists()
@@ -125,9 +105,6 @@ class DemoGenerateCommand extends Command
             || GoodsReceiving::exists();
     }
 
-    /**
-     * Print a summary of counts per table + cash + stock value.
-     */
     protected function printSummary(DemoContext $ctx): void
     {
         $stockValue = (float) StockBatch::where('quantity_remaining', '>', 0)
@@ -146,7 +123,7 @@ class DemoGenerateCommand extends Command
             ['total stock value',      $stockValue],
             ['cash+bank (1-11xx)',     $cash],
             ['registered product ids', $ctx->idCount('products')],
-            ['registered customer ids', $ctx->idCount('customers')],
+            ['registered customer ids',  $ctx->idCount('customers')],
         ];
 
         $this->newLine();
