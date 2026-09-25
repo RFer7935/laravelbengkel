@@ -233,6 +233,10 @@
                     opt.textContent = e.name;
                     select.appendChild(opt);
                 });
+                // Also update the table inline-edit options dynamically (not hardcoded)
+                expenseAllocationOptions = entities.map(e => ({ value: e.name, label: e.name }));
+                expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
+                TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
             } catch (e) {
                 console.error('loadAllocationOptions error:', e);
             }
@@ -444,11 +448,8 @@
             { value: 'Lainnya', label: 'Lain-lain' },
         ];
 
-        const expenseAllocationOptions = [
-            { value: 'Gudang A', label: 'Gudang A' },
-            { value: 'Gudang B', label: 'Gudang B' },
-            { value: 'Gudang C', label: 'Gudang C' },
-            { value: 'Dibagi Rata', label: 'Dibagi Rata (3 Gudang)' },
+        let expenseAllocationOptions = [
+            { value: 'Dibagi Rata', label: 'Dibagi Rata' },
         ];
         TableRowTools.setOptions('expenseCategoryOptions', expenseCategoryOptions);
         TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
