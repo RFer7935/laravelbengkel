@@ -328,7 +328,7 @@
                     </div>
                     <div class="space-y-12">
                         <span>Super Admin / Owner,</span>
-                        <div class="font-bold text-slate-800 underline uppercase">Budi Santoso</div>
+                        <div class="font-bold text-slate-800 underline uppercase">{{ auth()->user()->name ?? '-' }}</div>
                     </div>
                 </div>
             </div>
