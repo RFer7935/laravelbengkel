@@ -384,8 +384,146 @@ class DemoVerifyCommandTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->artisan('demo:verify')
+         $this->artisan('demo:verify')
             ->assertExitCode(1)
             ->expectsOutputToContain('FAIL check4-approved_expenses: missing=1 of 1');
+    }
+
+    // (j) Voided sale with BOTH original JE (ref=Sale) AND reversal JE (ref=JournalEntry, ref_id=original JE id)
+    //     → PASS check4-voided_sales_reverse: missing=0 of 1
+    public function test_voided_sale_with_reversal_journal_passes_check4(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        $entityId = Entity::first()->id;
+        $journalService = app(JournalService::class);
+        Carbon::setTestNow('2026-07-01 10:00:00');
+
+        // Create a customer first (FK constraint)
+        $customerId = DB::table('customers')->insertGetId([
+            'name' => 'Pelanggan Void Test',
+            'phone' => '08123456789',
+            'address' => 'Test',
+            'business_type' => 'retail',
+            'price_tier' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $cashierId = User::first()->id;
+
+        // Create a sale, mark voided
+        $saleId = DB::table('sales')->insertGetId([
+            'invoice_number' => 'INV-TEST-VOID',
+            'customer_id' => $customerId,
+            'cashier_id' => $cashierId,
+            'subtotal' => 100000,
+            'discount_amount' => 0,
+            'tax_mode' => 'none',
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 100000,
+            'payment_method' => 'cash',
+            'cash_received' => 100000,
+            'change_amount' => 0,
+            'status' => 'voided',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Original sale journal: reference_type = App\Models\Sale, reference_id = $saleId
+        $origJournal = $journalService->createEntry(
+            [
+                'entry_date' => '2026-07-01',
+                'posting_period' => '2026-07',
+                'entity_id' => $entityId,
+                'reference_type' => 'App\Models\Sale',
+                'reference_id' => $saleId,
+                'description' => 'Sale journal',
+            ],
+            [
+                ['account_code' => '1-1110', 'debit' => 100000],
+                ['account_code' => '4-1000', 'credit' => 100000],
+            ]
+        );
+
+        // Reversal journal: reference_type = App\Models\JournalEntry, reference_id = $origJournal->id
+        $journalService->createEntry(
+            [
+                'entry_date' => '2026-07-01',
+                'posting_period' => '2026-07',
+                'entity_id' => $entityId,
+                'reference_type' => 'App\Models\JournalEntry',
+                'reference_id' => $origJournal->id,
+                'description' => 'Void (reverse) ...',
+            ],
+            [
+                ['account_code' => '4-1000', 'debit' => 100000],
+                ['account_code' => '1-1110', 'credit' => 100000],
+            ]
+        );
+
+        $this->artisan('demo:verify')
+            ->expectsOutputToContain('PASS check4-voided_sales_reverse: missing=0 of 1');
+    }
+
+    // (k) Voided sale with ONLY the original journal (no reversal) → exit 1 + "FAIL check4-voided_sales_reverse: missing=1 of 1"
+    public function test_voided_sale_without_reversal_journal_fails_check4(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        $entityId = Entity::first()->id;
+        $journalService = app(JournalService::class);
+        Carbon::setTestNow('2026-07-01 10:00:00');
+
+        // Create a customer first (FK constraint)
+        $customerId = DB::table('customers')->insertGetId([
+            'name' => 'Pelanggan Void Test 2',
+            'phone' => '08123456790',
+            'address' => 'Test',
+            'business_type' => 'retail',
+            'price_tier' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $cashierId = User::first()->id;
+
+        // Create a sale marked voided, with only the original journal (no reversal)
+        $saleId = DB::table('sales')->insertGetId([
+            'invoice_number' => 'INV-TEST-VOID2',
+            'customer_id' => $customerId,
+            'cashier_id' => $cashierId,
+            'subtotal' => 100000,
+            'discount_amount' => 0,
+            'tax_mode' => 'none',
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 100000,
+            'payment_method' => 'cash',
+            'cash_received' => 100000,
+            'change_amount' => 0,
+            'status' => 'voided',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Original sale journal only — no reversal journal
+        $journalService->createEntry(
+            [
+                'entry_date' => '2026-07-01',
+                'posting_period' => '2026-07',
+                'entity_id' => $entityId,
+                'reference_type' => 'App\Models\Sale',
+                'reference_id' => $saleId,
+                'description' => 'Sale journal (voided, no reversal)',
+            ],
+            [
+                ['account_code' => '1-1110', 'debit' => 100000],
+                ['account_code' => '4-1000', 'credit' => 100000],
+            ]
+        );
+
+        $this->artisan('demo:verify')
+            ->assertExitCode(1)
+            ->expectsOutputToContain('FAIL check4-voided_sales_reverse: missing=1 of 1');
     }
 }
