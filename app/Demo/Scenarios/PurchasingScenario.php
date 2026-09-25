@@ -11,98 +11,104 @@ use Illuminate\Support\Facades\DB;
  * Scenario: Purchasing — receivings, supplier payments, purchase returns.
  *
  * Through Warehouse API as 'gudang':
- * (a) Opening stock: first 3 days buy every sellable non-service product to 3 warehouses
- * (b) Restock: later days buy product whose quantity_remaining < min_threshold or < 5
- *     Target ±40 receivings (large), ±6 (small)
- * (c) Lines: ~30% with discount_percent, ~10% with stacked second_discount_percent;
- *     some in purchase unit with conversion. pot_faktur=0, biaya_lain=0 always.
- * (d) Track unpaid receivings on instance; pay 7-30 days later from 1-1120 (bank)
- *     only if bank ledger balance covers it; leave last 10 days unpaid.
- * (e) ±4 purchase returns (±1 small) from earlier receiving's stock_batch with quantity.
+ * (a) Opening stock: ONE pass over every sellable non-service product, split
+ *     across the first 3 days (by product-index % 3). Does NOT count toward
+ *     the restock quota.
+ * (b) Restock: later days buy product whose quantity_remaining <
+ *     min_stock_threshold or < 5. Target ±30 receivings (large), ±3 (small).
+ * (c) Lines: ~30% discount_percent, ~10% second_discount_percent; some in
+ *     purchase unit with conversion (only if product has unit_conversions).
+ *     pot_faktur=0, biaya_lain=0 always.
+ * (d) Track unpaid receivings; pay 7-30 days later from 1-1120 (bank), only if
+ *     bank ledger balance covers it; leave last 10 days unpaid.
+ * (e) ±4 purchase returns (±1 small) spread over the whole run, from a random
+ *     batch received ≥2 days earlier.
+ *
+ * purchase_price derives from product price_tier_1 (60-75%).
+ * Receipt numbers use per-instance counters to avoid collisions.
  */
 class PurchasingScenario implements Scenario
 {
-    /** @var array<int, array{receiving_id:int, created_at:Carbon, amount:float}> */
+    /** @var array<int, array{receiving_id:int, created_at:Carbon}> */
     protected array $unpaidReceivings = [];
 
-    /** @var int */
     protected int $returnCount = 0;
-
-    /** @var int */
-    protected int $receivingCount = 0;
+    protected int $restockCount = 0;
+    protected int $receivingSeq = 1;
+    protected int $returnSeq = 1;
 
     public function setup(DemoContext $ctx): void
     {
-        // No setup needed — everything happens in day().
+        // One-time opening stock on day 1 already covered in day().
     }
 
     public function day(Carbon $date, DemoContext $ctx): void
     {
-        $this->receivingCount = DB::table('goods_receivings')->count();
+        $this->reopenSessionIfNeeded($ctx);
 
-        // (a) Opening stock — first 3 days buy every sellable non-service product
+        // (a) Opening stock — first 3 days, ONE pass over all products split by index % 3
         if ($date->lt('2026-07-04')) {
             $this->openingStock($date, $ctx);
         }
 
-        // (b) Restock on later days
+        // (b) Restock — later days, ±30 (large) / ±3 (small)
         if ($date->gte('2026-07-04')) {
             $this->restock($date, $ctx);
         }
 
-        // (d) Process supplier payments (7-30 days after receiving)
+        // (d) Supplier payments for receivings 7-30 days old
         $this->processSupplierPayments($date, $ctx);
 
-        // (e) Process purchase returns
+        // (e) Purchase returns spread over whole run
         $this->processPurchaseReturns($date, $ctx);
+    }
+
+    protected function reopenSessionIfNeeded(DemoContext $ctx): void
+    {
+        $ctx->as('gudang');
     }
 
     // ── (a) Opening stock ──
 
     protected function openingStock(Carbon $date, DemoContext $ctx): void
     {
-        $targetReceivings = $ctx->scale === 'small' ? 6 : 40;
-        if ($this->receivingCount >= $targetReceivings) {
-            return;
-        }
-
-        $products = $this->sellableProducts($ctx);
-        if ($products->isEmpty()) {
-            return;
-        }
+        $products    = $this->sellableProducts($ctx);
+        $totalCount  = $products->count();
 
         $entityId   = DB::table('entities')->value('id');
         $warehouses = DB::table('warehouses')->pluck('id')->toArray();
         $warehouses = empty($warehouses) ? [$entityId] : $warehouses;
-        $pcsUnitId  = DB::table('units')->where('name', 'Pcs')->value('id');
-        $dusUnitId  = DB::table('units')->where('name', 'Dus')->value('id');
-        $supplierId = DB::table('suppliers')->value('id');
 
-        // Split products across 3 days, 3 warehouses
-        $remaining = $products;
-        $whIdx = 0;
+        // ONE pass: partition products across 3 days by index % 3
+        $partitioned = [[], [], []];
+        foreach ($products as $i => $product) {
+            $partitioned[$i % 3][] = $product;
+        }
 
-        while ($remaining->isNotEmpty() && $this->receivingCount < $targetReceivings) {
-            // Take a batch of products for one receiving
-            $batchSize  = $ctx->scale === 'small' ? 2 : mt_rand(3, 6);
-            $batch      = $remaining->take($batchSize);
-            $remaining    = $remaining->skip($batchSize);
+        $dayOfYear = (int) $date->copy()->sub('2026-07-01')->days; // 0, 1, 2
+        $dayOffset = min($dayOfYear, 2);
+        $toReceive = $partitioned[$dayOffset];
 
+        if (empty($toReceive)) {
+            return;
+        }
+
+        $batchSize    = min(5, count($toReceive));
+        $chunks       = array_chunk($toReceive, $batchSize);
+        $whIdx        = 0;
+
+        foreach ($chunks as $chunk) {
             $warehouseId = $warehouses[$whIdx % count($warehouses)];
             ++$whIdx;
 
             $items = [];
             $sort  = 0;
-            foreach ($batch as $product) {
-                $items[] = $this->buildItem($product, $pcsUnitId, $dusUnitId, $ctx);
+            foreach ($chunk as $product) {
+                $items[] = $this->buildItem($product, $ctx);
                 $sort++;
             }
 
-            $this->sendReceiving(
-                $date, $ctx, $entityId, $warehouseId, $supplierId, $items
-            );
-
-            ++$this->receivingCount;
+            $this->sendReceiving($date, $ctx, $warehouseId, $items);
         }
     }
 
@@ -110,8 +116,8 @@ class PurchasingScenario implements Scenario
 
     protected function restock(Carbon $date, DemoContext $ctx): void
     {
-        $targetReceivings = $ctx->scale === 'small' ? 6 : 40;
-        if ($this->receivingCount >= $targetReceivings) {
+        $target = $ctx->scale === 'small' ? 3 : 30;
+        if ($this->restockCount >= $target) {
             return;
         }
 
@@ -120,69 +126,93 @@ class PurchasingScenario implements Scenario
             return;
         }
 
-        $entityId   = DB::table('entities')->value('id');
         $warehouses = DB::table('warehouses')->pluck('id')->toArray();
-        $warehouses = empty($warehouses) ? [$entityId] : $warehouses;
-        $pcsUnitId  = DB::table('units')->where('name', 'Pcs')->value('id');
-        $dusUnitId  = DB::table('units')->where('name', 'Dus')->value('id');
-        $supplierId = DB::table('suppliers')->value('id');
+        $warehouses = empty($warehouses) ? [DB::table('entities')->value('id')] : $warehouses;
 
-        // Restock a few products per receiving
         $perReceiving = $ctx->scale === 'small' ? 2 : 3;
-        $chunks = $lowStock->chunk($perReceiving);
+        $chunks = array_chunk($lowStock->all(), $perReceiving);
 
         foreach ($chunks as $chunk) {
-            if ($this->receivingCount >= $targetReceivings) {
+            if ($this->restockCount >= $target) {
                 break;
             }
 
             $warehouseId = $warehouses[mt_rand(0, count($warehouses) - 1)];
             $items = [];
             foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $pcsUnitId, $dusUnitId, $ctx);
+                $items[] = $this->buildItem($product, $ctx);
             }
 
-            $this->sendReceiving(
-                $date, $ctx, $entityId, $warehouseId, $supplierId, $items
-            );
-            ++$this->receivingCount;
+            $this->sendReceiving($date, $ctx, $warehouseId, $items);
+            $this->restockCount++;
         }
     }
 
-    protected function buildItem($product, int $pcsUnitId, ?int $dusUnitId, DemoContext $ctx): array
+    protected function buildItem($product, DemoContext $ctx): array
     {
         $hasDisc1 = mt_rand(1, 100) <= 30;  // ~30% with first discount
         $hasDisc2 = mt_rand(1, 100) <= 10;  // ~10% with second discount
 
-        $qty   = (int) mt_rand(5, 20);
-        $price = (int) mt_rand(50000, 300000);
+        // purchase_price derives from product's price_tier_1 (60-75%)
+        $tier1 = (float) ($product->price_tier_1 ?? 0);
+        $purchasePrice = max(1, (int) ($tier1 * (mt_rand(60, 75) / 100)));
 
-        // Some products received in purchase unit (Dus) with conversion
-        $useDus = $dusUnitId
-            && $product->base_unit_id != $dusUnitId
-            && mt_rand(0, 4) === 0; // ~20% in Dus
+        // Quantities: opening 20-60, restock 20-40 per product (base units)
+        $qty = (int) mt_rand(20, 60);
 
-        $unitId = $useDus ? $dusUnitId : $pcsUnitId;
+        // Unit: use purchase unit ONLY if product has its own unit conversions
+        $unitId = $this->resolvePurchaseUnit($product);
 
         return [
-            'product_id'             => $product->id,
-            'quantity'               => $qty,
-            'unit_id'                => $unitId,
-            'purchase_price'         => $price,
-            'discount_percent'       => $hasDisc1 ? (float) mt_rand(5, 15) : 0,
-            'second_discount_percent'=> $hasDisc2 ? (float) mt_rand(5, 10) : 0,
-            'sort_order'             => 0,
+            'product_id'              => $product->id,
+            'quantity'              => $qty,
+            'unit_id'               => $unitId,
+            'purchase_price'        => $purchasePrice,
+            'discount_percent'      => $hasDisc1 ? mt_rand(5, 15) : 0,
+            'second_discount_percent' => $hasDisc2 ? mt_rand(5, 10) : 0,
+            'sort_order'            => 0,
         ];
     }
 
+    protected function resolvePurchaseUnit($product): int
+    {
+        // Only use a non-base unit if THIS product has unit conversions
+        $hasConv = DB::table('product_unit_conversions')
+            ->where('product_id', $product->id)
+            ->exists();
+
+        if ($hasConv) {
+            $conv = DB::table('product_unit_conversions')
+                ->where('product_id', $product->id)
+                ->where('from_unit_id', '!=', $product->base_unit_id)
+                ->first();
+
+            if ($conv && $conv->from_unit_id) {
+                return (int) $conv->from_unit_id;
+            }
+        }
+
+        return (int) $product->base_unit_id;
+    }
+
     protected function sendReceiving(
-        Carbon $date, DemoContext $ctx, int $entityId, int $warehouseId,
-        int $supplierId, array $items
+        Carbon $date, DemoContext $ctx, int $warehouseId, array $items
     ): ?int {
+        $supplierId = $ctx->idCount('suppliers') > 0
+            ? $ctx->randomId('suppliers')
+            : DB::table('suppliers')->value('id');
+
+        $entityId = DB::table('warehouses')
+            ->where('id', $warehouseId)
+            ->value('entity_id');
+
         $ctx->at('08:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
 
+        $receiptNumber = 'GR-DEMO-' . str_pad((string) $this->receivingSeq, 4, '0', STR_PAD_LEFT);
+        $this->receivingSeq++;
+
         $resp = $ctx->post('/warehouse/receiving', [
-            'receipt_number'    => 'RCV-' . $date->format('Ymd') . '-' . mt_rand(1000, 9999),
+            'receipt_number'    => $receiptNumber,
             'supplier_id'       => $supplierId,
             'entity_id'         => $entityId,
             'warehouse_id'      => $warehouseId,
@@ -199,7 +229,6 @@ class PurchasingScenario implements Scenario
         $receivingId = $resp['data']['receiving_id'] ?? null;
 
         if ($receivingId) {
-            // Track for payment: use the latest outstanding amount
             $this->unpaidReceivings[] = [
                 'receiving_id' => (int) $receivingId,
                 'created_at'   => $date->copy(),
@@ -213,6 +242,8 @@ class PurchasingScenario implements Scenario
 
     protected function processSupplierPayments(Carbon $date, DemoContext $ctx): void
     {
+        $ctx->as('gudang');
+
         // Don't pay receivings from the last 10 days of the simulation
         $lastDay = $ctx->scale === 'small'
             ? Carbon::parse('2026-07-10')
@@ -221,9 +252,9 @@ class PurchasingScenario implements Scenario
         $recentCutoff = $lastDay->copy()->subDays(10);
 
         foreach ($this->unpaidReceivings as $key => $receiving) {
-            $age = $date->copy()->diffInDays($receiving['created_at']);
+            // Fix: earlier->diffInDays(later) gives positive age (Carbon 3.11 is signed)
+            $age = (int) $receiving['created_at']->diffInDays($date);
 
-            // Pay only if 7-30 days old
             if ($age < 7 || $age > 30) {
                 continue;
             }
@@ -233,7 +264,7 @@ class PurchasingScenario implements Scenario
                 continue;
             }
 
-            // Check bank balance (1-1120 BANK BCA): sum(debit - credit)
+            // Bank balance (1-1120 BANK BCA): sum(debit - credit)
             $bankBalance = (float) DB::table('journal_lines as jl')
                 ->join('journal_entries as je', 'jl.journal_entry_id', '=', 'je.id')
                 ->join('chart_of_accounts as coa', 'jl.account_id', '=', 'coa.id')
@@ -246,7 +277,6 @@ class PurchasingScenario implements Scenario
                 continue;
             }
 
-            // Get outstanding via API endpoint
             $ctx->at('09:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
             $osResp = $ctx->get('/warehouse/receivings/' . $receiving['receiving_id'] . '/outstanding');
 
@@ -257,6 +287,8 @@ class PurchasingScenario implements Scenario
             }
 
             $amount = min($outstanding, $bankBalance);
+
+            $ctx->at('09:' . str_pad((string) mt_rand(10, 30), 2, '0', STR_PAD_LEFT));
 
             $ctx->post('/warehouse/supplier-payments', [
                 'goods_receiving_id' => $receiving['receiving_id'],
@@ -282,30 +314,40 @@ class PurchasingScenario implements Scenario
             return;
         }
 
-        // Only during the first part of the simulation to ensure earlier batches exist
-        if ($date->gt('2026-07-15')) {
+        // Spread returns over the whole run, not just first 15 days
+        // Probabilistic: ~5% chance per day after day 3
+        if ($date->lt('2026-07-04')) {
             return;
         }
 
-        // Find a stock_batch with quantity_remaining that belongs to a receiving
-        $batch = DB::table('stock_batches')
-            ->where('quantity_remaining', '>', 0)
-            ->whereNotNull('receiving_id')
-            ->orderBy('id')
+        if (mt_rand(1, 100) > 5) {
+            return;
+        }
+
+        // Find a RANDOM eligible batch received at least 2 days earlier
+        $batch = DB::table('stock_batches as sb')
+            ->join('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
+            ->where('sb.quantity_remaining', '>', 0)
+            ->where('gr.received_date', '<', $date->copy()->subDays(2)->toDateString())
+            ->inRandomOrder()
             ->first();
 
         if (!$batch) {
             return;
         }
 
-        $this->returnCount += 1;
+        $this->returnCount++;
 
+        $ctx->as('gudang');
         $ctx->at('10:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
 
         $returnQty = min(3, (int) $batch->quantity_remaining);
 
+        $returnNumber = 'RT-DEMO-' . str_pad((string) $this->returnSeq, 3, '0', STR_PAD_LEFT);
+        $this->returnSeq++;
+
         $ctx->post('/warehouse/retur', [
-            'receipt_number' => 'RET-' . $date->format('Ymd') . '-' . mt_rand(100, 999),
+            'receipt_number' => $returnNumber,
             'receiving_id'   => $batch->receiving_id,
             'items'          => [
                 [
@@ -340,6 +382,6 @@ class PurchasingScenario implements Scenario
             $threshold = max((int) ($product->min_stock_threshold ?? 5), 5);
 
             return $totalRemaining < $threshold;
-        });
+        })->values();
     }
 }
