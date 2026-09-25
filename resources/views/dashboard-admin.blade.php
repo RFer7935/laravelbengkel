@@ -21,9 +21,9 @@
                 
                 <div class="relative z-10 max-w-lg">
                     <span class="inline-block text-xs font-bold bg-white/10 px-2.5 py-1 rounded-full uppercase tracking-wider mb-3">Portal Administrator</span>
-                    <h2 class="text-2xl font-extrabold tracking-tight">Selamat Datang Kembali, Budi!</h2>
+                    <h2 class="text-2xl font-extrabold tracking-tight">Selamat Datang Kembali, {{ auth()->user()->name }}!</h2>
                     <p class="text-emerald-100/80 text-sm mt-1 leading-relaxed">
-                        Bengkel Pro v2.0 memadukan alur multi-gudang (Gudang A, Gudang B, Gudang C) secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
+                        Bengkel Pro v2.0 memadukan alur multi-gudang secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
                     </p>
                 </div>
             </div>
