@@ -656,13 +656,25 @@
             // ── Stats ──
             document.getElementById('stat-total-sparepart').innerText = new Intl.NumberFormat('id-ID').format(stats.total_products || 0);
             document.getElementById('stat-stok-rendah').innerText = stats.low_stock_count ?? 0;
+
+            // Rack metric: count distinct racks that have stock (from products+rackLocations data)
+            // ponytail: computed client-side from already-loaded rackLocations and products data
+            const rackTotal = (rackLocations || []).length;
+            const filledRackIds = new Set();
+            (products || []).forEach(p => {
+                if ((p.rack_location_id || 0) > 0 && (p.stock || 0) > 0) {
+                    filledRackIds.add(p.rack_location_id);
+                }
+            });
+            const rackFilled = filledRackIds.size;
+
             const rackEl = document.getElementById('stat-rack-filled');
-            rackEl.innerText = (stats.rack_filled || 0) + '/' + (stats.rack_total || 0);
+            rackEl.innerText = rackFilled + '/' + rackTotal;
             const bar = document.getElementById('rack-bar');
-            if (bar) bar.style.width = (stats.rack_total > 0 ? (stats.rack_filled / stats.rack_total * 100) : 0) + '%';
+            if (bar) bar.style.width = (rackTotal > 0 ? (rackFilled / rackTotal * 100) : 0) + '%';
 
             const valEl = document.getElementById('stat-total-value');
-            if (valEl) valEl.innerText = stats.total_value != null ? 'Rp ' + new Intl.NumberFormat('id-ID').format(stats.total_value) : '--';
+            if (valEl) valEl.innerText = stats.total_value != null ? 'Rp ' + new Intl.NumberFormat('id-ID', {maximumFractionDigits: 0}).format(stats.total_value) : '--';
 
             // ── Populate selects ──
             populateSelect('mv-product', products, 'Pilih Produk', p => p.name + (p.sku ? ' ('+p.sku+')' : ''));
