@@ -964,4 +964,62 @@ class FinancialStatementsTest extends TestCase
             'Cash flow net must equal closing − opening (kasbon classified as operating)'
         );
     }
+
+    /**
+     * Defect A4 (cash-flow opening double-counts first day): a cash journal dated
+     * D (first day of period) and another dated D+2; period D..D+2.
+     * Opening cash must be 0 (no cash before D), net = sum of both journals,
+     * closing = sum, balanced = true. On the buggy code, the D journal is counted
+     * in the opening (entry_date <= $from) AND in the net (>= $from), so
+     * opening_cash = 1,000,000 and balanced = false.
+     */
+    public function test_cash_flow_opening_excludes_first_day_of_period(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $d0  = now()->subDays(5)->subDay()->format('Y-m-d');
+        $d1  = now()->subDays(5)->format('Y-m-d');  // first day of period
+        $d2  = now()->subDays(3)->format('Y-m-d');  // two days later
+
+        // Sanity: ensure no cash activity before the period.
+        $pre = app(\App\Services\FinancialStatementService::class)
+            ->cashFlow('1970-01-01', $d0);
+
+        // Journal 1 on the first day of the period: Dr 1-1110 Kas 1,000,000 / Cr 3-1000 Modal
+        app(JournalService::class)->createEntry([
+            'entity_id'      => null,
+            'entry_date'     => $d1,
+            'posting_period' => now()->subDays(5)->format('Y-m'),
+            'description'    => 'Owner capital deposit — first day of period',
+            'created_by'     => $this->superAdmin->id,
+        ], [
+            ['account_code' => '1-1110', 'debit' => 1000000, 'credit' => 0, 'memo' => 'Kas masuk', 'sort_order' => 1],
+            ['account_code' => '3-1000', 'debit' => 0, 'credit' => 1000000, 'memo' => 'Modal', 'sort_order' => 2],
+        ]);
+
+        // Journal 2 two days later: Dr 1-1110 Kas 1,000,000 / Cr 3-1000 Modal
+        app(JournalService::class)->createEntry([
+            'entity_id'      => null,
+            'entry_date'     => $d2,
+            'posting_period' => now()->subDays(3)->format('Y-m'),
+            'description'    => 'Second cash deposit',
+            'created_by'     => $this->superAdmin->id,
+        ], [
+            ['account_code' => '1-1110', 'debit' => 1000000, 'credit' => 0, 'memo' => 'Kas masuk', 'sort_order' => 1],
+            ['account_code' => '3-1000', 'debit' => 0, 'credit' => 1000000, 'memo' => 'Modal', 'sort_order' => 2],
+        ]);
+
+        // Cash flow for period D..D+2 (first day D has cash activity).
+        // On OLD code: opening_cash includes the D journal (= 1,000,000) AND net includes it too,
+        // so balanced = false. On FIXED code: opening_cash = 0, net = 2,000,000, balanced = true.
+        $cf = $this->getJson("/api/financial-statements/cash-flow?from={$d1}&to={$d2}")->json();
+
+        // Opening cash must be 0 (no cash before the first day of the period).
+        $this->assertEqualsWithDelta(0, $cf['opening_cash'], 0.01, 'Opening cash must exclude the first day of the period (no cash before D)');
+        // Net cash = sum of both journals (both are in the period [D, D+2]).
+        $this->assertEqualsWithDelta(2000000, $cf['net_cash'], 0.01, 'Net cash must equal the sum of both journals in the period');
+        // Closing cash = opening + net = 0 + 2,000,000.
+        $this->assertEqualsWithDelta(2000000, $cf['closing_cash'], 0.01, 'Closing cash must equal opening + net');
+        $this->assertTrue($cf['balanced'], 'Cash flow must be balanced when the first day has cash activity');
+    }
 }

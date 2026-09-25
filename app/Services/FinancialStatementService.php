@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ChartOfAccount;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -193,7 +194,13 @@ class FinancialStatementService
         $closingCash = 0.0;
 
         foreach ($cashAccounts as $account) {
-            $openingCash += (float) $this->getAccountBalance($account->code, '1970-01-01', $from);
+            // Opening cash = balance at END of the day BEFORE $from (exclusive of the
+            // first day), so the first day's cash activity is only counted in net flow.
+            $openingCash += (float) $this->getAccountBalance(
+                $account->code,
+                '1970-01-01',
+                Carbon::parse($from)->subDay()->toDateString()
+            );
             $closingCash += (float) $this->getAccountBalance($account->code, '1970-01-01', $to);
         }
 
