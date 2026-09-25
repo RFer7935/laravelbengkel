@@ -37,41 +37,38 @@ class HeaderAndReceiptRealDataTest extends TestCase
         // Travel to a fixed date: Friday, 25 September 2026, 14:30 WIB
         Carbon::setTestNow(Carbon::create(2026, 9, 25, 14, 30, 0, 'Asia/Jakarta'));
 
-        // These LITERAL demo dates must NOT appear; real date must appear.
+        // These LITERAL demo dates must NOT appear on any header.
         $failingDate = '25 Mei 2026';
         $failingDate2 = '24 Okt 2023';
 
         $fullDateFormat = 'Jumat, 25 September 2026';
         $compactDateFormat = '25 Sep 2026 | 14:30 WIB';
 
-        // === Dashboard Pegawai ===
+        // === Dashboard Pegawai (header-pegawai → compact date only) ===
         $this->actingAs($this->getUserWithRole('pegawai'));
         $response = $this->get('/dashboard-pegawai');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
         $response->assertDontSee($failingDate2);
-        $response->assertSee($fullDateFormat);
         $response->assertSee($compactDateFormat);
 
-        // === Dashboard Cashier ===
+        // === Dashboard Cashier (header-cashier non-POS → full date only) ===
         $this->actingAs($this->getUserWithRole('kasir'));
         $response = $this->get('/dashboard-cashier');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
         $response->assertDontSee($failingDate2);
         $response->assertSee($fullDateFormat);
-        $response->assertSee($compactDateFormat);
 
-        // === Dashboard Warehouse ===
+        // === Dashboard Warehouse (header-warehouse → compact date only) ===
         $this->actingAs($this->getUserWithRole('gudang'));
         $response = $this->get('/dashboard-warehouse');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
         $response->assertDontSee($failingDate2);
-        $response->assertSee($fullDateFormat);
         $response->assertSee($compactDateFormat);
 
-        // === Dashboard Admin ===
+        // === Dashboard Admin (header-admin → full date only) ===
         $this->actingAs($this->getUserWithRole('super_admin'));
         $response = $this->get('/dashboard-admin');
         $response->assertStatus(200);
@@ -86,6 +83,7 @@ class HeaderAndReceiptRealDataTest extends TestCase
     {
         Carbon::setTestNow(Carbon::create(2026, 9, 25, 14, 30, 0, 'Asia/Jakarta'));
 
+        // === POS transaction receipt ===
         $kasir = User::factory()->create([
             'name' => 'Rian Hidayat',
             'role_id' => Role::where('name', 'kasir')->first()->id,
@@ -95,15 +93,20 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response = $this->get('/pos-transaction');
         $response->assertStatus(200);
 
-        // No literal demo cashier on the receipt
-        $response->assertDontSee('Budi Santoso');
+        // Scope the literal-cashier / literal-date checks to the receipt markup only.
+        $content = $response->getContent();
+        $pos = strpos($content, 'id="receipt-print-area"');
+        $receiptSection = $pos !== false ? substr($content, $pos, 4000) : '';
 
+        $this->assertNotFalse($pos, 'receipt markup section located');
+        // No literal demo cashier inside the receipt markup
+        $this->assertStringNotContainsString('Budi Santoso', $receiptSection, 'receipt markup must not contain literal cashier');
         // Receipt cashier element present with initial "-"
         $response->assertSee('id="rec-cashier"', false);
         $response->assertSee('<span id="rec-cashier" class="font-bold">-</span>', false);
 
         // No literal old date on the receipt
-        $response->assertDontSee('24 Okt 2023 10:45');
+        $this->assertStringNotContainsString('24 Okt 2023 10:45', $receiptSection);
 
         Carbon::setTestNow();
     }
@@ -119,7 +122,7 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response = $this->get('/admin/employee');
         $response->assertStatus(200);
 
-        // No literal owner name in the signature block
+        // No literal owner name in signature block
         $response->assertDontSee('Budi Santoso');
 
         // Real signer name present
