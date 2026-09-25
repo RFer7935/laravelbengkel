@@ -351,28 +351,18 @@ class PurchasingScenario implements Scenario
             return;
         }
 
-        // Spread returns over the whole run, not just first 15 days
-        // Small scale: ~20% chance (1 return needed in ~7 eligible days)
-        // Large scale: ~5% chance (4 returns needed in ~84 eligible days)
-        $chance = ($ctx->scale === 'small') ? 20 : 5;
-        if ($date->lt('2026-07-04')) {
+        // Daily chance: 20%
+        if (mt_rand(1, 100) > 20) {
             return;
         }
 
-        if (mt_rand(1, 100) > $chance) {
-            return;
-        }
-
-        // Find a RANDOM eligible batch received at least 2 days earlier whose
-        // receiving still has outstanding > the return value. A return posted
-        // after full payment would push 2-1101 into debit (supplier credit),
-        // so skip fully-paid receivings.
-        // Select sb.* only — `select *` with the join would overwrite `id`
-        // with gr.id, so stock_batch_id would be wrong (419 "tidak ada di bon").
+        // Find candidate batches from receivings received 2-6 days earlier
+        // that are NOT fully paid (outstanding > 0 via API endpoint)
         $candidates = DB::table('stock_batches as sb')
             ->join('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->where('sb.quantity_remaining', '>', 0)
             ->where('gr.received_date', '<', $date->copy()->subDays(2)->toDateString())
+            ->where('gr.received_date', '>=', $date->copy()->subDays(6)->toDateString())
             ->select('sb.*')
             ->inRandomOrder()
             ->limit(10)
