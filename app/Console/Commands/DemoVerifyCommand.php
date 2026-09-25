@@ -233,8 +233,8 @@ class DemoVerifyCommand extends Command
             if ($refType === 'App\Models\JournalEntry') {
                 // Voided sales: need BOTH original JE (ref=Sale) AND reversal JE (ref=JournalEntry).
                 // The reversal's reference_id points to the original JE's id.
-                $bindings[] = $refType;          // rev.reference_type
-                $bindings[] = 'App\\Models\\Sale'; // orig.reference_type
+                $bindings[] = 'App\\Models\\Sale';      // orig.reference_type
+                $bindings[] = $refType;                 // rev.reference_type
                 $count = DB::select("
                     SELECT COUNT(*) AS missing
                     FROM {$table} d

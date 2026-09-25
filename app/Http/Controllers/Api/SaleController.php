@@ -180,7 +180,7 @@ class SaleController extends Controller
 
         try {
             return DB::transaction(function () use ($validated, $request) {
-                $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(uniqid());
+                $invoiceNumber = 'INV-' . now()->format('Ymd') . '-' . strtoupper(uniqid());
 
                 // Calculate totals
                 $subtotal = 0;

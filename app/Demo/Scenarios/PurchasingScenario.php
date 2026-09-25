@@ -31,11 +31,10 @@ use Illuminate\Support\Facades\DB;
  */
 class PurchasingScenario implements Scenario
 {
-    /** @var array<int, array{receiving_id:int, created_at:Carbon}> */
+    /** @var array<int, array{receiving_id:int, created_at:Carbon}>|array<int,object> */
     protected array $unpaidReceivings = [];
 
     protected int $returnCount = 0;
-    protected int $restockCount = 0;
     protected int $receivingSeq = 1;
     protected int $returnSeq = 1;
 
@@ -118,8 +117,8 @@ class PurchasingScenario implements Scenario
 
     protected function restock(Carbon $date, DemoContext $ctx): void
     {
-        $target = $ctx->scale === 'small' ? 3 : 30;
-        if ($this->restockCount >= $target) {
+        // Skip Sundays
+        if ($date->isSunday()) {
             return;
         }
 
@@ -128,25 +127,31 @@ class PurchasingScenario implements Scenario
             return;
         }
 
+        // Sort by quantity_remaining ascending (lowest stock first)
+        $lowStock = $lowStock->sortBy(function ($product) {
+            return (float) DB::table('stock_batches')
+                ->where('product_id', $product->id)
+                ->sum('quantity_remaining');
+        })->values();
+
+        if ($lowStock->isEmpty()) {
+            return;
+        }
+
+        // Take AT MOST 6 lowest stock products for ONE receiving
+        $productsToReceive = $lowStock->take(6)->all();
+
         $warehouses = DB::table('warehouses')->pluck('id')->toArray();
         $warehouses = empty($warehouses) ? [DB::table('entities')->value('id')] : $warehouses;
+        $warehouseId = $warehouses[mt_rand(0, count($warehouses) - 1)];
 
-        $perReceiving = $ctx->scale === 'small' ? 2 : 3;
-        $chunks = array_chunk($lowStock->all(), $perReceiving);
+        $items = [];
+        foreach ($productsToReceive as $product) {
+            $items[] = $this->buildItem($product, $ctx, false); // restock: half bands
+        }
 
-        foreach ($chunks as $chunk) {
-            if ($this->restockCount >= $target) {
-                break;
-            }
-
-            $warehouseId = $warehouses[mt_rand(0, count($warehouses) - 1)];
-            $items = [];
-            foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $ctx, false); // restock: half bands
-            }
-
+        if (!empty($items)) {
             $this->sendReceiving($date, $ctx, $warehouseId, $items);
-            $this->restockCount++;
         }
     }
 
