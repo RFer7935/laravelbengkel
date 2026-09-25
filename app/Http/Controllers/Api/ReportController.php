@@ -487,7 +487,8 @@ class ReportController extends Controller
 
         // 6. Growth badge: month-to-date vs SAME period last month (clamp day to last month's length).
         // E.g. if today is Sep 25, compare Sep 1-25 with Aug 1-25.
-        $growthPeriodEnd = $now->copy()->startOfDay();
+        // Growth period end = current moment (not startOfDay, which cuts off today's sales after midnight)
+        $growthPeriodEnd = $now->copy();
         $growthLastPeriodEnd = $startOfMonth->copy()->subMonth()->addDays($now->day - 1)->endOfDay();
         // Clamp: if last month doesn't have this day, use end of last month
         if ($growthLastPeriodEnd > $lastMonthEnd) {
