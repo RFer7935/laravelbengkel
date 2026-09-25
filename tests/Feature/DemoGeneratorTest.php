@@ -50,9 +50,9 @@ class DemoGeneratorTest extends TestCase
         $this->assertEquals(0, SupplierPayment::count());
         $this->assertEquals(0, JournalEntry::where('reference_type', 'capital_deposit')->count());
 
-        // Run demo:generate with small scale + force (tables are already seeded, not empty
-        // because DatabaseSeeder seeds master data, but business tables are empty)
-        $exitCode = Artisan::call('demo:generate', ['--scale' => 'small', '--force' => true]);
+        // Run demo:generate with small scale (fresh migrate:fresh --seed DB
+        // must pass the empty-DB guard without --force)
+        $exitCode = Artisan::call('demo:generate', ['--scale' => 'small']);
         $this->assertEquals(0, $exitCode);
 
         // Get command output for debugging
