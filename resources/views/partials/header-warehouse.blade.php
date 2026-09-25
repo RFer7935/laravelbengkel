@@ -13,7 +13,7 @@
 
         <!-- DateTime badge -->
         <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200/40">
-            <span class="header-date-text">25 Mei 2026 | 10:45 WIB</span>
+            <span class="header-date-text">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d M Y | H:i') }} WIB</span>
         </div>
     </div>
 </header>
@@ -64,5 +64,23 @@
     });
 
     loadSwitcher();
+})();
+
+(function () {
+    const dateTexts = document.querySelectorAll(".header-date-text");
+    if (dateTexts.length === 0) return;
+
+    function updateHeaderDates() {
+        const now = new Date();
+        const shortDateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const timeStr = now.toTimeString().substring(0, 5);
+        dateTexts.forEach(el => {
+            if (el.textContent.includes("|")) {
+                el.textContent = shortDateStr + " | " + timeStr + " WIB";
+            }
+        });
+    }
+    updateHeaderDates();
+    setInterval(updateHeaderDates, 60000);
 })();
 </script>

@@ -100,7 +100,7 @@
             name: window.BengkelPro.user.name,
             username: window.BengkelPro.user.username,
             role: window.BengkelPro.role === 'super_admin' ? 'admin' : window.BengkelPro.role
-        } : JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"Budi Santoso","role":"admin"}');
+        } : JSON.parse(localStorage.getItem("bengkel_current_user") || '{"name":"-","role":""}');
         
         // Sidebar footer update
         const footerName = document.querySelector("aside h4");
@@ -126,20 +126,5 @@
         const userAvatar = avatars[currentUser.role] || avatars.admin;
         if (avatarImg) avatarImg.src = userAvatar;
         if (topbarImg) topbarImg.src = userAvatar;
-
-        // Update header date text dynamically
-        const dateTexts = document.querySelectorAll(".header-date-text");
-        if (dateTexts.length > 0) {
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            const shortDateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-            dateTexts.forEach(el => {
-                if (el.textContent.includes("|")) {
-                    el.textContent = `${shortDateStr} | ${now.toTimeString().substring(0, 5)} WIB`;
-                } else {
-                    el.textContent = dateStr;
-                }
-            });
-        }
     });
 </script>

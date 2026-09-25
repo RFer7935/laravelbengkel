@@ -4,7 +4,7 @@
     <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Point of Sale</h1>
     @else
     <div class="text-slate-600 font-semibold text-sm header-date-text">
-        Senin, 25 Mei 2026
+        {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d F Y') }}
     </div>
     @endif
 
@@ -15,7 +15,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75" />
             </svg>
-            <span class="header-date-text">24 Okt 2023 | 10:45 WIB</span>
+            <span class="header-date-text">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d M Y | H:i') }} WIB</span>
         </div>
 
         <!-- Last History Button -->
@@ -54,5 +54,29 @@
             <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-full h-full object-cover">
         </div>
     </div>
+    </div>
     @endif
 </header>
+
+<script>
+(function () {
+    const els = document.querySelectorAll(".header-date-text");
+    if (els.length === 0) return;
+
+    function updateHeaderDates() {
+        const now = new Date();
+        const full = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const compact = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const timeStr = now.toTimeString().substring(0, 5);
+        els.forEach(el => {
+            if (el.textContent.includes("|")) {
+                el.textContent = compact + " | " + timeStr + " WIB";
+            } else {
+                el.textContent = full;
+            }
+        });
+    }
+    updateHeaderDates();
+    setInterval(updateHeaderDates, 60000);
+})();
+</script>
