@@ -59,7 +59,7 @@ class InventoryScenario implements Scenario
             return;
         }
 
-        // Find warehouses that actually have stock
+        // Find warehouses that actually have stock (try each until we get 2+ products)
         $warehouseIds = DB::table('stock_batches')
             ->where('quantity_remaining', '>', 0)
             ->distinct()
@@ -71,12 +71,27 @@ class InventoryScenario implements Scenario
             return;
         }
 
-        $warehouseId = $warehouseIds[array_rand($warehouseIds)];
-        $entityId = DB::table('warehouses')->where('id', $warehouseId)->value('entity_id');
+        // Fisher-Yates shuffle warehouses
+        for ($i = count($warehouseIds) - 1; $i > 0; $i--) {
+            $j = mt_rand(0, $i);
+            $t = $warehouseIds[$i];
+            $warehouseIds[$i] = $warehouseIds[$j];
+            $warehouseIds[$j] = $t;
+        }
 
-        // Get 6 products with stock in this specific warehouse
-        $products = $this->productsWithStockInWarehouse($warehouseId, 6);
-        if ($products->isEmpty()) {
+        $warehouseId = null;
+        $entityId = null;
+        $products = collect();
+        foreach ($warehouseIds as $wId) {
+            $cands = $this->productsWithStockInWarehouse($wId, 6);
+            if ($cands->count() >= 2) {
+                $warehouseId = $wId;
+                $entityId = DB::table('warehouses')->where('id', $wId)->value('entity_id');
+                $products = $cands;
+                break;
+            }
+        }
+        if (!$warehouseId) {
             return;
         }
 
