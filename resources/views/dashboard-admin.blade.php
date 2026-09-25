@@ -21,9 +21,9 @@
                 
                 <div class="relative z-10 max-w-lg">
                     <span class="inline-block text-xs font-bold bg-white/10 px-2.5 py-1 rounded-full uppercase tracking-wider mb-3">Portal Administrator</span>
-                    <h2 class="text-2xl font-extrabold tracking-tight">Selamat Datang Kembali, Budi!</h2>
+                    <h2 class="text-2xl font-extrabold tracking-tight">Selamat Datang Kembali, {{ auth()->user()->name }}!</h2>
                     <p class="text-emerald-100/80 text-sm mt-1 leading-relaxed">
-                        Bengkel Pro v2.0 memadukan alur multi-gudang (Gudang A, Gudang B, Gudang C) secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
+                        Bengkel Pro v2.0 memadukan alur multi-gudang secara real-time. Anda memiliki akses penuh ke seluruh laporan finansial, absensi, dan kontrol persetujuan sistem.
                     </p>
                 </div>
             </div>
@@ -34,8 +34,8 @@
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Omzet Bulan Ini</span>
                     <div class="flex items-baseline gap-1 mt-2">
-                        <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
-                        <span class="text-xs font-extrabold text-[#12A26A] ml-1.5">+0%</span>
+                         <span id="stat-omset" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</span>
+                         <span id="stat-omset-growth" class="text-xs font-extrabold text-slate-400 ml-1.5 hidden"></span>
                     </div>
                 </div>
 
@@ -110,26 +110,9 @@
                         <h3 class="text-sm font-bold text-slate-800 mb-2">Feed Persetujuan & Log</h3>
                         <p class="text-slate-400 text-[11px] mb-4">Membutuhkan tindakan persetujuan pemilik hari ini.</p>
 
-                        <div class="space-y-3">
-                            <a href="{{ route('admin.expense') }}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">
-                                <div class="flex gap-3">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0 animate-ping"></span>
-                                    <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Persetujuan OPEX Baru</h4>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">Bensin Pertamax Rp 150.000 diajukan oleh Kasir.</p>
-                                    </div>
-                                </div>
-                            </a>
-                            <a href="{{ route('admin.employee') }}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">
-                                <div class="flex gap-3">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
-                                    <div>
-                                        <h4 class="text-xs font-bold text-slate-800">Pengajuan Kasbon Pegawai</h4>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">Andi Pratama mengajukan kasbon Rp 70.000.</p>
-                                    </div>
-                                </div>
-                            </a>
-                        </div>
+                         <div class="space-y-3" id="approval-feed">
+                             <div class="text-xs text-slate-400 text-center py-4">Memuat...</div>
+                         </div>
 
                         <!-- Quick Switch Role -->
                         <div class="border-t border-slate-100 pt-3 mt-4">
@@ -287,6 +270,16 @@
             return m + ' menit';
         }
 
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function getGaugeColor(percent) {
             if (percent < 50) return { bar: 'from-emerald-400 to-emerald-600', label: 'bg-emerald-50 text-emerald-600' };
             if (percent < 75) return { bar: 'from-amber-400 to-amber-600', label: 'bg-amber-50 text-amber-600' };
@@ -305,6 +298,9 @@
 
             // Load dashboard stats
             loadDashboardStats();
+
+            // Load approval feed
+            loadApprovalFeed();
 
             // Load server health
             loadServerHealth();
@@ -330,17 +326,66 @@
                 const res = await fetch('/api/reports/dashboard-stats');
                 const data = await res.json();
 
-                document.getElementById('stat-omset').innerText = formatRp(data.omzet_bulan_ini || 0);
-                document.getElementById('stat-opex').innerText = formatRp(data.opex_bulan_ini || 0);
-                const gajiEl = document.getElementById('stat-gaji');
-                if (gajiEl) gajiEl.innerText = formatRp(data.total_gaji || 0);
-                const kasbonEl = document.getElementById('stat-kasbon');
-                if (kasbonEl) kasbonEl.innerText = formatRp(data.kasbon_berjalan || 0);
+                 document.getElementById('stat-omset').innerText = formatRp(data.omzet_bulan_ini || 0);
+                 document.getElementById('stat-opex').innerText = formatRp(data.opex_bulan_ini || 0);
+                 const gajiEl = document.getElementById('stat-gaji');
+                 if (gajiEl) gajiEl.innerText = formatRp(data.total_gaji || 0);
+                 const kasbonEl = document.getElementById('stat-kasbon');
+                 if (kasbonEl) kasbonEl.innerText = formatRp(data.kasbon_berjalan || 0);
 
-                const chartData = data.chart || [];
-                if (chartData.length > 0) renderChart(chartData);
+// Growth badge - growth can be null (hidden) or a number (positive or negative)
+                  const growthEl = document.getElementById('stat-omset-growth');
+                  if (data.growth !== null) {
+                      const sign = data.growth >= 0 ? '+' : '';
+                      growthEl.textContent = sign + data.growth + '%';
+                      growthEl.className = 'text-xs font-extrabold ml-1.5 ' + (data.growth >= 0 ? 'text-[#12A26A]' : 'text-rose-500');
+                      growthEl.classList.remove('hidden');
+                  } else {
+                      growthEl.classList.add('hidden');
+                  }
+
+                 const chartData = data.chart || [];
+                 if (chartData.length > 0) renderChart(chartData);
             } catch (e) {
                 console.error('Dashboard stats load fail:', e);
+            }
+         }
+
+        async function loadApprovalFeed() {
+            try {
+                const res = await fetch('/api/reports/dashboard-stats');
+                const data = await res.json();
+
+                const feedEl = document.getElementById('approval-feed');
+                if (!feedEl) return;
+
+                const items = data.pending_approvals || [];
+
+                if (items.length === 0) {
+                    feedEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Tidak ada yang menunggu persetujuan.</div>';
+                    return;
+                }
+
+                feedEl.innerHTML = items.map(item => {
+                    const isExpense = item.type === 'expense';
+                    const amount = formatRp(item.amount || 0);
+                    const what = escapeHtml(isExpense ? item.description : item.description);
+                    const who = escapeHtml(isExpense ? (item.creator_name ?? 'Tidak diketahui') : (item.employee_name || item.creator_name || 'Tidak diketahui'));
+                    const date = escapeHtml(item.created_at || '');
+                    const link = escapeHtml(item.link || '#');
+
+                    return `<a href="${link}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">
+                        <div class="flex gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
+                            <div>
+                                <h4 class="text-xs font-bold text-slate-800">${what}</h4>
+                                <p class="text-[11px] text-slate-500 mt-0.5">${amount} — ${who}, ${date}</p>
+                            </div>
+                        </div>
+                    </a>`;
+                }).join('');
+            } catch (e) {
+                console.error('Approval feed load fail:', e);
             }
         }
 

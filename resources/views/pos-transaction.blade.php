@@ -488,8 +488,8 @@
                     
                     <div class="space-y-1 text-[10px]">
                         <div class="flex justify-between"><span>No. Invoice:</span><span id="rec-invoice" class="font-bold">INV-Pending</span></div>
-                        <div class="flex justify-between"><span>Tanggal:</span><span id="rec-date">24 Okt 2023 10:45</span></div>
-                        <div class="flex justify-between"><span>Kasir:</span><span>Budi Santoso</span></div>
+                        <div class="flex justify-between"><span>Tanggal:</span><span id="rec-date" class="font-bold">-</span></div>
+                        <div class="flex justify-between"><span>Kasir:</span><span id="rec-cashier" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Pelanggan:</span><span id="rec-customer" class="font-bold">Umum (Eceran)</span></div>
                         <div class="flex justify-between"><span>No. Telp:</span><span id="rec-phone" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Plat Nomor:</span><span id="rec-plate" class="font-bold uppercase">B 1234 ABC</span></div>
@@ -632,6 +632,9 @@
         let posMode = "purchase"; // purchase | install
         let posServiceFee = 0;
         let posServiceName = "";
+
+        // Logged-in cashier name (real user), rendered server-side.
+        const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
         // ASUMSI orchestrator — bukan keputusan final pemilik.
@@ -1040,6 +1043,7 @@
                     <h2 style="margin:0">Bengkel Pro</h2>
                     <p style="margin:2px 0">${document.getElementById('rec-invoice').innerText}</p>
                     <p style="margin:2px 0">${document.getElementById('rec-date').innerText}</p>
+                    <p style="margin:2px 0">${document.getElementById('rec-cashier').innerText}</p>
                 </div>
                 <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     <tr><td colspan="2"><b>Pelanggan:</b> ${document.getElementById('rec-customer').innerText}</td></tr>
@@ -1102,6 +1106,7 @@
                             <h2 style="margin:0">Bengkel Pro</h2>
                             <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
                             <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
+                            <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
                         </div>
                         <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                             <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
@@ -1994,6 +1999,7 @@
             
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
+            document.getElementById("rec-cashier").innerText = CURRENT_USER_NAME || '-';
             updateReceiptCustomerDisplay();
             document.getElementById("rec-phone").innerText = phone || '-';
             document.getElementById("rec-plate").innerText = plate;
