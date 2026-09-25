@@ -454,7 +454,7 @@ class ReportController extends Controller
     /**
      * Dashboard stats for admin.
      * Returns: omzet bulan ini, opex bulan ini, total gaji dibayar, kasbon berjalan,
-     *          monthly chart data (last 5 months).
+     *          monthly chart data (last 5 months), growth, pending_approvals.
      */
     public function dashboardStats(): JsonResponse
     {
@@ -478,7 +478,20 @@ class ReportController extends Controller
         // 4. Kasbon berjalan (approved only, not paid - paid means deducted from payroll)
         $kasbonBerjalan = Kasbon::where('status', 'approved')->sum('amount');
 
-        // 5. Monthly chart data (last 5 months)
+        // 5. Omzet last month (full previous month) for growth calculation
+        $lastMonthStart = $startOfMonth->copy()->subMonth()->startOfMonth();
+        $lastMonthEnd = $startOfMonth->copy()->subMonth()->endOfMonth();
+        $omzetLastMonth = Sale::where('status', 'completed')
+            ->whereBetween('created_at', [$lastMonthStart, $lastMonthEnd])
+            ->sum('grand_total');
+
+        // 6. Growth badge: (current_month - last_month) / last_month * 100
+        // Hide badge when last month is 0
+        $growth = $omzetLastMonth > 0
+            ? round((($monthlyOmset - $omzetLastMonth) / $omzetLastMonth) * 100, 1)
+            : null;
+
+        // 7. Monthly chart data (last 5 months)
         $chartData = [];
         for ($i = 4; $i >= 0; $i--) {
             $monthStart = $now->copy()->subMonths($i)->startOfMonth();
@@ -500,12 +513,55 @@ class ReportController extends Controller
             ];
         }
 
+        // 8. Pending approvals (max 5, newest first): expenses + kasbons
+        $pendingExpenses = Expense::where('status', 'pending')
+            ->with('creator')
+            ->latest('created_at')
+            ->limit(5)
+            ->get()
+            ->map(function ($e) {
+                return [
+                    'type' => 'expense',
+                    'description' => $e->description,
+                    'amount' => (float) $e->amount,
+                    'category' => $e->category,
+                    'creator_name' => $e->creator->name ?? 'Tidak diketahui',
+                    'created_at' => $e->created_at->format('d M Y'),
+                    'link' => route('admin.expense'),
+                ];
+            });
+
+        $pendingKasbons = Kasbon::where('status', 'pending')
+            ->with('employee')
+            ->latest('created_at')
+            ->limit(5)
+            ->get()
+            ->map(function ($k) {
+                return [
+                    'type' => 'kasbon',
+                    'description' => 'Pengajuan Kasbon Pegawai',
+                    'amount' => (float) $k->amount,
+                    'employee_name' => $k->employee->name ?? 'Tidak diketahui',
+                    'created_at' => $k->created_at->format('d M Y'),
+                    'link' => route('admin.employee'),
+                ];
+            });
+
+        // Merge and sort by created_at (newest first), limit to 5 total
+        $allPending = $pendingExpenses->concat($pendingKasbons)
+            ->sortByDesc('created_at')
+            ->take(5)
+            ->values();
+
         return response()->json([
             'omzet_bulan_ini' => (float) $monthlyOmset,
+            'omzet_last_month' => (float) $omzetLastMonth,
             'opex_bulan_ini' => (float) $monthlyOpex,
             'total_gaji'      => (float) $totalGaji,
             'kasbon_berjalan' => (float) $kasbonBerjalan,
+            'growth'          => $growth,
             'chart'           => $chartData,
+            'pending_approvals' => $allPending,
         ]);
     }
 }
