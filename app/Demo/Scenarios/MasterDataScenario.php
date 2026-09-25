@@ -48,15 +48,16 @@ class MasterDataScenario implements Scenario
                 continue;
             }
 
-            $resp = $ctx->post('/warehouses', [
+            $ctx->as('gudang');
+            $ctx->at('07:00');
+
+            $ctx->post('/warehouses', [
                 'name' => $warehouseName,
                 'code' => $warehouseCode,
                 'entity_id' => $entity->id,
                 'address' => 'Jl. Gudang ' . $entity->name . ' No. ' . ($i + 1),
                 'is_active' => true,
             ]);
-
-            // Warehouse is already created via API; nothing more needed.
         }
     }
 
