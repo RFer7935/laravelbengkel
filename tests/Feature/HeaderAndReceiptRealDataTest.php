@@ -6,11 +6,10 @@ use Tests\TestCase;
 use App\Models\User;
 use App\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 /**
- * Tests for header dates and receipt cashier showing real user data.
+ * Tests for header dates and receipt cashier / payslip signature showing real data.
  * tests dir .gitignored; git add -f required.
  */
 class HeaderAndReceiptRealDataTest extends TestCase
@@ -33,23 +32,20 @@ class HeaderAndReceiptRealDataTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function dashboard_headers_show_real_date_not_literal(): void
+    public function test_dashboard_headers_show_real_date_not_literal(): void
     {
         // Travel to a fixed date: Friday, 25 September 2026, 14:30 WIB
         Carbon::setTestNow(Carbon::create(2026, 9, 25, 14, 30, 0, 'Asia/Jakarta'));
 
-        // 25 Mei 2026 and 24 Okt 2023 are the LITERAL demo dates that should NOT appear
+        // These LITERAL demo dates must NOT appear; real date must appear.
         $failingDate = '25 Mei 2026';
         $failingDate2 = '24 Okt 2023';
 
-        // Expected date strings
         $fullDateFormat = 'Jumat, 25 September 2026';
         $compactDateFormat = '25 Sep 2026 | 14:30 WIB';
 
         // === Dashboard Pegawai ===
-        $pegawai = $this->getUserWithRole('pegawai');
-        $this->actingAs($pegawai);
+        $this->actingAs($this->getUserWithRole('pegawai'));
         $response = $this->get('/dashboard-pegawai');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
@@ -58,7 +54,7 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response->assertSee($compactDateFormat);
 
         // === Dashboard Cashier ===
-        $kasir = $this->getUserWithRole('kasir');
+        $this->actingAs($this->getUserWithRole('kasir'));
         $response = $this->get('/dashboard-cashier');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
@@ -67,7 +63,7 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response->assertSee($compactDateFormat);
 
         // === Dashboard Warehouse ===
-        $gudang = $this->getUserWithRole('gudang');
+        $this->actingAs($this->getUserWithRole('gudang'));
         $response = $this->get('/dashboard-warehouse');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
@@ -76,7 +72,7 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response->assertSee($compactDateFormat);
 
         // === Dashboard Admin ===
-        $admin = $this->getUserWithRole('super_admin');
+        $this->actingAs($this->getUserWithRole('super_admin'));
         $response = $this->get('/dashboard-admin');
         $response->assertStatus(200);
         $response->assertDontSee($failingDate);
@@ -86,14 +82,12 @@ class HeaderAndReceiptRealDataTest extends TestCase
         Carbon::setTestNow();
     }
 
-    /** @test */
-    public function pos_transaction_receipt_shows_real_cashier_not_literal(): void
+    public function test_pos_transaction_receipt_has_no_literal_cashier_or_date(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 9, 25, 14, 30, 0, 'Asia/Jakarta'));
 
-        $kasirName = 'Rian Hidayat';
         $kasir = User::factory()->create([
-            'name' => $kasirName,
+            'name' => 'Rian Hidayat',
             'role_id' => Role::where('name', 'kasir')->first()->id,
         ]);
 
@@ -101,27 +95,23 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response = $this->get('/pos-transaction');
         $response->assertStatus(200);
 
-        // Literal 'Budi Santoso' should NOT appear in receipt markup
+        // No literal demo cashier on the receipt
         $response->assertDontSee('Budi Santoso');
 
-        // The receipt cashier span should exist (id="rec-cashier")
-        $response->assertSee('id="rec-cashier"', false); // raw HTML attribute check
-        $response->assertSee('<span id="rec-cashier" class="font-bold">-</span>', false); // initial value
+        // Receipt cashier element present with initial "-"
+        $response->assertSee('id="rec-cashier"', false);
+        $response->assertSee('<span id="rec-cashier" class="font-bold">-</span>', false);
 
-        // Initial date should be "-" not literal
+        // No literal old date on the receipt
         $response->assertDontSee('24 Okt 2023 10:45');
 
         Carbon::setTestNow();
     }
 
-    /** @test */
-    public function admin_employee_payslip_signature_shows_real_user(): void
+    public function test_admin_employee_payslip_signature_shows_real_user(): void
     {
-        Carbon::setTestNow();
-
-        $adminName = 'Ahmad Hidayat';
         $admin = User::factory()->create([
-            'name' => $adminName,
+            'name' => 'Ahmad Hidayat',
             'role_id' => Role::where('name', 'super_admin')->first()->id,
         ]);
 
@@ -129,12 +119,10 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $response = $this->get('/admin/employee');
         $response->assertStatus(200);
 
-        // Literal 'Budi Santoso' should NOT appear in signature block
+        // No literal owner name in the signature block
         $response->assertDontSee('Budi Santoso');
 
-        // The signature div should contain the real admin name
-        $response->assertSee($adminName);
-
-        Carbon::setTestNow();
+        // Real signer name present
+        $response->assertSee($admin->name);
     }
 }
