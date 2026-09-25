@@ -148,7 +148,7 @@ class PurchasingScenario implements Scenario
         }
     }
 
-protected function buildItem($product, DemoContext $ctx, bool $isOpening = true): array
+    protected function buildItem($product, DemoContext $ctx, bool $isOpening = true): array
     {
         $hasDisc1 = mt_rand(1, 100) <= 30;  // ~30% with first discount
         $hasDisc2 = mt_rand(1, 100) <= 10;  // ~10% with second discount
@@ -158,16 +158,28 @@ protected function buildItem($product, DemoContext $ctx, bool $isOpening = true)
         $pricePerBase = max(1, (int) ($tier1 * (mt_rand(60, 75) / 100)));
 
         $baseUnitId = (int) $product->base_unit_id;
-        $unitId = $this->resolvePurchaseUnit($product);
-        $factor = $unitId === $baseUnitId ? 1.0 : $this->conversionFactor($product, $unitId);
 
-        // Quantities: opening 20-60, restock 20-40 per product in base units
+        // Target quantity in BASE units: opening 20-60, restock 20-40
+        $baseQty = $isOpening ? mt_rand(20, 60) : mt_rand(20, 40);
+
+        // Use purchase unit only ~30% of the time when a conversion exists.
+        $unitId = $baseUnitId;
+        $factor = 1.0;
+        $convUnitId = $this->conversionUnit($product);
+        if ($convUnitId !== null && mt_rand(1, 100) <= 30) {
+            $unitId = $convUnitId;
+            $factor = $this->conversionFactor($product, $unitId);
+        }
+
         if ($unitId === $baseUnitId) {
-            $qty = (int) mt_rand($isOpening ? 20 : 20, $isOpening ? 60 : 40);
+            $qty   = $baseQty;
             $price = $pricePerBase;
         } else {
-            // When receiving in purchase unit (e.g., Dus): 2-5 units
-            $qty   = (int) mt_rand(2, 5);
+            // Receiving interprets purchase_price as price PER PURCHASE UNIT
+            // and quantity in that unit (see UnitConversionService::factorToBase:
+            // baseQty = qty * factor; unit_cost per base = net / baseQty).
+            // So: price per unit = base price × f, qty = ceil(baseQty / f).
+            $qty   = max(1, (int) ceil($baseQty / $factor));
             $price = (int) round($pricePerBase * $factor);
         }
 
@@ -182,25 +194,18 @@ protected function buildItem($product, DemoContext $ctx, bool $isOpening = true)
         ];
     }
 
-    protected function resolvePurchaseUnit($product): int
+    /**
+     * Return a non-base purchase unit id for this product, or null.
+     * Read-only query on product_unit_conversions (product-specific rules).
+     */
+    protected function conversionUnit($product): ?int
     {
-        // Only use a non-base unit if THIS product has unit conversions
-        $hasConv = DB::table('product_unit_conversions')
+        $conv = DB::table('product_unit_conversions')
             ->where('product_id', $product->id)
-            ->exists();
+            ->where('from_unit_id', '!=', $product->base_unit_id)
+            ->first();
 
-        if ($hasConv) {
-            $conv = DB::table('product_unit_conversions')
-                ->where('product_id', $product->id)
-                ->where('from_unit_id', '!=', $product->base_unit_id)
-                ->first();
-
-            if ($conv && $conv->from_unit_id) {
-                return (int) $conv->from_unit_id;
-            }
-        }
-
-        return (int) $product->base_unit_id;
+        return $conv && $conv->from_unit_id ? (int) $conv->from_unit_id : null;
     }
 
     /**
