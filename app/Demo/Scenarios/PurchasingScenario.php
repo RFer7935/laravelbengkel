@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\DB;
  * (c) Lines: ~30% discount_percent, ~10% second_discount_percent; some in
  *     purchase unit with conversion (only if product has unit_conversions).
  *     pot_faktur=0, biaya_lain=0 always.
- * (d) Track unpaid receivings; pay 7-30 days later from 1-1120 (bank), only if
- *     bank ledger balance covers it; leave last 10 days unpaid.
+ * (d) Track unpaid receivings; pay from 1-1120 (bank) if it covers the amount,
+ *     else from 1-1110 (cash) if cash minus 2,000,000 float covers it.
+ *     Small scale: 3-5 days, leave last 2 days unpaid.
+ *     Large scale: 7-30 days, leave last 10 days unpaid.
  * (e) ±4 purchase returns (±1 small) spread over the whole run, from a random
  *     batch received ≥2 days earlier.
  *
@@ -56,7 +58,7 @@ class PurchasingScenario implements Scenario
             $this->restock($date, $ctx);
         }
 
-        // (d) Supplier payments for receivings 7-30 days old
+        // (d) Supplier payments (bank-first, cash fallback)
         $this->processSupplierPayments($date, $ctx);
 
         // (e) Purchase returns spread over whole run
@@ -104,7 +106,7 @@ class PurchasingScenario implements Scenario
             $items = [];
             $sort  = 0;
             foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $ctx, true); // opening: 20-60
+                $items[] = $this->buildItem($product, $ctx, true); // opening: full bands
                 $sort++;
             }
 
@@ -140,7 +142,7 @@ class PurchasingScenario implements Scenario
             $warehouseId = $warehouses[mt_rand(0, count($warehouses) - 1)];
             $items = [];
             foreach ($chunk as $product) {
-                $items[] = $this->buildItem($product, $ctx, false); // restock: 20-40
+                $items[] = $this->buildItem($product, $ctx, false); // restock: half bands
             }
 
             $this->sendReceiving($date, $ctx, $warehouseId, $items);
@@ -159,8 +161,14 @@ class PurchasingScenario implements Scenario
 
         $baseUnitId = (int) $product->base_unit_id;
 
-        // Target quantity in BASE units: opening 20-60, restock 20-40
-        $baseQty = $isOpening ? mt_rand(20, 60) : mt_rand(20, 40);
+        // Quantity by price band (base units): >200k→5–15, 50k–200k→15–40, <50k→30–80; restock half.
+        if ($tier1 > 200000) {
+            $baseQty = $isOpening ? mt_rand(5, 15) : mt_rand(3, 8);
+        } elseif ($tier1 >= 50000) {
+            $baseQty = $isOpening ? mt_rand(15, 40) : mt_rand(8, 20);
+        } else {
+            $baseQty = $isOpening ? mt_rand(30, 80) : mt_rand(15, 40);
+        }
 
         // Use purchase unit only ~30% of the time when a conversion exists.
         $unitId = $baseUnitId;
@@ -295,19 +303,6 @@ class PurchasingScenario implements Scenario
                 continue;
             }
 
-            // Bank balance (1-1120 BANK BCA): sum(debit - credit)
-            $bankBalance = (float) DB::table('journal_lines as jl')
-                ->join('journal_entries as je', 'jl.journal_entry_id', '=', 'je.id')
-                ->join('chart_of_accounts as coa', 'jl.account_id', '=', 'coa.id')
-                ->where('coa.code', '1-1120')
-                ->value(
-                    DB::raw('COALESCE(SUM(jl.debit - jl.credit), 0)')
-                );
-
-            if ($bankBalance <= 0) {
-                continue;
-            }
-
             $ctx->at('09:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
             $osResp = $ctx->get('/warehouse/receivings/' . $receiving['receiving_id'] . '/outstanding');
 
@@ -317,7 +312,18 @@ class PurchasingScenario implements Scenario
                 continue;
             }
 
-            $amount = min($outstanding, $bankBalance);
+            // Pay from 1-1120 (bank) if it covers the amount, else from
+            // 1-1110 (cash) if cash minus 2,000,000 float covers it, else skip.
+            $accountCode = null;
+            $amount = $outstanding;
+
+            if ($this->ledgerBalance('1-1120') >= $outstanding) {
+                $accountCode = '1-1120'; // BANK BCA
+            } elseif ($this->ledgerBalance('1-1110') - 2_000_000 >= $outstanding) {
+                $accountCode = '1-1110'; // KAS KECIL (keep 2M float)
+            } else {
+                continue;
+            }
 
             $ctx->at('09:' . str_pad((string) mt_rand(10, 30), 2, '0', STR_PAD_LEFT));
 
@@ -325,7 +331,7 @@ class PurchasingScenario implements Scenario
                 'goods_receiving_id' => $receiving['receiving_id'],
                 'amount'             => $amount,
                 'paid_at'            => $date->format('Y-m-d'),
-                'account_code'       => '1-1120', // BANK BCA
+                'account_code'       => $accountCode,
                 'notes'              => 'Pembayaran hutang otomatis',
             ]);
 
@@ -358,10 +364,13 @@ class PurchasingScenario implements Scenario
         }
 
         // Find a RANDOM eligible batch received at least 2 days earlier
+        // Select sb.* only — `select *` with the join would overwrite `id`
+        // with gr.id, so stock_batch_id would be wrong (419 "tidak ada di bon").
         $batch = DB::table('stock_batches as sb')
             ->join('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->where('sb.quantity_remaining', '>', 0)
             ->where('gr.received_date', '<', $date->copy()->subDays(2)->toDateString())
+            ->select('sb.*')
             ->inRandomOrder()
             ->first();
 
@@ -394,6 +403,20 @@ class PurchasingScenario implements Scenario
     }
 
     // ── Helpers ──
+
+    /**
+     * Read-only ledger balance for a cash/bank account: Σ(debit − credit).
+     */
+    protected function ledgerBalance(string $code): float
+    {
+        return (float) DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'jl.journal_entry_id', '=', 'je.id')
+            ->join('chart_of_accounts as coa', 'jl.account_id', '=', 'coa.id')
+            ->where('coa.code', $code)
+            ->value(
+                DB::raw('COALESCE(SUM(jl.debit - jl.credit), 0)')
+            );
+    }
 
     protected function sellableProducts(DemoContext $ctx): \Illuminate\Support\Collection
     {

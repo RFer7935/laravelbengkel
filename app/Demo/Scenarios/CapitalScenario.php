@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Scenario: Owner capital deposit on the first day.
  *
- * Posting (per contract — owner decision):
- *   Dr  1-1110 KAS KECIL   (small: 20,000,000 | large: 25,000,000)
- *   Dr  1-1120 BANK BCA    (small: 30,000,000 | large: 175,000,000)
+ * Posting:
+ *   Dr  1-1110 KAS KECIL   (small: 10,000,000 | large: 25,000,000)
+ *   Dr  1-1120 BANK BCA    (small: 90,000,000 | large: 475,000,000)
  *       Cr  3-1000 MODAL   (total of the two debits)
  *
  * Uses JournalService::createEntry directly — no UI exists for capital deposits.
@@ -41,11 +41,11 @@ class CapitalScenario implements Scenario
         }
 
         if ($ctx->scale === 'small') {
-            $cash  = 20_000_000;
-            $bank  = 30_000_000;
+            $cash  = 10_000_000;
+            $bank  = 90_000_000;
         } else {
             $cash  = 25_000_000;
-            $bank  = 175_000_000;
+            $bank  = 475_000_000;
         }
 
         $total = $cash + $bank;

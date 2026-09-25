@@ -106,7 +106,7 @@ class MasterDataScenario implements Scenario
                 $name = $productNames[$catId][mt_rand(0, count($productNames[$catId]) - 1)]
                     . ' ' . $base . ($suffix ? ' ' . $suffix : '');
 
-                $tier1 = $ctx->faker->numberBetween(50000, 800000);
+                $tier1 = $this->priceForName($name);
                 $payload = [
                     'name'             => $name,
                     'sku'              => 'SKU-' . strtoupper($ctx->faker->bothify('???')) . '-' . $count,
@@ -116,9 +116,9 @@ class MasterDataScenario implements Scenario
                     'rack_location_id' => mt_rand(1, 4),
                     'product_type'     => 'product',
                     'price_tier_1'     => $tier1,
-                    'price_tier_2'     => (int) ($tier1 * 0.95),
-                    'price_tier_3'     => (int) ($tier1 * 0.90),
-                    'price_tier_4'     => (int) ($tier1 * 0.85),
+                    'price_tier_2'     => $this->round500($tier1 * 0.95),
+                    'price_tier_3'     => $this->round500($tier1 * 0.90),
+                    'price_tier_4'     => $this->round500($tier1 * 0.85),
                     'min_stock_threshold' => mt_rand(2, 5),
                     'is_flagged_for_alert' => true,
                     'hpp_method'       => 'fifo',
@@ -157,8 +157,12 @@ class MasterDataScenario implements Scenario
             'Servis Ringkas',
         ];
 
-        foreach ($services as $svc) {
-            $tier1 = $ctx->faker->numberBetween(50000, 200000);
+        foreach ($services as $index => $svc) {
+            // Services/jasa 20k–150k, rounded to 500
+            $tier1 = $this->round500(mt_rand(40, 300) * 500); // 20k–150k
+            if ($index >= $serviceTargets) {
+                break;
+            }
             $payload = [
                 'name'             => $svc,
                 'sku'              => 'JASA-' . strtoupper($ctx->faker->bothify('???')),
@@ -168,9 +172,9 @@ class MasterDataScenario implements Scenario
                 'rack_location_id' => null,
                 'product_type'     => 'service',
                 'price_tier_1'     => $tier1,
-                'price_tier_2'     => (int) ($tier1 * 0.95),
-                'price_tier_3'     => (int) ($tier1 * 0.90),
-                'price_tier_4'     => (int) ($tier1 * 0.85),
+                'price_tier_2'     => $this->round500($tier1 * 0.95),
+                'price_tier_3'     => $this->round500($tier1 * 0.90),
+                'price_tier_4'     => $this->round500($tier1 * 0.85),
                 'min_stock_threshold' => 0,
                 'is_flagged_for_alert' => false,
                 'hpp_method'       => 'fifo',
@@ -185,6 +189,59 @@ class MasterDataScenario implements Scenario
             }
             $serviceCount++;
         }
+    }
+
+    /**
+     * Realistic retail price (price_tier_1) by product kind, rounded to 500.
+     *
+     * Bands (Rp): oil 1L 45k–140k, 2T oil 25k–60k, gear oil 20k–45k,
+     * tyre/velg 180k–750k, battery/aki 250k–950k, chain/gear set 150k–450k,
+     * brake pad/shoe 35k–120k, filter 25k–90k, spark plug 15k–60k,
+     * bulb/lamp 10k–45k, cable/fuse 20k–70k.
+     */
+    protected function priceForName(string $name): int
+    {
+        $n = strtolower($name);
+
+        $pick = fn (int $minStep, int $maxStep) => $this->round500(mt_rand($minStep, $maxStep) * 500);
+
+        if (str_contains($n, '2t')) {
+            return $pick(50, 120);    // 25k–60k
+        }
+        if (str_contains($n, 'gardan')) {
+            return $pick(40, 90);     // 20k–45k
+        }
+        if (str_contains($n, 'oli')) {
+            return $pick(90, 280);    // 45k–140k
+        }
+        if (str_contains($n, 'ban') || str_contains($n, 'velg')) {
+            return $pick(360, 1500);  // 180k–750k
+        }
+        if (str_contains($n, 'aki')) {
+            return $pick(500, 1900);  // 250k–950k
+        }
+        if (str_contains($n, 'rantai') || str_contains($n, 'v-belt') || str_contains($n, 'gear')) {
+            return $pick(300, 900);   // 150k–450k
+        }
+        if (str_contains($n, 'kampas') || str_contains($n, 'disc') || str_contains($n, 'shoe')) {
+            return $pick(70, 240);    // 35k–120k
+        }
+        if (str_contains($n, 'filter')) {
+            return $pick(50, 180);    // 25k–90k
+        }
+        if (str_contains($n, 'busi')) {
+            return $pick(30, 120);    // 15k–60k
+        }
+        if (str_contains($n, 'kabel') || str_contains($n, 'fuse')) {
+            return $pick(40, 140);    // 20k–70k
+        }
+        // fallback: generic small part 10k–45k
+        return $pick(20, 90);
+    }
+
+    protected function round500(float $v): int
+    {
+        return (int) (round($v / 500) * 500);
     }
 
     /**
