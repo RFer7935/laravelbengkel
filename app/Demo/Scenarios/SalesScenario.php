@@ -23,9 +23,6 @@ class SalesScenario implements Scenario
     /** @var array<int, array{sale_id:int, date:Carbon, has_service:bool, payment_method:string}> */
     protected array $sales = [];
 
-    /** @var int count of voids processed today */
-    protected int $voidsToday = 0;
-
     public function setup(DemoContext $ctx): void
     {
         // Master data (products, customers, employees, services) created by MasterDataScenario
@@ -47,7 +44,7 @@ class SalesScenario implements Scenario
             $this->createSale($date, $ctx);
         }
 
-        // Process voids: ~1% of today's sales
+        // Process voids: ~1% per sale probability (not per day minimum)
         $this->processVoids($date, $ctx);
 
         // Process returns: for sales 1-10 days earlier
@@ -72,18 +69,24 @@ class SalesScenario implements Scenario
             $items[] = ['product_id' => $p['id'], 'quantity' => $p['quantity']];
         }
 
-        // ~35% get a service component
+        // ~35% get a service component (service_fee only — no service product line)
         $hasService = mt_rand(1, 100) <= 35;
         $serviceFee = 0;
         $mechanicId = null;
 
-        if ($hasService && $ctx->idCount('services') > 0) {
-            $serviceId = $ctx->randomId('services');
-            $items[] = ['product_id' => $serviceId, 'quantity' => 1];
+        if ($hasService) {
+            $serviceFee = $this->pickServiceFee($ctx);
 
-            $serviceFee = (int) (mt_rand(40, 300) * 500); // 20k-150k
-
-            $mechanicId = $ctx->idCount('employees') > 0 ? $ctx->randomId('employees') : null;
+            if ($serviceFee > 0) {
+                $mechanicId = $this->pickMechanicWithCommission();
+                if ($mechanicId === null) {
+                    // No mechanic with commission: downgrade to purchase mode
+                    $hasService = false;
+                    $serviceFee = 0;
+                }
+            } else {
+                $hasService = false;
+            }
         }
 
         // Tax mode distribution: 70% exclude, 20% include, 10% none
@@ -97,24 +100,21 @@ class SalesScenario implements Scenario
         $customerId = mt_rand(1, 100) <= 40 && $ctx->idCount('customers') > 0
             ? $ctx->randomId('customers') : null;
 
-        $serviceNames = ['Service Ganti Oli', 'Service Ganti Busi', 'Service Rutin', 'Tune Up', 'Servis Ringkas', 'Pemasangan Aksesoris'];
-        $motorTypes = ['Honda Beat', 'Yamaha NMAX', 'Honda PCX', 'Yamaha Aerox', 'Suzuki Address', 'Honda Vario'];
-
         $payload = [
             'items'            => $items,
             'tax_mode'         => $taxMode,
             'payment_method'   => $paymentMethod,
             'mode'             => $hasService ? 'install' : 'purchase',
             'service_fee'      => $serviceFee,
-            'service_name'     => $hasService ? $serviceNames[mt_rand(0, count($serviceNames) - 1)] : null,
+            'service_name'     => $hasService ? $this->lastServiceName : null,
             'mechanic_id'      => $mechanicId,
-            'plate_number'     => $hasService ? 'B ' . mt_rand(1000, 9999) . ' ' . strtoupper(chr(mt_rand(65, 75)) . chr(mt_rand(65, 75))) : null,
-            'motorcycle_type'  => $hasService ? $motorTypes[mt_rand(0, count($motorTypes) - 1)] : null,
+            'plate_number'     => $hasService ? $this->plateNumber() : null,
+            'motorcycle_type'  => $hasService ? $this->motorcycleTypes() : null,
             'customer_id'      => $customerId,
             'notes'            => null,
         ];
 
-        // Estimate cash_received for cash payments (cash received must be >= grand_total mentally)
+        // Estimate cash_received for cash payments
         if ($paymentMethod === 'cash') {
             $payload['cash_received'] = $this->estimateCashReceived($items, $customerId, $serviceFee, $taxMode);
         }
@@ -131,7 +131,7 @@ class SalesScenario implements Scenario
             throw new \RuntimeException("SalesScenario: POST /api/sales failed — no sale ID. Response: " . json_encode($resp));
         }
 
-        // If install mode sale, complete it immediately (so it gets a journal and can be voided/returned)
+        // If install mode sale, complete it immediately (journal posted, enables void/return)
         if ($hasService) {
             $ctx->as('kasir');
             $ctx->at(sprintf('%02d:%02d', mt_rand(9, 16), mt_rand(0, 59)));
@@ -145,43 +145,25 @@ class SalesScenario implements Scenario
             'has_service'     => $hasService,
             'payment_method'  => $paymentMethod,
         ];
-    }
 
-    /**
-     * Process voids: ~1% of today's sales voided same day.
-     */
-    protected function processVoids(Carbon $date, DemoContext $ctx): void
-    {
-        $todaySales = [];
-        foreach ($this->sales as $s) {
-            if ($s['date']->format('Y-m-d') === $date->format('Y-m-d')) {
-                $todaySales[] = $s;
-            }
-        }
-
-        $toVoid = (int) floor(count($todaySales) * 0.01);
-        if ($toVoid < 1) {
-            $toVoid = 1;
-        }
-
-        // Fisher-Yates shuffle using mt_rand
-        for ($i = count($todaySales) - 1; $i > 0; $i--) {
-            $j = mt_rand(0, $i);
-            $temp = $todaySales[$i];
-            $todaySales[$i] = $todaySales[$j];
-            $todaySales[$j] = $temp;
-        }
-        $todaySales = array_slice($todaySales, 0, $toVoid);
-
-        foreach ($todaySales as $sale) {
+        // Same-day void with 1% probability per sale
+        if (mt_rand(1, 100) <= 1) {
             $ctx->as('kasir');
-            $ctx->at(sprintf('%02d:%02d', mt_rand(10, 17), mt_rand(0, 59)));
-            $ctx->post('/sales/' . $sale['sale_id'] . '/void', [
+            $ctx->at(sprintf('%02d:%02d', mt_rand(11, 17), mt_rand(0, 59)));
+            $ctx->post('/sales/' . $saleId . '/void', [
                 'reason' => 'Pembatalan transaksi demo',
             ]);
         }
+    }
 
-        $this->voidsToday = $toVoid;
+    /**
+     * Old void method kept for compatibility — now uses per-sale probability.
+     * Actual voiding is done in createSale() with 1% probability.
+     */
+    protected function processVoids(Carbon $date, DemoContext $ctx): void
+    {
+        // Voiding is now done inline in createSale() with 1% per-sale probability.
+        // This ensures ~1% of ALL sales over the run are voided (not 1/day minimum).
     }
 
     /**
@@ -215,10 +197,10 @@ class SalesScenario implements Scenario
             $resp = $ctx->get('/sales/' . $sale['sale_id'] . '/return');
             $items = $resp['items'] ?? [];
 
-            // Find first item with remain_returnable > 0 (skip service items)
+            // Find first item with remain_returnable > 0
             $returnableItem = null;
             foreach ($items as $item) {
-                if (isset($item['remain_returnable']) && $item['remain_returnable'] > 0 && (!isset($item['product']['product_type']) || $item['product']['product_type'] !== 'service')) {
+                if (isset($item['remain_returnable']) && $item['remain_returnable'] > 0) {
                     $returnableItem = $item;
                     break;
                 }
@@ -265,7 +247,7 @@ class SalesScenario implements Scenario
         }
 
         $ids = $withStock->pluck('id')->toArray();
-        
+
         // Fisher-Yates shuffle using mt_rand for deterministic behavior
         for ($i = count($ids) - 1; $i > 0; $i--) {
             $j = mt_rand(0, $i);
@@ -273,7 +255,7 @@ class SalesScenario implements Scenario
             $ids[$i] = $ids[$j];
             $ids[$j] = $temp;
         }
-        
+
         $ids = array_slice($ids, 0, $count);
 
         $result = [];
@@ -290,6 +272,62 @@ class SalesScenario implements Scenario
         }
 
         return $result;
+    }
+
+    /**
+     * Pick a service_fee from a random service product in the catalog.
+     * service_fee is set to the service product's price_tier_1.
+     */
+    protected ?string $lastServiceName = null;
+
+    protected function pickServiceFee(DemoContext $ctx): int
+    {
+        if ($ctx->idCount('services') === 0) {
+            return 0;
+        }
+
+        $serviceId = $ctx->randomId('services');
+        $service = DB::table('products')->where('id', $serviceId)->first();
+
+        if (!$service) {
+            return 0;
+        }
+
+        $this->lastServiceName = $service->name;
+        // Use the catalog price_tier_1 as service_fee (matches catalog price)
+        return (int) round((float) ($service->price_tier_1 ?? 0));
+    }
+
+    /**
+     * Pick a mechanic with commission_percent > 0.
+     */
+    protected function pickMechanicWithCommission(): ?int
+    {
+        $mechanic = DB::table('employees')
+            ->where('commission_percent', '>', 0)
+            ->where('is_active', true)
+            ->inRandomOrder()
+            ->limit(1)
+            ->first();
+
+        return $mechanic ? (int) $mechanic->id : null;
+    }
+
+    /**
+     * Generate a random motorcycle plate number.
+     */
+    protected function plateNumber(): string
+    {
+        return 'B ' . mt_rand(1000, 9999) . ' ' . strtoupper(chr(mt_rand(65, 75)) . chr(mt_rand(65, 75)));
+    }
+
+    /**
+     * Pick a random motorcycle type.
+     */
+    protected function motorcycleTypes(): string
+    {
+        $types = ['Honda Beat', 'Yamaha NMAX', 'Honda PCX', 'Yamaha Aerox', 'Suzuki Address', 'Honda Vario'];
+        return $types[mt_rand(0, count($types) - 1)];
     }
 
     /**
