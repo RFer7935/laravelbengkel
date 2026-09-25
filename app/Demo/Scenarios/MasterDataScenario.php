@@ -22,6 +22,11 @@ use Illuminate\Support\Facades\DB;
  */
 class MasterDataScenario implements Scenario
 {
+    /** name => id cache, resolved at runtime from the DB/API. */
+    protected array $categories = [];
+    protected array $brands = [];
+    protected array $units = [];
+
     public function setup(DemoContext $ctx): void
     {
         $this->createWarehouses($ctx);
@@ -67,106 +72,77 @@ class MasterDataScenario implements Scenario
     }
 
     /**
-     * Create ~60 products via API.
+     * Create the curated motorcycle-workshop product catalog via the real API.
+     *
+     * A STATIC CATALOG of ±54 goods + 6 services. Every id (category, brand,
+     * unit, rack) is resolved by NAME — never a hard-coded number — so AUTO_INCREMENT
+     * drift under RefreshDatabase cannot break it. Missing entities are created
+     * through POST /categories, POST /brands, POST /units when absent.
      */
     protected function createProducts(DemoContext $ctx): void
     {
         $ctx->as('admin');
-
-        $pcs    = 1;  // unit 'Pcs'
-        $dus    = 2;  // unit 'Dus'
-
-        $cats = [1, 2, 3, 4, 5, 6]; // Oli, Ban, Rem, Transmisi, Kelistrikan, Suku Cadang
-        $brands = [null, 2, 3, 4, 5, 6, 7]; // null or: Shell, Honda, GS Astra, Yamaha, Pirelli, NGK
-
-        // Product name templates by category
-        $productNames = [
-            1 => ['Oli Mesin', 'Oli Gardan', 'Oli Pelumas', 'Oli 2T', 'Oli 4T'],
-            2 => ['Ban Luar', 'Ban Dalam', 'Velg Aluminium', 'Velg Steel', 'Ban Tubeless'],
-            3 => ['Kampas Rem Depan', 'Kampas Rem Belakang', 'Disc Pad', 'Shoe Set'],
-            4 => ['Rantai 520', 'Rantai 530', 'V-Belt', 'Gear Cover', 'Sabon Rantai'],
-            5 => ['Aki 12V', 'Busi NGK', 'Busi Denso', 'Kabel Koil', 'Fuse 5A'],
-            6 => ['Filter Udara', 'Filter Oli', 'Busi Cadar', 'Piston Ring', 'Gasket'],
-        ];
-
-        $baseNames = ['Standard', 'Premium', 'Racing', 'Sport', 'Economy'];
-
         $ctx->at('08:30');
 
-        $count = 0;
-        $target = $ctx->scale === 'small' ? 5 : 60; // small: 5 products + 1 service = 6 total
-        $serviceCount = 0;
-        $serviceTargets = $ctx->scale === 'small' ? 1 : 6;
+        $pcs = $this->resolveUnit($ctx, 'Pcs');
 
-        // Regular products
-        foreach ($cats as $catId) {
-            foreach ($baseNames as $base) {
-                $brand = $brands[mt_rand(0, count($brands) - 1)];
-                $suffix = $ctx->faker->randomElement(['10W-40', '15W-40', '20W-50', '5W-30', '']);
-                $name = $productNames[$catId][mt_rand(0, count($productNames[$catId]) - 1)]
-                    . ' ' . $base . ($suffix ? ' ' . $suffix : '');
+        $catalog = $this->catalog();
+        $services = $this->services();
 
-                $tier1 = $this->priceForName($name);
-                $payload = [
-                    'name'             => $name,
-                    'sku'              => 'SKU-' . strtoupper($ctx->faker->bothify('???')) . '-' . $count,
-                    'category_id'      => $catId,
-                    'brand_id'         => $brand,
-                    'base_unit_id'     => $pcs,
-                    'rack_location_id' => mt_rand(1, 4),
-                    'product_type'     => 'product',
-                    'price_tier_1'     => $tier1,
-                    'price_tier_2'     => $this->round500($tier1 * 0.95),
-                    'price_tier_3'     => $this->round500($tier1 * 0.90),
-                    'price_tier_4'     => $this->round500($tier1 * 0.85),
-                    'min_stock_threshold' => mt_rand(2, 5),
-                    'is_flagged_for_alert' => true,
-                    'hpp_method'       => 'fifo',
-                    'is_sellable'      => true,
-                    'is_original'      => $ctx->faker->boolean(20),
-                ];
-
-                $resp = $ctx->post('/products', $payload);
-                if (isset($resp['id'])) {
-                    $ctx->registerId('products', $resp['id']);
-
-                    // Some products get unit conversions (box→pcs)
-                    if (mt_rand(0, 3) === 0 && $catId === 1) {
-                        // Oli in dus (box) - conversion: 1 dus = 12 pcs
-                        $ctx->put("/products/{$resp['id']}", [
-                            'unit_conversions' => [
-                                ['from_unit_id' => $dus, 'to_unit_id' => $pcs, 'conversion_factor' => 12],
-                            ],
-                        ]);
-                    }
-                }
-
-                $count++;
-                if ($count >= $target) break 2;
-            }
-            if ($count >= $target) break;
+        if ($ctx->scale === 'small') {
+            $catalog  = array_slice($catalog, 0, 5);
+            $services = array_slice($services, 0, 1);
         }
 
-        // Service products (jasa)
-        $services = [
-            'Service Ganti Oli Mesin',
-            'Service Ganti Busi',
-            'Service Rantai & Pelumasan',
-            'Service Ganti Kampas Rem',
-            'Service Tune Up',
-            'Servis Ringkas',
-        ];
+        $i = 0;
 
-        foreach ($services as $index => $svc) {
-            // Services/jasa 20k–150k, rounded to 500
-            $tier1 = $this->round500(mt_rand(40, 300) * 500); // 20k–150k
-            if ($index >= $serviceTargets) {
-                break;
-            }
+        // Goods (with unit conversion only for rows that declare one).
+        foreach ($catalog as $row) {
+            [$name, $catName, $brandName, $tier1, $conv] = $row;
+
             $payload = [
-                'name'             => $svc,
-                'sku'              => 'JASA-' . strtoupper($ctx->faker->bothify('???')),
-                'category_id'      => $cats[5], // Suku Cadang
+                'name'             => $name,
+                'sku'              => 'SKU-' . str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+                'category_id'      => $this->resolveCategory($ctx, $catName),
+                'brand_id'         => $this->resolveBrand($ctx, $brandName),
+                'base_unit_id'     => $pcs,
+                'rack_location_id' => $this->randomRackId(),
+                'product_type'     => 'product',
+                'price_tier_1'     => $tier1,
+                'price_tier_2'     => $this->round500($tier1 * 0.95),
+                'price_tier_3'     => $this->round500($tier1 * 0.90),
+                'price_tier_4'     => $this->round500($tier1 * 0.85),
+                'min_stock_threshold' => 3,
+                'is_flagged_for_alert' => true,
+                'hpp_method'       => 'fifo',
+                'is_sellable'      => true,
+                'is_original'      => false,
+            ];
+
+            if ($conv !== null) {
+                [$unitName, $factor] = $conv;
+                $fromUnit = $this->resolveUnit($ctx, $unitName);
+                $payload['unit_conversions'] = [
+                    ['from_unit_id' => $fromUnit, 'to_unit_id' => $pcs, 'conversion_factor' => $factor],
+                ];
+            }
+
+            $resp = $ctx->post('/products', $payload);
+            if (isset($resp['id'])) {
+                $ctx->registerId('products', $resp['id']);
+            }
+            $i++;
+        }
+
+        // Service products (jasa) — fixed 15k–150k band, no physical location.
+        $ctx->at('09:00');
+        foreach ($services as $svc) {
+            [$name, $tier1] = $svc;
+
+            $payload = [
+                'name'             => $name,
+                'sku'              => 'JASA-' . str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+                'category_id'      => $this->resolveCategory($ctx, 'Suku Cadang'),
                 'brand_id'         => null,
                 'base_unit_id'     => $pcs,
                 'rack_location_id' => null,
@@ -187,56 +163,168 @@ class MasterDataScenario implements Scenario
                 $ctx->registerId('products', $resp['id']);
                 $ctx->registerId('services', $resp['id']);
             }
-            $serviceCount++;
+            $i++;
         }
     }
 
     /**
-     * Realistic retail price (price_tier_1) by product kind, rounded to 500.
+     * Curated motorcycle-workshop catalog.
+     * Each row: [name, category name, brand name, price_tier_1, [purchase unit name, factor] | null].
+     * Prices stay within the realistic bands (oil 25k–140k, tyre 180k–750k, aki 250k–380k,
+     * chain/gear 150k–350k, brake 48k–95k, filter 28k–90k, spark plug 15k–28k).
      *
-     * Bands (Rp): oil 1L 45k–140k, 2T oil 25k–60k, gear oil 20k–45k,
-     * tyre/velg 180k–750k, battery/aki 250k–950k, chain/gear set 150k–450k,
-     * brake pad/shoe 35k–120k, filter 25k–90k, spark plug 15k–60k,
-     * bulb/lamp 10k–45k, cable/fuse 20k–70k.
+     * POST /products response shape used: {id, name, sku, category_id, brand_id,
+     *   base_unit_id, rack_location_id, product_type, price_tier_1..4,
+     *   unit_conversions:[{id,from_unit_id,to_unit_id,conversion_factor}], ...}
      */
-    protected function priceForName(string $name): int
+    protected function catalog(): array
     {
-        $n = strtolower($name);
+        return [
+            // ---- Oli Mesin ----
+            ['Oli Yamalube Silver 1L',     'Oli Mesin', 'Yamalube',   52000, ['Dus', 12]],
+            ['Oli Motul 300V 1L',          'Oli Mesin', 'Motul',      98000, ['Dus', 12]],
+            ['Oli Shell Advance 1L',       'Oli Mesin', 'Shell',      85000, ['Dus', 12]],
+            ['Oli Castrol Power 1L',       'Oli Mesin', 'Castrol',   110000, ['Dus', 12]],
+            ['Oli Yamalube 2T',            'Oli Mesin', 'Yamalube',   32000, ['Dus', 24]],
+            ['Oli Gardan Esemka 80W-90',   'Oli Mesin', 'Shell',      38000, ['Dus', 6]],
+            ['Oli Gardan Honda 80W-90',    'Oli Mesin', 'Honda',      42000,          null],
+            ['Oli Mesin 4T Honda Beat',    'Oli Mesin', 'Honda',      55000, ['Dus', 12]],
+            ['Oli Mesin 4T Yamaha Fino',   'Oli Mesin', 'Yamaha',     53000,          null],
+            ['Oli Mesin 4T Suzuki',        'Oli Mesin', 'Yamalube',   58000,          null],
+            ['Oli Pelumas Rantai SSS',     'Oli Mesin', 'SSS',        25000,          null],
+            ['Oli Mesin 4T Honda Scoopy',   'Oli Mesin', 'Honda',      59000, ['Dus', 12]],
+            // ---- Ban & Velg ----
+            ['Ban FDR Sport XR 80/90-14',   'Ban & Velg', 'FDR',      245000,         null],
+            ['Ban IRC Netrad 90/90-14',     'Ban & Velg', 'IRC',      210000,         null],
+            ['Ban Tubeless Vario 125',     'Ban & Velg', 'Honda',     180000,         null],
+            ['Ban Luar Hitachino 70/90-14','Ban & Velg', 'IRC',      175000,         null],
+            ['Ban Dalam 90/90-12',         'Ban & Velg', 'Pirelli',   260000,         null],
+            ['Velg Aluminium CNC',         'Ban & Velg', 'Pirelli',   650000,         null],
+            ['Velg Steel Economy',         'Ban & Velg', 'FDR',       420000,         null],
+            ['Ban Tubeless Matic 80/90-13','Ban & Velg', 'Honda',     195000,         null],
+            ['Ban Luar Grip 90/90-14',     'Ban & Velg', 'IRC',       225000,         null],
+            ['Velg Ring Alluminium',       'Ban & Velg', 'Pirelli',   580000,         null],
+            ['Ban Luar Sport 80/100-14',   'Ban & Velg', 'FDR',       320000,         null],
+            // ---- Kampas Rem ----
+            ['Kampas Rem Depan Vario 125', 'Kampas Rem', 'AHM',       58000,          null],
+            ['Kampas Rem Belakang Beat',   'Kampas Rem', 'Honda',      48000,          null],
+            ['Kampas Rem Depan NMax',      'Kampas Rem', 'AHM',       62000,          null],
+            ['Disc Pad Kijang 300',        'Kampas Rem', 'Pirelli',    95000,          null],
+            ['Shoe Set Beat 125',          'Kampas Rem', 'Honda',      52000,          null],
+            ['Kampas Rem Depan Scoopy',    'Kampas Rem', 'AHM',       49000,          null],
+            // ---- Transmisi & Rantai ----
+            ['Rantai SSS 428H-120L',       'Transmisi & Rantai', 'SSS',    185000, null],
+            ['Rantai 520 Racing',          'Transmisi & Rantai', 'SSS',    220000, null],
+            ['Rantai 530 Heavy Duty',      'Transmisi & Rantai', 'SSS',    280000, null],
+            ['V-Belt Mitas 900mm',         'Transmisi & Rantai', 'Mitas',  165000, null],
+            ['Gear Set 4 Langkah',         'Transmisi & Rantai', 'Yamaha', 350000, null],
+            ['Sabon Rantai SSS',           'Transmisi & Rantai', 'SSS',     35000, null],
+            ['Rantai 525 Standard',        'Transmisi & Rantai', 'SSS',    195000, null],
+            ['V-Belt Alternator Beat',     'Transmisi & Rantai', 'Honda',  110000, null],
+            ['Gear Oil 80W-90 Esemka',     'Transmisi & Rantai', 'Shell',   45000, ['Dus', 6]],
+            ['Rantai 428 Standard',        'Transmisi & Rantai', 'SSS',    175000, null],
+            // ---- Kelistrikan ----
+            ['Aki GS Astra GTZ5S',         'Kelistrikan', 'GS Astra', 285000, null],
+            ['Aki Yuasa 12V 5Ah',          'Kelistrikan', 'GS Astra', 320000, null],
+            ['Busi NGK CPR9EA-9',          'Kelistrikan', 'NGK',      25000, ['Box', 10]],
+            ['Busi Denso K20ES',           'Kelistrikan', 'Denso',    22000, ['Box', 10]],
+            ['Kabel Koil NGK',             'Kelistrikan', 'NGK',      45000, null],
+            ['Fuse 5A Set',                'Kelistrikan', 'Honda',     15000, ['Box', 50]],
+            ['Lampu LED Headlamp 3014',    'Kelistrikan', 'Honda',     32000, null],
+            ['Aki 12V 7Ah Titan',          'Kelistrikan', 'GS Astra', 380000, null],
+            ['Busi NGK CR8E',              'Kelistrikan', 'NGK',      28000, ['Box', 10]],
+            // ---- Suku Cadang (Filter) ----
+            ['Filter Udara Beat FI',       'Suku Cadang', 'Honda',     42000, null],
+            ['Filter Udara Vario 125',     'Suku Cadang', 'AHM',       42000, null],
+            ['Filter Oli Yamaha',          'Suku Cadang', 'Yamaha',    35000, null],
+            ['Filter Bensin Esemka',       'Suku Cadang', 'Yamalube',  38000, null],
+            ['Gasket Blok Mesin',          'Suku Cadang', 'Honda',     55000, null],
+            ['Piston Ring 4T 138cc',       'Suku Cadang', 'AHM',       90000, null],
+            ['Gasket Valve Cover',         'Suku Cadang', 'Yamaha',    28000, null],
+            ['Busi Cadar NGK',             'Suku Cadang', 'NGK',       18000, null],
+        ];
+    }
 
-        $pick = fn (int $minStep, int $maxStep) => $this->round500(mt_rand($minStep, $maxStep) * 500);
+    /**
+     * Service (jasa) catalog: [name, price_tier_1].
+     */
+    protected function services(): array
+    {
+        return [
+            ['Jasa Ganti Oli',            20000],
+            ['Jasa Servis Ringan',        75000],
+            ['Jasa Servis Besar',        150000],
+            ['Jasa Ganti Kampas Rem',     25000],
+            ['Jasa Tambal Ban Tubeless',  20000],
+            ['Jasa Setel Rantai',         15000],
+        ];
+    }
 
-        if (str_contains($n, '2t')) {
-            return $pick(50, 120);    // 25k–60k
+    /**
+     * Resolve a category id by NAME; create it via POST /categories if absent.
+     */
+    protected function resolveCategory(DemoContext $ctx, string $name): int
+    {
+        if (isset($this->categories[$name])) {
+            return $this->categories[$name];
         }
-        if (str_contains($n, 'gardan')) {
-            return $pick(40, 90);     // 20k–45k
+
+        $id = DB::table('categories')->where('name', $name)->value('id');
+        if (!$id) {
+            $ctx->as('admin');
+            $resp = $ctx->post('/categories', ['name' => $name, 'description' => 'Master data demo']);
+            $id = $resp['id'] ?? null;
         }
-        if (str_contains($n, 'oli')) {
-            return $pick(90, 280);    // 45k–140k
+
+        return $this->categories[$name] = (int) $id;
+    }
+
+    /**
+     * Resolve a brand id by NAME; create it via POST /brands if absent.
+     */
+    protected function resolveBrand(DemoContext $ctx, string $name): ?int
+    {
+        if (isset($this->brands[$name])) {
+            return $this->brands[$name];
         }
-        if (str_contains($n, 'ban') || str_contains($n, 'velg')) {
-            return $pick(360, 1500);  // 180k–750k
+
+        $id = DB::table('brands')->where('name', $name)->value('id');
+        if (!$id) {
+            $ctx->as('admin');
+            $resp = $ctx->post('/brands', ['name' => $name]);
+            $id = $resp['id'] ?? null;
         }
-        if (str_contains($n, 'aki')) {
-            return $pick(500, 1900);  // 250k–950k
+
+        return $this->brands[$name] = $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Resolve a unit id by NAME; create it via POST /units if absent.
+     */
+    protected function resolveUnit(DemoContext $ctx, string $name): int
+    {
+        if (isset($this->units[$name])) {
+            return $this->units[$name];
         }
-        if (str_contains($n, 'rantai') || str_contains($n, 'v-belt') || str_contains($n, 'gear')) {
-            return $pick(300, 900);   // 150k–450k
+
+        $id = DB::table('units')->where('name', $name)->value('id');
+        if (!$id) {
+            $ctx->as('admin');
+            $resp = $ctx->post('/units', ['name' => $name, 'abbreviation' => strtolower($name)]);
+            $id = $resp['id'] ?? null;
         }
-        if (str_contains($n, 'kampas') || str_contains($n, 'disc') || str_contains($n, 'shoe')) {
-            return $pick(70, 240);    // 35k–120k
-        }
-        if (str_contains($n, 'filter')) {
-            return $pick(50, 180);    // 25k–90k
-        }
-        if (str_contains($n, 'busi')) {
-            return $pick(30, 120);    // 15k–60k
-        }
-        if (str_contains($n, 'kabel') || str_contains($n, 'fuse')) {
-            return $pick(40, 140);    // 20k–70k
-        }
-        // fallback: generic small part 10k–45k
-        return $pick(20, 90);
+
+        return $this->units[$name] = (int) $id;
+    }
+
+    /**
+     * A random EXISTING rack_location id (read-only query on rack_locations).
+     */
+    protected function randomRackId(): ?int
+    {
+        $id = DB::table('rack_locations')->inRandomOrder()->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     protected function round500(float $v): int
