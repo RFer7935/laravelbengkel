@@ -19,6 +19,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Role;
 use App\Models\StockOpname;
+use App\Models\ChartOfAccount;
 use App\Services\LedgerBalanceService;
 use App\Services\SaleJournalService;
 use App\Services\GoodsReceivingJournalService;
@@ -533,5 +534,169 @@ class RepairBookkeepingTest extends TestCase
             'C8: year_total ppn_terutang must equal journal 2-4110');
         $this->assertEqualsWithDelta($ppnMasukanJournal, $data['ppn_masukan'], 0.01,
             'C8: year_total ppn_masukan must equal journal 1-1410');
+    }
+
+    // === C17 Test: Guard against deactivating an account with journal lines ===
+    public function test_destroy_account_rejects_with_journal_lines(): void
+    {
+        // Create a product + receiving → posts journal lines for 1-2010 and 2-1101
+        $product = $this->createProduct(100000, 'product');
+        $receiving = GoodsReceiving::create([
+            'receipt_number' => 'RCV-C17',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'total_akhir' => 100000,
+            'pajak_nominal' => 0,
+            'pot_faktur' => 0,
+            'biaya_lain' => 0,
+            'received_by' => $this->gudangUser->id,
+            'received_date' => now()->subDays(5)->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id' => $receiving->id,
+            'product_id' => $product->id,
+            'quantity' => 10,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 10,
+            'purchase_price' => 10000,
+            'discount_percent' => 0,
+            'second_discount_percent' => 0,
+            'discount_amount' => 0,
+            'total_price' => 100000,
+        ]);
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'supplier_id' => $this->supplier->id,
+            'receiving_id' => $receiving->id,
+            'purchase_price' => 10000,
+            'unit_cost' => 10000,
+            'quantity_received' => 10,
+            'quantity_remaining' => 10,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->subDays(5),
+        ]);
+
+        // Post the receiving journal → creates journal lines for 1-2010 and 2-1101
+        $service = app(\App\Services\GoodsReceivingJournalService::class);
+        $service->createForReceiving($receiving->fresh());
+
+        $this->actingAs($this->superAdminUser);
+
+        // 1-2010 now has journal lines and balance → should be rejected
+        $account = ChartOfAccount::where('code', '1-2010')->first();
+        $this->assertNotNull($account, '1-2010 should exist');
+
+        $response = $this->deleteJson('/api/accounting/accounts/' . $account->id);
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['message']);
+        // C17: either 'saldo' (non-zero) or 'jurnal' (has lines) is acceptable
+        $msg = strtolower($response->json('message'));
+        $this->assertTrue(str_contains($msg, 'saldo') || str_contains($msg, 'jurnal'),
+            'C17: rejection message should mention balance or journal lines');
+
+        // Account must still be active
+        $this->assertTrue($account->fresh()->is_active,
+            'C17: account must remain active');
+    }
+
+    // === C17b Test: Guard against deactivating an account with non-zero balance ===
+    public function test_destroy_account_rejects_with_nonzero_balance(): void
+    {
+        $this->actingAs($this->superAdminUser);
+
+        // Find an account with non-zero balance (should exist after chart seed + journal entries)
+        // If 1-1220 (Piutang Usaha) doesn't exist, create one with journal entry
+        $account = ChartOfAccount::where('code', '1-2010')->first();
+        $this->assertNotNull($account, '1-2010 should exist');
+
+        // Create a minimal journal to give 1-2010 a non-zero balance
+        $product = $this->createProduct(100000, 'product');
+        $receiving = GoodsReceiving::create([
+            'receipt_number' => 'RCV-C17B',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'total_akhir' => 100000,
+            'pajak_nominal' => 0,
+            'pot_faktur' => 0,
+            'biaya_lain' => 0,
+            'received_by' => $this->gudangUser->id,
+            'received_date' => now()->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id' => $receiving->id,
+            'product_id' => $product->id,
+            'quantity' => 10,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 10,
+            'purchase_price' => 10000,
+            'discount_percent' => 0,
+            'second_discount_percent' => 0,
+            'discount_amount' => 0,
+            'total_price' => 100000,
+        ]);
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'supplier_id' => $this->supplier->id,
+            'receiving_id' => $receiving->id,
+            'purchase_price' => 10000,
+            'unit_cost' => 10000,
+            'quantity_received' => 10,
+            'quantity_remaining' => 10,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->format('Y-m-d'),
+        ]);
+        app(\App\Services\GoodsReceivingJournalService::class)->createForReceiving($receiving->fresh());
+
+        // 1-2010 now has a balance → should be rejected
+        $response = $this->deleteJson('/api/accounting/accounts/' . $account->id);
+        $response->assertStatus(422);
+        $this->assertStringContainsString('saldo', strtolower($response->json('message')),
+            'C17: rejection message should mention balance');
+
+        $this->assertTrue($account->fresh()->is_active,
+            'C17: account must remain active');
+    }
+
+    // === C30 Test: initialBalance uses ledger figures (cash/bank, modal, inventory) ===
+    public function test_initial_balance_uses_ledger_figures(): void
+    {
+        $this->actingAs($this->superAdminUser);
+
+        // Consolidated scope (no entity_id)
+        $response = $this->getJson('/api/accounting/initial-balance');
+        $response->assertStatus(200);
+
+        $data = $response->json();
+        $this->assertEquals('consolidated', $data['scope']);
+        // C30: fields renamed from cash_from_sales/estimated_net_worth to cash_bank_balance/modal_balance
+        $this->assertArrayHasKey('cash_bank_balance', $data, 'C30: should use cash_bank_balance');
+        $this->assertArrayHasKey('modal_balance', $data, 'C30: should use modal_balance');
+        $this->assertArrayHasKey('estimated_net_worth', $data);
+
+        // C30: estimated_net_worth = inventory + cash/bank + modal
+        $expectedNetWorth = $data['inventory_value'] + $data['cash_bank_balance'] + $data['modal_balance'];
+        $this->assertEqualsWithDelta($expectedNetWorth, $data['estimated_net_worth'], 0.01,
+            'C30: net worth = inventory + cash/bank + modal');
+
+        // Internal scope (with entity_id) — should also use ledger figures
+        $response2 = $this->getJson('/api/accounting/initial-balance?entity_id=' . $this->entity->id);
+        $response2->assertStatus(200);
+
+        $internal = $response2->json();
+        $this->assertEquals('internal', $internal['scope']);
+        $this->assertEquals($this->entity->id, $internal['entity_id']);
+        $this->assertArrayHasKey('cash_bank_balance', $internal, 'C30: internal should use cash_bank_balance');
+        $this->assertArrayHasKey('modal_balance', $internal, 'C30: internal should use modal_balance');
+
+        // Internal net worth = inventory + cash/bank + modal
+        $expectedInternalNetWorth = $internal['inventory_value'] + $internal['cash_bank_balance'] + $internal['modal_balance'];
+        $this->assertEqualsWithDelta($expectedInternalNetWorth, $internal['estimated_net_worth'], 0.01,
+            'C30: internal net worth = inventory + cash/bank + modal');
     }
 }

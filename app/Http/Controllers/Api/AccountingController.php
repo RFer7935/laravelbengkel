@@ -11,6 +11,7 @@ use App\Models\GoodsReceiving;
 use App\Models\StockBatch;
 use App\Models\SaleItemBatch;
 use App\Models\Payroll;
+use App\Models\JournalLine;
 use App\Models\Setting;
 use App\Services\LedgerBalanceService;
 use Illuminate\Http\JsonResponse;
@@ -361,7 +362,7 @@ class AccountingController extends Controller
             ->get();
 
         if ($entityId) {
-            // Internal scope — OLD derived calculation (864324f)
+            // Internal scope — use ledger figures from journal.
             $entity = Entity::find($entityId);
 
             // For internal scope, get entity-specific accounts too
@@ -383,25 +384,35 @@ class AccountingController extends Controller
                 ->orderBy('code')
                 ->get();
 
-            // Get balances from old derived calculation
-            $inventoryValue = StockBatch::where('entity_id', $entityId)
-                ->where('quantity_remaining', '>', 0)
-                ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
-                ->first()
-                ->total ?? 0;
+            // C30: Ledger-based balances instead of derived calculations
+            $inventoryValue = (float) $service->ledger('1-2010', null, null, $entityId)['balance'] ?? 0;
 
-            $cashFromSales = Sale::where('status', 'completed')->sum('grand_total');
+            // Cash/bank = sum of balances for all cash/bank accounts (1-1110, 1-1120, 1-1121, 1-1122, 1-1130)
+            $cashBankCodes = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
+            $cashBankBalance = 0.0;
+            foreach ($cashBankCodes as $code) {
+                $cashBankBalance += (float) $service->ledger($code, null, null, $entityId)['balance'] ?? 0;
+            }
+
+            // Modal = sum of equity account balances from journal
+            $modalBalance = 0.0;
+            foreach ($equityAccounts as $eqAccount) {
+                $modalBalance += (float) $service->ledger($eqAccount->code, null, null, $entityId)['balance'] ?? 0;
+            }
+
+            $estimatedNetWorth = $inventoryValue + $cashBankBalance + $modalBalance;
 
             return response()->json([
-                'scope'               => 'internal',
-                'entity_id'           => $entityId,
-                'entity_name'         => $entity?->name,
-                'equity_accounts'   => $equityAccounts,
-                'asset_accounts'    => $assetAccounts,
-                'inventory_value'   => (float) $inventoryValue,
-                'cash_from_sales'   => (float) $cashFromSales,
-                'estimated_net_worth' => (float) ($inventoryValue + $cashFromSales),
-                'disclaimer'          => 'Analisis internal per gudang — bukan laporan keuangan.',
+                'scope'                  => 'internal',
+                'entity_id'              => $entityId,
+                'entity_name'            => $entity?->name,
+                'equity_accounts'        => $equityAccounts,
+                'asset_accounts'         => $assetAccounts,
+                'inventory_value'        => $inventoryValue,
+                'cash_bank_balance'      => $cashBankBalance,
+                'modal_balance'          => $modalBalance,
+                'estimated_net_worth'    => $estimatedNetWorth,
+                'disclaimer'             => 'Analisis internal per gudang — bukan laporan keuangan.',
             ]);
         }
 
@@ -409,12 +420,26 @@ class AccountingController extends Controller
         $consolidatedData = $service->balances(null, null, null);
         $accountBalances = collect($consolidatedData['accounts'])->keyBy('code');
 
-        $inventoryValue = $accountBalances->get('1-2010', ['balance' => 0])['balance'] ?? 0;
-        $cashFromSales = $accountBalances->get('1-1110', ['balance' => 0])['balance'] ?? 0;
-        $consolidatedNetWorth = (float) $inventoryValue + (float) $cashFromSales;
+        $inventoryValue = (float) ($accountBalances->get('1-2010', ['balance' => 0])['balance'] ?? 0);
 
-        // Internal breakdown per entity — OLD derived calculation (864324f)
+        // Sum all cash/bank accounts
+        $cashBankCodes = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
+        $cashBankBalance = 0.0;
+        foreach ($cashBankCodes as $code) {
+            $cashBankBalance += (float) ($accountBalances->get($code, ['balance' => 0])['balance'] ?? 0);
+        }
+
+        // Sum all equity accounts
+        $modalBalance = 0.0;
+        foreach ($equityAccounts as $eqAccount) {
+            $modalBalance += (float) ($accountBalances->get($eqAccount->code, ['balance' => 0])['balance'] ?? 0);
+        }
+
+        $consolidatedNetWorth = $inventoryValue + $cashBankBalance + $modalBalance;
+
+        // Internal breakdown per entity — from the JOURNAL
         $internalBreakdown = [];
+        $cashBankCodes = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
         $entities = Entity::all();
         foreach ($entities as $entity) {
             $entityEquityAccounts = ChartOfAccount::where('type', 'equity')
@@ -435,34 +460,39 @@ class AccountingController extends Controller
                 ->orderBy('code')
                 ->get();
 
-            $inventoryValue = StockBatch::where('entity_id', $entity->id)
-                ->where('quantity_remaining', '>', 0)
-                ->select(DB::raw('COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as total'))
-                ->first()
-                ->total ?? 0;
-
-            $cashFromSales = Sale::where('status', 'completed')->sum('grand_total');
+            // C30: Ledger-based values per entity
+            $entityInventory = (float) $service->ledger('1-2010', null, null, $entity->id)['balance'] ?? 0;
+            $entityCashBank = 0.0;
+            foreach ($cashBankCodes as $code) {
+                $entityCashBank += (float) $service->ledger($code, null, null, $entity->id)['balance'] ?? 0;
+            }
+            $entityModal = 0.0;
+            foreach ($entityEquityAccounts as $eqAccount) {
+                $entityModal += (float) $service->ledger($eqAccount->code, null, null, $entity->id)['balance'] ?? 0;
+            }
 
             $internalBreakdown[] = [
                 'entity_id'           => $entity->id,
                 'entity_name'         => $entity->name,
                 'equity_accounts'     => $entityEquityAccounts,
                 'asset_accounts'      => $entityAssetAccounts,
-                'inventory_value'     => (float) $inventoryValue,
-                'cash_from_sales'     => (float) $cashFromSales,
-                'estimated_net_worth' => (float) ($inventoryValue + $cashFromSales),
+                'inventory_value'     => $entityInventory,
+                'cash_bank_balance'   => $entityCashBank,
+                'modal_balance'       => $entityModal,
+                'estimated_net_worth' => $entityInventory + $entityCashBank + $entityModal,
                 'disclaimer'          => 'Analisis internal per gudang — bukan laporan keuangan.',
             ];
         }
 
         return response()->json([
-            'scope'               => 'consolidated',
-            'equity_accounts'     => $equityAccounts,
-            'asset_accounts'      => $assetAccounts,
-            'inventory_value'     => (float) $inventoryValue,
-            'cash_from_sales'     => (float) $cashFromSales,
-            'estimated_net_worth' => (float) $consolidatedNetWorth,
-            'internal_breakdown'  => $internalBreakdown,
+            'scope'                  => 'consolidated',
+            'equity_accounts'        => $equityAccounts,
+            'asset_accounts'         => $assetAccounts,
+            'inventory_value'        => $inventoryValue,
+            'cash_bank_balance'      => $cashBankBalance,
+            'modal_balance'          => $modalBalance,
+            'estimated_net_worth'    => (float) $consolidatedNetWorth,
+            'internal_breakdown'     => $internalBreakdown,
         ]);
     }
 
@@ -659,10 +689,34 @@ class AccountingController extends Controller
 
     /**
      * Delete (deactivate) an account.
+     * C17: Reject if account has journal lines or a non-zero balance.
      */
     public function destroyAccount($id): JsonResponse
     {
         $account = ChartOfAccount::findOrFail($id);
+
+        // C17: Check balance first (includes derived balances like KAS from sales).
+        $service = app(LedgerBalanceService::class);
+        $balances = $service->balances(null, null, null);
+        $accountBalances = collect($balances['accounts'])->keyBy('code');
+        $balance = $accountBalances->get($account->code, ['balance' => 0])['balance'] ?? 0;
+
+        if (abs((float) $balance) > 0.01) {
+            return response()->json([
+                'success' => false,
+                'message' => "Akun '{$account->code} {$account->name}' tidak dapat dinonaktifkan karena masih memiliki saldo " . number_format((float) $balance, 2, ',', '.') . ".",
+            ], 422);
+        }
+
+        // Also reject if there are journal lines (account was historically used).
+        $hasJournalLines = JournalLine::where('account_id', $account->id)->exists();
+        if ($hasJournalLines) {
+            return response()->json([
+                'success' => false,
+                'message' => "Akun '{$account->code} {$account->name}' tidak dapat dinonaktifkan karena memiliki jurnal yang sudah terposting.",
+            ], 422);
+        }
+
         $account->update(['is_active' => false]);
 
         return response()->json(['message' => 'Akun dinonaktifkan.']);
