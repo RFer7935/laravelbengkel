@@ -245,9 +245,15 @@ class RepairPosScreenTest extends TestCase
         // or has disabled styles
         $html = $response->getContent();
 
-        // If QRIS button exists, it should not have active state (cursor-pointer)
-        // The active state uses: 'border-2 border-emerald-600 bg-emerald-50/20'
+        // QRIS button should NOT have onclick handler (user must not trigger QRIS payment)
+        $this->assertStringNotContainsString("onclick=\"setPaymentMethod('QRIS')\"", $html,
+            'QRIS button must not have onclick handler');
+
+        // If QRIS button exists, it should have aria-disabled="true" and disabled styling
         if (strpos($html, 'id="pay-qris"') !== false) {
+            // Verify aria-disabled is present
+            $this->assertStringContainsString('aria-disabled="true"', $html,
+                'QRIS button must have aria-disabled="true"');
             // QRIS button exists - verify it's not in active/emerald state
             // The active button has class "cursor-pointer" and emerald styling
             $this->assertStringNotContainsString(

@@ -218,7 +218,7 @@
                             </svg>
                             <span class="text-xs font-bold text-slate-800">Tunai</span>
                         </div>
-                        <div id="pay-qris" onclick="setPaymentMethod('QRIS')" class="border border-slate-200 bg-slate-100 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-not-allowed transition-all" title="QRIS belum didukung">
+                        <div id="pay-qris" class="border border-slate-200 bg-slate-100 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-not-allowed transition-all" title="QRIS belum didukung" aria-disabled="true">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 mb-1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
                             </svg>
