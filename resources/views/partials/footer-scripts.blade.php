@@ -115,16 +115,6 @@
             footerRole.textContent = roleNames[currentUser.role] || currentUser.role;
         }
 
-        // Sync avatar images
-        const avatarImg = document.querySelector("aside img");
-        const topbarImg = document.querySelector("header img");
-        const avatars = {
-            admin: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80",
-            kasir: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80",
-            gudang: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80"
-        };
-        const userAvatar = avatars[currentUser.role] || avatars.admin;
-        if (avatarImg) avatarImg.src = userAvatar;
-        if (topbarImg) topbarImg.src = userAvatar;
+        // Avatar handled via initials circle in Blade; no <img> sync needed.
     });
 </script>
