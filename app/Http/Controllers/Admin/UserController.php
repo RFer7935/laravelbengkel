@@ -22,9 +22,18 @@ class UserController extends Controller
             'username' => 'required|string|max:255|unique:users',
             'password' => 'required|string|min:6',
             'role' => 'required|string|exists:roles,name',
+            'current_password' => 'nullable|string|max:255',
         ]);
 
         $role = Role::where('name', $validated['role'])->firstOrFail();
+
+        // D10 guard: assigning super_admin role requires password confirmation
+        if ($role->name === 'super_admin') {
+            $currentPassword = $request->input('current_password');
+            if (!$currentPassword || !Hash::check($currentPassword, $request->user()->password)) {
+                return response()->json(['message' => 'Kata sandi saat ini tidak sesuai.'], 422);
+            }
+        }
 
         $user = User::create([
             'name' => $validated['name'],
@@ -45,7 +54,27 @@ class UserController extends Controller
             'password' => 'nullable|string|min:6',
             'role' => 'required|string|exists:roles,name',
             'is_active' => 'boolean',
+            'current_password' => 'nullable|string|max:255',
         ]);
+
+        $currentUser = $request->user();
+        $isSelfChange = $currentUser->id === $user->id;
+
+        // Guard: cannot change own role
+        if ($isSelfChange && isset($validated['role'])) {
+            $roleName = $validated['role'];
+            $currentRoleName = $user->role->name;
+            if ($roleName !== $currentRoleName) {
+                return response()->json(['message' => 'Anda tidak dapat mengubah peran akunnya sendiri.'], 422);
+            }
+        }
+
+        // Guard: cannot deactivate self
+        if ($isSelfChange && isset($validated['is_active']) && !$validated['is_active']) {
+            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akunnya sendiri.'], 422);
+        }
+
+        // Guard: cannot delete self - handled in destroy()
 
         // Lockout protection: prevent deactivating the last active super_admin
         if (isset($validated['is_active']) && !$validated['is_active'] && $user->isSuperAdmin()) {
@@ -70,6 +99,14 @@ class UserController extends Controller
             }
         }
 
+        // D10 guard: changing to super_admin role requires password confirmation
+        if ($role->name === 'super_admin' && !$isSelfChange) {
+            $currentPassword = $request->input('current_password');
+            if (!$currentPassword || !Hash::check($currentPassword, $currentUser->password)) {
+                return response()->json(['message' => 'Kata sandi saat ini tidak sesuai.'], 422);
+            }
+        }
+
         $user->name = $validated['name'];
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
@@ -85,6 +122,13 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        $currentUser = auth()->user();
+
+        // Guard: cannot delete/deactivate yourself
+        if ($currentUser && $currentUser->id === $user->id) {
+            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akunnya sendiri.'], 422);
+        }
+
         // Prevent deleting/deactivating the last active super admin
         if ($user->isSuperAdmin()) {
             $superAdminCount = User::whereHas('role', function ($q) {
