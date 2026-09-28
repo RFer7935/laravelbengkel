@@ -662,7 +662,13 @@ class RepairPosJournalTest extends TestCase
     // D10: Kasir can void with admin's PIN (route allows kasir, PIN authorizes via any super_admin)
     public function test_c10_kasir_voids_with_correct_admin_pin(): void
     {
-        // Kasir is already logged in from setUp (has kasir role)
+        // Set admin PIN
+        $this->admin->void_pin = Hash::make('1234');
+        $this->admin->save();
+
+        // Kasir logs in
+        Auth::login($this->kasir);
+
         $product = $this->createProduct(100000, 10);
 
         $res = $this->postJson('/api/sales', [
@@ -688,11 +694,12 @@ class RepairPosJournalTest extends TestCase
 
     public function test_c10_kasir_voids_with_wrong_admin_pin(): void
     {
-        // Set up admin PIN
+        // Set admin PIN
         $this->admin->void_pin = Hash::make('1234');
         $this->admin->save();
 
-        // Kasir is logged in from setUp
+        Auth::login($this->kasir);
+
         $product = $this->createProduct(100000, 10);
 
         $res = $this->postJson('/api/sales', [
