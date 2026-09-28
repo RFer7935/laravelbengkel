@@ -295,11 +295,10 @@ class SettingsAuditTest extends TestCase
             ->get(route('admin.settings'));
 
         $response->assertStatus(200);
-        // Check for hash-based tab switching
+        // Check for hash-based tab switching via JS (switchTab sets URL hash)
         $response->assertSee('switchTab', false);
-        $response->assertSee('#akun', false);
-        $response->assertSee('#pengumuman', false);
-        $response->assertSee('#pin-void', false);
+        $response->assertSee('history.pushState', false);
+        $response->assertSee('window.location.hash', false);
     }
 
     public function test_settings_page_has_tab_panels(): void
