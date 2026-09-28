@@ -15,8 +15,8 @@ use Illuminate\Notifications\Notifiable;
 
 use App\Traits\Auditable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active', 'last_activity_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active', 'last_activity_at', 'void_pin'])]
+#[Hidden(['password', 'remember_token', 'void_pin'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -100,6 +100,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'last_activity_at' => 'datetime',
             'password' => 'hashed',
+            'void_pin' => 'hashed',
         ];
     }
 

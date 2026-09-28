@@ -284,6 +284,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::apiResource('payrolls', \App\Http\Controllers\Api\PayrollController::class)->except(['update']);
     });
 
+    Route::middleware('role:super_admin')->group(function () {
+        Route::put('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'update']);
+    });
+
     // Employees and me/employee (dashboard-pegawai, admin/employee, cashier views)
     Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
         Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);

@@ -8,9 +8,11 @@ use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\Customer;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\FifoStockService;
 use App\Services\SaleJournalService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,6 +52,15 @@ class SaleController extends Controller
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
+        }
+
+        // C11: Pegawai may only see sales where mechanic_id = their own employee id
+        $user = $request->user();
+        if ($user && $user->hasRole('pegawai')) {
+            $employee = $user->employee;
+            if ($employee) {
+                $query->where('mechanic_id', $employee->id);
+            }
         }
 
         $sales = $query->get()->map(function ($sale) {
@@ -178,6 +189,14 @@ class SaleController extends Controller
             'split_payments.*.amount' => 'required|numeric|min:0',
         ]);
 
+        // C19: QRIS payment rejected up front with 422
+        if ($validated['payment_method'] === 'qris') {
+            return response()->json([
+                'message' => 'Pembayaran QRIS belum didukung.',
+                'error_code' => 'qris_not_supported',
+            ], 422);
+        }
+
         try {
             return DB::transaction(function () use ($validated, $request) {
                 $invoiceNumber = 'INV-' . now()->format('Ymd') . '-' . strtoupper(uniqid());
@@ -265,13 +284,15 @@ class SaleController extends Controller
                 $nonTaxableAmount = max(0, $subtotal - $taxableBase);
                 $taxAmount = 0;
                 if ($taxMode === 'include') {
-                    // Price already includes tax: tax = portion inside the price, grand total = taxable amount
+                    // Price already includes tax: tax = portion inside the price, grand total = taxable amount minus discount
                     $taxAmount = $taxableAmount * ($taxRate / (100 + $taxRate));
-                    $grandTotal = $taxableAmount + $nonTaxableAmount;
+                    // PPN termasuk: grand_total = subtotal - discount (tax sudah termasuk)
+                    $grandTotal = $subtotal - $globalDiscount;
                 } else {
                     // exclude (or none): tax added on top of taxable amount
                     $taxAmount = $taxableAmount * ($taxRate / 100);
-                    $grandTotal = $taxableAmount + $taxAmount + $nonTaxableAmount;
+                    // PPN ekstru: grand_total = subtotal - discount + tax
+                    $grandTotal = $subtotal - $globalDiscount + $taxAmount;
                 }
                 $taxAmount = round($taxAmount, 2);
                 $grandTotal = round($grandTotal, 2);
@@ -347,7 +368,13 @@ class SaleController extends Controller
                     $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
                 }
 
-                // Posting jurnal (hanya untuk status completed; in_progress tidak jurnal).
+                // D7: WIP journal for install mode (in_progress sales)
+                // Stok sudah terpotong di FifoStockService; buat jurnal WIP sekarang.
+                if ($sale->mode === Sale::MODE_INSTALL) {
+                    $this->journalService->createForInProgressSale($sale->fresh());
+                }
+
+                // Posting jurnal untuk status completed.
                 // Berada dalam transaksi yang sama: jika jurnal gagal, penjualan ikut batal.
                 $this->journalService->createForCompletedSale($sale->fresh());
 
@@ -365,6 +392,15 @@ class SaleController extends Controller
                 'error_code' => 'journal_failed',
                 'details' => $e->getMessage(),
             ], 500);
+        } catch (\RuntimeException $e) {
+            // C23: Stok tidak cukup → 422, bukan 500
+            if (str_contains($e->getMessage(), 'tidak mencukupi')) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'error_code' => 'insufficient_stock',
+                ], 422);
+            }
+            throw $e;
         }
     }
 
@@ -443,6 +479,15 @@ class SaleController extends Controller
             'void_reason'      => 'sometimes|nullable|string|max:1000',
         ]);
 
+        // C25: Status cannot be changed via this endpoint — only updateStatus may change it.
+        // Sending {status:'pending'} on a completed sale returned 200 but changed nothing.
+        if ($request->has('status')) {
+            return response()->json([
+                'message' => 'Status transaksi ini tidak dapat diubah.',
+                'error_code' => 'status_not_editable',
+            ], 422);
+        }
+
         if (array_key_exists('payment_method', $validated)
             && !in_array($sale->status, [Sale::STATUS_DRAFT, Sale::STATUS_IN_PROGRESS])) {
             return response()->json([
@@ -460,6 +505,7 @@ class SaleController extends Controller
 
     /**
      * Void a transaction and reverse FIFO stock deductions.
+     * C10: Requires valid super_admin PIN for authorization.
      */
     public function void(Request $request, Sale $sale): JsonResponse
     {
@@ -467,11 +513,43 @@ class SaleController extends Controller
             'reason' => 'required|string|max:1000',
             'damaged_items' => 'nullable|array',
             'damaged_items.*' => 'integer|exists:sale_items,id',
+            'pin' => 'required|string|digits_between:4,8', // C10: PIN required, 4-8 digit
         ]);
 
         if ($sale->status === 'voided') {
             return response()->json([
                 'message' => 'Transaksi ini sudah dibatalkan (voided).',
+            ], 422);
+        }
+
+        // C10: Validate PIN — any auth user (kasir/super_admin) can void with valid admin PIN
+        $user = Auth::user();
+        if (!$user) {
+            return response()->json([
+                'message' => 'Login diperlukan untuk membatalkan transaksi.',
+                'error_code' => 'unauthenticated',
+            ], 401);
+        }
+
+        // Get all active super_admins with void_pin set
+        $activeAdminsWithPin = User::whereHas('role', fn($q) => $q->where('name', 'super_admin'))
+            ->whereNotNull('void_pin')
+            ->where('is_active', true)
+            ->get(['void_pin']);
+
+        // D10: No active admin has PIN set
+        if ($activeAdminsWithPin->isEmpty()) {
+            return response()->json([
+                'message' => 'Tidak ada PIN otorisasi yang diatur.',
+                'error_code' => 'no_void_pin',
+            ], 422);
+        }
+
+        // D10: PIN must match ANY active super_admin's void_pin
+        if (!$activeAdminsWithPin->contains(fn($admin) => Hash::check($validated['pin'], $admin->void_pin))) {
+            return response()->json([
+                'message' => 'PIN otorisasi salah.',
+                'error_code' => 'invalid_pin',
             ], 422);
         }
 
@@ -483,13 +561,17 @@ class SaleController extends Controller
             }
 
             // Update status dulu → jurnal pembalik butuh status voided.
-            // Buat jurnal pembalik yang reference ke JournalEntry asal (bukan ke Sale).
             $sale->update([
                 'status' => 'voided',
                 'void_reason' => $validated['reason'],
                 'voided_by' => Auth::id(),
                 'voided_at' => now(),
             ]);
+
+            // C4/D7: Reverse WIP journal if sale was in_progress (install mode)
+            if ($sale->mode === Sale::MODE_INSTALL) {
+                $this->journalService->createReverseForVoidedInProgressSale($sale);
+            }
 
             $this->journalService->createReverseForVoidedSale($sale);
 

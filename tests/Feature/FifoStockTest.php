@@ -223,9 +223,17 @@ class FifoStockTest extends TestCase
         $this->assertEquals(0.0, $batchOldest->fresh()->quantity_remaining);
         $this->assertEquals(8.0, $batchNewer->fresh()->quantity_remaining);
 
-        // Act: Void the sale
+        // Set up a super_admin with void_pin for void authorization
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $superAdmin = User::factory()->create([
+            'role_id' => $superAdminRole->id,
+            'void_pin' => \Illuminate\Support\Facades\Hash::make('1234'),
+        ]);
+
+        // Act: Void the sale (kasir performs, but needs admin PIN)
         $response = $this->actingAs($this->user)->postJson("/api/sales/{$sale->id}/void", [
             'reason' => 'Customer changed mind',
+            'pin' => '1234',
         ]);
 
         $response->assertStatus(200);
