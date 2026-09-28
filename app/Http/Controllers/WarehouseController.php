@@ -2652,6 +2652,8 @@ class WarehouseController extends Controller
                     $product->is_sellable   = $first['is_sellable'];
                     $product->keywords      = $first['kata_kunci'];
                     $product->base_unit_id  = $product->base_unit_id ?? $baseUnitId;
+                    // D9: Set HPP from HARGA MODAL before variant processing
+                    $product->hpp = $first['harga_modal'] ?? 0;
                     $product->save();
                     $stats['updated']++;
                 } else {
@@ -2667,6 +2669,8 @@ class WarehouseController extends Controller
                         'keywords'           => $first['kata_kunci'],
                         'base_unit_id'       => $baseUnitId,
                     ]);
+                    // D9: Set HPP from HARGA MODAL for new product (via mutator → hpp_encrypted)
+                    $product->hpp = $first['harga_modal'] ?? 0;
                     $stats['created']++;
                 }
 

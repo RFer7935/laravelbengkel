@@ -196,4 +196,56 @@ class ImportMasterTest extends TestCase
         $this->assertTrue($product->is_flagged_for_alert == false,
             'is_flagged_for_alert should be false when explicitly set');
     }
+
+    /**
+     * C7/D9: Import UPDATE for existing product verifies tier mapping is correct.
+     * Existing product should have its hpp and tiers updated from import values.
+     */
+    public function test_import_updates_existing_product_with_correct_tier_mapping()
+    {
+        $this->actingAs($this->user);
+
+        // First, create a product with old values
+        $existingProduct = Product::create([
+            'sku' => 'PROD-EXISTING',
+            'name' => 'Existing Product',
+            'category_id' => \App\Models\Category::first()->id,
+            'brand_id' => \App\Models\Brand::first()->id,
+            'base_unit_id' => \App\Models\Unit::first()->id,
+            'product_type' => 'product',
+            'hpp_method' => 'fifo',
+            'is_sellable' => true,
+            'price_tier_1' => 10000, // old values
+            'price_tier_2' => 9000,
+            'price_tier_3' => 8000,
+            'price_tier_4' => 7000,
+        ]);
+        // Set hpp via mutator
+        $existingProduct->hpp = 8000;
+        $existingProduct->save();
+
+        // Import with NEW values: HARGA MODAL=20000, HARGA HET=40000, HARGA JUAL=35000, HARGA LANGGANAN=30000
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "PROD-EXISTING;Existing Product;Sparepart;Honda;Existing Prod;1111111111111;20000;40000;35000;30000\n";
+
+        $file = File::createWithContent('products.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $product = Product::where('sku', 'PROD-EXISTING')->first();
+        $this->assertNotNull($product);
+
+        // Verify UPDATED tier values
+        $this->assertEquals(20000, (float) $product->hpp, 'hpp should be updated from HARGA MODAL');
+        $this->assertEquals(40000, (float) $product->price_tier_1, 'price_tier_1 should be updated from HARGA HET');
+        $this->assertEquals(35000, (float) $product->price_tier_2, 'price_tier_2 should be updated from HARGA JUAL');
+        $this->assertEquals(30000, (float) $product->price_tier_3, 'price_tier_3 should be updated from HARGA LANGGANAN');
+        $this->assertEquals(30000, (float) $product->price_tier_4, 'price_tier_4 should be updated from HARGA LANGGANAN');
+    }
 }
