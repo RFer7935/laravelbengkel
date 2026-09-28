@@ -1469,6 +1469,13 @@ class WarehouseController extends Controller
                 'error_code' => 'journal_failed',
                 'details'    => $e->getMessage(),
             ], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            Log::error('storeStockOpname validation: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => $e->getMessage(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockOpname: ' . $e->getMessage());
@@ -1486,14 +1493,28 @@ class WarehouseController extends Controller
 
         if ($diff > 0) {
             // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
-            // Jika belum pernah diterima, baru pakai 0 (dapat langsung dicek di unit_cost).
+            // Jika belum pernah diterima (no purchase history), fall back ke harga referensi
+            // produk (products.hpp_encrypted via model accessor) — C28.
             // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
             // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
             $lastBatch = StockBatch::where('product_id', $product->id)
                 ->latest('received_at')
                 ->first();
-            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
-            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+
+            $referenceCost = (float) ($product->hpp ?? 0);
+            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? $referenceCost);
+            $purchasePrice = $lastBatch?->purchase_price ?? $referenceCost;
+
+            // C28: bila tidak ada biaya dari batch maupun harga referensi produk,
+            // tidak dapat menilai surplus → tolak (caller menampilkan 422).
+            if ($unitCost <= 0 && $referenceCost <= 0) {
+                throw new \InvalidArgumentException(
+                    "Produk '{$product->name}' (SKU {$product->sku}) tidak memiliki biaya "
+                    . "pengganti (belum pernah diterima dan hpp tidak diatur). "
+                    . "Baris surplus tidak dapat diharga — tetapkan hpp atau terima dulu."
+                );
+            }
+
             $valueIn = round($diff * $unitCost, 2);
 
             StockBatch::create([

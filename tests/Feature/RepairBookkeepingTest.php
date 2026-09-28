@@ -287,4 +287,101 @@ class RepairBookkeepingTest extends TestCase
 
         $this->assertEqualsWithDelta(150000, (float) $receiving->fresh()->total_akhir, 1, 'C6b: total_akhir updated');
     }
+
+    // === C28 Test: Opname surplus values stock at product's reference cost (hpp) when no batch exists ===
+    public function test_opname_surplus_uses_product_hpp_when_no_purchase_history(): void
+    {
+        // Create a product with NO purchase history (no StockBatches) but WITH a reference cost (hpp).
+        $category = Category::firstOrCreate(['name' => 'Sparepart']);
+        $product = Product::create([
+            'name' => 'Test Product No History ' . uniqid(),
+            'sku' => 'SKU-NO-HIST-' . uniqid(),
+            'category_id' => $category->id,
+            'base_unit_id' => $this->unit->id,
+            'price_tier_1' => 50000,
+            'is_tax_exempt' => false,
+            'product_type' => 'product',
+        ]);
+        // Set hpp via model attribute to trigger the encrypted setter
+        $product->hpp = 80000;
+        $product->save();
+
+        // Verify product has hpp (decrypted from hpp_encrypted)
+        $this->assertEquals('80000', $product->hpp, 'Product should have reference cost (hpp)');
+        $this->assertEquals(0, $product->stockBatches()->count(), 'Product should have NO stock batches');
+
+        // System stock = 0 (no batches). Physical = 5 → surplus = 5 units.
+        $response = $this->postJson('/api/warehouse/stock-opname', [
+            'entity_id' => $this->entity->id,
+            'adjustments' => [
+                [
+                    'product_id' => $product->id,
+                    'actual_stock' => 5, // 0 → 5 (surplus)
+                    'notes' => 'Surplus for product with no purchase history',
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(200)->assertJson(['success' => true]);
+
+        // Verify new stock batch was created with the reference cost (hpp = 80000)
+        $batch = StockBatch::where('product_id', $product->id)->first();
+        $this->assertNotNull($batch, 'New StockBatch should be created for surplus');
+        $this->assertEquals(5, (float) $batch->quantity_remaining, 'Quantity should be 5');
+        $this->assertEqualsWithDelta(80000, (float) $batch->unit_cost, 0.01, 'unit_cost should be product hpp (80000)');
+
+        // Verify journal: Dr 1-2010 400000, Cr 5-2201 400000 (5 * 80000)
+        $journal = JournalEntry::where('reference_type', StockOpname::class)->latest('id')->first();
+        $this->assertNotNull($journal, 'Journal should be created');
+
+        $line12010 = $journal->lines()->whereHas('account', fn($q) => $q->where('code', '1-2010'))->first();
+        $line52201 = $journal->lines()->whereHas('account', fn($q) => $q->where('code', '5-2201'))->first();
+
+        $this->assertNotNull($line12010, 'Dr line 1-2010 should exist');
+        $this->assertNotNull($line52201, 'Cr line 5-2201 should exist');
+        $this->assertEqualsWithDelta(400000.00, $line12010->debit, 0.01, 'Dr 1-2010 = 5 * 80000 = 400000');
+        $this->assertEqualsWithDelta(400000.00, $line52201->credit, 0.01, 'Cr 5-2201 = 400000');
+    }
+
+    // === C28b Test: Reject surplus with 422 when product has no cost at all ===
+    public function test_opname_surplus_rejected_when_no_cost_exists(): void
+    {
+        // Create a product with NO purchase history AND NO reference cost (hpp = null).
+        $category = Category::firstOrCreate(['name' => 'Sparepart']);
+        $product = Product::create([
+            'name' => 'Test Product No Cost ' . uniqid(),
+            'sku' => 'SKU-NO-COST-' . uniqid(),
+            'category_id' => $category->id,
+            'base_unit_id' => $this->unit->id,
+            'price_tier_1' => 50000,
+            // hpp is null (unset)
+            'is_tax_exempt' => false,
+            'product_type' => 'product',
+        ]);
+
+        $this->assertNull($product->hpp, 'Product should have no reference cost');
+        $this->assertEquals(0, $product->total_stock, 'Product has no stock batches');
+
+        // Attempt surplus opname for a product with no cost → should be rejected (422).
+        $response = $this->postJson('/api/warehouse/stock-opname', [
+            'entity_id' => $this->entity->id,
+            'adjustments' => [
+                [
+                    'product_id' => $product->id,
+                    'actual_stock' => 5, // Surplus, but no valuation possible
+                    'notes' => 'Should be rejected - no cost available',
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['message']);
+        $this->assertStringContainsString('biaya', strtolower($response->json('message')),
+            'Error message should mention cost/valuation issue');
+
+        // No journal should be created for this product
+        $journal = JournalEntry::where('reference_type', StockOpname::class)->latest()->first();
+        $existingCount = JournalEntry::where('reference_type', StockOpname::class)->count();
+        $this->assertEquals(0, $existingCount, 'No new journal should be created');
+    }
 }
