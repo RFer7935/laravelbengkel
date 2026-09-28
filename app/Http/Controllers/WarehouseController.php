@@ -2683,13 +2683,14 @@ class WarehouseController extends Controller
                     }
 
                     // Create product_detail
+                    // D9: HARGA HET → price_tier_1, HARGA JUAL → price_tier_2, HARGA LANGGANAN → price_tier_3 & 4
                     $detail = \App\Models\ProductDetail::create([
                         'product_id'    => $product->id,
                         'is_default'    => $isDefault,
                         'title'         => $vRow['judul_item'] ?: $first['nama_item'],
-                        'price_tier_1'  => $vRow['harga_modal'] ?? 0,
-                        'price_tier_2'  => $vRow['harga_het'] ?? 0,
-                        'price_tier_3'  => $vRow['harga_jual'] ?? 0,
+                        'price_tier_1'  => $vRow['harga_het'] ?? 0,
+                        'price_tier_2'  => $vRow['harga_jual'] ?? 0,
+                        'price_tier_3'  => $vRow['harga_langganan'] ?? 0,
                         'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
                         'kemasan'       => $vRow['kemasan'] ?: null,
                     ]);
@@ -2713,10 +2714,12 @@ class WarehouseController extends Controller
                     }
 
                     // Sync price_tier to product from default detail (backward-compat)
+                    // D9: HARGA MODAL → hpp (reference cost, not a selling tier)
                     if ($isDefault) {
-                        $product->price_tier_1 = $vRow['harga_modal'] ?? 0;
-                        $product->price_tier_2 = $vRow['harga_het'] ?? 0;
-                        $product->price_tier_3 = $vRow['harga_jual'] ?? 0;
+                        $product->hpp = $vRow['harga_modal'] ?? 0;
+                        $product->price_tier_1 = $vRow['harga_het'] ?? 0;
+                        $product->price_tier_2 = $vRow['harga_jual'] ?? 0;
+                        $product->price_tier_3 = $vRow['harga_langganan'] ?? 0;
                         $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
                     }
 
@@ -2901,10 +2904,10 @@ class WarehouseController extends Controller
             'judul_item'      => ['JUDUL ITEM', 'JUDUL', 'TITLE'],
             'barcode'         => ['BARCODE'],
             'kemasan'         => ['KEMASAN', 'PACKAGING', 'PACK'],
-            'harga_modal'     => ['HARGA MODAL', 'HARGA MODAL (T1)', 'MODAL'],
-            'harga_het'       => ['HARGA HET', 'HARGA HET (T2)', 'HET'],
-            'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T3)', 'JUAL'],
-            'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
+            'harga_modal'     => ['HARGA MODAL', 'HARGA MODAL (ACUAN HPP)', 'HARGA MODAL (T1)', 'MODAL'],
+            'harga_het'       => ['HARGA HET', 'HARGA HET (T1)', 'HARGA HET (T2)', 'HET'],
+            'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T2)', 'HARGA JUAL (T3)', 'JUAL'],
+            'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T3)', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
         ];
     }
 
