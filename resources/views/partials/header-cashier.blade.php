@@ -50,8 +50,14 @@
             </span>
         </button>
 
-        <div class="w-9 h-9 rounded-full overflow-hidden border border-slate-200">
-            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-full h-full object-cover">
+        @php
+            $userName = auth()->user()->name ?? 'User';
+            $initials = mb_substr(collect(explode(' ', trim($userName)))->filter()->map(fn($n) => mb_strtoupper(mb_substr($n, 0, 1)))->implode(''), 0, 2);
+            $bgColors = ['bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-amber-500', 'bg-rose-500'];
+            $bgClass = $bgColors[crc32($userName) % count($bgColors)];
+        @endphp
+        <div class="{{ $bgClass }} w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border border-slate-200">
+            {{ $initials }}
         </div>
     </div>
     </div>

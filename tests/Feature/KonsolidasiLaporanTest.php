@@ -573,7 +573,7 @@ class KonsolidasiLaporanTest extends TestCase
 
         // Verify consolidated net worth includes all inventory + cash
         $expectedCash = 111000; // One sale's grand_total
-        $this->assertGreaterThanOrEqual($expectedCash, $data['cash_from_sales']);
+        $this->assertGreaterThanOrEqual($expectedCash, $data['cash_bank_balance']); // C30
     }
 
     /**

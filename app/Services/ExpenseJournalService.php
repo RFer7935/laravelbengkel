@@ -30,7 +30,7 @@ class ExpenseJournalService
      * Pemetaan kategori UI -> kode akun beban (PSAK 14, penomoran baru PSAK 214).
      * SATU sumber kebenaran di sini; jangan sebar string ke kode akun.
      */
-    protected const CATEGORY_ACCOUNT = [
+    public const CATEGORY_ACCOUNT = [
         'Alat Tulis'         => '6-1102', // BIAYA ATK
         'Utilitas'           => '6-1100', // BIAYA LISTRIK/AIR/TELEPON
         'Kebersihan'         => '6-4002', // BIAYA OVERHEAD

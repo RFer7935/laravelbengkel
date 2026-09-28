@@ -218,11 +218,11 @@
                             </svg>
                             <span class="text-xs font-bold text-slate-800">Tunai</span>
                         </div>
-                        <div id="pay-qris" onclick="setPaymentMethod('QRIS')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
+                        <div id="pay-qris" class="border border-slate-200 bg-slate-100 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-not-allowed transition-all" title="QRIS belum didukung" aria-disabled="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 mb-1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
                             </svg>
-                            <span class="text-xs font-bold text-slate-600">QRIS</span>
+                            <span class="text-xs font-bold text-slate-400">QRIS</span>
                         </div>
                         <div id="pay-debit" onclick="setPaymentMethod('Debit')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
@@ -692,7 +692,7 @@
                     barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
                     rak: p.rack_location ? p.rack_location.name : '-',
-                    stock: stockMap[p.id] || 0,
+                    stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
@@ -775,7 +775,8 @@
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
-                                 ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
+                                  ${(s.status === 'void' || s.status === 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
+                                  ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>
                         </tr>
                     `).join('');
@@ -874,17 +875,54 @@
                 },
                 body: JSON.stringify({ reason, pin, damaged_items: damagedItems })
             })
-            .then(r => r.json())
+            .then(r => r.json().then(json => {
+                if (!r.ok) throw { status: r.status, json };
+                return json;
+            }))
             .then(result => {
-                if (result.error) {
+                if (result.message) {
+                    showToast(result.message);
+                } else if (result.error) {
                     showToast(result.error);
-                    return;
+                } else {
+                    showToast('Transaksi berhasil di-void');
                 }
-                showToast('Transaksi berhasil di-void');
                 closeVoidModal();
                 loadTodaySales();
             })
-            .catch(() => showToast('Gagal void transaksi'));
+            .catch(err => {
+                const json = err?.json;
+                const msg = json?.message || (json?.errors ? json.errors[Object.keys(json.errors)[0]][0] : '') || 'Gagal void transaksi!';
+                showToast(msg);
+            });
+        }
+
+        // ── Mark Sale as Completed (in_progress → completed) ──
+        async function markSaleCompleted(saleId) {
+            if (!confirm('Yakin tandai transaksi ini selesai?')) return;
+
+            try {
+                const res = await fetch(`/api/sales/${saleId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({ status: 'completed' })
+                });
+
+                const result = await res.json();
+
+                if (res.ok && result.message) {
+                    showToast(result.message);
+                    loadTodaySales();
+                } else {
+                    const errorMsg = result.message || result.errors?.[Object.keys(result.errors || {})[0]]?.[0] || 'Gagal memproses.';
+                    showToast(errorMsg);
+                }
+            } catch (e) {
+                showToast('Gagal memproses.');
+            }
         }
 
         // ── Split Payment ──
@@ -1306,8 +1344,17 @@
                 .then(r => r.json())
                 .then(attendance => {
                     list.innerHTML = "";
-                    // Filter employees who are mechanics (employee type, not cashier)
-                    const activeMechs = (attendance || []).filter(a => a.status === 'present' || a.status === 'Hadir');
+                    // Filter employees who are mechanics: position contains 'mekanik' or 'montir' (case-insensitive)
+                    // OR have commission_percent > 0
+                    const activeMechs = (attendance || []).filter(a => {
+                        const status = a.status;
+                        if (status !== 'present' && status !== 'Hadir') return false;
+                        const emp = a.employee;
+                        if (!emp) return false;
+                        const pos = (emp.position || '').toLowerCase();
+                        const hasCommission = parseFloat(emp.commission_percent || 0) > 0;
+                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || hasCommission;
+                    });
                     
                     if (activeMechs.length === 0) {
                         list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Belum ada montir yang absen Hadir hari ini</div>";
@@ -1316,7 +1363,9 @@
                     renderMechanicCards(activeMechs.map(a => ({
                         id: a.employee?.id || a.employee_id || a.id,
                         name: a.employee?.name || a.name || 'Mekanik',
-                        status: 'Hadir'
+                        status: 'Hadir',
+                        position: a.employee?.position || '',
+                        commissionPercent: parseFloat(a.employee?.commission_percent || 0)
                     })));
                 })
                 .catch(() => {
@@ -1334,20 +1383,17 @@
                 return;
             }
 
+            // Helper to generate initials circle
+            function getInitialsCircle(name) {
+                const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+                return `<div class="w-10 h-10 rounded-full bg-slate-200 border border-slate-100 flex items-center justify-center mb-2 text-slate-600 text-xs font-bold">${initials}</div>`;
+            }
+
             items.forEach((m, idx) => {
                 const itemObj = typeof m === 'string' ? {name: m} : m;
                 const id = itemObj.id || itemObj.employee_id || itemObj.employee?.id || null;
                 const name = itemObj.name || itemObj.user?.name || 'Mekanik';
                 const isSelected = selectedMechanic && selectedMechanic.id === id;
-
-                let imgUrl = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80";
-                if (name.includes("Budi")) {
-                    imgUrl = "https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&w=100&q=80";
-                } else if (name.includes("Ceci") || name.includes("ceci")) {
-                    imgUrl = "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80";
-                } else if (name.includes("Doni") || name.includes("doni")) {
-                    imgUrl = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80";
-                }
 
                 const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20 shadow-sm' : 'border border-slate-200 bg-white hover:border-slate-300';
 
@@ -1356,9 +1402,7 @@
                 card.onclick = () => selectMechanic(id, name);
 
                 card.innerHTML = `
-                    <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-100 mb-2">
-                        <img src="${imgUrl}" alt="${name}" class="w-full h-full object-cover">
-                    </div>
+                    ${getInitialsCircle(name)}
                     <span class="text-[10px] font-bold text-slate-800 leading-none truncate w-full">${name}</span>
                     <span class="text-[8px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full mt-1.5">Hadir</span>
                 `;
@@ -1603,18 +1647,10 @@
                     style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
                 
-                const fallbackImg = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=120&q=80";
-                let imgUrl = p.image_url || p.image_path || fallbackImg;
+                const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
+                let imgUrl = p.image_url || p.image_path || placeholderImg;
                 if (!p.image_url && !p.image_path) {
-                    if (p.name.toLowerCase().includes("shell")) {
-                        imgUrl = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=120&q=80";
-                    } else if (p.name.toLowerCase().includes("pad") || p.name.toLowerCase().includes("rem")) {
-                        imgUrl = "https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=120&q=80";
-                    } else if (p.name.toLowerCase().includes("rantai")) {
-                        imgUrl = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=120&q=80";
-                    } else if (p.name.toLowerCase().includes("ban")) {
-                        imgUrl = "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=120&q=80";
-                    }
+                    imgUrl = placeholderImg;
                 }
                 
                 const locationText = p.rack_location ? (p.rack_location.entity ? p.rack_location.entity.name + ' - ' : '') + p.rack_location.code : '';
@@ -1624,7 +1660,7 @@
                         <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
                             Stok: ${p.stock}
                         </span>
-                        <img src="${imgUrl}" onerror="this.onerror=null;this.src='${fallbackImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
+                        <img src="${imgUrl}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
                         ${isOutOfStock ? `
                         <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
                             Habis
@@ -1691,15 +1727,10 @@
             }
             
             cart.forEach((item, index) => {
-                let imgUrl = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=100&q=80";
-                if (item.product.name.toLowerCase().includes("shell")) {
-                    imgUrl = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=100&q=80";
-                } else if (item.product.name.toLowerCase().includes("pad") || item.product.name.toLowerCase().includes("rem")) {
-                    imgUrl = "https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=100&q=80";
-                } else if (item.product.name.toLowerCase().includes("rantai")) {
-                    imgUrl = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=100&q=80";
-                } else if (item.product.name.toLowerCase().includes("ban")) {
-                    imgUrl = "https://images.unsplash.com/photo-1578844251758-2f71da64c96f?auto=format&fit=crop&w=100&q=80";
+                const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
+                let imgUrl = item.product.image_url || item.product.image_path || placeholderImg;
+                if (!item.product.image_url && !item.product.image_path) {
+                    imgUrl = placeholderImg;
                 }
                 
                 const customName = item.customPrintName || item.product.name;
@@ -2203,10 +2234,10 @@
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
                 body: JSON.stringify(payload),
             })
-            .then(r => {
-                if (!r.ok) throw new Error('Server error');
-                return r.json();
-            })
+            .then(r => r.json().then(json => {
+                if (!r.ok) throw { status: r.status, json };
+                return json;
+            }))
             .then(result => {
                 // Bug 1 fix: update invoice number from server response
                 const serverInvoice = (result.data && result.data.invoice_number) || result.invoice_number || "";
@@ -2227,7 +2258,9 @@
             })
             .catch(err => {
                 console.error('Checkout gagal:', err);
-                showToast('Gagal memproses transaksi!');
+                const json = err?.json;
+                const msg = json?.message || (json?.errors ? json.errors[Object.keys(json.errors)[0]][0] : '') || 'Gagal memproses transaksi!';
+                showToast(msg);
             });
         }
 

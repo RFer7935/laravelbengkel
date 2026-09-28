@@ -140,12 +140,15 @@ class StockOpnameTest extends TestCase
         $this->assertNull($surplusBatch->supplier_id, 'Surplus batch punya supplier_id = NULL (sumber tidak diketahui)');
     }
 
-    // Test: Product belum pernah diterima — surplus harus pakai 0 dengan catatan
+    // C28: Product belum pernah diterima — surplus fall back ke harga referensi (hpp);
+    //      bila tak ada biaya sama sekali (tidak ada batch, hpp null) → 422.
     public function test_opname_surplus_no_batches_uses_zero_cost(): void
     {
         $category = Category::firstOrCreate(['name' => 'Sparepart']);
-        $product = Product::create([
-            'name' => 'Baru Belum Diterima ' . uniqid(),
+
+        // --- Part 1: hpp fallback — surplus valued at product reference cost ---
+        $productWithHpp = Product::create([
+            'name' => 'Baru Dengan HPP ' . uniqid(),
             'sku' => 'SKU-' . uniqid(),
             'category_id' => $category->id,
             'base_unit_id' => $this->unit->id,
@@ -153,13 +156,14 @@ class StockOpnameTest extends TestCase
             'is_tax_exempt' => false,
             'product_type' => 'product',
         ]);
+        $productWithHpp->hpp = 100000;
+        $productWithHpp->save();
 
-        // Store opname surplus (tidak ada batch sebelumnya)
         $response = $this->postJson('/api/warehouse/stock-opname', [
             'entity_id' => $this->entity->id,
             'adjustments' => [
                 [
-                    'product_id' => $product->id,
+                    'product_id' => $productWithHpp->id,
                     'actual_stock' => 50,
                     'notes' => 'Barang ditemukan belum tercatat',
                 ],
@@ -168,12 +172,39 @@ class StockOpnameTest extends TestCase
 
         $response->assertOk()->assertJson(['success' => true]);
 
-        $surplusBatch = StockBatch::where('product_id', $product->id)
+        $batch = StockBatch::where('product_id', $productWithHpp->id)
             ->where('warehouse_id', $this->warehouse->id)
             ->first();
 
-        $this->assertEquals(0, $surplusBatch->unit_cost, 'Product baru pakai unit_cost = 0');
-        $this->assertEquals(0, $surplusBatch->purchase_price, 'Product baru pakai purchase_price = 0');
+        $this->assertEquals(100000, $batch->unit_cost, 'C28: unit_cost = hpp fallback');
+        $this->assertEquals(100000, $batch->purchase_price, 'C28: purchase_price = hpp fallback');
+
+        // --- Part 2: no cost at all → 422 ---
+        $productNoCost = Product::create([
+            'name' => 'Tanpa Biaya ' . uniqid(),
+            'sku' => 'SKU-' . uniqid(),
+            'category_id' => $category->id,
+            'base_unit_id' => $this->unit->id,
+            'price_tier_1' => 50000,
+            'is_tax_exempt' => false,
+            'product_type' => 'product',
+        ]);
+
+        $response2 = $this->postJson('/api/warehouse/stock-opname', [
+            'entity_id' => $this->entity->id,
+            'adjustments' => [
+                [
+                    'product_id' => $productNoCost->id,
+                    'actual_stock' => 5,
+                    'notes' => 'Tanpa hpp dan tanpa batch',
+                ],
+            ],
+        ]);
+
+        $response2->assertStatus(422);
+        $response2->assertJsonStructure(['message']);
+        $this->assertStringContainsString('biaya', strtolower($response2->json('message')),
+            'C28: 422 when no cost at all');
     }
 
     // Test: Surplus via adjustStock (penyesuaian stok inline)

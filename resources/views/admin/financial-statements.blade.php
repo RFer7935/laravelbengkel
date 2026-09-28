@@ -394,11 +394,13 @@
             const dateEl = document.querySelector('.header-date-text');
             if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            // Set default date range
-            const today = new Date();
+            // Set default date range (Asia/Jakarta timezone)
+            const today = new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"}));
             const firstDay = new Date(today.getFullYear(), 0, 1);
-            document.getElementById('fs-from').value = firstDay.toISOString().split('T')[0];
-            document.getElementById('fs-to').value = today.toISOString().split('T')[0];
+            // C32: Format as YYYY-MM-DD (local date, not UTC)
+            const p = (d) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+            document.getElementById('fs-from').value = p(firstDay);
+            document.getElementById('fs-to').value = p(today);
 
             loadActiveTab();
         });
