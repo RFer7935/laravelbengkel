@@ -4,8 +4,10 @@ namespace App\Demo\Scenarios;
 
 use App\Demo\DemoContext;
 use App\Demo\Scenario;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Scenario: Sales (POS sales, voids, sale returns).
@@ -35,6 +37,12 @@ class SalesScenario implements Scenario
     public function setup(DemoContext $ctx): void
     {
         // Master data created by MasterDataScenario
+        // C10: Set void PIN for demo super_admin (only if null, avoid overwriting existing)
+        $superAdmin = User::where('username', 'admin_bengkel')->first();
+        if ($superAdmin && is_null($superAdmin->void_pin)) {
+            $superAdmin->void_pin = Hash::make('1234');
+            $superAdmin->save();
+        }
     }
 
     public function day(Carbon $date, DemoContext $ctx): void
