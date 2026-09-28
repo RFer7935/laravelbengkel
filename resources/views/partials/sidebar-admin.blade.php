@@ -93,6 +93,14 @@
                 <span class="text-sm font-medium">Data Pelanggan</span>
             </a>
 
+            <!-- 5b. Piutang Pelanggan -->
+            <a href="{{ route('admin.receivables') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'piutang' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.1 0-2 .9-2 2s.9 2 2 2 2 .9 2 2-2 2-2 2-2 .9-2 2v4a1 1 0 002 0V14a1 1 0 012 0v4a1 1 0 002 0V8a3 3 0 00-3-3z" />
+                </svg>
+                <span class="text-sm font-medium">Piutang Pelanggan</span>
+            </a>
+
             <!-- 6. Laporan -->
             <a href="{{ route('admin.report') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'laporan' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
