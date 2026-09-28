@@ -208,29 +208,48 @@
 
                       <!-- Kalender Absensi Pegawai -->
                       <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                          <div class="flex items-center justify-between mb-4">
-                              <h3 class="text-lg font-bold text-slate-800">Kalender Absensi</h3>
-                              <div class="flex items-center gap-2">
-                                  <select id="attendance-emp-select" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600"></select>
-                                  <button id="calendar-prev" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
-                                      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                  </button>
-                                  <span id="calendar-month-year" class="text-sm font-semibold text-slate-700 min-w-[100px] text-center"></span>
-                                  <button id="calendar-next" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
-                                      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                  </button>
-                              </div>
-                          </div>
-                          <div class="grid grid-cols-7 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                              <div class="text-center py-2">Min</div>
-                              <div class="text-center py-2">Sen</div>
-                              <div class="text-center py-2">Sel</div>
-                              <div class="text-center py-2">Rab</div>
-                              <div class="text-center py-2">Kam</div>
-                              <div class="text-center py-2">Jum</div>
-                              <div class="text-center py-2">Sab</div>
-                          </div>
-                          <div id="attendance-calendar-days" class="grid grid-cols-7 text-xs text-slate-600"></div>
+<div class="flex items-center justify-between mb-4 flex-wrap">
+                                <h3 class="text-lg font-bold text-slate-800">Kalender Absensi</h3>
+                                <div class="flex items-center gap-2">
+                                    <select id="attendance-emp-select" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 min-w-[100px] md:min-w-auto"></select>
+                                    <button id="calendar-prev" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                    </button>
+                                    <span id="calendar-month-year" class="text-sm font-semibold text-slate-700"></span>
+                                    <button id="calendar-next" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-7 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <div class="text-center py-2">Min</div>
+                                <div class="text-center py-2">Sen</div>
+                                <div class="text-center py-2">Sel</div>
+                                <div class="text-center py-2">Rab</div>
+                                <div class="text-center py-2">Kam</div>
+                                <div class="text-center py-2">Jum</div>
+                                <div class="text-center py-2">Sab</div>
+                            </div>
+                            <div id="attendance-calendar-days" class="grid grid-cols-7 text-xs text-slate-600 overflow-hidden"></div>
+                            <!-- Legend -->
+                            <div class="mt-3 flex flex-wrap gap-4 justify-center text-xs">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-emerald-100 border border-emerald-300"></span>
+                                    <span>Hadir</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-amber-100 border border-amber-300"></span>
+                                    <span>Izin</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-orange-100 border border-orange-300"></span>
+                                    <span>Sakit</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-rose-100 border border-rose-300"></span>
+                                    <span>Alfa</span>
+                                </div>
+                            </div>
                       </div>
                   </div>
                      </div>
@@ -1194,7 +1213,7 @@
 
             let html = '';
             for (let i = 0; i < startDay; i++) {
-                html += '<div></div>';
+                html += '<div class="border-b border-slate-50 aspect-square flex items-center justify-center"></div>';
             }
 
             for (let d = 1; d <= daysInMonth; d++) {
@@ -1224,7 +1243,7 @@
                     bg = 'bg-slate-50 ring-1 ring-emerald-500';
                 }
 
-                html += `<div class="${bg} border-b border-slate-50 h-10 flex items-center justify-center cursor-pointer transition-colors relative"><span class="absolute top-0.5 text-[7px]">${statusText}</span><span class="self-end pb-0.5">${d}</span></div>`;
+                html += `<div class="${bg} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative"><span class="absolute top-0.5 text-[7px]">${statusText}</span><span class="self-end pb-0.5">${d}</span></div>`;
             }
 
             grid.innerHTML = html;

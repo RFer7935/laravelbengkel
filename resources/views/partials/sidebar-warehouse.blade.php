@@ -1,6 +1,6 @@
 <aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen sticky top-0 z-20">
     <!-- Sidebar Brand Header -->
-    <div>
+    <div class="flex flex-col flex-1 min-h-0">
         <div class="mb-10 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
@@ -67,7 +67,7 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between">
+    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-3">
             @php
                 $userName = auth()->user()->name ?? 'User';
