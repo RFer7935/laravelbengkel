@@ -7,6 +7,7 @@ use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Models\GoodsReturn;
 use App\Models\GoodsReturnItem;
+use App\Models\JournalEntry;
 use App\Models\Product;
 use App\Models\RackLocation;
 use App\Models\StockBatch;
@@ -18,6 +19,7 @@ use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
+use App\Services\JournalService;
 use App\Services\UnitConversionService;
 use App\Services\GoodsReturnJournalService;
 use App\Services\StockAdjustmentJournalService;
@@ -974,6 +976,17 @@ class WarehouseController extends Controller
 
             $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent');
 
+            // Capture pre-correction stock value so we can journal the delta.
+            // Per defect C6 + D10: corrections must post an adjustment journal;
+            // the value difference re-measures ON-HAND stock only (qty_remaining).
+            // Sold units already posted HPP at the old cost and are NOT restated —
+            // the payable (2-1101) and total_akhir move by the same on-hand value
+            // difference so 2-1101 = outstanding stays valid (balanced journal).
+            $oldUnitCost      = (float) $batch->unit_cost;
+            $oldQtyRemaining  = (float) $batch->quantity_remaining;
+            $receiving        = $item->receiving()->first();
+            $oldTotalAkhir    = (float) ($receiving?->total_akhir ?? 0);
+
             $itemUpdate = [
                 'quantity'              => $newQuantity,
                 'quantity_in_base_unit' => $newQuantityBase,
@@ -1008,6 +1021,29 @@ class WarehouseController extends Controller
             $item->update($itemUpdate);
             $batch->update($batchUpdate);
 
+            // C6: post the value-difference adjustment journal so ledger stays
+            // consistent (Σ 1-2010 = Σ qty_remaining × unit_cost, 2-1101 = outstanding).
+            $newUnitCost     = (float) $batch->unit_cost;
+            $newQtyRemaining = (float) $batch->quantity_remaining;
+            $valueDiff = round(
+                ($newQtyRemaining * $newUnitCost) - ($oldQtyRemaining * $oldUnitCost),
+                2
+            );
+
+            if (abs($valueDiff) > 0.005) {
+                $this->postReceivingCorrectionJournal(
+                    $item, $receiving, $valueDiff,
+                    $oldTotalAkhir,
+                    (float) ($receiving?->pajak_nominal ?? 0)
+                );
+
+                // Advance total_akhir by the SAME on-hand value difference so that
+                // 2-1101 (payable) keeps tracking total_akhir = outstanding.
+                $receiving->update([
+                    'total_akhir' => round($oldTotalAkhir + $valueDiff, 2),
+                ]);
+            }
+
             DB::commit();
 
             return response()->json([
@@ -1023,6 +1059,68 @@ class WarehouseController extends Controller
             Log::error('updateReceivingItem: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Post a balanced adjustment journal for a receiving-item correction.
+     *
+     * C6 reasoning: The value difference re-prices ON-HAND inventory only
+     * (qty_remaining × Δunit_cost). If part of the receiving was already sold,
+     * the HPP for those sold units was posted at the OLD cost and is NOT
+     * restated, so the asset adjustment is qty_remaining based. The same value
+     * difference moves the supplier payable (2-1101) and total_akhir together,
+     * keeping 2-1101 = outstanding (total_akhir − payments). Journals are
+     * strictly balanced (Invarian 1: Σdebit = Σcredit), so both legs carry the
+     * identical value-difference amount. A full supplier credit-note affecting
+     * already-sold units is an invoice-level concern outside this item correction.
+     *
+     * Reference is GoodsReceivingItem so it never collides with the original
+     * receiving journal (Invarian 4: idempotent per reference).
+     */
+    protected function postReceivingCorrectionJournal(
+        GoodsReceivingItem $item,
+        ?GoodsReceiving $receiving,
+        float $valueDiff,
+        float $oldTotalAkhir,
+        float $pajakNominal
+    ): ?JournalEntry {
+        if (!$receiving) {
+            return null;
+        }
+
+        $journalService = app(JournalService::class);
+
+        $desc = 'Koreksi penerimaan ' . ($receiving->receipt_number ?? "ID {$receiving->id}");
+        $memo12010 = 'Persediaan ' . $desc;
+        $memo21101 = 'Utang usaha ' . $desc;
+
+        $absDiff = abs(round($valueDiff, 2));
+
+        if ($valueDiff > 0) {
+            // Cost/price up → asset rises (Dr 1-2010), payable rises (Cr 2-1101).
+            $lines = [
+                ['account_code' => '1-2010', 'debit' => $absDiff,  'credit' => 0,       'memo' => $memo12010, 'sort_order' => 1],
+                ['account_code' => '2-1101', 'debit' => 0,         'credit' => $absDiff, 'memo' => $memo21101, 'sort_order' => 2],
+            ];
+        } else {
+            // Cost/price down → asset falls (Cr 1-2010), payable falls (Dr 2-1101).
+            $lines = [
+                ['account_code' => '1-2010', 'debit' => 0,         'credit' => $absDiff, 'memo' => $memo12010, 'sort_order' => 1],
+                ['account_code' => '2-1101', 'debit' => $absDiff,  'credit' => 0,       'memo' => $memo21101, 'sort_order' => 2],
+            ];
+        }
+
+        $entry = [
+            'entity_id'      => $receiving->entity_id,
+            'reference_type' => GoodsReceivingItem::class,
+            'reference_id'   => $item->id,
+            'entry_date'     => now()->format('Y-m-d'),
+            'posting_period' => now()->format('Y-m'),
+            'description'    => $desc,
+            'created_by'     => Auth::id(),
+        ];
+
+        return $journalService->createEntry($entry, $lines);
     }
 
     // ── GET: Stock Card (Revisi #36, #41) ──
