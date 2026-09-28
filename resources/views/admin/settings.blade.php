@@ -983,65 +983,82 @@
             const idxVal = document.getElementById("edit-user-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            if (idxVal === "") {
-                // ADD NEW USER
-                fetch('/admin/users', {
-                    method: 'POST',
+            // D10 guard: choosing "Super Admin" requires password confirmation
+            const originalRoleVal = roleVal;
+
+            const doSave = (currentPassword) => {
+                const payload = {
+                    name: fullname,
+                };
+                if (idxVal === "") {
+                    // ADD NEW USER
+                    payload.username = username;
+                    payload.password = password;
+                } else {
+                    // EDIT EXISTING USER
+                    const userObj = users[parseInt(idxVal)];
+                    if (password) payload.password = password;
+                    payload.is_active = userObj.is_active;
+                }
+                payload.role = roleVal;
+                if (currentPassword) payload.current_password = currentPassword;
+
+                const url = idxVal === ""
+                    ? '/admin/users'
+                    : `/admin/users/${users[parseInt(idxVal)].id}`;
+                const method = idxVal === "" ? 'POST' : 'PUT';
+
+                fetch(url, {
+                    method: method,
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({
-                        name: fullname,
-                        username: username,
-                        password: password,
-                        role: roleVal
-                    })
+                    body: JSON.stringify(payload)
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
                     return res.json();
                 })
                 .then(data => {
-                    showToast("Pengguna baru berhasil ditambahkan!");
+                    showToast(idxVal === "" ? "Pengguna baru berhasil ditambahkan!" : "Data pengguna berhasil diperbarui!");
                     closeUserModal();
                     loadUsersData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    showToast(err.message || "Gagal menambahkan pengguna.");
+                    showToast(err.message || "Gagal menyimpan pengguna.");
+                });
+            };
+
+            if (roleVal === 'super_admin') {
+                // Show confirm modal with password field
+                Swal.fire({
+                    title: 'Konfirmasi Hak Admin',
+                    html: `<p class="text-sm text-slate-600 mb-3">Perubahan ini memberikan hak <strong>Super Admin</strong>. Masukkan kata sandi Anda untuk mengonfirmasi:</p><input type="password" id="swal-current-password" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600" placeholder="Kata sandi saat ini" autocomplete="current-password">`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Konfirmasi & Simpan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#006341',
+                    customClass: {
+                        popup: 'rounded-3xl',
+                    },
+                    preConfirm: () => {
+                        const pwd = document.getElementById('swal-current-password').value;
+                        if (!pwd) {
+                            Swal.showValidationMessage('Kata sandi harus diisi');
+                            return null;
+                        }
+                        return pwd;
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        doSave(result.value);
+                    }
                 });
             } else {
-                // EDIT EXISTING USER
-                const idx = parseInt(idxVal);
-                const userObj = users[idx];
-
-                fetch(`/admin/users/${userObj.id}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    },
-                    body: JSON.stringify({
-                        name: fullname,
-                        password: password || undefined,
-                        role: roleVal,
-                        is_active: userObj.is_active
-                    })
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw err; });
-                    return res.json();
-                })
-                .then(data => {
-                    showToast("Data pengguna berhasil diperbarui!");
-                    closeUserModal();
-                    loadUsersData();
-                    loadAuditData();
-                })
-                .catch(err => {
-                    showToast(err.message || "Gagal memperbarui pengguna.");
-                });
+                doSave();
             }
         }
 

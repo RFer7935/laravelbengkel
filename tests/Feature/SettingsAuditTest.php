@@ -269,6 +269,11 @@ class SettingsAuditTest extends TestCase
         $this->assertTrue($user->isSuperAdmin(), 'Role should be changed with correct password');
     }
 
+    // ── Item 6c: settings page split into tabbed sub-menus (TODO) ──
+    // Needs implementation: sub-navigation tabs with #akun, #gudang, #pajak, #pengumuman, #hak-akses, #log-audit, #pin-void
+    // Each tab should show/hide content panels via URL hash.
+    // On mobile: horizontal scroll pills. Desktop: fixed tab navigation.
+
     public function test_cannot_delete_own_account(): void
     {
         $response = $this->actingAs($this->superAdmin)
