@@ -1,4 +1,4 @@
-<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 z-20">
+<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen sticky top-0 z-20">
     <!-- Sidebar Brand Header -->
     <div>
         <div class="mb-10 px-2">
@@ -7,7 +7,13 @@
         </div>
 
         <!-- Sidebar Navigation Menu -->
-        <nav class="space-y-1.5">
+        @php
+            $userModules = auth()->user() && auth()->user()->role
+                ? auth()->user()->role->permissions()->pluck('name')->toArray()
+                : [];
+            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
+        @endphp
+        <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.admin') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
