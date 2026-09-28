@@ -178,7 +178,7 @@
                              <span>Diskon Global</span>
                              <div class="flex items-center gap-1.5">
                                  <span class="text-slate-400 font-medium">-</span>
-                                 <input type="number" id="cart-global-discount" oninput="updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
+                                 <input type="number" id="cart-global-discount" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
                                  <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                      <option value="percentage">%</option>
                                      <option value="fixed">Rp</option>
@@ -583,7 +583,7 @@
             <div class="p-6 space-y-4">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Otorisasi Kasir / Owner</label>
-                    <input type="password" id="void-pin" placeholder="PIN Otorisasi (Default: 1234)"
+                    <input type="password" id="void-pin" placeholder="PIN otorisasi admin"
                         class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-600 text-center tracking-widest">
                 </div>
                 <div>
@@ -767,15 +767,15 @@
                             <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
                             <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
                             <td class="py-3 pr-2 text-center">
-                                 <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
-                                     ${(s.status === 'void' || s.status === 'voided') ? 'Void' : 'Selesai'}
-                                 </span>
+                                 <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
+                                      ${s.status === 'in_progress' ? 'Dikerjakan' : s.status === 'completed' ? 'Selesai' : 'Void'}
+                                  </span>
                              </td>
                              <td class="py-3 text-right flex gap-1 justify-end">
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
-                                  ${(s.status === 'void' || s.status === 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
+                                   ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                                   ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>
                         </tr>
@@ -1251,7 +1251,8 @@
         function updateReceiptCustomerDisplay() {
             const el = document.getElementById('rec-customer');
             if (el) {
-                el.innerText = TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
+                const customerNameInput = document.getElementById('pos-customer-name')?.value?.trim();
+                el.innerText = customerNameInput || TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
             }
         }
 
@@ -1971,6 +1972,20 @@
             return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type: discType };
         }
 
+        // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
+        function clampGlobalDiscount(input) {
+            const type = document.getElementById("cart-global-discount-type")?.value || 'fixed';
+            let val = parseFloat(input.value) || 0;
+            if (type === 'percentage') {
+                val = Math.max(0, Math.min(100, val));
+            } else {
+                // For fixed discount, clamp to 0-subtotal range
+                const subtotal = document.getElementById("cart-subtotal")?.innerText?.replace(/[^0-9]/g, '');
+                val = Math.max(0, Math.min(parseInt(subtotal) || 0, val));
+            }
+            input.value = val;
+        }
+
         function updateTotals() {
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
@@ -2153,17 +2168,27 @@
             const downPayment = parseInt(document.getElementById("pos-down-payment").value) || 0;
             const notes = document.getElementById("pos-notes").value.trim();
 
+            // Determine required payment based on bon status
+            // DP: required = down payment amount; Hutang: required = 0; Lunas: required = grand total
+            const required = bonStatus === 'dp' ? downPayment : (bonStatus === 'hutang' ? 0 : grandTotal);
+
+            // Block checkout when total is zero or negative (can happen with 100% discount)
+            if (grandTotal <= 0) {
+                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
+                return;
+            }
+
             // For split payment, total from split entries
             let isSplit = splitPaymentAmounts.length > 0;
             if (isSplit) {
                 paid = splitPaymentAmounts.reduce((sum, s) => sum + (parseInt(s.amount) || 0), 0);
-                if (paid < grandTotal) {
-                    showToast("Total split pembayaran kurang!");
+                if (paid < required) {
+                    showToast("Total pembayaran kurang!");
                     return;
                 }
             } else if (paymentMethod === "Tunai") {
                 paid = parseInt(document.getElementById("receipt-cash-paid").value) || 0;
-                if (paid < grandTotal) {
+                if (paid < required) {
                     showToast("Uang yang dibayarkan kurang!");
                     return;
                 }
@@ -2255,6 +2280,27 @@
                 if (typeof window.resetActiveTab === "function") window.resetActiveTab();
                 loadTodaySales();
                 loadPosData();
+
+                // U4: Reset form fields after successful checkout
+                document.getElementById("cart-global-discount").value = 0;
+                document.getElementById("cart-global-discount-type").value = 'fixed';
+                updateTotals();
+                document.getElementById("pos-bon-status").value = 'lunas';
+                onBonStatusChange();
+                document.getElementById("pos-down-payment").value = 0;
+                document.getElementById("pos-service-name").value = '';
+                document.getElementById("pos-service-fee").value = 0;
+                window.posServiceFee = 0;
+                window.posServiceName = '';
+                document.getElementById("pos-notes").value = '';
+                document.getElementById("pos-customer-name").value = '';
+                document.getElementById("pos-plate-number").value = '';
+                document.getElementById("pos-motor-type").value = '';
+                document.getElementById("pos-phone").value = '';
+                selectedMechanic = null;
+                posMode = 'purchase';
+                if (typeof window.resetToPurchaseMode === "function") window.resetToPurchaseMode('purchase');
+                updateReceiptCustomerDisplay();
             })
             .catch(err => {
                 console.error('Checkout gagal:', err);
