@@ -2666,6 +2666,7 @@ class WarehouseController extends Controller
                         'hpp_method'         => $first['sistem_hpp'] ?: 'fifo',
                         'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
+                        'is_flagged_for_alert' => true, // C27: default to true for alert
                         'keywords'           => $first['kata_kunci'],
                         'base_unit_id'       => $baseUnitId,
                     ]);
