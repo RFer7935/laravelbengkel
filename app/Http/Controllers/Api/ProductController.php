@@ -112,6 +112,7 @@ class ProductController extends Controller
 
         $validated['hpp_method'] = $validated['hpp_method'] ?? 'fifo';
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
+        $validated['is_flagged_for_alert'] = $validated['is_flagged_for_alert'] ?? true;
 
         $this->assertNoConversionDuplicatesOrCycles($unitConversions);
 

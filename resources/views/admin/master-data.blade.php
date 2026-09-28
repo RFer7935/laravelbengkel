@@ -276,7 +276,7 @@
                             <!-- Pantau Stok Minimum -->
                             <div>
                                 <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" id="prod-alert-flag" class="w-4 h-4 text-emerald-600 border-slate-300 rounded">
+                                    <input type="checkbox" id="prod-alert-flag" class="w-4 h-4 text-emerald-600 border-slate-300 rounded" checked>
                                     <span class="text-sm text-slate-700">Pantau stok minimum</span>
                                 </label>
                             </div>

@@ -403,7 +403,7 @@
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
                 populateSelect('prod_select', products, 'Pilih Produk', (p) => p.name + (p.sku ? ' (' + p.sku + ')' : ''));
-                populateSelect('satuan_masuk', units, 'Pilih Satuan');
+                // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
                 // ── Warehouse buttons ──
@@ -447,6 +447,53 @@
             });
         }
 
+        // C26: Populate satuan_masuk with only base unit + units with conversion rules
+        function populateSatuanMasuk(product) {
+            const sel = document.getElementById('satuan_masuk');
+            sel.innerHTML = '<option value="">-- Pilih Satuan --</option>';
+
+            const baseUnitId = product?.base_unit_id;
+            const convRules = productConversions[product?.id] || [];
+
+            // Add base unit first (always relevant)
+            if (baseUnitId) {
+                const baseUnit = units.find(u => u.id == baseUnitId);
+                if (baseUnit) {
+                    const opt = document.createElement('option');
+                    opt.value = baseUnit.id;
+                    opt.textContent = baseUnit.abbreviation || baseUnit.name;
+                    opt.selected = true;
+                    sel.appendChild(opt);
+                }
+            }
+
+            // Add units with conversion rules (factor >= 1 = larger than base)
+            convRules.forEach(r => {
+                const factor = parseFloat(r.factor ?? r.conversion_factor);
+                if (!factor || factor <= 0) return;
+                // Direct rule: from_unit → base_unit (factor means from_unit = factor × base_unit)
+                if (String(r.to_unit_id) === String(baseUnitId)) {
+                    const unit = units.find(u => u.id == r.from_unit_id);
+                    if (unit) {
+                        const opt = document.createElement('option');
+                        opt.value = unit.id;
+                        opt.textContent = unit.abbreviation || unit.name;
+                        sel.appendChild(opt);
+                    }
+                }
+                // Reverse rule: base_unit → to_unit (factor means base = factor × to_unit)
+                if (String(r.from_unit_id) === String(baseUnitId)) {
+                    const unit = units.find(u => u.id == r.to_unit_id);
+                    if (unit) {
+                        const opt = document.createElement('option');
+                        opt.value = unit.id;
+                        opt.textContent = unit.abbreviation || unit.name;
+                        sel.appendChild(opt);
+                    }
+                }
+            });
+        }
+
         function generateReceiptNumber() {
             const now = new Date();
             const dd = String(now.getDate()).padStart(2, '0');
@@ -477,6 +524,7 @@
             if (!selectedProduct) {
                 document.getElementById('kode_batch').value = '';
                 document.getElementById('hasil_konversi').value = '';
+                document.getElementById('satuan_masuk').innerHTML = '<option value="">-- Pilih Satuan --</option>';
                 const hasilInput = document.getElementById('hasil_konversi');
                 if (hasilInput) hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
                 document.getElementById('harga_beli').value = 0;
@@ -503,6 +551,9 @@
 
             // Auto-fill buy price
             document.getElementById('harga_beli').value = selectedProduct.price || 0;
+
+            // C26: Populate satuan_masuk with only base unit + units with conversion rules
+            populateSatuanMasuk(selectedProduct);
 
             // Generate batch code (use warehouse code for clarity)
             const warehouseId = document.getElementById('warehouse_pemilik').value;
