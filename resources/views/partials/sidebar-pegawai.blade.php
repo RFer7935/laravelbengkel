@@ -7,6 +7,12 @@
         </div>
 
         <!-- Sidebar Navigation Menu -->
+        @php
+            $userModules = auth()->user() && auth()->user()->role
+                ? auth()->user()->role->permissions()->pluck('name')->toArray()
+                : [];
+            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
+        @endphp
         <nav class="space-y-1.5">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.pegawai') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
@@ -17,13 +23,15 @@
             </a>
 
             <!-- 2. Antrean Servis -->
-            <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
-                </svg>
-                <span class="text-sm font-medium">Antrean Servis</span>
-            </a>
+            @if($isSuperAdmin || in_array('module_pos', $userModules))
+                <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
+                    </svg>
+                    <span class="text-sm font-medium">Antrean Servis</span>
+                </a>
+            @endif
 
             <!-- 3. Riwayat Pengerjaan -->
             <a href="{{ route('pegawai.riwayat') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'riwayat' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">

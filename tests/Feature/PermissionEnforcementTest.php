@@ -207,4 +207,44 @@ class PermissionEnforcementTest extends TestCase
         $response->assertDontSee(route('admin.master-data'), false);
         $response->assertSee('Inventaris', false);
     }
+
+    // (f2) Warehouse sidebar: remove module_laporan_stok from gudang → data master link hidden
+    public function test_sidebar_warehouse_module_lock(): void
+    {
+        // Gudang has all warehouse modules - data master link visible
+        $response = $this->actingAs($this->gudang)
+            ->get('/dashboard-warehouse');
+        $response->assertStatus(200);
+        $response->assertSee(route('admin.master-data'), false);
+
+        // Remove master_data from gudang
+        $perm = \App\Models\Permission::where('name', 'module_master_data')->first();
+        $this->gudang->role->permissions()->detach($perm->id);
+
+        // Data master link should be hidden/locked
+        $response = $this->actingAs($this->gudang)
+            ->get('/dashboard-warehouse');
+        $response->assertStatus(200);
+        $response->assertDontSee(route('admin.master-data'), false);
+    }
+
+    // (f3) Pegawai sidebar: remove module_pos from pegawai → antrean link hidden
+    public function test_sidebar_pegawai_module_lock(): void
+    {
+        // Pegawai has module_pos - antrean link visible
+        $response = $this->actingAs($this->pegawai)
+            ->get('/dashboard-pegawai');
+        $response->assertStatus(200);
+        $response->assertSee(route('pegawai.antrean'), false);
+
+        // Remove module_pos from pegawai
+        $perm = \App\Models\Permission::where('name', 'module_pos')->first();
+        $this->pegawai->role->permissions()->detach($perm->id);
+
+        // Antrean link should be hidden/locked
+        $response = $this->actingAs($this->pegawai)
+            ->get('/dashboard-pegawai');
+        $response->assertStatus(200);
+        $response->assertDontSee(route('pegawai.antrean'), false);
+    }
 }
