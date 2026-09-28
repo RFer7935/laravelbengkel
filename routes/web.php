@@ -173,14 +173,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/api/catalog/pdf', [\App\Http\Controllers\Api\CatalogController::class, 'generatePdf']);
         Route::get('/api/catalog/excel', [\App\Http\Controllers\Api\CatalogController::class, 'generateExcel']);
 
-        Route::resource('/admin/users', UserController::class);
-        Route::resource('/admin/entities', EntityController::class);
+        Route::resource('/admin/users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('/admin/entities', EntityController::class)->only(['index', 'store', 'update', 'destroy']);
 
-        // GET /audit-logs (the read/list endpoint) lives in its own role:super_admin,gudang
-        // group below -- dashboard-warehouse and admin/master-data also consume it, so it
-        // can't be restricted to super_admin only. The write route stays super_admin-only
-        // here since nothing gudang-side needs to edit audit log entries.
-        Route::put('/audit-logs/{auditLog}', [AuditLogController::class, 'update'])->name('audit-logs.update');
+        // GET /audit-logs (admin only) - removed PUT route per audit log immutability requirement
+        Route::middleware('role:super_admin')->group(function () {
+            Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        });
     });
 
     Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
@@ -198,10 +197,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
         Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
         Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
-    });
-
-    Route::middleware('role:super_admin,gudang')->group(function () {
-        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });
 
     // Modul Admin & Gudang - Master Data

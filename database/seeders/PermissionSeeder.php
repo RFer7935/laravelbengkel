@@ -68,7 +68,7 @@ class PermissionSeeder extends Seeder
             $kasir->permissions()->sync($kasirPerms);
         }
 
-        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data, audit log
+        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data
         $gudang = Role::where('name', 'gudang')->first();
         if ($gudang) {
             $gudangPerms = Permission::whereIn('name', [
@@ -79,7 +79,6 @@ class PermissionSeeder extends Seeder
                 'module_stok_opname',
                 'module_laporan_stok',
                 'module_master_data',
-                'module_audit_log',
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }
