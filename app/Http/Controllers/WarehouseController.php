@@ -1502,8 +1502,12 @@ class WarehouseController extends Controller
                 ->first();
 
             $referenceCost = (float) ($product->hpp ?? 0);
-            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? $referenceCost);
-            $purchasePrice = $lastBatch?->purchase_price ?? $referenceCost;
+            $lastBatchUnitCost = $lastBatch ? (float) $lastBatch->unit_cost : 0;
+            $lastBatchPurchasePrice = $lastBatch ? (float) $lastBatch->purchase_price : 0;
+
+            // Prefer unit_cost; fall back to purchase_price (not null-coalescing, since 0 is valid default)
+            $unitCost = $lastBatchUnitCost > 0 ? $lastBatchUnitCost : ($lastBatchPurchasePrice > 0 ? $lastBatchPurchasePrice : $referenceCost);
+            $purchasePrice = $lastBatchPurchasePrice > 0 ? $lastBatchPurchasePrice : $referenceCost;
 
             // C28: bila tidak ada biaya dari batch maupun harga referensi produk,
             // tidak dapat menilai surplus → tolak (caller menampilkan 422).
@@ -1698,6 +1702,13 @@ class WarehouseController extends Controller
                 'error_code' => 'journal_failed',
                 'details'    => $e->getMessage(),
             ], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            Log::error('updateStockOpnameItem validation: ' . $e->getMessage());
+            return response()->json([
+                'success'    => false,
+                'message'    => $e->getMessage(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('updateStockOpnameItem: ' . $e->getMessage());
