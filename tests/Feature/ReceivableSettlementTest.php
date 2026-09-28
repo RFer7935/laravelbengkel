@@ -13,6 +13,7 @@ use App\Models\Entity;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\JournalEntry;
+use App\Models\JournalLine;
 use App\Services\SaleJournalService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
