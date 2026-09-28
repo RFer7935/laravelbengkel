@@ -50,8 +50,12 @@
                             </svg>
                         </div>
                         <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Nilai Stok</span>
-                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-value">—</p>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nilai Stok (Harga Pokok)</span>
+                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-value-cost">—</p>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nilai Stok (Harga Jual)</span>
+                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-value-sell">—</p>
                         </div>
                     </div>
                 </div>
@@ -133,7 +137,7 @@
                                 <th class="px-5 py-4 text-right" data-readonly>Stok</th>
                                 <th class="px-5 py-4 text-right" data-field="min_stock_threshold" data-type="number">Min. Stok</th>
                                 <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga (Rp)</th>
-                                <th class="px-5 py-4 text-right" data-readonly>Nilai Stok</th>
+                                <th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>
                                 <th class="px-5 py-4" data-field="rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
                                 <th class="px-5 py-3 text-center" data-readonly>Status</th>
                                 <th class="px-5 py-4 text-center" data-readonly>Aksi</th>
@@ -257,8 +261,9 @@
 
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
-                document.getElementById('sum-total-stock').textContent = json.summary.total_stock.toLocaleString();
-                document.getElementById('sum-total-value').textContent = 'Rp ' + Math.round(json.summary.total_value).toLocaleString();
+                document.getElementById('sum-total-stock').textContent = json.summary.total_stock.toLocaleString('id-ID');
+                document.getElementById('sum-total-value-cost').textContent = 'Rp ' + Math.round(json.summary.total_value_cost).toLocaleString('id-ID');
+                document.getElementById('sum-total-value-sell').textContent = 'Rp ' + Math.round(json.summary.total_value_sell).toLocaleString('id-ID');
                 document.getElementById('sum-low-stock').textContent = json.summary.low_stock;
 
                 renderTable(reportData);
@@ -282,7 +287,7 @@
             tbody.innerHTML = data.map((p, i) => {
                 const stok = p.stock ?? 0;
                 const minStok = p.min_stock ?? 0;
-                const nilai = stok * p.price;
+                const nilai = p.cost_value ?? 0;
                 const isLow = minStok > 0 && stok <= minStok;
 
                 const rowClass = isLow ? 'bg-amber-50/30' : '';
@@ -332,9 +337,9 @@
         // entry server-side. When a gudang is switched in via the header switcher,
         // srActiveWarehouseId is sent along so the edit is scoped to that warehouse
         // (matching the scoped figure shown here) instead of the product's total stock.
-        // Nilai Stok and Status are pure derivations of Stok x Harga, so they are
-        // recomputed client-side after a successful save instead of being separately
-        // editable. =====
+        // Nilai Stok (HPP) is a pure derivation of Σ(qty_remaining × unit_cost) from
+        // stock_batches, recomputed client-side after a successful save instead of being
+        // separately editable. =====
 
         function statusBadge(stok, minStok) {
             const isLow = minStok > 0 && stok <= minStok;
