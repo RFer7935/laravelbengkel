@@ -569,6 +569,7 @@ class RepairPosJournalTest extends TestCase
         $product = $this->createProduct(100000, 20);
 
         // --- Admin1 voids a sale with PIN 1234 ---
+        Auth::login($this->admin);
         $res = $this->postJson('/api/sales', [
             'mode' => 'purchase',
             'tax_mode' => 'exclude',
@@ -589,6 +590,7 @@ class RepairPosJournalTest extends TestCase
         $this->assertEquals('voided', $sale1->fresh()->status, 'Admin1 PIN works');
 
         // --- Admin2 voids a sale with PIN 5678 ---
+        Auth::login($this->admin);
         $res = $this->postJson('/api/sales', [
             'mode' => 'purchase',
             'tax_mode' => 'exclude',
@@ -598,7 +600,7 @@ class RepairPosJournalTest extends TestCase
             'bon_status' => 'lunas',
         ]);
         $res->assertCreated();
-        $sale2 = Sale::find(2);
+        $sale2 = Sale::find($res->json('data.id'));
 
         Auth::login($admin2);
         $res = $this->postJson("/api/sales/{$sale2->id}/void", [
