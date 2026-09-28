@@ -33,6 +33,45 @@ class SaleJournalService
         $this->journalService = $journalService;
     }
 
+    /** Reference type for WIP journals (install/in_progress sales). */
+    public const WIP_REF_TYPE = 'sale_wip';
+
+    /**
+     * Buat jurnal WIP untuk penjualan install yang in_progress (D7).
+     * Dr 1-3010 PERSEDIAAN BARANG DALAM PROSES / Cr 1-2010 PERSEDIAAN BARANG
+     * sejumlah HPP FIFO. Stok sudah terpotong di FifoStockService; jurnal
+     * memindahkan nilai stok dari persediaan jadi ke dalam proses.
+     */
+    public function createForInProgressSale(Sale $sale): ?JournalEntry
+    {
+        if ($sale->status !== Sale::STATUS_IN_PROGRESS) {
+            return null;
+        }
+
+        $hpp = $this->calculateTotalHpp($sale->items);
+
+        if ($hpp <= 0) {
+            return null;
+        }
+
+        $lines = [];
+        $lines[] = $this->dLine('1-3010', $hpp,
+            'WIP dari penjualan ' . $sale->invoice_number, 1);
+        $lines[] = $this->cLine('1-2010', $hpp,
+            'Persediaan keluar (WIP) ' . $sale->invoice_number, 2);
+
+        $entry = [
+            'reference_type'   => self::WIP_REF_TYPE,
+            'reference_id'     => $sale->id,
+            'entry_date'       => $sale->created_at->format('Y-m-d'),
+            'posting_period'   => $sale->created_at->format('Y-m'),
+            'description'      => 'WIP Penjualan ' . $sale->invoice_number,
+            'created_by'       => $sale->cashier_id,
+        ];
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
     /**
      * Buat jurnal untuk penjualan yang sudah COMPLETED.
      *
@@ -69,17 +108,22 @@ class SaleJournalService
         // - Tunai: cash_received - change_amount + down_payment
         // - Non-lunas: selisih jadi piutang
         $taxMode   = $sale->tax_mode ?? 'exclude';
-        $discount  = (float) ($sale->discount_amount ?? 0);
+        // Calculate actual discount amount based on discount_type
+        $rawDiscount = (float) ($sale->discount_amount ?? 0);
+        $discount = $rawDiscount;
+        if (($sale->discount_type ?? 'fixed') === 'percentage') {
+            $discount = $sale->subtotal * ($rawDiscount / 100);
+        }
         $tax       = (float) ($sale->tax_amount ?? 0);
         $serviceFee = (float) ($sale->service_fee ?? 0);
         $subtotal  = (float) $sale->subtotal;
         $bonStatus = $sale->bon_status ?? 'lunas';
 
-        // Kas yang masuk (setelah kembalian) + DP
+        // Kas yang masuk: cash_received sudah termasuk down_payment.
+        // Jangan tambah down_payment lagi (double-count bug).
         $received   = (float) ($sale->cash_received ?? 0);
         $change     = (float) ($sale->change_amount ?? 0);
-        $downPay    = (float) ($sale->down_payment ?? 0);
-        $netCash    = $received - $change + $downPay; // Kas bersih yang masuk
+        $netCash    = $received - $change;
 
         // Pendapatan Jual:
         // - exclude: subtotal
@@ -147,8 +191,10 @@ class SaleJournalService
         }
 
         // Cr Persediaan Barang
+        // D7: Untuk sale install (in_progress), gunakan 1-3010 (WIP), bukan 1-2010
         if ($hpp > 0) {
-            $lines[] = $this->cLine('1-2010', $hpp,
+            $stockAccount = ($sale->mode === Sale::MODE_INSTALL) ? '1-3010' : '1-2010';
+            $lines[] = $this->cLine($stockAccount, $hpp,
                 'Persediaan barang keluar ' . $sale->invoice_number, $i++);
         }
 
@@ -204,6 +250,49 @@ class SaleJournalService
             'entry_date'       => $postedAt->format('Y-m-d'),
             'posting_period'   => $postedAt->format('Y-m'),
             'description'      => 'Void (reverse) ' . $sale->invoice_number,
+            'created_by'       => $sale->voided_by,
+        ];
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Buat jurnal pembalik untuk WIP journal (in_progress sale yang di-void).
+     * D7: Void of in_progress reverses the WIP journal and returns stock.
+     * Membalikkan jurnal WIP: Cr 1-3010 / Dr 1-2010.
+     */
+    public function createReverseForVoidedInProgressSale(Sale $sale): ?JournalEntry
+    {
+        $wipEntry = JournalEntry::where('reference_type', self::WIP_REF_TYPE)
+            ->where('reference_id', $sale->id)
+            ->first();
+
+        if (! $wipEntry) {
+            return null;
+        }
+
+        $originalLines = $wipEntry->lines()->get();
+
+        $lines = [];
+        $i = 1;
+        foreach ($originalLines as $orig) {
+            $lines[] = [
+                'account_id' => $orig->account_id,
+                'debit'      => $orig->credit,
+                'credit'     => $orig->debit,
+                'memo'       => 'Pembalik WIP void ' . $sale->invoice_number,
+                'sort_order' => $i++,
+            ];
+        }
+
+        $postedAt = $sale->voided_at ?? $sale->updated_at;
+
+        $entry = [
+            'reference_type'   => JournalEntry::class,
+            'reference_id'     => $wipEntry->id,
+            'entry_date'       => $postedAt->format('Y-m-d'),
+            'posting_period'   => $postedAt->format('Y-m'),
+            'description'      => 'Void WIP (reverse) ' . $sale->invoice_number,
             'created_by'       => $sale->voided_by,
         ];
 
