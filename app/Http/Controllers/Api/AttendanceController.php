@@ -21,6 +21,18 @@ class AttendanceController extends Controller
             $query->whereDate('date', Carbon::today());
         }
 
+        // C11 privacy: pegawai may only read own attendance data.
+        // Without employee_id, pegawai still sees all today/month rows (e.g. cashier
+        // attendance page reads /api/attendances?date=today to render the list).
+        // With employee_id, pegawai must be querying their own employee.
+        if (auth()->check() && auth()->user()->hasRole('pegawai') && $request->filled('employee_id')) {
+            $requestedEmpId = (int) $request->input('employee_id');
+            $ownEmployee = auth()->user()->employee;
+            if (! $ownEmployee || $ownEmployee->id !== $requestedEmpId) {
+                return response()->json(['message' => 'Akses ditolak. Hanya bisa melihat absensi diri sendiri.'], 403);
+            }
+        }
+
         if ($request->filled('employee_id')) {
             $query->where('employee_id', $request->input('employee_id'));
         }

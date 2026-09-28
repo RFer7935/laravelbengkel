@@ -47,9 +47,9 @@
                                 <h3 class="text-lg font-bold text-slate-800">Daftar Kehadiran Staf</h3>
                                 <p class="text-slate-400 text-xs mt-0.5">Atur status kehadiran masing-masing pegawai & kasir hari ini.</p>
                             </div>
-                            <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full">
-                                Target: 5 Pegawai, 1 Kasir
-                            </span>
+                             <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full" id="attendance-target-label">
+                                 Target: -
+                             </span>
                         </div>
 
                         <!-- Attendance Table -->
@@ -154,6 +154,24 @@
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
         let kasbonPendingData = {};
+        let attendanceSavedToday = false;
+
+        // Compute target label: count active employees.
+        function getTargetLabel() {
+            const now = new Date();
+            const jakarta = new Date(now.getTime() + (7 * 60 * 60 * 1000));
+            const today = jakarta.toISOString().split('T')[0];
+            return `${totalStaf} Pegawai`;
+        }
+
+        window.updateAttendanceStateLabel = function() {
+            const label = document.getElementById('attendance-target-label');
+            if (label) {
+                label.textContent = (attendanceSavedToday
+                    ? `Terhitung: ${presentCount} Hadir dari ${totalStaf}`
+                    : `Belum disimpan — ${getTargetLabel()}`);
+            }
+        };
 
         function csrfHeaders() {
             return {
@@ -178,17 +196,28 @@
                     btn.className = `status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${colors[status] || ''}`;
                 }
             });
-            window.recalculatePresentStats();
+            window.recalculatePresentStats(status);
+            window.updateAttendanceStateLabel();
         }
 
-        window.recalculatePresentStats = function() {
+        // status = optional; if null, assume unsaved change
+        window.recalculatePresentStats = function(status = null) {
             let p = 0;
+            // Count only buttons with saved-style (green-bg), not default grey buttons
             document.querySelectorAll('#attendance-list > div').forEach(row => {
                 const active = row.querySelector('.bg-\\[\\#12A26A\\]');
                 if (active) p++;
             });
             presentCount = p;
-            document.getElementById('total-present').innerText = `${presentCount} / ${totalStaf}`;
+            const label = document.getElementById('total-present');
+            if (label) {
+                if (attendanceSavedToday || status) {
+                    label.innerText = `${presentCount} / ${totalStaf}`;
+                } else {
+                    // unsaved: don't count toggle buttons, show 0 / N
+                    label.innerText = `0 / ${totalStaf}`;
+                }
+            }
         };
 
         function renderEmployeeRow(emp) {
@@ -230,6 +259,7 @@
                     opt.textContent = `${emp.name} (${emp.position || 'Staf'})`;
                     select.appendChild(opt);
                 });
+                window.updateAttendanceStateLabel();
             } catch (e) {
                 console.error('Load employees fail:', e);
             }
@@ -237,10 +267,14 @@
 
         async function loadTodayAttendance() {
             try {
-                const today = new Date().toISOString().split('T')[0];
+                // Local Jakarta date (UTC+7) — toISOString uses UTC which is yesterday before 07:00 WIB
+                const now = new Date();
+                const jakarta = new Date(now.getTime() + (7 * 60 * 60 * 1000));
+                const today = jakarta.toISOString().split('T')[0];
                 const res = await fetch(`/api/attendances?date=${today}`);
                 const data = await res.json();
-                // data is array of attendance records
+                attendanceSavedToday = Array.isArray(data) && data.length > 0;
+
                 if (Array.isArray(data) && data.length > 0) {
                     data.forEach(a => {
                         if (a.employee_id) {
@@ -248,13 +282,19 @@
                         }
                     });
                 } else {
-                    // Set default: all Hadir
-                    employees.forEach(e => window.setStatus(e.id, 'Hadir'));
+                    // No saved attendance for today — leave buttons unstyled (not default Hadir)
+                    // to make unsaved state clear. KPI will show "0 / N".
+                    document.getElementById('total-present').innerText = `0 / ${totalStaf}`;
+                    presentCount = 0;
                 }
+                window.updateAttendanceStateLabel();
             } catch (e) {
                 console.error('Load attendance fail:', e);
-                // Default all Hadir on error
-                employees.forEach(e => window.setStatus(e.id, 'Hadir'));
+                // On error, leave unsaved — do NOT default all to Hadir
+                document.getElementById('total-present').innerText = `0 / ${totalStaf}`;
+                presentCount = 0;
+                attendanceSavedToday = false;
+                window.updateAttendanceStateLabel();
             }
         }
 
@@ -326,23 +366,32 @@
 
         window.saveAttendance = async function() {
             const rows = document.querySelectorAll('#attendance-list > div');
-            const data = [];
+            const records = [];
             rows.forEach(row => {
                 const eid = parseInt(row.dataset.id);
                 let status = 'Alfa';
                 const active = row.querySelector('.bg-\\[\\#12A26A\\], .bg-amber-500, .bg-sky-500, .bg-rose-500');
                 if (active) status = active.getAttribute('data-status');
-                data.push({ employee_id: eid, status, date: new Date().toISOString().split('T')[0] });
+                records.push({ employee_id: eid, status });
             });
+
+            // Use local Jakarta date (Asia/Jakarta, UTC+7) — toISOString uses UTC which
+            // rolls back to yesterday before 07:00 WIB.
+            const now = new Date();
+            const jakarta = new Date(now.getTime() + (7 * 60 * 60 * 1000));
+            const today = jakarta.toISOString().split('T')[0];
 
             try {
                 const res = await fetch('/api/attendances/bulk', {
                     method: 'POST',
                     headers: csrfHeaders(),
-                    body: JSON.stringify({ attendances: data })
+                    body: JSON.stringify({ date: today, records: records })
                 });
-                if (!res.ok) throw new Error('Gagal menyimpan');
+                const resp = await res.json();
+                if (!res.ok) throw new Error(resp.message || resp.error || 'Gagal menyimpan absensi');
                 showToast('Absensi berhasil disimpan untuk seluruh staf hari ini!');
+                // Re-load today's attendance to reflect saved state
+                await loadTodayAttendance();
             } catch (e) {
                 showToast('Gagal menyimpan absensi: ' + e.message);
             }

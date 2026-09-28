@@ -158,13 +158,21 @@
                                 </div>
                             </div>
 
-                            <!-- Process payment button -->
-                            <button id="pay-btn" onclick="openSlipModal()" disabled class="w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096a42.415 42.415 0 0 0-10.56 0m10.56 0L17.66 18m0 0a2.25 2.25 0 0 1-2.25 2.25H8.59A2.25 2.25 0 0 1 6.34 18M12 9.75v3.75m0 0v3.75m0-3.75h3.75m-3.75 0H8.25" />
-                                </svg>
-                                <span>Bayar Gaji & Cetak Slip</span>
-                            </button>
+                            <!-- Pay + Print buttons (separate: C22) -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <button id="pay-btn" onclick="paySalary()" disabled class="col-span-2 bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096a42.415 42.415 0 0 0-10.56 0m10.56 0L17.66 18m0 0a2.25 2.25 0 0 1-2.25 2.25H8.59A2.25 2.25 0 0 1 6.34 18M12 9.75v3.75m0 0v3.75m0-3.75h3.75m-3.75 0H8.25" />
+                                    </svg>
+                                    <span id="pay-btn-text">Bayar Gaji</span>
+                                </button>
+                                <button id="print-btn" onclick="printSlip()" disabled class="col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md text-sm cursor-not-allowed">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096a42.415 42.415 0 0 0-10.56 0m10.56 0L17.66 18m0 0a2.25 2.25 0 0 1-2.25 2.25H8.59A2.25 2.25 0 0 1 6.34 18M12 9.75v3.75m0 0v3.75m0-3.75h3.75m-3.75 0H8.25" />
+                                    </svg>
+                                    <span id="print-btn-text">Cetak Slip</span>
+                                </button>
+                            </div>
                         </div>
                      </div>
 
@@ -639,7 +647,7 @@
             selectedEmployee = empId;
             if (!empId) {
                 payBtn.disabled = true;
-                payBtn.className = "w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all text-sm";
+                payBtn.classList.add('opacity-50', 'cursor-not-allowed');
                 return;
             }
             const now = new Date();
@@ -653,8 +661,13 @@
                  document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
                  document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
                  document.getElementById('calc-net').innerText = formatRp(data.net_salary);
-                payBtn.disabled = false;
-                payBtn.className = "w-full bg-[#006341] hover:bg-[#005034] text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-700/10 text-sm cursor-pointer";
+                 payBtn.disabled = false;
+                 payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                 payBtn.classList.add('cursor-pointer');
+                 const printBtn = document.getElementById('print-btn');
+                 printBtn.disabled = false;
+                 printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                 printBtn.classList.add('cursor-pointer');
             } catch (err) {
                 showToast('Gagal hitung: ' + err.message);
             }
@@ -743,7 +756,7 @@
             container.innerHTML = html;
         }
 
-        // ========== Slip Modal ==========
+        // ========== Open Slip Modal (preview only, no payment) ==========
         window.openSlipModal = async function() {
             if (!selectedEmployee) return;
             const now = new Date();
@@ -763,8 +776,10 @@
                 document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
                 document.getElementById('modal-emp-sign').innerText = emp.name;
 
-                // Set slip number from payroll response if exists
+                // Check if already paid this month → enable "Cetak Slip", disable "Bayar Gaji"
                 const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
+                const payBtn = document.getElementById('pay-btn');
+                const printBtn = document.getElementById('print-btn');
                 if (existingRes.ok) {
                     const existingPayrolls = await existingRes.json();
                     const existing = existingPayrolls.find(p => p.period_month === month);
@@ -772,13 +787,27 @@
                         const id = String(existing.id).padStart(3, '0');
                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                         document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
+                        // Already paid → can print, cannot pay again
+                        payBtn.disabled = true;
+                        payBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                        printBtn.disabled = false;
+                        printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        printBtn.classList.add('cursor-pointer');
                     } else {
                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
                         document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                        payBtn.disabled = false;
+                        payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        printBtn.disabled = true;
+                        printBtn.classList.add('opacity-50', 'cursor-not-allowed');
                     }
                 } else {
                     document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
                     document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                    payBtn.disabled = false;
+                    payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    printBtn.disabled = true;
+                    printBtn.classList.add('opacity-50', 'cursor-not-allowed');
                 }
 
                 document.getElementById('slip-modal').classList.remove('hidden');
@@ -791,42 +820,102 @@
             document.getElementById('slip-modal').classList.add('hidden');
         };
 
-        // ========== Print / Pay ==========
-        window.printSlip = async function() {
+        // ========== Bayar Gaji (confirm → POST) ==========
+        window.paySalary = async function() {
             if (!selectedEmployee) return;
             const now = new Date();
             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
             const yearMonth = month.replace('-', '');
+
+            const confirmed = await SwalConfirm(
+                'Bayar Gaji?',
+                'Gaji pegawai akan dibayarkan dan tidak dapat dibatalkan.',
+                'warning', 'Bayar', true
+            );
+            if (!confirmed) return;
+
             try {
                 const res = await fetch('/api/payrolls', {
                     method: 'POST',
                     headers: csrfHeaders(),
                     body: JSON.stringify({ employee_id: selectedEmployee, month })
                 });
-                if (!res.ok) {
-                    const errData = await res.json();
-                    throw new Error(errData.message || 'Gagal bayar');
-                }
                 const resp = await res.json();
+                if (!res.ok) {
+                    throw new Error(resp.message || 'Gagal bayar gaji');
+                }
                 const payroll = resp.data;
                 const id = String(payroll.id).padStart(3, '0');
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                 document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at).toLocaleDateString('id-ID')}`;
-                showToast('Slip gaji berhasil dicetak & dibayarkan!');
-                window.print();
-                document.getElementById('calc-base').innerText = 'Rp 0';
-                document.getElementById('calc-commission').innerText = 'Rp 0';
-                document.getElementById('calc-kasbon').innerText = 'Rp 0';
-                document.getElementById('calc-debt').innerText = 'Rp 0';
-                document.getElementById('calc-net').innerText = 'Rp 0';
                 document.getElementById('pay-btn').disabled = true;
-                document.getElementById('pay-btn').className = "w-full bg-[#006341] opacity-50 cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all text-sm";
-                closeSlipModal();
-                loadSummary(currentPeriod);
+                document.getElementById('pay-btn').classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('print-btn').disabled = false;
+                document.getElementById('print-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('print-btn').classList.add('cursor-pointer');
+                showToast('Gaji berhasil dibayarkan! Silakan cetak slip.');
             } catch (err) {
                 showToast('Gagal bayar: ' + err.message);
             }
         };
+
+        // ========== Print Slip (works for already-paid months — loads saved payroll) ==========
+        window.printSlip = async function() {
+            if (!selectedEmployee) return;
+            const now = new Date();
+            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const yearMonth = month.replace('-', '');
+
+            try {
+                // Load saved payroll if already paid; otherwise pay first then print
+                let payroll;
+                const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
+                if (existingRes.ok) {
+                    const existingData = await existingRes.json();
+                    const existing = existingData.find(p => p.period_month === month);
+                    if (existing && existing.status === 'paid') {
+                        payroll = existing;
+                        // Use saved payroll data
+                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${String(existing.id).padStart(3, '0')}`;
+                        document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
+                    } else if (existing) {
+                        // Draft exists but not paid — pay first
+                        payroll = await doPaySalary(selectedEmployee, month);
+                    } else {
+                        // No payroll yet — pay
+                        payroll = await doPaySalary(selectedEmployee, month);
+                    }
+                } else {
+                    // Try to pay
+                    payroll = await doPaySalary(selectedEmployee, month);
+                }
+
+                if (payroll) {
+                    const id = String(payroll.id).padStart(3, '0');
+                    document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                    document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at || payroll.created_at).toLocaleDateString('id-ID')}`;
+                    showToast('Slip gaji berhasil dicetak!');
+                    window.print();
+                    closeSlipModal();
+                    loadSummary(currentPeriod);
+                }
+            } catch (err) {
+                showToast('Gagal cetak slip: ' + err.message);
+            }
+        };
+
+        async function doPaySalary(empId, month) {
+            const res = await fetch('/api/payrolls', {
+                method: 'POST',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ employee_id: empId, month })
+            });
+            const resp = await res.json();
+            if (!res.ok) {
+                throw new Error(resp.message || 'Gagal bayar');
+            }
+            return resp.data;
+        }
 
         // ========== Pending Kasbon ==========
         async function loadPendingKasbons() {

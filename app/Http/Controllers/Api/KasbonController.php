@@ -52,9 +52,17 @@ class KasbonController extends Controller
     {
         $validated = $request->validate([
             'employee_id' => 'required|exists:employees,id',
-            'amount'      => 'required|numeric|min:0',
+            'amount'      => 'required|numeric|min:1000',
             'reason'      => 'nullable|string|max:500',
         ]);
+
+        // C12 privacy: pegawai may only request kasbon for their own employee record
+        if (auth()->check() && auth()->user()->hasRole('pegawai')) {
+            $ownEmployee = auth()->user()->employee;
+            if (! $ownEmployee || $ownEmployee->id !== (int) $validated['employee_id']) {
+                return response()->json(['message' => 'Akses ditolak. Pegawai hanya dapat mengajukan kasbon untuk diri sendiri.'], 403);
+            }
+        }
 
         $validated['requested_by'] = auth()->id();
 
