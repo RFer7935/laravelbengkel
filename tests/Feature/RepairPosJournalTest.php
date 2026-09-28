@@ -489,21 +489,18 @@ class RepairPosJournalTest extends TestCase
     // C10: Void PIN validation
     // =================================================================
 
-    public function test_c10_void_without_pin_returns_422(): void
+    public function test_c10_no_pin_set_returns_422(): void
     {
         Auth::login($this->admin);
+        // Admin has no void_pin set
+        $this->assertNull($this->admin->void_pin);
+
         $product = $this->createProduct(100000, 10);
 
         $res = $this->postJson('/api/sales', [
             'mode' => 'purchase',
             'tax_mode' => 'exclude',
-            'items' => [
-                [
-                    'product_id' => $product->id,
-                    'quantity' => 1,
-                    'price_tier_used' => 1,
-                ],
-            ],
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1]],
             'payment_method' => 'cash',
             'cash_received' => 111000,
             'bon_status' => 'lunas',
@@ -512,12 +509,12 @@ class RepairPosJournalTest extends TestCase
 
         $sale = Sale::first();
 
-        // Void without PIN → 422
         $res = $this->postJson("/api/sales/{$sale->id}/void", [
-            'reason' => 'Test void without PIN',
+            'reason' => 'No PIN set',
+            'pin' => '1234',
         ]);
         $res->assertStatus(422);
-        $res->assertJson(['message' => 'PIN otorisasi salah.']);
+        $res->assertJson(['message' => 'Tidak ada PIN otorisasi yang diatur.', 'error_code' => 'no_void_pin']);
     }
 
     public function test_c10_void_with_wrong_pin_returns_422(): void
@@ -552,6 +549,64 @@ class RepairPosJournalTest extends TestCase
         ]);
         $res->assertStatus(422);
         $res->assertJson(['message' => 'PIN otorisasi salah.']);
+    }
+
+    public function test_c10_two_admins_different_pins_both_work(): void
+    {
+        // Create second admin
+        $adminRole = Role::where('name', 'super_admin')->first();
+        $admin2 = User::factory()->create([
+            'role_id' => $adminRole->id,
+            'password' => 'password123',
+            'is_active' => true,
+            'void_pin' => Hash::make('5678'),
+        ]);
+
+        // Main admin has PIN '1234'
+        $this->admin->void_pin = Hash::make('1234');
+        $this->admin->save();
+
+        $product = $this->createProduct(100000, 20);
+
+        // --- Admin1 voids a sale with PIN 1234 ---
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase',
+            'tax_mode' => 'exclude',
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1]],
+            'payment_method' => 'cash',
+            'cash_received' => 111000,
+            'bon_status' => 'lunas',
+        ]);
+        $res->assertCreated();
+        $sale1 = Sale::first();
+
+        Auth::login($this->admin);
+        $res = $this->postJson("/api/sales/{$sale1->id}/void", [
+            'reason' => 'Void by admin1',
+            'pin' => '1234',
+        ]);
+        $res->assertOk();
+        $this->assertEquals('voided', $sale1->fresh()->status, 'Admin1 PIN works');
+
+        // --- Admin2 voids a sale with PIN 5678 ---
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase',
+            'tax_mode' => 'exclude',
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1]],
+            'payment_method' => 'cash',
+            'cash_received' => 111000,
+            'bon_status' => 'lunas',
+        ]);
+        $res->assertCreated();
+        $sale2 = Sale::find(2);
+
+        Auth::login($admin2);
+        $res = $this->postJson("/api/sales/{$sale2->id}/void", [
+            'reason' => 'Void by admin2',
+            'pin' => '5678',
+        ]);
+        $res->assertOk();
+        $this->assertEquals('voided', $sale2->fresh()->status, 'Admin2 PIN works');
     }
 
     public function test_c10_void_with_correct_pin_voids(): void

@@ -531,13 +531,22 @@ class SaleController extends Controller
             ], 403);
         }
 
-        // PIN must match an active super_admin's void_pin
-        $activeAdmin = User::whereHas('role', fn($q) => $q->where('name', 'super_admin'))
+        // Get all active super_admins with void_pin set
+        $activeAdminsWithPin = User::whereHas('role', fn($q) => $q->where('name', 'super_admin'))
             ->whereNotNull('void_pin')
             ->where('is_active', true)
-            ->first();
+            ->get(['void_pin']);
 
-        if (!$activeAdmin || !Hash::check($validated['pin'], $activeAdmin->void_pin)) {
+        // D10: No active admin has PIN set
+        if ($activeAdminsWithPin->isEmpty()) {
+            return response()->json([
+                'message' => 'Tidak ada PIN otorisasi yang diatur.',
+                'error_code' => 'no_void_pin',
+            ], 422);
+        }
+
+        // D10: PIN must match ANY active super_admin's void_pin
+        if (!$activeAdminsWithPin->contains(fn($admin) => Hash::check($validated['pin'], $admin->void_pin))) {
             return response()->json([
                 'message' => 'PIN otorisasi salah.',
                 'error_code' => 'invalid_pin',
