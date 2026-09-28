@@ -269,10 +269,48 @@ class SettingsAuditTest extends TestCase
         $this->assertTrue($user->isSuperAdmin(), 'Role should be changed with correct password');
     }
 
-    // ── Item 6c: settings page split into tabbed sub-menus (TODO) ──
-    // Needs implementation: sub-navigation tabs with #akun, #gudang, #pajak, #pengumuman, #hak-akses, #log-audit, #pin-void
-    // Each tab should show/hide content panels via URL hash.
-    // On mobile: horizontal scroll pills. Desktop: fixed tab navigation.
+    // ── Item 6c: settings page split into tabbed sub-menus ──
+
+    public function test_settings_page_has_tab_navigation(): void
+    {
+        $response = $this->actingAs($this->superAdmin)
+            ->get(route('admin.settings'));
+
+        $response->assertStatus(200);
+        // Check for tab navigation
+        $response->assertSee('Akun Pengguna', false);
+        $response->assertSee('Ringkasan Sistem', false);
+        $response->assertSee('Gudang', false);
+        $response->assertSee('Akun Akuntansi', false);
+        $response->assertSee('PPN', false);
+        $response->assertSee('Pengumuman', false);
+        $response->assertSee('Hak Akses', false);
+        $response->assertSee('Log Audit', false);
+        $response->assertSee('PIN Void', false);
+    }
+
+    public function test_settings_page_has_hash_tabs(): void
+    {
+        $response = $this->actingAs($this->superAdmin)
+            ->get(route('admin.settings'));
+
+        $response->assertStatus(200);
+        // Check for hash-based tab switching
+        $response->assertSee('switchTab', false);
+        $response->assertSee('#akun', false);
+        $response->assertSee('#pengumuman', false);
+        $response->assertSee('#pin-void', false);
+    }
+
+    public function test_settings_page_has_tab_panels(): void
+    {
+        $response = $this->actingAs($this->superAdmin)
+            ->get(route('admin.settings'));
+
+        $response->assertStatus(200);
+        // Check for panel identifiers
+        $response->assertSee('data-tab-panel', false);
+    }
 
     public function test_cannot_delete_own_account(): void
     {

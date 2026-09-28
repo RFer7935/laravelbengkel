@@ -1,4 +1,8 @@
 @include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro'])
+<style>
+    [data-tab-panel] { display: none; }
+    [data-tab-panel]:first-child { display: block; }
+</style>
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -23,13 +27,48 @@
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Pengaturan Sistem & Keamanan</h2>
                     <p class="text-slate-500 text-sm mt-1">Kelola data akun pengguna (RBAC) dan pantau log audit aktivitas keamanan sistem.</p>
                 </div>
-            </div>
+             </div>
+
+            <!-- Tab Navigation (B2-6c) -->
+            <nav id="settings-tabs" class="flex -mx-8 sm:-mx-6 md:mx-0 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden shrink-0">
+                <div class="px-4 py-3 overflow-x-auto">
+                    <div class="flex gap-2 min-w-max">
+                        <button type="button" onclick="switchTab('akun')" data-tab="akun"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            bg-emerald-50 text-emerald-700 border border-emerald-200">Akun Pengguna</button>
+                        <button type="button" onclick="switchTab('ringkasan')" data-tab="ringkasan"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Ringkasan Sistem</button>
+                        <button type="button" onclick="switchTab('gudang')" data-tab="gudang"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Gudang</button>
+                        <button type="button" onclick="switchTab('akun-akuntansi')" data-tab="akun-akuntansi"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Akun Akuntansi</button>
+                        <button type="button" onclick="switchTab('pajak')" data-tab="pajak"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Pajak (PPN)</button>
+                        <button type="button" onclick="switchTab('pengumuman')" data-tab="pengumuman"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Pengumuman</button>
+                        <button type="button" onclick="switchTab('hak-akses')" data-tab="hak-akses"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Hak Akses</button>
+                        <button type="button" onclick="switchTab('log-audit')" data-tab="log-audit"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Log Audit</button>
+                        <button type="button" onclick="switchTab('pin-void')" data-tab="pin-void"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">PIN Void</button>
+                    </div>
+                </div>
+            </nav>
 
             <!-- Split Layout -->
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
                 
                 <!-- Left: User Accounts Management (Col Span 2) -->
-                <div class="xl:col-span-2 space-y-6">
+                <div class="xl:col-span-2 space-y-6" data-tab-panel="akun">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
                         <div class="flex justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
@@ -67,7 +106,7 @@
                 </div>
 
                 <!-- Right: Quick Stats & Audit Summary -->
-                <div class="space-y-6">
+                <div class="space-y-6" data-tab-panel="ringkasan">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ringkasan Sistem</h3>
                         <div class="divide-y divide-slate-50 text-xs font-semibold text-slate-600">
@@ -79,7 +118,7 @@
             </div>
 
             <!-- Full Width Section: Entity / Pemilik Management (M1-1) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
@@ -119,7 +158,7 @@
             </section>
 
             <!-- Full Width Section: Chart of Accounts (M10) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="akun-akuntansi">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
@@ -179,7 +218,7 @@
             </section>
 
             <!-- Full Width Section: Pajak (PPN) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pajak">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Pajak (PPN)</h3>
@@ -212,7 +251,7 @@
                     </div>
                 </div>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6" data-tab-panel="pengumuman">
                 <div class="flex justify-between items-center border-b border-slate-100 pb-4">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
@@ -252,7 +291,7 @@
             </section>
 
             <!-- Full Width Section: Permission Matrix (Revisi #5) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="hak-akses">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
@@ -292,7 +331,7 @@
             </section>
 
             <!-- Full Width Section: Audit Logs -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="log-audit">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
@@ -325,7 +364,7 @@
              </section>
 
              <!-- Full Width Section: PIN Otorisasi Void (D10) -->
-             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pin-void">
                  <div class="p-6 border-b border-slate-100">
                      <div class="flex justify-between items-center">
                          <div>
@@ -1920,9 +1959,58 @@
             if (res.ok) {
                 loadAnnouncements();
                 showToast('Pengumuman dihapus.');
-            }
-        }
-    </script>
-    @include('partials.footer-scripts')
-</body>
-</html>
+}
+         }
+
+         // ===== Tab Navigation (B2-6c) =====
+         function switchTab(tabName) {
+             const panels = document.querySelectorAll('[data-tab-panel]');
+             const buttons = document.querySelectorAll('[data-tab]');
+
+             // Hide all panels
+             panels.forEach(p => {
+                 if (p.style.display !== 'none') {
+                     p.style.display = 'none';
+                 }
+             });
+
+             // Remove active class from all buttons
+             buttons.forEach(btn => btn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200'));
+
+             // Show the selected panel
+             const panel = document.querySelector(`[data-tab-panel="${tabName}"]`);
+             if (panel) {
+                 panel.style.display = 'block';
+             }
+
+             // Update active button
+             const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
+             if (activeBtn) {
+                 activeBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+             }
+
+             // Update URL hash
+             if (history.pushState) {
+                 history.pushState(null, '', `#${tabName}`);
+             }
+         }
+
+         // Initialize tabs based on URL hash
+         document.addEventListener('DOMContentLoaded', function() {
+             const hash = window.location.hash.substring(1);
+             if (hash && document.querySelector(`[data-tab="${hash}"]`)) {
+                 switchTab(hash);
+             }
+         });
+
+         // Handle browser back/forward buttons
+         window.addEventListener('popstate', function() {
+             const hash = window.location.hash.substring(1);
+             if (hash) {
+                 switchTab(hash);
+             }
+         });
+     </script>
+     @include('partials.footer-scripts')
+ </body>
+ </html>
