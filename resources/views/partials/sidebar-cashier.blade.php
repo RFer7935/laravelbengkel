@@ -74,6 +74,14 @@
                 <span class="text-sm font-medium">Absensi & Kasbon</span>
             </a>
 
+            <!-- B4: Piutang Pelanggan -->
+            <a href="{{ route('cashier.receivables') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'piutang' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75m3.75-12.75h-2.25a1.5 1.5 0 0 0-1.5 1.5v3m0 0h-6m5.08-12a.75.75 0 1 1 0 1.5h-2a.75.75 0 0 1 0-1.5h2Z" />
+                </svg>
+                <span class="text-sm font-medium">Piutang Pelanggan</span>
+            </a>
+
             <!-- 6. Pengaturan (Locked) -->
             <div class="flex items-center justify-between px-4 py-3 text-emerald-100/50 rounded-xl cursor-not-allowed select-none">
                 <div class="flex items-center gap-3">

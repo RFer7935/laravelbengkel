@@ -127,6 +127,11 @@ Route::middleware(['auth'])->group(function () {
             return view('cashier.attendance');
         })->name('cashier.attendance');
 
+        // B4: Cashier receivables settlement
+        Route::get('/cashier/receivables', function () {
+            return view('cashier.receivables');
+        })->name('cashier.receivables');
+
         Route::get('/admin/customer', function () {
             return view('admin.customer');
         })->name('admin.customer');
@@ -162,6 +167,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/financial-statements', function () {
             return view('admin.financial-statements');
         })->name('admin.financial-statements');
+
+        // B4: Admin receivables settlement + card settlement
+        Route::get('/admin/receivables', function () {
+            return view('admin.receivables');
+        })->name('admin.receivables');
 
         // Restored -- these were dropped in commit 57ac8be (23 Jul) during a refactor,
         // leaving admin/catalog.blade.php's preview/PDF/Excel entirely dead for ~5 weeks.
@@ -264,6 +274,15 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::middleware('role:super_admin,kasir')->post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
     Route::middleware('role:super_admin,kasir')->put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update']);
     Route::middleware('role:super_admin,kasir')->put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
+
+    // ===== B4: Customer Receivable Settlement =====
+    // Kasir: pay receivables, view open bon, card settlement (all roles via kasir group)
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('customer-payments', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'index']);
+        Route::post('customer-payments', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'store']);
+        Route::get('sales/{sale}/outstanding', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'outstanding']);
+        Route::post('customer-payments/settle-card', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'settleCard']);
+    });
 
     // Retur penjualan (B2) - returns credit financial records
     Route::middleware('role:super_admin,kasir')->post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);

@@ -1,0 +1,280 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Sale;
+use App\Models\CustomerPayment;
+use App\Services\CustomerPaymentJournalService;
+use App\Exceptions\JournalException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+class CustomerPaymentController extends Controller
+{
+    protected CustomerPaymentJournalService $paymentJournalService;
+
+    /** Akun kas/bank yang diperbolehkan untuk membayar piutang. */
+    protected array $allowedAccounts = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
+
+    public function __construct(CustomerPaymentJournalService $paymentJournalService)
+    {
+        $this->paymentJournalService = $paymentJournalService;
+    }
+
+    /**
+     * Daftar piutang terbuka (open receivables).
+     * Untuk kasir: hanya yang terbuka hari ini + search by invoice/customer.
+     * Untuk admin: semua piutang terbuka dengan aging.
+     */
+    public function index(Request $request)
+    {
+        $user = Auth::user();
+        $isAdmin = $user->isSuperAdmin();
+
+        $query = Sale::query()
+            ->whereIn('bon_status', ['hutang', 'dp', 'pending'])
+            ->where('status', 'completed')
+            ->where('grand_total', '>', 0);
+
+        if (!$isAdmin) {
+            // Kasir: hanya bon terbuka hari ini
+            $query->whereDate('created_at', today());
+        }
+
+        // Search by invoice
+        if ($invoice = $request->query('invoice')) {
+            $query->where('invoice_number', 'like', "%{$invoice}%");
+        }
+
+        // Search by customer name or phone
+        if ($search = $request->query('customer')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('customer_name', 'like', "%{$search}%")
+                  ->orWhere('customer_phone', 'like', "%{$search}%");
+            });
+        }
+
+        $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
+
+        $data = $sales->map(function ($sale) {
+            $os = $this->paymentJournalService->outstandingFor($sale);
+            return [
+                'sale_id'      => $sale->id,
+                'invoice_number'=> $sale->invoice_number,
+                'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
+                'customer_phone'=> $sale->customer_phone ?? $sale->customer?->phone ?? '',
+                'grand_total'   => (float) $sale->grand_total,
+                'down_payment'  => (float) ($sale->down_payment ?? 0),
+                'receivable'    => $os['receivable'],
+                'outstanding'   => $os['outstanding'],
+                'bon_status'    => $sale->bon_status,
+                'payment_method'=> $sale->payment_method,
+                'created_at'    => $sale->created_at?->format('d/m/Y H:i'),
+                'age_days'      => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data'   => $data,
+        ]);
+    }
+
+    /**
+     * Outstanding per sale.
+     */
+    public function outstanding(Sale $sale)
+    {
+        $os = $this->paymentJournalService->outstandingFor($sale);
+
+        return response()->json([
+            'success' => true,
+            'data'   => $os,
+        ]);
+    }
+
+    /**
+     * POST payment — settle a receivable (cash/bank).
+     * Rejects overpayment (422), journal failure rolls back (500).
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'sale_id'      => 'required|exists:sales,id',
+            'amount'       => 'required|numeric|min:0.01',
+            'paid_at'      => 'required|date',
+            'account_code' => 'required|string|in:' . implode(',', $this->allowedAccounts),
+            'notes'        => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $sale = Sale::lockForUpdate()->findOrFail($request->sale_id);
+
+            // Hitung outstanding
+            $os = $this->paymentJournalService->outstandingFor($sale);
+            $outstanding = (float) $os['outstanding'];
+
+            $amount = (float) $request->amount;
+
+            // Reject overpayment
+            if ($amount > $outstanding + 0.01) {
+                DB::rollBack();
+                return response()->json([
+                    'success'    => false,
+                    'message'    => 'Pembayaran melebihi sisa piutang yang tersedia.',
+                    'outstanding' => $outstanding,
+                ], 422);
+            }
+
+            // Buat payment record
+            $payment = CustomerPayment::create([
+                'sale_id'            => $sale->id,
+                'amount'             => $amount,
+                'outstanding_before' => $outstanding,
+                'paid_at'            => $request->paid_at,
+                'account_code'       => $request->account_code,
+                'notes'              => $request->notes,
+                'created_by'         => Auth::id(),
+            ]);
+
+            // Posting jurnal; bila gagal, rollback + 500
+            $this->paymentJournalService->createForPayment($payment);
+
+            // Jika lunas, update bon_status
+            $osAfter = $this->paymentJournalService->outstandingFor($sale);
+            if ($osAfter['outstanding'] <= 0.01) {
+                $sale->update(['bon_status' => 'lunas']);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pembayaran piutang berhasil disimpan.',
+                'data'   => [
+                    'payment_id' => $payment->id,
+                    'outstanding' => (float) $osAfter['outstanding'],
+                    'bon_status'  => $sale->fresh()->bon_status,
+                ],
+            ], 201);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('customer payment journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Pembayaran dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('customer payment: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * POST card settlement — settle credit-card receivable (1-1220).
+     */
+    public function settleCard(Request $request)
+    {
+        $request->validate([
+            'sale_id'            => 'required|exists:sales,id',
+            'amount_received'    => 'required|numeric|min:0.01',
+            'bank_account_code'  => 'required|string|in:' . implode(',', $this->allowedAccounts),
+            'fee_amount'         => 'nullable|numeric|min:0',
+            'settled_at'         => 'required|date',
+            'notes'              => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $sale = Sale::lockForUpdate()->findOrFail($request->sale_id);
+
+            // Hanya untuk sale bermetode kredit yang belum settlement
+            if ($sale->payment_method !== 'kredit') {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Settlement kartu kredit hanya untuk penjualan dengan metode kartu kredit.',
+                ], 422);
+            }
+
+            $fee = (float) ($request->fee_amount ?? 0);
+            $amountReceived = (float) $request->amount_received;
+            $bankNet = $amountReceived - $fee;
+
+            // Validasi fee tidak boleh melebihi amount_received
+            if ($fee > $amountReceived) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Fee tidak boleh melebihi jumlah yang diterima.',
+                ], 422);
+            }
+
+            // Catat settlement sebagai CustomerPayment (type = card settlement)
+            $payment = CustomerPayment::create([
+                'sale_id'            => $sale->id,
+                'amount'             => $amountReceived,
+                'outstanding_before' => 0,
+                'paid_at'            => $request->settled_at,
+                'account_code'       => $request->bank_account_code,
+                'notes'              => $request->notes . ($fee > 0 ? " | Fee: Rp" . number_format($fee, 2, ',', '.') : ''),
+                'created_by'         => Auth::id(),
+            ]);
+
+            // Posting jurnal settlement
+            $this->paymentJournalService->createForCardSettlement(
+                $sale,
+                $amountReceived,
+                $fee > 0 ? $fee : null,
+                $request->bank_account_code,
+                $request->notes,
+                $payment->id
+            );
+
+            // Update bon_status lunas
+            $sale->update(['bon_status' => 'lunas']);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Settlement kartu kredit berhasil disimpan.',
+                'data'   => [
+                    'settlement_id'  => $payment->id,
+                    'sale_id'        => $sale->id,
+                    'bank_net'       => $bankNet,
+                    'fee_amount'     => $fee,
+                    'bon_status'     => 'lunas',
+                ],
+            ], 201);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('card settlement journal failed: ' . $e->getMessage());
+            return response()->json([
+                'success'     => false,
+                'message'     => 'Settlement dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code'  => 'journal_failed',
+                'details'     => $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('card settlement: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+}

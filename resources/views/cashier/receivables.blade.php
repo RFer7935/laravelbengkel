@@ -1,0 +1,225 @@
+@include('partials.head', ['title' => 'Penyelesaian Piutang - Bengkel Pro'])
+<body class="h-full bg-slate-50 flex overflow-hidden">
+
+    <!-- LEFT SIDEBAR -->
+    @include('partials.sidebar-cashier', ['active' => 'penghasilan'])
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <!-- Top Bar Header -->
+        @include('partials.header-cashier')
+
+        <!-- Content Body -->
+        <div class="p-8 space-y-8">
+            <!-- Toast message -->
+            <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span id="toast-message" class="text-sm font-semibold"></span>
+            </div>
+
+            <!-- Page Title -->
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Penyelesaian Piutang</h2>
+                    <p class="text-slate-500 text-sm mt-1">Bayarkan piutang pelanggan yang belum lunas</p>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Cari Invoice</label>
+                        <input type="text" id="search-invoice" placeholder="Nomor invoice..."
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Cari Pelanggan</label>
+                        <input type="text" id="search-customer" placeholder="Nama / No. HP..."
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tanggal</label>
+                        <input type="date" id="filter-date" value="" onchange="loadOpenReceivables()"
+                            class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 transition-all">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Receivables List -->
+            <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100">
+                    <h3 class="text-lg font-bold text-slate-800">Bon Piutang Terbuka</h3>
+                </div>
+                <div id="receivables-list" class="divide-y divide-slate-100">
+                    <!-- Loaded dynamically -->
+                    <div class="text-center py-8 text-slate-500">Muat data...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Modal -->
+        <div id="payment-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+                <h3 class="text-lg font-bold text-slate-800 mb-4" id="modal-title">Bayar Piutang</h3>
+                <div id="modal-content" class="space-y-4">
+                    <!-- Loaded dynamically -->
+                </div>
+                <div class="flex justify-end gap-3 mt-6">
+                    <button type="button" onclick="closePaymentModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Batal</button>
+                    <button type="button" onclick="processPayment()" class="px-4 py-2 text-sm font-semibold text-white bg-[#005D3F] rounded-xl hover:bg-[#004A32] transition-all">Bayar</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let receivables = [];
+        let activeSale = null;
+        let selectedAccount = '1-1110';
+
+        const ACCOUNT_OPTIONS = [
+            { code: '1-1110', name: 'Kas Kecil' },
+            { code: '1-1120', name: 'Bank BCA' },
+            { code: '1-1121', name: 'Bank Mandiri' },
+            { code: '1-1122', name: 'Bank BRI' },
+            { code: '1-1130', name: 'Bank BNI' },
+        ];
+
+        function loadOpenReceivables() {
+            const invoice = document.getElementById('search-invoice').value.trim();
+            const customer = document.getElementById('search-customer').value.trim();
+            const date = document.getElementById('filter-date').value;
+
+            fetch(`/api/customer-payments${invoice ? '?invoice=' + encodeURIComponent(invoice) : (customer ? '?customer=' + encodeURIComponent(customer) : '')}`)
+                .then(r => r.json())
+                .then(data => {
+                    receivables = data.data || [];
+                    renderReceivablesList();
+                })
+                .catch(() => {
+                    document.getElementById('receivables-list').innerHTML = '<div class="text-center py-8 text-rose-500">Gagal memuat data</div>';
+                });
+        }
+
+        function renderReceivablesList() {
+            const list = document.getElementById('receivables-list');
+            if (!receivables || receivables.length === 0) {
+                list.innerHTML = '<div class="text-center py-8 text-slate-500">Tidak ada bon piutang terbuka</div>';
+                return;
+            }
+
+            list.innerHTML = receivables.map(r => `
+                <div class="p-4 hover:bg-slate-50 transition-colors">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-bold text-slate-800">${r.invoice_number}</div>
+                            <div class="text-sm text-slate-500 mt-1">
+                                <span class="block">Pelanggan: ${r.customer_name}</span>
+                                <span class="block">Tgl: ${r.created_at}</span>
+                            </div>
+                            <div class="mt-2 flex gap-3 text-xs">
+                                <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">${r.bon_status}</span>
+                                <span class="text-slate-400">Total: Rp${formatRp(r.grand_total)}</span>
+                            </div>
+                        </div>
+                        <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            class="px-3 py-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 rounded-xl hover:bg-emerald-100 transition-all">
+                            Bayar
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openPaymentModal(saleId, invoice, outstanding) {
+            activeSale = saleId;
+            document.getElementById('modal-title').textContent = 'Bayar Piutang - ' + invoice;
+            
+            document.getElementById('modal-content').innerHTML = `
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Bayar</label>
+                    <input type="number" id="payment-amount" value="${outstanding}" min="1" max="${outstanding}"
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Akun Kas/Bank</label>
+                    <select id="payment-account" onchange="selectedAccount = this.value" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
+                        ${ACCOUNT_OPTIONS.map(a => `<option value="${a.code}">${a.code} - ${a.name}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Catatan (Opsional)</label>
+                    <input type="text" id="payment-notes" placeholder="Catatan pembayaran..."
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+            `;
+            document.getElementById('payment-modal').classList.remove('hidden');
+        }
+
+        function closePaymentModal() {
+            document.getElementById('payment-modal').classList.add('hidden');
+            document.getElementById('payment-amount').value = '';
+            document.getElementById('payment-notes').value = '';
+        }
+
+        function processPayment() {
+            const amount = parseFloat(document.getElementById('payment-amount').value);
+            const notes = document.getElementById('payment-notes').value.trim();
+            const accountCode = selectedAccount;
+
+            if (!amount || amount <= 0) {
+                showToast('Masukkan jumlah pembayaran');
+                return;
+            }
+
+            fetch('/api/customer-payments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sale_id: activeSale,
+                    amount: amount,
+                    paid_at: new Date().toISOString().split('T')[0],
+                    account_code: accountCode,
+                    notes: notes,
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message || 'Pembayaran berhasil');
+                    loadOpenReceivables();
+                    closePaymentModal();
+                } else {
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                }
+            })
+            .catch(() => showToast('Error jaringan'));
+        }
+
+        function showToast(msg) {
+            document.getElementById('toast-message').textContent = msg;
+            document.getElementById('toast').classList.remove('hidden');
+            setTimeout(() => document.getElementById('toast').classList.add('hidden'), 3000);
+        }
+
+        function formatRp(num) {
+            return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(num);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('filter-date').valueAsDate = new Date();
+            loadOpenReceivables();
+        });
+
+        // Search events
+        document.getElementById('search-invoice').addEventListener('input', debounce(loadOpenReceivables, 500));
+        document.getElementById('search-customer').addEventListener('input', debounce(loadOpenReceivables, 500));
+
+        function debounce(fn, delay) {
+            let t;
+            return (...args) => { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), delay); };
+        }
+    </script>
+</body>
+</html>
