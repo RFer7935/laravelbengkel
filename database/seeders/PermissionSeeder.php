@@ -54,7 +54,7 @@ class PermissionSeeder extends Seeder
             $superAdmin->permissions()->sync($allPermissions);
         }
 
-        // kasir gets: dashboard kasir, POS, expense, customer
+        // kasir gets: dashboard kasir, POS, expense, customer, HR (attendance/kasbon), master_data (products)
         $kasir = Role::where('name', 'kasir')->first();
         if ($kasir) {
             $kasirPerms = Permission::whereIn('name', [
@@ -62,11 +62,13 @@ class PermissionSeeder extends Seeder
                 'module_pos',
                 'module_expense',
                 'module_pelanggan',
+                'module_karyawan',
+                'module_master_data',
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }
 
-        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data
+        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data, audit log
         $gudang = Role::where('name', 'gudang')->first();
         if ($gudang) {
             $gudangPerms = Permission::whereIn('name', [
@@ -77,15 +79,19 @@ class PermissionSeeder extends Seeder
                 'module_stok_opname',
                 'module_laporan_stok',
                 'module_master_data',
+                'module_audit_log',
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }
 
-        // pegawai gets: dashboard pegawai only
+        // pegawai gets: dashboard pegawai + pos (antrean/riwayat) + gudang (stok) + karyawan (attendance/kasbon)
         $pegawai = Role::where('name', 'pegawai')->first();
         if ($pegawai) {
             $pegawaiPerms = Permission::whereIn('name', [
                 'module_dashboard_pegawai',
+                'module_pos',
+                'module_gudang',
+                'module_karyawan',
             ])->pluck('id')->toArray();
             $pegawai->permissions()->sync($pegawaiPerms);
         }
