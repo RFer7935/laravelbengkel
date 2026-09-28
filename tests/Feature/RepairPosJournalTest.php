@@ -659,6 +659,63 @@ class RepairPosJournalTest extends TestCase
         $this->assertTrue(Hash::check('5678', $this->admin->void_pin), 'PIN should be hashed');
     }
 
+    // D10: Kasir can void with admin's PIN (route allows kasir, PIN authorizes via any super_admin)
+    public function test_c10_kasir_voids_with_correct_admin_pin(): void
+    {
+        // Kasir is already logged in from setUp (has kasir role)
+        $product = $this->createProduct(100000, 10);
+
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase',
+            'tax_mode' => 'exclude',
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1]],
+            'payment_method' => 'cash',
+            'cash_received' => 111000,
+            'bon_status' => 'lunas',
+        ]);
+        $res->assertCreated();
+
+        $sale = Sale::first();
+
+        // Kasir attempts void with correct admin PIN → 200
+        $res = $this->postJson("/api/sales/{$sale->id}/void", [
+            'reason' => 'Test void by kasir with admin PIN',
+            'pin' => '1234',
+        ]);
+        $res->assertOk();
+        $this->assertEquals('voided', $sale->fresh()->status);
+    }
+
+    public function test_c10_kasir_voids_with_wrong_admin_pin(): void
+    {
+        // Set up admin PIN
+        $this->admin->void_pin = Hash::make('1234');
+        $this->admin->save();
+
+        // Kasir is logged in from setUp
+        $product = $this->createProduct(100000, 10);
+
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase',
+            'tax_mode' => 'exclude',
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1]],
+            'payment_method' => 'cash',
+            'cash_received' => 111000,
+            'bon_status' => 'lunas',
+        ]);
+        $res->assertCreated();
+
+        $sale = Sale::first();
+
+        // Kasir attempts void with wrong PIN → 422
+        $res = $this->postJson("/api/sales/{$sale->id}/void", [
+            'reason' => 'Test void by kasir with wrong PIN',
+            'pin' => '9999',
+        ]);
+        $res->assertStatus(422);
+        $res->assertJson(['message' => 'PIN otorisasi salah.']);
+    }
+
     // =================================================================
     // C19: QRIS payment rejected with 422
     // =================================================================

@@ -522,13 +522,13 @@ class SaleController extends Controller
             ], 422);
         }
 
-        // C10: Validate PIN against active super_admin's void_pin
+        // C10: Validate PIN — any auth user (kasir/super_admin) can void with valid admin PIN
         $user = Auth::user();
-        if (!$user || !$user->isSuperAdmin()) {
+        if (!$user) {
             return response()->json([
-                'message' => 'Hanya super_admin yang dapat membatalkan transaksi.',
-                'error_code' => 'invalid_auth',
-            ], 403);
+                'message' => 'Login diperlukan untuk membatalkan transaksi.',
+                'error_code' => 'unauthenticated',
+            ], 401);
         }
 
         // Get all active super_admins with void_pin set
