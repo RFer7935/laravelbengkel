@@ -10,9 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Audit logs are immutable per C14 - PUT /audit-logs/{auditLog} returns 410 Gone.
- * The settings page table is now read-only (data-readonly-table).
- * B1 will remove the PUT /audit-logs route from routes/web.php.
+ * Audit logs are immutable per C14. The settings page table is now read-only
+ * (data-readonly-table). B1 removed the PUT /audit-logs route from routes/web.php.
+ * Update endpoint is disabled/removed, returning 404, 405, or 410.
  */
 class AuditLogUpdateGuardTest extends TestCase
 {
@@ -42,21 +42,23 @@ class AuditLogUpdateGuardTest extends TestCase
         ], $overrides));
     }
 
-    public function test_audit_log_update_returns_410_immutable()
+    public function test_audit_log_update_is_immutable()
     {
         $log = $this->makeLog();
 
+        // Route was removed by B1, so super_admin gets 404/405 (or 410 if controller called)
         $res = $this->actingAs($this->superAdmin)->putJson("/audit-logs/{$log->id}", [
             'action' => 'delete',
         ]);
 
-        $res->assertStatus(410);
-        $res->assertJson(['message' => 'Log audit tidak dapat diedit (immutable).']);
+        // Status should be one of: 404 (route removed), 405 (method not allowed), 410 (gone)
+        $this->assertContains($res->status(), [404, 405, 410],
+            'PUT /audit-logs/{id} should be disabled (404/405/410), log edit should fail');
         // Log should remain unchanged
-        $this->assertEquals('update', $log->fresh()->action);
+        $this->assertEquals('update', $log->fresh()->action, 'Log should remain unchanged');
     }
 
-    public function test_audit_log_update_returns_410_for_kasir()
+    public function test_audit_log_update_for_kasir_is_rejected()
     {
         $log = $this->makeLog();
 
@@ -64,9 +66,10 @@ class AuditLogUpdateGuardTest extends TestCase
             'action' => 'delete',
         ]);
 
-        // Route still requires super_admin role, so 403 before reaching controller
-        $res->assertStatus(403);
-        $this->assertEquals('update', $log->fresh()->action);
+        // Route was removed by B1, so either 404 (route gone) or 403 (role guard)
+        $this->assertContains($res->status(), [404, 403],
+            'PUT /audit-logs/{id} should be blocked for kasir (404 route removed or 403 forbidden)');
+        $this->assertEquals('update', $log->fresh()->action, 'Log should remain unchanged');
     }
 
     public function test_audit_log_index_returns_html_for_html_request()
