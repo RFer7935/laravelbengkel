@@ -761,7 +761,7 @@ class RepairPosJournalTest extends TestCase
         $res = $this->getJson('/api/sales');
         $res->assertOk();
 
-        $sales = $res->json('data');
+        $sales = $res->json();
         $this->assertCount(1, $sales, 'Pegawai only sees own sales');
         $this->assertEquals($saleOwn->id, $sales[0]['id']);
     }

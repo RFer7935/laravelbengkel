@@ -513,7 +513,7 @@ class SaleController extends Controller
             'reason' => 'required|string|max:1000',
             'damaged_items' => 'nullable|array',
             'damaged_items.*' => 'integer|exists:sale_items,id',
-            'pin' => 'required|string|size:4', // C10: PIN required, 4 digits
+            'pin' => 'required|string|digits_between:4,8', // C10: PIN required, 4-8 digit
         ]);
 
         if ($sale->status === 'voided') {
@@ -531,21 +531,13 @@ class SaleController extends Controller
             ], 403);
         }
 
-        $voidPin = User::whereHas('role', fn($q) => $q->where('name', 'super_admin'))
+        // PIN must match an active super_admin's void_pin
+        $activeAdmin = User::whereHas('role', fn($q) => $q->where('name', 'super_admin'))
             ->whereNotNull('void_pin')
             ->where('is_active', true)
-            ->exists();
+            ->first();
 
-        if (!$voidPin) {
-            return response()->json([
-                'message' => 'Tidak ada PIN otorisasi yang diatur.',
-                'error_code' => 'no_void_pin',
-            ], 422);
-        }
-
-        // Validate the PIN matches any active super_admin
-        $hashedPin = $user->void_pin;
-        if (!$hashedPin || !Hash::check($validated['pin'], $hashedPin)) {
+        if (!$activeAdmin || !Hash::check($validated['pin'], $activeAdmin->void_pin)) {
             return response()->json([
                 'message' => 'PIN otorisasi salah.',
                 'error_code' => 'invalid_pin',
