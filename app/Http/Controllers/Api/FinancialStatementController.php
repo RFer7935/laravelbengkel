@@ -31,8 +31,9 @@ class FinancialStatementController extends Controller
      */
     public function incomeStatement(Request $request)
     {
-        $from = $request->input('from');
-        $to = $request->input('to', now()->format('Y-m-d'));
+        // C32: Default from = 1 Jan of current year, to = today (Asia/Jakarta)
+        $from = $request->input('from') ?? now()->startOfYear()->format('Y-m-d');
+        $to = $request->input('to') ?? now()->format('Y-m-d');
 
         return response()->json($this->service->incomeStatement($from, $to));
     }
@@ -42,8 +43,9 @@ class FinancialStatementController extends Controller
      */
     public function equityChanges(Request $request)
     {
-        $from = $request->input('from');
-        $to = $request->input('to', now()->format('Y-m-d'));
+        // C32: Default from = 1 Jan of current year, to = today (Asia/Jakarta)
+        $from = $request->input('from') ?? now()->startOfYear()->format('Y-m-d');
+        $to = $request->input('to') ?? now()->format('Y-m-d');
 
         return response()->json($this->service->equityChanges($from, $to));
     }
@@ -53,8 +55,9 @@ class FinancialStatementController extends Controller
      */
     public function cashFlow(Request $request)
     {
-        $from = $request->input('from');
-        $to = $request->input('to', now()->format('Y-m-d'));
+        // C32: Default from = 1 Jan of current year, to = today (Asia/Jakarta)
+        $from = $request->input('from') ?? now()->startOfYear()->format('Y-m-d');
+        $to = $request->input('to') ?? now()->format('Y-m-d');
 
         return response()->json($this->service->cashFlow($from, $to));
     }

@@ -1754,14 +1754,26 @@ class WarehouseController extends Controller
     {
         $activeWarehouseId = $this->activeWarehouseId();
 
+        // C31/D8: Pre-compute Σ(qty_remaining × unit_cost) per product for cost value
+        $costQuery = StockBatch::selectRaw('product_id, COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as cost_total, COALESCE(SUM(quantity_remaining), 0) as qty_total');
+        if ($activeWarehouseId) {
+            $costQuery->where('warehouse_id', $activeWarehouseId);
+        }
+        $costBatches = $costQuery->groupBy('product_id')->get()->keyBy('product_id');
+
         $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($activeWarehouseId) {
+            ->map(function ($p) use ($activeWarehouseId, $costBatches) {
                 $stock = $activeWarehouseId
                     ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
                     : (float) $p->total_stock;
+
+                $costTotal = 0.0;
+                if (isset($costBatches[$p->id])) {
+                    $costTotal = (float) $costBatches[$p->id]->cost_total;
+                }
 
                 return [
                     'id'               => $p->id,
@@ -1777,13 +1789,18 @@ class WarehouseController extends Controller
                     'price'            => (float) ($p->price_tier_1 ?? 0),
                     'rack'             => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
+                    // C31/D8: both cost and selling value
+                    'cost_value'       => round($costTotal, 2),
+                    'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),
                 ];
             });
 
         $summary = [
             'total_products' => $products->count(),
             'total_stock'    => $products->sum('stock'),
-            'total_value'    => $products->sum(fn($p) => $p['stock'] * $p['price']),
+            // C31/D8: both cost and selling value in summary
+            'total_value_cost'  => round($products->sum('cost_value'), 2),
+            'total_value_sell'  => round($products->sum('sell_value'), 2),
             'low_stock'      => $products->filter(fn($p) => $p['stock'] <= $p['min_stock'] && $p['min_stock'] > 0)->count(),
         ];
 

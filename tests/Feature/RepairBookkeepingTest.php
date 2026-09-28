@@ -699,4 +699,58 @@ class RepairBookkeepingTest extends TestCase
         $this->assertEqualsWithDelta($expectedInternalNetWorth, $internal['estimated_net_worth'], 0.01,
             'C30: internal net worth = inventory + cash/bank + modal');
     }
+
+    // === C31/D8 Test: Stock report shows both cost and selling value ===
+    public function test_stock_report_returns_both_cost_and_sell_values(): void
+    {
+        $product = $this->createProduct(50000, 'product');
+        // Create a stock batch with unit_cost = 30000
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->entity->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 30000,
+            'unit_cost' => 30000,
+            'quantity_received' => 10,
+            'quantity_remaining' => 10,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->subDays(5),
+        ]);
+
+        $response = $this->actingAs($this->gudangUser)->getJson('/api/warehouse/stock-report');
+        $response->assertStatus(200);
+
+        $summary = $response->json('summary');
+        $this->assertArrayHasKey('total_value_cost', $summary, 'C31: summary should have total_value_cost');
+        $this->assertArrayHasKey('total_value_sell', $summary, 'C31: summary should have total_value_sell');
+
+        // Cost value = 10 × 30000 = 300000; Sell value = 10 × 50000 = 500000
+        $this->assertEqualsWithDelta(300000, $summary['total_value_cost'], 0.01,
+            'C31: total_value_cost = Σ stock × unit_cost');
+        $this->assertEqualsWithDelta(500000, $summary['total_value_sell'], 0.01,
+            'C31/D8: total_value_sell = Σ stock × price_tier_1');
+
+        // Per-product: cost_value and sell_value should both be present
+        $productData = collect($response->json('products'))->firstWhere('sku', $product->sku);
+        $this->assertNotNull($productData, 'Product should be in report');
+        $this->assertEqualsWithDelta(300000, $productData['cost_value'], 0.01,
+            'C31: per-product cost_value = stock × unit_cost');
+        $this->assertEqualsWithDelta(500000, $productData['sell_value'], 0.01,
+            'C31/D8: per-product sell_value = stock × price_tier_1');
+    }
+
+    // === C32 Test: Financial statements default from/to when not provided ===
+    public function test_financial_statements_default_period(): void
+    {
+        $this->actingAs($this->superAdminUser);
+
+        // No from/to → should not 500, should use defaults
+        $year = now()->year;
+        $defaultFrom = now()->startOfYear()->format('Y-m-d');
+
+        foreach (['income-statement', 'equity-changes', 'cash-flow'] as $endpoint) {
+            $response = $this->getJson("/api/financial-statements/{$endpoint}");
+            $response->assertStatus(200, "C32: {$endpoint} should not 500 without from/to");
+        }
+    }
 }
