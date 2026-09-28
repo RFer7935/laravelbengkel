@@ -149,7 +149,10 @@ class SalesScenario implements Scenario
         if ($isVoidCandidate && !in_array($saleId, $this->returnedSaleIds)) {
             $ctx->as('kasir');
             $ctx->at(sprintf('%02d:%02d', mt_rand(11, 17), mt_rand(0, 59)));
-            $ctx->post('/sales/' . $saleId . '/void', ['reason' => 'Pembatalan transaksi demo']);
+            $ctx->post('/sales/' . $saleId . '/void', [
+                'reason' => 'Pembatalan transaksi demo',
+                'pin'    => '1234',
+            ]);
         }
     }
 

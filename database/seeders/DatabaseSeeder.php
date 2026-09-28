@@ -40,6 +40,7 @@ class DatabaseSeeder extends Seeder
         $gudang = Role::where('name', 'gudang')->first();
         $pegawai = Role::where('name', 'pegawai')->first();
 
+        // C10: super_admin void PIN for demo generator (hashed '1234')
         User::updateOrCreate(
             ['username' => 'admin_bengkel'],
             [
@@ -48,6 +49,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password123'),
                 'role_id' => $superAdmin->id,
                 'is_active' => true,
+                'void_pin' => Hash::make('1234'),
             ]
         );
 
