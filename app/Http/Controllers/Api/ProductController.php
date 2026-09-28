@@ -21,6 +21,7 @@ class ProductController extends Controller
         'unitConversions.toUnit',
         'details.barcodes',
         'details',
+        'bundle.components.componentProduct.stockBatches',
     ];
 
     public function index(Request $request): JsonResponse
@@ -383,7 +384,27 @@ class ProductController extends Controller
     private function safeProducts($products, ?Request $request = null): array
     {
         return $products->map(function ($product) use ($request) {
-            return $this->safeProduct($product, $request);
+            $data = $this->safeProduct($product, $request);
+            // Compute bundle stock if applicable
+            if (isset($data['bundle']) && $data['bundle'] && !empty($data['bundle']['components'])) {
+                $minStock = null;
+                foreach ($data['bundle']['components'] as $component) {
+                    if (isset($component['component_product'])) {
+                        $compStock = (float) ($component['component_product']['total_stock'] ?? 0);
+                        $qtyNeeded = (float) ($component['quantity'] ?? 1);
+                        if ($qtyNeeded > 0) {
+                            $possibleBundles = floor($compStock / $qtyNeeded);
+                            if ($minStock === null || $possibleBundles < $minStock) {
+                                $minStock = $possibleBundles;
+                            }
+                        }
+                    }
+                }
+                if ($minStock !== null) {
+                    $data['stock'] = (int) max(0, $minStock);
+                }
+            }
+            return $data;
         })->toArray();
     }
 

@@ -692,7 +692,7 @@
                     barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
                     rak: p.rack_location ? p.rack_location.name : '-',
-                    stock: stockMap[p.id] || 0,
+                    stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
