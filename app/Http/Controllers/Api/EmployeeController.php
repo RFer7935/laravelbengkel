@@ -36,7 +36,8 @@ class EmployeeController extends Controller
         // admin/kasir views still get full data since they need it.
         if (auth()->check() && auth()->user()->hasRole('pegawai')) {
             $employees = $employees->map(function ($emp) {
-                unset($emp->base_salary, $emp->commission_percent, $emp->total_kasbon, $emp->total_debt);
+                // Hide sensitive salary fields - use makeHidden which works for appended attrs too
+                $emp->makeHidden(['base_salary', 'commission_percent', 'total_kasbon', 'total_debt']);
                 return $emp;
             });
         }
