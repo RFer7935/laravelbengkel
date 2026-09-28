@@ -188,9 +188,10 @@ class ReceivableSettlementTest extends TestCase
 
     protected function getOutstanding($sale)
     {
-        // Outstanding = receivable part of sale minus sum of payments
-        $totalPaid = \App\Models\CustomerPayment::where('sale_id', $sale->id)->sum('amount');
-        return max(0, (float) $sale->grand_total - $totalPaid);
+        // Outstanding via the journal service (receivable part - Σ payments)
+        $service = app(\App\Services\CustomerPaymentJournalService::class);
+        $os = $service->outstandingFor($sale);
+        return (float) $os['outstanding'];
     }
 
     protected function assertJournalBalanced(JournalEntry $journal): void
@@ -198,6 +199,12 @@ class ReceivableSettlementTest extends TestCase
         $dr = (float) $journal->lines->sum('debit');
         $cr = (float) $journal->lines->sum('credit');
         $this->assertEqualsWithDelta(0, $dr - $cr, 0.01, "Jurnal tidak seimbang: debit={$dr}, credit={$cr}");
+    }
+
+    protected function lineFor(JournalEntry $journal, string $code): ?JournalLine
+    {
+        $journal->loadMissing('lines.account');
+        return $journal->lines->first(fn ($l) => $l->account?->code === $code);
     }
 
     /**
