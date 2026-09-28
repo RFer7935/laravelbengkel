@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductDetail;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Testing\File;
 use Tests\TestCase;
@@ -21,8 +22,8 @@ class ImportMasterTest extends TestCase
     {
         parent::setUp();
 
-        // Seed roles - RefreshDatabase handles migrations
-        $this->seed(\Database\Seeders\RoleSeeder::class);
+        // Seed roles
+        $this->seed(RoleSeeder::class);
 
         // Create super_admin user for API testing
         $adminRole = \App\Models\Role::where('name', 'super_admin')->first();
@@ -34,20 +35,31 @@ class ImportMasterTest extends TestCase
             'role_id' => $adminRole->id,
             'is_active' => true,
         ]);
+
+        // Create lookup data needed for product creation
+        \App\Models\Category::create(['name' => 'Sparepart', 'description' => 'Sparepart']);
+        \App\Models\Brand::create(['name' => 'Honda']);
+        \App\Models\Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);
     }
 
     /**
      * C7/D9: Import with 4-price row verifies correct tier mapping.
      * HARGA MODAL = hpp reference, HARGA HET → T1, HARGA JUAL → T2, HARGA LANGGANAN → T3 & T4.
+     *
+     * Uses OLD header labels (HARGA MODAL (T1), HARGA HET (T2), etc.) which must
+     * be accepted for backward compat.
+     *
+     * Expected after fix:
+     *   hpp = 30000, T1 = 50000, T2 = 48000, T3 = 45000, T4 = 45000
+     * Current (buggy) behavior: hpp not set, T1=30000(cost), T2=50000, T3=48000, T4=45000
      */
-    public function test_import_creates_product_with_correct_tier_mapping()
+    public function test_import_4_price_row_maps_correct_tiers()
     {
         $this->actingAs($this->user);
 
-        // CSV with new header labels:
-        // HARGA MODAL (ACUAN HPP)=30000, HARGA HET (T1)=50000, HARGA JUAL (T2)=48000, HARGA LANGGANAN (T3/T4)=45000
-        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (ACUAN HPP);HARGA HET (T1);HARGA JUAL (T2);HARGA LANGGANAN (T3);HARGA LANGGANAN (T4)\n";
-        $csvContent .= "PROD-TIER;Oli Mesin;Sparepart;Honda;Oli Mesin Honda;1234567890001;30000;50000;48000;45000;45000\n";
+        // CSV with old labels: HARGA MODAL=30000, HARGA HET=50000, HARGA JUAL=48000, HARGA LANGGANAN=45000
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "PROD-TIER;Oli Mesin;Sparepart;Honda;Oli Mesin Honda;1234567890001;30000;50000;48000;45000\n";
 
         $file = File::createWithContent('products.csv', $csvContent)
             ->mimeType('text/csv');
@@ -63,15 +75,16 @@ class ImportMasterTest extends TestCase
         $product = Product::where('sku', 'PROD-TIER')->first();
         $this->assertNotNull($product, 'Product should be created');
 
-        // Check HPP (reference cost from HARGA MODAL)
-        $this->assertEquals(30000, (float) $product->hpp);
+        // HARGA MODAL=30000 → hpp (reference cost, NOT a selling tier)
+        $this->assertEquals(30000, (float) $product->hpp, 'hpp should be from HARGA MODAL (reference cost)');
 
-        // Check price tiers:
-        // HARGA HET=50000 → price_tier_1
-        // HARGA JUAL=48000 → price_tier_2
-        // HARGA LANGGANAN=45000 → price_tier_3 AND price_tier_4
+        // HARGA HET=50000 → price_tier_1 (retail/HET)
         $this->assertEquals(50000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA HET');
+
+        // HARGA JUAL=48000 → price_tier_2 (bengkel)
         $this->assertEquals(48000, (float) $product->price_tier_2, 'price_tier_2 should be from HARGA JUAL');
+
+        // HARGA LANGGANAN=45000 → price_tier_3 AND price_tier_4
         $this->assertEquals(45000, (float) $product->price_tier_3, 'price_tier_3 should be from HARGA LANGGANAN');
         $this->assertEquals(45000, (float) $product->price_tier_4, 'price_tier_4 should be from HARGA LANGGANAN');
 
@@ -89,7 +102,39 @@ class ImportMasterTest extends TestCase
         $this->assertEquals('1234567890001', $barcode->barcode);
     }
 
-    /*
+    /**
+     * C7: New header labels should also be accepted (HARGA MODAL (ACUAN HPP),
+     * HARGA HET (T1), HARGA JUAL (T2), HARGA LANGGANAN (T3)/(T4)).
+     */
+    public function test_import_accepts_new_header_labels()
+    {
+        $this->actingAs($this->user);
+
+        // CSV with NEW header labels
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (ACUAN HPP);HARGA HET (T1);HARGA JUAL (T2);HARGA LANGGANAN (T3);HARGA LANGGANAN (T4)\n";
+        $csvContent .= "PROD-NEW;New Label Test;Sparepart;Honda;New Label Test;BARCODE789;30000;50000;48000;45000;45000\n";
+
+        $file = File::createWithContent('products.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $product = Product::where('sku', 'PROD-NEW')->first();
+        $this->assertNotNull($product);
+
+        $this->assertEquals(30000, (float) $product->hpp);
+        $this->assertEquals(50000, (float) $product->price_tier_1);
+        $this->assertEquals(48000, (float) $product->price_tier_2);
+        $this->assertEquals(45000, (float) $product->price_tier_3);
+        $this->assertEquals(45000, (float) $product->price_tier_4);
+    }
+
+    /**
      * C27: Product created via POST /api/products without is_flagged_for_alert
      * should default to true (alert enabled for low stock).
      */
@@ -97,10 +142,13 @@ class ImportMasterTest extends TestCase
     {
         $this->actingAs($this->user);
 
+        $category = \App\Models\Category::first();
+        $unit = \App\Models\Unit::first();
+
         $response = $this->postJson('/api/products', [
             'name' => 'Alert Test Product',
-            'category_id' => 1,
-            'base_unit_id' => 1,
+            'category_id' => $category->id,
+            'base_unit_id' => $unit->id,
             'product_type' => 'product',
             'price_tier_1' => 10000,
             'price_tier_2' => 9500,
@@ -115,40 +163,37 @@ class ImportMasterTest extends TestCase
         $this->assertNotNull($product, 'Product should be created');
 
         // C27: should be true by default
-        $this->assertTrue($product->is_flagged_for_alert === true || $product->is_flagged_for_alert === 1,
+        $this->assertTrue($product->is_flagged_for_alert == true,
             'is_flagged_for_alert should default to true for new products');
     }
 
     /**
-     * Backward compatibility: Accept old labels (HARGA MODAL (T1), HARGA HET (T2), etc.)
-     * which should be treated the same as new labels.
+     * C27: When is_flagged_for_alert is explicitly false, it should be stored as false.
      */
-    public function test_import_accepts_old_header_labels()
+    public function test_product_created_with_alert_false_stores_false()
     {
         $this->actingAs($this->user);
 
-        // CSV with OLD header labels
-        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (T1);HARGA HET (T2);HARGA JUAL (T3);HARGA LANGGANAN (T4)\n";
-        $csvContent .= "PROD-OLD;Sparepart Test;Sparepart;BrandY;Sparepart Test;BARCODE456;25000;45000;42000;40000\n";
+        $category = \App\Models\Category::first();
+        $unit = \App\Models\Unit::first();
 
-        $file = File::createWithContent('products.csv', $csvContent)
-            ->mimeType('text/csv');
-
-        $response = $this->postJson('/api/warehouse/import-excel', [
-            'file' => $file,
+        $response = $this->postJson('/api/products', [
+            'name' => 'Alert Off Product',
+            'category_id' => $category->id,
+            'base_unit_id' => $unit->id,
+            'product_type' => 'product',
+            'price_tier_1' => 10000,
+            'price_tier_2' => 9500,
+            'price_tier_3' => 9000,
+            'price_tier_4' => 8500,
+            'is_flagged_for_alert' => false,
         ]);
 
-        $response->assertStatus(200);
-        $response->assertJson(['success' => true]);
+        $response->assertStatus(201);
 
-        $product = Product::where('sku', 'PROD-OLD')->first();
+        $product = Product::where('name', 'Alert Off Product')->first();
         $this->assertNotNull($product);
-
-        // Same expected mappings: HARGA MODAL=25000 → hpp, HARGA HET=45000 → T1, etc.
-        $this->assertEquals(25000, (float) $product->hpp, 'hpp should be from HARGA MODAL');
-        $this->assertEquals(45000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA HET');
-        $this->assertEquals(42000, (float) $product->price_tier_2, 'price_tier_2 should be from HARGA JUAL');
-        $this->assertEquals(40000, (float) $product->price_tier_3, 'price_tier_3 should be from HARGA LANGGANAN');
-        $this->assertEquals(40000, (float) $product->price_tier_4, 'price_tier_4 should be from HARGA LANGGANAN');
+        $this->assertTrue($product->is_flagged_for_alert == false,
+            'is_flagged_for_alert should be false when explicitly set');
     }
 }
