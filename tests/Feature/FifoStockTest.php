@@ -20,6 +20,7 @@ class FifoStockTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+    protected User $superAdmin;
     protected Entity $andi;
     protected Entity $budi;
     protected Entity $ceci;
@@ -36,6 +37,12 @@ class FifoStockTest extends TestCase
         $kasirRole = \App\Models\Role::where('name', 'kasir')->first();
         $this->user = User::factory()->create([
             'role_id' => $kasirRole->id,
+        ]);
+
+        $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
+        $this->superAdmin = User::factory()->create([
+            'role_id' => $superAdminRole->id,
+            'void_pin' => \Illuminate\Support\Facades\Hash::make('1234'),
         ]);
 
         // Setup common data
@@ -223,9 +230,10 @@ class FifoStockTest extends TestCase
         $this->assertEquals(0.0, $batchOldest->fresh()->quantity_remaining);
         $this->assertEquals(8.0, $batchNewer->fresh()->quantity_remaining);
 
-        // Act: Void the sale
-        $response = $this->actingAs($this->user)->postJson("/api/sales/{$sale->id}/void", [
+        // Act: Void the sale (super_admin required with PIN)
+        $response = $this->actingAs($this->superAdmin)->postJson("/api/sales/{$sale->id}/void", [
             'reason' => 'Customer changed mind',
+            'pin' => '1234',
         ]);
 
         $response->assertStatus(200);
