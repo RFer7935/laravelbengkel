@@ -186,4 +186,25 @@ class PermissionEnforcementTest extends TestCase
         $this->assertEquals($originalAction, $this->auditLog->action);
         $this->assertEquals($originalModule, $this->auditLog->module);
     }
+
+    // (f) Sidebar: kasir with/without module_master_data controls Inventaris link
+    public function test_sidebar_kasir_inventaris_lock_state(): void
+    {
+        // Kasir with module_master_data should see Inventaris as active link
+        $response = $this->actingAs($this->kasir)
+            ->get('/dashboard-cashier');
+        $response->assertStatus(200);
+        $response->assertSee(route('admin.master-data'), false);
+
+        // Remove module_master_data from kasir
+        $perm = \App\Models\Permission::where('name', 'module_master_data')->first();
+        $this->kasir->role->permissions()->detach($perm->id);
+
+        // Now Inventaris should be locked (show lock icon, no link)
+        $response = $this->actingAs($this->kasir)
+            ->get('/dashboard-cashier');
+        $response->assertStatus(200);
+        $response->assertDontSee(route('admin.master-data'), false);
+        $response->assertSee('Inventaris', false);
+    }
 }
