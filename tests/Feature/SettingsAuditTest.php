@@ -108,7 +108,7 @@ class SettingsAuditTest extends TestCase
 
         $response->assertStatus(200);
         // Check that it renders a Blade view (HTML content)
-        $response->assertHeader('Content-Type', 'text/html');
+        $response->assertHeader('Content-Type', 'text/html; charset=utf-8');
         // Check for view-specific content
         $response->assertSee('Log Audit', false);
     }

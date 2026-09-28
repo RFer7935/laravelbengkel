@@ -296,7 +296,7 @@
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem. Data bersifat tidak dapat diubah.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" id="btn-copy-selected-audit" onclick="copySelectedAuditRows()" disabled
@@ -307,20 +307,13 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/audit-logs">
+                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Log audit bersifat immutable - tidak dapat diedit">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)" disabled></th>
                                 <th class="px-6 py-4" data-readonly>Waktu</th>
                                 <th class="px-6 py-4" data-readonly>Pengguna</th>
-                                <!-- Editable per the user's final "semua data harus bisa diedit"
-                                decision, applied explicitly to Log Audit too -- see
-                                AuditLogController::update() for the tradeoff this accepts. -->
-                                <th class="px-6 py-4" data-field="action" data-type="text">Aksi / Tindakan</th>
-                                <!-- "Detail Catatan" is AuditLog::getDetailsAttribute(), derived from
-                                action+module at read time -- not a stored column, so it can't carry
-                                its own data-field. Editing the Aksi cell (a real column) changes what
-                                this text says on next render, same net effect. -->
+                                <th class="px-6 py-4" data-readonly>Aksi / Tindakan</th>
                                 <th class="px-6 py-4" data-readonly>Detail Catatan</th>
                             </tr>
                         </thead>
@@ -407,12 +400,13 @@
                 </div>
                 <div>
                     <label for="usr-role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Peran Akses (Role)</label>
-                    <select id="usr-role" required
-                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                        <option value="admin">Super Admin / Owner</option>
-                        <option value="kasir">Kasir / Frontdesk</option>
-                        <option value="gudang">Staf Gudang</option>
-                    </select>
+                        <select id="usr-role" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="admin">Super Admin / Owner</option>
+                            <option value="kasir">Kasir / Frontdesk</option>
+                            <option value="gudang">Staf Gudang</option>
+                            <option value="pegawai">Pegawai</option>
+                        </select>
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
@@ -721,7 +715,7 @@
         }
 
         function loadAuditData() {
-            fetch('/audit-logs')
+            fetch('/audit-logs', { headers: { 'Accept': 'application/json' } })
                 .then(res => {
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     return res.json();
@@ -737,6 +731,7 @@
         function userRoleBadgeHtml(roleName) {
             if (roleName === 'super_admin') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>';
             if (roleName === 'kasir') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>';
+            if (roleName === 'pegawai') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 text-xs font-bold">Pegawai</span>';
             return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>';
         }
 
@@ -833,6 +828,7 @@
             { value: 'admin', label: 'Admin' },
             { value: 'kasir', label: 'Kasir' },
             { value: 'gudang', label: 'Staf Gudang' },
+            { value: 'pegawai', label: 'Pegawai' },
         ];
         TableRowTools.setOptions('userRoleOptions', userRoleOptions);
 
@@ -868,7 +864,7 @@
 
             auditLogs.forEach((log, idx) => {
                 const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.className = "hover:bg-slate-50/30 transition-colors";
                 tr.dataset.auditIdx = idx;
                 tr.dataset.id = log.id;
 
@@ -885,70 +881,30 @@
                 };
                 const actionBadge = actionBadgeMap[log.action] || `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">${log.action}</span>`;
 
+                // Read-only table: no data-field, no data-editable, no click-to-edit
                 tr.innerHTML = `
-                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="audit-row-check" onchange="updateCopySelectedAuditState()"></td>
-                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium" data-field="timestamp">${timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800" data-field="actor">${actor}</td>
-                    <td class="px-6 py-4" data-field="action" data-value="${String(log.action).replace(/"/g, '&quot;')}">${actionBadge}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}" data-field="details">${details}</td>
+                    <td class="px-3 py-4"></td>
+                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-800">${actor}</td>
+                    <td class="px-6 py-4">${actionBadge}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
                 `;
-                // 'action' is excluded here -- it's click-to-edit now (wired via the
-                // global data-editable mechanism), so it must not also get a competing
-                // makeCellCopyable click listener on the same <td>.
-                tr.querySelectorAll('[data-field]').forEach(el => {
-                    if (el.dataset.field === 'action') return;
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                    });
-                });
                 tbody.appendChild(tr);
             });
         }
 
-        // 'action' is click-to-edit (see AuditLogController::update -- per the user's
-        // final "semua data harus bisa diedit" decision). Re-render on save so the
-        // action badge and the derived "Detail Catatan" text (computed from
-        // action+module) both refresh, not just the raw action string.
-        document.getElementById('audit-table-body').closest('table').addEventListener('trt:saved', (e) => {
-            const { recordId, record } = e.detail;
-            const idx = auditLogs.findIndex(x => x.id == recordId);
-            if (idx !== -1 && record) auditLogs[idx] = record;
-            renderAuditTable();
-        });
-
-        // ===== Audit log: copy-only for timestamp/actor/details; action is click-to-edit =====
+        // ===== Audit log: read-only table, no edit capability =====
 
         function toggleSelectAllAuditRows(checkbox) {
-            document.querySelectorAll('#audit-table-body .audit-row-check').forEach(cb => { cb.checked = checkbox.checked; });
-            updateCopySelectedAuditState();
+            // Table is read-only, checkboxes disabled
         }
 
         function updateCopySelectedAuditState() {
-            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
-            const btn = document.getElementById('btn-copy-selected-audit');
-            if (checked.length > 0) {
-                btn.disabled = false;
-                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
-                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
-            } else {
-                btn.disabled = true;
-                btn.textContent = 'Salin Baris Terpilih';
-                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
-            }
+            // Table is read-only, copy button stays disabled
         }
 
         function copySelectedAuditRows() {
-            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
-            const idxs = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.auditIdx));
-            const rows = idxs.map(i => auditLogs[i]).filter(Boolean).map(log => [
-                log.formatted_timestamp, log.actor_name, log.action, log.details,
-            ]);
-            TableRowTools.copyRowsTSV(
-                ['Waktu', 'Pengguna', 'Aksi', 'Detail Catatan'],
-                rows
-            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+            // Table is read-only, copy disabled
         }
 
         function openUserModal() {

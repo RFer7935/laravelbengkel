@@ -20,6 +20,11 @@ class AnnouncementController extends Controller
         return response()->json($announcements);
     }
 
+    public function show(Request $request, Announcement $announcement): JsonResponse
+    {
+        return response()->json($announcement->load('user:id,name'));
+    }
+
     public function getActive(Request $request): JsonResponse
     {
         $user = Auth::user();
