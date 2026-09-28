@@ -783,7 +783,7 @@
                 if (existingRes.ok) {
                     const existingPayrolls = await existingRes.json();
                     const existing = existingPayrolls.find(p => p.period_month === month);
-                    if (existing) {
+                    if (existing && existing.status === 'paid') {
                         const id = String(existing.id).padStart(3, '0');
                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                         document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
@@ -867,27 +867,25 @@
             const yearMonth = month.replace('-', '');
 
             try {
-                // Load saved payroll if already paid; otherwise pay first then print
-                let payroll;
+                // U8: Printing never creates a payroll — only print for already-paid months
+                let payroll = null;
                 const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
                 if (existingRes.ok) {
                     const existingData = await existingRes.json();
                     const existing = existingData.find(p => p.period_month === month);
                     if (existing && existing.status === 'paid') {
                         payroll = existing;
-                        // Use saved payroll data
                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${String(existing.id).padStart(3, '0')}`;
                         document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
-                    } else if (existing) {
-                        // Draft exists but not paid — pay first
-                        payroll = await doPaySalary(selectedEmployee, month);
                     } else {
-                        // No payroll yet — pay
-                        payroll = await doPaySalary(selectedEmployee, month);
+                        // Not paid — cannot print
+                        showToast('Slip belum dibayar. Bayar gaji terlebih dahulu.');
+                        return;
                     }
                 } else {
-                    // Try to pay
-                    payroll = await doPaySalary(selectedEmployee, month);
+                    // No payroll found — cannot print, must pay first
+                    showToast('Gaji belum dibayar. Bayar gaji terlebih dahulu.');
+                    return;
                 }
 
                 if (payroll) {

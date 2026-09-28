@@ -178,7 +178,7 @@
                              <span>Diskon Global</span>
                              <div class="flex items-center gap-1.5">
                                  <span class="text-slate-400 font-medium">-</span>
-                                 <input type="number" id="cart-global-discount" oninput="updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
+                                 <input type="number" id="cart-global-discount" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
                                  <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                      <option value="percentage">%</option>
                                      <option value="fixed">Rp</option>
@@ -1251,7 +1251,8 @@
         function updateReceiptCustomerDisplay() {
             const el = document.getElementById('rec-customer');
             if (el) {
-                el.innerText = TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
+                const customerNameInput = document.getElementById('pos-customer-name')?.value?.trim();
+                el.innerText = customerNameInput || TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
             }
         }
 
@@ -1971,6 +1972,20 @@
             return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type: discType };
         }
 
+        // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
+        function clampGlobalDiscount(input) {
+            const type = document.getElementById("cart-global-discount-type")?.value || 'fixed';
+            let val = parseFloat(input.value) || 0;
+            if (type === 'percentage') {
+                val = Math.max(0, Math.min(100, val));
+            } else {
+                // For fixed discount, clamp to 0-subtotal range
+                const subtotal = document.getElementById("cart-subtotal")?.innerText?.replace(/[^0-9]/g, '');
+                val = Math.max(0, Math.min(parseInt(subtotal) || 0, val));
+            }
+            input.value = val;
+        }
+
         function updateTotals() {
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
@@ -2153,17 +2168,27 @@
             const downPayment = parseInt(document.getElementById("pos-down-payment").value) || 0;
             const notes = document.getElementById("pos-notes").value.trim();
 
+            // Determine required payment based on bon status
+            // DP: required = down payment amount; Hutang: required = 0; Lunas: required = grand total
+            const required = bonStatus === 'dp' ? downPayment : (bonStatus === 'hutang' ? 0 : grandTotal);
+
+            // Block checkout when total is zero or negative (can happen with 100% discount)
+            if (grandTotal <= 0) {
+                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
+                return;
+            }
+
             // For split payment, total from split entries
             let isSplit = splitPaymentAmounts.length > 0;
             if (isSplit) {
                 paid = splitPaymentAmounts.reduce((sum, s) => sum + (parseInt(s.amount) || 0), 0);
-                if (paid < grandTotal) {
-                    showToast("Total split pembayaran kurang!");
+                if (paid < required) {
+                    showToast("Total pembayaran kurang!");
                     return;
                 }
             } else if (paymentMethod === "Tunai") {
                 paid = parseInt(document.getElementById("receipt-cash-paid").value) || 0;
-                if (paid < grandTotal) {
+                if (paid < required) {
                     showToast("Uang yang dibayarkan kurang!");
                     return;
                 }
@@ -2255,6 +2280,27 @@
                 if (typeof window.resetActiveTab === "function") window.resetActiveTab();
                 loadTodaySales();
                 loadPosData();
+
+                // U4: Reset form fields after successful checkout
+                document.getElementById("cart-global-discount").value = 0;
+                document.getElementById("cart-global-discount-type").value = 'fixed';
+                updateTotals();
+                document.getElementById("pos-bon-status").value = 'lunas';
+                onBonStatusChange();
+                document.getElementById("pos-down-payment").value = 0;
+                document.getElementById("pos-service-name").value = '';
+                document.getElementById("pos-service-fee").value = 0;
+                window.posServiceFee = 0;
+                window.posServiceName = '';
+                document.getElementById("pos-notes").value = '';
+                document.getElementById("pos-customer-name").value = '';
+                document.getElementById("pos-plate-number").value = '';
+                document.getElementById("pos-motor-type").value = '';
+                document.getElementById("pos-phone").value = '';
+                selectedMechanic = null;
+                posMode = 'purchase';
+                if (typeof window.resetToPurchaseMode === "function") window.resetToPurchaseMode('purchase');
+                updateReceiptCustomerDisplay();
             })
             .catch(err => {
                 console.error('Checkout gagal:', err);
