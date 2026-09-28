@@ -29,7 +29,19 @@ class EmployeeController extends Controller
             $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
         }
 
-        return response()->json($query->orderBy('name')->get());
+        $employees = $query->orderBy('name')->get();
+
+        // C11 privacy: pegawai may NOT see other employees' base_salary.
+        // For non-super_admin/non-kasir roles, strip base_salary and commission_percent.
+        // admin/kasir views still get full data since they need it.
+        if (auth()->check() && auth()->user()->hasRole('pegawai')) {
+            $employees = $employees->map(function ($emp) {
+                unset($emp->base_salary, $emp->commission_percent, $emp->total_kasbon, $emp->total_debt);
+                return $emp;
+            });
+        }
+
+        return response()->json($employees);
     }
 
     /**
