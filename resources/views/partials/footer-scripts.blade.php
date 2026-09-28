@@ -115,12 +115,6 @@
             footerRole.textContent = roleNames[currentUser.role] || currentUser.role;
         }
 
-        // Sync avatar images
-        const avatarImg = document.querySelector("aside img");
-        const topbarImg = document.querySelector("header img");
-        const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
-        const userAvatar = placeholderImg;
-        if (avatarImg) avatarImg.src = userAvatar;
-        if (topbarImg) topbarImg.src = userAvatar;
+        // Avatar handled via initials circle in Blade; no <img> sync needed.
     });
 </script>

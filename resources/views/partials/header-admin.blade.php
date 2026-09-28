@@ -14,7 +14,7 @@
     <div class="flex items-center gap-4">
         @php
             $userName = auth()->user()->name ?? 'User';
-            $initials = collect(explode(' ', $userName))->map(fn($n) => strtoupper(substr($n, 0, 1)))->implode('')->substring(0, 2);
+            $initials = mb_substr(collect(explode(' ', trim($userName)))->filter()->map(fn($n) => mb_strtoupper(mb_substr($n, 0, 1)))->implode(''), 0, 2);
             $bgColors = ['bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-amber-500', 'bg-rose-500'];
             $bgClass = $bgColors[crc32($userName) % count($bgColors)];
         @endphp
