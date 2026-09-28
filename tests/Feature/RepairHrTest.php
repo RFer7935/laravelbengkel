@@ -156,15 +156,35 @@ class RepairHrTest extends TestCase
 
         $res->assertOk();
 
-        // Employee response should NOT include base_salary for other employees
-        // The index() returns all employees, but the frontend should filter
-        // For privacy, we need to ensure the API response doesn't leak salaries
         $data = $res->json();
         $this->assertIsArray($data);
 
-        // Each employee in response should NOT have base_salary (it's sensitive)
-        // Actually, the issue is that all employees' base_salary are visible
-        // The fix: pegawai should only see their own employee record, not the list
+        // Each employee in response should NOT have base_salary for pegawai role
+        // This prevents salary data leakage
+        foreach ($data as $emp) {
+            $this->assertArrayNotHasKey('base_salary', $emp, 'base_salary must be hidden from pegawai');
+            $this->assertArrayNotHasKey('commission_percent', $emp, 'commission_percent must be hidden from pegawai');
+            $this->assertArrayNotHasKey('total_kasbon', $emp, 'total_kasbon must be hidden from pegawai');
+            $this->assertArrayNotHasKey('total_debt', $emp, 'total_debt must be hidden from pegawai');
+        }
+    }
+
+    public function test_c11_admin_can_see_all_employees_with_salaries()
+    {
+        // super_admin (admin) should see all employees including base_salary
+        $res = $this->actingAs($this->superAdmin)
+            ->getJson('/api/employees');
+
+        $res->assertOk();
+
+        $data = $res->json();
+        $this->assertIsArray($data);
+        $this->assertNotEmpty($data);
+
+        // Admin should see base_salary
+        foreach ($data as $emp) {
+            $this->assertArrayHasKey('base_salary', $emp, 'base_salary must be visible to admin');
+        }
     }
 
     public function test_c11_pegawai_sees_only_own_attendance()
