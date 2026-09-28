@@ -12,12 +12,18 @@ use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\Customer;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Role;
 use App\Models\StockOpname;
 use App\Services\LedgerBalanceService;
+use App\Services\SaleJournalService;
+use App\Services\GoodsReceivingJournalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tests for A4 bookkeeping fixes (receiving correction journal, opname cost,
@@ -383,5 +389,149 @@ class RepairBookkeepingTest extends TestCase
         $journal = JournalEntry::where('reference_type', StockOpname::class)->latest()->first();
         $existingCount = JournalEntry::where('reference_type', StockOpname::class)->count();
         $this->assertEquals(0, $existingCount, 'No new journal should be created');
+    }
+
+    // === C8 Test: Tax report reads PPN from journal lines (2-4110 for PPN Keluaran, 1-1410 for PPN Masukan) ===
+    public function test_tax_report_reads_from_journal(): void
+    {
+        // Seed a customer for the sale
+        $customer = Customer::create([
+            'name' => 'Pelanggan C8',
+            'phone' => '081234567890',
+            'address' => 'Jl. C8',
+            'business_type' => 'retail',
+            'price_tier' => 1,
+        ]);
+
+        // --- 1. Sale with VAT → journal posts Cr 2-4110 (PPN Keluaran) ---
+        $product = $this->createProduct(100000, 'product');
+        // Stock batch so FIFO deduction works
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->entity->id,
+            'supplier_id' => $this->supplier->id,
+            'purchase_price' => 40000,
+            'unit_cost' => 40000,
+            'quantity_received' => 100,
+            'quantity_remaining' => 100,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->subDays(5),
+        ]);
+
+        $sale = Sale::create([
+            'invoice_number' => 'INV-C8-SALE',
+            'customer_id' => $customer->id,
+            'cashier_id' => $this->superAdminUser->id,
+            'entity_id' => $this->entity->id,
+            'subtotal' => 100000,
+            'tax_mode' => 'exclude',
+            'tax_amount' => 11000,
+            'tax_rate' => 11,
+            'grand_total' => 111000,
+            'payment_method' => 'cash',
+            'cash_received' => 111000,
+            'change_amount' => 0,
+            'status' => Sale::STATUS_COMPLETED,
+            'bon_status' => 'lunas',
+        ]);
+        SaleItem::create([
+            'sale_id' => $sale->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_id' => $this->unit->id,
+            'unit_price' => 100000,
+            'subtotal' => 100000,
+            'tax_amount' => 11000,
+            'tax_rate' => 11,
+        ]);
+        // Post sale journal → Cr 2-4110 = 11000 (PPN Keluaran)
+        app(SaleJournalService::class)->createForCompletedSale($sale);
+
+        // --- 2. Goods receiving with VAT → journal posts Dr 1-1410 (PPN Masukan) ---
+        $receiving = GoodsReceiving::create([
+            'receipt_number' => 'RCV-C8-TEST',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'total_akhir' => 111000,
+            'pajak_nominal' => 11000,
+            'pot_faktur' => 0,
+            'biaya_lain' => 0,
+            'received_by' => $this->gudangUser->id,
+            'received_date' => now()->format('Y-m-d'),
+        ]);
+        GoodsReceivingItem::create([
+            'receiving_id' => $receiving->id,
+            'product_id' => $product->id,
+            'quantity' => 10,
+            'unit_id' => $this->unit->id,
+            'quantity_in_base_unit' => 10,
+            'purchase_price' => 10000,
+            'discount_percent' => 0,
+            'second_discount_percent' => 0,
+            'discount_amount' => 0,
+            'total_price' => 100000,
+        ]);
+        StockBatch::create([
+            'product_id' => $product->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => null,
+            'supplier_id' => $this->supplier->id,
+            'receiving_id' => $receiving->id,
+            'purchase_price' => 10000,
+            'unit_cost' => 10000,
+            'quantity_received' => 10,
+            'quantity_remaining' => 10,
+            'unit_id' => $this->unit->id,
+            'received_at' => now()->format('Y-m-d'),
+        ]);
+        // Post receiving journal → Dr 1-1410 = 11000 (PPN Masukan)
+        app(GoodsReceivingJournalService::class)->createForReceiving($receiving->fresh());
+
+        // --- 3. Call tax report for current year ---
+        $this->actingAs($this->superAdminUser);
+        $year = now()->year;
+        $month = (int) now()->format('n');
+
+        $response = $this->getJson("/api/accounting/tax-report?year={$year}");
+
+        $response->assertStatus(200);
+
+        $data = $response->json('entities.0');
+        $this->assertNotNull($data, 'Tax report should return entity data');
+
+        // Monthly data for this month must match journal figures
+        $monthlyEntry = collect($data['monthly'])->firstWhere('month', $month);
+        $this->assertNotNull($monthlyEntry, 'Should have data for current month');
+
+        // C8: PPN Keluaran must come from journal Cr 2-4110 (credit − debit), summed for the month.
+        $ppnKeluaranJournal = (float) DB::table('journal_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+            ->where('chart_of_accounts.code', '2-4110')
+            ->where('journal_entries.entity_id', $this->entity->id)
+            ->whereMonth('journal_entries.entry_date', $month)
+            ->whereYear('journal_entries.entry_date', $year)
+            ->sum(DB::raw('journal_lines.credit - journal_lines.debit'));
+        $this->assertEqualsWithDelta($ppnKeluaranJournal, $monthlyEntry['ppn_omzet'], 0.01,
+            'C8: ppn_omzet must equal journal 2-4110 credit−debit for the month');
+
+        // C8: PPN Masukan must come from journal Dr 1-1410 (debit − credit), summed for the month.
+        $ppnMasukanJournal = (float) DB::table('journal_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+            ->where('chart_of_accounts.code', '1-1410')
+            ->where('journal_entries.entity_id', $this->entity->id)
+            ->whereMonth('journal_entries.entry_date', $month)
+            ->whereYear('journal_entries.entry_date', $year)
+            ->sum(DB::raw('journal_lines.debit - journal_lines.credit'));
+        $this->assertEqualsWithDelta($ppnMasukanJournal, $monthlyEntry['ppn_pembelian'], 0.01,
+            'C8: ppn_masukan must equal journal 1-1410 debit−credit for the month');
+
+        // Year totals must also match journal
+        $this->assertEqualsWithDelta($ppnKeluaranJournal, $data['ppn_terutang'], 0.01,
+            'C8: year_total ppn_terutang must equal journal 2-4110');
+        $this->assertEqualsWithDelta($ppnMasukanJournal, $data['ppn_masukan'], 0.01,
+            'C8: year_total ppn_masukan must equal journal 1-1410');
     }
 }

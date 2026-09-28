@@ -262,8 +262,8 @@ class AccountingController extends Controller
                 $startDate = self::periodStart((int) $year, (int) $m);
                 $endDate = self::periodEndExclusive($startDate);
 
-                // Monthly omzet & PPN (completed sales) — scope per entity via stock_batches
-                $monthlyOmzetAndTax = DB::table('sale_item_batches')
+                // Monthly omzet (completed sales) — scope per entity via stock_batches
+                $monthlyOmzet = DB::table('sale_item_batches')
                     ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                     ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                     ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -271,14 +271,17 @@ class AccountingController extends Controller
                     ->where('sales.status', 'completed')
                     ->where('sales.created_at', '>=', $startDate)
                     ->where('sales.created_at', '<', $endDate)
-                    ->select(
-                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as omzet'),
-                        DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.tax_amount) as ppn')
-                    )
-                    ->first();
+                    ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal')) ?? 0;
 
-                $monthlyOmzet = $monthlyOmzetAndTax->omzet ?? 0;
-                $monthlyPpn = $monthlyOmzetAndTax->ppn ?? 0;
+                // C8: PPN Keluaran (PPN terutang) — dibaca dari jurnal akun 2-4110 (credit − debit).
+                $monthlyPpnKeluaran = (float) DB::table('journal_lines')
+                    ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                    ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+                    ->where('chart_of_accounts.code', '2-4110')
+                    ->where('journal_entries.entity_id', $entity->id)
+                    ->whereDate('journal_entries.entry_date', '>=', $startDate)
+                    ->whereDate('journal_entries.entry_date', '<', $endDate)
+                    ->value(DB::raw('COALESCE(SUM(journal_lines.credit - journal_lines.debit), 0)')) ?? 0;
 
                 // Monthly purchases (goods receiving) — calculate from items
                 $monthlyPembelian = DB::table('goods_receiving_items')
@@ -286,23 +289,32 @@ class AccountingController extends Controller
                     ->where('goods_receivings.entity_id', $entity->id)
                     ->where('goods_receivings.created_at', '>=', $startDate)
                     ->where('goods_receivings.created_at', '<', $endDate)
-                    ->select(DB::raw('COALESCE(SUM(goods_receiving_items.quantity * goods_receiving_items.purchase_price), 0) as total'))
-                    ->first()
-                    ?->total ?? 0;
+                    ->sum(DB::raw('goods_receiving_items.quantity * goods_receiving_items.purchase_price')) ?? 0;
+
+                // C8: PPN Masukan — dibaca dari jurnal akun 1-1410 (debit − credit).
+                $monthlyPpnMasukan = (float) DB::table('journal_lines')
+                    ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                    ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+                    ->where('chart_of_accounts.code', '1-1410')
+                    ->where('journal_entries.entity_id', $entity->id)
+                    ->whereDate('journal_entries.entry_date', '>=', $startDate)
+                    ->whereDate('journal_entries.entry_date', '<', $endDate)
+                    ->value(DB::raw('COALESCE(SUM(journal_lines.debit - journal_lines.credit), 0)')) ?? 0;
 
                 $monthlyData[] = [
                     'month'            => $m,
                     'month_name'       => date('F', mktime(0, 0, 0, $m, 1)),
                     'omzet'            => (float) $monthlyOmzet,
                     'pembelian'        => (float) $monthlyPembelian,
-                    'ppn_omzet'        => (float) $monthlyPpn,
-                    'ppn_pembelian'    => round((float) $monthlyPembelian * $taxRate / 100, 2),
+                    'ppn_omzet'        => round($monthlyPpnKeluaran, 2),
+                    'ppn_pembelian'    => round($monthlyPpnMasukan, 2),
                 ];
             }
 
             $yearTotalOmzet = array_sum(array_column($monthlyData, 'omzet'));
             $yearTotalPembelian = array_sum(array_column($monthlyData, 'pembelian'));
-            $yearTotalPpn = array_sum(array_column($monthlyData, 'ppn_omzet'));
+            $yearTotalPpnKeluaran = array_sum(array_column($monthlyData, 'ppn_omzet'));
+            $yearTotalPpnMasukan = array_sum(array_column($monthlyData, 'ppn_pembelian'));
 
             $result[] = [
                 'entity_id'              => $entity->id,
@@ -311,8 +323,8 @@ class AccountingController extends Controller
                 'monthly'                => $monthlyData,
                 'year_total_omzet'       => $yearTotalOmzet,
                 'year_total_pembelian'   => $yearTotalPembelian,
-                'ppn_terutang'           => (float) $yearTotalPpn,
-                'ppn_masukan'            => round($yearTotalPembelian * $taxRate / 100, 2),
+                'ppn_terutang'           => (float) $yearTotalPpnKeluaran,
+                'ppn_masukan'            => (float) $yearTotalPpnMasukan,
             ];
         }
 
