@@ -1,13 +1,19 @@
-<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 z-20">
+<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen sticky top-0 z-20">
     <!-- Sidebar Brand Header -->
-    <div>
+    <div class="flex flex-col flex-1 min-h-0">
         <div class="mb-10 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
         </div>
 
         <!-- Sidebar Navigation Menu -->
-        <nav class="space-y-1.5">
+        @php
+            $userModules = auth()->user() && auth()->user()->role
+                ? auth()->user()->role->permissions()->pluck('name')->toArray()
+                : [];
+            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
+        @endphp
+        <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.warehouse') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -49,17 +55,19 @@
             </a>
 
             <!-- 6. Data Master -->
-            <a href="{{ route('admin.master-data') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'master-data' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                </svg>
-                <span class="text-sm font-medium">Data Master</span>
-            </a>
+            @if($isSuperAdmin || in_array('module_master_data', $userModules))
+                <a href="{{ route('admin.master-data') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'master-data' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                    </svg>
+                    <span class="text-sm font-medium">Data Master</span>
+                </a>
+            @endif
         </nav>
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between">
+    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-3">
             @php
                 $userName = auth()->user()->name ?? 'User';

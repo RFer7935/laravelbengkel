@@ -1,13 +1,19 @@
-<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 z-20">
+<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen sticky top-0 z-20">
     <!-- Sidebar Brand Header -->
-    <div>
+    <div class="flex flex-col flex-1 min-h-0">
         <div class="mb-10 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
         </div>
 
         <!-- Sidebar Navigation Menu -->
-        <nav class="space-y-1.5">
+        @php
+            $userModules = auth()->user() && auth()->user()->role
+                ? auth()->user()->role->permissions()->pluck('name')->toArray()
+                : [];
+            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
+        @endphp
+        <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.cashier') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -33,30 +39,48 @@
             </a>
 
             <!-- 3. Inventaris -->
-            <div class="flex items-center justify-between px-4 py-3 text-emerald-100/50 rounded-xl cursor-not-allowed select-none">
-                <div class="flex items-center gap-3">
+            @if($isSuperAdmin || in_array('module_master_data', $userModules))
+                <a href="{{ route('admin.master-data') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'master-data' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
                     </svg>
                     <span class="text-sm font-medium">Inventaris</span>
+                </a>
+            @else
+                <div class="flex items-center justify-between px-4 py-3 text-emerald-100/50 rounded-xl cursor-not-allowed select-none">
+                    <div class="flex items-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                        </svg>
+                        <span class="text-sm font-medium">Inventaris</span>
+                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
                 </div>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                </svg>
-            </div>
+            @endif
 
-            <!-- 4. Laporan (Locked) -->
-            <div class="flex items-center justify-between px-4 py-3 text-emerald-100/50 rounded-xl cursor-not-allowed select-none">
-                <div class="flex items-center gap-3">
+            <!-- 4. Laporan -->
+            @if($isSuperAdmin || in_array('module_laporan', $userModules))
+                <a href="{{ route('admin.report') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'laporan' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
                     </svg>
                     <span class="text-sm font-medium">Laporan</span>
+                </a>
+            @else
+                <div class="flex items-center justify-between px-4 py-3 text-emerald-100/50 rounded-xl cursor-not-allowed select-none">
+                    <div class="flex items-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
+                        </svg>
+                        <span class="text-sm font-medium">Laporan</span>
+                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
                 </div>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                </svg>
-            </div>
+            @endif
 
             <!-- 5. Pengeluaran -->
             <a href="{{ route('cashier.expense') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'pengeluaran' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
@@ -98,7 +122,7 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between">
+    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-3">
             @php
                 $userName = auth()->user()->name ?? 'User';

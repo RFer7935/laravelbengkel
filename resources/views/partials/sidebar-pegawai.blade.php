@@ -1,13 +1,19 @@
-<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 z-20">
+<aside class="w-64 lg:w-72 bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen sticky top-0 z-20">
     <!-- Sidebar Brand Header -->
-    <div>
+    <div class="flex flex-col flex-1 min-h-0">
         <div class="mb-10 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Pegawai</p>
         </div>
 
         <!-- Sidebar Navigation Menu -->
-        <nav class="space-y-1.5">
+        @php
+            $userModules = auth()->user() && auth()->user()->role
+                ? auth()->user()->role->permissions()->pluck('name')->toArray()
+                : [];
+            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
+        @endphp
+        <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.pegawai') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -17,13 +23,15 @@
             </a>
 
             <!-- 2. Antrean Servis -->
-            <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
-                </svg>
-                <span class="text-sm font-medium">Antrean Servis</span>
-            </a>
+            @if($isSuperAdmin || in_array('module_pos', $userModules))
+                <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
+                    </svg>
+                    <span class="text-sm font-medium">Antrean Servis</span>
+                </a>
+            @endif
 
             <!-- 3. Riwayat Pengerjaan -->
             <a href="{{ route('pegawai.riwayat') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'riwayat' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
@@ -45,7 +53,7 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between">
+    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-3">
             @php
                 $userName = auth()->user()->name ?? 'User';
