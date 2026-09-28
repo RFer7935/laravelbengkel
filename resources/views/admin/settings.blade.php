@@ -322,9 +322,58 @@
                         </tbody>
                     </table>
                 </div>
-            </section>
-        </div>
-    <!-- Announcement Modal (Revisi #11) -->
+             </section>
+
+             <!-- Full Width Section: PIN Otorisasi Void (D10) -->
+             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                 <div class="p-6 border-b border-slate-100">
+                     <div class="flex justify-between items-center">
+                         <div>
+                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">PIN Otorisasi Void</h3>
+                             <p class="text-slate-400 text-[11px] mt-0.5 font-medium">PIN 4–8 digit untuk otorisasi void transaksi/penjualan. Hanya super admin yang dapat mengaturnya. PIN tidak pernah ditampilkan.</p>
+                         </div>
+                         <button onclick="saveVoidPin()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1 transition-all shadow-md cursor-pointer">
+                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                 <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                             </svg>
+                             <span>Simpan PIN</span>
+                         </button>
+                     </div>
+                 </div>
+                 <div class="p-6 space-y-6">
+                     <div class="bg-slate-50/50 rounded-xl p-4 flex items-center justify-between">
+                         <div class="flex items-center gap-3">
+                             <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                             <span class="text-xs font-semibold text-slate-600" id="void-pin-status">Status: PIN belum diatur</span>
+                         </div>
+                     </div>
+                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div>
+                             <label for="pin-current" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Saat Ini</label>
+                             <input type="password" id="pin-current" readonly value="••••••••"
+                                 class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                 placeholder="PIN tidak pernah ditampilkan">
+                         </div>
+                         <div class="md:col-span-2 flex items-end gap-4">
+                             <div class="flex-1">
+                                 <label for="pin-new" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Baru (4–8 digit)</label>
+                                 <input type="password" id="pin-new" inputmode="numeric" pattern="\d{4,8}" maxlength="8"
+                                     class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                     placeholder="Masukkan PIN baru">
+                             </div>
+                             <div class="flex-1">
+                                 <label for="pin-confirm" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Konfirmasi PIN Baru</label>
+                                 <input type="password" id="pin-confirm" inputmode="numeric" pattern="\d{4,8}" maxlength="8"
+                                     class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                     placeholder="Ketik ulang PIN baru">
+                             </div>
+                         </div>
+                     </div>
+                 </div>
+             </section>
+
+         </div>
+     <!-- Announcement Modal (Revisi #11) -->
     <div id="announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
@@ -1625,6 +1674,51 @@
         }
 
         // ===== TAX SETTING (PPN) =====
+        // (loadTaxSetting / saveTaxSetting stay as-is)
+
+        // ===== VOID PIN (D10) =====
+        function saveVoidPin() {
+            const newPin = document.getElementById("pin-new").value.trim();
+            const confirmPin = document.getElementById("pin-confirm").value.trim();
+
+            if (!newPin || !confirmPin) {
+                showToast("PIN baru dan konfirmasi harus diisi.");
+                return;
+            }
+            if (newPin !== confirmPin) {
+                showToast("PIN baru dan konfirmasi tidak cocok.");
+                return;
+            }
+            if (!/^\d{4,8}$/.test(newPin)) {
+                showToast("PIN harus terdiri dari 4–8 digit angka.");
+                return;
+            }
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch('/api/me/void-pin', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ pin: newPin })
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(data => {
+                showToast(data.message || 'PIN otorisasi void berhasil disimpan.');
+                document.getElementById("pin-new").value = "";
+                document.getElementById("pin-confirm").value = "";
+                document.getElementById("pin-current").value = "••••••••";
+                document.getElementById("void-pin-status").textContent = "Status: PIN telah diatur";
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menyimpan PIN otorisasi void.");
+            });
+        }
         function loadTaxSetting() {
             fetch('/api/tax-settings')
                 .then(r => {

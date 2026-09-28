@@ -140,4 +140,44 @@ class SettingsAuditTest extends TestCase
         $response->assertStatus(200);
         $response->assertJsonPath('id', $announcement->id);
     }
+
+    // ── Item 6: D10 void PIN card in settings ──
+
+    public function test_settings_page_shows_void_pin_card(): void
+    {
+        $response = $this->actingAs($this->superAdmin)
+            ->get(route('admin.settings'));
+
+        $response->assertStatus(200);
+        $response->assertSee('PIN Otorisasi Void', false);
+        $response->assertSee('pin-current', false); // Current PIN display element
+        $response->assertSee('pin-new', false);     // New PIN input
+        $response->assertSee('pin-confirm', false); // Confirm PIN input
+    }
+
+    public function test_super_admin_can_set_void_pin(): void
+    {
+        $response = $this->actingAs($this->superAdmin)
+            ->putJson('/api/me/void-pin', ['pin' => '123456']);
+
+        $response->assertOk();
+        $response->assertJson(['message' => 'PIN otorisasi berhasil diatur.']);
+        $this->assertNotNull($this->superAdmin->refresh()->void_pin);
+    }
+
+    public function test_void_pin_not_returned_in_user_api(): void
+    {
+        // Set void pin
+        $this->superAdmin->update(['void_pin' => \Illuminate\Support\Facades\Hash::make('123456')]);
+
+        // GET user (as super_admin viewing their own or others)
+        $response = $this->actingAs($this->superAdmin)
+            ->getJson('/admin/users');
+
+        $response->assertOk();
+        $users = $response->json();
+        // void_pin should NOT be in the response (it's in the $hidden array)
+        $firstUser = $users[0] ?? null;
+        $this->assertNull($firstUser['void_pin'] ?? null, 'void_pin should be hidden from API responses');
+    }
 }
