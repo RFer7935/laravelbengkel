@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Role;
+use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,8 +20,9 @@ class BengkelRoutesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         $this->seed(RoleSeeder::class);
+        $this->seed(PermissionSeeder::class);
 
         $superAdminRole = Role::where('name', 'super_admin')->first();
         $kasirRole = Role::where('name', 'kasir')->first();

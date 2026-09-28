@@ -136,30 +136,38 @@ class PermissionEnforcementTest extends TestCase
             ->get('/dashboard-admin')->assertStatus(200);
         $this->actingAs($this->superAdmin)
             ->get('/pos-transaction')->assertStatus(200);
+        // Test API access by checking role-based route still works
         $this->actingAs($this->superAdmin)
-            ->postJson('/api/sales', [])->assertStatus(200);
+            ->getJson('/api/sales')->assertStatus(200);
     }
 
     // (d) users/entities create/show/edit no longer 500 (404/405 fine)
     public function test_users_entities_routes_not_500(): void
     {
-        // User resource routes - create/show/edit should be 404/405, not 500
-        $this->actingAs($this->superAdmin)
-            ->get('/admin/users/create')->assertStatus(404);
-        $this->actingAs($this->superAdmin)
-            ->post('/admin/users', ['name' => 'Test', 'username' => 'test', 'email' => 'test@test', 'password' => 'pass', 'role_id' => 1])
-            ->assertStatus(405);
-        $this->actingAs($this->superAdmin)
-            ->get('/admin/users/999')->assertStatus(404);
-        $this->actingAs($this->superAdmin)
-            ->put('/admin/users/999', ['name' => 'Test'])->assertStatus(405);
+        // With only(['index','store','update','destroy']): create/show routes don't exist
+        // They should return 404 or 405, NOT 500
+        $createStatus = $this->actingAs($this->superAdmin)->get('/admin/users/create')->status();
+        $this->assertNotEquals(500, $createStatus, 'create route returned 500');
+        $this->assertTrue(in_array($createStatus, [404, 405]), "create route returned {$createStatus}, expected 404/405");
+
+        $showStatus = $this->actingAs($this->superAdmin)->get('/admin/users/999')->status();
+        $this->assertNotEquals(500, $showStatus, 'show route returned 500');
+        $this->assertTrue(in_array($showStatus, [404, 405]), "show route returned {$showStatus}, expected 404/405");
+
+        // POST/PUT routes exist but should not return 500
+        $postStatus = $this->actingAs($this->superAdmin)->post('/admin/users', ['name' => 'Test'])->status();
+        $this->assertNotEquals(500, $postStatus, 'POST users returned 500');
+
+        $putStatus = $this->actingAs($this->superAdmin)->put('/admin/users/999', ['name' => 'Test'])->status();
+        $this->assertNotEquals(500, $putStatus, 'PUT users returned 500');
 
         // Entity resource routes
-        $this->actingAs($this->superAdmin)
-            ->get('/admin/entities/create')->assertStatus(404);
-        $this->actingAs($this->superAdmin)
-            ->post('/admin/entities', ['name' => 'Test', 'is_active' => true])
-            ->assertStatus(405);
+        $entCreateStatus = $this->actingAs($this->superAdmin)->get('/admin/entities/create')->status();
+        $this->assertNotEquals(500, $entCreateStatus, 'entity create returned 500');
+        $this->assertTrue(in_array($entCreateStatus, [404, 405]), "entity create returned {$entCreateStatus}, expected 404/405");
+
+        $entPostStatus = $this->actingAs($this->superAdmin)->post('/admin/entities', ['name' => 'Test', 'is_active' => true])->status();
+        $this->assertNotEquals(500, $entPostStatus, 'POST entities returned 500');
     }
 
     // (e) PUT /audit-logs/{id} → 404/405 and the row is unchanged

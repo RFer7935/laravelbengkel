@@ -15,24 +15,26 @@ Route::get('/choose-role', function () {
 })->name('choose-role');
 
 Route::middleware(['auth'])->group(function () {
-    Route::middleware('role:super_admin')->group(function () {
+    Route::middleware('role:permission:module_dashboard_admin')->group(function () {
         Route::get('/dashboard-admin', function () {
             return view('dashboard-admin');
         })->name('dashboard.admin');
     });
 
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_dashboard_kasir')->group(function () {
         Route::get('/dashboard-cashier', function () {
             return view('dashboard-cashier');
         })->name('dashboard.cashier');
     });
 
-    Route::middleware('role:super_admin,pegawai')->group(function () {
+    Route::middleware('role:permission:module_dashboard_pegawai')->group(function () {
         Route::get('/dashboard-pegawai', function () {
             return view('dashboard-pegawai');
         })->name('dashboard.pegawai');
+    });
 
-        // Modul Pegawai — halaman yang pernah 404 karena rute tidak pernah terdaftar.
+    // Modul Pegawai — halaman yang pernah 404 karena rute tidak pernah terdaftar.
+    Route::middleware('role:permission:module_pos')->group(function () {
         Route::get('/pegawai/antrean', function () {
             return view('pegawai.antrean');
         })->name('pegawai.antrean');
@@ -40,36 +42,47 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pegawai/riwayat', function () {
             return view('pegawai.riwayat');
         })->name('pegawai.riwayat');
+    });
 
+    Route::middleware('role:permission:module_gudang')->group(function () {
         Route::get('/pegawai/stok', function () {
             return view('pegawai.stok');
         })->name('pegawai.stok');
     });
 
     // Modul Staf Gudang
-    Route::middleware('role:super_admin,gudang')->group(function () {
+    Route::middleware('role:permission:module_dashboard_gudang')->group(function () {
         Route::get('/dashboard-warehouse', function () {
             return view('dashboard-warehouse');
         })->name('dashboard.warehouse');
+    });
 
+    Route::middleware('role:permission:module_penerimaan')->group(function () {
         Route::get('/warehouse/receiving', function () {
             return view('warehouse.receiving');
         })->name('warehouse.receiving');
+    });
 
+    Route::middleware('role:permission:module_rak')->group(function () {
         Route::get('/warehouse/rack', function () {
             return view('warehouse.rack');
         })->name('warehouse.rack');
+    });
 
+    Route::middleware('role:permission:module_stok_opname')->group(function () {
         Route::get('/warehouse/stock-opname', function () {
             return view('warehouse.stock-opname');
         })->name('warehouse.stock-opname');
+    });
 
+    Route::middleware('role:permission:module_laporan_stok')->group(function () {
         Route::get('/warehouse/stock-report', function () {
             return view('warehouse.stock-report');
         })->name('warehouse.stock-report');
+    });
 
-        // ═════ M6 Warehouse API ═════
-        Route::prefix('api/warehouse')->group(function () {
+// ═════ M6 Warehouse API ═════
+        Route::middleware('role:permission:module_gudang')->prefix('api/warehouse')->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
             Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
@@ -100,8 +113,8 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
             // Retur mengubah utang usaha (2-1101) dan persediaan (1-2010) —
-            // eksplisit role-restricted, sejalan pola rute retur penjualan.
-            Route::middleware('role:super_admin,gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
+            // eksplisit role-restricted, sejalin pola rute retur penjualan.
+            Route::middleware('role:permission:module_gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
             Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
             Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
             Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
@@ -110,29 +123,35 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Modul Kasir - HR & OPEX + Customer Management
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_pos')->group(function () {
         Route::get('/pos-transaction', function () {
             return view('pos-transaction');
         })->name('pos.transaction');
+    });
 
+    Route::middleware('role:permission:module_expense')->group(function () {
         Route::get('/cashier/expense', function () {
             return view('cashier.expense');
         })->name('cashier.expense');
+    });
 
-        // cashier/attendance.blade.php had NO route registered anywhere -- the page has
-        // existed and been worked on (including its kasbon click-to-edit) but was never
-        // reachable. All the endpoints it calls (employees, attendances(+bulk), kasbons)
-        // were verified to exist before adding this route.
+    // cashier/attendance.blade.php had NO route registered anywhere -- the page has
+    // existed and been worked on (including its kasbon click-to-edit) but was never
+    // reachable. All the endpoints it calls (employees, attendances(+bulk), kasbons)
+    // were verified to exist before adding this route.
+    Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::get('/cashier/attendance', function () {
             return view('cashier.attendance');
         })->name('cashier.attendance');
+    });
 
+    Route::middleware('role:permission:module_pelanggan')->group(function () {
         Route::get('/admin/customer', function () {
             return view('admin.customer');
         })->name('admin.customer');
     });
 
-    // Modul Admin - HR & OPEX
+    // Modul Admin - HR & OPEX (super_admin only)
     Route::middleware('role:super_admin')->group(function () {
         Route::get('/admin/employee', function () {
             return view('admin.employee');
@@ -177,7 +196,7 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('/admin/entities', EntityController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // GET /audit-logs (admin only) - removed PUT route per audit log immutability requirement
-        Route::middleware('role:super_admin')->group(function () {
+        Route::middleware('role:permission:module_audit_log')->group(function () {
             Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         });
     });
@@ -200,30 +219,29 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Modul Admin & Gudang - Master Data
-    Route::middleware('role:super_admin,gudang')->group(function () {
+    Route::middleware('role:permission:module_master_data')->group(function () {
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
         })->name('admin.master-data');
     });
 
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_master_data')->group(function () {
         Route::resource('/products', ProductController::class)->only(['index', 'show']);
     });
 
-    Route::middleware('role:super_admin,gudang')->group(function () {
+    Route::middleware('role:permission:module_gudang')->group(function () {
         Route::post('/stock/move', [StockController::class, 'move'])->name('stock.move');
         Route::post('/stock/opname', [StockController::class, 'opname'])->name('stock.opname');
     });
 
     // API alerts (accessible to all authenticated roles)
     Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock');
-});
 
-// ===== M2-M3 API Routes: Master Data & Price Engine =====
+    // ===== M2-M3 API Routes: Master Data & Price Engine =====
 // Auth required for all /api routes. Unauthenticated JSON requests get 401.
 Route::middleware('auth')->prefix('api')->group(function () {
     // Master Data (admin/master-data = super_admin, gudang)
-    Route::middleware('role:super_admin,gudang')->group(function () {
+    Route::middleware('role:permission:module_master_data')->group(function () {
         Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
         Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
         Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
@@ -235,40 +253,40 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // Products (pos-transaction, master-data, catalog, warehouse views)
-    Route::middleware('role:super_admin,kasir,gudang')->group(function () {
+    Route::middleware('role:permission:module_master_data')->group(function () {
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
         Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
 
     // ===== M4: Customer Management =====
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_pelanggan')->group(function () {
         Route::apiResource('customers', \App\Http\Controllers\Api\CustomerController::class);
         Route::get('customers/{customer}/history', [\App\Http\Controllers\Api\CustomerController::class, 'history']);
     });
 
     // ===== M1 & POS: Transaction & FIFO =====
     // Sales index/show → pos-transaction, dashboard-cashier, pegawai/riwayat, pegawai/antrean
-    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+    Route::middleware('role:permission:module_pos')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
     // Sales store → pos-transaction only
-    Route::middleware('role:super_admin,kasir')->post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store']);
-    Route::middleware('role:super_admin,kasir')->get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales']);
-    Route::middleware('role:super_admin,kasir')->get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn']);
-    Route::middleware('role:super_admin,kasir')->post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void']);
-    Route::middleware('role:super_admin,kasir')->put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update']);
-    Route::middleware('role:super_admin,kasir')->put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus']);
+    Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store'])->middleware('role:permission:module_pos');
+    Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales'])->middleware('role:permission:module_pos');
+    Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn'])->middleware('role:permission:module_pos');
+    Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
+    Route::put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update'])->middleware('role:permission:module_pos');
+    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos');
 
     // Retur penjualan (B2) - returns credit financial records
-    Route::middleware('role:super_admin,kasir')->post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store']);
+    Route::post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store'])->middleware('role:permission:module_pos');
 
     // Returns index/show - no view consumer, super_admin only
     Route::middleware('role:super_admin')->group(function () {
         Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
         Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
     });
-    Route::middleware('role:super_admin,kasir')->get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available']);
+    Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available'])->middleware('role:permission:module_pos');
 
     // ===== M7: Human Resource (HRIS) =====
     // Payroll preview must come before apiResource payrolls (route matching order)
@@ -284,17 +302,17 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // Employees and me/employee (dashboard-pegawai, admin/employee, cashier views)
-    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+    Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
         Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
     });
 
-    // Attendances: read open to all authenticated, write restricted to super_admin,kasir
+    // Attendances: read open to all authenticated, write restricted to kasir
     Route::middleware('auth')->group(function () {
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
     });
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::post('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'store']);
         Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
         Route::put('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'update']);
@@ -307,12 +325,12 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // Kasbons (admin/employee, dashboard-pegawai, cashier/attendance, dashboard-cashier)
-    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+    Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
     });
-    Route::middleware('role:super_admin,kasir')->put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
+    Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update'])->middleware('role:permission:module_karyawan');
 
     // Debts (admin/employee only)
     Route::middleware('role:super_admin')->group(function () {
@@ -329,7 +347,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     // ===== M8: OPEX / Expense Management =====
     // Kasir can CRUD and view stats; only super_admin can approve/reject
-    Route::middleware('role:super_admin,kasir')->group(function () {
+    Route::middleware('role:permission:module_expense')->group(function () {
         Route::get('expenses/entities', [\App\Http\Controllers\Api\ExpenseController::class, 'entities']);
         Route::get('expenses/recap', [\App\Http\Controllers\Api\ExpenseController::class, 'recap']);
         Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
@@ -347,7 +365,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('reports/sales-recap', [\App\Http\Controllers\Api\ReportController::class, 'salesRecap']);
         Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
     });
-    Route::middleware('role:super_admin,pegawai')->get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual']);
+    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual'])->middleware('role:permission:module_gudang');
 
     // ===== Server Health Monitoring =====
     Route::middleware('role:super_admin')->group(function () {
@@ -407,8 +425,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // ===== Tax Settings (global PPN rate) =====
-    Route::middleware('role:super_admin,kasir')->get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index']);
-    Route::middleware('role:super_admin')->put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update']);
+    Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index'])->middleware('role:permission:module_pengaturan');
+    Route::put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update'])->middleware('role:super_admin');
 });
 
 require __DIR__.'/auth.php';
