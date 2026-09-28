@@ -753,4 +753,74 @@ class RepairBookkeepingTest extends TestCase
             $response->assertStatus(200, "C32: {$endpoint} should not 500 without from/to");
         }
     }
+
+    // === C13 Test: Only super_admin can approve expenses ===
+    public function test_expense_approve_requires_super_admin(): void
+    {
+        // Create a valid expense first (super_admin creates and approves)
+        $this->actingAs($this->superAdminUser);
+        $expense = \App\Models\Expense::create([
+            'description' => 'Test expense',
+            'category' => 'Alat Tulis',
+            'amount' => 10000,
+            'allocation_type' => 'Dibagi Rata',
+            'expense_date' => now()->format('Y-m-d'),
+            'entity_id' => $this->entity->id,
+            'status' => 'pending',
+            'created_by' => $this->superAdminUser->id,
+        ]);
+
+        // Kasir tries to approve (should be 403)
+        $this->actingAs($this->gudangUser);
+        $response = $this->postJson("/api/expenses/{$expense->id}/approve");
+        $response->assertStatus(403, 'C13: kasir cannot approve expense');
+    }
+
+    // === C24 Test: Expense category validation at create/update ===
+    public function test_expense_category_validation_on_create(): void
+    {
+        $this->actingAs($this->superAdminUser);
+
+        // Invalid category 'Sewa' (not in CATEGORY_ACCOUNT)
+        $response = $this->postJson('/api/expenses', [
+            'description' => 'Sewa gudang',
+            'category' => 'Sewa', // Invalid!
+            'amount' => 5000000,
+            'allocation_type' => 'Dibagi Rata',
+            'expense_date' => now()->format('Y-m-d'),
+            'entity_id' => $this->entity->id,
+        ]);
+
+        $response->assertStatus(422, 'C24: invalid category should 422');
+        $response->assertJsonStructure(['message']);
+        $this->assertStringContainsString('tidak valid', strtolower($response->json('message')),
+            'C24: error should mention invalid category');
+    }
+
+    public function test_expense_category_validation_on_update(): void
+    {
+        $this->actingAs($this->superAdminUser);
+
+        // First create a valid expense
+        $expense = \App\Models\Expense::create([
+            'description' => 'Test expense',
+            'category' => 'Alat Tulis',
+            'amount' => 10000,
+            'allocation_type' => 'Dibagi Rata',
+            'expense_date' => now()->format('Y-m-d'),
+            'entity_id' => $this->entity->id,
+            'status' => 'pending',
+            'created_by' => $this->superAdminUser->id,
+        ]);
+
+        // Update with invalid category
+        $response = $this->putJson("/api/expenses/{$expense->id}", [
+            'category' => 'Sewa', // Invalid!
+        ]);
+
+        $response->assertStatus(422, 'C24: invalid category update should 422');
+        $response->assertJsonStructure(['message']);
+        $this->assertStringContainsString('tidak valid', strtolower($response->json('message')),
+            'C24: update error should mention invalid category');
+    }
 }

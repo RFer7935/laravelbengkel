@@ -60,7 +60,12 @@ class ExpenseController extends Controller
     {
         $validated = $request->validate([
             'description'     => 'required|string|max:255',
-            'category'        => 'required|string|max:100',
+            'category'        => ['required', 'string', 'max:100', function ($attribute, $value, $fail) {
+                // C24: Validate category against ExpenseJournalService::CATEGORY_ACCOUNT at store time.
+                if (!array_key_exists($value, \App\Services\ExpenseJournalService::CATEGORY_ACCOUNT)) {
+                    $fail("Kategori '{$value}' tidak valid — pilih dari kategori yang tersedia.");
+                }
+            }],
             'amount'          => 'required|numeric|min:0',
             'allocation_type' => 'required|string|max:50',
             'expense_date'    => 'required|date',
@@ -97,7 +102,12 @@ class ExpenseController extends Controller
 
         $validated = $request->validate([
             'description'     => 'string|max:255',
-            'category'        => 'string|max:100',
+            'category'        => ['sometimes', 'string', 'max:100', function ($attribute, $value, $fail) {
+                // C24: Validate category against ExpenseJournalService::CATEGORY_ACCOUNT at update time.
+                if (!array_key_exists($value, \App\Services\ExpenseJournalService::CATEGORY_ACCOUNT)) {
+                    $fail("Kategori '{$value}' tidak valid — pilih dari kategori yang tersedia.");
+                }
+            }],
             'amount'          => 'numeric|min:0',
             'allocation_type' => 'string|max:50',
             'expense_date'    => 'date',

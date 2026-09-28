@@ -329,14 +329,16 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // ===== M8: OPEX / Expense Management =====
+    // Kasir can CRUD and view stats; only super_admin can approve/reject
     Route::middleware('role:super_admin,kasir')->group(function () {
         Route::get('expenses/entities', [\App\Http\Controllers\Api\ExpenseController::class, 'entities']);
         Route::get('expenses/recap', [\App\Http\Controllers\Api\ExpenseController::class, 'recap']);
         Route::get('expenses/stats', [\App\Http\Controllers\Api\ExpenseController::class, 'stats']);
-        Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve']);
-        Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject']);
         Route::apiResource('expenses', \App\Http\Controllers\Api\ExpenseController::class);
     });
+    // C13: approve/reject only for super_admin
+    Route::post('expenses/{expense}/approve', [\App\Http\Controllers\Api\ExpenseController::class, 'approve'])->middleware('role:super_admin');
+    Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Api\ExpenseController::class, 'reject'])->middleware('role:super_admin');
 
     // ===== M9: Reports & Analytics =====
     Route::middleware('role:super_admin')->group(function () {
