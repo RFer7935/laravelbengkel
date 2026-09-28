@@ -10,13 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * PUT /audit-logs/{auditLog} is new, added per the user's final "semua data harus
- * bisa diedit" decision applied explicitly to the Log Audit table too. This is a
- * real audit-trail tradeoff (an editable audit log is no longer proof of what
- * happened, only a record of what it currently says happened) -- see the comment on
- * AuditLogController::update() -- so this test suite exists to prove the guard
- * (super_admin only, same as the rest of /admin/settings) actually holds, not just
- * that a normal edit works.
+ * Audit logs are immutable per C14. The settings page table is now read-only
+ * (data-readonly-table). B1 removed the PUT /audit-logs route from routes/web.php.
+ * Update endpoint is disabled/removed, returning 404, 405, or 410.
  */
 class AuditLogUpdateGuardTest extends TestCase
 {
@@ -46,31 +42,23 @@ class AuditLogUpdateGuardTest extends TestCase
         ], $overrides));
     }
 
-    public function test_super_admin_can_edit_action_field()
+    public function test_audit_log_update_is_immutable()
     {
         $log = $this->makeLog();
 
+        // Route was removed by B1, so super_admin gets 404/405 (or 410 if controller called)
         $res = $this->actingAs($this->superAdmin)->putJson("/audit-logs/{$log->id}", [
             'action' => 'delete',
         ]);
 
-        $res->assertOk();
-        $this->assertEquals('delete', $log->fresh()->action);
+        // Status should be one of: 404 (route removed), 405 (method not allowed), 410 (gone)
+        $this->assertContains($res->status(), [404, 405, 410],
+            'PUT /audit-logs/{id} should be disabled (404/405/410), log edit should fail');
+        // Log should remain unchanged
+        $this->assertEquals('update', $log->fresh()->action, 'Log should remain unchanged');
     }
 
-    public function test_super_admin_can_edit_module_field()
-    {
-        $log = $this->makeLog();
-
-        $res = $this->actingAs($this->superAdmin)->putJson("/audit-logs/{$log->id}", [
-            'module' => 'kasbon',
-        ]);
-
-        $res->assertOk();
-        $this->assertEquals('kasbon', $log->fresh()->module);
-    }
-
-    public function test_role_without_access_is_rejected()
+    public function test_audit_log_update_for_kasir_is_rejected()
     {
         $log = $this->makeLog();
 
@@ -78,18 +66,20 @@ class AuditLogUpdateGuardTest extends TestCase
             'action' => 'delete',
         ]);
 
-        $res->assertStatus(403);
-        $this->assertEquals('update', $log->fresh()->action);
+        // Route was removed by B1, so either 404 (route gone) or 403 (role guard)
+        $this->assertContains($res->status(), [404, 403],
+            'PUT /audit-logs/{id} should be blocked for kasir (404 route removed or 403 forbidden)');
+        $this->assertEquals('update', $log->fresh()->action, 'Log should remain unchanged');
     }
 
-    public function test_guest_is_redirected_to_login()
+    public function test_audit_log_index_returns_html_for_html_request()
     {
-        // This route sits behind the outer 'auth' middleware group (unlike
-        // sales/kasbons/attendance-write/COA), so a guest gets redirected, not 403.
         $log = $this->makeLog();
 
-        $res = $this->put("/audit-logs/{$log->id}", ['action' => 'delete']);
+        $res = $this->actingAs($this->superAdmin)->get('/audit-logs', ['Accept' => 'text/html']);
 
-        $res->assertRedirect(route('login'));
+        $res->assertStatus(200);
+        $res->assertHeader('Content-Type', 'text/html; charset=utf-8');
+        $res->assertSee('Log Audit', false);
     }
 }

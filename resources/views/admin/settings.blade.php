@@ -1,4 +1,8 @@
 @include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro'])
+<style>
+    [data-tab-panel] { display: none; }
+    [data-tab-panel]:first-child { display: block; }
+</style>
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -23,13 +27,48 @@
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Pengaturan Sistem & Keamanan</h2>
                     <p class="text-slate-500 text-sm mt-1">Kelola data akun pengguna (RBAC) dan pantau log audit aktivitas keamanan sistem.</p>
                 </div>
-            </div>
+             </div>
+
+            <!-- Tab Navigation (B2-6c) -->
+            <nav id="settings-tabs" class="flex -mx-8 sm:-mx-6 md:mx-0 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden shrink-0">
+                <div class="px-4 py-3 overflow-x-auto">
+                    <div class="flex gap-2 min-w-max">
+                        <button type="button" onclick="switchTab('akun')" data-tab="akun"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            bg-emerald-50 text-emerald-700 border border-emerald-200">Akun Pengguna</button>
+                        <button type="button" onclick="switchTab('ringkasan')" data-tab="ringkasan"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Ringkasan Sistem</button>
+                        <button type="button" onclick="switchTab('gudang')" data-tab="gudang"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Gudang</button>
+                        <button type="button" onclick="switchTab('akun-akuntansi')" data-tab="akun-akuntansi"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Akun Akuntansi</button>
+                        <button type="button" onclick="switchTab('pajak')" data-tab="pajak"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Pajak (PPN)</button>
+                        <button type="button" onclick="switchTab('pengumuman')" data-tab="pengumuman"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Pengumuman</button>
+                        <button type="button" onclick="switchTab('hak-akses')" data-tab="hak-akses"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Hak Akses</button>
+                        <button type="button" onclick="switchTab('log-audit')" data-tab="log-audit"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Log Audit</button>
+                        <button type="button" onclick="switchTab('pin-void')" data-tab="pin-void"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">PIN Void</button>
+                    </div>
+                </div>
+            </nav>
 
             <!-- Split Layout -->
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
                 
                 <!-- Left: User Accounts Management (Col Span 2) -->
-                <div class="xl:col-span-2 space-y-6">
+                <div class="xl:col-span-2 space-y-6" data-tab-panel="akun">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
                         <div class="flex justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
@@ -67,7 +106,7 @@
                 </div>
 
                 <!-- Right: Quick Stats & Audit Summary -->
-                <div class="space-y-6">
+                <div class="space-y-6" data-tab-panel="ringkasan">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ringkasan Sistem</h3>
                         <div class="divide-y divide-slate-50 text-xs font-semibold text-slate-600">
@@ -79,7 +118,7 @@
             </div>
 
             <!-- Full Width Section: Entity / Pemilik Management (M1-1) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
@@ -119,7 +158,7 @@
             </section>
 
             <!-- Full Width Section: Chart of Accounts (M10) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="akun-akuntansi">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
@@ -179,7 +218,7 @@
             </section>
 
             <!-- Full Width Section: Pajak (PPN) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pajak">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Pajak (PPN)</h3>
@@ -212,7 +251,7 @@
                     </div>
                 </div>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6" data-tab-panel="pengumuman">
                 <div class="flex justify-between items-center border-b border-slate-100 pb-4">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
@@ -252,7 +291,7 @@
             </section>
 
             <!-- Full Width Section: Permission Matrix (Revisi #5) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="hak-akses">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
@@ -292,11 +331,11 @@
             </section>
 
             <!-- Full Width Section: Audit Logs -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="log-audit">
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem. Data bersifat tidak dapat diubah.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" id="btn-copy-selected-audit" onclick="copySelectedAuditRows()" disabled
@@ -307,20 +346,13 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/audit-logs">
+                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Log audit bersifat immutable - tidak dapat diedit">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)"></th>
+                                <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)" disabled></th>
                                 <th class="px-6 py-4" data-readonly>Waktu</th>
                                 <th class="px-6 py-4" data-readonly>Pengguna</th>
-                                <!-- Editable per the user's final "semua data harus bisa diedit"
-                                decision, applied explicitly to Log Audit too -- see
-                                AuditLogController::update() for the tradeoff this accepts. -->
-                                <th class="px-6 py-4" data-field="action" data-type="text">Aksi / Tindakan</th>
-                                <!-- "Detail Catatan" is AuditLog::getDetailsAttribute(), derived from
-                                action+module at read time -- not a stored column, so it can't carry
-                                its own data-field. Editing the Aksi cell (a real column) changes what
-                                this text says on next render, same net effect. -->
+                                <th class="px-6 py-4" data-readonly>Aksi / Tindakan</th>
                                 <th class="px-6 py-4" data-readonly>Detail Catatan</th>
                             </tr>
                         </thead>
@@ -329,9 +361,58 @@
                         </tbody>
                     </table>
                 </div>
-            </section>
-        </div>
-    <!-- Announcement Modal (Revisi #11) -->
+             </section>
+
+             <!-- Full Width Section: PIN Otorisasi Void (D10) -->
+             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pin-void">
+                 <div class="p-6 border-b border-slate-100">
+                     <div class="flex justify-between items-center">
+                         <div>
+                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">PIN Otorisasi Void</h3>
+                             <p class="text-slate-400 text-[11px] mt-0.5 font-medium">PIN 4–8 digit untuk otorisasi void transaksi/penjualan. Hanya super admin yang dapat mengaturnya. PIN tidak pernah ditampilkan.</p>
+                         </div>
+                         <button onclick="saveVoidPin()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1 transition-all shadow-md cursor-pointer">
+                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                 <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                             </svg>
+                             <span>Simpan PIN</span>
+                         </button>
+                     </div>
+                 </div>
+                 <div class="p-6 space-y-6">
+                     <div class="bg-slate-50/50 rounded-xl p-4 flex items-center justify-between">
+                         <div class="flex items-center gap-3">
+                             <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                             <span class="text-xs font-semibold text-slate-600" id="void-pin-status">Status: PIN belum diatur</span>
+                         </div>
+                     </div>
+                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div>
+                             <label for="pin-current" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Saat Ini</label>
+                             <input type="password" id="pin-current" readonly value="••••••••"
+                                 class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                 placeholder="PIN tidak pernah ditampilkan">
+                         </div>
+                         <div class="md:col-span-2 flex items-end gap-4">
+                             <div class="flex-1">
+                                 <label for="pin-new" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">PIN Baru (4–8 digit)</label>
+                                 <input type="password" id="pin-new" inputmode="numeric" pattern="\d{4,8}" maxlength="8"
+                                     class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                     placeholder="Masukkan PIN baru">
+                             </div>
+                             <div class="flex-1">
+                                 <label for="pin-confirm" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Konfirmasi PIN Baru</label>
+                                 <input type="password" id="pin-confirm" inputmode="numeric" pattern="\d{4,8}" maxlength="8"
+                                     class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-mono focus:outline-none focus:border-emerald-600"
+                                     placeholder="Ketik ulang PIN baru">
+                             </div>
+                         </div>
+                     </div>
+                 </div>
+             </section>
+
+         </div>
+     <!-- Announcement Modal (Revisi #11) -->
     <div id="announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
@@ -407,12 +488,13 @@
                 </div>
                 <div>
                     <label for="usr-role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Peran Akses (Role)</label>
-                    <select id="usr-role" required
-                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                        <option value="admin">Super Admin / Owner</option>
-                        <option value="kasir">Kasir / Frontdesk</option>
-                        <option value="gudang">Staf Gudang</option>
-                    </select>
+                        <select id="usr-role" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            <option value="admin">Super Admin / Owner</option>
+                            <option value="kasir">Kasir / Frontdesk</option>
+                            <option value="gudang">Staf Gudang</option>
+                            <option value="pegawai">Pegawai</option>
+                        </select>
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
@@ -721,7 +803,7 @@
         }
 
         function loadAuditData() {
-            fetch('/audit-logs')
+            fetch('/audit-logs', { headers: { 'Accept': 'application/json' } })
                 .then(res => {
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     return res.json();
@@ -737,6 +819,7 @@
         function userRoleBadgeHtml(roleName) {
             if (roleName === 'super_admin') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Admin</span>';
             if (roleName === 'kasir') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">Kasir</span>';
+            if (roleName === 'pegawai') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 text-xs font-bold">Pegawai</span>';
             return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-bold">Gudang</span>';
         }
 
@@ -833,6 +916,7 @@
             { value: 'admin', label: 'Admin' },
             { value: 'kasir', label: 'Kasir' },
             { value: 'gudang', label: 'Staf Gudang' },
+            { value: 'pegawai', label: 'Pegawai' },
         ];
         TableRowTools.setOptions('userRoleOptions', userRoleOptions);
 
@@ -868,7 +952,7 @@
 
             auditLogs.forEach((log, idx) => {
                 const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-50/50 transition-colors";
+                tr.className = "hover:bg-slate-50/30 transition-colors";
                 tr.dataset.auditIdx = idx;
                 tr.dataset.id = log.id;
 
@@ -885,70 +969,30 @@
                 };
                 const actionBadge = actionBadgeMap[log.action] || `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase">${log.action}</span>`;
 
+                // Read-only table: no data-field, no data-editable, no click-to-edit
                 tr.innerHTML = `
-                    <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="audit-row-check" onchange="updateCopySelectedAuditState()"></td>
-                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium" data-field="timestamp">${timestamp}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800" data-field="actor">${actor}</td>
-                    <td class="px-6 py-4" data-field="action" data-value="${String(log.action).replace(/"/g, '&quot;')}">${actionBadge}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}" data-field="details">${details}</td>
+                    <td class="px-3 py-4"></td>
+                    <td class="px-6 py-4 text-slate-500 font-mono text-xs whitespace-nowrap font-medium">${timestamp}</td>
+                    <td class="px-6 py-4 font-bold text-slate-800">${actor}</td>
+                    <td class="px-6 py-4">${actionBadge}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium text-xs max-w-sm truncate" title="${details}">${details}</td>
                 `;
-                // 'action' is excluded here -- it's click-to-edit now (wired via the
-                // global data-editable mechanism), so it must not also get a competing
-                // makeCellCopyable click listener on the same <td>.
-                tr.querySelectorAll('[data-field]').forEach(el => {
-                    if (el.dataset.field === 'action') return;
-                    TableRowTools.makeCellCopyable(el, {
-                        getValue: () => el.textContent.trim(),
-                    });
-                });
                 tbody.appendChild(tr);
             });
         }
 
-        // 'action' is click-to-edit (see AuditLogController::update -- per the user's
-        // final "semua data harus bisa diedit" decision). Re-render on save so the
-        // action badge and the derived "Detail Catatan" text (computed from
-        // action+module) both refresh, not just the raw action string.
-        document.getElementById('audit-table-body').closest('table').addEventListener('trt:saved', (e) => {
-            const { recordId, record } = e.detail;
-            const idx = auditLogs.findIndex(x => x.id == recordId);
-            if (idx !== -1 && record) auditLogs[idx] = record;
-            renderAuditTable();
-        });
-
-        // ===== Audit log: copy-only for timestamp/actor/details; action is click-to-edit =====
+        // ===== Audit log: read-only table, no edit capability =====
 
         function toggleSelectAllAuditRows(checkbox) {
-            document.querySelectorAll('#audit-table-body .audit-row-check').forEach(cb => { cb.checked = checkbox.checked; });
-            updateCopySelectedAuditState();
+            // Table is read-only, checkboxes disabled
         }
 
         function updateCopySelectedAuditState() {
-            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
-            const btn = document.getElementById('btn-copy-selected-audit');
-            if (checked.length > 0) {
-                btn.disabled = false;
-                btn.textContent = `Salin ${checked.length} Baris Terpilih`;
-                btn.classList.remove('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                btn.classList.add('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
-            } else {
-                btn.disabled = true;
-                btn.textContent = 'Salin Baris Terpilih';
-                btn.classList.add('border-slate-200', 'text-slate-400', 'cursor-not-allowed');
-                btn.classList.remove('border-emerald-300', 'text-emerald-700', 'hover:bg-emerald-50', 'cursor-pointer');
-            }
+            // Table is read-only, copy button stays disabled
         }
 
         function copySelectedAuditRows() {
-            const checked = document.querySelectorAll('#audit-table-body .audit-row-check:checked');
-            const idxs = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.auditIdx));
-            const rows = idxs.map(i => auditLogs[i]).filter(Boolean).map(log => [
-                log.formatted_timestamp, log.actor_name, log.action, log.details,
-            ]);
-            TableRowTools.copyRowsTSV(
-                ['Waktu', 'Pengguna', 'Aksi', 'Detail Catatan'],
-                rows
-            ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
+            // Table is read-only, copy disabled
         }
 
         function openUserModal() {
@@ -978,65 +1022,82 @@
             const idxVal = document.getElementById("edit-user-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            if (idxVal === "") {
-                // ADD NEW USER
-                fetch('/admin/users', {
-                    method: 'POST',
+            // D10 guard: choosing "Super Admin" requires password confirmation
+            const originalRoleVal = roleVal;
+
+            const doSave = (currentPassword) => {
+                const payload = {
+                    name: fullname,
+                };
+                if (idxVal === "") {
+                    // ADD NEW USER
+                    payload.username = username;
+                    payload.password = password;
+                } else {
+                    // EDIT EXISTING USER
+                    const userObj = users[parseInt(idxVal)];
+                    if (password) payload.password = password;
+                    payload.is_active = userObj.is_active;
+                }
+                payload.role = roleVal;
+                if (currentPassword) payload.current_password = currentPassword;
+
+                const url = idxVal === ""
+                    ? '/admin/users'
+                    : `/admin/users/${users[parseInt(idxVal)].id}`;
+                const method = idxVal === "" ? 'POST' : 'PUT';
+
+                fetch(url, {
+                    method: method,
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({
-                        name: fullname,
-                        username: username,
-                        password: password,
-                        role: roleVal
-                    })
+                    body: JSON.stringify(payload)
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
                     return res.json();
                 })
                 .then(data => {
-                    showToast("Pengguna baru berhasil ditambahkan!");
+                    showToast(idxVal === "" ? "Pengguna baru berhasil ditambahkan!" : "Data pengguna berhasil diperbarui!");
                     closeUserModal();
                     loadUsersData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    showToast(err.message || "Gagal menambahkan pengguna.");
+                    showToast(err.message || "Gagal menyimpan pengguna.");
+                });
+            };
+
+            if (roleVal === 'super_admin') {
+                // Show confirm modal with password field
+                Swal.fire({
+                    title: 'Konfirmasi Hak Admin',
+                    html: `<p class="text-sm text-slate-600 mb-3">Perubahan ini memberikan hak <strong>Super Admin</strong>. Masukkan kata sandi Anda untuk mengonfirmasi:</p><input type="password" id="swal-current-password" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600" placeholder="Kata sandi saat ini" autocomplete="current-password">`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Konfirmasi & Simpan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#006341',
+                    customClass: {
+                        popup: 'rounded-3xl',
+                    },
+                    preConfirm: () => {
+                        const pwd = document.getElementById('swal-current-password').value;
+                        if (!pwd) {
+                            Swal.showValidationMessage('Kata sandi harus diisi');
+                            return null;
+                        }
+                        return pwd;
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        doSave(result.value);
+                    }
                 });
             } else {
-                // EDIT EXISTING USER
-                const idx = parseInt(idxVal);
-                const userObj = users[idx];
-
-                fetch(`/admin/users/${userObj.id}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    },
-                    body: JSON.stringify({
-                        name: fullname,
-                        password: password || undefined,
-                        role: roleVal,
-                        is_active: userObj.is_active
-                    })
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw err; });
-                    return res.json();
-                })
-                .then(data => {
-                    showToast("Data pengguna berhasil diperbarui!");
-                    closeUserModal();
-                    loadUsersData();
-                    loadAuditData();
-                })
-                .catch(err => {
-                    showToast(err.message || "Gagal memperbarui pengguna.");
-                });
+                doSave();
             }
         }
 
@@ -1669,6 +1730,51 @@
         }
 
         // ===== TAX SETTING (PPN) =====
+        // (loadTaxSetting / saveTaxSetting stay as-is)
+
+        // ===== VOID PIN (D10) =====
+        function saveVoidPin() {
+            const newPin = document.getElementById("pin-new").value.trim();
+            const confirmPin = document.getElementById("pin-confirm").value.trim();
+
+            if (!newPin || !confirmPin) {
+                showToast("PIN baru dan konfirmasi harus diisi.");
+                return;
+            }
+            if (newPin !== confirmPin) {
+                showToast("PIN baru dan konfirmasi tidak cocok.");
+                return;
+            }
+            if (!/^\d{4,8}$/.test(newPin)) {
+                showToast("PIN harus terdiri dari 4–8 digit angka.");
+                return;
+            }
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch('/api/me/void-pin', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ pin: newPin })
+            })
+            .then(res => {
+                if (!res.ok) return res.json().then(err => { throw err; });
+                return res.json();
+            })
+            .then(data => {
+                showToast(data.message || 'PIN otorisasi void berhasil disimpan.');
+                document.getElementById("pin-new").value = "";
+                document.getElementById("pin-confirm").value = "";
+                document.getElementById("pin-current").value = "••••••••";
+                document.getElementById("void-pin-status").textContent = "Status: PIN telah diatur";
+            })
+            .catch(err => {
+                showToast(err.message || "Gagal menyimpan PIN otorisasi void.");
+            });
+        }
         function loadTaxSetting() {
             fetch('/api/tax-settings')
                 .then(r => {
@@ -1853,9 +1959,58 @@
             if (res.ok) {
                 loadAnnouncements();
                 showToast('Pengumuman dihapus.');
-            }
-        }
-    </script>
-    @include('partials.footer-scripts')
-</body>
-</html>
+}
+         }
+
+         // ===== Tab Navigation (B2-6c) =====
+         function switchTab(tabName) {
+             const panels = document.querySelectorAll('[data-tab-panel]');
+             const buttons = document.querySelectorAll('[data-tab]');
+
+             // Hide all panels
+             panels.forEach(p => {
+                 if (p.style.display !== 'none') {
+                     p.style.display = 'none';
+                 }
+             });
+
+             // Remove active class from all buttons
+             buttons.forEach(btn => btn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200'));
+
+             // Show the selected panel
+             const panel = document.querySelector(`[data-tab-panel="${tabName}"]`);
+             if (panel) {
+                 panel.style.display = 'block';
+             }
+
+             // Update active button
+             const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
+             if (activeBtn) {
+                 activeBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+             }
+
+             // Update URL hash
+             if (history.pushState) {
+                 history.pushState(null, '', `#${tabName}`);
+             }
+         }
+
+         // Initialize tabs based on URL hash
+         document.addEventListener('DOMContentLoaded', function() {
+             const hash = window.location.hash.substring(1);
+             if (hash && document.querySelector(`[data-tab="${hash}"]`)) {
+                 switchTab(hash);
+             }
+         });
+
+         // Handle browser back/forward buttons
+         window.addEventListener('popstate', function() {
+             const hash = window.location.hash.substring(1);
+             if (hash) {
+                 switchTab(hash);
+             }
+         });
+     </script>
+     @include('partials.footer-scripts')
+ </body>
+ </html>
