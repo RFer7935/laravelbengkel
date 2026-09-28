@@ -243,8 +243,8 @@ class ReceivableSettlementTest extends TestCase
         $this->assertNotNull($journal, 'Journal entry should be created');
         $this->assertJournalBalanced($journal);
 
-        $this->assertEquals(100000, (float) $journal->lines()->where('account_code', '1-1110')->sum('debit'));
-        $this->assertEquals(100000, (float) $journal->lines()->where('account_code', '1-1210')->sum('credit'));
+        $this->assertEquals(100000, (float) $this->lineFor($journal, '1-1110')->debit);
+        $this->assertEquals(100000, (float) $this->lineFor($journal, '1-1210')->credit);
     }
 
     /**
@@ -358,13 +358,16 @@ class ReceivableSettlementTest extends TestCase
         $this->assertJournalBalanced($journal);
 
         // Bank (1-1120) Dr = amount_received - fee
-        $this->assertEquals(247500, (float) $journal->lines()->where('account_code', '1-1120')->sum('debit'));
+        $bankLine = $this->lineFor($journal, '1-1120');
+        $this->assertEquals(247500, (float) $bankLine->debit);
 
-        // Fee account Dr (we need to identify this)
-        // 6-xxxx bank fee
+        // Fee account Dr = 2500 (8-1000 BIAYA LAIN)
+        $feeLine = $this->lineFor($journal, '8-1000');
+        $this->assertEquals(2500, (float) $feeLine->debit);
 
         // 1-1220 Cr = 250000 (full amount)
-        $this->assertEquals(250000, (float) $journal->lines()->where('account_code', '1-1220')->sum('credit'));
+        $kpkLine = $this->lineFor($journal, '1-1220');
+        $this->assertEquals(250000, (float) $kpkLine->credit);
     }
 
     /**

@@ -239,7 +239,8 @@ class CustomerPaymentController extends Controller
                 $amountReceived,
                 $fee > 0 ? $fee : null,
                 $request->bank_account_code,
-                $request->notes
+                $request->notes,
+                $payment->id
             );
 
             // Update bon_status lunas

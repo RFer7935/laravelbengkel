@@ -67,7 +67,7 @@ class CustomerPaymentJournalService
      * Dr bank / Cr 1-1220 (piutang kartu kredit).
      * Jika ada fee: tambahan Dr 8-1000 BIAYA LAIN.
      */
-    public function createForCardSettlement(Sale $sale, float $amountReceived, ?float $feeAmount, string $bankAccountCode, ?string $notes = null): ?JournalEntry
+    public function createForCardSettlement(Sale $sale, float $amountReceived, ?float $feeAmount, string $bankAccountCode, ?string $notes = null, ?int $paymentId = null): ?JournalEntry
     {
         $fee = (float) ($feeAmount ?? 0);
         $bankCredit = $amountReceived - $fee;
@@ -93,16 +93,12 @@ class CustomerPaymentJournalService
         $entry = [
             'entity_id'      => null,
             'reference_type' => CustomerPayment::class,
-            'reference_id'   => $sale->id . '-' . now()->timestamp,
+            'reference_id'   => $paymentId ?? $sale->id,
             'entry_date'     => now()->toDateString(),
             'posting_period' => now()->format('Y-m'),
             'description'    => 'Settlement kartu kredit ' . ($sale->invoice_number ?? "ID {$sale->id}"),
             'created_by'     => auth()->id(),
         ];
-
-        // Use a unique reference for card settlement
-        $entry['reference_type'] = CustomerPayment::class;
-        $entry['reference_id']   = $sale->id . '.cardsettle.' . now()->timestamp;
 
         return $this->journalService->createEntry($entry, $lines);
     }
