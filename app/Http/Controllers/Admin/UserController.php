@@ -65,13 +65,13 @@ class UserController extends Controller
             $roleName = $validated['role'];
             $currentRoleName = $user->role->name;
             if ($roleName !== $currentRoleName) {
-                return response()->json(['message' => 'Anda tidak dapat mengubah peran akunnya sendiri.'], 422);
+                return response()->json(['message' => 'Anda tidak dapat mengubah peran akun Anda sendiri.'], 422);
             }
         }
 
         // Guard: cannot deactivate self
         if ($isSelfChange && isset($validated['is_active']) && !$validated['is_active']) {
-            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akunnya sendiri.'], 422);
+            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'], 422);
         }
 
         // Guard: cannot delete self - handled in destroy()
@@ -126,7 +126,7 @@ class UserController extends Controller
 
         // Guard: cannot delete/deactivate yourself
         if ($currentUser && $currentUser->id === $user->id) {
-            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akunnya sendiri.'], 422);
+            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'], 422);
         }
 
         // Prevent deleting/deactivating the last active super admin
