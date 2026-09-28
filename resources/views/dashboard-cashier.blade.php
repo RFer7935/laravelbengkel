@@ -130,6 +130,7 @@
                                     <th class="px-6 py-4">Ringkasan Item</th>
                                     <th class="px-6 py-4 text-right">Total</th>
                                     <th class="px-6 py-4 text-center">Status</th>
+                                    <th class="px-6 py-4 text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="recent-transactions-tbody" class="divide-y divide-slate-50 font-medium">
@@ -316,20 +317,49 @@
             const recent = salesArray.slice(0, 5);
 
             if (recent.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada transaksi hari ini.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada transaksi hari ini.</td></tr>';
                 return;
             }
 
+            const isInProgress = s => (s.status || '').toLowerCase() === 'in_progress';
+
             tbody.innerHTML = recent.map(sale => {
                 const items = sale.items || [];
+                const actionCell = isInProgress(sale)
+                    ? '<button onclick="markSaleCompleted(' + sale.id + ')" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>'
+                    : '<span class="text-slate-400 text-xs">-</span>';
                 return '<tr class="hover:bg-slate-50/40 transition-colors">' +
                     '<td class="px-6 py-4 text-slate-400 font-normal">' + formatTime(sale.created_at) + '</td>' +
                     '<td class="px-6 py-4 text-slate-800 font-semibold">' + (sale.plate_number || '-') + '</td>' +
                     '<td class="px-6 py-4 text-slate-500 font-normal">' + formatRingkasanItem(items) + '</td>' +
                     '<td class="px-6 py-4 text-right text-slate-800 font-semibold">' + formatRp(sale.grand_total) + '</td>' +
                     '<td class="px-6 py-4 text-center">' + getStatusBadge(sale.status) + '</td>' +
+                    '<td class="px-6 py-4 text-center">' + actionCell + '</td>' +
                     '</tr>';
             }).join('');
+        }
+
+        async function markSaleCompleted(saleId) {
+            if (!confirm('Yakin tandai transaksi ini selesai?')) return;
+
+            const response = await fetch(`/api/sales/${saleId}/status`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ status: 'completed' })
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.message) {
+                alert(result.message);
+                loadCashierDashboard();
+            } else {
+                const errorMsg = result.message || result.errors?.[Object.keys(result.errors || {})[0]]?.[0] || 'Gagal memproses.';
+                alert(errorMsg);
+            }
         }
 
         // Initialize on DOM ready

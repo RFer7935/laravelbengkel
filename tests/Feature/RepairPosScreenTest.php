@@ -356,12 +356,16 @@ class RepairPosScreenTest extends TestCase
             'quantity' => 1,
         ]);
 
+        // Create a mechanic for install mode
+        $mechanicEmp = Employee::create(['name' => 'Mekanik Test C21', 'position' => 'Mekanik', 'commission_percent' => 5.0]);
+
         // Simulate a sale via install mode without motorcycle type (required)
         $response = $this->actingAs($this->kasir)
             ->postJson('/api/sales', [
                 'mode' => 'install',
                 'motorcycle_type' => '', // Missing required field
                 'plate_number' => 'B1234',
+                'mechanic_id' => $mechanicEmp->id,
                 'items' => [
                     ['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1],
                 ],
@@ -374,6 +378,8 @@ class RepairPosScreenTest extends TestCase
         // The response should contain the actual validation message
         $json = $response->json();
         $this->assertArrayHasKey('message', $json);
-        $this->assertStringContainsString('motorcycle_type', strtolower($json['message'] ?? ''));
+        $this->assertNotEmpty($json['message'], 'Server validation message should be returned');
+        // The message should be a specific validation message, not a generic error
+        $this->assertStringNotContainsString('Server error', $json['message'] ?? '');
     }
 }

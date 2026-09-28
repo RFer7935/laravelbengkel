@@ -74,11 +74,12 @@
                                     <th class="text-right py-3 px-2">Total</th>
                                     <th class="text-left py-3 px-2">Status</th>
                                     <th class="text-left py-3 px-2">Tanggal</th>
+                                    <th class="text-center py-3 px-2">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="antrean-table-body" class="divide-y divide-slate-50">
                                 <tr>
-                                    <td colspan="8" class="py-8 text-center text-sm text-slate-400">Menunggu data...</td>
+                                    <td colspan="9" class="py-8 text-center text-sm text-slate-400">Menunggu data...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -153,6 +154,7 @@
                     const formattedTotal = 'Rp ' + Number(total).toLocaleString('id-ID');
                     
                     const statusBadge = '<span class="inline-flex items-center gap-1.5 px-3 py-0.5 bg-amber-100 text-amber-700 text-xs font-semibold rounded-full">Berlangsung</span>';
+                    const actionBtn = `<button onclick="markSaleCompleted(${sale.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>`;
 
                     return '<tr class="hover:bg-slate-50/50 transition-colors">' +
                         '<td class="py-3 px-2 font-semibold text-slate-800">' + (sale.invoice_number || '#') + '</td>' +
@@ -163,6 +165,7 @@
                         '<td class="py-3 px-2 text-right font-semibold text-slate-800">' + formattedTotal + '</td>' +
                         '<td class="py-3 px-2">' + statusBadge + '</td>' +
                         '<td class="py-3 px-2 text-slate-500 text-xs">' + date + '</td>' +
+                        '<td class="py-3 px-2">' + actionBtn + '</td>' +
                     '</tr>';
                 }).join('');
 
@@ -179,12 +182,36 @@
         // Refresh button handler
         document.getElementById('refresh-antrean')?.addEventListener('click', function () {
             const tbody = document.getElementById('antrean-table-body');
-            tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-sm text-slate-400">Memuat ulang...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-sm text-slate-400">Memuat ulang...</td></tr>';
             document.getElementById('data-container')?.classList.add('hidden');
             document.getElementById('empty-state')?.classList.add('hidden');
             document.getElementById('error-state')?.classList.add('hidden');
             loadAntrean();
         });
+
+        // Mark sale as completed (for in_progress install jobs)
+        async function markSaleCompleted(saleId) {
+            if (!confirm('Yakin tandai transaksi ini selesai?')) return;
+
+            const response = await fetch(`/api/sales/${saleId}/status`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ status: 'completed' })
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.message) {
+                alert(result.message);
+                loadAntrean();
+            } else {
+                const errorMsg = result.message || result.errors?.[Object.keys(result.errors || {})[0]]?.[0] || 'Gagal memproses.';
+                alert(errorMsg);
+            }
+        }
     </script>
 </body>
 </html>

@@ -12,8 +12,14 @@
         </span>
     </div>
     <div class="flex items-center gap-4">
-        <div class="w-9 h-9 rounded-full overflow-hidden border border-slate-200">
-            <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-full h-full object-cover">
+        @php
+            $userName = auth()->user()->name ?? 'User';
+            $initials = collect(explode(' ', $userName))->map(fn($n) => strtoupper(substr($n, 0, 1)))->implode('')->substring(0, 2);
+            $bgColors = ['bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-amber-500', 'bg-rose-500'];
+            $bgClass = $bgColors[crc32($userName) % count($bgColors)];
+        @endphp
+        <div class="{{ $bgClass }} w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border border-slate-200">
+            {{ $initials }}
         </div>
     </div>
 </header>
