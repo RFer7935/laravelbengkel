@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\JournalEntry;
 use App\Services\SaleJournalService;
+use Database\Seeders\RoleSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -37,6 +38,7 @@ class ReceivableSettlementTest extends TestCase
     {
         parent::setUp();
 
+        $this->seed(RoleSeeder::class);
         $this->seed(ChartOfAccountsPdfSeeder::class);
 
         $adminRole = Role::where('name', 'super_admin')->first();
