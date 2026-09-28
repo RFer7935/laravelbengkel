@@ -33,11 +33,11 @@
                     </div>
 
                     <!-- Tabs -->
-                    <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400">
-                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="pb-2.5 pr-4 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none">Umum</button>
-                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="pb-2.5 px-4 focus:outline-none hover:text-slate-600">Bengkel</button>
-                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Langganan</button>
-                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="pb-2.5 pl-4 focus:outline-none hover:text-slate-600">Dealer</button>
+                    <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400 whitespace-nowrap -mx-6 px-6 overflow-x-auto">
+                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">Umum</button>
+                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Bengkel</button>
+                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Langganan</button>
+                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Dealer</button>
                     </div>
 
                     <!-- Inputs -->
