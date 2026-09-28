@@ -134,12 +134,13 @@ class WarehouseReceivingTest extends TestCase
 
         $p1 = Product::where('sku', 'SKU-001')->first();
         $this->assertEquals('Oli Mesin Honda', $p1->name);
-        $this->assertEquals(48000, $p1->price_tier_1);
+        // D9: HARGA MODAL → hpp, HARGA HET → price_tier_1
+        $this->assertEquals(54000, $p1->price_tier_1);
 
         $p2 = Product::where('sku', 'SKU-NEW')->first();
         $this->assertNotNull($p2);
         $this->assertEquals('Rantai Motor', $p2->name);
-        $this->assertEquals(75000, $p2->price_tier_1);
+        $this->assertEquals(85000, $p2->price_tier_1);
 
         // === Assertions: struktur berjenjang terbentuk ===
         // product_details terbuat untuk tiap produk, satu is_default
@@ -147,13 +148,14 @@ class WarehouseReceivingTest extends TestCase
         $this->assertCount(1, $details1, 'SKU-001 harus punya satu product_detail');
         $this->assertTrue($details1->first()->is_default, 'product_detail pertama harus is_default');
         $this->assertEquals('Oli Mesin Honda', $details1->first()->title);
-        $this->assertEquals(58000, $details1->first()->price_tier_3); // harga_jual
+        // D9: HARGA LANGGANAN → price_tier_3 AND price_tier_4
+        $this->assertEquals(44000, $details1->first()->price_tier_3);
 
         $details2 = ProductDetail::where('product_id', $p2->id)->get();
         $this->assertCount(1, $details2, 'SKU-NEW harus punya satu product_detail');
         $this->assertTrue($details2->first()->is_default);
         $this->assertEquals('Rantai Motor', $details2->first()->title);
-        $this->assertEquals(90000, $details2->first()->price_tier_3);
+        $this->assertEquals(70000, $details2->first()->price_tier_3);
 
         // product_barcodes terbuat & product_detail_id menunjuk varian yang benar
         $barcode1 = ProductBarcode::where('product_id', $p1->id)->first();
