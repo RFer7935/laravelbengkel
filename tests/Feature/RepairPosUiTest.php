@@ -184,22 +184,30 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // Look at the payroll modal print button logic
-        // The print button in the modal (id="print-btn") should be disabled when no paid payroll exists
+        // There are two UI issues for U8:
+        // 1. In showPayrollModal(): if (existing) should be if (existing && existing.status === 'paid')
+        // 2. In printSlip(): should not auto-pay when not paid
 
-        // In the JavaScript, the bug is:
-        // if (existing) { printBtn.disabled = false; }  // existing could be a DRAFT
-        // 
-        // It should be:
-        // if (existing && existing.status === 'paid') { printBtn.disabled = false; }
-
-        // Check that the logic checks for 'paid' status, not just existence
-        // The code should have: existing.status === 'paid' before enabling print
-
+        // Check fix #1: payroll modal print button only enables for status === 'paid'
         $this->assertStringContainsString(
-            "existing.status === 'paid'",
+            "if (existing && existing.status === 'paid')",
             $html,
-            'U8 FAIL: Print button should only enable when existing.status === "paid". Need to check payroll status, not just existence.'
+            'U8 FAIL: Payroll modal print button should only enable when existing.status === "paid"'
+        );
+
+        // Check fix #2: printSlip should show error message for unpaid payroll and return, not auto-pay
+        $this->assertStringContainsString(
+            "showToast('Slip belum dibayar. Bayar gaji terlebih dahulu.')",
+            $html,
+            'U8 FIX: printSlip should show message and return when payroll not paid (not auto-pay)'
+        );
+
+        // Verify printSlip does NOT call doPaySalary when not paid
+        // The old buggy code had else branches that called doPaySalary
+        $this->assertStringNotContainsString(
+            "payroll = await doPaySalary(selectedEmployee, month)",
+            $html,
+            'U8 FAIL: printSlip should NOT auto-pay - must require manual payment first'
         );
     }
 
@@ -219,26 +227,29 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // The buggy code at line 2166-2168:
-        // if (paid < grandTotal) { showToast("Uang yang dibayarkan kurang!"); return; }
-        //
-        // Should be something like:
-        // const required = bonStatus === 'dp' ? downPayment : grandTotal;
-        // if (bonStatus === 'hutang') required = 0;
-        // if (paid < required) { ... }
+        // The fixed code should calculate required payment based on bon status:
+        // const required = bonStatus === 'dp' ? downPayment : (bonStatus === 'hutang' ? 0 : grandTotal);
+        // Then validate: if (paid < required) instead of if (paid < grandTotal)
 
-        // Check that the validation logic handles bon_status cases
-        // We look for bonLabels object or similar status handling
+        // Check that required amount is computed from bon_status
         $this->assertStringContainsString(
-            "bonStatus",
+            "bonStatus === 'dp' ? downPayment",
             $html,
-            'U3: Checkout should check bon_status for payment validation'
+            'U3 FAIL: Checkout should calculate required from DP amount when bon_status is dp'
         );
 
-        // The fixed logic should calculate required amount based on bon_status
-        // For DP: required = downPayment
-        // For hutang: required = 0  
-        // For lunas/pending: required = grandTotal
+        $this->assertStringContainsString(
+            "bonStatus === 'hutang' ? 0",
+            $html,
+            'U3: For hutang status, required payment should be 0'
+        );
+
+        // Check that the validation uses 'required' not 'grandTotal'
+        $this->assertStringNotContainsString(
+            'paid < grandTotal',
+            $html,
+            'U3 FAIL: Should not validate paid < grandTotal (should use required amount based on bon_status)'
+        );
     }
 
     // ==========================================
@@ -257,24 +268,46 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // After successful sale (processCheckout function), these fields should reset:
-        // - global discount = 0, type = 'fixed'  
+        // After successful sale, the form should reset these fields:
+        // - global discount = 0, type = 'fixed'
         // - bon status = 'lunas'
         // - DP = 0
         // - service name = '', fee = 0
         // - notes = ''
         // - mode = 'purchase'
         // - mechanic selection = null
+        // - customer name = ''
+        // - plate number = ''
+        // - motor type = ''
+        // - phone = ''
 
-        // Look for a reset function or reset logic in processCheckout success callback
+        // Check that showToast appears after successful checkout (success message)
         $this->assertStringContainsString(
-            "reset",
+            'showToast("Transaksi Berhasil Diproses!")',
             $html,
-            'U4: After checkout success, form should reset'
+            'U4: After checkout, success toast should be shown'
         );
 
-        // Check that discount input is reset to 0
-        // The form reset should happen after line 2256 (loadTodaySales())
+        // Check that discount is reset to 0
+        $this->assertStringContainsString(
+            'document.getElementById("cart-global-discount").value = 0',
+            $html,
+            'U4 FIX: Discount should be reset to 0 after checkout'
+        );
+
+        // Check that bon_status is reset to 'lunas'
+        $this->assertStringContainsString(
+            'document.getElementById("pos-bon-status").value = \'lunas\'',
+            $html,
+            'U4: Bon status should reset to "lunas" after checkout'
+        );
+
+        // Check that posMode is reset
+        $this->assertStringContainsString(
+            "posMode = 'purchase'",
+            $html,
+            'U4: Mode should reset to "purchase" after checkout'
+        );
     }
 
     // ==========================================
@@ -294,24 +327,29 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // The buggy code clamps the OUTPUT but NOT the input:
-        // globalDiscountPct = Math.max(0, Math.min(100, discInput));
-        // 
-        // Need to clamp the input value itself, or listen to input events
-        // and clamp the value in the input field
+        // The fixed code should have clampGlobalDiscount function that clamps
+        // percentage to 0-100 and fixed to 0-subtotal in the input field itself.
+        // oninput should call clampGlobalDiscount(this) BEFORE updateTotals()
 
-        // Also need to block checkout when total <= 0
+        // Check that the discount input calls clampGlobalDiscount
         $this->assertStringContainsString(
-            'clamp',
-            $html . strtolower($html),
-            'U5: Discount percentage input should be clamped to 0-100'
+            'clampGlobalDiscount(this)',
+            $html,
+            'U5 FAIL: Discount input should call clampGlobalDiscount oninput'
         );
 
-        // The logic should also prevent checkout when grandTotal <= 0
+        // Check that the function exists and clamps percentage to 0..100
         $this->assertStringContainsString(
-            'grandTotal',
+            'Math.max(0, Math.min(100, val))',
             $html,
-            'U5: Checkout should check grandTotal before allowing save'
+            'U5: Percentage discount should be clamped to 0-100 with Math.max(0, Math.min(100, val))'
+        );
+
+        // Check that checkout is blocked when grandTotal <= 0
+        $this->assertStringContainsString(
+            'grandTotal <= 0',
+            $html,
+            'U5: Checkout should be blocked when grandTotal <= 0'
         );
     }
 
@@ -331,20 +369,35 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // The bug is in updateReceiptCustomerDisplay() at line 1252:
-        // el.innerText = TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
-        // 
-        // Should use the customer name input value:
-        // el.innerText = document.getElementById('pos-customer-name').value.trim() || TIER_LABEL[activeTier];
+        // The fix: updateReceiptCustomerDisplay() should read customer name
+        // from #pos-customer-name input before falling back to TIER_LABEL
 
-        // Check that the function reads from customer name input
+        // Check that the function reads from customer name input first
         $this->assertStringContainsString(
             "pos-customer-name",
             $html,
             'U6: Receipt customer display should read from #pos-customer-name input'
         );
 
-        // Check that TIER_LABEL is not the ONLY thing used for customer name
-        // After fix, the code should concatenate or prioritize customer name
+        // Check that customerNameInput is read before TIER_LABEL fallback
+        // The fixed code should have:
+        // const customerNameInput = document.getElementById('pos-customer-name')?.value?.trim();
+        // el.innerText = customerNameInput || TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
+        $this->assertStringContainsString(
+            'customerNameInput',
+            $html,
+            'U6 FIX: Function should read customer name from input before falling back to TIER_LABEL'
+        );
+
+        // The old buggy code had TIER_LABEL as the primary (only) value:
+        // el.innerText = TIER_LABEL[activeTier] || TIER_LABEL[TAB_TIER.umum];
+        // This has been replaced with customerNameInput || TIER_LABEL...
+
+        // Also check the printReceipt function uses rec-customer (which is now set correctly)
+        $this->assertStringContainsString(
+            "getElementById('rec-customer')",
+            $html,
+            'U6: Receipt print function should use rec-customer element'
+        );
     }
 }
