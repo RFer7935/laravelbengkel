@@ -382,4 +382,35 @@ class RepairPosScreenTest extends TestCase
         // The message should be a specific validation message, not a generic error
         $this->assertStringNotContainsString('Server error', $json['message'] ?? '');
     }
+
+    // ==========================================
+    // C3: Selesai button in queue (antrean)
+    // ==========================================
+
+    /**
+     * Test that the antrean page contains the "Selesai" button markup
+     * and JS call to PUT /api/sales/{id}/status for finishing install jobs.
+     */
+    public function test_antrean_contains_selesai_button_for_in_progress_jobs(): void
+    {
+        // Create a pegawai user to access /pegawai/antrean
+        $pegawaiRole = Role::where('name', 'pegawai')->first();
+        $pegawaiUser = User::factory()->create(['role_id' => $pegawaiRole->id]);
+
+        $response = $this->actingAs($pegawaiUser)->get('/pegawai/antrean');
+        $response->assertStatus(200);
+
+        $html = $response->getContent();
+
+        // The page must contain the Selesai button markup
+        $this->assertStringContainsString('Selesai', $html,
+            'Antrean page must contain Selesai button text');
+
+        // The page must contain the markSaleCompleted JS function that calls PUT /api/sales/{id}/status
+        $this->assertStringContainsString('markSaleCompleted', $html,
+            'Antrean page must contain markSaleCompleted JS function for finishing install jobs');
+
+        $this->assertStringContainsString("/api/sales/", $html,
+            'Antrean page must call PUT /api/sales/{id}/status via markSaleCompleted');
+    }
 }
