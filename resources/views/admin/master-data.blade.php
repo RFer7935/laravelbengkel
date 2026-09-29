@@ -550,6 +550,34 @@
         </div>
     </main>
 
+    <!-- E3: Barcode Manager Modal for multi-barcode management -->
+    <div id="barcode-manager-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBarcodeManager()">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0">
+                <div>
+                    <h4 id="bm-modal-title" class="text-sm font-bold text-slate-800">Kelola Barcode</h4>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5" id="bm-modal-subtitle">Produk</p>
+                </div>
+                <button onclick="closeBarcodeManager()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-100">
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="bm-new-barcode" placeholder="Barcode baru" 
+                        class="flex-1 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                    <button type="button" onclick="addBarcodeToProduct()" 
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-md transition-all cursor-pointer">
+                        Tambah
+                    </button>
+                </div>
+                <div id="bm-barcode-list" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-center text-sm text-slate-400 py-4">Memuat barcode...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 3. Image Lightbox Modal (Revisi #9) -->
     <div id="image-preview-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4" onclick="closeImagePreviewModal()">
         <div class="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 flex flex-col items-center" onclick="event.stopPropagation()">
@@ -2169,8 +2197,11 @@
                     <td class="px-3 py-3"><input type="checkbox" class="product-row-check w-3.5 h-3.5 cursor-pointer" onchange="updateCopySelectedState()"></td>
                     <!-- 1. Kode Item (manual, tampilkan saja) -->
                     <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku" data-value="${skuVal}">${skuVal || '-'}</td>
-                    <!-- 2. Barcode (varian utama) -->
-                    <td class="px-4 py-3 font-mono text-xs text-slate-600" data-field="barcode" data-value="${barcodeVal}">${barcodeStr}</td>
+<!-- 2. Barcode (varian utama) — E3: +N indicator opens barcode manager, inline edit still works -->
+                     <td class="px-4 py-3 font-mono text-xs" data-field="barcode" data-value="${barcodeVal}">
+                         <span class="barcode-value">${barcodeStr}</span>
+                         <button type="button" onclick="openBarcodeManager(${p.id})" class="ml-1 text-emerald-600 hover:text-emerald-800 text-[10px] font-bold underline cursor-pointer">kelola</button>
+                     </td>
                     <!-- 3. Nama Item -->
                     <td class="px-4 py-3 min-w-[180px]" data-field="name">
                         <div class="flex items-center gap-2.5">
