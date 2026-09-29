@@ -562,6 +562,10 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
+            <!-- E3: inline error message (Indonesian, shown without closing modal) -->
+            <div id="bm-error-msg" class="hidden mx-6 mt-2 text-xs text-rose-600 font-semibold px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-xl">
+                Error message
+            </div>
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-100">
                 <div class="flex gap-2 mb-4">
                     <input type="text" id="bm-new-barcode" placeholder="Barcode baru" 
@@ -3023,6 +3027,146 @@
             } catch(e) {
                 container.innerHTML = '<div class="text-center py-8 text-rose-500 text-xs font-semibold">Gagal memuat riwayat audit</div>';
             }
+        }
+
+        // ========== E3: Barcode Manager Modal (multi-barcode CRUD) ==========
+        let bmProductId = null;
+
+        async function openBarcodeManager(productId) {
+            bmProductId = productId;
+            const p = products.find(prod => prod.id == productId);
+            if (p) {
+                document.getElementById('bm-modal-title').innerText = 'Kelola Barcode — ' + (p.name || '');
+                document.getElementById('bm-modal-subtitle').innerText = 'Produk: ' + (p.sku || p.name || '');
+            } else {
+                document.getElementById('bm-modal-title').innerText = 'Kelola Barcode';
+                document.getElementById('bm-modal-subtitle').innerText = 'Produk #' + productId;
+            }
+            document.getElementById('bm-new-barcode').value = '';
+            document.getElementById('bm-error-msg').classList.add('hidden');
+            document.getElementById('barcode-manager-modal').classList.remove('hidden');
+            await loadBarcodeList();
+        }
+
+        function closeBarcodeManager() {
+            document.getElementById('barcode-manager-modal').classList.add('hidden');
+            bmProductId = null;
+        }
+
+        async function loadBarcodeList() {
+            const list = document.getElementById('bm-barcode-list');
+            list.innerHTML = '<div class="text-center text-sm text-slate-400 py-4">Memuat barcode...</div>';
+            try {
+                const res = await fetch(`/api/products/${bmProductId}/barcodes`, { headers: apiHeaders });
+                if (!res.ok) { throw new Error('HTTP ' + res.status); }
+                const json = await res.json();
+                const barcodes = json.data || [];
+                if (barcodes.length === 0) {
+                    list.innerHTML = '<div class="text-center text-sm text-slate-400 py-4">Belum ada barcode.</div>';
+                    return;
+                }
+                list.innerHTML = barcodes.map(b => {
+                    const isDeletable = barcodes.length > 1;
+                    const deleteBtn = isDeletable
+                        ? `<button type="button" onclick="deleteBarcodeFromProduct(${b.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>`
+                        : `<button type="button" disabled class="text-slate-300 text-xs font-semibold cursor-not-allowed" title="Barcode terakhir tidak bisa dihapus">Hapus</button>`;
+                    return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" data-bm-row="${b.id}">
+                        <input type="text" value="${escapeHtml(b.barcode || '')}" data-bm-barcode-id="${b.id}" data-bm-barcode-value="${escapeHtml(b.barcode || '')}" class="bm-barcode-input flex-1 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <button type="button" onclick="saveBarcodeEdit(${b.id})" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer">Simpan</button>
+                        ${deleteBtn}
+                    </div>`;
+                }).join('');
+            } catch(e) {
+                list.innerHTML = '<div class="text-center text-sm text-rose-500 py-4">Gagal memuat barcode</div>';
+            }
+        }
+
+        async function addBarcodeToProduct() {
+            const input = document.getElementById('bm-new-barcode');
+            const barcode = (input.value || '').trim();
+            if (!barcode) {
+                showInlineError('Barcode tidak boleh kosong.');
+                return;
+            }
+            const res = await fetch(`/api/products/${bmProductId}/barcodes`, {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify({ barcode }),
+            });
+            if (res.ok) {
+                input.value = '';
+                document.getElementById('bm-error-msg').classList.add('hidden');
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menambahkan barcode.');
+            }
+        }
+
+        async function saveBarcodeEdit(barcodeId) {
+            const row = document.querySelector(`[data-bm-barcode-id="${barcodeId}"]`);
+            if (!row) return;
+            const newBarcode = (row.value || '').trim();
+            if (!newBarcode) {
+                showInlineError('Barcode tidak boleh kosong.');
+                return;
+            }
+            const res = await fetch(`/api/products/${bmProductId}/barcodes/${barcodeId}`, {
+                method: 'PUT',
+                headers: apiHeaders,
+                body: JSON.stringify({ barcode: newBarcode }),
+            });
+            if (res.ok) {
+                document.getElementById('bm-error-msg').classList.add('hidden');
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menyimpan perubahan barcode.');
+            }
+        }
+
+        async function deleteBarcodeFromProduct(barcodeId) {
+            const confirmed = await SwalConfirm('Hapus Barcode?', 'Barcode ini akan dihapus dari produk ini.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
+            const res = await fetch(`/api/products/${bmProductId}/barcodes/${barcodeId}`, {
+                method: 'DELETE',
+                headers: apiHeaders,
+            });
+            if (res.ok) {
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menghapus barcode.');
+            }
+        }
+
+        function showInlineError(msg) {
+            const el = document.getElementById('bm-error-msg');
+            if (el) {
+                el.innerText = msg;
+                el.classList.remove('hidden');
+            }
+        }
+
+        async function refreshProductTableRow() {
+            const p = products.find(prod => prod.id == bmProductId);
+            if (!p) return;
+            try {
+                const res = await fetch(`/api/products/${bmProductId}`, { headers: apiHeaders });
+                if (res.ok) {
+                    const updated = await res.json();
+                    const idx = products.findIndex(x => x.id == bmProductId);
+                    if (idx >= 0) products[idx] = Object.assign({}, updated);
+                    const visible = !document.getElementById('barcode-manager-modal').classList.contains('hidden');
+                    if (visible) {
+                        openBarcodeManager(bmProductId);
+                    }
+                    renderProductTable();
+                }
+            } catch(e) { /* keep modal open on error */ }
         }
     </script>
     @include('partials.footer-scripts')
