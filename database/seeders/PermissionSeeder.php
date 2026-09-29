@@ -39,6 +39,7 @@ class PermissionSeeder extends Seeder
 
             // System modules
             ['name' => 'module_pengaturan',        'label' => 'Pengaturan Sistem',        'group' => 'Sistem'],
+            ['name' => 'module_pajak_baca',        'label' => 'Pembacaan Pajak/PPN',      'group' => 'Sistem'],
             ['name' => 'module_backup',            'label' => 'Backup & Restore',         'group' => 'Sistem'],
             ['name' => 'module_pengguna',          'label' => 'Manajemen Pengguna',       'group' => 'Sistem'],
             ['name' => 'module_audit_log',         'label' => 'Log Audit',                'group' => 'Sistem'],
@@ -67,6 +68,7 @@ class PermissionSeeder extends Seeder
                 'module_pelanggan',
                 'module_karyawan',
                 'module_produk',
+                'module_pajak_baca',
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }
@@ -83,6 +85,7 @@ class PermissionSeeder extends Seeder
                 'module_laporan_stok',
                 'module_master_data',
                 'module_produk',
+                'module_pajak_baca',
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }
@@ -96,6 +99,7 @@ class PermissionSeeder extends Seeder
                 'module_stok_pegawai',
                 'module_gudang',
                 'module_karyawan',
+                'module_pajak_baca',
             ])->pluck('id')->toArray();
             $pegawai->permissions()->sync($pegawaiPerms);
         }

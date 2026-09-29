@@ -32,6 +32,7 @@ return new class extends Migration
         $module_antrean = Permission::where('name', 'module_antrean')->first();
         $module_stok_pegawai = Permission::where('name', 'module_stok_pegawai')->first();
         $module_produk = Permission::where('name', 'module_produk')->first();
+        $module_pajak_baca = Permission::where('name', 'module_pajak_baca')->first();
 
         // Remove privilege escalation: 
         // - kasir: remove module_master_data (should not access /admin/master-data)
@@ -79,6 +80,28 @@ return new class extends Migration
             ]);
         }
 
+        // Give read-tax permission to kasir, gudang and pegawai so POS / dashboards
+        // get the real VAT rate. WRITE (PUT tax-settings) stays super_admin-only
+        // via the route middleware; this only grants the read permission.
+        if ($kasir && $module_pajak_baca) {
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $kasir->id,
+                'permission_id' => $module_pajak_baca->id,
+            ]);
+        }
+        if ($gudang && $module_pajak_baca) {
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $gudang->id,
+                'permission_id' => $module_pajak_baca->id,
+            ]);
+        }
+        if ($pegawai && $module_pajak_baca) {
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $pegawai->id,
+                'permission_id' => $module_pajak_baca->id,
+            ]);
+        }
+
         // Note: gudang does NOT get module_audit_log (audit log is admin-only per B1 decision)
     }
 
@@ -98,6 +121,7 @@ return new class extends Migration
         $module_antrean = Permission::where('name', 'module_antrean')->first();
         $module_stok_pegawai = Permission::where('name', 'module_stok_pegawai')->first();
         $module_produk = Permission::where('name', 'module_produk')->first();
+        $module_pajak_baca = Permission::where('name', 'module_pajak_baca')->first();
 
         // Re-add removed permissions
         if ($kasir && $module_master_data) {
@@ -129,6 +153,20 @@ return new class extends Migration
         if ($gudang && $module_produk) {
             DB::table('role_permission')->where('role_id', $gudang->id)
                 ->where('permission_id', $module_produk->id)->delete();
+        }
+
+        // Remove the tax read permission from all three roles
+        if ($kasir && $module_pajak_baca) {
+            DB::table('role_permission')->where('role_id', $kasir->id)
+                ->where('permission_id', $module_pajak_baca->id)->delete();
+        }
+        if ($gudang && $module_pajak_baca) {
+            DB::table('role_permission')->where('role_id', $gudang->id)
+                ->where('permission_id', $module_pajak_baca->id)->delete();
+        }
+        if ($pegawai && $module_pajak_baca) {
+            DB::table('role_permission')->where('role_id', $pegawai->id)
+                ->where('permission_id', $module_pajak_baca->id)->delete();
         }
     }
 };

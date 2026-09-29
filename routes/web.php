@@ -445,7 +445,9 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // ===== Tax Settings (global PPN rate) =====
-    Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index'])->middleware('role:permission:module_pengaturan');
+    // READ is permission-protected; WRITE is super_admin-only.
+    // module_pajak_baca granted to kasir, gudang, pegawai via migration.
+    Route::get('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'index'])->middleware('role:permission:module_pajak_baca');
     Route::put('tax-settings', [\App\Http\Controllers\Api\TaxSettingController::class, 'update'])->middleware('role:super_admin');
 });
 
