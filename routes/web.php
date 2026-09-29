@@ -123,13 +123,13 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Modul Kasir - HR & OPEX + Customer Management
-    Route::middleware('role:permission:module_pos')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_pos'])->group(function () {
         Route::get('/pos-transaction', function () {
             return view('pos-transaction');
         })->name('pos.transaction');
     });
 
-    Route::middleware('role:permission:module_expense')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_expense'])->group(function () {
         Route::get('/cashier/expense', function () {
             return view('cashier.expense');
         })->name('cashier.expense');
@@ -139,7 +139,7 @@ Route::middleware(['auth'])->group(function () {
     // existed and been worked on (including its kasbon click-to-edit) but was never
     // reachable. All the endpoints it calls (employees, attendances(+bulk), kasbons)
     // were verified to exist before adding this route.
-    Route::middleware('role:permission:module_karyawan')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_karyawan'])->group(function () {
         Route::get('/cashier/attendance', function () {
             return view('cashier.attendance');
         })->name('cashier.attendance');
@@ -148,17 +148,17 @@ Route::middleware(['auth'])->group(function () {
     // B4: Cashier receivables settlement - accessible by authenticated kasir/admin
     Route::get('/cashier/receivables', function () {
         return view('cashier.receivables');
-    })->name('cashier.receivables');
+    })->name('cashier.receivables')->middleware('auth');
 
     // B1: Customer management page wrapped in module_pelanggan permission
-    Route::middleware('role:permission:module_pelanggan')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_pelanggan'])->group(function () {
         Route::get('/admin/customer', function () {
             return view('admin.customer');
         })->name('admin.customer');
     });
 
     // Modul Admin - HR & OPEX (super_admin only)
-    Route::middleware('role:super_admin')->group(function () {
+    Route::middleware(['auth', 'role:super_admin'])->group(function () {
         Route::get('/admin/employee', function () {
             return view('admin.employee');
         })->name('admin.employee');
@@ -207,46 +207,46 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('/admin/entities', EntityController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // GET /audit-logs (admin only) - removed PUT route per audit log immutability requirement
-        Route::middleware('role:permission:module_audit_log')->group(function () {
+        Route::middleware(['auth', 'role:permission:module_audit_log'])->group(function () {
             Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         });
     });
 
-    Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive']);
+    Route::get('/api/announcements/active', [\App\Http\Controllers\Api\AnnouncementController::class, 'getActive'])->middleware('auth');
     // Write (store/update/destroy) = super_admin saja; read (index/show) tetap untuk semua
     // role login — banner pengumuman dikonsumsi semua dashboard.
-    Route::middleware('role:super_admin')->group(function () {
+    Route::middleware(['auth', 'role:super_admin'])->group(function () {
         Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['store', 'update', 'destroy']);
     });
-    Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['index', 'show']);
+    Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['index', 'show'])->middleware('auth');
 
     // Permission management API (Revisi #5)
     // GET+PUT only super_admin — any authenticated user could previously
     // read/overwrite the entire permission matrix.
-    Route::middleware('role:super_admin')->group(function () {
+    Route::middleware(['auth', 'role:super_admin'])->group(function () {
         Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
         Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
         Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);
     });
 
     // Modul Admin & Gudang - Master Data
-    Route::middleware('role:permission:module_master_data')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_master_data'])->group(function () {
         Route::get('/admin/master-data', function () {
             return view('admin.master-data');
         })->name('admin.master-data');
     });
 
-    Route::middleware('role:permission:module_master_data')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_master_data'])->group(function () {
         Route::resource('/products', ProductController::class)->only(['index', 'show']);
     });
 
-    Route::middleware('role:permission:module_gudang')->group(function () {
+    Route::middleware(['auth', 'role:permission:module_gudang'])->group(function () {
         Route::post('/stock/move', [StockController::class, 'move'])->name('stock.move');
         Route::post('/stock/opname', [StockController::class, 'opname'])->name('stock.opname');
     });
 
     // API alerts (accessible to all authenticated roles)
-    Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock');
+    Route::get('/api/notifications/low-stock', [NotificationController::class, 'lowStock'])->name('notifications.low-stock')->middleware('auth');
 
     // ===== M2-M3 API Routes: Master Data & Price Engine =====
 // Auth required for all /api routes. Unauthenticated JSON requests get 401.
