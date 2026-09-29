@@ -1,7 +1,6 @@
 @include('partials.head', ['title' => 'Pengaturan Keamanan - Bengkel Pro'])
 <style>
     [data-tab-panel] { display: none; }
-    [data-tab-panel]:first-child { display: block; }
 </style>
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
@@ -250,6 +249,7 @@
                         </div>
                     </div>
                 </div>
+            </section>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6" data-tab-panel="pengumuman">
                 <div class="flex justify-between items-center border-b border-slate-100 pb-4">
@@ -1995,13 +1995,25 @@
              }
          }
 
-         // Initialize tabs based on URL hash
-         document.addEventListener('DOMContentLoaded', function() {
-             const hash = window.location.hash.substring(1);
-             if (hash && document.querySelector(`[data-tab="${hash}"]`)) {
-                 switchTab(hash);
-             }
-         });
+          // Initialize tabs based on URL hash
+          document.addEventListener('DOMContentLoaded', function() {
+              const hash = window.location.hash.substring(1);
+              if (hash && document.querySelector(`[data-tab="${hash}"]`)) {
+                  switchTab(hash);
+              } else {
+                  // No URL hash: show the default first view — Akun (left, col-span-2)
+                  // and Ringkasan (right-hand column) side by side.
+                  const akunPanel = document.querySelector('[data-tab-panel="akun"]');
+                  const ringkasanPanel = document.querySelector('[data-tab-panel="ringkeman"]');
+                  if (akunPanel) akunPanel.style.display = 'block';
+                  if (ringkasanPanel) ringkasanPanel.style.display = 'block';
+                  const akunBtn = document.querySelector('[data-tab="akun"]');
+                  const ringkumsBtn = document.querySelector('[data-tab="ringkeman"]');
+                  const activeClasses = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                  if (akunBtn) akunBtn.classList.add(...activeClasses.split(' '));
+                  if (ringkumsBtn) ringkumsBtn.classList.add(...activeClasses.split(' '));
+              }
+          });
 
          // Handle browser back/forward buttons
          window.addEventListener('popstate', function() {
