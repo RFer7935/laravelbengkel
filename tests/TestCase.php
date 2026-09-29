@@ -3,7 +3,10 @@
 namespace Tests;
 
 use Database\Seeders\ChartOfAccountsPdfSeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Schema;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,5 +21,12 @@ abstract class TestCase extends BaseTestCase
         // Seeding cost ~0.2 seconds - acceptable for test suite integrity.
         $seeder = new ChartOfAccountsPdfSeeder();
         $seeder->run();
+
+        // Seed roles and permissions for access control tests.
+        // Guard: unit tests may not have these tables, skip seeders if missing.
+        if (Schema::hasTable('roles') && Schema::hasTable('permissions')) {
+            (new RoleSeeder())->run();
+            (new PermissionSeeder())->run();
+        }
     }
 }
