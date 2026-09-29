@@ -33,7 +33,58 @@
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Manajemen Data Master</h2>
                     <p class="text-slate-500 text-sm mt-1">Kelola katalog produk, referensi lookup tabel, dan bundling virtual paket servis.</p>
                 </div>
+                <!-- E1: Import trigger button (always visible) -->
+                <button type="button" onclick="toggleMasterImport()" class="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-emerald-600">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625A2.625 2.625 0 0017 9.75h-1.5A2.625 2.625 0 0114.5 7.125V5.25a2.625 2.625 0 00-2.625-2.625H10.5a2.625 2.625 0 00-2.625 2.625v2.625" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 11.25v6.75M9.75 15.75h4.5" />
+                    </svg>
+                    <span>Impor Master Produk (Excel)</span>
+                </button>
             </div>
+
+            <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
+            <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal. Barcode bisa dipisahkan dengan titik koma (;).</p>
+
+                <!-- File selection row -->
+                <div class="flex items-center gap-3">
+                    <input type="file" id="master-import-file" accept=".xlsx,.xls,.csv"
+                           class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl">
+                    <button type="button" onclick="previewMasterImport()"
+                            id="btn-preview-master"
+                            class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors">
+                        Pratinjau File
+                    </button>
+                </div>
+
+                <!-- Download template link -->
+                <a href="#" onclick="downloadMasterTemplate()" class="text-xs font-bold text-emerald-700 hover:underline">Download Template Master</a>
+
+                <!-- Preview & Apply Section -->
+                <div id="master-preview-section" class="hidden border border-slate-100 rounded-2xl overflow-hidden">
+                    <!-- Problems/Warnings table -->
+                    <div id="master-problems-container" class="max-h-40 overflow-y-auto"></div>
+
+                    <!-- Statistics row -->
+                    <div id="master-stats-row" class="p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 hidden">
+                        <span id="master-stats">Pratinjau belum dijalankan.</span>
+                    </div>
+
+                    <!-- Apply button -->
+                    <div class="p-4 border-t border-slate-100 flex justify-end gap-2">
+                        <button type="button" onclick="closeMasterImport()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="button" onclick="applyMasterImport()" id="btn-apply-master"
+                                class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:cursor-not-allowed">
+                            Terapkan
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- End E1: Master Import Excel UI Block -->
 
             <!-- Tab Buttons -->
             <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400">
@@ -185,61 +236,12 @@
 
             <!-- TAB 2: KATALOG PRODUK & HARJA -->
             <div id="tab-content-produk" class="hidden space-y-6">
-                <!-- E1: Master Import Excel - UI Block -->
-                <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
-                    <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                    <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal.</p>
-                    
-                    <!-- File selection row -->
-                    <div class="flex items-center gap-3">
-                        <input type="file" id="master-import-file" accept=".xlsx,.xls,.csv" 
-                               class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl">
-                        <button type="button" onclick="previewMasterImport()" 
-                                id="btn-preview-master" 
-                                class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors">
-                            Pratinjau File
-                        </button>
-                    </div>
-                    
-                    <!-- Download template link -->
-                    <a href="#" onclick="downloadMasterTemplate()" class="text-xs font-bold text-emerald-700 hover:underline">Download Template Master</a>
-                    
-                    <!-- Preview & Apply Section -->
-                    <div id="master-preview-section" class="hidden border border-slate-100 rounded-2xl overflow-hidden">
-                        <!-- Problems/Warnings table -->
-                        <div id="master-problems-container" class="max-h-40 overflow-y-auto"></div>
-                        
-                        <!-- Statistics row -->
-                        <div id="master-stats-row" class="p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 hidden">
-                            <span id="master-stats">Pratinjau belum dijalankan.</span>
-                        </div>
-                        
-                        <!-- Apply button -->
-                        <div class="p-4 border-t border-slate-100 flex justify-end gap-2">
-                            <button type="button" onclick="closeMasterImport()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
-                                Batal
-                            </button>
-                            <button type="button" onclick="applyMasterImport()" id="btn-apply-master" 
-                                    class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:cursor-not-allowed">
-                                Terapkan
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <!-- End E1: Master Import Excel UI Block -->
+                <!-- E1: Removed - import UI now at top level (always visible) -->
 
                 <!-- Toggle Form Button -->
                 <div class="flex justify-between items-center">
                     <h3 class="text-lg font-bold text-slate-800">Daftar Suku Cadang & Jasa</h3>
                     <div class="flex items-center gap-3">
-                        <!-- E1: Master Import Excel button -->
-                        <button onclick="toggleMasterImport()" type="button" class="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-emerald-600">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625A2.625 2.625 0 0017 9.75h-1.5A2.625 2.625 0 0114.5 7.125V5.25a2.625 2.625 0 00-2.625-2.625H10.5a2.625 2.625 0 00-2.625 2.625v2.625" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11.25v6.75M9.75 15.75h4.5" />
-                            </svg>
-                            <span>Impor Master Produk (Excel)</span>
-                        </button>
                         <button onclick="toggleProductForm()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
