@@ -605,6 +605,65 @@
         </div>
     </main>
 
+    <!-- E3: Barcode Manager Modal for multi-barcode management -->
+    <div id="barcode-manager-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBarcodeManager()">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0">
+                <div>
+                    <h4 id="bm-modal-title" class="text-sm font-bold text-slate-800">Kelola Barcode</h4>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5" id="bm-modal-subtitle">Produk</p>
+                </div>
+                <button onclick="closeBarcodeManager()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <!-- E3: inline error message (Indonesian, shown without closing modal) -->
+            <div id="bm-error-msg" class="hidden mx-6 mt-2 text-xs text-rose-600 font-semibold px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-xl">
+                Error message
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-100">
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="bm-new-barcode" placeholder="Barcode baru" 
+                        class="flex-1 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                    <button type="button" onclick="addBarcodeToProduct()" 
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-md transition-all cursor-pointer">
+                        Tambah
+                    </button>
+                </div>
+                <div id="bm-barcode-list" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-center text-sm text-slate-400 py-4">Memuat barcode...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- D14: Barcode Clash Resolution Modal (shown after an import with clashes) -->
+    <div id="barcode-clash-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBarcodeClashModal()">
+        <div class="w-full max-w-2xl bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0">
+                <div>
+                    <h4 id="clash-modal-title" class="text-sm font-bold text-slate-800">Barcode Bertindih</h4>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Beberapa barcode sudah dimiliki oleh produk lain. Pilih tujuan tiap barcode.</p>
+                </div>
+                <button onclick="closeBarcodeClashModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <input type="hidden" id="clash-import-id" value="">
+            <div id="clash-modal-body" class="px-6 py-4 space-y-2 max-h-96 overflow-y-auto">
+                <!-- Clash rows injected by showBarcodeClashModal() -->
+            </div>
+            <div class="p-4 border-t border-slate-100 flex justify-end gap-2">
+                <button type="button" onclick="closeBarcodeClashModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" onclick="applyBarcodeClashResolution()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer">
+                    Terapkan Pilihan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 3. Image Lightbox Modal (Revisi #9) -->
     <div id="image-preview-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4" onclick="closeImagePreviewModal()">
         <div class="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 flex flex-col items-center" onclick="event.stopPropagation()">
@@ -2224,8 +2283,11 @@
                     <td class="px-3 py-3"><input type="checkbox" class="product-row-check w-3.5 h-3.5 cursor-pointer" onchange="updateCopySelectedState()"></td>
                     <!-- 1. Kode Item (manual, tampilkan saja) -->
                     <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku" data-value="${skuVal}">${skuVal || '-'}</td>
-                    <!-- 2. Barcode (varian utama) -->
-                    <td class="px-4 py-3 font-mono text-xs text-slate-600" data-field="barcode" data-value="${barcodeVal}">${barcodeStr}</td>
+<!-- 2. Barcode (varian utama) — E3: +N indicator opens barcode manager, inline edit still works -->
+                     <td class="px-4 py-3 font-mono text-xs" data-field="barcode" data-value="${barcodeVal}">
+                         <span class="barcode-value">${barcodeStr}</span>
+                         <button type="button" onclick="openBarcodeManager(${p.id})" class="ml-1 text-emerald-600 hover:text-emerald-800 text-[10px] font-bold underline cursor-pointer">kelola</button>
+                     </td>
                     <!-- 3. Nama Item -->
                     <td class="px-4 py-3 min-w-[180px]" data-field="name">
                         <div class="flex items-center gap-2.5">
@@ -3174,7 +3236,12 @@
 
                 if (data.success) {
                     showToast(data.message || 'Impor berhasil!', 'success');
-                    closeMasterImport();
+                    // D14: if the import produced barcode clashes, prompt the user to resolve them.
+                    if (data.clashes && data.clashes.length > 0) {
+                        await showBarcodeClashModal(data.clashes, data.import_id);
+                    } else {
+                        closeMasterImport();
+                    }
                 } else {
                     showToast(data.message || 'Gagal impor', 'error');
                 }
@@ -3197,7 +3264,206 @@
             a.click();
             URL.revokeObjectURL(url);
         }
-     </script>
-     @include('partials.footer-scripts')
- </body>
- </html>
+
+        // ========== D14: Barcode Clash Resolution UI ==========
+        async function showBarcodeClashModal(clashes, importId) {
+            const container = document.getElementById('clash-modal-body');
+            const importIdEl = document.getElementById('clash-import-id');
+            if (importIdEl) importIdEl.value = importId || '';
+            const rowsHtml = clashes.map(c => {
+                const newProd = (c.row_product && c.row_product.name) ? `${c.row_product.name} (${c.row_product.sku || c.row_product.id})` : `#${c.row_product_id}`;
+                const oldProd = (c.current_owner && c.current_owner.name) ? `${c.current_owner.name} (${c.current_owner.sku || c.current_owner.id})` : `#${c.current_owner_id}`;
+                return `<div class="clash-row mb-3 pb-3 border-b border-slate-100" data-clash-barcode="${c.barcode}">
+                    <div class="text-xs font-bold text-slate-800 mb-1">Barcode: ${c.barcode}</div>
+                    <div class="text-[11px] text-slate-500 mb-2">Saat ini dimiliki oleh: <strong>${oldProd}</strong></div>
+                    <div class="text-[11px] text-slate-500 mb-2">Baris impor milik: <strong>${newProd}</strong></div>
+                    <div class="flex gap-3">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="clash_${c.barcode}" value="keep_old" class="w-3.5 h-3.5 text-emerald-600 border-slate-300">
+                            <span class="text-xs text-slate-700">Tetap di produk lama</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="clash_${c.barcode}" value="move_new" class="w-3.5 h-3.5 text-emerald-600 border-slate-300">
+                            <span class="text-xs text-slate-700">Pindahkan ke produk baru</span>
+                        </label>
+                    </div>
+                </div>`;
+            }).join('');
+            container.innerHTML = rowsHtml;
+            document.getElementById('barcode-clash-modal').classList.remove('hidden');
+        }
+
+        function closeBarcodeClashModal() {
+            document.getElementById('barcode-clash-modal').classList.add('hidden');
+        }
+
+        async function applyBarcodeClashResolution() {
+            const importId = document.getElementById('clash-import-id').value;
+            const choices = [];
+            document.querySelectorAll('[data-clash-barcode]').forEach(row => {
+                const barcode = row.getAttribute('data-clash-barcode');
+                const selected = row.querySelector('input[type="radio"]:checked');
+                if (selected) {
+                    choices.push({ barcode: barcode, choice: selected.value });
+                }
+            });
+            if (choices.length === 0) {
+                showToast('Pilih setidaknya satu resolusi.', 'warning');
+                return;
+            }
+            const res = await fetch(`/api/warehouse/import-excel-clashes/${importId}/resolve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify({ choices }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                showToast(data.message || 'Barcode yang bertindih telah diselesaikan.', 'success');
+                closeBarcodeClashModal();
+                closeMasterImport();
+            } else {
+                showToast(data.message || 'Gagal menyelesaikan konflik barcode.', 'error');
+            }
+        }
+
+        // ========== E3: Barcode Manager Modal (multi-barcode CRUD) ==========
+        let bmProductId = null;
+
+        async function openBarcodeManager(productId) {
+            bmProductId = productId;
+            const p = products.find(prod => prod.id == productId);
+            if (p) {
+                document.getElementById('bm-modal-title').innerText = 'Kelola Barcode — ' + (p.name || '');
+                document.getElementById('bm-modal-subtitle').innerText = 'Produk: ' + (p.sku || p.name || '');
+            } else {
+                document.getElementById('bm-modal-title').innerText = 'Kelola Barcode';
+                document.getElementById('bm-modal-subtitle').innerText = 'Produk #' + productId;
+            }
+            document.getElementById('bm-new-barcode').value = '';
+            document.getElementById('bm-error-msg').classList.add('hidden');
+            document.getElementById('barcode-manager-modal').classList.remove('hidden');
+            await loadBarcodeList();
+        }
+
+        function closeBarcodeManager() {
+            document.getElementById('barcode-manager-modal').classList.add('hidden');
+            bmProductId = null;
+        }
+
+        async function loadBarcodeList() {
+            const list = document.getElementById('bm-barcode-list');
+            list.innerHTML = '<div class="text-center text-sm text-slate-400 py-4">Memuat barcode...</div>';
+            try {
+                const res = await fetch(`/api/products/${bmProductId}/barcodes`, { headers: apiHeaders });
+                if (!res.ok) { throw new Error('HTTP ' + res.status); }
+                const json = await res.json();
+                const barcodes = json.data || [];
+                if (barcodes.length === 0) {
+                    list.innerHTML = '<div class="text-center text-sm text-slate-400 py-4">Belum ada barcode.</div>';
+                    return;
+                }
+                list.innerHTML = barcodes.map(b => {
+                    const isDeletable = barcodes.length > 1;
+                    const deleteBtn = isDeletable
+                        ? `<button type="button" onclick="deleteBarcodeFromProduct(${b.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>`
+                        : `<button type="button" disabled class="text-slate-300 text-xs font-semibold cursor-not-allowed" title="Barcode terakhir tidak bisa dihapus">Hapus</button>`;
+                    return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" data-bm-row="${b.id}">
+                        <input type="text" value="${escapeHtml(b.barcode || '')}" data-bm-barcode-id="${b.id}" data-bm-barcode-value="${escapeHtml(b.barcode || '')}" class="bm-barcode-input flex-1 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <button type="button" onclick="saveBarcodeEdit(${b.id})" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer">Simpan</button>
+                        ${deleteBtn}
+                    </div>`;
+                }).join('');
+            } catch(e) {
+                list.innerHTML = '<div class="text-center text-sm text-rose-500 py-4">Gagal memuat barcode</div>';
+            }
+        }
+
+        async function addBarcodeToProduct() {
+            const input = document.getElementById('bm-new-barcode');
+            const barcode = (input.value || '').trim();
+            if (!barcode) {
+                showInlineError('Barcode tidak boleh kosong.');
+                return;
+            }
+            const res = await fetch(`/api/products/${bmProductId}/barcodes`, {
+                method: 'POST',
+                headers: apiHeaders,
+                body: JSON.stringify({ barcode }),
+            });
+            if (res.ok) {
+                input.value = '';
+                document.getElementById('bm-error-msg').classList.add('hidden');
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menambahkan barcode.');
+            }
+        }
+
+        async function saveBarcodeEdit(barcodeId) {
+            const row = document.querySelector(`[data-bm-barcode-id="${barcodeId}"]`);
+            if (!row) return;
+            const newBarcode = (row.value || '').trim();
+            if (!newBarcode) {
+                showInlineError('Barcode tidak boleh kosong.');
+                return;
+            }
+            const res = await fetch(`/api/products/${bmProductId}/barcodes/${barcodeId}`, {
+                method: 'PUT',
+                headers: apiHeaders,
+                body: JSON.stringify({ barcode: newBarcode }),
+            });
+            if (res.ok) {
+                document.getElementById('bm-error-msg').classList.add('hidden');
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menyimpan perubahan barcode.');
+            }
+        }
+
+        async function deleteBarcodeFromProduct(barcodeId) {
+            const confirmed = await SwalConfirm('Hapus Barcode?', 'Barcode ini akan dihapus dari produk ini.', 'warning', 'Hapus', true);
+            if (!confirmed) return;
+            const res = await fetch(`/api/products/${bmProductId}/barcodes/${barcodeId}`, {
+                method: 'DELETE',
+                headers: apiHeaders,
+            });
+            if (res.ok) {
+                await loadBarcodeList();
+                await refreshProductTableRow();
+            } else {
+                const err = await res.json();
+                showInlineError(err.message || 'Gagal menghapus barcode.');
+            }
+        }
+
+        function showInlineError(msg) {
+            const el = document.getElementById('bm-error-msg');
+            if (el) {
+                el.innerText = msg;
+                el.classList.remove('hidden');
+            }
+        }
+
+        async function refreshProductTableRow() {
+            // Called after add/edit/delete in the modal. The CRUD function
+            // already called loadBarcodeList(), so here we only fetch the
+            // updated product (with fresh barcode count) and re-render the
+            // catalog row. The modal stays open and its list is already fresh.
+            try {
+                const res = await fetch(`/api/products/${bmProductId}`, { headers: apiHeaders });
+                if (res.ok) {
+                    const updated = await res.json();
+                    const idx = products.findIndex(x => x.id == bmProductId);
+                    if (idx >= 0) products[idx] = Object.assign({}, updated);
+                    renderProductTable();
+                }
+            } catch(e) { /* keep modal open on error */ }
+        }
+    </script>
+    @include('partials.footer-scripts')
+</body>
+</html>

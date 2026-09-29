@@ -269,6 +269,11 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Products (pos-transaction, master-data, catalog, warehouse views)
     Route::middleware('role:permission:module_produk')->group(function () {
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
+        // E3: Barcode CRUD sub-resource for master catalog
+        Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);
+        Route::post('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'storeBarcode']);
+        Route::put('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'updateBarcode']);
+        Route::delete('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'destroyBarcode']);
         Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
 
