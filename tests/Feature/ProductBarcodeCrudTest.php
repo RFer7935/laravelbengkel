@@ -9,6 +9,7 @@ use App\Models\Unit;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * E3: Multi-barcode CRUD from master catalog.
@@ -66,7 +67,7 @@ class ProductBarcodeCrudTest extends TestCase
         return $product;
     }
 
-    /** @test */
+    #[Test]
     public function listing_a_product_barcode_returns_all_of_them()
     {
         $this->actingAs($this->user);
@@ -82,7 +83,7 @@ class ProductBarcodeCrudTest extends TestCase
         $response->assertJsonPath('data.1.barcode', '2222222222222');
     }
 
-    /** @test */
+    #[Test]
     public function adding_a_second_barcode_succeeds()
     {
         $this->actingAs($this->user);
@@ -99,7 +100,7 @@ class ProductBarcodeCrudTest extends TestCase
         $this->assertDatabaseHas('product_barcodes', ['barcode' => '4444444444444', 'product_id' => $product->id]);
     }
 
-    /** @test */
+    #[Test]
     public function adding_a_barcode_that_exists_for_another_product_is_rejected_with_indonesian_message()
     {
         $this->actingAs($this->user);
@@ -127,7 +128,7 @@ class ProductBarcodeCrudTest extends TestCase
         ]);
 
         $response->assertStatus(422);
-        $response->assertJsonPath('message', 'Barcode sudah dipakai oleh produk lain');
+        $response->assertJsonPath('message', 'Barcode sudah dipakai oleh produk lain.');
 
         // Ensure the barcode was NOT added to Product B
         $this->assertDatabaseMissing('product_barcodes', [
@@ -142,7 +143,7 @@ class ProductBarcodeCrudTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function editing_barcode_number_2_works()
     {
         $this->actingAs($this->user);
@@ -161,7 +162,7 @@ class ProductBarcodeCrudTest extends TestCase
         $this->assertDatabaseMissing('product_barcodes', ['id' => $barcode2->id, 'barcode' => '7777777777777']);
     }
 
-    /** @test */
+    #[Test]
     public function deleting_barcode_number_2_works()
     {
         $this->actingAs($this->user);
@@ -177,7 +178,7 @@ class ProductBarcodeCrudTest extends TestCase
         $this->assertDatabaseMissing('product_barcodes', ['id' => $barcode2->id]);
     }
 
-    /** @test */
+    #[Test]
     public function deleting_the_last_remaining_barcode_is_rejected()
     {
         $this->actingAs($this->user);
@@ -188,7 +189,7 @@ class ProductBarcodeCrudTest extends TestCase
         $response = $this->deleteJson("/api/products/{$product->id}/barcodes/{$barcode->id}");
 
         $response->assertStatus(422);
-        $response->assertJsonPath('message', 'Tidak dapat menghapus barcode terakhir');
+        $response->assertJsonPath('message', 'Tidak dapat menghapus barcode terakhir.');
 
         $this->assertDatabaseHas('product_barcodes', ['id' => $barcode->id]);
     }
