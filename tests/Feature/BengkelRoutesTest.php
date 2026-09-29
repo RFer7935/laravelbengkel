@@ -116,8 +116,22 @@ class BengkelRoutesTest extends TestCase
     // C14: audit log table moved to /audit-logs, immutable per decision
     public function test_audit_logs_page_is_readonly(): void
     {
+        // Create a test audit log entry
+        \App\Models\AuditLog::create([
+            'user_id' => $this->adminUser->id,
+            'action' => 'login',
+            'module' => 'auth',
+            'subject_type' => \App\Models\User::class,
+            'subject_id' => $this->adminUser->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test Agent',
+        ]);
+
         $response = $this->actingAs($this->adminUser)->get('/audit-logs');
         $response->assertStatus(200);
-        $response->assertSee('data-readonly-table', false);
+        // Prove real content: page lists audit log row with its action/description
+        $response->assertSee('login', false);  // action label
+        $response->assertSee('Berhasil masuk ke dalam sistem', false);  // details
+        $response->assertSee('data-readonly-table', false);  // no edit/delete controls
     }
 }
