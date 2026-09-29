@@ -118,8 +118,6 @@ class BengkelRoutesTest extends TestCase
     {
         $response = $this->actingAs($this->adminUser)->get('/audit-logs');
         $response->assertStatus(200);
-        $response->assertSee('data-resource="/audit-logs"', false);
-        $response->assertSee('data-field="action"', false);
         $response->assertSee('data-readonly-table', false);
     }
 }

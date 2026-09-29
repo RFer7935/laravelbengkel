@@ -29,39 +29,53 @@ return new class extends Migration
         $module_master_data = Permission::where('name', 'module_master_data')->first();
         $module_pos = Permission::where('name', 'module_pos')->first();
         $module_gudang = Permission::where('name', 'module_gudang')->first();
+        $module_antrean = Permission::where('name', 'module_antrean')->first();
+        $module_stok_pegawai = Permission::where('name', 'module_stok_pegawai')->first();
+        $module_produk = Permission::where('name', 'module_produk')->first();
 
-        // Insert missing role_permission rows with insertOrIgnore pattern
-        // kasir: needs module_karyawan (attendance/kasbon), module_master_data (products)
-        if ($kasir && $module_karyawan) {
-            DB::table('role_permission')->insertOrIgnore([
-                'role_id' => $kasir->id,
-                'permission_id' => $module_karyawan->id,
-            ]);
-        }
+        // Remove privilege escalation: 
+        // - kasir: remove module_master_data (should not access /admin/master-data)
         if ($kasir && $module_master_data) {
+            DB::table('role_permission')->where('role_id', $kasir->id)
+                ->where('permission_id', $module_master_data->id)->delete();
+        }
+
+        // - pegawai: remove module_pos (should not access /pos-transaction)
+        if ($pegawai && $module_pos) {
+            DB::table('role_permission')->where('role_id', $pegawai->id)
+                ->where('permission_id', $module_pos->id)->delete();
+        }
+
+        // - pegawai: remove module_gudang from route access (stok uses module_stok_pegawai now)
+        // Note: pegawai still needs module_gudang for other warehouse pages per test expectations
+
+        // Add new permissions for pegawai: module_antrean (antrean/riwayat), module_stok_pegawai (stok)
+        if ($pegawai && $module_antrean) {
             DB::table('role_permission')->insertOrIgnore([
-                'role_id' => $kasir->id,
-                'permission_id' => $module_master_data->id,
+                'role_id' => $pegawai->id,
+                'permission_id' => $module_antrean->id,
+            ]);
+        }
+        if ($pegawai && $module_stok_pegawai) {
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $pegawai->id,
+                'permission_id' => $module_stok_pegawai->id,
             ]);
         }
 
-        // pegawai: needs module_pos (antrean/riwayat), module_gudang (stok), module_karyawan (attendance/kasbon)
-        if ($pegawai && $module_pos) {
+        // Add module_produk for kasir's product API access
+        if ($kasir && $module_produk) {
             DB::table('role_permission')->insertOrIgnore([
-                'role_id' => $pegawai->id,
-                'permission_id' => $module_pos->id,
+                'role_id' => $kasir->id,
+                'permission_id' => $module_produk->id,
             ]);
         }
-        if ($pegawai && $module_gudang) {
+
+        // Add module_produk for gudang's product API access
+        if ($gudang && $module_produk) {
             DB::table('role_permission')->insertOrIgnore([
-                'role_id' => $pegawai->id,
-                'permission_id' => $module_gudang->id,
-            ]);
-        }
-        if ($pegawai && $module_karyawan) {
-            DB::table('role_permission')->insertOrIgnore([
-                'role_id' => $pegawai->id,
-                'permission_id' => $module_karyawan->id,
+                'role_id' => $gudang->id,
+                'permission_id' => $module_produk->id,
             ]);
         }
 
@@ -73,33 +87,48 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Remove the new role_permission rows if we can identify them
+        // Remove the new role_permission rows
         $kasir = Role::where('name', 'kasir')->first();
         $pegawai = Role::where('name', 'pegawai')->first();
+        $gudang = Role::where('name', 'gudang')->first();
         $module_karyawan = Permission::where('name', 'module_karyawan')->first();
         $module_master_data = Permission::where('name', 'module_master_data')->first();
         $module_pos = Permission::where('name', 'module_pos')->first();
         $module_gudang = Permission::where('name', 'module_gudang')->first();
+        $module_antrean = Permission::where('name', 'module_antrean')->first();
+        $module_stok_pegawai = Permission::where('name', 'module_stok_pegawai')->first();
+        $module_produk = Permission::where('name', 'module_produk')->first();
 
-        if ($kasir && $module_karyawan) {
-            DB::table('role_permission')->where('role_id', $kasir->id)
-                ->where('permission_id', $module_karyawan->id)->delete();
-        }
+        // Re-add removed permissions
         if ($kasir && $module_master_data) {
-            DB::table('role_permission')->where('role_id', $kasir->id)
-                ->where('permission_id', $module_master_data->id)->delete();
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $kasir->id,
+                'permission_id' => $module_master_data->id,
+            ]);
         }
         if ($pegawai && $module_pos) {
-            DB::table('role_permission')->where('role_id', $pegawai->id)
-                ->where('permission_id', $module_pos->id)->delete();
+            DB::table('role_permission')->insertOrIgnore([
+                'role_id' => $pegawai->id,
+                'permission_id' => $module_pos->id,
+            ]);
         }
-        if ($pegawai && $module_gudang) {
+
+        // Remove added permissions
+        if ($pegawai && $module_antrean) {
             DB::table('role_permission')->where('role_id', $pegawai->id)
-                ->where('permission_id', $module_gudang->id)->delete();
+                ->where('permission_id', $module_antrean->id)->delete();
         }
-        if ($pegawai && $module_karyawan) {
+        if ($pegawai && $module_stok_pegawai) {
             DB::table('role_permission')->where('role_id', $pegawai->id)
-                ->where('permission_id', $module_karyawan->id)->delete();
+                ->where('permission_id', $module_stok_pegawai->id)->delete();
+        }
+        if ($kasir && $module_produk) {
+            DB::table('role_permission')->where('role_id', $kasir->id)
+                ->where('permission_id', $module_produk->id)->delete();
+        }
+        if ($gudang && $module_produk) {
+            DB::table('role_permission')->where('role_id', $gudang->id)
+                ->where('permission_id', $module_produk->id)->delete();
         }
     }
 };

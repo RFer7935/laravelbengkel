@@ -22,6 +22,9 @@ class PermissionSeeder extends Seeder
             ['name' => 'module_master_data',       'label' => 'Data Master',              'group' => 'Operasional'],
             ['name' => 'module_pos',               'label' => 'Transaksi POS',            'group' => 'Operasional'],
             ['name' => 'module_gudang',            'label' => 'Warehouse / Gudang',       'group' => 'Operasional'],
+            ['name' => 'module_antrean',           'label' => 'Antrean Servis',           'group' => 'Operasional'],
+            ['name' => 'module_stok_pegawai',      'label' => 'Cek Stok Pegawai',         'group' => 'Operasional'],
+            ['name' => 'module_produk',            'label' => 'Produk',                   'group' => 'Operasional'],
             ['name' => 'module_penerimaan',        'label' => 'Penerimaan Barang',        'group' => 'Operasional'],
             ['name' => 'module_rak',               'label' => 'Perpindahan Rak',          'group' => 'Operasional'],
             ['name' => 'module_stok_opname',       'label' => 'Stok Opname',              'group' => 'Operasional'],
@@ -54,7 +57,7 @@ class PermissionSeeder extends Seeder
             $superAdmin->permissions()->sync($allPermissions);
         }
 
-        // kasir gets: dashboard kasir, POS, expense, customer, HR (attendance/kasbon), master_data (products)
+        // kasir gets: dashboard kasir, POS, expense, customer, HR (attendance/kasbon), produk (product API)
         $kasir = Role::where('name', 'kasir')->first();
         if ($kasir) {
             $kasirPerms = Permission::whereIn('name', [
@@ -63,12 +66,12 @@ class PermissionSeeder extends Seeder
                 'module_expense',
                 'module_pelanggan',
                 'module_karyawan',
-                'module_master_data',
+                'module_produk',
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }
 
-        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data
+        // gudang gets: dashboard gudang, warehouse, receiving, rack, stock opname, stock report, master data, produk
         $gudang = Role::where('name', 'gudang')->first();
         if ($gudang) {
             $gudangPerms = Permission::whereIn('name', [
@@ -79,16 +82,18 @@ class PermissionSeeder extends Seeder
                 'module_stok_opname',
                 'module_laporan_stok',
                 'module_master_data',
+                'module_produk',
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }
 
-        // pegawai gets: dashboard pegawai + pos (antrean/riwayat) + gudang (stok) + karyawan (attendance/kasbon)
+        // pegawai gets: dashboard pegawai + antrean (antrean/riwayat) + stok_pegawai (stok) + gudang (stok) + karyawan (attendance/kasbon)
         $pegawai = Role::where('name', 'pegawai')->first();
         if ($pegawai) {
             $pegawaiPerms = Permission::whereIn('name', [
                 'module_dashboard_pegawai',
-                'module_pos',
+                'module_antrean',
+                'module_stok_pegawai',
                 'module_gudang',
                 'module_karyawan',
             ])->pluck('id')->toArray();

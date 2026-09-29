@@ -34,7 +34,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Modul Pegawai — halaman yang pernah 404 karena rute tidak pernah terdaftar.
-    Route::middleware('role:permission:module_pos')->group(function () {
+    Route::middleware('role:permission:module_antrean')->group(function () {
         Route::get('/pegawai/antrean', function () {
             return view('pegawai.antrean');
         })->name('pegawai.antrean');
@@ -44,7 +44,7 @@ Route::middleware(['auth'])->group(function () {
         })->name('pegawai.riwayat');
     });
 
-    Route::middleware('role:permission:module_gudang')->group(function () {
+    Route::middleware('role:permission:module_stok_pegawai')->group(function () {
         Route::get('/pegawai/stok', function () {
             return view('pegawai.stok');
         })->name('pegawai.stok');
@@ -264,7 +264,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     });
 
     // Products (pos-transaction, master-data, catalog, warehouse views)
-    Route::middleware('role:permission:module_master_data')->group(function () {
+    Route::middleware('role:permission:module_produk')->group(function () {
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
         Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
@@ -277,7 +277,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     // ===== M1 & POS: Transaction & FIFO =====
     // Sales index/show → pos-transaction, dashboard-cashier, pegawai/riwayat, pegawai/antrean
-    Route::middleware('role:permission:module_pos')->group(function () {
+    Route::middleware('role:permission:module_pos,permission:module_antrean')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
@@ -332,7 +332,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
     });
-    Route::middleware('role:permission:module_karyawan')->group(function () {
+    Route::middleware('role:super_admin,kasir')->group(function () {
         Route::post('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'store']);
         Route::post('attendances/bulk', [\App\Http\Controllers\Api\AttendanceController::class, 'storeBulk']);
         Route::put('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'update']);

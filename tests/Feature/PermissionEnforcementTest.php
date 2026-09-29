@@ -187,25 +187,26 @@ class PermissionEnforcementTest extends TestCase
         $this->assertEquals($originalModule, $this->auditLog->module);
     }
 
-    // (f) Sidebar: kasir with/without module_master_data controls Inventaris link
+    // (f) Sidebar: kasir no longer has module_master_data → Inventaris link hidden; product API via module_produk
     public function test_sidebar_kasir_inventaris_lock_state(): void
     {
-        // Kasir with module_master_data should see Inventaris as active link
-        $response = $this->actingAs($this->kasir)
-            ->get('/dashboard-cashier');
-        $response->assertStatus(200);
-        $response->assertSee(route('admin.master-data'), false);
-
-        // Remove module_master_data from kasir
-        $perm = \App\Models\Permission::where('name', 'module_master_data')->first();
-        $this->kasir->role->permissions()->detach($perm->id);
-
-        // Now Inventaris should be locked (show lock icon, no link)
+        // Kasir no longer has module_master_data (removed to fix privilege escalation)
+        // Inventaris link should NOT be visible
         $response = $this->actingAs($this->kasir)
             ->get('/dashboard-cashier');
         $response->assertStatus(200);
         $response->assertDontSee(route('admin.master-data'), false);
         $response->assertSee('Inventaris', false);
+
+        // Kasir has module_produk → product API accessible
+        $permProduk = \App\Models\Permission::where('name', 'module_produk')->first();
+        $this->assertTrue($this->kasir->hasPermission('module_produk'));
+        $this->kasir->role->permissions()->detach($permProduk->id);
+
+        // After removing module_produk, product API should be blocked
+        $this->actingAs($this->kasir)
+            ->getJson('/api/products')
+            ->assertStatus(403);
     }
 
     // (f2) Warehouse sidebar: remove module_laporan_stok from gudang → data master link hidden
@@ -228,17 +229,17 @@ class PermissionEnforcementTest extends TestCase
         $response->assertDontSee(route('admin.master-data'), false);
     }
 
-    // (f3) Pegawai sidebar: remove module_pos from pegawai → antrean link hidden
+        // (f3) Pegawai sidebar: remove module_antrean from pegawai → antrean link hidden
     public function test_sidebar_pegawai_module_lock(): void
     {
-        // Pegawai has module_pos - antrean link visible
+        // Pegawai has module_antrean - antrean link visible
         $response = $this->actingAs($this->pegawai)
             ->get('/dashboard-pegawai');
         $response->assertStatus(200);
         $response->assertSee(route('pegawai.antrean'), false);
 
-        // Remove module_pos from pegawai
-        $perm = \App\Models\Permission::where('name', 'module_pos')->first();
+        // Remove module_antrean from pegawai
+        $perm = \App\Models\Permission::where('name', 'module_antrean')->first();
         $this->pegawai->role->permissions()->detach($perm->id);
 
         // Antrean link should be hidden/locked
