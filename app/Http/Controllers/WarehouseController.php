@@ -2700,22 +2700,26 @@ class WarehouseController extends Controller
                         'kemasan'       => $vRow['kemasan'] ?: null,
                     ]);
 
-                    // Create or re-link product_barcode
-                    $existingBarcode = \App\Models\ProductBarcode::where('barcode', $vRow['barcode'])->first();
-                    if ($existingBarcode) {
-                        if ((int) $existingBarcode->product_id === (int) $product->id) {
-                            $existingBarcode->update(['product_detail_id' => $detail->id]);
-                            $stats['varian_diperbarui']++;
+                    // Create or re-link product_barcode(s)
+                    // D13: barcodes array holds semicolon-split barcodes for the same variant
+                    $rowBarcodes = $vRow['barcodes'] ?? [];
+                    foreach ($rowBarcodes as $bc) {
+                        $existingBarcode = \App\Models\ProductBarcode::where('barcode', $bc)->first();
+                        if ($existingBarcode) {
+                            if ((int) $existingBarcode->product_id === (int) $product->id) {
+                                $existingBarcode->update(['product_detail_id' => $detail->id]);
+                                $stats['varian_diperbarui']++;
+                            } else {
+                                throw new \RuntimeException("Barcode {$bc} sudah dipakai oleh produk lain.");
+                            }
                         } else {
-                            throw new \RuntimeException("Barcode {$vRow['barcode']} sudah dipakai oleh produk lain.");
+                            \App\Models\ProductBarcode::create([
+                                'product_id'      => $product->id,
+                                'product_detail_id' => $detail->id,
+                                'barcode'         => $bc,
+                            ]);
+                            $stats['varian_baru']++;
                         }
-                    } else {
-                        \App\Models\ProductBarcode::create([
-                            'product_id'      => $product->id,
-                            'product_detail_id' => $detail->id,
-                            'barcode'         => $vRow['barcode'],
-                        ]);
-                        $stats['varian_baru']++;
                     }
 
                     // Sync price_tier to product from default detail (backward-compat)
@@ -2870,8 +2874,9 @@ class WarehouseController extends Controller
                 'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
                 'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
                 'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
-                'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
-                'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
+                 'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
+                 'barcodes'          => $this->parseBarcodes($this->val($row, $idx, 'barcode')),
+                 'kemasan'           => trim((string) $this->val($row, $idx, 'kemasan')),
                 // Harga — nullable (null = tidak terbaca ATAU kosong; dibedakan di analyzeMasterRows)
                 'harga_modal'       => $this->parseFloatLocalized($this->val($row, $idx, 'harga_modal')),
                 'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
@@ -2934,7 +2939,14 @@ class WarehouseController extends Controller
     private function analyzeMasterRows(array $rows): array
     {
         $skus     = array_values(array_unique(array_filter(array_map(fn($r) => $r['kode_item'], $rows))));
-        $barcodes = array_values(array_filter(array_unique(array_map(fn($r) => $r['barcode'], $rows))));
+        // D13: collect all barcodes from the parsed barcodes array (semicolon-separated)
+        $barcodeList = [];
+        foreach ($rows as $r) {
+            foreach (($r['barcodes'] ?? []) as $bc) {
+                $barcodeList[] = $bc;
+            }
+        }
+        $barcodes = array_values(array_filter(array_unique($barcodeList)));
         $jenis    = array_values(array_filter(array_unique(array_map(fn($r) => $r['jenis'], $rows))));
         $merks    = array_values(array_filter(array_unique(array_map(fn($r) => $r['merk'] ?? '', $rows))));
 
@@ -2997,33 +3009,42 @@ class WarehouseController extends Controller
         }
 
         // Variant-level validation (barcode, harga_jual) per row
+        // D13: barcodes array can hold multiple barcodes from semicolon split
         $rowsOut = [];
         foreach ($rows as $r) {
             $sku = $r['kode_item'];
-            $bc  = $r['barcode'];
+            $rowBarcodes = $r['barcodes'] ?? [];
             $isProductNew = ($sku !== '' && !in_array($sku, $existingSkus));
-            $owningSku    = $bc !== '' ? ($existingBarcodes[$bc] ?? null) : null;
             $isVarianNew  = false;
 
             if ($sku === '') {
                 $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item wajib diisi.', 'fatal' => true];
             }
 
-            if ($bc === '') {
+            // D13: blank barcode array is fatal (requires at least one barcode)
+            if (empty($rowBarcodes)) {
                 $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'barcode', 'pesan' => 'barcode wajib diisi.', 'fatal' => true];
-            } elseif ($owningSku !== null) {
-                if ($owningSku !== $sku) {
-                    $masalah[] = [
-                        'baris'  => $r['row_number'],
-                        'kolom'  => 'barcode',
-                        'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
-                        'fatal'  => true,
-                    ];
-                }
-                // else: barcode milik produk yang sama → update existing (OK)
             } else {
-                $isVarianNew = true;
-                $varianBaru++;
+                // Check each barcode for clashes
+                foreach ($rowBarcodes as $bc) {
+                    $owningSku = $existingBarcodes[$bc] ?? null;
+                    if ($owningSku !== null && (string) $owningSku !== (string) $sku) {
+                        $masalah[] = [
+                            'baris'  => $r['row_number'],
+                            'kolom'  => 'barcode',
+                            'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
+                            'fatal'  => true,
+                        ];
+                    }
+                }
+                // Count as new variant if at least one barcode is new
+                foreach ($rowBarcodes as $bc) {
+                    if (!isset($existingBarcodes[$bc])) {
+                        $isVarianNew = true;
+                        $varianBaru++;
+                        break; // Count once per row for preview stats
+                    }
+                }
             }
 
             // harga_jual wajib & harus terbaca sebagai angka (null = kosong/tak terbaca → fatal)
@@ -3099,21 +3120,20 @@ class WarehouseController extends Controller
         }
 
         // Internal barcode duplicates (same barcode appearing in multiple rows of file)
+        // D13: check each barcode from the barcodes array
         $seen = [];
         foreach ($rows as $r) {
-            $bc = $r['barcode'];
-            if ($bc === '') {
-                continue;
-            }
-            if (isset($seen[$bc])) {
-                $masalah[] = [
-                    'baris'  => $r['row_number'],
-                    'kolom'  => 'barcode',
-                    'pesan'  => "Barcode {$bc} kembar di dalam file (baris {$seen[$bc]}).",
-                    'fatal'  => true,
-                ];
-            } else {
-                $seen[$bc] = $r['row_number'];
+            foreach (($r['barcodes'] ?? []) as $bc) {
+                if (isset($seen[$bc])) {
+                    $masalah[] = [
+                        'baris'  => $r['row_number'],
+                        'kolom'  => 'barcode',
+                        'pesan'  => "Barcode {$bc} kembar di dalam file (baris {$seen[$bc]}).",
+                        'fatal'  => true,
+                    ];
+                } else {
+                    $seen[$bc] = $r['row_number'];
+                }
             }
         }
 
@@ -3173,6 +3193,25 @@ class WarehouseController extends Controller
             return false;
         }
         return true;
+    }
+
+    /**
+     * Parse a semicolon-separated barcode cell into an array of unique barcodes.
+     * Splits on ';', trims each part, ignores empty parts, and collapses duplicates.
+     * Returns empty array if the cell is blank.
+     * D13: Several barcodes in one Excel cell are separated by a semicolon `;`.
+     */
+    private function parseBarcodes(?string $cell): array
+    {
+        $cell = trim((string) $cell);
+        if ($cell === '') {
+            return [];
+        }
+        $parts = explode(';', $cell);
+        $cleaned = array_map(fn($p) => trim($p), $parts);
+        $filtered = array_filter($cleaned, fn($p) => $p !== '');
+        // Collapse duplicates while preserving order
+        return array_values(array_unique($filtered));
     }
 
     /**
