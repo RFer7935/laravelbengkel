@@ -2617,6 +2617,7 @@ class WarehouseController extends Controller
         }
 
         $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0];
+        $clashes = []; // D14: barcode clashes that need user resolution
 
         try {
             DB::beginTransaction();
@@ -2710,7 +2711,22 @@ class WarehouseController extends Controller
                                 $existingBarcode->update(['product_detail_id' => $detail->id]);
                                 $stats['varian_diperbarui']++;
                             } else {
-                                throw new \RuntimeException("Barcode {$bc} sudah dipakai oleh produk lain.");
+                                // D14: barcode belongs to another product — collect the clash
+                                // instead of throwing. The barcode stays on its current owner
+                                // until the user explicitly chooses to move it.
+                                $owningProduct = \App\Models\Product::find($existingBarcode->product_id);
+                                $clashes[] = [
+                                    'barcode'           => $bc,
+                                    'row_number'        => $vRow['row_number'],
+                                    'row_product_id'    => $product->id,
+                                    'row_product'       => ['id' => $product->id, 'sku' => $product->sku, 'name' => $product->name],
+                                    'row_product_name'  => $product->name,
+                                    'row_product_detail_id' => $detail->id,
+                                    'current_owner_id'  => (int) $existingBarcode->product_id,
+                                    'current_owner'     => ['id' => (int) $owningProduct?->id, 'sku' => $owningProduct?->sku ?? '', 'name' => $owningProduct?->name ?? ''],
+                                    'current_owner_sku' => $owningProduct?->sku ?? '',
+                                    'current_owner_name'=> $owningProduct?->name ?? '',
+                                ];
                             }
                         } else {
                             \App\Models\ProductBarcode::create([
@@ -2770,7 +2786,7 @@ class WarehouseController extends Controller
                 'user_id'    => Auth::id(),
                 'action'     => 'Impor Excel Produk',
                 'module'     => 'Warehouse',
-                'new_values' => json_encode($stats),
+                'new_values' => json_encode(array_merge($stats, $clashes ? ['clashes' => $clashes] : [])),
                 'ip_address' => $request->ip(),
             ]);
 
@@ -2778,8 +2794,9 @@ class WarehouseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati, {$stats['varian_baru']} varian baru, {$stats['varian_diperbarui']} varian diperbarui",
+                'message' => "Impor selesai: {$stats['created']} baru, {$stats['updated']} diperbarui, {$stats['skipped']} dilewati, {$stats['varian_baru']} varian baru, {$stats['varian_diperbarui']} varian diperbarui" . ($clashes ? ", " . count($clashes) . " barcode bertindih" : ""),
                 'data'    => $stats,
+                'clashes' => $clashes,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -2793,6 +2810,105 @@ class WarehouseController extends Controller
             ]);
 
             Log::error('importExcel: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── POST: resolve barcode clashes from import ──
+    // D14: User chooses which product owns each clashing barcode.
+    public function resolveBarcodeClashes(Request $request)
+    {
+        // Accept both direct body and nested choices[] array
+        $choices = $request->input('choices', is_array($request->all()) ? array_filter($request->all(), fn($v, $k) => str_starts_with($k, 'choice_'), ARRAY_FILTER_USE_KEY) : []);
+        
+        if (empty($choices)) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada pilihan yang diberikan'], 422);
+        }
+
+        $moved = 0;
+        $logEntries = [];
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($choices as $choice) {
+                $barcode = $choice['barcode'] ?? null;
+                $decision = $choice['choice'] ?? null;
+                $rowProductId = $choice['row_product_id'] ?? null;
+                $rowProductDetailId = $choice['row_product_detail_id'] ?? null;
+
+                if (!$barcode || !$decision) {
+                    continue;
+                }
+
+                $productBarcode = \App\Models\ProductBarcode::where('barcode', $barcode)->first();
+                if (!$productBarcode) {
+                    continue;
+                }
+
+                $oldProductId = $productBarcode->product_id;
+                $oldDetailId = $productBarcode->product_detail_id;
+
+                if ($decision === 'move_new' && $rowProductId && $rowProductDetailId) {
+                    // Move barcode to the row's product
+                    $productBarcode->update([
+                        'product_id' => $rowProductId,
+                        'product_detail_id' => $rowProductDetailId,
+                    ]);
+                    $moved++;
+
+                    $logEntries[] = [
+                        'user_id' => Auth::id(),
+                        'action' => 'Pindah Barcode',
+                        'module' => 'Warehouse',
+                        'subject_type' => \App\Models\ProductBarcode::class,
+                        'subject_id' => $productBarcode->id,
+                        'old_values' => json_encode([
+                            'product_id' => $oldProductId,
+                            'product_detail_id' => $oldDetailId,
+                        ]),
+                        'new_values' => json_encode([
+                            'product_id' => $rowProductId,
+                            'product_detail_id' => $rowProductDetailId,
+                            'barcode' => $barcode,
+                        ]),
+                        'ip_address' => $request->ip(),
+                    ];
+                } else {
+                    // Keep on current owner - log the decision
+                    $logEntries[] = [
+                        'user_id' => Auth::id(),
+                        'action' => 'Barcode Bertindih - Disimpan',
+                        'module' => 'Warehouse',
+                        'subject_type' => \App\Models\ProductBarcode::class,
+                        'subject_id' => $productBarcode->id,
+                        'old_values' => json_encode(['barcode' => $barcode]),
+                        'new_values' => json_encode([
+                            'barcode' => $barcode,
+                            'kept_on_product_id' => $oldProductId,
+                        ]),
+                        'ip_address' => $request->ip(),
+                    ];
+                }
+            }
+
+            // Create audit logs for each move/decision
+            foreach ($logEntries as $entry) {
+                AuditLog::create($entry);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => $moved > 0
+                    ? "{$moved} barcode berhasil dipindahkan."
+                    : "Pilihan barcode berhasil dicatat.",
+                'moved' => $moved,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('resolveBarcodeClashes: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
@@ -3025,7 +3141,9 @@ class WarehouseController extends Controller
             if (empty($rowBarcodes)) {
                 $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'barcode', 'pesan' => 'barcode wajib diisi.', 'fatal' => true];
             } else {
-                // Check each barcode for clashes
+                // D14: barcode clash is NON-fatal — import proceeds, the row's
+                // product is still created; the clash is collected (not thrown)
+                // so the user can decide per-barcode later.
                 foreach ($rowBarcodes as $bc) {
                     $owningSku = $existingBarcodes[$bc] ?? null;
                     if ($owningSku !== null && (string) $owningSku !== (string) $sku) {
@@ -3033,7 +3151,7 @@ class WarehouseController extends Controller
                             'baris'  => $r['row_number'],
                             'kolom'  => 'barcode',
                             'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
-                            'fatal'  => true,
+                            'fatal'  => false,
                         ];
                     }
                 }

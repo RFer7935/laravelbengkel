@@ -3273,7 +3273,7 @@
             const rowsHtml = clashes.map(c => {
                 const newProd = (c.row_product && c.row_product.name) ? `${c.row_product.name} (${c.row_product.sku || c.row_product.id})` : `#${c.row_product_id}`;
                 const oldProd = (c.current_owner && c.current_owner.name) ? `${c.current_owner.name} (${c.current_owner.sku || c.current_owner.id})` : `#${c.current_owner_id}`;
-                return `<div class="clash-row mb-3 pb-3 border-b border-slate-100" data-clash-barcode="${c.barcode}">
+                return `<div class="clash-row mb-3 pb-3 border-b border-slate-100" data-clash-barcode="${c.barcode}" data-row-product-id="${c.row_product_id}" data-row-product-detail-id="${c.row_product_detail_id}">
                     <div class="text-xs font-bold text-slate-800 mb-1">Barcode: ${c.barcode}</div>
                     <div class="text-[11px] text-slate-500 mb-2">Saat ini dimiliki oleh: <strong>${oldProd}</strong></div>
                     <div class="text-[11px] text-slate-500 mb-2">Baris impor milik: <strong>${newProd}</strong></div>
@@ -3298,20 +3298,26 @@
         }
 
         async function applyBarcodeClashResolution() {
-            const importId = document.getElementById('clash-import-id').value;
             const choices = [];
             document.querySelectorAll('[data-clash-barcode]').forEach(row => {
                 const barcode = row.getAttribute('data-clash-barcode');
+                const rowProductId = row.getAttribute('data-row-product-id');
+                const rowProductDetailId = row.getAttribute('data-row-product-detail-id');
                 const selected = row.querySelector('input[type="radio"]:checked');
                 if (selected) {
-                    choices.push({ barcode: barcode, choice: selected.value });
+                    choices.push({
+                        barcode: barcode,
+                        choice: selected.value,
+                        row_product_id: rowProductId,
+                        row_product_detail_id: rowProductDetailId,
+                    });
                 }
             });
             if (choices.length === 0) {
                 showToast('Pilih setidaknya satu resolusi.', 'warning');
                 return;
             }
-            const res = await fetch(`/api/warehouse/import-excel-clashes/${importId}/resolve`, {
+            const res = await fetch('/api/warehouse/import-excel-clashes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
                 body: JSON.stringify({ choices }),
