@@ -21,6 +21,8 @@ class DemoHrOpexTest extends TestCase
 
     protected function setUp(): void
     {
+        mt_srand(20260701);
+        
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
