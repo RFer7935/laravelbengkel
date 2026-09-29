@@ -115,8 +115,11 @@ Route::middleware(['auth'])->group(function () {
             // Retur mengubah utang usaha (2-1101) dan persediaan (1-2010) —
             // eksplisit role-restricted, sejalin pola rute retur penjualan.
             Route::middleware('role:permission:module_gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
-            Route::post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
-            Route::post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
+            // E1: Master import UI — guard with module_master_data (same as the master-data page)
+            // Roles that pass: super_admin, gudang (both have module_master_data permission)
+            // pegawai has module_gudang but NOT module_master_data, so cannot access import routes
+            Route::middleware('role:permission:module_master_data')->post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
+            Route::middleware('role:permission:module_master_data')->post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
             Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
             Route::post('/supplier-payments', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'store']);
         });

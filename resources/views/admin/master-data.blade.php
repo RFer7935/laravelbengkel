@@ -183,17 +183,70 @@
                 </div>
             </div>
 
-            <!-- TAB 2: KATALOG PRODUK & HARGA -->
+            <!-- TAB 2: KATALOG PRODUK & HARJA -->
             <div id="tab-content-produk" class="hidden space-y-6">
+                <!-- E1: Master Import Excel - UI Block -->
+                <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
+                    <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
+                    <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal.</p>
+                    
+                    <!-- File selection row -->
+                    <div class="flex items-center gap-3">
+                        <input type="file" id="master-import-file" accept=".xlsx,.xls,.csv" 
+                               class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl">
+                        <button type="button" onclick="previewMasterImport()" 
+                                id="btn-preview-master" 
+                                class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors">
+                            Pratinjau File
+                        </button>
+                    </div>
+                    
+                    <!-- Download template link -->
+                    <a href="#" onclick="downloadMasterTemplate()" class="text-xs font-bold text-emerald-700 hover:underline">Download Template Master</a>
+                    
+                    <!-- Preview & Apply Section -->
+                    <div id="master-preview-section" class="hidden border border-slate-100 rounded-2xl overflow-hidden">
+                        <!-- Problems/Warnings table -->
+                        <div id="master-problems-container" class="max-h-40 overflow-y-auto"></div>
+                        
+                        <!-- Statistics row -->
+                        <div id="master-stats-row" class="p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 hidden">
+                            <span id="master-stats">Pratinjau belum dijalankan.</span>
+                        </div>
+                        
+                        <!-- Apply button -->
+                        <div class="p-4 border-t border-slate-100 flex justify-end gap-2">
+                            <button type="button" onclick="closeMasterImport()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="button" onclick="applyMasterImport()" id="btn-apply-master" 
+                                    class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:cursor-not-allowed">
+                                Terapkan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- End E1: Master Import Excel UI Block -->
+
                 <!-- Toggle Form Button -->
                 <div class="flex justify-between items-center">
                     <h3 class="text-lg font-bold text-slate-800">Daftar Suku Cadang & Jasa</h3>
-                    <button onclick="toggleProductForm()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Tambah Produk Baru</span>
-                    </button>
+                    <div class="flex items-center gap-3">
+                        <!-- E1: Master Import Excel button -->
+                        <button onclick="toggleMasterImport()" type="button" class="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-emerald-600">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625A2.625 2.625 0 0017 9.75h-1.5A2.625 2.625 0 0114.5 7.125V5.25a2.625 2.625 0 00-2.625-2.625H10.5a2.625 2.625 0 00-2.625 2.625v2.625" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11.25v6.75M9.75 15.75h4.5" />
+                            </svg>
+                            <span>Impor Master Produk (Excel)</span>
+                        </button>
+                        <button onclick="toggleProductForm()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Tambah Produk Baru</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Product Form (Collapsible) -->
@@ -2989,11 +3042,160 @@
                             </div>
                         </div>`;
                 }).join('');
-            } catch(e) {
+} catch(e) {
                 container.innerHTML = '<div class="text-center py-8 text-rose-500 text-xs font-semibold">Gagal memuat riwayat audit</div>';
             }
         }
-    </script>
-    @include('partials.footer-scripts')
-</body>
-</html>
+
+        // ========== E1: Master Import Excel UI ==========
+        let masterImportData = null;
+
+        function toggleMasterImport() {
+            const card = document.getElementById('master-import-card');
+            if (card.classList.contains('hidden')) {
+                card.classList.remove('hidden');
+            } else {
+                closeMasterImport();
+            }
+        }
+
+        function closeMasterImport() {
+            document.getElementById('master-import-card').classList.add('hidden');
+            document.getElementById('master-import-file').value = '';
+            document.getElementById('btn-apply-master').disabled = true;
+            document.getElementById('btn-apply-master').classList.add('disabled:cursor-not-allowed');
+            document.getElementById('master-preview-section').classList.add('hidden');
+            document.getElementById('master-problems-container').innerHTML = '';
+            masterImportData = null;
+        }
+
+        async function previewMasterImport() {
+            const fileInput = document.getElementById('master-import-file');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showToast('Pilih file terlebih dahulu', 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/warehouse/import-excel-preview', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: formData,
+                });
+
+                const data = await res.json();
+                masterImportData = data;
+
+                const container = document.getElementById('master-problems-container');
+                const statsRow = document.getElementById('master-stats-row');
+                
+                if (!data.success) {
+                    container.innerHTML = '<div class="p-4 text-sm text-red-600">Error: ' + (data.message || 'Gagal membaca file') + '</div>';
+                    document.getElementById('btn-apply-master').disabled = true;
+                    statsRow.classList.add('hidden');
+                    document.getElementById('master-preview-section').classList.remove('hidden');
+                    return;
+                }
+
+                // Build problems list
+                let problemsHtml = '';
+                if (data.masalah && data.masalah.length > 0) {
+                    problemsHtml = '<div class="p-4 border border-red-100 bg-red-50/50 rounded-2xl mb-2">' +
+                        '<div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wider">Masalah yang Ditemukan</div>' +
+                        '<table class="w-full text-left text-xs text-red-600 border-collapse">' +
+                        '<thead><tr class="bg-red-100"><th class="px-2 py-1 border border-red-200">Baris</th><th class="px-2 py-1 border border-red-200">Kolom</th><th class="px-2 py-1 border border-red-200">Pesan</th></tr></thead><tbody>';
+                    const fatalBars = data.masalah.filter(m => m.fatal);
+                    const warningBars = data.masalah.filter(m => !(m.fatal));
+                    // Fatal problems first
+                    fatalBars.forEach(m => {
+                        problemsHtml += '<tr><td class="px-2 py-1 border border-red-100">' + m.baris + '</td><td class="px-2 py-1 border border-red-100">' + m.kolom + '</td><td class="px-2 py-1 border border-red-100">' + m.pesan + '</td></tr>';
+                    });
+                    warningBars.forEach(m => {
+                        problemsHtml += '<tr><td class="px-2 py-1 border border-red-100">' + m.baris + '</td><td class="px-2 py-1 border border-red-100">' + m.kolom + '</td><td class="px-2 py-1 border border-red-100">' + m.pesan + '</td></tr>';
+                    });
+                    problemsHtml += '</tbody></table></div>';
+                    
+                    // If there are fatal problems, disable apply
+                    if (fatalBars.length > 0) {
+                        document.getElementById('btn-apply-master').disabled = true;
+                        document.getElementById('btn-apply-master').classList.add('disabled:cursor-not-allowed');
+                    } else {
+                        document.getElementById('btn-apply-master').disabled = false;
+                        document.getElementById('btn-apply-master').classList.remove('disabled:cursor-not-allowed');
+                    }
+                } else {
+                    document.getElementById('btn-apply-master').disabled = false;
+                    document.getElementById('btn-apply-master').classList.remove('disabled:cursor-not-allowed');
+                }
+
+                container.innerHTML = problemsHtml || '<div class="p-4 text-xs text-slate-400">Tidak ada masalah.</div>';
+                statsRow.classList.remove('hidden');
+                statsRow.querySelector('#master-stats').innerHTML = 
+                    'Baris: ' + data.row_count + ' | Produk Baru: ' + data.produk_baru + 
+                    ' | Produk Diperbarui: ' + data.produk_diperbarui + 
+                    ' | Varian Baru: ' + data.varian_baru +
+                    (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
+                    (data.new_brands?.length ? ' | Brand Baru: ' + data.new_brands.length : '');
+                
+                document.getElementById('master-preview-section').classList.remove('hidden');
+                statsRow.querySelector('#master-stats').style.display = 'inline';
+            } catch (e) {
+                showToast('Error preview: ' + e.message, 'error');
+            }
+        }
+
+        async function applyMasterImport() {
+            const fileInput = document.getElementById('master-import-file');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showToast('Pilih file terlebih dahulu', 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/warehouse/import-excel', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: formData,
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    showToast(data.message || 'Impor berhasil!', 'success');
+                    closeMasterImport();
+                } else {
+                    showToast(data.message || 'Gagal impor', 'error');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message, 'error');
+            }
+        }
+
+        function downloadMasterTemplate() {
+            const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
+                'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
+                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN'];
+            
+            const csvContent = headers.join(';') + '\n';
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'template_master_produk.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+     </script>
+     @include('partials.footer-scripts')
+ </body>
+ </html>
