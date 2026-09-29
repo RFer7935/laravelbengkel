@@ -3152,18 +3152,16 @@
         }
 
         async function refreshProductTableRow() {
-            const p = products.find(prod => prod.id == bmProductId);
-            if (!p) return;
+            // Called after add/edit/delete in the modal. The CRUD function
+            // already called loadBarcodeList(), so here we only fetch the
+            // updated product (with fresh barcode count) and re-render the
+            // catalog row. The modal stays open and its list is already fresh.
             try {
                 const res = await fetch(`/api/products/${bmProductId}`, { headers: apiHeaders });
                 if (res.ok) {
                     const updated = await res.json();
                     const idx = products.findIndex(x => x.id == bmProductId);
                     if (idx >= 0) products[idx] = Object.assign({}, updated);
-                    const visible = !document.getElementById('barcode-manager-modal').classList.contains('hidden');
-                    if (visible) {
-                        openBarcodeManager(bmProductId);
-                    }
                     renderProductTable();
                 }
             } catch(e) { /* keep modal open on error */ }
