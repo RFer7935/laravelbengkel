@@ -33,8 +33,8 @@ class ReceivingCorrectionTest extends TestCase
     {
         parent::setUp();
 
-        $gudangRole = Role::create(['name' => 'gudang', 'label' => 'Staf Gudang']);
-        $kasirRole  = Role::create(['name' => 'kasir', 'label' => 'Kasir']);
+        $gudangRole = Role::firstOrCreate(['name' => 'gudang'], ['name' => 'gudang', 'label' => 'Staf Gudang']);
+        $kasirRole  = Role::firstOrCreate(['name' => 'kasir'], ['name' => 'kasir', 'label' => 'Kasir']);
 
         $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
         $this->kasirUser  = User::factory()->create(['role_id' => $kasirRole->id]);
