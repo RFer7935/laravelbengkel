@@ -150,10 +150,13 @@ Route::middleware(['auth'])->group(function () {
         })->name('cashier.attendance');
     });
 
-    // B4: Cashier receivables settlement - accessible by authenticated kasir/admin
-    Route::get('/cashier/receivables', function () {
-        return view('cashier.receivables');
-    })->name('cashier.receivables')->middleware('auth');
+// B4: Cashier receivables settlement — restricted to super_admin and kasir,
+// matching its data endpoint GET /api/customer-payments (role:super_admin,kasir).
+// Previously only 'auth' was required, so warehouse staff and employees could
+// open the page but the table failed with 403 on load.
+Route::get('/cashier/receivables', function () {
+    return view('cashier.receivables');
+})->name('cashier.receivables')->middleware('role:super_admin,kasir');
 
     // B1: Customer management page wrapped in module_pelanggan permission
     Route::middleware(['auth', 'role:permission:module_pelanggan'])->group(function () {
