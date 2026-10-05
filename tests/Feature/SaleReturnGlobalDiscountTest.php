@@ -92,26 +92,39 @@ class SaleReturnGlobalDiscountTest extends TestCase
         $unitPriceB = 285000;
         $qty = 1;
         $taxRate = 11;
+        $subtotal = 665000;
 
         // Global discount amount
         $rawDiscount = 50000;
         if ($discountType === 'percentage') {
-            // percentage such that 665,000 * pct/100 = 50,000
-            $rawDiscount = round(50000 / 665000 * 100, 8);
+            // percentage such that 665,000 * pct/100 ≈ 50,000
+            // column is decimal(15,2), so store 2-dp value 7.52
+            $rawDiscount = 7.52;
         }
+
+        // Compute consistent discount, tax and grand_total
+        // NOTE: SaleJournalService recomputes discount from subtotal * pct/100
+        if ($discountType === 'percentage') {
+            $discount = $subtotal * ($rawDiscount / 100);
+        } else {
+            $discount = $rawDiscount;
+        }
+        $taxable = $subtotal - $discount;
+        $taxAmount = round($taxable * $taxRate / 100, 2);
+        $grandTotal = round($taxable + $taxAmount, 2);
 
         $sale = Sale::create([
             'invoice_number'      => 'INV-' . uniqid(),
             'customer_id'         => null,
-            'subtotal'            => 665000,
+            'subtotal'            => $subtotal,
             'discount_amount'     => $rawDiscount,
             'discount_type'       => $discountType,
             'tax_mode'            => 'exclude',
             'tax_rate'            => $taxRate,
-            'tax_amount'          => 67650,
-            'grand_total'         => 682650,
+            'tax_amount'          => $taxAmount,
+            'grand_total'         => $grandTotal,
             'payment_method'      => 'cash',
-            'cash_received'       => 682650,
+            'cash_received'       => $grandTotal,
             'change_amount'       => 0,
             'status'              => Sale::STATUS_COMPLETED,
             'bon_status'          => 'lunas',
@@ -251,12 +264,16 @@ class SaleReturnGlobalDiscountTest extends TestCase
     }
 
     // ===================================================================
-    // (c) Same sale with percentage discount produces same numbers
+    // (c) Same sale with percentage discount produces proportionally correct numbers
     // ===================================================================
     public function test_return_with_percentage_global_discount_same_numbers(): void
     {
         $sale = $this->makeSaleWithGlobalDiscount('percentage');
         $itemA = $sale->items[0]; // 380,000 line
+
+        // Get the actual discount computed by SaleJournalService
+        // (percentage 7.52 stored in decimal(15,2) gives discount = 665,000 * 7.52 / 100 = 50,008)
+        $actualDiscount = 665000 * 7.52 / 100;  // 50,008
 
         $result = $this->returnService->processReturn($sale->id, [
             ['sale_item_id' => $itemA->id, 'quantity' => 1],
@@ -272,12 +289,53 @@ class SaleReturnGlobalDiscountTest extends TestCase
         $this->assertNotNull($taxValue);
         $this->assertNotNull($cashCredit);
 
-        $this->assertEqualsWithDelta(351428.57, $salesValue, 0.01,
-            "4-1600 debit should match fixed-discount case: 351,428.57");
-        $this->assertEqualsWithDelta(38657.14, $taxValue, 0.01,
-            "2-4110 debit should match fixed-discount case: 38,657.14");
-        $this->assertEqualsWithDelta(390085.71, $cashCredit, 0.01,
-            "Cash credit should match fixed-discount case: 390,085.71");
+        // With percentage discount (7.52%): discount = 50,008
+        // Discount share for line A (380,000 of 665,000) = 50,008 * 380,000 / 665,000
+        // After rounding and last-line remainder allocation
+        $expectedDiscountShare = round($actualDiscount * 380000 / 665000, 2);
+        $expectedNetValue = 380000 - $expectedDiscountShare;
+        $expectedSalesValue = round($expectedNetValue, 2);
+        $expectedTax = round($expectedNetValue * 0.11, 2);
+        $expectedCash = round($expectedNetValue + $expectedTax, 2);
+
+        $this->assertEqualsWithDelta($expectedSalesValue, $salesValue, 0.01,
+            "4-1600 debit should be $expectedSalesValue (net after percentage discount share)");
+        $this->assertEqualsWithDelta($expectedTax, $taxValue, 0.01,
+            "2-4110 debit should be $expectedTax (11% of net value)");
+        $this->assertEqualsWithDelta($expectedCash, $cashCredit, 0.01,
+            "Cash credit should be $expectedCash (net value + tax)");
+
+        // Percentage discount must reduce the refund below the pre-discount value (380,000 + 41,800 = 421,800)
+        $this->assertLessThan(421800, $cashCredit,
+            "Percentage discount must reduce refund below pre-discount total");
+    }
+
+    // ===================================================================
+    // (c-alt) Percentage discount total matches grand_total when all lines returned
+    // ===================================================================
+    public function test_return_all_lines_percentage_matches_grand_total(): void
+    {
+        $sale = $this->makeSaleWithGlobalDiscount('percentage');
+        $items = $sale->items;
+
+        $result = $this->returnService->processReturn($sale->id, [
+            ['sale_item_id' => $items[0]->id, 'quantity' => 1],
+            ['sale_item_id' => $items[1]->id, 'quantity' => 1],
+        ], 'Test retur persen all');
+
+        $journal = $result['journal']->load('lines.account');
+
+        $totalDr = $journal->lines->sum('debit');
+        $totalCr = $journal->lines->sum('credit');
+
+        $cashCredit = $this->creditFor($journal, '1-1110');
+        $grandTotal = (float) $sale->grand_total;
+
+        $this->assertEqualsWithDelta($grandTotal, (float) $cashCredit, 0.01,
+            "Total refund must equal grand_total for percentage discount");
+
+        $this->assertEqualsWithDelta(0, $totalDr - $totalCr, 0.01,
+            "Journal must be balanced");
     }
 
     // ===================================================================
