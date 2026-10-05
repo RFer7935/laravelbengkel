@@ -196,6 +196,8 @@
                     btn.className = `status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${colors[status] || ''}`;
                 }
             });
+            const label = document.getElementById(`status-label-${employeeId}`);
+            if (label) label.style.display = 'none';
             window.recalculatePresentStats(status);
             window.updateAttendanceStateLabel();
         }
@@ -233,10 +235,11 @@
                         <span class="text-xs text-slate-400 block mt-0.5">${emp.position || ''}</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
+                 <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
                     ${['Hadir','Izin','Sakit','Alfa'].map(s => `
                         <button onclick="window.setStatus(${emp.id}, '${s}')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="${s}">${s}</button>
                     `).join('')}
+                    <span id="status-label-${emp.id}" class="text-[10px] font-semibold text-slate-400">Belum diisi</span>
                 </div>
             `;
             return div;
@@ -369,9 +372,14 @@
             const records = [];
             rows.forEach(row => {
                 const eid = parseInt(row.dataset.id);
-                let status = 'Alfa';
+                // Only save if an employee was explicitly marked
+                // Active = green-bg (Hadir), amber (Sakit), sky (Izin), rose (Alfa)
                 const active = row.querySelector('.bg-\\[\\#12A26A\\], .bg-amber-500, .bg-sky-500, .bg-rose-500');
-                if (active) status = active.getAttribute('data-status');
+                if (!active) {
+                    // Not marked — leave blank for "belum diisi"
+                    return;
+                }
+                const status = active.getAttribute('data-status');
                 records.push({ employee_id: eid, status });
             });
 

@@ -349,6 +349,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // every employee's attendance rows. Write stays super_admin,kasir only.
     // pegawai sees only their own rows (scoped in AttendanceController).
     Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
+        Route::get('attendances/employee-count', [\App\Http\Controllers\Api\AttendanceController::class, 'employeeCount']);
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
     });
