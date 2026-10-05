@@ -27,7 +27,25 @@ class CashierDashboardFiguresTest extends TestCase
         $this->testDate = now()->toDateString();
     }
 
-    public function test_cashier_dashboard_excludes_voided_sales_from_count_and_omset(): void
+    public function test_cashier_dashboard_summary_excludes_voided_sales(): void
+    {
+        $this->makeSale('INV-001', 500000, Sale::STATUS_COMPLETED);
+        $this->makeSale('INV-002', 421800, Sale::STATUS_VOIDED);
+        $this->makeSale('INV-003', 600000, Sale::STATUS_COMPLETED);
+        $this->makeSale('INV-004', 714915, Sale::STATUS_COMPLETED);
+
+        $response = $this->actingAs($this->kasirUser)
+            ->getJson('/api/sales?date=' . $this->testDate . '&summary=1');
+
+        $response->assertStatus(200);
+
+        $data = $response->json();
+
+        $this->assertEquals(3, $data['transactions'], 'Summary transactions must be 3 (voided sale excluded)');
+        $this->assertEquals(1814915, $data['omzet'], 'Summary omzet must be 500000+600000+714915 = 1814915');
+    }
+
+    public function test_cashier_full_sales_list_still_returns_voided_rows(): void
     {
         $this->makeSale('INV-001', 500000, Sale::STATUS_COMPLETED);
         $this->makeSale('INV-002', 421800, Sale::STATUS_VOIDED);
@@ -41,32 +59,10 @@ class CashierDashboardFiguresTest extends TestCase
 
         $salesArray = is_array($response->json()) ? $response->json() : ($response->json('data') ?? []);
 
-        $this->assertCount(3, $salesArray, 'Endpoint must return only 3 non-voided sales for kasir');
+        $this->assertCount(4, $salesArray, 'Full sales list must still return voided rows for POS history');
 
-        $hasVoided = collect($salesArray)->contains(fn($s) => ($s['status'] ?? '') === 'voided');
-        $this->assertFalse($hasVoided, 'Endpoint must not return voided sales to kasir');
-
-        $omset = collect($salesArray)->sum(fn($s) => (float)($s['grand_total'] ?? 0));
-        $this->assertEquals(1814915, $omset, 'Omzet must be sum of 3 completed sales only (1814915)');
-    }
-
-    public function test_voided_sales_remain_visible_to_admin(): void
-    {
-        $superAdminRole = Role::where('name', 'super_admin')->first();
-        $superAdmin = User::factory()->create(['role_id' => $superAdminRole->id]);
-
-        $voidedSale = $this->makeSale('INV-VOID-001', 100000, Sale::STATUS_VOIDED, $superAdmin);
-
-        $response = $this->actingAs($superAdmin)
-            ->getJson('/api/sales?date=' . $this->testDate);
-
-        $response->assertStatus(200);
-
-        $salesArray = is_array($response->json()) ? $response->json() : ($response->json('data') ?? []);
-
-        $voidedInResponse = collect($salesArray)->firstWhere('id', $voidedSale->id);
-        $this->assertNotNull($voidedInResponse, 'Admin should still see voided sale in /api/sales for audit');
-        $this->assertEquals('voided', $voidedInResponse['status']);
+        $voidedInResponse = collect($salesArray)->where('status', 'voided');
+        $this->assertCount(1, $voidedInResponse, 'Voided sale must still be visible so cashier can confirm');
     }
 
     private function makeSale(string $invoice, float $grandTotal, string $status, ?User $cashier = null): Sale

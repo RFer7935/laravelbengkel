@@ -54,13 +54,27 @@ class SaleController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        // C11: Pegawai may only see sales where mechanic_id = their own employee id
+                // C11: Pegawai may only see sales where mechanic_id = their own employee id
         $user = $request->user();
         if ($user && $user->hasRole('pegawai')) {
             $employee = $user->employee;
             if ($employee) {
                 $query->where('mechanic_id', $employee->id);
             }
+        }
+
+        // A1-summary: Dashboard figures endpoint — returns count + omzet excluding
+        // voided/cancelled sales, matching the admin dashboard which only counts
+        // status='completed' as revenue. The caller (dashboard-cashier) uses this
+        // for txCount + omzet while the table still uses ?summary=0 (default) to
+        // show all rows including voided badges.
+        if ($request->boolean('summary')) {
+            $nonVoid = (clone $query)->whereNotIn('status', [Sale::STATUS_VOIDED, Sale::STATUS_CANCELLED]);
+
+            return response()->json([
+                'transactions' => $nonVoid->count(),
+                'omzet' => (float) $nonVoid->sum('grand_total'),
+            ]);
         }
 
         $sales = $query->get()->map(function ($sale) {
