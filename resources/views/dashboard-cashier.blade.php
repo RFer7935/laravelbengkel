@@ -189,7 +189,7 @@
 
         async function loadCashierDashboard() {
             const now = new Date();
-            const dateParam = now.toISOString().split('T')[0];
+            const dateParam = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
 
             // Initialize all stats to loading state
             document.getElementById('stat-tx-count').innerText = '--';
