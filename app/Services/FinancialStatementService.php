@@ -62,7 +62,7 @@ class FinancialStatementService
                     $assetsNonCurrent += $balance;
                 }
                 if ($balance != 0) {
-                    $assetsDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
+                    $assetsDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance, 'is_current' => $this->isCurrentAsset($code)];
                 }
             } elseif ($type === 'liability') {
                 if ($this->isCurrentLiability($code)) {
@@ -71,7 +71,7 @@ class FinancialStatementService
                     $liabilitiesNonCurrent += $balance;
                 }
                 if ($balance != 0) {
-                    $liabilitiesDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
+                    $liabilitiesDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance, 'is_current' => $this->isCurrentLiability($code)];
                 }
             } elseif ($type === 'equity') {
                 $equityTotal += $balance;

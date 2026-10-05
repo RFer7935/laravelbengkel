@@ -58,6 +58,7 @@
                                 <span class="text-slate-600">Lancar</span>
                                 <span id="bs-assets-current" class="font-bold text-slate-800">Rp 0</span>
                             </div>
+                            <div id="bs-assets-current-detail" class="ml-4 space-y-1"></div>
                             <div class="flex justify-between items-center">
                                 <span class="text-slate-600">Tidak Lancar</span>
                                 <span id="bs-assets-non-current" class="font-bold text-slate-800">Rp 0</span>
@@ -76,6 +77,7 @@
                                 <span class="text-slate-600">Kewajiban Lancar</span>
                                 <span id="bs-liabilities-current" class="font-bold text-slate-800">Rp 0</span>
                             </div>
+                            <div id="bs-liabilities-current-detail" class="ml-4 space-y-1"></div>
                             <div class="flex justify-between items-center">
                                 <span class="text-slate-600">Kewajiban Tidak Lancar</span>
                                 <span id="bs-liabilities-non-current" class="font-bold text-slate-800">Rp 0</span>
@@ -84,6 +86,7 @@
                                 <span class="text-slate-600">Ekuitas</span>
                                 <span id="bs-equity-total" class="font-bold text-slate-800">Rp 0</span>
                             </div>
+                            <div id="bs-equity-detail" class="ml-4 space-y-1"></div>
                             <div class="flex justify-between items-center text-xs text-slate-500">
                                 <span>Laba Tahun Berjalan</span>
                                 <span id="bs-laba-tahun-berjalan" class="font-bold">Rp 0</span>
@@ -303,6 +306,37 @@
             if (currentTab === 'cash-flow') await loadCashFlow(p);
         }
 
+        function renderDetailLines(items, containerId, isCurrent) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            const list = isCurrent !== undefined
+                ? items.filter(i => i.is_current === isCurrent)
+                : items;
+            list.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'text-xs text-slate-500';
+                nameSpan.textContent = item.code + ' ' + item.name;
+
+                const amountSpan = document.createElement('span');
+                amountSpan.className = 'text-xs font-medium';
+                if (item.balance < 0) {
+                    amountSpan.classList.add('text-rose-600');
+                    amountSpan.textContent = '-' + formatRp(Math.abs(item.balance));
+                } else {
+                    amountSpan.classList.add('text-slate-700');
+                    amountSpan.textContent = formatRp(item.balance);
+                }
+
+                row.appendChild(nameSpan);
+                row.appendChild(amountSpan);
+                container.appendChild(row);
+            });
+        }
+
         async function loadBalanceSheet(params) {
             try {
                 const res = await fetch('/api/financial-statements/balance-sheet?' + params);
@@ -317,6 +351,10 @@
                 document.getElementById('bs-equity-total').innerText = formatRp(d.equity_total);
                 document.getElementById('bs-laba-tahun-berjalan').innerText = formatRp(d.laba_tahun_berjalan);
                 document.getElementById('bs-liabilities-equity-total').innerText = formatRp(d.total_liabilities + d.total_equity);
+
+                renderDetailLines(d.assets_detail || [], 'bs-assets-current-detail', true);
+                renderDetailLines(d.liabilities_detail || [], 'bs-liabilities-current-detail', true);
+                renderDetailLines(d.equity_detail || [], 'bs-equity-detail');
 
                 const warn = document.getElementById('balanced-warning');
                 const status = document.getElementById('bs-balanced-status');
