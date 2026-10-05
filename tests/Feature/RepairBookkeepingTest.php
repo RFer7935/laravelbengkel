@@ -494,27 +494,32 @@ class RepairBookkeepingTest extends TestCase
         $year = now()->year;
         $month = (int) now()->format('n');
 
-        $response = $this->getJson("/api/accounting/tax-report?year={$year}");
+$response = $this->getJson("/api/accounting/tax-report?year={$year}");
 
         $response->assertStatus(200);
 
-        $data = $response->json('entities.0');
-        $this->assertNotNull($data, 'Tax report should return entity data');
+        $data = $response->json();
+        $entityData = $data['entities'][0] ?? null;
+        $this->assertNotNull($entityData, 'Tax report should return entity data');
 
         // Monthly data for this month must match journal figures
-        $monthlyEntry = collect($data['monthly'])->firstWhere('month', $month);
+        $monthlyEntry = collect($entityData['monthly'])->firstWhere('month', $month);
         $this->assertNotNull($monthlyEntry, 'Should have data for current month');
 
         // C8: PPN Keluaran must come from journal Cr 2-4110 (credit − debit), summed for the month.
-        $ppnKeluaranJournal = (float) DB::table('journal_lines')
+        // VAT is company-level: read from CONSOLIDATED journal (no entity_id filter),
+        // because sales/receiving journals are written to the consolidated book (entity_id = NULL).
+        $ppnKeluoranJournal = (float) DB::table('journal_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
             ->where('chart_of_accounts.code', '2-4110')
-            ->where('journal_entries.entity_id', $this->entity->id)
             ->whereMonth('journal_entries.entry_date', $month)
             ->whereYear('journal_entries.entry_date', $year)
             ->sum(DB::raw('journal_lines.credit - journal_lines.debit'));
-        $this->assertEqualsWithDelta($ppnKeluaranJournal, $monthlyEntry['ppn_omzet'], 0.01,
+        // Verify the seeded value (sale had tax_amount = 11000 → Cr 2-4110 = 11000)
+        $this->assertEqualsWithDelta(11000, $ppnKeluoranJournal, 0.01,
+            'C8: consolidated 2-4110 credit−debit should be 11000 (seeded tax_amount)');
+        $this->assertEqualsWithDelta($ppnKeluoranJournal, $monthlyEntry['ppn_omzet'], 0.01,
             'C8: ppn_omzet must equal journal 2-4110 credit−debit for the month');
 
         // C8: PPN Masukan must come from journal Dr 1-1410 (debit − credit), summed for the month.
@@ -522,18 +527,23 @@ class RepairBookkeepingTest extends TestCase
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
             ->where('chart_of_accounts.code', '1-1410')
-            ->where('journal_entries.entity_id', $this->entity->id)
             ->whereMonth('journal_entries.entry_date', $month)
             ->whereYear('journal_entries.entry_date', $year)
             ->sum(DB::raw('journal_lines.debit - journal_lines.credit'));
+        // Verify the seeded value (receiving had pajak_nominal = 11000 → Dr 1-1410 = 11000)
+        $this->assertEqualsWithDelta(11000, $ppnMasukanJournal, 0.01,
+            'C8: consolidated 1-1410 debit−credit should be 11000 (seeded pajak_nominal)');
         $this->assertEqualsWithDelta($ppnMasukanJournal, $monthlyEntry['ppn_pembelian'], 0.01,
             'C8: ppn_masukan must equal journal 1-1410 debit−credit for the month');
 
-        // Year totals must also match journal
-        $this->assertEqualsWithDelta($ppnKeluaranJournal, $data['ppn_terutang'], 0.01,
+        // Year totals are now company-level (top-level response fields), not per-entity
+        $this->assertEqualsWithDelta($ppnKeluoranJournal, $data['ppn_terutang'], 0.01,
             'C8: year_total ppn_terutang must equal journal 2-4110');
         $this->assertEqualsWithDelta($ppnMasukanJournal, $data['ppn_masukan'], 0.01,
             'C8: year_total ppn_masukan must equal journal 1-1410');
+        // Per-entity VAT must be zero (VAT is company-level, not per warehouse)
+        $this->assertEqualsWithDelta(0, $entityData['ppn_terutang'], 0.01,
+            'C8: per-entity ppn_terutang must be 0 (VAT is company-level)');
     }
 
     // === C17 Test: Guard against deactivating an account with journal lines ===

@@ -1262,7 +1262,7 @@
                                 <span class="text-[10px] text-slate-400">PPN dilaporkan perusahaan (lihat kartu ringkasan di atas)</span>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/Pembelian turunan transaksi per gudang, PPN perusahaan." data-readonly-table="Laporan SPT per entitas: omset/PPN turunan dari transaksi bulanan, bukan baris tersimpan sendiri.">
+                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/Pembelian turunan transaksi per gudang, PPN perusahaan.">
                                     <thead>
                                         <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                             <th class="px-4 py-3">Bulan</th>
