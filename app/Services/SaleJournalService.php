@@ -154,6 +154,7 @@ class SaleJournalService
         }
         $tax       = (float) ($sale->tax_amount ?? 0);
         $serviceFee = (float) ($sale->service_fee ?? 0);
+        $serviceTaxAmount = (float) ($sale->service_tax_amount ?? 0);
         $subtotal  = (float) $sale->subtotal;
         $bonStatus = $sale->bon_status ?? 'lunas';
 
@@ -165,8 +166,8 @@ class SaleJournalService
 
         // Pendapatan Jual:
         // - exclude: subtotal
-        // - include: subtotal - tax (pajak sudah termasuk, keluarkan untuk jurnal)
-        $revenueGoods = ($taxMode === 'include') ? $subtotal - $tax : $subtotal;
+        // - include: subtotal - (tax - service_tax_amount) (remove only goods VAT)
+        $revenueGoods = ($taxMode === 'include') ? $subtotal - ($tax - $serviceTaxAmount) : $subtotal;
 
         $lines = [];
         $i = 1;
@@ -239,11 +240,12 @@ class SaleJournalService
 
         // Cr Pendapatan Jasa
         if ($serviceFee > 0) {
+            $revenueService = ($taxMode === 'include') ? $serviceFee - $serviceTaxAmount : $serviceFee;
             $memo = 'Pendapatan jasa ' . $sale->invoice_number;
             if ($sale->service_name) {
                 $memo .= ' - ' . $sale->service_name;
             }
-            $lines[] = $this->cLine('4-2000', $serviceFee, $memo, $i++);
+            $lines[] = $this->cLine('4-2000', $revenueService, $memo, $i++);
         }
 
         // Cr PPN Keluaran

@@ -193,6 +193,7 @@ class SaleController extends Controller
             'mode' => 'nullable|in:purchase,install',
             'service_fee' => 'nullable|numeric|min:0',
             'service_name' => 'nullable|string|max:255',
+            'service_taxable' => 'nullable|boolean',
             'tax_mode' => 'nullable|in:include,exclude,none',
             'payment_method' => 'required|in:cash,qris,debit,kredit',
             'cash_received' => 'nullable|numeric|min:0',
@@ -321,6 +322,22 @@ class SaleController extends Controller
                     $grandTotal = $subtotal - $globalDiscount + $taxAmount;
                 }
                 $taxAmount = round($taxAmount, 2);
+
+                // K9: VAT on service fee (per-transaction switch)
+                $serviceFee     = (float) ($validated['service_fee'] ?? 0);
+                $serviceName    = $validated['service_name'] ?? null;
+                $serviceTaxable = (bool) ($validated['service_taxable'] ?? false);
+                $serviceTax     = 0.0;
+                if ($serviceTaxable && $serviceFee > 0 && $taxMode !== 'none') {
+                    if ($taxMode === 'exclude') {
+                        $serviceTax = round($serviceFee * ($taxRate / 100), 2);
+                    } else { // include
+                        $serviceTax = round($serviceFee * ($taxRate / (100 + $taxRate)), 2);
+                    }
+                }
+                $taxAmount += $serviceTax;
+                $taxAmount = round($taxAmount, 2);
+
                 $grandTotal = round($grandTotal, 2);
 
                 $cashReceived = $validated['cash_received'] ?? 0;
@@ -330,9 +347,7 @@ class SaleController extends Controller
                 }
 
                 // Resolve mode-specific fields
-                $mode           = $validated['mode'] ?? Sale::MODE_PURCHASE;
-                $serviceFee     = (float) ($validated['service_fee'] ?? 0);
-                $serviceName    = $validated['service_name'] ?? null;
+                $mode = $validated['mode'] ?? Sale::MODE_PURCHASE;
 
                 // Install mode requires mechanic + plate + motorcycle type
                 if ($mode === Sale::MODE_INSTALL) {
@@ -352,8 +367,8 @@ class SaleController extends Controller
                     $saleStatus = Sale::STATUS_COMPLETED;
                 }
 
-                // Add service fee to grand total
-                $grandTotal += $serviceFee;
+                // Add service fee (and service tax in exclude mode) to grand total
+                $grandTotal += $serviceFee + ($taxMode === 'exclude' ? $serviceTax : 0);
                 $grandTotal = round($grandTotal, 2);
 
                 // D14: DP validation - down_payment must be < grand_total
@@ -390,6 +405,8 @@ class SaleController extends Controller
                     'mode' => $mode,
                     'service_fee' => $serviceFee,
                     'service_name' => $serviceName,
+                    'service_taxable' => $serviceTaxable,
+                    'service_tax_amount' => $serviceTax,
                     'status' => $saleStatus,
                     'bon_status' => $validated['bon_status'] ?? 'lunas',
                     'down_payment' => $validated['down_payment'] ?? 0,

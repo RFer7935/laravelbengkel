@@ -124,7 +124,7 @@ class ServiceFeeVatTest extends TestCase
 
         $response->assertCreated();
         $sale = Sale::first();
-        $this->assertEquals(50000.00, $sale->service_tax_amount);
+        $this->assertEquals(5500.00, $sale->service_tax_amount);
         $this->assertEquals(16500.00, $sale->tax_amount);
         $this->assertEquals(166500.00, $sale->grand_total);
 
