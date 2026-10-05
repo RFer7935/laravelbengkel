@@ -249,7 +249,7 @@
                 body: JSON.stringify({
                     sale_id: activeSale,
                     amount: amount,
-                    paid_at: new Date().toISOString().split('T')[0],
+                    paid_at: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
                     account_code: selectedAccount,
                     notes: notes,
                 })
@@ -320,7 +320,7 @@
                     amount_received: amount,
                     bank_account_code: bank,
                     fee_amount: fee,
-                    settled_at: new Date().toISOString().split('T')[0],
+                    settled_at: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
                     notes: notes,
                 })
             })
