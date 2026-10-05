@@ -69,7 +69,8 @@ class PageRoleAccessTest extends TestCase
     public function test_allowed_roles_get_200(string $url, array $allowed, array $denied): void
     {
         foreach ($allowed as $roleProperty) {
-            $response = $this->actingAs($this->{$roleProperty})->get($url);
+            $response = $this->actingAs($this->{$roleProperty})
+                ->get($url, ['Accept' => 'application/json']);
             $response->assertStatus(200);
         }
     }
@@ -78,7 +79,8 @@ class PageRoleAccessTest extends TestCase
     public function test_denied_roles_get_403(string $url, array $allowed, array $denied): void
     {
         foreach ($denied as $roleProperty) {
-            $response = $this->actingAs($this->{$roleProperty})->get($url);
+            $response = $this->actingAs($this->{$roleProperty})
+                ->get($url, ['Accept' => 'application/json']);
             $response->assertStatus(403);
         }
     }
