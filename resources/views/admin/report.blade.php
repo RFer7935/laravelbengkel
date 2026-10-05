@@ -1218,14 +1218,14 @@
 
                 let html = '';
 
-                // Summary Cards
-                let allOmzet = 0, allPembelian = 0, allPpnTerutang = 0, allPpnMasukan = 0;
+                // Summary Cards — VAT is company-level, use top-level fields (not summed per entity)
+                let allOmzet = 0, allPembelian = 0;
                 entities.forEach(e => {
                     allOmzet += e.year_total_omzet;
                     allPembelian += e.year_total_pembelian;
-                    allPpnTerutang += e.ppn_terutang;
-                    allPpnMasukan += e.ppn_masukan;
                 });
+                let allPpnTerutang = data.ppn_terutang || 0;
+                let allPpnMasukan = data.ppn_masukan || 0;
 
                 html += `
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1286,9 +1286,9 @@
                                             <td class="px-4 py-3 uppercase">Total</td>
                                             <td class="px-4 py-3 text-right">${formatRp(entity.year_total_omzet)}</td>
                                             <td class="px-4 py-3 text-right">${formatRp(entity.year_total_pembelian)}</td>
-                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.ppn_terutang)}</td>
-                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.ppn_masukan)}</td>
-                                            <td class="px-4 py-3 text-right">${formatRp(entity.ppn_terutang - entity.ppn_masukan)}</td>
+                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(data.ppn_terutang || 0)}</td>
+                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(data.ppn_masukan || 0)}</td>
+                                            <td class="px-4 py-3 text-right">${formatRp((data.ppn_terutang || 0) - (data.ppn_masukan || 0))}</td>
                                         </tr>
                                     </tfoot>
                                 </table>

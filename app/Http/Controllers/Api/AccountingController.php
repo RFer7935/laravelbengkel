@@ -256,6 +256,44 @@ class AccountingController extends Controller
         $result = [];
         $taxRate = (float) Setting::get('tax_rate', 11);
 
+        // Pre-compute monthly VAT once at company level from consolidated journal.
+        // Sales journals have entity_id = NULL; VAT must not be filtered by entity.
+        $monthlyVat = [];
+        $yearlyPpnKeluaran = 0.0;
+        $yearlyPpnMasukan = 0.0;
+
+        for ($m = 1; $m <= 12; $m++) {
+            $startDate = self::periodStart((int) $year, (int) $m);
+            $endDate = self::periodEndExclusive($startDate);
+
+            // C8: PPN Keluaran — consolidated journal, NO entity_id filter.
+            $vOut = (float) DB::table('journal_lines')
+                ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+                ->where('chart_of_accounts.code', '2-4110')
+                ->whereDate('journal_entries.entry_date', '>=', $startDate)
+                ->whereDate('journal_entries.entry_date', '<', $endDate)
+                ->value(DB::raw('COALESCE(SUM(journal_lines.credit - journal_lines.debit), 0)')) ?? 0;
+
+            // C8: PPN Masukan — consolidated journal, NO entity_id filter.
+            $vIn = (float) DB::table('journal_lines')
+                ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+                ->where('chart_of_accounts.code', '1-1410')
+                ->whereDate('journal_entries.entry_date', '>=', $startDate)
+                ->whereDate('journal_entries.entry_date', '<', $endDate)
+                ->value(DB::raw('COALESCE(SUM(journal_lines.debit - journal_lines.credit), 0)')) ?? 0;
+
+            $monthlyVat[$m] = [
+                'ppn_omzet'      => round($vOut, 2),
+                'ppn_pembelian'  => round($vIn, 2),
+            ];
+            $yearlyPpnKeluaran += $monthlyVat[$m]['ppn_omzet'];
+            $yearlyPpnMasukan += $monthlyVat[$m]['ppn_pembelian'];
+        }
+        $yearlyPpnKeluaran = round($yearlyPpnKeluaran, 2);
+        $yearlyPpnMasukan = round($yearlyPpnMasukan, 2);
+
         foreach ($entities as $entity) {
             $monthlyData = [];
 
@@ -274,16 +312,6 @@ class AccountingController extends Controller
                     ->where('sales.created_at', '<', $endDate)
                     ->sum(DB::raw('sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal')) ?? 0;
 
-                // C8: PPN Keluaran (PPN terutang) — dibaca dari jurnal akun 2-4110 (credit − debit).
-                $monthlyPpnKeluaran = (float) DB::table('journal_lines')
-                    ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
-                    ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
-                    ->where('chart_of_accounts.code', '2-4110')
-                    ->where('journal_entries.entity_id', $entity->id)
-                    ->whereDate('journal_entries.entry_date', '>=', $startDate)
-                    ->whereDate('journal_entries.entry_date', '<', $endDate)
-                    ->value(DB::raw('COALESCE(SUM(journal_lines.credit - journal_lines.debit), 0)')) ?? 0;
-
                 // Monthly purchases (goods receiving) — calculate from items
                 $monthlyPembelian = DB::table('goods_receiving_items')
                     ->join('goods_receivings', 'goods_receivings.id', '=', 'goods_receiving_items.receiving_id')
@@ -292,46 +320,41 @@ class AccountingController extends Controller
                     ->where('goods_receivings.created_at', '<', $endDate)
                     ->sum(DB::raw('goods_receiving_items.quantity * goods_receiving_items.purchase_price')) ?? 0;
 
-                // C8: PPN Masukan — dibaca dari jurnal akun 1-1410 (debit − credit).
-                $monthlyPpnMasukan = (float) DB::table('journal_lines')
-                    ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
-                    ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
-                    ->where('chart_of_accounts.code', '1-1410')
-                    ->where('journal_entries.entity_id', $entity->id)
-                    ->whereDate('journal_entries.entry_date', '>=', $startDate)
-                    ->whereDate('journal_entries.entry_date', '<', $endDate)
-                    ->value(DB::raw('COALESCE(SUM(journal_lines.debit - journal_lines.credit), 0)')) ?? 0;
+                // VAT is company-level: use pre-computed consolidated values
+                $vat = $monthlyVat[$m] ?? ['ppn_omzet' => 0.0, 'ppn_pembelian' => 0.0];
 
                 $monthlyData[] = [
                     'month'            => $m,
                     'month_name'       => date('F', mktime(0, 0, 0, $m, 1)),
                     'omzet'            => (float) $monthlyOmzet,
                     'pembelian'        => (float) $monthlyPembelian,
-                    'ppn_omzet'        => round($monthlyPpnKeluaran, 2),
-                    'ppn_pembelian'    => round($monthlyPpnMasukan, 2),
+                    'ppn_omzet'        => $vat['ppn_omzet'],
+                    'ppn_pembelian'    => $vat['ppn_pembelian'],
                 ];
             }
 
             $yearTotalOmzet = array_sum(array_column($monthlyData, 'omzet'));
             $yearTotalPembelian = array_sum(array_column($monthlyData, 'pembelian'));
-            $yearTotalPpnKeluaran = array_sum(array_column($monthlyData, 'ppn_omzet'));
-            $yearTotalPpnMasukan = array_sum(array_column($monthlyData, 'ppn_pembelian'));
+            // VAT totals are pre-computed as company-level (not summed per entity)
 
             $result[] = [
                 'entity_id'              => $entity->id,
                 'entity_name'            => $entity->name,
                 'year'                   => (int)$year,
                 'monthly'                => $monthlyData,
-                'year_total_omzet'       => $yearTotalOmzet,
-                'year_total_pembelian'   => $yearTotalPembelian,
-                'ppn_terutang'           => (float) $yearTotalPpnKeluaran,
-                'ppn_masukan'            => (float) $yearTotalPpnMasukan,
+                'year_total_omzet'       => round((float) $yearTotalOmzet, 2),
+                'year_total_pembelian'   => round((float) $yearTotalPembelian, 2),
+                // VAT is company-level, not per-entity — per-entity fields are zero.
+                'ppn_terutang'           => 0.0,
+                'ppn_masukan'            => 0.0,
             ];
         }
 
         return response()->json([
-            'entities' => $result,
-            'year'     => (int)$year,
+            'entities'        => $result,
+            'year'            => (int)$year,
+            'ppn_terutang'    => $yearlyPpnKeluaran,   // Company-level, counted once
+            'ppn_masukan'     => $yearlyPpnMasukan,    // Company-level, counted once
         ]);
     }
 
