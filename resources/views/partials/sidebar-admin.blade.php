@@ -13,8 +13,8 @@
 
 <aside data-sidebar
     class="bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen
-           fixed inset-y-0 left-0 -translate-x-full z-40 w-64 transition-transform duration-300 ease-in-out
-           lg:static lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
+           fixed top-0 left-0 -translate-x-full z-40 w-64 transition-transform duration-300 ease-in-out
+           lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen lg:shrink-0">
     <!-- Sidebar Brand Header -->
     <div class="flex flex-col flex-1 min-h-0">
         <div class="mb-10 px-2">
