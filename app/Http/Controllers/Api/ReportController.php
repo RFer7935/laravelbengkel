@@ -256,19 +256,23 @@ class ReportController extends Controller
                 'e.name',
                 DB::raw('COUNT(s.id) as vehicles'),
                 DB::raw('COALESCE(SUM(s.service_fee), 0) as service_revenue'),
-                DB::raw('COALESCE(SUM(s.grand_total), 0) as total_revenue')
+                DB::raw('COALESCE(SUM(s.grand_total), 0) as total_revenue'),
+                'e.commission_percent',
+                DB::raw('COALESCE(SUM(s.service_fee), 0) * e.commission_percent / 100 as commission_amount_raw'),
             )
-            ->groupBy('e.id', 'e.name')
+            ->groupBy('e.id', 'e.name', 'e.commission_percent')
             ->orderByDesc('total_revenue')
             ->get();
 
         $leaderboard = $rows->map(function ($r) {
             return [
-                'employee_id'      => (int) $r->employee_id,
-                'name'             => $r->name,
-                'vehicles'         => (int) $r->vehicles,
-                'service_revenue'  => (float) $r->service_revenue,
-                'total_revenue'    => (float) $r->total_revenue,
+                'employee_id'        => (int) $r->employee_id,
+                'name'               => $r->name,
+                'vehicles'           => (int) $r->vehicles,
+                'service_revenue'    => (float) $r->service_revenue,
+                'total_revenue'      => (float) $r->total_revenue,
+                'commission_percent' => (float) ($r->commission_percent ?? 0),
+                'commission_amount'  => round((float) $r->commission_amount_raw, 2),
             ];
         })->values()->all();
 
