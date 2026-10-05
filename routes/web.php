@@ -405,7 +405,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('reports/sales-recap', [\App\Http\Controllers\Api\ReportController::class, 'salesRecap']);
         Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
     });
-    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual'])->middleware('role:permission:module_gudang');
+    Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual'])->middleware('role:permission:module_gudang,permission:module_stok_pegawai');
 
     // ===== Server Health Monitoring =====
     Route::middleware('role:super_admin')->group(function () {
