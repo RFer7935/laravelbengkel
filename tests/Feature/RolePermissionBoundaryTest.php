@@ -69,19 +69,35 @@ class RolePermissionBoundaryTest extends TestCase
     }
 
     /**
-     * Employee WITHOUT module_karyawan: cannot access all kasbons.
-     * Simulates the scenario where pegawai role does NOT have this permission.
+     * R5: pegawai WITHOUT module_karyawan can still read their OWN kasbons
+     * (index/show), but write/authorize routes stay module_karyawan-only.
      */
-    public function test_pegawai_cannot_access_all_kasbons(): void
+    public function test_pegawai_can_access_own_kasbons_even_without_module_karyawan(): void
     {
-        // Remove module_karyawan from pegawai role to simulate "without module_karyawan"
+        // Remove module_karyawan from pegawai role
         $pegawaiRole = Role::where('name', 'pegawai')->first();
         $moduleKaryawan = \App\Models\Permission::where('name', 'module_karyawan')->first();
         $pegawaiRole->permissions()->detach($moduleKaryawan->id);
 
+        // Create a kasbon for pegawai's own employee
+        \App\Models\Kasbon::create([
+            'employee_id' => $this->employee->id,
+            'amount' => 500000,
+            'reason' => 'Own kasbon',
+            'status' => 'approved',
+            'requested_by' => $this->pegawaiUser->id,
+        ]);
+
+        // pegawai without module_karyawan can still access their own kasbons
         $res = $this->actingAs($this->pegawaiUser)
             ->getJson('/api/kasbons');
-        $res->assertStatus(403);
+        $res->assertStatus(200);
+
+        // But pegawai cannot approve (still needs module_karyawan)
+        $kasbon = \App\Models\Kasbon::first();
+        $res2 = $this->actingAs($this->pegawaiUser)
+            ->postJson("/api/kasbons/{$kasbon->id}/approve");
+        $res2->assertStatus(403);
     }
 
     /**
@@ -203,6 +219,132 @@ class RolePermissionBoundaryTest extends TestCase
 
         $res = $this->actingAs($this->pegawaiWithoutModuleUser)
             ->getJson('/api/attendances?date=' . now()->toDateString());
+        $res->assertStatus(200);
+        $res->assertJson([]);
+    }
+
+    // ===== R3-R6: PM Revision Round 2 tests =====
+
+    /**
+     * R3: pegawai can access reports/stock-actual via module_stok_pegawai.
+     */
+    public function test_pegawai_can_access_stock_actual_report(): void
+    {
+        $res = $this->actingAs($this->pegawaiUser)
+            ->getJson('/api/reports/stock-actual');
+        $res->assertStatus(200);
+    }
+
+    /**
+     * R3: gudang can access reports/stock-actual via module_gudang.
+     */
+    public function test_gudang_can_access_stock_actual_report(): void
+    {
+        $res = $this->actingAs($this->gudangUser)
+            ->getJson('/api/reports/stock-actual');
+        $res->assertStatus(200);
+    }
+
+    /**
+     * R6: pegawai with employee can read kasbons but only their own.
+     */
+    public function test_pegawai_can_read_own_kasbons_only(): void
+    {
+        // Create a kasbon for pegawai's employee
+        \App\Models\Kasbon::create([
+            'employee_id' => $this->employee->id,
+            'amount' => 500000,
+            'reason' => 'Test kasbon',
+            'status' => 'approved',
+            'requested_by' => $this->pegawaiUser->id,
+        ]);
+
+        // Create a kasbon for a different employee
+        $otherEmployee = Employee::create([
+            'name' => 'Other Kasbon Employee',
+            'position' => 'Other Position',
+            'base_salary' => 3000000,
+            'commission_percent' => 10,
+            'is_active' => true,
+        ]);
+
+        \App\Models\Kasbon::create([
+            'employee_id' => $otherEmployee->id,
+            'amount' => 1000000,
+            'reason' => 'Other kasbon',
+            'status' => 'approved',
+            'requested_by' => $this->superAdminUser->id,
+        ]);
+
+        $res = $this->actingAs($this->pegawaiUser)
+            ->getJson('/api/kasbons');
+        $res->assertStatus(200);
+
+        $data = $res->json();
+        $this->assertIsArray($data);
+        foreach ($data as $kasbon) {
+            $this->assertEquals(
+                $this->employee->id,
+                $kasbon['employee_id'],
+                'All returned kasbons must belong to the pegawai user'
+            );
+        }
+    }
+
+    /**
+     * R6: pegawai cannot read another employee's kasbon via show().
+     */
+    public function test_pegawai_cannot_read_other_employee_kasbon(): void
+    {
+        // Create a kasbon for a different employee
+        $otherEmployee = Employee::create([
+            'name' => 'Other Kasbon Employee',
+            'position' => 'Other Position',
+            'base_salary' => 3000000,
+            'commission_percent' => 10,
+            'is_active' => true,
+        ]);
+
+        $otherKasbon = \App\Models\Kasbon::create([
+            'employee_id' => $otherEmployee->id,
+            'amount' => 1000000,
+            'reason' => 'Other kasbon',
+            'status' => 'approved',
+            'requested_by' => $this->superAdminUser->id,
+        ]);
+
+        $res = $this->actingAs($this->pegawaiUser)
+            ->getJson("/api/kasbons/{$otherKasbon->id}");
+        $res->assertStatus(403);
+    }
+
+    /**
+     * R6: pegawai with no employees row → GET /api/kasbons returns 200 with empty array.
+     */
+    public function test_pegawai_without_employee_row_gets_empty_kasbons(): void
+    {
+        // Create a kasbon for a different employee
+        $otherEmployee = Employee::create([
+            'name' => 'Other Kasbon Employee',
+            'position' => 'Other Position',
+            'base_salary' => 3000000,
+            'commission_percent' => 10,
+            'is_active' => true,
+        ]);
+
+        \App\Models\Kasbon::create([
+            'employee_id' => $otherEmployee->id,
+            'amount' => 1000000,
+            'reason' => 'Other kasbon',
+            'status' => 'approved',
+            'requested_by' => $this->superAdminUser->id,
+        ]);
+
+        // pegawaiWithoutModuleUser has pegawai role but NO employees row
+        $this->assertNull($this->pegawaiWithoutModuleUser->employee);
+
+        $res = $this->actingAs($this->pegawaiWithoutModuleUser)
+            ->getJson('/api/kasbons');
         $res->assertStatus(200);
         $res->assertJson([]);
     }
