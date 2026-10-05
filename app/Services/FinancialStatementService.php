@@ -55,24 +55,29 @@ class FinancialStatementService
             $balance = (float) $account['balance'];
             $type = $account['type'];
 
-            // Skip non-current assets classification per TODO (1-1xxx/1-2xxx current only)
             if ($type === 'asset') {
                 if ($this->isCurrentAsset($code)) {
                     $assetsCurrent += $balance;
-                    $assetsDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
                 } else {
                     $assetsNonCurrent += $balance;
+                }
+                if ($balance != 0) {
+                    $assetsDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
                 }
             } elseif ($type === 'liability') {
                 if ($this->isCurrentLiability($code)) {
                     $liabilitiesCurrent += $balance;
-                    $liabilitiesDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
                 } else {
                     $liabilitiesNonCurrent += $balance;
                 }
+                if ($balance != 0) {
+                    $liabilitiesDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
+                }
             } elseif ($type === 'equity') {
                 $equityTotal += $balance;
-                $equityDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
+                if ($balance != 0) {
+                    $equityDetailed[] = ['code' => $code, 'name' => $account['name'], 'balance' => $balance];
+                }
             }
         }
 
@@ -96,6 +101,9 @@ class FinancialStatementService
             'total_liabilities' => round($totalLiabilities, 2),
             'total_equity' => round($totalEquity, 2),
             'balanced' => $balanced,
+            'assets_detail' => $assetsDetailed,
+            'liabilities_detail' => $liabilitiesDetailed,
+            'equity_detail' => $equityDetailed,
         ];
     }
 
