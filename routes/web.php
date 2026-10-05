@@ -120,6 +120,8 @@ Route::middleware(['auth'])->group(function () {
             // pegawai has module_gudang but NOT module_master_data, so cannot access import routes
             Route::middleware('role:permission:module_master_data')->post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
             Route::middleware('role:permission:module_master_data')->post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
+            // D14: Resolve barcode clashes from import
+            Route::middleware('role:permission:module_master_data')->post('/import-excel-clashes', [\App\Http\Controllers\WarehouseController::class, 'resolveBarcodeClashes']);
             Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
             Route::post('/supplier-payments', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'store']);
         });
@@ -269,6 +271,11 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Products (pos-transaction, master-data, catalog, warehouse views)
     Route::middleware('role:permission:module_produk')->group(function () {
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
+        // E3: Barcode CRUD sub-resource for master catalog
+        Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);
+        Route::post('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'storeBarcode']);
+        Route::put('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'updateBarcode']);
+        Route::delete('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'destroyBarcode']);
         Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
 

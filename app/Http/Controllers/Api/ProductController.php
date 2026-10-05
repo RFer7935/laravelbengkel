@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\ProductBarcode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -369,6 +370,81 @@ class ProductController extends Controller
         $product->delete();
 
         return response()->json(['message' => 'Produk berhasil dihapus (soft delete).']);
+    }
+
+    // ========== E3: Barcode CRUD for master catalog (2nd and later barcodes) ==========
+    public function indexBarcodes(Product $product): JsonResponse
+    {
+        $barcodes = $product->barcodes()->get(['id', 'barcode']);
+
+        return response()->json(['data' => $barcodes]);
+    }
+
+    public function storeBarcode(Request $request, Product $product): JsonResponse
+    {
+        $validated = $request->validate([
+            'barcode' => 'required|string|max:255',
+        ]);
+
+        $barcodeStr = $validated['barcode'];
+
+        // Check global uniqueness - barcode must not be used by another product
+        $existing = ProductBarcode::where('barcode', $barcodeStr)->first();
+        if ($existing && $existing->product_id !== $product->id) {
+            return response()->json([
+                'message' => 'Barcode sudah dipakai oleh produk lain.',
+            ], 422);
+        }
+
+        $barcode = $product->barcodes()->create(['barcode' => $barcodeStr]);
+
+        return response()->json(['data' => $barcode], 201);
+    }
+
+    public function updateBarcode(Request $request, Product $product, ProductBarcode $barcode): JsonResponse
+    {
+        $validated = $request->validate([
+            'barcode' => 'required|string|max:255',
+        ]);
+
+        $barcodeStr = $validated['barcode'];
+
+        // Verify barcode belongs to this product
+        if ($barcode->product_id !== $product->id) {
+            return response()->json(['message' => 'Barcode tidak ditemukan pada produk ini.'], 404);
+        }
+
+        // Check global uniqueness - new barcode must not conflict with another product
+        $existing = ProductBarcode::where('barcode', $barcodeStr)->where('id', '!=', $barcode->id)->first();
+        if ($existing) {
+            return response()->json([
+                'message' => 'Barcode sudah dipakai oleh produk lain.',
+            ], 422);
+        }
+
+        $barcode->update(['barcode' => $barcodeStr]);
+
+        return response()->json(['data' => $barcode]);
+    }
+
+    public function destroyBarcode(Product $product, ProductBarcode $barcode): JsonResponse
+    {
+        // Verify barcode belongs to this product
+        if ($barcode->product_id !== $product->id) {
+            return response()->json(['message' => 'Barcode tidak ditemukan pada produk ini.'], 404);
+        }
+
+        // Check if this is the last barcode for the product
+        $remainingCount = $product->barcodes()->count();
+        if ($remainingCount <= 1) {
+            return response()->json([
+                'message' => 'Tidak dapat menghapus barcode terakhir.',
+            ], 422);
+        }
+
+        $barcode->delete();
+
+        return response()->json(['message' => 'Barcode berhasil dihapus']);
     }
 
     private function safeProduct(Product $product, ?Request $request = null): array
