@@ -98,8 +98,6 @@
             loadRiwayat();
         });
 
-        let employeeNameMap = {};
-
         async function loadRiwayat() {
             const loading = document.getElementById('loading-state');
             const empty = document.getElementById('empty-state');
@@ -115,7 +113,7 @@
             }
 
             try {
-                // Identify the employee linked to the logged-in user.
+// Identify the employee linked to the logged-in user.
                 // Laravel renders response()->json(null) as {} when unlinked,
                 // so we must check for a real id rather than truthiness.
                 const meRes = await fetch('/api/me/employee');
@@ -125,8 +123,6 @@
                 const emp = await meRes.json();
 
                 // Not linked to any employee → honest empty state.
-                // Do NOT fetch /api/sales here: that would download everyone's
-                // jobs and leak pekerjaan orang lain to this pegawai.
                 if (!emp || !emp.id) {
                     loading.classList.add('hidden');
                     showEmpty(
@@ -136,22 +132,7 @@
                     return;
                 }
 
-                // Fetch employees for mechanic name lookup, then seed the
-                // current employee's name from the me-endpoint response.
-                const empListRes = await fetch('/api/employees');
-                const empList = await empListRes.json();
-                const employees = Array.isArray(empList) ? empList : [];
-                employeeNameMap = {};
-                employees.forEach(e => {
-                    if (e.id && e.name) {
-                        employeeNameMap[e.id] = e.name;
-                    }
-                });
-                if (emp.name) {
-                    employeeNameMap[emp.id] = emp.name;
-                }
-
-                // Fetch completed sales (riwayat pekerjaan)
+                // Fetch completed sales (riwayat pekerjaan) — includes mechanic_name
                 const res = await fetch('/api/sales?status=completed');
                 const data = await res.json();
                 const allSales = Array.isArray(data) ? data : [];
@@ -177,8 +158,9 @@
                         year: 'numeric' 
                     }) : '-';
                     
-                    const mechanicName = sale.mechanic_id && employeeNameMap[sale.mechanic_id] 
-                        ? employeeNameMap[sale.mechanic_id] 
+                    // Use mechanic_name from sales data (added in SaleController)
+                    const mechanicName = sale.mechanic_name
+                        ? sale.mechanic_name
                         : (sale.mechanic_id ? `Mekanik #${sale.mechanic_id}` : '-');
                     
                     const itemsList = sale.items && Array.isArray(sale.items)
