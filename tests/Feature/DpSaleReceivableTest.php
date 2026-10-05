@@ -320,4 +320,121 @@ class DpSaleReceivableTest extends TestCase
         $this->assertNotEmpty($response->json('errors.down_payment'),
             'Harus ada error di field down_payment');
     }
+
+    // === Test (e): Install DP lifecycle — in_progress then completed ===
+    public function test_install_dp_lifecycle_no_double_cash_advance_reversed(): void
+    {
+        Auth::login($this->admin);
+
+        $product = $this->createProduct(100000, 20);
+
+        // grand_total=111000, down_payment=50000
+        $sale = Sale::create([
+            'invoice_number' => 'INV-INSTALL-LIFE-' . uniqid(),
+            'subtotal' => 100000,
+            'discount_amount' => 0,
+            'discount_type' => 'fixed',
+            'tax_rate' => 11,
+            'tax_amount' => 11000,
+            'grand_total' => 111000,
+            'payment_method' => 'cash',
+            'cash_received' => 0,
+            'change_amount' => 0,
+            'mode' => 'install',
+            'status' => Sale::STATUS_IN_PROGRESS,
+            'bon_status' => 'dp',
+            'down_payment' => 50000,
+            'mechanic_id' => null,
+            'plate_number' => null,
+            'motorcycle_type' => 'Honda MX',
+            'cashier_id' => $this->admin->id,
+        ]);
+
+        SaleItem::create([
+            'sale_id' => $sale->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 100000,
+            'subtotal' => 100000,
+            'discount_amount' => 0,
+            'discount_type' => 'fixed',
+        ]);
+
+        $batch = $product->stockBatches()->first();
+        $sale->items()->first()->itemBatches()->create([
+            'stock_batch_id' => $batch->id,
+            'quantity_deducted' => 1,
+            'hpp_at_sale' => $batch->purchase_price,
+        ]);
+
+        // Step 1: create WIP + advance journal
+        $wipJournal = $this->journalService->createForInProgressSale($sale->fresh());
+        $this->assertNotNull($wipJournal, 'WIP journal should be created');
+
+        // Step 2: complete the sale
+        $sale->update(['status' => Sale::STATUS_COMPLETED]);
+        $sale->load('items.itemBatches');
+        $completionJournal = $this->journalService->createForCompletedSale($sale);
+        $this->assertNotNull($completionJournal, 'Completion journal should be created');
+
+        // Both journals must balance
+        $this->assertJournalBalanced($wipJournal);
+        $this->assertJournalBalanced($completionJournal);
+
+        // Total cash debited across both journals = down_payment (50000)
+        $wipJournal->load('lines.account');
+        $completionJournal->load('lines.account');
+
+        $totalCashDr = 0;
+        $totalCashDr += $wipJournal->lines->where('account.code', '1-1110')->sum('debit');
+        $totalCashDr += $completionJournal->lines->where('account.code', '1-1110')->sum('debit');
+        $this->assertEqualsWithDelta(50000, $totalCashDr, 1,
+            'Cash debited exactly once = down_payment (50000)');
+
+        // 2-3100 nets to zero: WIP credits 2-3100, completion debits 2-3100
+        $dpCredit = (float) $wipJournal->lines->first(fn ($l) => $l->account?->code === '2-3100')?->credit ?? 0;
+        $dpDebit = (float) $completionJournal->lines->first(fn ($l) => $l->account?->code === '2-3100')?->debit ?? 0;
+        $this->assertEqualsWithDelta(0, $dpCredit - $dpDebit, 1,
+            '2-3100 nets to zero across both journals');
+
+        // 2-4110: total credit = full tax (11000), total debit = VAT on DP (from completion reversal)
+        $vatCreditWip = (float) $wipJournal->lines->first(fn ($l) => $l->account?->code === '2-4110' && $l->credit > 0)?->credit ?? 0;
+        $vatCreditComp = (float) $completionJournal->lines->first(fn ($l) => $l->account?->code === '2-4110' && $l->credit > 0)?->credit ?? 0;
+        $vatDebitComp = (float) $completionJournal->lines->first(fn ($l) => $l->account?->code === '2-4110' && $l->debit > 0)?->debit ?? 0;
+
+        // VAT on DP was credited in WIP journal
+        $vatOnDp = $vatCreditWip;
+        $this->assertGreaterThan(0, $vatOnDp, 'VAT on DP should exist in WIP journal');
+
+        // Completion journal should reverse VAT on DP and credit full tax
+        $this->assertEqualsWithDelta($vatOnDp, $vatDebitComp, 1,
+            'Completion journal reverses VAT on DP');
+        // Full VAT credit is on a different 2-4110 line
+        $this->assertEqualsWithDelta(11000, $vatCreditComp, 1,
+            'Completion journal credits full VAT (11000)');
+
+        // Net VAT across both journals = full tax (WIP credit + completion credit - completion debit)
+        // = vatOnDp + 11000 - vatOnDp = 11000
+        $netVat = $vatCreditWip + $vatCreditComp - $vatDebitComp;
+        $this->assertEqualsWithDelta(11000, $netVat, 1,
+            'Net VAT on 2-4110 = full tax exactly once');
+
+        // 1-1210 AR = grand_total - down_payment = 61000 (in completion journal only)
+        $arLine = $completionJournal->lines->first(fn ($l) => $l->account?->code === '1-1210');
+        $this->assertNotNull($arLine, 'AR line exists in completion journal');
+        $this->assertEqualsWithDelta(61000, $arLine->debit, 1,
+            'AR = grand_total - down_payment = 61000');
+
+        // Revenue recognised in completion journal
+        $revLine = $completionJournal->lines->first(fn ($l) => $l->account?->code === '4-1100');
+        $this->assertNotNull($revLine, 'Revenue line exists in completion journal');
+
+        // 2 WIP journals + 1 completion journal = 2 total entries for this sale
+        $wipCount = \App\Models\JournalEntry::where('reference_type', \App\Services\SaleJournalService::WIP_REF_TYPE)
+            ->where('reference_id', $sale->id)->count();
+        $completionCount = \App\Models\JournalEntry::where('reference_type', Sale::class)
+            ->where('reference_id', $sale->id)->count();
+        $totalCount = $wipCount + $completionCount;
+        $this->assertEquals(2, $totalCount, 'Expected 2 journal entries (WIP + completion)');
+    }
 }
