@@ -198,7 +198,8 @@ class SaleController extends Controller
         }
 
         // D14: DP validation - down_payment must be > 0 when bon_status is 'dp'
-        if ($validated['bon_status'] === 'dp') {
+        $bonStatus = $validated['bon_status'] ?? 'lunas';
+        if ($bonStatus === 'dp') {
             $downPayment = (float) ($validated['down_payment'] ?? 0);
             if ($downPayment <= 0) {
                 throw ValidationException::withMessages([
@@ -341,7 +342,8 @@ class SaleController extends Controller
                 $grandTotal = round($grandTotal, 2);
 
                 // D14: DP validation - down_payment must be < grand_total
-                if ($validated['bon_status'] === 'dp') {
+                $statusForDpCheck = $validated['bon_status'] ?? 'lunas';
+                if ($statusForDpCheck === 'dp') {
                     $downPayment = (float) ($validated['down_payment'] ?? 0);
                     if ($downPayment >= $grandTotal) {
                         throw ValidationException::withMessages([
