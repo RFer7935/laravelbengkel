@@ -85,8 +85,9 @@ class PayrollController extends Controller
     public function preview(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => 'required|exists:employees,id',
-            'month'       => 'required|date_format:Y-m',
+            'employee_id'  => 'required|exists:employees,id',
+            'month'        => 'required|date_format:Y-m',
+            'pph21_amount' => 'nullable|numeric|min:0',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -94,7 +95,9 @@ class PayrollController extends Controller
 
         [$commissionTotal, $kasbonTotal, $debtDeduction] = $this->calculateComponents($employee, $month);
 
-        $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
+        $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
+
+        $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction - $pph21Amount;
 
         return response()->json([
             'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent']),
@@ -103,6 +106,7 @@ class PayrollController extends Controller
             'commission_amount'  => (float) $commissionTotal,
             'kasbon_deduction'   => (float) $kasbonTotal,
             'debt_deduction'     => (float) $debtDeduction,
+            'pph21_amount'       => $pph21Amount,
             'net_salary'         => max(0, (float) $netSalary),
         ]);
     }
@@ -113,8 +117,9 @@ class PayrollController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => 'required|exists:employees,id',
-            'month'       => 'required|date_format:Y-m',
+            'employee_id'  => 'required|exists:employees,id',
+            'month'        => 'required|date_format:Y-m',
+            'pph21_amount' => 'nullable|numeric|min:0',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -130,18 +135,28 @@ class PayrollController extends Controller
         }
 
         try {
-            return DB::transaction(function () use ($employee, $month, $existing) {
+            return DB::transaction(function () use ($employee, $month, $existing, $validated) {
                 [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year] =
                     $this->calculateComponents($employee, $month);
 
-                $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction;
+                $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
+
+                $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction - $pph21Amount;
+
+                // Reject if deductions exceed gross — return 422 with clear message
+                if ($netSalary < 0) {
+                    return response()->json([
+                        'message' => 'Total potongan (kasbon + cicilan + PPh 21) melebihi gaji bruto.',
+                    ], 422);
+                }
 
                 $payload = [
                     'base_salary'       => $employee->base_salary,
                     'commission_amount' => $commissionTotal,
                     'kasbon_deduction'  => $kasbonTotal,
                     'debt_deduction'    => $debtDeduction,
-                    'net_salary'        => max(0, $netSalary),
+                    'pph21_amount'      => $pph21Amount,
+                    'net_salary'        => $netSalary,
                     'status'            => 'paid',
                     'paid_at'           => now(),
                     'paid_by'           => auth()->id(),

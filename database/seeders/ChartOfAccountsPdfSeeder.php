@@ -331,6 +331,32 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 ->where('id', $piutangKaryawan->id)
                 ->update(['parent_id' => $codeToId['1-1200']]);
         }
+
+        // --- Tambahan lokal: akun 2-4130 HUTANG PPh 21 ---
+        // AKUN BARU kuartal-4 (K10). BUKAN bagian dari PDF sumber.
+        // Akun liabilitas (credit balance), parent 2-4000 HUTANG PAJAK, entity_id = NULL.
+        $hutangPph21 = ChartOfAccount::updateOrCreate(
+            ['code' => '2-4130', 'entity_id' => null],
+            [
+                'name'           => 'HUTANG PPh 21',
+                'type'           => 'liability',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 2,
+                'normal_balance' => 'credit',
+                'description'    => 'PPh 21 withholding on payroll',
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+
+        // Parent: 2-4000 HUTANG PAJAK (sudah ada di ACCOUNTS, jadi pasti ada di $codeToId)
+        if (isset($codeToId['2-4000'])) {
+            DB::table('chart_of_accounts')
+                ->where('id', $hutangPph21->id)
+                ->update(['parent_id' => $codeToId['2-4000']]);
+        }
     }
 
     /**

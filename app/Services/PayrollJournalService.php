@@ -27,8 +27,9 @@ use App\Exceptions\JournalException;
  *     Dr 6-3020 BIAYA KOMISI       = commission (if > 0)
  *         Cr 1-1110 KAS KECIL      = net_salary
  *         Cr 1-1230 PIUTANG KARYAWAN = kasbon_deduction + debt_deduction (if > 0)
+ *         Cr 2-4130 HUTANG PPh 21   = pph21_amount (if > 0)
  *
- * Invarian: base + commission = net + (kasbon_deduction + debt_deduction).
+ * Invarian: base + commission = net + (kasbon_deduction + debt_deduction + pph21_amount).
  * Idempoten: satu referensi hanya boleh punya SATU jurnal.
  *
  * @package App\Services
@@ -140,6 +141,7 @@ class PayrollJournalService
         $netSalary     = (float) $payroll->net_salary;
         $kasbonDed     = (float) $payroll->kasbon_deduction;
         $debtDed       = (float) $payroll->debt_deduction;
+        $pph21Amount   = (float) $payroll->pph21_amount;
 
         // entry_date = paid_at date
         $paidAt = $payroll->paid_at;
@@ -186,6 +188,12 @@ class PayrollJournalService
             }
             $lines[] = $this->cLine('1-1230', $totalDeduction,
                 'Pokok kasbon/hutang ' . $this->payrollLabel($payroll) . ' (' . implode(', ', $memo) . ')', $i++);
+        }
+
+        // Cr: HUTANG PPh 21 (hanya jika > 0)
+        if ($pph21Amount > 0) {
+            $lines[] = $this->cLine('2-4130', $pph21Amount,
+                'PPh 21 ' . $this->payrollLabel($payroll), $i++);
         }
 
         return $this->journalService->createEntry($entry, $lines);
