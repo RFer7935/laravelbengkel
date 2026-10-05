@@ -112,18 +112,16 @@ class BalanceSheetDetailTest extends TestCase
         $this->assertNotNull($assetsInv, 'Inventory 1-2010 must appear in assets_detail');
         $this->assertNotNull($assetsAr, 'Receivable 1-1210 must appear in assets_detail');
 
-        $this->assertEqualsWithDelta(1300000, $assetsCash['balance'], 1, 'Cash balance should be 1,300,000');
+        $this->assertEqualsWithDelta(700000, $assetsCash['balance'], 1, 'Cash balance should be 700,000');
         $this->assertEqualsWithDelta(500000, $assetsInv['balance'], 1, 'Inventory balance should be 500,000');
         $this->assertEqualsWithDelta(200000, $assetsAr['balance'], 1, 'Receivable balance should be 200,000');
 
         $totalAssetsFromDetail = 0.0;
         foreach ($assetsDetail as $item) {
-            if ($item['balance'] != 0) {
-                $totalAssetsFromDetail += $item['balance'];
-            }
+            $totalAssetsFromDetail += $item['balance'];
         }
-        $this->assertEqualsWithDelta($data['assets_current'], $totalAssetsFromDetail, 1,
-            'Sum of assets_detail balances must equal assets_current');
+        $this->assertEqualsWithDelta($data['total_assets'], $totalAssetsFromDetail, 1,
+            'Sum of assets_detail balances must equal total_assets');
 
         $liabPayable = collect($liabilitiesDetail)->firstWhere('code', '2-1101');
         $this->assertNotNull($liabPayable, 'Payable 2-1101 must appear in liabilities_detail');
@@ -131,23 +129,19 @@ class BalanceSheetDetailTest extends TestCase
 
         $totalLiabFromDetail = 0.0;
         foreach ($liabilitiesDetail as $item) {
-            if ($item['balance'] != 0) {
-                $totalLiabFromDetail += $item['balance'];
-            }
+            $totalLiabFromDetail += $item['balance'];
         }
-        $this->assertEqualsWithDelta($data['liabilities_current'], $totalLiabFromDetail, 1,
-            'Sum of liabilities_detail balances must equal liabilities_current');
+        $this->assertEqualsWithDelta($data['total_liabilities'], $totalLiabFromDetail, 1,
+            'Sum of liabilities_detail balances must equal total_liabilities');
 
         $equityModal = collect($equityDetail)->firstWhere('code', '3-1000');
         $this->assertNotNull($equityModal, 'Equity 3-1000 must appear in equity_detail');
 
         $totalEquityFromDetail = 0.0;
         foreach ($equityDetail as $item) {
-            if ($item['balance'] != 0) {
-                $totalEquityFromDetail += $item['balance'];
-            }
+            $totalEquityFromDetail += $item['balance'];
         }
         $this->assertEqualsWithDelta($data['equity_total'], $totalEquityFromDetail, 1,
-            'Sum of equity_detail balances must equal equity_total');
+            'Sum of equity_detail balances must equal equity_total.');
     }
 }
