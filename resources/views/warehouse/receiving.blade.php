@@ -77,7 +77,8 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (%)</label>
                         <input type="number" id="pajak_persen" value="0" min="0" max="100" step="0.01"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                            oninput="syncPajakFromPersen()">
                     </div>
                     <!-- PPN Nominal -->
                     <div>
@@ -550,7 +551,7 @@
             }
 
             // Auto-fill buy price
-            document.getElementById('harga_beli').value = selectedProduct.price || 0;
+            document.getElementById('harga_beli').value = selectedProduct.last_unit_cost ?? 0;
 
             // C26: Populate satuan_masuk with only base unit + units with conversion rules
             populateSatuanMasuk(selectedProduct);
@@ -740,13 +741,38 @@ function renderTable() {
             // Reset form
             document.getElementById('qty_masuk').value = 1;
             document.getElementById('satuan_masuk').value = '';
-            document.getElementById('harga_beli').value = p.price || 0;
+            document.getElementById('harga_beli').value = p.last_unit_cost ?? 0;
             document.getElementById('disc1').value = 0;
             document.getElementById('disc2').value = 0;
             document.getElementById('prod_select').value = '';
             document.getElementById('hasil_konversi').value = '';
             document.getElementById('kode_batch').value = '';
             selectedProduct = null;
+        }
+
+        // Sync PPN (Rp) from PPN (%) — only fires when the percent field is edited,
+        // so editing the nominal directly still works without being overwritten.
+        function syncPajakFromPersen() {
+            const persen = parseFloat(document.getElementById('pajak_persen')?.value) || 0;
+            if (persen <= 0) return;
+
+            // Recompute taxable base: subtotal of items (after per-item discount)
+            // minus invoice deduction, plus other costs
+            const subtotal = addedItems.reduce((sum, item) => {
+                const total = item.qty * item.buyPrice;
+                const afterDisc1 = total * (1 - (item.discountPercent || 0) / 100);
+                const afterDisc2 = afterDisc1 * (1 - (item.secondDiscountPercent || 0) / 100);
+                return sum + afterDisc2;
+            }, 0);
+
+            const potFaktur = parseFloat(document.getElementById('pot_faktur')?.value) || 0;
+            const biayaLain = parseFloat(document.getElementById('biaya_lain')?.value) || 0;
+            const taxable = subtotal - potFaktur + biayaLain;
+
+            const nominal = Math.round(taxable * persen / 100 * 100) / 100;
+            document.getElementById('pajak_nominal').value = nominal;
+
+            calculateTotalAkhir();
         }
 
         // ── Calculate Total Akhir ──

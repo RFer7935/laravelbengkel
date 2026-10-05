@@ -139,7 +139,10 @@ class WarehouseController extends Controller
             ? (int) $request->warehouse_id
             : $this->activeWarehouseId();
 
-        $products = Product::select('id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1')
+        $products = Product::select([
+            'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1',
+            DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
+        ])
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
@@ -161,6 +164,7 @@ class WarehouseController extends Controller
                     'rack_location_id' => $p->rack_location_id,
                     'stock'            => $stock,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
                     'unit_conversions' => $p->unitConversions->map(fn ($uc) => [
                         'from_unit_id' => (int) $uc->from_unit_id,
                         'to_unit_id'   => (int) $uc->to_unit_id,

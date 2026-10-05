@@ -3391,19 +3391,23 @@
                 showInlineError('Barcode tidak boleh kosong.');
                 return;
             }
-            const res = await fetch(`/api/products/${bmProductId}/barcodes`, {
-                method: 'POST',
-                headers: apiHeaders,
-                body: JSON.stringify({ barcode }),
-            });
-            if (res.ok) {
-                input.value = '';
-                document.getElementById('bm-error-msg').classList.add('hidden');
-                await loadBarcodeList();
-                await refreshProductTableRow();
-            } else {
-                const err = await res.json();
-                showInlineError(err.message || 'Gagal menambahkan barcode.');
+            try {
+                const res = await fetch(`/api/products/${bmProductId}/barcodes`, {
+                    method: 'POST',
+                    headers: apiHeaders,
+                    body: JSON.stringify({ barcode }),
+                });
+                if (res.ok) {
+                    input.value = '';
+                    document.getElementById('bm-error-msg').classList.add('hidden');
+                    await loadBarcodeList();
+                    await refreshProductTableRow();
+                } else {
+                    const err = await res.json();
+                    showInlineError(err.message || 'Gagal menambahkan barcode.');
+                }
+            } catch (e) {
+                showInlineError('Gagal menambahkan barcode. Silakan coba lagi.');
             }
         }
 

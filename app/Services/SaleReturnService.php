@@ -81,6 +81,78 @@ class SaleReturnService
      *
      * @throws \InvalidArgumentException bila net unit price < 0
      */
+    /**
+     * Calculate global discount allocation per sale item.
+     * Returns [sale_item_id => globalDiscountPerUnit].
+     * Allocation is proportional to each line's value after per-line discount.
+     * Rounding-safe: remainder given to last item.
+     */
+    protected function calculateGlobalDiscountPerUnit(Sale $sale): array
+    {
+        $sale->load('items');
+
+        $rawDiscount = (float) ($sale->discount_amount ?? 0);
+        if ($rawDiscount <= 0) {
+            return [];
+        }
+
+        // Resolve actual discount amount based on discount_type
+        $discountType = $sale->discount_type ?? 'fixed';
+        $discount = $discountType === 'percentage'
+            ? (float) $sale->subtotal * ($rawDiscount / 100)
+            : $rawDiscount;
+
+        if ($discount <= 0 || $sale->items->isEmpty()) {
+            return [];
+        }
+
+        // Compute each line's net value (after per-line discount) for weighting
+        $lineNetValues = [];
+        $totalNetValue = 0.0;
+
+        foreach ($sale->items as $item) {
+            $perLineDiscount = 0;
+            if ($item->discount_type === 'percentage') {
+                $perLineDiscount = (float) $item->unit_price * ((float) $item->discount_amount / 100);
+            } else {
+                $perLineDiscount = (float) $item->discount_amount;
+            }
+            $qty = (float) $item->quantity;
+            $lineNetValue = $qty > 0
+                ? ((float) $item->unit_price - $perLineDiscount) * $qty
+                : 0;
+            $lineNetValues[$item->id] = $lineNetValue;
+            $totalNetValue += $lineNetValue;
+        }
+
+        if ($totalNetValue <= 0) {
+            return [];
+        }
+
+        // Allocate discount proportionally, rounding-safe
+        $result = [];
+        $allocated = 0.0;
+        $sortedItems = $sale->items->sortBy('id')->values();
+        $lastIndex = $sortedItems->count() - 1;
+
+        foreach ($sortedItems as $idx => $item) {
+            $qty = (float) $item->quantity;
+            $share = $discount * $lineNetValues[$item->id] / $totalNetValue;
+
+            // Last line gets the rounding remainder
+            if ($idx === $lastIndex) {
+                $share = $discount - $allocated;
+            } else {
+                $share = round($share, 2);
+                $allocated += $share;
+            }
+
+            $result[$item->id] = $qty > 0 ? $share / $qty : 0;
+        }
+
+        return $result;
+    }
+
     public function calculateReturnJournalValues(ReturnDocument $return): array
     {
         $return->load([
@@ -93,6 +165,9 @@ class SaleReturnService
         $taxMode = $sale->tax_mode ?? 'exclude';
         $paymentMethod = $sale->payment_method;
 
+        // Calculate sale-level global discount allocation per unit
+        $globalDiscountPerUnit = $this->calculateGlobalDiscountPerUnit($sale);
+
         $salesValue = 0.0;
         $taxValue = 0.0;
         $hppValue = 0.0;
@@ -104,8 +179,11 @@ class SaleReturnService
                 ?? 'Produk';
             $returnQty = (float) $returnItem->quantity_returned;
 
+            // Get global discount share for this sale item (0 if no global discount)
+            $itemGlobalDiscountPerUnit = $globalDiscountPerUnit[$saleItem->id] ?? 0.0;
+
             // Per-unit discount calculation (single source of truth)
-            $netUnitPrice = $this->calculateNetUnitPrice($saleItem, $itemName);
+            $netUnitPrice = $this->calculateNetUnitPrice($saleItem, $itemName, $itemGlobalDiscountPerUnit);
             $itemSalesValue = $netUnitPrice * $returnQty;
 
             // Tax per item
@@ -144,10 +222,12 @@ class SaleReturnService
      * - Untuk discount_type='fixed': diskon diperkirakan sebagai rupiah
      *   per unit = discount_amount / quantity.
      * - Untuk discount_type='percentage' (baris legacy): diskon = unit_price * percent.
+     * - Global sale-level discount share (already allocated per unit by
+     *   calculateGlobalDiscountPerUnit()) is subtracted additionally.
      *
      * @throws \InvalidArgumentException jika net unit price < 0
      */
-    protected function calculateNetUnitPrice(SaleItem $item, string $itemName): float
+    protected function calculateNetUnitPrice(SaleItem $item, string $itemName, float $globalDiscountPerUnit = 0.0): float
     {
         $unitPrice = (float) $item->unit_price;
         $unitDiscount = 0;
@@ -161,7 +241,7 @@ class SaleReturnService
             $unitDiscount = (float) $item->discount_amount / (float) $item->quantity;
         }
 
-        $netUnitPrice = $unitPrice - $unitDiscount;
+        $netUnitPrice = $unitPrice - $unitDiscount - $globalDiscountPerUnit;
 
         // Fail loudly — never silently skip a return because the
         // computed net price went negative (e.g. rupiah amount misread
