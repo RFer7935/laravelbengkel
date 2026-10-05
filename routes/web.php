@@ -331,11 +331,15 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::put('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'update']);
     });
 
-    // Employees and me/employee (dashboard-pegawai, admin/employee, cashier views)
+        // Employees — manage all staff HR (admin/cashier views)
     Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
-        Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
     });
+
+    // My own employee record — reachable by any authenticated user.
+    // EmployeeController::me() returns only the caller's own record (id, name, position, is_active).
+    // Confirmed: no salary/commission fields exposed.
+    Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me'])->middleware('auth');
 
     // Attendances: read restricted to super_admin, kasir, pegawai (employee).
     // Previously open to any authenticated user — warehouse staff could read
