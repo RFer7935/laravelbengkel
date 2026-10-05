@@ -148,15 +148,28 @@
                                      <span class="text-slate-400 font-semibold">Potongan Kasbon:</span>
                                      <span id="calc-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
                                  </div>
-                                 <div class="flex justify-between">
-                                     <span class="text-slate-400 font-semibold">Potongan Cicilan Utang:</span>
-                                     <span id="calc-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                                  <div class="flex justify-between">
+                                      <span class="text-slate-400 font-semibold">Potongan Cicilan Utang:</span>
+                                      <span id="calc-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                                  </div>
+                                  <div id="pph21-switch-row" class="flex justify-between items-center pt-2">
+                                      <label class="flex items-center gap-2 text-slate-400 font-semibold">
+                                          <input type="checkbox" id="pph21-switch" onchange="togglePph21Input()" class="w-4 h-4 rounded border-slate-300 text-[#12A26A] focus:ring-[#12A26A]">
+                                          <span>Potong PPh 21</span>
+                                      </label>
+                                      <div id="pph21-amount-field" class="hidden">
+                                          <input type="number" id="pph21-amount" placeholder="Nominal PPh 21 (dari hitungan akuntan)" min="0" step="1000" class="w-40 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-emerald-600" onchange="updatePph21Preview()">
+                                      </div>
+                                  </div>
+                                  <div id="pph21-deduction-row" class="flex justify-between hidden">
+                                      <span class="text-slate-400 font-semibold">Potongan PPh 21:</span>
+                                      <span id="calc-pph21" class="text-rose-500 font-bold">-Rp 0</span>
+                                  </div>
+                                 <div class="border-t border-slate-200 pt-3 flex justify-between text-sm font-extrabold">
+                                     <span class="text-slate-700">Gaji Bersih:</span>
+                                     <span id="calc-net" class="text-[#12A26A]">Rp 0</span>
                                  </div>
-                                <div class="border-t border-slate-200 pt-3 flex justify-between text-sm font-extrabold">
-                                    <span class="text-slate-700">Gaji Bersih:</span>
-                                    <span id="calc-net" class="text-[#12A26A]">Rp 0</span>
-                                </div>
-                            </div>
+                             </div>
 
                             <!-- Pay + Print buttons (separate: C22) -->
                             <div class="grid grid-cols-2 gap-3">
@@ -338,11 +351,15 @@
                              <span class="text-slate-500">Potongan Pelunasan Kasbon</span>
                              <span id="modal-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
                          </div>
-                         <div class="flex justify-between">
-                             <span class="text-slate-500">Potongan Cicilan Utang</span>
-                             <span id="modal-debt" class="text-rose-500 font-bold">-Rp 0</span>
-                         </div>
-                    </div>
+                          <div class="flex justify-between">
+                              <span class="text-slate-500">Potongan Cicilan Utang</span>
+                              <span id="modal-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                          </div>
+                          <div id="modal-pph21-row" class="hidden flex justify-between">
+                              <span class="text-slate-500">Potongan PPh 21</span>
+                              <span id="modal-pph21" class="text-rose-500 font-bold">-Rp 0</span>
+                          </div>
+                     </div>
                     <div class="border-t border-slate-300 pt-4 flex justify-between items-baseline">
                         <span class="text-xs font-bold text-slate-700">GAJI BERSIH (NET SALARY)</span>
                         <span id="modal-net-salary" class="text-lg font-extrabold text-[#12A26A] tracking-tight">Rp 0</span>
@@ -660,7 +677,7 @@
         };
 
         // ========== Payroll Preview ==========
-        window.loadPayrollStats = async function() {
+window.loadPayrollStats = async function() {
             const empId = parseInt(document.getElementById('payroll-emp-select').value);
             const payBtn = document.getElementById('pay-btn');
             selectedEmployee = empId;
@@ -672,13 +689,27 @@
             const now = new Date();
             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
             try {
-                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
+                const pph21Switch = document.getElementById('pph21-switch');
+                const pph21Input = document.getElementById('pph21-amount');
+                const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
+                const pph21Param = pph21Val > 0 ? `&pph21_amount=${pph21Val}` : '';
+
+                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}${pph21Param}`, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal pratinjau');
                 const data = await res.json();
                 document.getElementById('calc-base').innerText = formatRp(data.base_salary);
                 document.getElementById('calc-commission').innerText = formatRp(data.commission_amount);
                  document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
                  document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 // Show PPh 21 deduction row if amount present
+                 const pph21Row = document.getElementById('pph21-deduction-row');
+                 const pph21Cell = document.getElementById('calc-pph21');
+                 if (data.pph21_amount > 0) {
+                     pph21Cell.innerText = `-${formatRp(data.pph21_amount)}`;
+                     pph21Row.classList.remove('hidden');
+                 } else {
+                     pph21Row.classList.add('hidden');
+                 }
                  document.getElementById('calc-net').innerText = formatRp(data.net_salary);
                  payBtn.disabled = false;
                  payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -690,6 +721,20 @@
             } catch (err) {
                 showToast('Gagal hitung: ' + err.message);
             }
+        };
+
+        window.togglePph21Input = function() {
+            const sw = document.getElementById('pph21-switch');
+            const field = document.getElementById('pph21-amount-field');
+            field.classList.toggle('hidden', !sw.checked);
+            if (sw.checked) {
+                field.querySelector('input').focus();
+            }
+            window.loadPayrollStats();
+        };
+
+        window.updatePph21Preview = function() {
+            window.loadPayrollStats();
         };
 
         // ========== Timeline Modal ==========
@@ -776,64 +821,78 @@
         }
 
         // ========== Open Slip Modal (preview only, no payment) ==========
-        window.openSlipModal = async function() {
-            if (!selectedEmployee) return;
-            const now = new Date();
-            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-            const yearMonth = month.replace('-', '');
-            try {
-                const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
-                if (!res.ok) throw new Error('Gagal');
-                const data = await res.json();
-                const emp = data.employee;
-                document.getElementById('modal-emp-name').innerText = emp.name;
-                document.getElementById('modal-emp-role').innerText = emp.position;
-                document.getElementById('modal-base-salary').innerText = formatRp(data.base_salary);
-                document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
-                document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
-                document.getElementById('modal-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
-                document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
-                document.getElementById('modal-emp-sign').innerText = emp.name;
+window.openSlipModal = async function() {
+             if (!selectedEmployee) return;
+             const now = new Date();
+             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+             const yearMonth = month.replace('-', '');
+             try {
+                 const pph21Switch = document.getElementById('pph21-switch');
+                 const pph21Input = document.getElementById('pph21-amount');
+                 const pph21Val = pph21Switch.checked && pph21Input.value ? pph21Input.value : 0;
+                 const pph21Param = pph21Val > 0 ? `&pph21_amount=${pph21Val}` : '';
+                 const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}${pph21Param}`, { headers: csrfHeaders() });
+                 if (!res.ok) throw new Error('Gagal');
+                 const data = await res.json();
+                 const emp = data.employee;
+                 document.getElementById('modal-emp-name').innerText = emp.name;
+                 document.getElementById('modal-emp-role').innerText = emp.position;
+                 document.getElementById('modal-base-salary').innerText = formatRp(data.base_salary);
+                 document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
+                 document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                 document.getElementById('modal-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
+                 document.getElementById('modal-emp-sign').innerText = emp.name;
 
-                // Check if already paid this month → enable "Cetak Slip", disable "Bayar Gaji"
-                const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
-                const payBtn = document.getElementById('pay-btn');
-                const printBtn = document.getElementById('print-btn');
-                if (existingRes.ok) {
-                    const existingPayrolls = await existingRes.json();
-                    const existing = existingPayrolls.find(p => p.period_month === month);
-                    if (existing && existing.status === 'paid') {
-                        const id = String(existing.id).padStart(3, '0');
-                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                        document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
-                        // Already paid → can print, cannot pay again
-                        payBtn.disabled = true;
-                        payBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                        printBtn.disabled = false;
-                        printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                        printBtn.classList.add('cursor-pointer');
-                    } else {
-                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
-                        document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
-                        payBtn.disabled = false;
-                        payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                        printBtn.disabled = true;
-                        printBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                    }
-                } else {
-                    document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
-                    document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
-                    payBtn.disabled = false;
-                    payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                    printBtn.disabled = true;
-                    printBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                }
+                 // Show PPh 21 row if amount present
+                 const modalPph21Row = document.getElementById('modal-pph21-row');
+                 const modalPph21 = document.getElementById('modal-pph21');
+                 if (data.pph21_amount > 0) {
+                     modalPph21.innerText = `-${formatRp(data.pph21_amount)}`;
+                     modalPph21Row.classList.remove('hidden');
+                 } else {
+                     modalPph21Row.classList.add('hidden');
+                 }
 
-                document.getElementById('slip-modal').classList.remove('hidden');
-            } catch (err) {
-                showToast('Gagal buka slip: ' + err.message);
-            }
-        };
+                 // Check if already paid this month → enable "Cetak Slip", disable "Bayar Gaji"
+                 const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
+                 const payBtn = document.getElementById('pay-btn');
+                 const printBtn = document.getElementById('print-btn');
+                 if (existingRes.ok) {
+                     const existingPayrolls = await existingRes.json();
+                     const existing = existingPayrolls.find(p => p.period_month === month);
+                     if (existing && existing.status === 'paid') {
+                         const id = String(existing.id).padStart(3, '0');
+                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                         document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
+                         // Already paid → can print, cannot pay again
+                         payBtn.disabled = true;
+                         payBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                         printBtn.disabled = false;
+                         printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                         printBtn.classList.add('cursor-pointer');
+                     } else {
+                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
+                         document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                         payBtn.disabled = false;
+                         payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                         printBtn.disabled = true;
+                         printBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                     }
+                 } else {
+                     document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
+                     document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                     payBtn.disabled = false;
+                     payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                     printBtn.disabled = true;
+                     printBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                 }
+
+                 document.getElementById('slip-modal').classList.remove('hidden');
+             } catch (err) {
+                 showToast('Gagal buka slip: ' + err.message);
+             }
+         };
 
         window.closeSlipModal = function() {
             document.getElementById('slip-modal').classList.add('hidden');
@@ -854,11 +913,17 @@
             if (!confirmed) return;
 
             try {
+                const pph21Switch = document.getElementById('pph21-switch');
+                const pph21Input = document.getElementById('pph21-amount');
+                const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
+                const body = { employee_id: selectedEmployee, month };
+                if (pph21Val > 0) body.pph21_amount = pph21Val;
+
                 const res = await fetch('/api/payrolls', {
-                    method: 'POST',
-                    headers: csrfHeaders(),
-                    body: JSON.stringify({ employee_id: selectedEmployee, month })
-                });
+                     method: 'POST',
+                     headers: csrfHeaders(),
+                     body: JSON.stringify(body)
+                 });
                 const resp = await res.json();
                 if (!res.ok) {
                     throw new Error(resp.message || 'Gagal bayar gaji');
@@ -867,6 +932,28 @@
                 const id = String(payroll.id).padStart(3, '0');
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                 document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at).toLocaleDateString('id-ID')}`;
+                // Populate modal breakdown from payroll
+                document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
+                document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
+                document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
+                if (payroll.employee) {
+                    document.getElementById('modal-emp-name').innerText = payroll.employee.name;
+                    document.getElementById('modal-emp-role').innerText = payroll.employee.position;
+                    document.getElementById('modal-emp-sign').innerText = payroll.employee.name;
+                }
+                // Show PPh 21 row if amount present
+                const pph21Row = document.getElementById('modal-pph21-row');
+                const pph21Cell = document.getElementById('modal-pph21');
+                if (payroll.pph21_amount > 0) {
+                    pph21Cell.innerText = `-${formatRp(payroll.pph21_amount)}`;
+                    pph21Row.classList.remove('hidden');
+                } else {
+                    pph21Row.classList.add('hidden');
+                }
+                document.getElementById('slip-modal').classList.remove('hidden');
+
                 document.getElementById('pay-btn').disabled = true;
                 document.getElementById('pay-btn').classList.add('opacity-50', 'cursor-not-allowed');
                 document.getElementById('print-btn').disabled = false;
@@ -886,36 +973,53 @@
             const yearMonth = month.replace('-', '');
 
             try {
-                // U8: Printing never creates a payroll — only print for already-paid months
-                let payroll = null;
+                // Load saved payroll to populate modal
                 const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
-                if (existingRes.ok) {
-                    const existingData = await existingRes.json();
-                    const existing = existingData.find(p => p.period_month === month);
-                    if (existing && existing.status === 'paid') {
-                        payroll = existing;
-                        document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${String(existing.id).padStart(3, '0')}`;
-                        document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
-                    } else {
-                        // Not paid — cannot print
-                        showToast('Slip belum dibayar. Bayar gaji terlebih dahulu.');
-                        return;
-                    }
-                } else {
-                    // No payroll found — cannot print, must pay first
-                    showToast('Gaji belum dibayar. Bayar gaji terlebih dahulu.');
+                if (!existingRes.ok) {
+                    showToast('Gagal memuat data payroll.');
+                    return;
+                }
+                const existingData = await existingRes.json();
+                const existing = existingData.find(p => p.period_month === month);
+                if (!existing) {
+                    showToast('Payroll tidak ditemukan.');
+                    return;
+                }
+                if (existing.status !== 'paid') {
+                    showToast('Slip belum dibayar. Bayar gaji terlebih dahulu.');
                     return;
                 }
 
-                if (payroll) {
-                    const id = String(payroll.id).padStart(3, '0');
-                    document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                    document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at || payroll.created_at).toLocaleDateString('id-ID')}`;
-                    showToast('Slip gaji berhasil dicetak!');
-                    window.print();
-                    closeSlipModal();
-                    loadSummary(currentPeriod);
+                // Populate modal from saved payroll
+                const payroll = existing;
+                const id = String(payroll.id).padStart(3, '0');
+                document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at || payroll.created_at).toLocaleDateString('id-ID')}`;
+                document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
+                document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
+                document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
+                if (payroll.employee) {
+                    document.getElementById('modal-emp-name').innerText = payroll.employee.name;
+                    document.getElementById('modal-emp-role').innerText = payroll.employee.position;
+                    document.getElementById('modal-emp-sign').innerText = payroll.employee.name;
                 }
+
+                // Show PPh 21 row if amount present
+                const pph21Row = document.getElementById('modal-pph21-row');
+                const pph21Cell = document.getElementById('modal-pph21');
+                if (payroll.pph21_amount > 0) {
+                    pph21Cell.innerText = `-${formatRp(payroll.pph21_amount)}`;
+                    pph21Row.classList.remove('hidden');
+                } else {
+                    pph21Row.classList.add('hidden');
+                }
+
+                // Show modal and print
+                document.getElementById('slip-modal').classList.remove('hidden');
+                showToast('Slip gaji berhasil dicetak!');
+                window.print();
             } catch (err) {
                 showToast('Gagal cetak slip: ' + err.message);
             }
