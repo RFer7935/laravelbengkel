@@ -825,7 +825,7 @@ function renderTable() {
                         receipt_number: receiptNumber,
                         supplier_id: parseInt(supplierId),
                         warehouse_id: parseInt(warehouseId),
-                        received_date: new Date().toISOString().split('T')[0],
+                        received_date: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
                         notes: '',
                         no_faktur: document.getElementById('no_faktur')?.value || null,
                         pot_faktur: parseFloat(document.getElementById('pot_faktur')?.value) || 0,
@@ -1379,7 +1379,7 @@ function renderTable() {
 
                 // Set defaults
                 document.getElementById('pay_amount').value = outstanding;
-                document.getElementById('pay_date').value = new Date().toISOString().split('T')[0];
+                document.getElementById('pay_date').value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
                 document.getElementById('pay_account_code').value = '1-1110';
                 document.getElementById('pay_notes').value = '';
                 document.getElementById('pay_outstanding_display').textContent = formatRupiah(outstanding);
