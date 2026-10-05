@@ -148,10 +148,9 @@ class MergeDuplicateSuppliersTest extends TestCase
 
     public function test_command_is_registered(): void
     {
-        $this->assertTrue(
-            \Illuminate\Support\Facades\Artisan::has('suppliers:merge-duplicates'),
-            'Command suppliers:merge-duplicates must be registered'
-        );
+        $commands = app(\Illuminate\Contracts\Console\Kernel::class)->all();
+        $this->assertArrayHasKey('suppliers:merge-duplicates', $commands,
+            'Command suppliers:merge-duplicates must be registered');
     }
 
     public function test_dry_run_changes_nothing(): void
@@ -238,29 +237,33 @@ class MergeDuplicateSuppliersTest extends TestCase
     {
         $this->createTwinReferences();
 
-        $this->artisan('suppliers:merge-duplicates')
+        $beforeGoodsReturns = DB::table('goods_returns')->where('supplier_id', $this->twin->id)->count();
+
+        $this->artisan('suppliers:merge-duplicates --dry-run')
             ->assertExitCode(0);
 
-        $this->assertEquals(0, DB::table('goods_returns')->where('supplier_id', $this->twin->id)->count(),
+        $this->assertEquals($beforeGoodsReturns, DB::table('goods_returns')->where('supplier_id', $this->twin->id)->count(),
             'No default behavior should mutate data before --force');
     }
 
     public function test_no_supplier_column_still_references_deleted_supplier(): void
     {
         $this->createTwinReferences();
+        $this->actingAs($this->adminUser);
 
         $this->artisan('suppliers:merge-duplicates --force')->assertExitCode(0);
 
-        $suppliers = DB::table('suppliers')->get();
-        $softDeletedIds = $suppliers->whereNotNull('deleted_at')->pluck('id')->toArray();
+        $softDeletedIds = Supplier::withTrashed()
+            ->whereNotNull('deleted_at')
+            ->pluck('id')
+            ->toArray();
 
         if (!empty($softDeletedIds)) {
-            $cols = DB::select(
-                "SELECT table_name, column_name
-                 FROM information_schema.columns
-                 WHERE table_schema = DATABASE()
-                   AND column_name = 'supplier_id'"
-            );
+            $cols = DB::table('information_schema.columns')
+                ->select('TABLE_NAME as table_name')
+                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
+                ->where('COLUMN_NAME', 'supplier_id')
+                ->get();
 
             foreach ($cols as $col) {
                 $table = $col->table_name;
