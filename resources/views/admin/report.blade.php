@@ -249,7 +249,8 @@
                                     <th class="px-6 py-4">Nama Pegawai</th>
                                     <th class="px-6 py-4 text-center">Kendaraan Ditangani</th>
                                     <th class="px-6 py-4 text-right">Pendapatan Jasa Servis</th>
-                                    <th class="px-6 py-4 text-right text-emerald-800 font-bold">Komisi Pegawai (10%)</th>
+                                    <th class="px-6 py-4 text-right text-emerald-800 font-bold">Komisi Pegawai</th>
+                                    <th class="px-6 py-4 text-right text-slate-400 font-bold">%</th>
                                 </tr>
                             </thead>
                             <tbody id="pegawai-table-body" class="divide-y divide-slate-100 font-medium">
@@ -751,7 +752,7 @@
 
                 tbody.innerHTML = '';
                 if (leaderboard.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Belum ada data komisi</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400">Belum ada data komisi</td></tr>';
                     return;
                 }
 
@@ -762,12 +763,13 @@
                         <td class="px-6 py-4 font-bold text-slate-800">${p.name}</td>
                         <td class="px-6 py-4 text-center font-bold text-slate-700">${p.vehicles} Kendaraan</td>
                         <td class="px-6 py-4 text-right text-slate-700">${formatRp(p.service_revenue)}</td>
-                        <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.total_revenue)}</td>
+                        <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.commission_amount)}</td>
+                        <td class="px-6 py-4 text-right text-slate-400 font-bold">${p.commission_percent}%</td>
                     `;
                     tbody.appendChild(tr);
                 });
             } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
                 console.error('Load pegawai fail:', e);
             }
         }
