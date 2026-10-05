@@ -364,13 +364,20 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::apiResource('commissions', \App\Http\Controllers\Api\CommissionController::class)->only(['index', 'store', 'show', 'destroy']);
     });
 
-    // Kasbons (admin/employee, dashboard-pegawai, cashier/attendance, dashboard-cashier)
+    // Kasbons index/show — pegawai can see their own (scoped in controller)
+    Route::middleware('role:permission:module_karyawan,pegawai')->group(function () {
+        Route::get('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'index']);
+        Route::get('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'show']);
+    });
+
+    // Kasbons write/delete/approve/reject — module_karyawan only
     Route::middleware('role:permission:module_karyawan')->group(function () {
-        Route::apiResource('kasbons', \App\Http\Controllers\Api\KasbonController::class)->except(['update']);
+        Route::post('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'store']);
+        Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
+        Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
     });
-    Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update'])->middleware('role:permission:module_karyawan');
 
     // Debts (admin/employee only)
     Route::middleware('role:super_admin')->group(function () {

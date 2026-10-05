@@ -20,12 +20,23 @@ class KasbonController extends Controller
     {
         $query = Kasbon::with('employee');
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
-        }
+        // K2-R5: pegawai may only see their own kasbon rows.
+        $user = $request->user();
+        $isPegawai = $user && $user->hasRole('pegawai');
+        $pegawaiEmployeeId = $isPegawai ? $user->employee?->id : null;
 
-        if ($request->filled('employee_id')) {
-            $query->where('employee_id', $request->input('employee_id'));
+        if ($isPegawai) {
+            // pegawai: always scope to own employee. If no employee resolves,
+            // ?? -1 matches nothing → empty array.
+            $query->where('employee_id', $pegawaiEmployeeId ?? -1);
+        } else {
+            if ($request->filled('status')) {
+                $query->where('status', $request->input('status'));
+            }
+
+            if ($request->filled('employee_id')) {
+                $query->where('employee_id', $request->input('employee_id'));
+            }
         }
 
         $kasbons = $query->latest()->get();
@@ -73,6 +84,15 @@ class KasbonController extends Controller
 
     public function show(Kasbon $kasbon): JsonResponse
     {
+        // K2-R5: pegawai may only see their own kasbon.
+        $user = auth()->user();
+        $isPegawai = $user && $user->hasRole('pegawai');
+        $pegawaiEmployeeId = $isPegawai ? $user->employee?->id : null;
+
+        if ($isPegawai && ($pegawaiEmployeeId === null || $kasbon->employee_id !== $pegawaiEmployeeId)) {
+            return response()->json(['message' => 'Akses ditolak. Anda hanya bisa melihat kasbon diri sendiri.'], 403);
+        }
+
         return response()->json($kasbon->load('employee'));
     }
 
