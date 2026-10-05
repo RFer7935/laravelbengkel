@@ -19,6 +19,7 @@ class Payroll extends Model
         'kasbon_deduction',
         'debt_deduction',
         'net_salary',
+        'pph21_amount',
         'status',
         'paid_at',
         'paid_by',
@@ -30,6 +31,7 @@ class Payroll extends Model
         'kasbon_deduction' => 'decimal:2',
         'debt_deduction' => 'decimal:2',
         'net_salary' => 'decimal:2',
+        'pph21_amount' => 'decimal:2',
         'paid_at' => 'datetime',
     ];
 
