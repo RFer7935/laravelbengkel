@@ -262,14 +262,18 @@
                         </div>
                     </div>
 
-                    <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
-                    <div id="pos-service-group" class="hidden mt-3">
-                        <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="pos-service-name" placeholder="Nama jasa" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                            <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                        </div>
-                    </div>
+                     <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
+                     <div id="pos-service-group" class="hidden mt-3">
+                         <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
+                         <div class="flex gap-2">
+                             <input type="text" id="pos-service-name" placeholder="Nama jasa" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                             <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                         </div>
+                         <div class="mt-2 flex items-center gap-2" id="pos-service-taxable-row" style="display:none;">
+                             <input type="checkbox" id="pos-service-taxable" checked class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-600">
+                             <label class="text-[10px] font-semibold text-slate-600" for="pos-service-taxable">Kenakan PPN pada jasa</label>
+                         </div>
+                     </div>
 
                     <!-- Bon Status & Catatan -->
                     <div class="mt-4 space-y-3 border-t border-slate-100 pt-4">
@@ -640,6 +644,7 @@
         let posMode = "purchase"; // purchase | install
         window.posServiceFee = 0;
         window.posServiceName = "";
+        window.posServiceTaxable = true;
 
         // Logged-in cashier name (real user), rendered server-side.
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
@@ -1906,6 +1911,8 @@
             // Toggle service group
             const grp = document.getElementById("pos-service-group");
             if (grp) grp.classList.toggle("hidden", mode !== 'install');
+            const taxableRow = document.getElementById("pos-service-taxable-row");
+            if (taxableRow) taxableRow.style.display = (mode === 'install') ? 'flex' : 'none';
             // Toggle mechanic card: only show for install mode
             const mc = document.getElementById("pos-mechanic-card");
             if (mc) mc.classList.toggle("hidden", mode !== 'install');
@@ -1925,6 +1932,14 @@
             window.posServiceName = this.value.trim();
             updateTotals();
         });
+
+        const taxableCb = document.getElementById("pos-service-taxable");
+        if (taxableCb) {
+            taxableCb.addEventListener("change", function() {
+                window.posServiceTaxable = this.checked;
+                updateTotals();
+            });
+        }
 
         // Helper: item discount in Rupiah.
         // fixed  → item.discount is Rupiah.
@@ -1987,12 +2002,24 @@
             }
             const afterDiscount = subtotal - discountAmt;
             const taxAmt = calcTax(afterDiscount);
+            // K9: VAT on service fee (per-transaction switch)
+            const serviceFee = parseFloat(window.posServiceFee) || 0;
+            const serviceTaxable = window.posServiceTaxable !== false;
+            let serviceTax = 0;
+            if (serviceTaxable && serviceFee > 0 && taxMode !== 'none') {
+                if (taxMode === 'exclude') {
+                    serviceTax = Math.round(serviceFee * (taxRate / 100));
+                } else {
+                    serviceTax = Math.round(serviceFee * (taxRate / (100 + taxRate)));
+                }
+            }
             // include: price already contains tax -> total = afterDiscount; else tax added on top
-            const grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
-            // Service fee always added on top
-            const recTotal = grandTotal + (parseFloat(window.posServiceFee) || 0);
+            let grandTotal = (taxMode === 'include') ? afterDiscount : afterDiscount + taxAmt;
+            // Service fee added on top; service tax also added in exclude mode
+            grandTotal += serviceFee + (taxMode === 'exclude' ? serviceTax : 0);
+            const recTotal = grandTotal;
 
-            return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type: discType };
+            return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceFee, serviceTax, globalDiscountPct, discount_type: discType };
         }
 
         // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
@@ -2010,14 +2037,13 @@
         }
 
         function updateTotals() {
-            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal } = hitungTotal();
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceTax } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
-            // BUG FIX: Update tax amount display (was always Rp0)
-            document.getElementById("cart-tax").innerText = formatRp(taxAmt);
+            document.getElementById("cart-tax").innerText = formatRp(taxAmt + serviceTax);
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("cart-service-row").classList.remove("hidden");
                 document.getElementById("cart-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "Pasang") + "):";
@@ -2112,7 +2138,7 @@
             });
 
             // Use the shared hitungTotal() to ensure identical calculations
-            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type } = hitungTotal();
+            const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceTax, globalDiscountPct, discount_type } = hitungTotal();
 
             // D15: D8 - Validate minimum totals (100% discount case) — AFTER grandTotal is known
             if (grandTotal <= 0) {
@@ -2125,7 +2151,7 @@
             document.getElementById("rec-discount-label").innerText = discount_type === 'percentage' ? `Diskon (${globalDiscountPct}%):` : `Diskon (Rp):`;
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
             document.getElementById("rec-tax-label").innerText = taxLabelText();
-            document.getElementById("rec-tax").innerText = formatRp(taxAmt);
+            document.getElementById("rec-tax").innerText = formatRp(taxAmt + serviceTax);
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("rec-service-row").classList.remove("hidden");
                 document.getElementById("rec-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "") + "):";
@@ -2285,6 +2311,7 @@
                 mode: currentMode,
                 service_fee: serviceFee,
                 service_name: serviceName || null,
+                service_taxable: document.getElementById("pos-service-taxable") ? document.getElementById("pos-service-taxable").checked : true,
                 customer_id: selectedCustomer ? selectedCustomer.id : null,
                 customer_name: customerName,
                 customer_phone: phone,
@@ -2351,6 +2378,9 @@
                 document.getElementById("pos-service-fee").value = 0;
                 window.posServiceFee = 0;
                 window.posServiceName = '';
+                window.posServiceTaxable = true;
+                const cb = document.getElementById("pos-service-taxable");
+                if (cb) cb.checked = true;
                 document.getElementById("pos-notes").value = '';
                 document.getElementById("pos-customer-name").value = '';
                 document.getElementById("pos-plate-number").value = '';
