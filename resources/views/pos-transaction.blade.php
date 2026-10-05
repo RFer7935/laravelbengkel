@@ -1177,9 +1177,10 @@
                             ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
                             <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
                             <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
+                            ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td class="text-right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                             <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
                             <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
-                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Biaya Jasa</td><td class="text-right">${formatRp(sale.service_fee || 0)}</td></tr><tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
+                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
                         </table>
                         ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
                         <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
