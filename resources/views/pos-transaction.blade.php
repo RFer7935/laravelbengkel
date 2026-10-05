@@ -899,8 +899,9 @@
                 loadTodaySales();
             })
             .catch(err => {
+                console.error('Void gagal:', err);
                 const json = err?.json;
-                const msg = json?.message || (json?.errors ? json.errors[Object.keys(json.errors)[0]][0] : '') || 'Gagal void transaksi!';
+                const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal memproses void transaksi!';
                 showToast(msg);
             });
         }
