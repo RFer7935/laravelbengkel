@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class EntityController extends Controller
@@ -12,8 +13,12 @@ class EntityController extends Controller
     /**
      * List all entities (JSON API for AJAX).
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|RedirectResponse
     {
+        if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
+            return redirect('/admin/settings#gudang');
+        }
+
         $entities = Entity::orderBy('name')->get();
 
         return response()->json($entities);

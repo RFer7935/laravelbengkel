@@ -13,6 +13,10 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
+        if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
+            return redirect('/admin/master-data');
+        }
+
         return response()->json([
             'message' => 'Module not yet implemented (M2-B: Products).',
             'data' => [],

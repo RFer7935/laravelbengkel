@@ -57,7 +57,8 @@ class BrowserNavigationRedirectTest extends TestCase
 
     public function test_fetch_users_returns_json_not_redirect(): void
     {
-        $response = $this->actingAs($this->admin)->get('/admin/users');
+        $response = $this->actingAs($this->admin)
+            ->get('/admin/users', ['Accept' => '*/*']);
 
         $response->assertStatus(200)
             ->assertHeader('Content-Type', 'application/json');
@@ -65,7 +66,8 @@ class BrowserNavigationRedirectTest extends TestCase
 
     public function test_fetch_entities_returns_json_not_redirect(): void
     {
-        $response = $this->actingAs($this->admin)->get('/admin/entities');
+        $response = $this->actingAs($this->admin)
+            ->get('/admin/entities', ['Accept' => '*/*']);
 
         $response->assertStatus(200)
             ->assertHeader('Content-Type', 'application/json');
@@ -73,7 +75,8 @@ class BrowserNavigationRedirectTest extends TestCase
 
     public function test_fetch_products_returns_json_not_redirect(): void
     {
-        $response = $this->actingAs($this->admin)->get('/products');
+        $response = $this->actingAs($this->admin)
+            ->get('/products', ['Accept' => '*/*']);
 
         $response->assertStatus(200)
             ->assertHeader('Content-Type', 'application/json');

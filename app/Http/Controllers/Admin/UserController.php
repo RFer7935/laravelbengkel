@@ -10,8 +10,12 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
+            return redirect('/admin/settings#akun');
+        }
+
         return response()->json(User::with('role')->get());
     }
 
