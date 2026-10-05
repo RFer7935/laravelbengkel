@@ -387,6 +387,13 @@ class AccountingController extends Controller
             ->orderBy('code')
             ->get();
 
+        // Get liability accounts (company-level: entity_id IS NULL) for consolidated
+        $liabilityAccounts = ChartOfAccount::where('type', 'liability')
+            ->whereNull('entity_id')
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get();
+
         if ($entityId) {
             // Internal scope — use ledger figures from journal.
             $entity = Entity::find($entityId);
@@ -410,10 +417,17 @@ class AccountingController extends Controller
                 ->orderBy('code')
                 ->get();
 
+            $liabilityAccounts = ChartOfAccount::where('type', 'liability')
+                ->where(function ($q) use ($entityId) {
+                    $q->where('entity_id', $entityId)
+                      ->orWhereNull('entity_id');
+                })
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get();
+
             // C30: Ledger-based balances instead of derived calculations
             $inventoryValue = (float) $service->ledger('1-2010', null, null, $entityId)['balance'] ?? 0;
-
-            // Cash/bank = sum of balances for all cash/bank accounts (1-1110, 1-1120, 1-1121, 1-1122, 1-1130)
             $cashBankCodes = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
             $cashBankBalance = 0.0;
             foreach ($cashBankCodes as $code) {
@@ -426,7 +440,17 @@ class AccountingController extends Controller
                 $modalBalance += (float) $service->ledger($eqAccount->code, null, null, $entityId)['balance'] ?? 0;
             }
 
-            $estimatedNetWorth = $inventoryValue + $cashBankBalance + $modalBalance;
+            // Sum total assets and liabilities for entity
+            $totalEntityAssets = 0.0;
+            $totalEntityLiabilities = 0.0;
+            foreach ($assetAccounts as $acc) {
+                $totalEntityAssets += (float) $service->ledger($acc->code, null, null, $entityId)['balance'] ?? 0;
+            }
+            foreach ($liabilityAccounts as $acc) {
+                $totalEntityLiabilities += (float) $service->ledger($acc->code, null, null, $entityId)['balance'] ?? 0;
+            }
+
+            $estimatedNetWorth = $totalEntityAssets - $totalEntityLiabilities;
 
             return response()->json([
                 'scope'                  => 'internal',
@@ -461,7 +485,18 @@ class AccountingController extends Controller
             $modalBalance += (float) ($accountBalances->get($eqAccount->code, ['balance' => 0])['balance'] ?? 0);
         }
 
-        $consolidatedNetWorth = $inventoryValue + $cashBankBalance + $modalBalance;
+        // Sum total assets and liabilities from consolidated balances
+        $totalAssets = 0.0;
+        $totalLiabilities = 0.0;
+        foreach ($consolidatedData['accounts'] as $account) {
+            if ($account['type'] === 'asset') {
+                $totalAssets += (float) $account['balance'];
+            }
+            if ($account['type'] === 'liability') {
+                $totalLiabilities += (float) $account['balance'];
+            }
+        }
+        $consolidatedNetWorth = $totalAssets - $totalLiabilities;
 
         // Internal breakdown per entity — from the JOURNAL
         $internalBreakdown = [];
@@ -486,6 +521,15 @@ class AccountingController extends Controller
                 ->orderBy('code')
                 ->get();
 
+            $entityLiabilityAccounts = ChartOfAccount::where('type', 'liability')
+                ->where(function ($q) use ($entity) {
+                    $q->where('entity_id', $entity->id)
+                      ->orWhereNull('entity_id');
+                })
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get();
+
             // C30: Ledger-based values per entity
             $entityInventory = (float) $service->ledger('1-2010', null, null, $entity->id)['balance'] ?? 0;
             $entityCashBank = 0.0;
@@ -497,6 +541,16 @@ class AccountingController extends Controller
                 $entityModal += (float) $service->ledger($eqAccount->code, null, null, $entity->id)['balance'] ?? 0;
             }
 
+            // Sum total assets and liabilities for this entity
+            $totalEntityAssets = 0.0;
+            $totalEntityLiabilities = 0.0;
+            foreach ($entityAssetAccounts as $acc) {
+                $totalEntityAssets += (float) $service->ledger($acc->code, null, null, $entity->id)['balance'] ?? 0;
+            }
+            foreach ($entityLiabilityAccounts as $acc) {
+                $totalEntityLiabilities += (float) $service->ledger($acc->code, null, null, $entity->id)['balance'] ?? 0;
+            }
+
             $internalBreakdown[] = [
                 'entity_id'           => $entity->id,
                 'entity_name'         => $entity->name,
@@ -505,7 +559,7 @@ class AccountingController extends Controller
                 'inventory_value'     => $entityInventory,
                 'cash_bank_balance'   => $entityCashBank,
                 'modal_balance'       => $entityModal,
-                'estimated_net_worth' => $entityInventory + $entityCashBank + $entityModal,
+                'estimated_net_worth' => $totalEntityAssets - $totalEntityLiabilities,
                 'disclaimer'          => 'Analisis internal per gudang — bukan laporan keuangan.',
             ];
         }

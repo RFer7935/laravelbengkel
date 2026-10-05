@@ -1381,7 +1381,7 @@
                 </div>
                 <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-5 border border-blue-200/50">
                     <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Estimasi Kas</span>
-                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(data.cash_from_sales || 0)}</div>
+                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(data.cash_bank_balance || 0)}</div>
                     <p class="text-[10px] text-blue-500 mt-1">Dari penjualan completed</p>
                 </div>
                 <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-2xl p-5 border border-indigo-200/50">
