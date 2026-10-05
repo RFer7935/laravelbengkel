@@ -211,7 +211,7 @@
 
         async function loadExpenses() {
             try {
-                const today = new Date().toISOString().split('T')[0];
+                const today = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
                 const res = await fetch(`/api/expenses?date=${today}`, { headers: csrfHeaders() });
                 expenses = await res.json();
                 renderExpenseTable();
@@ -371,7 +371,7 @@
                 form.append('amount', amount);
                 form.append('entity_id', entity_id);
                 form.append('allocation_type', allocation_type);
-                form.append('expense_date', new Date().toISOString().split('T')[0]);
+                form.append('expense_date', new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0]);
                 if (fileInput.files && fileInput.files[0]) {
                     form.append('receipt', fileInput.files[0]);
                 }
