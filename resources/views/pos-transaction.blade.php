@@ -638,8 +638,8 @@
         let taxRate = 11;
         let taxMode = "exclude"; // include | exclude | none
         let posMode = "purchase"; // purchase | install
-        let posServiceFee = 0;
-        let posServiceName = "";
+        window.posServiceFee = 0;
+        window.posServiceName = "";
 
         // Logged-in cashier name (real user), rendered server-side.
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
@@ -1916,12 +1916,12 @@
 
         // Sync service fee to global for receipt/calculation
         document.getElementById("pos-service-fee").addEventListener("input", function() {
-            posServiceFee = parseFloat(this.value) || 0;
-            posServiceName = document.getElementById("pos-service-name").value.trim();
+            window.posServiceFee = parseFloat(this.value) || 0;
+            window.posServiceName = document.getElementById("pos-service-name").value.trim();
             updateTotals();
         });
         document.getElementById("pos-service-name").addEventListener("input", function() {
-            posServiceName = this.value.trim();
+            window.posServiceName = this.value.trim();
             updateTotals();
         });
 
