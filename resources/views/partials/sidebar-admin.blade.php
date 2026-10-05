@@ -17,7 +17,7 @@
            lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
     <!-- Sidebar Brand Header -->
     <div class="flex flex-col flex-1 min-h-0">
-        <div class="mb-10 px-2">
+        <div class="mb-10 mt-8 lg:mt-0 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
         </div>
