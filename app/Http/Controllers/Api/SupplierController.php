@@ -44,13 +44,13 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'sometimes|string|max:255|unique:suppliers,name,' . $supplier->id,
+            'name' => 'sometimes|string|max:255',
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:1000',
-        ], ['name.unique' => 'Nama supplier sudah ada.']);
+        ]);
 
-        if (isset($validated['name'])) {
+        if (isset($validated['name']) && strtolower($validated['name']) !== strtolower($supplier->name)) {
             $duplicate = Supplier::whereRaw('LOWER(name) = ?', [strtolower($validated['name'])])
                 ->where('id', '!=', $supplier->id)
                 ->first();
