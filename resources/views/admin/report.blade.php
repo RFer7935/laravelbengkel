@@ -1252,34 +1252,37 @@
 
                 entities.forEach(entity => {
                     const monthly = entity.monthly || [];
+                    // Note: VAT (PPN) is company-level, shown in summary cards above.
+                    // Per-warehouse PPN columns are intentionally "—" to avoid
+                    // repeating the same company number on every warehouse row.
                     html += `
                         <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                             <div class="p-4 border-b border-slate-100 bg-slate-50/50">
                                 <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} - Tahun ${entity.year}</h3>
+                                <span class="text-[10px] text-slate-400">PPN dilaporkan perusahaan (lihat kartu ringkasan di atas)</span>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/PPN turunan dari transaksi bulanan, bukan baris tersimpan sendiri.">
+                                <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/Pembelian turunan transaksi per gudang, PPN perusahaan." data-readonly-table="Laporan SPT per entitas: omset/PPN turunan dari transaksi bulanan, bukan baris tersimpan sendiri.">
                                     <thead>
                                         <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                             <th class="px-4 py-3">Bulan</th>
                                             <th class="px-4 py-3 text-right">Omset</th>
                                             <th class="px-4 py-3 text-right">Pembelian</th>
-                                            <th class="px-4 py-3 text-right">PPN Omset (11%)</th>
-                                            <th class="px-4 py-3 text-right">PPN Pembelian (11%)</th>
+                                            <th class="px-4 py-3 text-right">PPN Omset</th>
+                                            <th class="px-4 py-3 text-right">PPN Pembelian</th>
                                             <th class="px-4 py-3 text-right">Selisih PPN</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100">`;
 
                     monthly.forEach(m => {
-                        const selisih = m.ppn_omzet - m.ppn_pembelian;
                         html += `<tr class="hover:bg-slate-50/50">
                             <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${m.month_name}</td>
                             <td class="px-4 py-2.5 text-right text-xs text-slate-700">${formatRp(m.omzet)}</td>
                             <td class="px-4 py-2.5 text-right text-xs text-slate-700">${formatRp(m.pembelian)}</td>
-                            <td class="px-4 py-2.5 text-right text-xs text-rose-600">${formatRp(m.ppn_omzet)}</td>
-                            <td class="px-4 py-2.5 text-right text-xs text-emerald-600">${formatRp(m.ppn_pembelian)}</td>
-                            <td class="px-4 py-2.5 text-right text-xs font-bold ${selisih >= 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatRp(selisih)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-slate-400">—</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-slate-400">—</td>
+                            <td class="px-4 py-2.5 text-right text-xs text-slate-400">—</td>
                         </tr>`;
                     });
 
@@ -1289,9 +1292,9 @@
                                             <td class="px-4 py-3 uppercase">Total</td>
                                             <td class="px-4 py-3 text-right">${formatRp(entity.year_total_omzet)}</td>
                                             <td class="px-4 py-3 text-right">${formatRp(entity.year_total_pembelian)}</td>
-                                            <td class="px-4 py-3 text-right text-rose-700">${formatRp(data.ppn_terutang || 0)}</td>
-                                            <td class="px-4 py-3 text-right text-emerald-700">${formatRp(data.ppn_masukan || 0)}</td>
-                                            <td class="px-4 py-3 text-right">${formatRp((data.ppn_terutang || 0) - (data.ppn_masukan || 0))}</td>
+                                            <td class="px-4 py-3 text-right text-slate-400">—</td>
+                                            <td class="px-4 py-3 text-right text-slate-400">—</td>
+                                            <td class="px-4 py-3 text-right text-slate-400">—</td>
                                         </tr>
                                     </tfoot>
                                 </table>
