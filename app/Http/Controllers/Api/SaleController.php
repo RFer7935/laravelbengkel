@@ -197,6 +197,15 @@ class SaleController extends Controller
             ], 422);
         }
 
+        // D8: JENIS MOTOR required in install mode
+        if (($validated['mode'] ?? 'purchase') === 'install') {
+            if (empty($validated['motorcycle_type'])) {
+                throw ValidationException::withMessages([
+                    'motorcycle_type' => ['Mode Pasang Sekalai wajib memasukkan jenis motor.'],
+                ]);
+            }
+        }
+
         // D14: DP validation - down_payment must be > 0 when bon_status is 'dp'
         if ($validated['bon_status'] === 'dp') {
             $downPayment = (float) ($validated['down_payment'] ?? 0);
