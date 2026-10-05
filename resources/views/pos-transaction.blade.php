@@ -73,8 +73,8 @@
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor</label>
-                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" 
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor <span class="text-rose-500">*</span></label>
+                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" required
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                     </div>
@@ -1908,6 +1908,9 @@
             // Toggle mechanic card: only show for install mode
             const mc = document.getElementById("pos-mechanic-card");
             if (mc) mc.classList.toggle("hidden", mode !== 'install');
+            // D15: D8 - Mark JENIS MOTOR as required only in install mode
+            const motorInput = document.getElementById("pos-motor-type");
+            if (motorInput) motorInput.required = (mode === 'install');
             updateTotals();
         };
 
@@ -2047,9 +2050,27 @@
             }
             
             const plate = document.getElementById("pos-plate-number").value.trim();
-            // Plat wajib hanya untuk Bengkel/Langganan (Tier 2/3), tidak untuk Umum (Tier 1)
-            if (!plate && activeTier !== TAB_TIER.umum) {
-                showToast("Harap masukkan plat nomor!");
+            const motor = document.getElementById("pos-motor-type").value.trim();
+            
+            // D15: D8 - Validate install mode fields
+            if (posMode === 'install') {
+                if (!selectedMechanic) {
+                    showToast("Mode Pasang Sekalian wajib memilih mekanik.");
+                    return;
+                }
+                if (!plate) {
+                    showToast("Mode Pasang Sekalian wajib nomor plat.");
+                    return;
+                }
+                if (!motor) {
+                    showToast("Mode Pasang Sekalian wajib jenis motor.");
+                    return;
+                }
+            }
+
+            // D15: D8 - Validate minimum totals (100% discount case)
+            if (grandTotal <= 0) {
+                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
                 return;
             }
             
@@ -2342,8 +2363,9 @@
             .catch(err => {
                 console.error('Checkout gagal:', err);
                 const json = err?.json;
-                const msg = json?.message || (json?.errors ? json.errors[Object.keys(json.errors)[0]][0] : '') || 'Gagal memproses transaksi!';
+                const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal memproses transaksi!';
                 showToast(msg);
+                // D15: Keep receipt modal open for user to see/shown error
             });
         }
 
