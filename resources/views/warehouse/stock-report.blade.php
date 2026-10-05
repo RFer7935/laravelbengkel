@@ -509,7 +509,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'laporan-stok-' + new Date().toISOString().slice(0, 10) + '.csv';
+            a.download = 'laporan-stok-' + new Date(Date.now() + 7*60*60*1000).toISOString().slice(0, 10) + '.csv';
             a.click();
             URL.revokeObjectURL(url);
         }
