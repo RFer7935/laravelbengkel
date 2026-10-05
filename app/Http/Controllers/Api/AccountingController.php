@@ -102,8 +102,11 @@ class AccountingController extends Controller
         /** @var LedgerBalanceService $service */
         $service = app(LedgerBalanceService::class);
 
-        // Consolidated balances (all entities + NULL) — from the JOURNAL
-        $consolidatedData = $service->balances($startDate, $endDate, null);
+        // Consolidated balances: CLOSING BALANCE as at end of period = all entries from
+        // beginning of ledger up to $endDate. Pass null for $from so the service
+        // includes everything up to the end of the selected period (not just
+        // that period's movement).
+        $consolidatedData = $service->balances(null, $endDate, null);
         $isBalanced = abs($consolidatedData['total_debit'] - $consolidatedData['total_credit']) < 0.01;
 
         $consolidated = [
