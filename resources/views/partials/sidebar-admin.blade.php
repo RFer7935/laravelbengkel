@@ -204,9 +204,10 @@
 
 <script>
 (function () {
-    var btn = document.querySelector('[data-sidebar-toggle]');
-    var sidebar = document.querySelector('[data-sidebar]');
-    var backdrop = document.querySelector('[data-sidebar-backdrop]');
+    var root = (document.currentScript && document.currentScript.parentNode) || document;
+    var btn = root.querySelector('[data-sidebar-toggle]');
+    var sidebar = root.querySelector('[data-sidebar]');
+    var backdrop = root.querySelector('[data-sidebar-backdrop]');
     if (!btn || !sidebar) return;
     function isDesktop() { return window.matchMedia('(min-width: 1024px)').matches; }
     function open() {
