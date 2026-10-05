@@ -52,7 +52,7 @@ class CreateMechanicAccountsTest extends TestCase
             'user_id' => null,
         ]);
 
-        $this->artisan('employees:create-mechanic-accounts', ['--password' => self::TEST_PASSWORD, '--dry-run'])
+        $this->artisan('employees:create-mechanic-accounts --password=' . self::TEST_PASSWORD . ' --dry-run')
             ->assertExitCode(0);
 
         $this->assertEquals(0, User::count(), 'Dry-run must not create any users');
@@ -102,7 +102,7 @@ class CreateMechanicAccountsTest extends TestCase
                 Hash::check(self::TEST_PASSWORD, $user->password),
                 'Password must be hashed (bcrypt) and verify for the given password'
             );
-            $this->assertTrue($user->is_active, 'Account must be active');
+            $this->assertTrue((bool) $user->is_active, 'Account must be active');
             $this->assertEquals($this->pegawaiRole->id, $user->role_id);
             $this->assertEquals($user->name, $user->employee->name,
                 'User name must match employee name');
