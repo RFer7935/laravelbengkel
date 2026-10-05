@@ -697,7 +697,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             if (warehouses.length > 0) document.getElementById('tr-warehouse-id').value = warehouses[0].id;
 
             // Date
-            document.getElementById('tr-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('tr-date').value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
             generateReceiptNumber();
 
             // ── Init first row ──

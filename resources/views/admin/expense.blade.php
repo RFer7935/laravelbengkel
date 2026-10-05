@@ -325,8 +325,8 @@
         // ========== Recap per Category ==========
 
         function loadRecap() {
-            const from = document.getElementById('recap-from').value || new Date().toISOString().split('T')[0];
-            const to   = document.getElementById('recap-to').value   || new Date().toISOString().split('T')[0];
+            const from = document.getElementById('recap-from').value || new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
+            const to   = document.getElementById('recap-to').value   || new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
 
             fetch(`/api/expenses/recap?from=${from}&to=${to}`, { headers: csrfHeaders() })
                 .then(r => r.json())

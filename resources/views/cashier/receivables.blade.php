@@ -179,7 +179,7 @@
                 body: JSON.stringify({
                     sale_id: activeSale,
                     amount: amount,
-                    paid_at: new Date().toISOString().split('T')[0],
+                    paid_at: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
                     account_code: accountCode,
                     notes: notes,
                 })
