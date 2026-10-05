@@ -341,10 +341,11 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Confirmed: no salary/commission fields exposed.
     Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me'])->middleware('auth');
 
-    // Attendances: read restricted to super_admin, kasir, pegawai (employee).
+    // Attendances: read restricted to super_admin, kasir, pegawai.
     // Previously open to any authenticated user — warehouse staff could read
     // every employee's attendance rows. Write stays super_admin,kasir only.
-    Route::middleware('role:super_admin,kasir,employee')->group(function () {
+    // pegawai sees only their own rows (scoped in AttendanceController).
+    Route::middleware('role:super_admin,kasir,pegawai')->group(function () {
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
     });

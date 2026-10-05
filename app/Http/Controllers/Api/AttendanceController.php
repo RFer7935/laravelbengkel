@@ -15,25 +15,36 @@ class AttendanceController extends Controller
     {
         $query = Attendance::with('employee');
 
+        // K2-Fix: pegawai may only see their own attendance rows.
+        // Resolve the caller's employee_id (via employees.user_id = auth user id).
+        // super_admin and kasir see everything.
+        $user = $request->user();
+        $pegawaiEmployeeId = null;
+        if ($user && $user->hasRole('pegawai')) {
+            $pegawaiEmployeeId = $user->employee?->id;
+        }
+
+        // If pegawai supplies their own employee_id, allow it (validate match).
+        // If pegawai supplies a different employee_id, deny.
+        if ($pegawaiEmployeeId !== null && $request->filled('employee_id')) {
+            $requestedEmpId = (int) $request->input('employee_id');
+            if ($pegawaiEmployeeId !== $requestedEmpId) {
+                return response()->json(['message' => 'Akses ditolak. Hanya bisa melihat absensi diri sendiri.'], 403);
+            }
+        }
+
+        // pegawai without explicit employee_id → scope to own rows automatically
+        if ($pegawaiEmployeeId !== null) {
+            $query->where('employee_id', $pegawaiEmployeeId);
+        }
+
         if ($request->filled('date')) {
             $query->whereDate('date', $request->input('date'));
         } elseif (! $request->filled('month')) {
             $query->whereDate('date', Carbon::today());
         }
 
-        // C11 privacy: pegawai may only read own attendance data.
-        // Without employee_id, pegawai still sees all today/month rows (e.g. cashier
-        // attendance page reads /api/attendances?date=today to render the list).
-        // With employee_id, pegawai must be querying their own employee.
-        if (auth()->check() && auth()->user()->hasRole('pegawai') && $request->filled('employee_id')) {
-            $requestedEmpId = (int) $request->input('employee_id');
-            $ownEmployee = auth()->user()->employee;
-            if (! $ownEmployee || $ownEmployee->id !== $requestedEmpId) {
-                return response()->json(['message' => 'Akses ditolak. Hanya bisa melihat absensi diri sendiri.'], 403);
-            }
-        }
-
-        if ($request->filled('employee_id')) {
+        if ($request->filled('employee_id') && $pegawaiEmployeeId === null) {
             $query->where('employee_id', $request->input('employee_id'));
         }
 
@@ -149,6 +160,16 @@ class AttendanceController extends Controller
 
     public function show(Attendance $attendance): JsonResponse
     {
+        // K2-Fix: pegawai may only see their own attendance.
+        $pegawaiEmployeeId = null;
+        if (auth()->check() && auth()->user()->hasRole('pegawai')) {
+            $pegawaiEmployeeId = auth()->user()->employee?->id;
+        }
+
+        if ($pegawaiEmployeeId !== null && $attendance->employee_id !== $pegawaiEmployeeId) {
+            return response()->json(['message' => 'Akses ditolak. Anda hanya bisa melihat absensi diri sendiri.'], 403);
+        }
+
         return response()->json($attendance->load('employee'));
     }
 
