@@ -28,8 +28,22 @@ class EnsureRole
         $roleChecks = [];
 
         foreach ($roles as $role) {
-            if (str_starts_with($role, 'permission:')) {
-                $permissionChecks[] = substr($role, 11); // strip "permission:" prefix
+            // Handle comma-separated permissions within a single parameter
+            // e.g., "permission:module_pos,permission:module_antrean" should check both
+            if (str_contains($role, 'permission:') && str_contains($role, ',')) {
+                foreach (explode(',', $role) as $part) {
+                    if (str_starts_with($part, 'permission:')) {
+                        $permissionChecks[] = substr($part, 11);
+                    }
+                }
+            } elseif (str_starts_with($role, 'permission:')) {
+                $permissionChecks[] = substr($role, 11);
+            } elseif (str_contains($role, ',')) {
+                // Handle comma-separated roles within a single parameter
+                // e.g., "super_admin,kasir,pegawai" should check all three
+                foreach (explode(',', $role) as $part) {
+                    $roleChecks[] = $part;
+                }
             } else {
                 $roleChecks[] = $role;
             }
