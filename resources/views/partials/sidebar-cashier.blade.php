@@ -17,7 +17,7 @@
            lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
     <!-- Sidebar Brand Header -->
     <div class="flex flex-col flex-1 min-h-0">
-        <div class="mb-10 mt-8 lg:mt-0 px-2">
+        <div class="mb-10 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
         </div>
@@ -181,11 +181,15 @@
     function isDesktop() { return window.matchMedia('(min-width: 1024px)').matches; }
     function open() {
         sidebar.classList.remove('-translate-x-full');
+        btn.style.left = '17rem';
+        btn.setAttribute('aria-label', 'Tutup menu');
         btn.setAttribute('aria-expanded', 'true');
         if (backdrop) backdrop.classList.remove('hidden');
     }
     function close() {
         sidebar.classList.add('-translate-x-full');
+        btn.style.left = '';
+        btn.setAttribute('aria-label', 'Buka menu');
         btn.setAttribute('aria-expanded', 'false');
         if (backdrop) backdrop.classList.add('hidden');
     }
