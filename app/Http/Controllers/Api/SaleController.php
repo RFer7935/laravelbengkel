@@ -63,13 +63,6 @@ class SaleController extends Controller
             }
         }
 
-        // A1: Cashier dashboard count/omset must ignore voided/cancelled sales
-        // (matching admin dashboard which only counts status='completed' as revenue).
-        // Filter at endpoint so the cashier view receives only non-voided rows.
-        if ($user && $user->hasRole('kasir')) {
-            $query->whereNotIn('status', [Sale::STATUS_VOIDED, Sale::STATUS_CANCELLED]);
-        }
-
         $sales = $query->get()->map(function ($sale) {
             $items = $sale->items->map(function ($item) {
                 return [
