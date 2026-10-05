@@ -95,8 +95,6 @@
             loadAntrean();
         });
 
-        let employeeNameMap = {};
-
         async function loadAntrean() {
             const loading = document.getElementById('loading-state');
             const empty = document.getElementById('empty-state');
@@ -105,18 +103,9 @@
             const tbody = document.getElementById('antrean-table-body');
 
             try {
-                // Fetch employees for mechanic name lookup
-                const empRes = await fetch('/api/employees');
-                const empData = await empRes.json();
-                const employees = Array.isArray(empData) ? empData : [];
-                employeeNameMap = {};
-                employees.forEach(e => {
-                    if (e.id && e.name) {
-                        employeeNameMap[e.id] = e.name;
-                    }
-                });
-
-                // Fetch antrean (in_progress sales)
+                // Fetch antrean (in_progress sales) — now includes mechanic_name
+                // so we no longer need to call /api/employees (which requires
+                // module_karyawan, a permission pegawai should not need for display).
                 const res = await fetch('/api/sales?status=in_progress');
                 const data = await res.json();
                 const sales = Array.isArray(data) ? data : [];
@@ -136,8 +125,8 @@
                         year: 'numeric' 
                     }) : '-';
                     
-                    const mechanicName = sale.mechanic_id && employeeNameMap[sale.mechanic_id] 
-                        ? employeeNameMap[sale.mechanic_id] 
+                    const mechanicName = sale.mechanic_name 
+                        ? sale.mechanic_name 
                         : (sale.mechanic_id ? `Mekanik #${sale.mechanic_id}` : '-');
                     
                     const itemsList = sale.items && Array.isArray(sale.items)

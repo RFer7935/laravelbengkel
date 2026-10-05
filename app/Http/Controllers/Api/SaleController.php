@@ -35,7 +35,7 @@ class SaleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Sale::with(['customer', 'cashier', 'items.product', 'items.itemBatches'])
+        $query = Sale::with(['customer', 'cashier', 'mechanic', 'items.product', 'items.itemBatches'])
             ->orderByDesc('created_at');
 
         if ($request->filled('date')) {
@@ -82,6 +82,7 @@ class SaleController extends Controller
                 'customer_phone' => $sale->customer_phone,
                 'cashier_name' => $sale->cashier?->name ?? 'Tidak diketahui',
                 'mechanic_id' => $sale->mechanic_id,
+                'mechanic_name' => $sale->mechanic?->name ?? null,
                 'plate_number' => $sale->plate_number,
                 'motorcycle_type' => $sale->motorcycle_type,
                 'items' => $items,
