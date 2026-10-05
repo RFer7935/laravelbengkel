@@ -413,15 +413,14 @@ class SaleJournalServiceTest extends TestCase
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
-        // C5: cash_received already includes down_payment (no double-counting)
-        // Kas = cash_received - change = 50000
+        // D15: cash = down_payment, tidak cash_received
         $kasLine = $this->lineFor($journal, '1-1110');
-        $this->assertEquals(50000, $kasLine->debit, 'Kas = cash_received (down_payment sudah termasuk)');
+        $this->assertEquals(25000, $kasLine->debit, 'Kas = down_payment (25.000)');
 
-        // Piutang = grand_total - kas = 111000 - 50000 = 61000
+        // Piutang = grand_total - down_payment = 111000 - 25000 = 86000
         $arLine = $this->lineFor($journal, '1-1210');
         $this->assertNotNull($arLine);
-        $this->assertEquals(61000, $arLine->debit, 'Piutang = grand_total - kas');
+        $this->assertEquals(86000, $arLine->debit, 'Piutang = grand_total - down_payment = 86.000');
     }
 
     // === Test 13: bon_status hutang (belum bayar) → semua piutang ===
