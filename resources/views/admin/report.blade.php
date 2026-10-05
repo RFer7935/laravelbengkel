@@ -1113,13 +1113,14 @@
                     html += '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
                 } else {
                     accounts.forEach(a => {
-                        const isDebit = a.normal_balance === 'debit';
+                        const debitVal = a.debit_total || 0;
+                        const creditVal = a.credit_total || 0;
                         html += `<tr class="hover:bg-slate-50/50">
                             <td class="px-4 py-2.5 text-xs font-mono font-bold text-slate-500">${a.code}</td>
                             <td class="px-4 py-2.5 text-xs font-bold text-slate-700">${a.name}</td>
                             <td class="px-4 py-2.5 text-xs text-slate-500">${a.type}</td>
-                            <td class="px-4 py-2.5 text-right text-xs ${isDebit ? 'font-bold text-rose-600' : 'text-slate-400'}">${isDebit ? formatRp(a.balance) : '-'}</td>
-                            <td class="px-4 py-2.5 text-right text-xs ${!isDebit ? 'font-bold text-emerald-600' : 'text-slate-400'}">${!isDebit ? formatRp(a.balance) : '-'}</td>
+                            <td class="px-4 py-2.5 text-right text-xs ${debitVal > 0 ? 'font-bold text-rose-600' : 'text-slate-400'}">${formatRp(debitVal)}</td>
+                            <td class="px-4 py-2.5 text-right text-xs ${creditVal > 0 ? 'font-bold text-emerald-600' : 'text-slate-400'}">${formatRp(creditVal)}</td>
                         </tr>`;
                     });
                 }
