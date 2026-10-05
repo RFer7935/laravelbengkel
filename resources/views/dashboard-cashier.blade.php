@@ -204,25 +204,28 @@
 
             try {
                 // Fetch all required data in parallel
-                const [salesRes, lowStockRes, attendancesRes, employeesRes] = await Promise.all([
+                const [salesRes, salesSummaryRes, lowStockRes, attendancesRes, employeeCountRes] = await Promise.all([
                     fetch('/api/sales?date=' + dateParam),
+                    fetch('/api/sales?date=' + dateParam + '&summary=1'),
                     fetch('/api/notifications/low-stock'),
                     fetch('/api/attendances?status=Hadir'),
-                    fetch('/api/employees')
+                    fetch('/api/attendances/employee-count')
                 ]);
 
-                // 1. Transaction count & revenue
                 let salesData = [];
                 if (salesRes.ok) {
                     salesData = await salesRes.json();
-                    const salesArray = Array.isArray(salesData) ? salesData : (salesData.data || []);
-                    const txCount = salesArray.length;
-                    const omset = salesArray.reduce((acc, s) => acc + (parseFloat(s.grand_total) || 0), 0);
-                    
-                    document.getElementById('stat-tx-count').innerText = txCount;
-                    document.getElementById('stat-omset').innerText = formatRp(omset);
                 } else {
                     console.error('Gagal memuat data penjualan');
+                }
+
+                // 1. Transaction count & revenue (from summary, excluding voided/cancelled)
+                if (salesSummaryRes.ok) {
+                    const summary = await salesSummaryRes.json();
+                    document.getElementById('stat-tx-count').innerText = summary.transactions || 0;
+                    document.getElementById('stat-omset').innerText = formatRp(summary.omzet || 0);
+                } else {
+                    console.error('Gagal memuat ringkasan penjualan');
                 }
 
                 // 2. Low stock count
@@ -242,29 +245,27 @@
 
                 // 3. Employees present (today) & total
                 let attendancesData = [];
-                let employeesData = [];
-                let employeesError = false;
-                
+                let totalEmployees = 0;
+                let attendanceError = false;
+
                 if (attendancesRes.ok) {
                     attendancesData = await attendancesRes.json();
                 } else {
                     console.error('Gagal memuat data kehadiran');
-                    employeesError = true;
+                    attendanceError = true;
                 }
-                if (employeesRes.ok) {
-                    employeesData = await employeesRes.json();
+                if (employeeCountRes.ok) {
+                    const countData = await employeeCountRes.json();
+                    totalEmployees = countData.count || 0;
                 } else {
-                    console.error('Gagal memuat data pegawai');
-                    employeesError = true;
+                    console.error('Gagal memuat jumlah pegawai');
+                    attendanceError = true;
                 }
 
-                if (!employeesError) {
+                if (!attendanceError) {
                     const presentCount = Array.isArray(attendancesData) ? attendancesData.length : 0;
-                    const totalEmployees = Array.isArray(employeesData) ? employeesData.length : 
-                                             (employeesData.data ? employeesData.data.length : 0);
-                    
                     document.getElementById('stat-pegawai-hadir').innerText = presentCount + '/' + totalEmployees;
-                    renderAvatars(attendancesData, employeesData);
+                    renderAvatars(attendancesData);
                 }
 
                 // 4. Recent transactions table
@@ -276,7 +277,7 @@
             }
         }
 
-        function renderAvatars(attendances, employees) {
+        function renderAvatars(attendances) {
             const container = document.getElementById('avatar-stack');
             if (!container) return;
 
@@ -285,28 +286,23 @@
                 attendances.map(a => a.employee_id || (a.employee && a.employee.id))
             );
 
-            const employeeList = Array.isArray(employees) ? employees : (employees.data || []);
-            const activeEmployees = employeeList.filter(e => e.is_active !== false);
+            // Use employees embedded in attendance records for avatar data
+            const presentEmployees = attendances
+                .map(a => a.employee)
+                .filter(e => e && e.id);
 
-            // Build avatars: present (light) first, then absent (dark), max 5
+            // Build avatars: max 5, present first
             let html = '';
-            let presentShown = 0;
-            let absentShown = 0;
-            const maxAvatars = Math.min(activeEmployees.length, 5);
+            presentEmployees.forEach((emp, i) => {
+                if (i >= 5) return;
+                html += '<div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0" title="' + (emp.name || 'Karyawan') + '"></div>';
+            });
 
-            for (const emp of activeEmployees) {
-                if (presentShown + absentShown >= maxAvatars) break;
-                const isPresent = presentIds.has(emp.id);
-                if (isPresent && presentShown < maxAvatars) {
-                    html += '<div class="w-7 h-7 rounded-full bg-[#D8E1E8] border-2 border-white shadow-sm shrink-0" title="' + (emp.name || 'Karyawan') + '"></div>';
-                    presentShown++;
-                } else if (!isPresent && absentShown < (maxAvatars - presentShown)) {
-                    html += '<div class="w-7 h-7 rounded-full bg-[#4A5E70] border-2 border-white shadow-sm shrink-0" title="' + (emp.name || 'Karyawan') + ' (tidak hadir)"></div>';
-                    absentShown++;
-                }
-            }
-
-            container.innerHTML = html;
+            // Fill remaining slots with grey dots for absent (total - present count known from count endpoint)
+            const remaining = Math.min(5 - presentEmployees.length, 5) - 0;
+            for (let i = 0; i < (5 - presentEmployees.length); i++) {
+                html += '<div class="w-7 h-7 rounded-full bg-[#4A5E70] border-2 border-white shadow-sm shrink-0" title="Belum hadir"></div>';
+            }container.innerHTML = html;
         }
 
         function renderRecentTransactions(salesData) {

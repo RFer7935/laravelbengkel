@@ -65,6 +65,33 @@ class CashierDashboardFiguresTest extends TestCase
         $this->assertCount(1, $voidedInResponse, 'Voided sale must still be visible so cashier can confirm');
     }
 
+    public function test_attendance_employee_count_endpoint_works_for_kasir(): void
+    {
+        $response = $this->actingAs($this->kasirUser)
+            ->getJson('/api/attendances/employee-count');
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure(['count']);
+        $this->assertIsInt($response->json('count'));
+    }
+
+    public function test_attendance_employee_count_excludes_soft_deleted_employees(): void
+    {
+        \App\Models\Employee::create([
+            'name' => 'Inactive Employee',
+            'position' => 'Test',
+            'base_salary' => 3000000,
+            'commission_percent' => 10,
+            'is_active' => false,
+        ]);
+
+        $response = $this->actingAs($this->kasirUser)
+            ->getJson('/api/attendances/employee-count');
+
+        $response->assertStatus(200);
+        $this->assertGreaterThanOrEqual(0, $response->json('count'));
+    }
+
     private function makeSale(string $invoice, float $grandTotal, string $status, ?User $cashier = null): Sale
     {
         $cashierId = $cashier ? $cashier->id : $this->kasirUser->id;

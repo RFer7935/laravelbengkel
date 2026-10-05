@@ -15,7 +15,7 @@ class AttendanceController extends Controller
     {
         $query = Attendance::with('employee');
 
-        // K2-Fix: pegawai may only see their own attendance rows.
+        // K2-Fix: pegawai may only see their own attendance rows.        $query = Attendance::with('employee');
         // Resolve the caller's employee_id (via employees.user_id = auth user id).
         // super_admin and kasir see everything.
         $user = $request->user();
@@ -194,5 +194,12 @@ class AttendanceController extends Controller
         $attendance->delete();
 
         return response()->json(['message' => 'Absensi berhasil dihapus.']);
+    }
+
+    public function employeeCount(): JsonResponse
+    {
+        $count = Employee::where('is_active', true)->count();
+
+        return response()->json(['count' => $count]);
     }
 }
