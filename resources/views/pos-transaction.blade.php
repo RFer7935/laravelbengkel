@@ -521,6 +521,14 @@
                             <span>Status Bon:</span>
                             <span id="rec-bon-status" class="font-bold text-slate-800">Lunas</span>
                         </div>
+                        <div class="flex justify-between items-center" id="rec-dp-row">
+                            <span>Uang Muka:</span>
+                            <span id="rec-down-payment" class="font-bold text-slate-800">Rp0</span>
+                        </div>
+                        <div class="flex justify-between items-center" id="rec-balance-row">
+                            <span>Sisa Tagihan:</span>
+                            <span id="rec-balance-due" class="font-bold text-emerald-700">Rp0</span>
+                        </div>
                         <div class="flex justify-between items-center" id="rec-cash-paid-row">
                             <span>Bayar (Rp):</span>
                             <input type="number" id="receipt-cash-paid" oninput="calculateReceiptChange()" placeholder="Contoh: 150000" class="w-24 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600">
@@ -1063,7 +1071,15 @@
             const receiptContent = document.getElementById("receipt-modal").querySelector(".bg-white.w-full.max-w-sm");
             const originalDisplay = receiptContent.style.display;
             receiptContent.style.display = 'block';
-            
+
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+            const bonStatus = document.getElementById("pos-bon-status").value;
+            const recTotalStr = document.getElementById('rec-total').innerText.replace(/[^0-9]/g, '');
+            const recTotal = parseInt(recTotalStr) || 0;
+
             const printWin = window.open('', '_blank', 'width=400,height=600');
             printWin.document.write(`
                 <html><head><title>Cetak Ulang Struk</title>
@@ -1099,10 +1115,11 @@
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
-                    ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa</td><td class="text-right">$${document.getElementById('rec-service').innerText}</td></tr>` : ''}
+                    ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa (${window.posServiceName || 'Pasang'})</td><td class="text-right">${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
+                    ${(['dp', 'hutang'].includes(bonStatus)) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(parseInt(document.getElementById('pos-down-payment').value) || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp(recTotal - (parseInt(document.getElementById('pos-down-payment').value) || 0))}</b></td></tr>` : ''}
                 </table>
                 <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
             </body></html>`);
@@ -1162,6 +1179,7 @@
                             <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
                             <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
                             <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Biaya Jasa</td><td class="text-right">${formatRp(sale.service_fee || 0)}</td></tr><tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
                         </table>
                         ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
                         <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
@@ -2099,7 +2117,22 @@
             // Bon status display
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             document.getElementById("rec-bon-status").innerText = bonLabels[bonStatus] || 'Lunas';
-            
+
+            // D15: Show Uang Muka and Sisa Tagihan for dp/hutang sales
+            const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
+            const balanceDue = recTotal - dpVal;
+            const dpRow = document.getElementById("rec-dp-row");
+            const balanceRow = document.getElementById("rec-balance-row");
+            if (bonStatus === 'dp' || bonStatus === 'hutang') {
+                document.getElementById("rec-down-payment").innerText = formatRp(dpVal);
+                document.getElementById("rec-balance-due").innerText = formatRp(balanceDue);
+                dpRow.classList.remove("hidden");
+                balanceRow.classList.remove("hidden");
+            } else {
+                dpRow.classList.add("hidden");
+                balanceRow.classList.add("hidden");
+            }
+
             // Split payment summary
             const splitSummary = document.getElementById("rec-split-detail");
             if (splitPaymentAmounts.length > 0) {
@@ -2128,7 +2161,10 @@
             if (paymentMethod === "Tunai" && splitPaymentAmounts.length === 0) {
                 cashRow.classList.remove("hidden");
                 changeRow.classList.remove("hidden");
-                document.getElementById("receipt-cash-paid").value = recTotal;
+                // D15: For dp/hutang, pre-fill cash-paid with down_payment (dp) or 0 (hutang),
+                // not grand_total. The browser must send cash_received = what cashier actually received.
+                const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
+                document.getElementById("receipt-cash-paid").value = bonStatus === 'dp' ? dpVal : (bonStatus === 'hutang' ? 0 : recTotal);
                 document.getElementById("receipt-change").innerText = "Rp0";
             } else {
                 cashRow.classList.add("hidden");
