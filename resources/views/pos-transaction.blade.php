@@ -2072,16 +2072,10 @@
                 }
             }
 
-            // D15: D8 - Validate minimum totals (100% discount case)
-            if (grandTotal <= 0) {
-                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
-                return;
-            }
-            
             const invNumber = "INV-Pending";
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
-            
+
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
             document.getElementById("rec-cashier").innerText = CURRENT_USER_NAME || '-';
@@ -2090,17 +2084,17 @@
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
             document.getElementById("rec-mechanic").innerText = (selectedMechanic && selectedMechanic.name) ? selectedMechanic.name : "-";
-            
+
             const itemsList = document.getElementById("rec-items-list");
             itemsList.innerHTML = "";
-            
+
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            
+
             cart.forEach(item => {
                 const itemSub = (item.price * item.qty) - itemDiscountRp(item);
-                
+
                 const row = document.createElement("div");
                 row.className = "space-y-0.5";
                 row.innerHTML = `
@@ -2115,9 +2109,16 @@
                 `;
                 itemsList.appendChild(row);
             });
-            
+
             // Use the shared hitungTotal() to ensure identical calculations
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type } = hitungTotal();
+
+            // D15: D8 - Validate minimum totals (100% discount case) — AFTER grandTotal is known
+            if (grandTotal <= 0) {
+                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
+                return;
+            }
+
             
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
             document.getElementById("rec-discount-label").innerText = discount_type === 'percentage' ? `Diskon (${globalDiscountPct}%):` : `Diskon (Rp):`;
