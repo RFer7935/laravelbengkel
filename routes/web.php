@@ -337,8 +337,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('me/employee', [\App\Http\Controllers\Api\EmployeeController::class, 'me']);
     });
 
-    // Attendances: read open to all authenticated, write restricted to kasir
-    Route::middleware('auth')->group(function () {
+    // Attendances: read restricted to super_admin, kasir, pegawai (employee).
+    // Previously open to any authenticated user — warehouse staff could read
+    // every employee's attendance rows. Write stays super_admin,kasir only.
+    Route::middleware('role:super_admin,kasir,employee')->group(function () {
         Route::get('attendances', [\App\Http\Controllers\Api\AttendanceController::class, 'index']);
         Route::get('attendances/{attendance}', [\App\Http\Controllers\Api\AttendanceController::class, 'show']);
     });
