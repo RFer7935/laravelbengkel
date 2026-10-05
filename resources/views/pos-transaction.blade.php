@@ -73,8 +73,8 @@
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor</label>
-                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" 
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor <span class="text-rose-500">*</span></label>
+                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" required
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                     </div>
@@ -520,6 +520,14 @@
                         <div class="flex justify-between items-center">
                             <span>Status Bon:</span>
                             <span id="rec-bon-status" class="font-bold text-slate-800">Lunas</span>
+                        </div>
+                        <div class="flex justify-between items-center" id="rec-dp-row">
+                            <span>Uang Muka:</span>
+                            <span id="rec-down-payment" class="font-bold text-slate-800">Rp0</span>
+                        </div>
+                        <div class="flex justify-between items-center" id="rec-balance-row">
+                            <span>Sisa Tagihan:</span>
+                            <span id="rec-balance-due" class="font-bold text-emerald-700">Rp0</span>
                         </div>
                         <div class="flex justify-between items-center" id="rec-cash-paid-row">
                             <span>Bayar (Rp):</span>
@@ -1063,7 +1071,15 @@
             const receiptContent = document.getElementById("receipt-modal").querySelector(".bg-white.w-full.max-w-sm");
             const originalDisplay = receiptContent.style.display;
             receiptContent.style.display = 'block';
-            
+
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+
+            const bonStatus = document.getElementById("pos-bon-status").value;
+            const recTotalStr = document.getElementById('rec-total').innerText.replace(/[^0-9]/g, '');
+            const recTotal = parseInt(recTotalStr) || 0;
+
             const printWin = window.open('', '_blank', 'width=400,height=600');
             printWin.document.write(`
                 <html><head><title>Cetak Ulang Struk</title>
@@ -1099,10 +1115,11 @@
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
-                    ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa</td><td class="text-right">$${document.getElementById('rec-service').innerText}</td></tr>` : ''}
+                    ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa (${window.posServiceName || 'Pasang'})</td><td class="text-right">${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
+                    ${(['dp', 'hutang'].includes(bonStatus)) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(parseInt(document.getElementById('pos-down-payment').value) || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp(recTotal - (parseInt(document.getElementById('pos-down-payment').value) || 0))}</b></td></tr>` : ''}
                 </table>
                 <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
             </body></html>`);
@@ -1160,8 +1177,10 @@
                             ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
                             <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
                             <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
+                            ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td class="text-right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                             <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
                             <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
                         </table>
                         ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
                         <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
@@ -1889,6 +1908,9 @@
             // Toggle mechanic card: only show for install mode
             const mc = document.getElementById("pos-mechanic-card");
             if (mc) mc.classList.toggle("hidden", mode !== 'install');
+            // D15: D8 - Mark JENIS MOTOR as required only in install mode
+            const motorInput = document.getElementById("pos-motor-type");
+            if (motorInput) motorInput.required = (mode === 'install');
             updateTotals();
         };
 
@@ -2028,21 +2050,32 @@
             }
             
             const plate = document.getElementById("pos-plate-number").value.trim();
-            // Plat wajib hanya untuk Bengkel/Langganan (Tier 2/3), tidak untuk Umum (Tier 1)
-            if (!plate && activeTier !== TAB_TIER.umum) {
-                showToast("Harap masukkan plat nomor!");
-                return;
-            }
-            
-            const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const motor = document.getElementById("pos-motor-type").value.trim();
+            const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
             const bonStatus = document.getElementById("pos-bon-status").value;
             const notes = document.getElementById("pos-notes").value.trim();
+            
+            // D15: D8 - Validate install mode fields
+            if (posMode === 'install') {
+                if (!selectedMechanic) {
+                    showToast("Mode Pasang Sekalian wajib memilih mekanik.");
+                    return;
+                }
+                if (!plate) {
+                    showToast("Mode Pasang Sekalian wajib nomor plat.");
+                    return;
+                }
+                if (!motor) {
+                    showToast("Mode Pasang Sekalian wajib jenis motor.");
+                    return;
+                }
+            }
+
             const invNumber = "INV-Pending";
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
-            
+
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
             document.getElementById("rec-cashier").innerText = CURRENT_USER_NAME || '-';
@@ -2051,17 +2084,17 @@
             document.getElementById("rec-plate").innerText = plate;
             document.getElementById("rec-motor").innerText = motor;
             document.getElementById("rec-mechanic").innerText = (selectedMechanic && selectedMechanic.name) ? selectedMechanic.name : "-";
-            
+
             const itemsList = document.getElementById("rec-items-list");
             itemsList.innerHTML = "";
-            
+
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            
+
             cart.forEach(item => {
                 const itemSub = (item.price * item.qty) - itemDiscountRp(item);
-                
+
                 const row = document.createElement("div");
                 row.className = "space-y-0.5";
                 row.innerHTML = `
@@ -2076,9 +2109,16 @@
                 `;
                 itemsList.appendChild(row);
             });
-            
+
             // Use the shared hitungTotal() to ensure identical calculations
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, globalDiscountPct, discount_type } = hitungTotal();
+
+            // D15: D8 - Validate minimum totals (100% discount case) — AFTER grandTotal is known
+            if (grandTotal <= 0) {
+                showToast("Total transaksi tidak valid (diskon tidak boleh > 100%)");
+                return;
+            }
+
             
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
             document.getElementById("rec-discount-label").innerText = discount_type === 'percentage' ? `Diskon (${globalDiscountPct}%):` : `Diskon (Rp):`;
@@ -2099,7 +2139,22 @@
             // Bon status display
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             document.getElementById("rec-bon-status").innerText = bonLabels[bonStatus] || 'Lunas';
-            
+
+            // D15: Show Uang Muka and Sisa Tagihan for dp/hutang sales
+            const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
+            const balanceDue = recTotal - dpVal;
+            const dpRow = document.getElementById("rec-dp-row");
+            const balanceRow = document.getElementById("rec-balance-row");
+            if (bonStatus === 'dp' || bonStatus === 'hutang') {
+                document.getElementById("rec-down-payment").innerText = formatRp(dpVal);
+                document.getElementById("rec-balance-due").innerText = formatRp(balanceDue);
+                dpRow.classList.remove("hidden");
+                balanceRow.classList.remove("hidden");
+            } else {
+                dpRow.classList.add("hidden");
+                balanceRow.classList.add("hidden");
+            }
+
             // Split payment summary
             const splitSummary = document.getElementById("rec-split-detail");
             if (splitPaymentAmounts.length > 0) {
@@ -2128,7 +2183,10 @@
             if (paymentMethod === "Tunai" && splitPaymentAmounts.length === 0) {
                 cashRow.classList.remove("hidden");
                 changeRow.classList.remove("hidden");
-                document.getElementById("receipt-cash-paid").value = recTotal;
+                // D15: For dp/hutang, pre-fill cash-paid with down_payment (dp) or 0 (hutang),
+                // not grand_total. The browser must send cash_received = what cashier actually received.
+                const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
+                document.getElementById("receipt-cash-paid").value = bonStatus === 'dp' ? dpVal : (bonStatus === 'hutang' ? 0 : recTotal);
                 document.getElementById("receipt-change").innerText = "Rp0";
             } else {
                 cashRow.classList.add("hidden");
@@ -2305,8 +2363,9 @@
             .catch(err => {
                 console.error('Checkout gagal:', err);
                 const json = err?.json;
-                const msg = json?.message || (json?.errors ? json.errors[Object.keys(json.errors)[0]][0] : '') || 'Gagal memproses transaksi!';
+                const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal memproses transaksi!';
                 showToast(msg);
+                // D15: Keep receipt modal open for user to see/shown error
             });
         }
 

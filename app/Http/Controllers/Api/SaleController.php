@@ -198,6 +198,17 @@ class SaleController extends Controller
             ], 422);
         }
 
+        // D14: DP validation - down_payment must be > 0 when bon_status is 'dp'
+        $bonStatus = $validated['bon_status'] ?? 'lunas';
+        if ($bonStatus === 'dp') {
+            $downPayment = (float) ($validated['down_payment'] ?? 0);
+            if ($downPayment <= 0) {
+                throw ValidationException::withMessages([
+                    'down_payment' => ['Uang muka harus lebih dari 0 untuk status bon DP.'],
+                ]);
+            }
+        }
+
         try {
             return DB::transaction(function () use ($validated, $request) {
                 $invoiceNumber = 'INV-' . now()->format('Ymd') . '-' . strtoupper(uniqid());
@@ -330,6 +341,17 @@ class SaleController extends Controller
                 // Add service fee to grand total
                 $grandTotal += $serviceFee;
                 $grandTotal = round($grandTotal, 2);
+
+                // D14: DP validation - down_payment must be < grand_total
+                $statusForDpCheck = $validated['bon_status'] ?? 'lunas';
+                if ($statusForDpCheck === 'dp') {
+                    $downPayment = (float) ($validated['down_payment'] ?? 0);
+                    if ($downPayment >= $grandTotal) {
+                        throw ValidationException::withMessages([
+                            'down_payment' => ['Uang muka tidak boleh melebihi atau sama dengan total tagihan.'],
+                        ]);
+                    }
+                }
 
                 // Create sale record
                 $sale = Sale::create([

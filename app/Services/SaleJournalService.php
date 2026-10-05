@@ -49,16 +49,54 @@ class SaleJournalService
         }
 
         $hpp = $this->calculateTotalHpp($sale->items);
+        $lines = [];
+        $i = 1;
+        $bonStatus = $sale->bon_status ?? 'lunas';
+        $downPayment = (float) ($sale->down_payment ?? 0);
 
-        if ($hpp <= 0) {
-            return null;
+        // D15: Case B — DP advance for install mode (work not finished yet).
+        // Dr cash = down_payment, Cr 2-3100 (DP net of VAT), Cr 2-4110 (VAT on DP).
+        // Revenue NOT recognised yet.
+        if (in_array($bonStatus, ['dp', 'hutang']) && $downPayment > 0) {
+            $method = $sale->payment_method;
+            if (!isset($this->receiveAccountMap[$method])) {
+                throw new JournalException(
+                    "Metode pembayaran '{$method}' tidak dikenal untuk jurnal penjualan. "
+                    . "Tentukan akun bank yang sesuai atau tambahkan ke mapping."
+                );
+            }
+            $account = $this->receiveAccountMap[$method];
+
+            // VAT on DP proportional to overall VAT in grand_total
+            $tax = (float) ($sale->tax_amount ?? 0);
+            $grandTotal = (float) $sale->grand_total;
+            $vatOnDp = ($grandTotal > 0 && $tax > 0)
+                ? round($downPayment * $tax / $grandTotal, 2)
+                : 0;
+            $dpNet = round($downPayment - $vatOnDp, 2);
+
+            $lines[] = $this->dLine($account, $downPayment,
+                'Uang muka dari penjualan ' . $sale->invoice_number, $i++);
+            $lines[] = $this->cLine('2-3100', $dpNet,
+                'Uang muka pesanan penjualan ' . $sale->invoice_number, $i++);
+            if ($vatOnDp > 0) {
+                $lines[] = $this->cLine('2-4110', $vatOnDp,
+                    'PPN uang muka ' . $sale->invoice_number, $i++);
+            }
         }
 
-        $lines = [];
-        $lines[] = $this->dLine('1-3010', $hpp,
-            'WIP dari penjualan ' . $sale->invoice_number, 1);
-        $lines[] = $this->cLine('1-2010', $hpp,
-            'Persediaan keluar (WIP) ' . $sale->invoice_number, 2);
+        // WIP stock lines: Dr 1-3010 / Cr 1-2010 at HPP FIFO cost
+        if ($hpp > 0) {
+            $lines[] = $this->dLine('1-3010', $hpp,
+                'WIP dari penjualan ' . $sale->invoice_number, $i++);
+            $lines[] = $this->cLine('1-2010', $hpp,
+                'Persediaan keluar (WIP) ' . $sale->invoice_number, $i++);
+        }
+
+        // Need at least 2 lines for a valid journal entry
+        if (count($lines) < 2) {
+            return null;
+        }
 
         $entry = [
             'reference_type'   => self::WIP_REF_TYPE,
@@ -144,15 +182,39 @@ class SaleJournalService
             $lines[] = $this->dLine($account, $sale->grand_total,
                 'Kas/Bank dari penjualan ' . $sale->invoice_number, $i++);
         } else {
-            // Non-lunas: kas yang benar-benar masuk (dibatasi maksimal grand_total)
-            $cashIn = min($netCash, (float) $sale->grand_total);
-            if ($cashIn > 0) {
-                $lines[] = $this->dLine($account, $cashIn,
-                    'Kas/Bank dari penjualan ' . $sale->invoice_number, $i++);
+            // D15: Non-lunas (dp/hutang/pending) — cash = down_payment.
+            // BUT: for install mode, the advance was already booked in the
+            // WIP journal at in_progress time. Check for that journal and,
+            // if found, reverse the 2-3100/2-4110 advance instead of booking
+            // cash again — otherwise cash, VAT, and 2-3100 are double-counted.
+            $wipJournal = $this->findAdvanceJournal($sale);
+
+            if ($wipJournal) {
+                // Completion of install DP sale: reverse the advance, recognise
+                // revenue + full VAT, book remaining AR. NO cash (already booked).
+                $dpNet   = $this->advanceLineAmount($wipJournal, '2-3100');
+                $vatOnDp = $this->advanceLineAmount($wipJournal, '2-4110');
+
+                if ($dpNet > 0) {
+                    $lines[] = $this->dLine('2-3100', $dpNet,
+                        'Pembalikan uang muka ' . $sale->invoice_number, $i++);
+                }
+                if ($vatOnDp > 0) {
+                    $lines[] = $this->dLine('2-4110', $vatOnDp,
+                        'Pembalikan PPN uang muka ' . $sale->invoice_number, $i++);
+                }
+            } else {
+                // Case A: no advance journal (purchase mode or no prior DP booking).
+                // Cash = down_payment, AR = grand_total - down_payment.
+                $cashIn = (float) $sale->down_payment;
+                if ($cashIn > 0) {
+                    $lines[] = $this->dLine($account, $cashIn,
+                        'Kas/Bank dari penjualan ' . $sale->invoice_number, $i++);
+                }
             }
 
-            // Piutang = sisa grand_total yang belum dibayar
-            $ar = max(0, (float) $sale->grand_total - $cashIn);
+            // Piutang = sisa grand_total setelah uang muka
+            $ar = max(0, (float) $sale->grand_total - (float) $sale->down_payment);
             if ($ar > 0) {
                 $lines[] = $this->dLine('1-1210', $ar,
                     'Piutang usaha dari penjualan ' . $sale->invoice_number, $i++);
@@ -297,6 +359,26 @@ class SaleJournalService
         ];
 
         return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Cari jurnal WIP (advance) untuk sale ini.
+     */
+    protected function findAdvanceJournal(Sale $sale): ?JournalEntry
+    {
+        return JournalEntry::where('reference_type', self::WIP_REF_TYPE)
+            ->where('reference_id', $sale->id)
+            ->with('lines.account')
+            ->first();
+    }
+
+    /**
+     * Ambil jumlah credit pada akun tertentu dari jurnal WIP.
+     */
+    protected function advanceLineAmount(JournalEntry $journal, string $code): float
+    {
+        $line = $journal->lines->first(fn ($l) => $l->account?->code === $code && (float) $l->credit > 0);
+        return $line ? (float) $line->credit : 0;
     }
 
     protected function calculateTotalHpp($items): float
