@@ -111,6 +111,7 @@ class CustomerPaymentController extends Controller
                 'outstanding'   => $os['outstanding'],
                 'bon_status'    => $sale->bon_status,
                 'payment_method'=> $sale->payment_method,
+                'split_payments'=> $sale->split_payments,
                 'created_at'    => $sale->created_at?->format('d/m/Y H:i'),
                 'age_days'      => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
             ];

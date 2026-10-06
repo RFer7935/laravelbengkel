@@ -23,11 +23,15 @@
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Penyelesaian Piutang</h2>
                     <p class="text-slate-500 text-sm mt-1">Bayarkan piutang pelanggan yang belum lunas</p>
                 </div>
+                <div class="bg-white border border-slate-100 rounded-2xl px-5 py-3 text-center shadow-sm">
+                    <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Piutang Terbuka</span>
+                    <span id="total-receivables" class="text-lg font-extrabold text-rose-600 mt-0.5 block">Rp 0</span>
+                </div>
             </div>
 
             <!-- Search & Filters -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Cari Invoice</label>
                         <input type="text" id="search-invoice" placeholder="Nomor invoice..."
@@ -39,9 +43,20 @@
                             class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tanggal</label>
-                        <input type="date" id="filter-date" value="" onchange="loadOpenReceivables()"
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Metode</label>
+                        <select id="filter-method" onchange="loadOpenReceivables()"
                             class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 transition-all">
+                            <option value="">Semua</option>
+                            <option value="kredit">Kartu Kredit</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Status</label>
+                        <select id="filter-status" onchange="loadOpenReceivables()"
+                            class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 transition-all">
+                            <option value="">Semua</option>
+                            <option value="dp">DP / Kurang Bayar</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -71,6 +86,19 @@
                 </div>
             </div>
         </div>
+
+        <!-- Card Settlement Modal -->
+        <div id="card-settlement-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+                <h3 class="text-lg font-bold text-slate-800 mb-4" id="card-modal-title">Settlement Kartu Kredit</h3>
+                <div id="card-modal-content" class="space-y-4">
+                </div>
+                <div class="flex justify-end gap-3 mt-6">
+                    <button type="button" onclick="closeCardModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Batal</button>
+                    <button type="button" onclick="processCardSettlement()" class="px-4 py-2 text-sm font-semibold text-white bg-[#005D3F] rounded-xl hover:bg-[#004A32] transition-all">Settlement</button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <script>
@@ -87,11 +115,18 @@
         ];
 
         function loadOpenReceivables() {
+            const params = new URLSearchParams();
             const invoice = document.getElementById('search-invoice').value.trim();
             const customer = document.getElementById('search-customer').value.trim();
-            const date = document.getElementById('filter-date').value;
+            const method = document.getElementById('filter-method').value;
+            const status = document.getElementById('filter-status').value;
 
-            fetch(`/api/customer-payments${invoice ? '?invoice=' + encodeURIComponent(invoice) : (customer ? '?customer=' + encodeURIComponent(customer) : '')}`)
+            if (invoice) params.set('invoice', invoice);
+            if (customer) params.set('customer', customer);
+            if (method) params.set('method', method);
+            if (status) params.set('bon_status', status);
+
+            fetch(`/api/customer-payments?${params.toString()}&_=${Date.now()}`)
                 .then(r => r.json())
                 .then(data => {
                     receivables = data.data || [];
@@ -104,12 +139,20 @@
 
         function renderReceivablesList() {
             const list = document.getElementById('receivables-list');
+            const totalSpan = document.getElementById('total-receivables');
             if (!receivables || receivables.length === 0) {
                 list.innerHTML = '<div class="text-center py-8 text-slate-500">Tidak ada bon piutang terbuka</div>';
+                totalSpan.textContent = 'Rp 0';
                 return;
             }
 
-            list.innerHTML = receivables.map(r => `
+            let totalReceivables = 0;
+
+            list.innerHTML = receivables.map(r => {
+                totalReceivables += parseFloat(r.outstanding || 0);
+                const isCard = r.payment_method === 'kredit' ||
+                    (r.split_payments && r.split_payments.some(p => p.method === 'kredit'));
+                return `
                 <div class="p-4 hover:bg-slate-50 transition-colors">
                     <div class="flex justify-between items-start">
                         <div>
@@ -123,23 +166,31 @@
                                 <span class="text-slate-400">Total: Rp${formatRp(r.grand_total)}</span>
                             </div>
                         </div>
-                        <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
-                            class="px-3 py-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 rounded-xl hover:bg-emerald-100 transition-all">
-                            Bayar
-                        </button>
+                        <div class="flex gap-1">
+                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                                class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
+                                Bayar
+                            </button>
+                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                                class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
+                                Settlement
+                            </button>` : ''}
+                        </div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
+
+            totalSpan.textContent = 'Rp' + formatRp(totalReceivables);
         }
 
         function openPaymentModal(saleId, invoice, outstanding) {
             activeSale = saleId;
             document.getElementById('modal-title').textContent = 'Bayar Piutang - ' + invoice;
-            
             document.getElementById('modal-content').innerHTML = `
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Bayar</label>
-                    <input type="number" id="payment-amount" value="${outstanding}" min="1" max="${outstanding}"
+                    <input type="number" id="payment-amount" value="${outstanding}" min="1" max="${outstanding}" step="1"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
@@ -197,6 +248,75 @@
             .catch(() => showToast('Error jaringan'));
         }
 
+        function openCardModal(saleId, invoice, outstanding) {
+            activeSale = saleId;
+            document.getElementById('card-modal-title').textContent = 'Settlement Kartu Kredit - ' + invoice;
+            document.getElementById('card-modal-content').innerHTML = `
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Diterima (Gross)</label>
+                    <input type="number" id="card-amount" value="${outstanding}" min="1" step="1"
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Biaya Admin (Fee)</label>
+                    <input type="number" id="card-fee" value="0" min="0" step="1"
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Rekening Bank Tujuan</label>
+                    <select id="card-bank" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
+                        ${ACCOUNT_OPTIONS.map(a => `<option value="${a.code}">${a.code} - ${a.name}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Catatan (Opsional)</label>
+                    <input type="text" id="card-notes" placeholder="Catatan settlement..."
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+            `;
+            document.getElementById('card-settlement-modal').classList.remove('hidden');
+        }
+
+        function closeCardModal() {
+            document.getElementById('card-settlement-modal').classList.add('hidden');
+        }
+
+        function processCardSettlement() {
+            const amount = parseFloat(document.getElementById('card-amount').value);
+            const fee = parseFloat(document.getElementById('card-fee').value) || 0;
+            const bank = document.getElementById('card-bank').value;
+            const notes = document.getElementById('card-notes').value.trim();
+
+            if (!amount || amount <= 0) {
+                showToast('Masukkan jumlah settlement');
+                return;
+            }
+
+            fetch('/api/customer-payments/settle-card', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sale_id: activeSale,
+                    amount_received: amount,
+                    bank_account_code: bank,
+                    fee_amount: fee,
+                    settled_at: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
+                    notes: notes,
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message || 'Settlement berhasil');
+                    loadOpenReceivables();
+                    closeCardModal();
+                } else {
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                }
+            })
+            .catch(() => showToast('Error jaringan'));
+        }
+
         function showToast(msg) {
             document.getElementById('toast-message').textContent = msg;
             document.getElementById('toast').classList.remove('hidden');
@@ -208,13 +328,13 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('filter-date').valueAsDate = new Date();
             loadOpenReceivables();
         });
 
-        // Search events
         document.getElementById('search-invoice').addEventListener('input', debounce(loadOpenReceivables, 500));
         document.getElementById('search-customer').addEventListener('input', debounce(loadOpenReceivables, 500));
+        document.getElementById('filter-method').addEventListener('change', loadOpenReceivables);
+        document.getElementById('filter-status').addEventListener('change', loadOpenReceivables);
 
         function debounce(fn, delay) {
             let t;

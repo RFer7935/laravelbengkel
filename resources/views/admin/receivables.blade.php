@@ -145,6 +145,8 @@
 
             if (invoice) params.set('invoice', invoice);
             if (customer) params.set('customer', customer);
+            if (method) params.set('method', method);
+            if (status) params.set('bon_status', status);
             if (params.toString()) params.set('_', Date.now());
 
             fetch(`/api/customer-payments?${params.toString()}`)
@@ -173,7 +175,8 @@
             tbody.innerHTML = receivables.map(r => {
                 totalReceivables += parseFloat(r.outstanding || 0);
                 const ageClass = r.age_days > 30 ? 'text-rose-600 font-bold' : (r.age_days > 7 ? 'text-amber-600' : 'text-emerald-600');
-                const isCard = r.payment_method === 'kredit';
+                const isCard = r.payment_method === 'kredit' ||
+                    (r.split_payments && r.split_payments.some(p => p.method === 'kredit'));
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}</td>
