@@ -711,6 +711,7 @@
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
                     price_code: p.price_code || '',
                     is_tax_exempt: !!p.is_tax_exempt,
+                    isBundle: !!p.is_bundle,
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -1442,9 +1443,17 @@
         }
 
         function renderCategoryPills() {
-            const categories = ["Semua", "Oli Mesin", "Ban & Velg", "Kampas Rem", "Transmisi", "Suku Cadang", "Paket Bundling"];
             const container = document.getElementById("category-pills");
             container.innerHTML = "";
+            
+            // Build unique categories from actual products (category is string from transform)
+            const hasBundles = products.some(p => p.isBundle);
+            const categorySet = new Set(["Semua"]);
+            products.forEach(p => {
+                if (p.category) categorySet.add(p.category);
+            });
+            const categories = ["Semua", ...Array.from(categorySet).filter(c => c !== "Semua" && c !== "Paket Bundling")];
+            if (hasBundles) categories.push("Paket Bundling");
             
             categories.forEach(c => {
                 const btn = document.createElement("button");
@@ -1633,7 +1642,10 @@
             
             const filtered = products.filter(p => {
                 if (selectedCategory !== "Semua") {
-                    if ((p.category && p.category.name ? p.category.name : 'Umum') !== selectedCategory) return false;
+                    if (selectedCategory === "Paket Bundling") {
+                        return p.isBundle === true;
+                    }
+                    if ((p.category || 'Umum') !== selectedCategory) return false;
                 }
                 
                 if (searchQuery) {
@@ -1650,9 +1662,12 @@
             });
             
             if (filtered.length === 0) {
+                let emptyMsg = searchQuery 
+                    ? "Produk tidak ditemukan"
+                    : (selectedCategory !== "Semua" ? "Belum ada produk di kategori ini" : "Produk tidak ditemukan");
                 grid.innerHTML = `
                     <div class="col-span-3 py-10 text-center text-slate-400 font-medium">
-                        Produk tidak ditemukan
+                        ${emptyMsg}
                     </div>
                 `;
                 return;
@@ -1696,7 +1711,7 @@
                     <div class="p-3 text-left">
                         <h4 class="text-xs font-bold text-slate-800 leading-tight truncate">${p.name}</h4>
                         <div class="flex items-center justify-between mt-0.5">
-                            <span class="text-[9px] text-slate-400 font-bold block">${p.category && p.category.name ? p.category.name : 'Umum'}</span>
+                            <span class="text-[9px] text-slate-400 font-bold block">${p.category || 'Umum'}</span>
                             ${locationText ? `<span class="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">${locationText}</span>` : ''}
                         </div>
                         ${p.price_code ? `<span class="text-[10px] font-bold text-indigo-500 block mt-1">${p.price_code}</span>` : ''}
