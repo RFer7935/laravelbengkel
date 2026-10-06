@@ -1470,7 +1470,20 @@ function renderTable() {
                 timerProgressBar: true,
                 customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' }
             });
-            return Toast.fire({ icon: type || msg, title: type ? msg : undefined });
+            if (type && ['error', 'success', 'warning', 'info', 'question'].includes(type)) {
+                return Toast.fire({ icon: type, title: msg });
+            }
+            // Keyword-based icon detection when type not passed
+            const lower = String(msg).toLowerCase();
+            let icon = 'info';
+            if (lower.includes('gagal') || lower.includes('error') || lower.includes('salah') || lower.includes('tidak') || lower.includes('melebihi') || lower.includes('habis') || lower.includes('kosong')) {
+                icon = 'error';
+            } else if (lower.includes('berhasil') || lower.includes('sukses') || lower.includes('disimpan') || lower.includes('diperbarui') || lower.includes('ditambahkan') || lower.includes('dihapus') || lower.includes('dibersihkan')) {
+                icon = 'success';
+            } else if (lower.includes('harap') || lower.includes('wajib') || lower.includes('pilih') || lower.includes('minimal') || lower.includes('maksimal') || lower.includes('perhatian') || lower.includes('kurang')) {
+                icon = 'warning';
+            }
+            return Toast.fire({ icon, title: msg });
         }
 
         // ── Init ──

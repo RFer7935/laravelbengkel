@@ -13,7 +13,7 @@
         <div class="p-8 space-y-8">
             <!-- Toast message -->
             <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
                 <span id="toast-message" class="text-sm font-semibold"></span>
             </div>
 
@@ -237,14 +237,14 @@
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
-                    showToast(data.message || 'Pembayaran berhasil');
+                    showToast(data.message || 'Pembayaran berhasil', 'success');
                     loadOpenReceivables();
                     closePaymentModal();
                 } else {
-                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'), 'error');
                 }
             })
-            .catch(() => showToast('Error jaringan'));
+            .catch(() => showToast('Error jaringan', 'error'));
         }
 
         function openCardModal(saleId, invoice, outstanding) {
@@ -306,17 +306,33 @@
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
-                    showToast(data.message || 'Settlement berhasil');
+                    showToast(data.message || 'Settlement berhasil', 'success');
                     loadOpenReceivables();
                     closeCardModal();
                 } else {
-                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'), 'error');
                 }
             })
-            .catch(() => showToast('Error jaringan'));
+            .catch(() => showToast('Error jaringan', 'error'));
         }
 
-        function showToast(msg) {
+        function showToast(msg, type) {
+            const dot = document.getElementById('toast-dot');
+            const colors = { error: 'bg-rose-400', success: 'bg-emerald-400', warning: 'bg-amber-400', info: 'bg-sky-400' };
+            let cls = colors.info;
+            if (type && colors[type]) {
+                cls = colors[type];
+            } else {
+                const lower = String(msg).toLowerCase();
+                if (lower.includes('gagal') || lower.includes('error') || lower.includes('salah') || lower.includes('tidak') || lower.includes('melebihi') || lower.includes('habis') || lower.includes('kosong')) {
+                    cls = colors.error;
+                } else if (lower.includes('berhasil') || lower.includes('sukses') || lower.includes('disimpan') || lower.includes('diperbarui') || lower.includes('ditambahkan') || lower.includes('dihapus') || lower.includes('dibersihkan')) {
+                    cls = colors.success;
+                } else if (lower.includes('harap') || lower.includes('wajib') || lower.includes('pilih') || lower.includes('minimal') || lower.includes('maksimal') || lower.includes('perhatian') || lower.includes('kurang')) {
+                    cls = colors.warning;
+                }
+            }
+            dot.className = 'w-2.5 h-2.5 rounded-full ' + cls;
             document.getElementById('toast-message').textContent = msg;
             document.getElementById('toast').classList.remove('hidden');
             setTimeout(() => document.getElementById('toast').classList.add('hidden'), 3000);
