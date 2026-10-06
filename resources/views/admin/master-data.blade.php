@@ -162,7 +162,7 @@
                     </div>
 
                     <!-- Lokasi Rak -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
@@ -186,7 +186,7 @@
                     </div>
 
                     <!-- Supplier -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
