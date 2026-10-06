@@ -40,6 +40,16 @@ class CustomerController extends Controller
             'price_tier'    => 'required|integer|between:1,4',
         ]);
 
+        if (!empty(trim($validated['phone'] ?? ''))) {
+            $existing = Customer::where('phone', $validated['phone'])->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Nomor telepon sudah dipakai pelanggan lain.',
+                    'errors' => ['phone' => ['Nomor telepon sudah dipakai pelanggan lain.']],
+                ], 422);
+            }
+        }
+
         $customer = Customer::create($validated);
 
         return response()->json($customer, 201);
@@ -65,6 +75,17 @@ class CustomerController extends Controller
             'business_type' => 'required|in:retail,bengkel,langganan,dealer',
             'price_tier'    => 'required|integer|between:1,4',
         ]);
+
+        if (!empty(trim($validated['phone'] ?? '')) &&
+            $validated['phone'] !== $customer->getOriginal('phone')) {
+            $existing = Customer::where('phone', $validated['phone'])->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Nomor telepon sudah dipakai pelanggan lain.',
+                    'errors' => ['phone' => ['Nomor telepon sudah dipakai pelanggan lain.']],
+                ], 422);
+            }
+        }
 
         $customer->update($validated);
 
