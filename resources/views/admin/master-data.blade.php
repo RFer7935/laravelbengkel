@@ -173,13 +173,12 @@
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="description" data-type="text">Deskripsi</th>
-                                        <th class="px-2 py-2 text-center" data-readonly>Foto</th>
+                                        <th class="px-2 py-2 text-center min-w-[100px]" data-field="description" data-type="text">Deskripsi & Foto</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-rak-body">
-                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -197,14 +196,12 @@
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="contact_person" data-type="text">Contact Person</th>
-                                        <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="phone" data-type="text">Phone</th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="contact_person" data-type="text">Contact Info</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-supplier-body">
-                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1478,20 +1475,33 @@
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
                     const photoBtn = item.image_path || item.image_url
                         ? `<button onclick="openImagePreviewModal('${item.image_path || item.image_url}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
-                        : '<span class="text-slate-400">–</span>';
+                        : '<span class="text-slate-400 text-xs">–</span>';
+                    const descText = item.description || '-';
                     return `<tr data-id="${id}">
                         <td data-field="code" data-value="${item.code || ''}" class="min-w-0 whitespace-nowrap">${item.code || '-'}</td>
                         <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}" class="min-w-0 truncate">${entityName}</td>
-                        <td class="px-2 py-1 min-w-0 truncate">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center min-w-[90px]">${photoBtn}</td>
+                        <td class="px-2 py-1">
+                            <div class="text-xs">
+                                <div class="truncate font-medium text-slate-700">${descText}</div>
+                                <div class="text-slate-400 mt-0.5">${photoBtn}</div>
+                            </div>
+                        </td>
                         <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
+                    const nameText = item.name || '-';
+                    const contactText = item.contact_person || '-';
+                    const phoneText = item.phone || '-';
+                    const addressText = item.address || '-';
                     return `<tr data-id="${id}">
-                        <td data-field="name" data-value="${item.name || ''}" class="min-w-0 truncate">${item.name || '-'}</td>
-                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}" class="min-w-0 truncate">${item.contact_person || '-'}</td>
-                        <td data-field="phone" data-value="${item.phone ?? ''}" class="min-w-0 whitespace-nowrap">${item.phone || '-'}</td>
-                        <td data-field="address" data-value="${item.address ?? ''}" class="min-w-0 truncate">${item.address || '-'}</td>
+                        <td data-field="name" data-value="${item.name || ''}" class="min-w-0 truncate">${nameText}</td>
+                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}" class="min-w-0">
+                            <div class="text-xs">
+                                <div class="font-medium text-slate-700 truncate">${contactText}</div>
+                                <div class="text-slate-500 mt-0.5">${phoneText}</div>
+                                <div class="text-slate-400 text-[11px] truncate mt-0.5">${addressText}</div>
+                            </div>
+                        </td>
                         <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 }
