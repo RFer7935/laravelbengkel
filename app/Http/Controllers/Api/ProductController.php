@@ -388,6 +388,14 @@ class ProductController extends Controller
 
         $barcodeStr = $validated['barcode'];
 
+        // Check if barcode already exists on this product
+        $existingOnSameProduct = $product->barcodes()->where('barcode', $barcodeStr)->first();
+        if ($existingOnSameProduct) {
+            return response()->json([
+                'message' => 'Barcode sudah terdaftar pada produk ini.',
+            ], 422);
+        }
+
         // Check global uniqueness - barcode must not be used by another product
         $existing = ProductBarcode::where('barcode', $barcodeStr)->first();
         if ($existing && $existing->product_id !== $product->id) {
@@ -417,6 +425,11 @@ class ProductController extends Controller
         // Check global uniqueness - new barcode must not conflict with another product
         $existing = ProductBarcode::where('barcode', $barcodeStr)->where('id', '!=', $barcode->id)->first();
         if ($existing) {
+            if ($existing->product_id === $product->id) {
+                return response()->json([
+                    'message' => 'Barcode sudah terdaftar pada produk ini.',
+                ], 422);
+            }
             return response()->json([
                 'message' => 'Barcode sudah dipakai oleh produk lain.',
             ], 422);
