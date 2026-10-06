@@ -2562,7 +2562,10 @@ class WarehouseController extends Controller
     public function previewExcel(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
+            'file' => 'required|file|max:5120|extensions:xlsx,xls,csv',
+        ], [
+            'file.required' => 'File harus berformat xlsx, xls, atau csv.',
+            'file.extensions' => 'File harus berformat xlsx, xls, atau csv.',
         ]);
 
         $rows = $this->parseExcelFile($request->file('file'));
@@ -2591,8 +2594,11 @@ class WarehouseController extends Controller
     public function importExcel(Request $request)
     {
         $request->validate([
-            'file'  => 'required|file|mimes:xlsx,xls,csv|max:5120',
+            'file'  => 'required|file|max:5120|extensions:xlsx,xls,csv',
             'apply' => 'boolean',
+        ], [
+            'file.required' => 'File harus berformat xlsx, xls, atau csv.',
+            'file.extensions' => 'File harus berformat xlsx, xls, atau csv.',
         ]);
 
         $rows = $this->parseExcelFile($request->file('file'));
