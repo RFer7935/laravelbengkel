@@ -150,8 +150,7 @@
 
             list.innerHTML = receivables.map(r => {
                 totalReceivables += parseFloat(r.outstanding || 0);
-                const isCard = r.payment_method === 'kredit' ||
-                    (r.split_payments && r.split_payments.some(p => p.method === 'kredit'));
+                const isCard = r.has_card_outstanding || false;
                 return `
                 <div class="p-4 hover:bg-slate-50 transition-colors">
                     <div class="flex justify-between items-start">
@@ -171,7 +170,7 @@
                                 class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
                                 Bayar
                             </button>
-                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 Settlement
                             </button>` : ''}
