@@ -102,44 +102,62 @@ class FifoStockService
 
     /**
      * Reverse stock deductions when a sale is voided.
+     * For bundle sales, creates PhysicalStockLog entries for EACH component product
+     * (not just the bundle product) so the stock card shows the reversal.
      */
     public function voidSale(Sale $sale): void
     {
         DB::transaction(function () use ($sale) {
             foreach ($sale->items as $item) {
-                $totalQtyBack = 0;
-                $lastEntityId = null;
-                $lastWarehouseId = null;
+                // Group itemBatches by product_id (component products for bundles,
+                // or the sale item's product for standard sales).
+                $byProduct = [];
+                $entityIds = [];
+                $warehouseIds = [];
 
                 foreach ($item->itemBatches as $itemBatch) {
                     $stockBatch = StockBatch::lockForUpdate()->find($itemBatch->stock_batch_id);
                     if ($stockBatch) {
                         $stockBatch->quantity_remaining += $itemBatch->quantity_deducted;
                         $stockBatch->save();
-                        $totalQtyBack += (float) $itemBatch->quantity_deducted;
-                        $lastEntityId = $stockBatch->entity_id;
-                        $lastWarehouseId = $stockBatch->warehouse_id;
+
+                        $productId = $stockBatch->product_id;
+                        if (!isset($byProduct[$productId])) {
+                            $byProduct[$productId] = [
+                                'qty' => 0,
+                                'entity_id' => $stockBatch->entity_id,
+                                'warehouse_id' => $stockBatch->warehouse_id,
+                                'rack_id' => null,
+                                'last_stock' => 0,
+                            ];
+                        }
+                        $byProduct[$productId]['qty'] += (float) $itemBatch->quantity_deducted;
+                        $entityIds[$productId] = $stockBatch->entity_id;
+                        $warehouseIds[$productId] = $stockBatch->warehouse_id;
                     }
                 }
 
-                if ($totalQtyBack > 0) {
-                    $product = \App\Models\Product::find($item->product_id);
-                    $currentStock = (float) ($product?->total_stock ?? 0);
+                // Create one PhysicalStockLog per product affected (bundle components included)
+                foreach ($byProduct as $productId => $info) {
+                    if ($info['qty'] > 0) {
+                        $product = \App\Models\Product::find($productId);
+                        $currentStock = (float) ($product?->total_stock ?? 0);
 
-                    \App\Models\PhysicalStockLog::record([
-                        'product_id'     => $item->product_id,
-                        'entity_id'      => $lastEntityId,
-                        'warehouse_id'   => $lastWarehouseId,
-                        'rack_id'        => $product?->rack_location_id,
-                        'reference_type' => Sale::class,
-                        'reference_id'   => $sale->id,
-                        'event_type'     => 'void_sale',
-                        'qty_before'     => $currentStock - $totalQtyBack,
-                        'qty_change'     => $totalQtyBack,
-                        'qty_after'      => $currentStock,
-                        'notes'          => 'Void transaksi Faktur #' . $sale->invoice_number,
-                        'user_id'        => auth()->id() ?? $sale->voided_by,
-                    ]);
+                        \App\Models\PhysicalStockLog::record([
+                            'product_id'     => $productId,
+                            'entity_id'      => $info['entity_id'],
+                            'warehouse_id'   => $info['warehouse_id'],
+                            'rack_id'        => $product?->rack_location_id,
+                            'reference_type' => Sale::class,
+                            'reference_id'   => $sale->id,
+                            'event_type'     => 'void_sale',
+                            'qty_before'     => $currentStock - $info['qty'],
+                            'qty_change'     => $info['qty'],
+                            'qty_after'      => $currentStock,
+                            'notes'          => 'Void transaksi Faktur #' . $sale->invoice_number,
+                            'user_id'        => auth()->id() ?? $sale->voided_by,
+                        ]);
+                    }
                 }
             }
         });

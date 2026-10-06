@@ -173,7 +173,43 @@ class SaleJournalService
         $i = 1;
 
         // Dr Kas/Bank/Piutang
-        if ($method === 'kredit') {
+        $splitPayments = $sale->split_payments;
+
+        if (!empty($splitPayments)) {
+            // F-25: Split payment — one debit line per part to its own account.
+            //   cash   -> 1-1110 Kas Kecil
+            //   debit  -> 1-1120 Bank BCA
+            //   kredit -> 1-1220 Piutang KPK
+            // The parts describe only the amount paid now; the remaining
+            // (for non-lunas) still becomes 1-1210 Piutang Usaha.
+            foreach ($splitPayments as $part) {
+                $partMethod = $part['method'];
+                if (!isset($this->receiveAccountMap[$partMethod])) {
+                    throw new JournalException(
+                        "Metode pembayaran '{$partMethod}' tidak dikenal untuk jurnal penjualan. "
+                        . "Tentukan akun bank yang sesuai atau tambahkan ke mapping."
+                    );
+                }
+                $partAccount = $this->receiveAccountMap[$partMethod];
+                $partAmount = (float) $part['amount'];
+                if ($partAmount > 0) {
+                    $isKredit = ($partMethod === 'kredit');
+                    $memo = $isKredit
+                        ? 'Piutang KPK dari penjualan ' . $sale->invoice_number
+                        : 'Kas/Bank dari penjualan ' . $sale->invoice_number;
+                    $lines[] = $this->dLine($partAccount, $partAmount, $memo, $i++);
+                }
+            }
+
+            // Non-lunas: the unpaid portion remains as Piutang Usaha (1-1210).
+            if ($bonStatus !== 'lunas') {
+                $ar = max(0, (float) $sale->grand_total - (float) $sale->down_payment);
+                if ($ar > 0) {
+                    $lines[] = $this->dLine('1-1210', $ar,
+                        'Piutang usaha dari penjualan ' . $sale->invoice_number, $i++);
+                }
+            }
+        } elseif ($method === 'kredit') {
             // Kartu kredit: seluruhnya jadi Piutang KPK = grand_total
             $lines[] = $this->dLine($account, $sale->grand_total,
                 'Piutang KPK dari penjualan ' . $sale->invoice_number, $i++);

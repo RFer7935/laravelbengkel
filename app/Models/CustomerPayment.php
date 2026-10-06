@@ -14,6 +14,7 @@ class CustomerPayment extends Model
         'paid_at',
         'account_code',
         'notes',
+        'is_card_settlement',
         'created_by',
     ];
 
@@ -21,6 +22,7 @@ class CustomerPayment extends Model
         'amount'            => 'decimal:2',
         'outstanding_before'=> 'decimal:2',
         'paid_at'           => 'date',
+        'is_card_settlement'=> 'boolean',
     ];
 
     public function sale(): BelongsTo

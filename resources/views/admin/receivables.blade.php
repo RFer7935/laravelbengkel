@@ -47,9 +47,6 @@
                         <select id="filter-method" onchange="loadAdminReceivables()"
                             class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 transition-all">
                             <option value="">Semua</option>
-                            <option value="hutang">Hutang</option>
-                            <option value="dp">DP / Kurang Bayar</option>
-                            <option value="pending">Pending</option>
                             <option value="kredit">Kartu Kredit</option>
                         </select>
                     </div>
@@ -60,7 +57,6 @@
                             <option value="">Semua</option>
                             <option value="hutang">Hutang</option>
                             <option value="dp">DP</option>
-                            <option value="kredit">Kartu Kredit</option>
                             <option value="pending">Pending</option>
                         </select>
                     </div>
@@ -145,6 +141,8 @@
 
             if (invoice) params.set('invoice', invoice);
             if (customer) params.set('customer', customer);
+            if (method) params.set('method', method);
+            if (status) params.set('bon_status', status);
             if (params.toString()) params.set('_', Date.now());
 
             fetch(`/api/customer-payments?${params.toString()}`)
@@ -172,8 +170,11 @@
 
             tbody.innerHTML = receivables.map(r => {
                 totalReceivables += parseFloat(r.outstanding || 0);
-                const ageClass = r.age_days > 30 ? 'text-rose-600 font-bold' : (r.age_days > 7 ? 'text-amber-600' : 'text-emerald-600');
-                const isCard = r.payment_method === 'kredit';
+                const ageDays = Math.floor(r.age_days || 0);
+                const ageText = ageDays === 0 ? 'hari ini' : ageDays + ' hari';
+                const ageClass = ageDays > 30 ? 'text-rose-600 font-bold' : (ageDays > 7 ? 'text-amber-600' : 'text-emerald-600');
+                const isCard = r.has_card_outstanding || false;
+                const cardLabel = isCard ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu</span>' : '';
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}</td>
@@ -182,15 +183,15 @@
                     <td class="px-4 py-3 text-right">Rp${formatRp(r.down_payment)}</td>
                     <td class="px-4 py-3 text-right">Rp${formatRp(r.receivable)}</td>
                     <td class="px-4 py-3 text-right font-bold">Rp${formatRp(r.outstanding)}</td>
-                    <td class="px-4 py-3 text-center"><span class="px-2 py-1 rounded bg-slate-100 text-xs ${ageClass}">${r.age_days} hr</span></td>
+                    <td class="px-4 py-3 text-center"><span class="px-2 py-1 rounded bg-slate-100 text-xs ${ageClass}">${ageText}</span> ${cardLabel}</td>
                     <td class="px-4 py-3 text-center">${r.payment_method}</td>
                     <td class="px-4 py-3">
                         <div class="flex gap-1 justify-center">
-                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding}, ${isCard})"
+                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
                                 Bayar
                             </button>
-                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 Settlement
                             </button>` : ''}
@@ -202,7 +203,7 @@
             totalsSpan.textContent = 'Rp' + formatRp(totalReceivables);
         }
 
-        function openPaymentModal(saleId, invoice, outstanding, isCard) {
+        function openPaymentModal(saleId, invoice, outstanding) {
             activeSale = saleId;
             document.getElementById('modal-title').textContent = 'Bayar Piutang - ' + invoice;
             document.getElementById('payment-modal').classList.remove('hidden');
@@ -210,8 +211,7 @@
             const inputs = `
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Bayar</label>
-                    <input type="number" id="payment-amount" value="${isCard ? outstanding : outstanding}" min="1" max="${outstanding}"
-                        step="1"
+                    <input type="number" id="payment-amount" value="${outstanding}" min="1" max="${outstanding}" step="1"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
@@ -232,11 +232,14 @@
 
         function closePaymentModal() {
             document.getElementById('payment-modal').classList.add('hidden');
+            document.getElementById('payment-amount').value = '';
+            document.getElementById('payment-notes').value = '';
         }
 
         function processPayment() {
             const amount = parseFloat(document.getElementById('payment-amount').value);
             const notes = document.getElementById('payment-notes').value.trim();
+            const accountCode = selectedAccount;
 
             if (!amount || amount <= 0) {
                 showToast('Masukkan jumlah pembayaran');
@@ -250,7 +253,7 @@
                     sale_id: activeSale,
                     amount: amount,
                     paid_at: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
-                    account_code: selectedAccount,
+                    account_code: accountCode,
                     notes: notes,
                 })
             })
@@ -261,7 +264,7 @@
                     loadAdminReceivables();
                     closePaymentModal();
                 } else {
-                    showToast(data.message || 'Gagal');
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
                 }
             })
             .catch(() => showToast('Error jaringan'));
@@ -270,8 +273,6 @@
         function openCardModal(saleId, invoice, outstanding) {
             activeSale = saleId;
             document.getElementById('card-modal-title').textContent = 'Settlement Kartu Kredit - ' + invoice;
-            document.getElementById('card-settlement-modal').classList.remove('hidden');
-
             document.getElementById('card-modal-content').innerHTML = `
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Diterima (Gross)</label>
@@ -295,6 +296,7 @@
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
             `;
+            document.getElementById('card-settlement-modal').classList.remove('hidden');
         }
 
         function closeCardModal() {
@@ -331,7 +333,7 @@
                     loadAdminReceivables();
                     closeCardModal();
                 } else {
-                    showToast(data.message || 'Gagal');
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
                 }
             })
             .catch(() => showToast('Error jaringan'));

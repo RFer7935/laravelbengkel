@@ -382,6 +382,21 @@ class SaleController extends Controller
                     }
                 }
 
+                // F-25: Validate split payments — parts must sum to the amount paid now.
+                // For lunas: sum of parts = grand_total. For non-lunas: sum of parts = down_payment.
+                if (!empty($validated['split_payments'])) {
+                    $splitSum = array_sum(array_column($validated['split_payments'], 'amount'));
+                    $amountPaidNow = ($statusForDpCheck === 'lunas') ? $grandTotal : (float) ($validated['down_payment'] ?? 0);
+                    if (abs($splitSum - $amountPaidNow) > 0.01) {
+                        return response()->json([
+                            'message' => 'Jumlah split payment (Rp ' . number_format($splitSum, 0, ',', '.')
+                                . ') tidak sama dengan jumlah yang harus dibayar sekarang (Rp '
+                                . number_format($amountPaidNow, 0, ',', '.') . ').',
+                            'error_code' => 'split_payment_mismatch',
+                        ], 422);
+                    }
+                }
+
                 // Create sale record
                 $sale = Sale::create([
                     'invoice_number' => $invoiceNumber,
