@@ -1060,7 +1060,7 @@ window.openSlipModal = async function() {
             container.innerHTML = kasbons.map(k => `
                 <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
                     <div>
-                        <div class="font-semibold text-slate-800">${k.employee?.name || 'Kasbon'} - Rp ${formatRp(k.amount)}</div>
+                        <div class="font-semibold text-slate-800">${k.employee?.name || 'Kasbon'} - ${formatRp(k.amount)}</div>
                         <div class="text-[10px] text-slate-500">${k.reason || 'Tanpa alasan'}</div>
                     </div>
                     <div class="flex gap-2">

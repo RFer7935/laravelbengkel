@@ -1413,13 +1413,13 @@ function renderTable() {
             const currentOs = row?.dataset?.outstanding;
 
             if (amount > parseFloat(currentOs || 0) + 0.01) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (Rp ${formatRupiah(currentOs || 0)}).` });
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (${formatRupiah(currentOs || 0)}).` });
                 return;
             }
 
             const confirmResult = await Swal.fire({
                 title: 'Konfirmasi Pembayaran',
-                text: `Bayar Rp ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
+                text: `Bayar ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#10b981',
@@ -1452,7 +1452,7 @@ function renderTable() {
                     closePayModal();
                     await loadReceivingHistory();
                 } else {
-                    const msg = data.message || (data.outstanding ? `Sisa utang: Rp ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
+                    const msg = data.message || (data.outstanding ? `Sisa utang: ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
                     await Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
                 }
             } catch (e) {
