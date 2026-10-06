@@ -416,12 +416,13 @@
     <div id="announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
-                <h4 class="text-sm font-bold text-slate-800">Buat Broadcast Pengumuman</h4>
+                <h4 class="text-sm font-bold text-slate-800" id="announcement-modal-title">Buat Broadcast Pengumuman</h4>
                 <button onclick="closeAnnouncementModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
             <form onsubmit="saveAnnouncement(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-announcement-id" value="">
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Judul Pengumuman</label>
                     <input type="text" id="anc-title" required placeholder="Misal: Info Operasional Bengkel Libur" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
@@ -482,9 +483,9 @@
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
                 <div>
-                    <label for="usr-password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Sandi</label>
-                    <input type="password" id="usr-password" placeholder="Min. 6 karakter" required
-                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                     <label for="usr-password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Sandi</label>
+                     <input type="password" id="usr-password" placeholder="Min. 6 karakter"
+                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
                 <div>
                     <label for="usr-role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Peran Akses (Role)</label>
@@ -1016,6 +1017,10 @@
             const fullname = document.getElementById("usr-fullname").value.trim();
             const username = document.getElementById("usr-username").value.trim();
             const password = document.getElementById("usr-password").value;
+            if (idxVal === "" && !password) {
+                showToast("Kata sandi harus diisi.");
+                return;
+            }
             let roleVal = document.getElementById("usr-role").value;
             if (roleVal === 'admin') roleVal = 'super_admin';
 
@@ -1839,6 +1844,8 @@
             document.querySelectorAll('input[name="anc_roles"]').forEach(cb => cb.checked = false);
             document.getElementById('anc-active').checked = true;
             document.getElementById('anc-pinned').checked = false;
+            document.getElementById('edit-announcement-id').value = '';
+            document.getElementById('announcement-modal-title').innerText = 'Buat Broadcast Pengumuman';
             document.getElementById('announcement-modal').classList.remove('hidden');
         }
 
@@ -1870,6 +1877,7 @@
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center" data-field="is_active" data-value="${a.is_active ? '1' : '0'}">${statusBadge}</td>
                             <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
+                                <button onclick="editAnnouncement(${a.id})" class="text-emerald-600 hover:underline font-semibold">Ubah</button>
                                 <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
                             </td>
                         </tr>`;
@@ -1925,6 +1933,21 @@
             }
         });
 
+         function editAnnouncement(id) {
+            const a = announcements.find(x => x.id == id);
+            if (!a) return;
+            document.getElementById('anc-title').value = a.title || '';
+            document.getElementById('anc-content').value = a.content || '';
+            document.querySelectorAll('input[name="anc_roles"]').forEach(cb => {
+                cb.checked = (a.target_roles && a.target_roles.includes(cb.value)) || false;
+            });
+            document.getElementById('anc-active').checked = !!a.is_active;
+            document.getElementById('anc-pinned').checked = !!a.is_pinned;
+            document.getElementById('edit-announcement-id').value = a.id;
+            document.getElementById('announcement-modal-title').innerText = 'Ubah Pengumuman';
+            document.getElementById('announcement-modal').classList.remove('hidden');
+        }
+
         async function saveAnnouncement(e) {
             e.preventDefault();
             const title = document.getElementById('anc-title').value;
@@ -1932,10 +1955,13 @@
             const selectedRoles = Array.from(document.querySelectorAll('input[name="anc_roles"]:checked')).map(cb => cb.value);
             const isActive = document.getElementById('anc-active').checked;
             const isPinned = document.getElementById('anc-pinned').checked;
+            const editId = document.getElementById('edit-announcement-id').value;
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-            const res = await fetch('/api/announcements', {
-                method: 'POST',
+            const url = editId ? `/api/announcements/${editId}` : '/api/announcements';
+            const method = editId ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
                 body: JSON.stringify({
                     title,
@@ -1949,9 +1975,9 @@
             if (res.ok) {
                 closeAnnouncementModal();
                 loadAnnouncements();
-                showToast('Pengumuman berhasil disiarkan!');
+                showToast(editId ? 'Pengumuman berhasil diperbarui!' : 'Pengumuman berhasil disiarkan!');
             } else {
-                showToast('Gagal menyiarkan pengumuman.');
+                showToast('Gagal menyimpan pengumuman.');
             }
         }
 
