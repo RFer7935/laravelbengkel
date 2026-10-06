@@ -92,7 +92,6 @@
                                 class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                                 Salin Baris Terpilih
                             </button>
-                        </div>
                         <div class="overflow-x-auto">
                             <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
@@ -102,10 +101,7 @@
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
                                         <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
                                         <th class="px-2 py-1.5 text-center" data-field="commission_percent" data-type="number">Komisi</th>
-                                        <th class="px-2 py-1.5 text-center" data-readonly>Hadir</th>
-                                        <th class="px-2 py-1.5 text-center" data-readonly>Izin</th>
-                                        <th class="px-2 py-1.5 text-center" data-readonly>Sakit</th>
-                                        <th class="px-2 py-1.5 text-center" data-readonly>Alfa</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Absensi</th>
                                         <th class="px-2 py-1.5 text-center" data-readonly>Kasbon</th>
                                         <th class="px-2 py-1.5 text-right" data-readonly>Gaji Lalu</th>
                                         <th class="px-2 py-1.5 text-center min-w-[80px]" data-readonly>Aksi</th>
@@ -530,7 +526,8 @@
                 const hadirColor = att.Hadir > 0 ? 'text-emerald-600' : 'text-slate-300';
                 const izinColor = att.Izin > 0 ? 'text-amber-500' : 'text-slate-300';
                 const sakitColor = att.Sakit > 0 ? 'text-orange-500' : 'text-slate-300';
-                const alfaColor = att.Alfa > 0 ? 'text-rose-500' : 'text-slate-300';
+                const alfoColor = att.Alfa > 0 ? 'text-rose-500' : 'text-slate-300';
+                const attendansCompact = `<span class="${hadirColor}">H ${att.Hadir}</span> · <span class="${izinColor}">I ${att.Izin}</span> · <span class="${sakitColor}">S ${att.Sakit}</span> · <span class="${alfoColor}">A ${att.Alfa}</span>`;
 
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50/30 transition-colors cursor-pointer";
@@ -547,10 +544,7 @@
                     <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="position">${emp.position}</td>
                     <td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
                     <td class="px-2 py-3 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
-                    <td class="px-2 py-3 text-center font-extrabold text-sm ${hadirColor}">${att.Hadir}</td>
-                    <td class="px-2 py-3 text-center font-extrabold text-sm ${izinColor}">${att.Izin}</td>
-                    <td class="px-2 py-3 text-center font-extrabold text-sm ${sakitColor}">${att.Sakit}</td>
-                    <td class="px-2 py-3 text-center font-extrabold text-sm ${alfaColor}">${att.Alfa}</td>
+                    <td class="px-2 py-3 text-center text-xs font-bold whitespace-nowrap min-w-[160px]">${attendansCompact}</td>
                     <td class="px-2 py-3 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-2 py-3 text-right text-xs">${lastPay}</td>
                     <td class="px-2 py-3 text-center text-xs whitespace-nowrap min-w-[80px] employee-row-actions">
@@ -592,14 +586,13 @@
         function copySelectedEmployeeRows() {
             const checked = document.querySelectorAll('#employee-table-body .employee-row-check:checked');
             const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.empId);
-            const rows = ids.map(id => employeesData[id]).filter(Boolean).map(emp => [
-                emp.name, emp.position, emp.base_salary, emp.commission_percent,
-                (emp.attendance || {}).Hadir || 0, (emp.attendance || {}).Izin || 0,
-                (emp.attendance || {}).Sakit || 0, (emp.attendance || {}).Alfa || 0,
-                emp.total_kasbon || 0,
-            ]);
+            const rows = ids.map(id => employeesData[id]).filter(Boolean).map(emp => {
+                const a = emp.attendance || {};
+                const attendansStr = `H ${(a.Hadir||0)} · I ${(a.Izin||0)} · S ${(a.Sakit||0)} · A ${(a.Alfa||0)}`;
+                return [emp.name, emp.position, emp.base_salary, emp.commission_percent, attendansStr, emp.total_kasbon || 0];
+            });
             TableRowTools.copyRowsTSV(
-                ['Nama Staf', 'Jabatan', 'Gaji Pokok', 'Komisi (%)', 'Hadir', 'Izin', 'Sakit', 'Alfa', 'Kasbon'],
+                ['Nama Staf', 'Jabatan', 'Gaji Pokok', 'Komisi (%)', 'Absensi', 'Kasbon'],
                 rows
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
