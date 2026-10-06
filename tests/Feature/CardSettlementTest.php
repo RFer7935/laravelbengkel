@@ -215,11 +215,11 @@ class CardSettlementTest extends TestCase
 
         $this->assertNotNull($journal, 'Journal entry created');
 
-        $bankLine = $journal->lines->firstWhere('account_id', fn($l) => $l->account?->code === '1-1120');
+        $bankLine = $journal->lines->first(fn ($l) => $l->account?->code === '1-1120');
         $this->assertNotNull($bankLine, 'Bank line exists');
         $this->assertEquals(100000, (float) $bankLine->debit);
 
-        $kpkLine = $journal->lines->firstWhere('account_id', fn($l) => $l->account?->code === '1-1220');
+        $kpkLine = $journal->lines->first(fn ($l) => $l->account?->code === '1-1220');
         $this->assertNotNull($kpkLine, 'KPK line exists');
         $this->assertEquals(100000, (float) $kpkLine->credit);
     }
@@ -297,6 +297,8 @@ class CardSettlementTest extends TestCase
         $response->assertStatus(200);
 
         $data = $response->json('data');
+        $this->assertIsArray($data, 'Response data should be an array');
+        
         $found = collect($data)->firstWhere('sale_id', $sale->id);
 
         $this->assertNotNull($found, 'Split sale with kredit part should appear in kredit list');

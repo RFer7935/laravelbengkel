@@ -106,21 +106,32 @@ class CustomerPaymentJournalService
     /**
      * Hitung outstanding piutang untuk sebuah sale.
      * Outstanding = receivable part - Σ customer payments.
-     *   - lunas: 0
+     *   - lunas (non-kredit): 0
      *   - hutang: grand_total
      *   - dp/pending: grand_total - down_payment
-     *   - kredit: grand_total (card settles the full amount)
+     *   - kredit: grand_total (card company receivable)
+     *   - split_payments with kredit part: kredit part amount only
+     *   - Card settlement payments are tracked via CustomerPayment table
+     *     (type from settle-card endpoint).
      */
     public function outstandingFor(Sale $sale): array
     {
         $grandTotal = (float) $sale->grand_total;
         $downPayment = (float) ($sale->down_payment ?? 0);
 
-        if ($sale->bon_status === 'lunas') {
-            $receivable = 0.0;
+        // Determine receivable amount
+        if ($sale->split_payments) {
+            // Split sale: only the kredit parts create card receivables (1-1220).
+            // Other parts are paid immediately (cash/bank), so no customer receivable.
+            $kreditParts = collect($sale->split_payments)
+                ->where('method', 'kredit')
+                ->sum('amount');
+            $receivable = (float) $kreditParts;
         } elseif ($sale->payment_method === 'kredit') {
-            // Kredit sale: seluruh grand_total adalah piutang kartu
+            // Single kredit sale: seluruh grand_total adalah piutang kartu
             $receivable = $grandTotal;
+        } elseif ($sale->bon_status === 'lunas') {
+            $receivable = 0.0;
         } else {
             // hutang/dp/pending: receivable = grand_total - down_payment yang sudah dibayar
             $receivable = max(0, $grandTotal - $downPayment);
