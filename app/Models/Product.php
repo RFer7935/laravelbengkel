@@ -38,7 +38,7 @@ class Product extends Model
         'hpp_method' => 'string',
     ];
 
-    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown'];
+    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown', 'is_bundle'];
 
     public function getStockBreakdownAttribute(): array
     {
@@ -330,6 +330,18 @@ class Product extends Model
     public function getTotalStockAttribute(): float
     {
         return (float) $this->stockBatches()->sum('quantity_remaining');
+    }
+
+    /**
+     * True when this product has an associated Bundle record (virtual bundle product).
+     * Safe to read without N+1: only inspects the eager-loaded 'bundle' relation.
+     */
+    public function getIsBundleAttribute(): bool
+    {
+        if (!$this->relationLoaded('bundle')) {
+            return false;
+        }
+        return $this->bundle !== null;
     }
 
     // ========== Price Code (Sandi Harga) ==========
