@@ -1017,6 +1017,7 @@
             const fullname = document.getElementById("usr-fullname").value.trim();
             const username = document.getElementById("usr-username").value.trim();
             const password = document.getElementById("usr-password").value;
+            const idxVal = document.getElementById("edit-user-idx").value;
             if (idxVal === "" && !password) {
                 showToast("Kata sandi harus diisi.");
                 return;
@@ -1024,7 +1025,6 @@
             let roleVal = document.getElementById("usr-role").value;
             if (roleVal === 'admin') roleVal = 'super_admin';
 
-            const idxVal = document.getElementById("edit-user-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
             // D10 guard: choosing "Super Admin" requires password confirmation
