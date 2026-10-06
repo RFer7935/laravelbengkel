@@ -171,9 +171,9 @@
 <table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
-                                        <th class="px-3 py-2" data-field="code" data-type="text">Kode</th>
-                                        <th class="px-3 py-2" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
-                                        <th class="px-3 py-2" data-field="description" data-type="text">Deskripsi</th>
+                                        <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="description" data-type="text">Deskripsi</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Foto</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
@@ -196,10 +196,10 @@
 <table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/suppliers">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
-                                        <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
-                                        <th class="px-3 py-2" data-field="contact_person" data-type="text">Contact Person</th>
-                                        <th class="px-3 py-2" data-field="phone" data-type="text">Phone</th>
-                                        <th class="px-3 py-2" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="contact_person" data-type="text">Contact Person</th>
+                                        <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="phone" data-type="text">Phone</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="address" data-type="text">Alamat</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
@@ -1480,19 +1480,19 @@
                         ? `<button onclick="openImagePreviewModal('${item.image_path || item.image_url}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
                         : '<span class="text-slate-400">–</span>';
                     return `<tr data-id="${id}">
-                        <td data-field="code" data-value="${item.code || ''}">${item.code || '-'}</td>
-                        <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}">${entityName}</td>
-                        <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center">${photoBtn}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td data-field="code" data-value="${item.code || ''}" class="min-w-0 whitespace-nowrap">${item.code || '-'}</td>
+                        <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}" class="min-w-0 truncate">${entityName}</td>
+                        <td class="px-2 py-1 min-w-0 truncate">${item.description || '-'}</td>
+                        <td class="px-2 py-2 text-center min-w-[90px]">${photoBtn}</td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
                     return `<tr data-id="${id}">
-                        <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
-                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}">${item.contact_person || '-'}</td>
-                        <td data-field="phone" data-value="${item.phone ?? ''}">${item.phone || '-'}</td>
-                        <td data-field="address" data-value="${item.address ?? ''}">${item.address || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td data-field="name" data-value="${item.name || ''}" class="min-w-0 truncate">${item.name || '-'}</td>
+                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}" class="min-w-0 truncate">${item.contact_person || '-'}</td>
+                        <td data-field="phone" data-value="${item.phone ?? ''}" class="min-w-0 whitespace-nowrap">${item.phone || '-'}</td>
+                        <td data-field="address" data-value="${item.address ?? ''}" class="min-w-0 truncate">${item.address || '-'}</td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 }
                 return '';
@@ -1895,8 +1895,15 @@
             try {
                 const res = await fetch('/api/warehouse/entities');
                 const entities = await res.json();
+                // Show only active entities, but also keep the rack's current entity if deactivated
+                const activeEntities = entities.filter(e => e.is_active !== false);
+                const currentEntityId = rack.entity_id;
+                const currentIsDeactivated = entities.find(e => e.id == currentEntityId && e.is_active === false);
+                const displayEntities = currentIsDeactivated
+                    ? [...activeEntities, currentIsDeactivated]
+                    : activeEntities;
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>' +
-                    entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+                    displayEntities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
                 select.value = rack.entity_id || '';
             } catch(e) {
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>';
@@ -2017,7 +2024,7 @@
                 const res = await fetch('/api/warehouse/entities');
                 const entities = await res.json();
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>' +
-                    entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+                    entities.filter(e => e.is_active !== false).map(e => `<option value="${e.id}">${e.name}</option>`).join('');
             } catch(e) {
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>';
             }
