@@ -1066,7 +1066,14 @@
                     loadAuditData();
                 })
                 .catch(err => {
-                    showToast(err.message || "Gagal menyimpan pengguna.");
+                    let msg = err.message || "Gagal menyimpan pengguna.";
+                    if (err.errors) {
+                        const firstKey = Object.keys(err.errors)[0];
+                        if (firstKey && Array.isArray(err.errors[firstKey]) && err.errors[firstKey].length > 0) {
+                            msg = err.errors[firstKey][0];
+                        }
+                    }
+                    showToast(msg, 'error');
                 });
             };
 
