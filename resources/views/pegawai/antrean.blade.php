@@ -180,7 +180,8 @@
 
         // Mark sale as completed (for in_progress install jobs)
         async function markSaleCompleted(saleId) {
-            if (!confirm('Yakin tandai transaksi ini selesai?')) return;
+            const confirmed = await SwalConfirm('Selesaikan transaksi ini?', 'Transaksi akan ditandai selesai.', 'warning', 'Selesai', true);
+            if (!confirmed) return;
 
             const response = await fetch(`/api/sales/${saleId}/status`, {
                 method: 'PUT',
@@ -194,11 +195,11 @@
             const result = await response.json();
 
             if (response.ok && result.message) {
-                alert(result.message);
+                showToast(result.message, 'success');
                 loadAntrean();
             } else {
                 const errorMsg = result.message || result.errors?.[Object.keys(result.errors || {})[0]]?.[0] || 'Gagal memproses.';
-                alert(errorMsg);
+                showToast(errorMsg, 'error');
             }
         }
     </script>

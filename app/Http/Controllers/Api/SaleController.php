@@ -467,6 +467,36 @@ class SaleController extends Controller
             'status' => 'required|in:' . Sale::STATUS_IN_PROGRESS . ',' . Sale::STATUS_COMPLETED . ',' . Sale::STATUS_CANCELLED,
         ]);
 
+        $user = $request->user();
+
+        // Pegawai-specific access control: can only complete their own in_progress install jobs
+        if ($user && $user->hasRole('pegawai')) {
+            $employee = $user->employee;
+            if (!$employee) {
+                return response()->json([
+                    'message' => 'Anda tidak memiliki data pegawai yang terhubung.',
+                ], 403);
+            }
+
+            if ($validated['status'] !== Sale::STATUS_COMPLETED) {
+                return response()->json([
+                    'message' => 'Pegawai hanya dapat menandai transaksi sebagai selesai.',
+                ], 403);
+            }
+
+            if ($sale->status !== Sale::STATUS_IN_PROGRESS) {
+                return response()->json([
+                    'message' => 'Transaksi hanya dapat selesai saat sedang berjalan.',
+                ], 403);
+            }
+
+            if ($sale->mechanic_id !== $employee->id) {
+                return response()->json([
+                    'message' => 'Anda hanya dapat menyelesaikan pekerjaan yang ditugaskan kepada Anda.',
+                ], 403);
+            }
+        }
+
         // Only allow forward transitions from active states
         if (!in_array($sale->status, [Sale::STATUS_DRAFT, Sale::STATUS_IN_PROGRESS])) {
             return response()->json([
