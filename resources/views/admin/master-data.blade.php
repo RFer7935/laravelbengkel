@@ -1472,7 +1472,7 @@
                     return `<tr data-id="${id}">
                         <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
                         <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus kategori ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-kategori', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-kategori', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
@@ -1484,7 +1484,7 @@
                         <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}">${entityName}</td>
                         <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
                         <td class="px-2 py-2 text-center">${photoBtn}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus lokasi rak ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-rak', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
                     return `<tr data-id="${id}">
@@ -1492,7 +1492,7 @@
                         <td data-field="contact_person" data-value="${item.contact_person ?? ''}">${item.contact_person || '-'}</td>
                         <td data-field="phone" data-value="${item.phone ?? ''}">${item.phone || '-'}</td>
                         <td data-field="address" data-value="${item.address ?? ''}">${item.address || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="SwalConfirm('Hapus supplier ini?', '', 'warning').then(r => { if (r.isConfirmed) deleteLookup('list-supplier', ${id}); })" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 }
                 return '';
