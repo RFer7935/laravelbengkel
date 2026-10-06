@@ -398,6 +398,49 @@ class SaleController extends Controller
                 }
 
                 // Create sale record
+                // F-23: For credit bons (dp/hutang/pending) without a customer_id but
+                // with a typed name (not "Umum"), link or create a customer so the
+                // receivable can be found. A lunas sale keeps existing behaviour.
+                $bonStatusForCustomer = $validated['bon_status'] ?? 'lunas';
+                $creditBonStatuses = ['dp', 'hutang', 'pending'];
+
+                if (in_array($bonStatusForCustomer, $creditBonStatuses)
+                    && empty($validated['customer_id'])
+                    && !empty(trim($validated['customer_name'] ?? ''))
+                    && trim($validated['customer_name']) !== 'Umum') {
+
+                    $customerName = trim($validated['customer_name']);
+                    $customerPhone = trim($validated['customer_phone'] ?? '');
+
+                    if ($customerPhone !== '') {
+                        // F-23: First look for a customer with the same phone
+                        $existingCustomer = Customer::where('phone', $customerPhone)->first();
+                        if ($existingCustomer) {
+                            $validated['customer_id'] = $existingCustomer->id;
+                        } else {
+                            // F-23: Otherwise create one with the typed name/phone
+                            $newCustomer = Customer::create([
+                                'name' => $customerName,
+                                'phone' => $customerPhone,
+                                'address' => $validated['address'] ?? null,
+                                'business_type' => 'retail',
+                                'price_tier' => 1,
+                            ]);
+                            $validated['customer_id'] = $newCustomer->id;
+                        }
+                    } else {
+                        // No phone: create customer with just the name
+                        $newCustomer = Customer::create([
+                            'name' => $customerName,
+                            'phone' => null,
+                            'address' => $validated['address'] ?? null,
+                            'business_type' => 'retail',
+                            'price_tier' => 1,
+                        ]);
+                        $validated['customer_id'] = $newCustomer->id;
+                    }
+                }
+
                 $sale = Sale::create([
                     'invoice_number' => $invoiceNumber,
                     'customer_id' => $validated['customer_id'] ?? null,
