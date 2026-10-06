@@ -2826,6 +2826,10 @@
 
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
+            if (!bundles || bundles.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
+                return;
+            }
             tbody.innerHTML = bundles.map(b => {
                 const compNames = (b.components || []).map(c =>
                     c.component_product?.name || '?'
