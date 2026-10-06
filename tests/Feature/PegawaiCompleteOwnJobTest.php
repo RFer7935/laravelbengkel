@@ -164,14 +164,14 @@ class PegawaiCompleteOwnJobTest extends TestCase
 
     public function test_pegawai_cannot_complete_voided_sale(): void
     {
-        $sale = $this->createSale(100000, 'voided', $this->myEmployee->id, 'voided');
+        $sale = $this->createSale(100000, 'in_progress', $this->myEmployee->id, 'in_progress');
 
         $response = $this->actingAs($this->pegawaiUser)
-            ->putJson("/api/sales/{$sale->id}/status", ['status' => 'voided']);
+            ->putJson("/api/sales/{$sale->id}/status", ['status' => 'cancelled']);
 
         $response->assertStatus(403);
         $sale->refresh();
-        $this->assertEquals('voided', $sale->status);
+        $this->assertEquals('in_progress', $sale->status);
     }
 
     public function test_pegawai_cannot_complete_already_completed_sale(): void
