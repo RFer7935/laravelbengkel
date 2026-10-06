@@ -361,5 +361,6 @@
             return (...args) => { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), delay); };
         }
     </script>
+@include('partials.footer-scripts')
 </body>
 </html>

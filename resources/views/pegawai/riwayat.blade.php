@@ -207,5 +207,6 @@
             loadRiwayat();
         });
     </script>
+@include('partials.footer-scripts')
 </body>
 </html>

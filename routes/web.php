@@ -300,7 +300,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn'])->middleware('role:permission:module_pos');
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
     Route::put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update'])->middleware('role:permission:module_pos');
-    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos');
+    Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos,permission:module_antrean');
 
     // ===== B4: Customer Receivable Settlement =====
     // Kasir: pay receivables, view open bon, card settlement (all roles via kasir group)

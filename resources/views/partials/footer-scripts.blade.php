@@ -92,6 +92,45 @@
     };
 </script>
 
+<script>
+    // F-04: Central fetch wrapper — add Accept: application/json for same-origin requests
+    // that don't already carry an Accept header. This prevents Laravel from returning
+    // 302 + HTML on validation failures (which causes "Unexpected token '<'" parse errors).
+    // Does NOT touch cross-origin requests, does NOT override existing Accept.
+    // Never sets Content-Type (browser sets multipart for FormData automatically).
+    (function() {
+        const originalFetch = window.fetch;
+        window.fetch = function(input, init) {
+            const url = typeof input === 'string' ? input : (input instanceof Request ? input.url : '');
+            // Same-origin: relative URLs OR absolute URLs on same origin
+            const sameOrigin = url && (
+                !/^https?:\/\//i.test(url) ||
+                (window.location.origin && url.startsWith(window.location.origin))
+            );
+
+            if (sameOrigin) {
+                init = init || {};
+                const headers = init.headers;
+
+                if (headers instanceof Headers) {
+                    if (!headers.has('Accept')) {
+                        headers.set('Accept', 'application/json');
+                    }
+                } else if (headers && typeof headers === 'object') {
+                    const hasAccept = Object.keys(headers).some(k => k.toLowerCase() === 'accept');
+                    if (!hasAccept) {
+                        init.headers = Object.assign({}, headers, { 'Accept': 'application/json' });
+                    }
+                } else {
+                    init.headers = { 'Accept': 'application/json' };
+                }
+            }
+
+            return originalFetch(input, init);
+        };
+    })();
+</script>
+
 <!-- Profile & Avatar Synchronization -->
 <script>
     document.addEventListener("DOMContentLoaded", () => {
