@@ -1319,7 +1319,7 @@ function renderTable() {
             });
 
             if (!items.length) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Masukkan minimal 1 item dengan kuantitas retur > 0.' });
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Isi jumlah retur minimal 1 item.' });
                 return;
             }
 
