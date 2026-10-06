@@ -369,7 +369,9 @@
                 form.append('description', desc);
                 form.append('category', category);
                 form.append('amount', amount);
-                form.append('entity_id', entity_id);
+                if (entity_id) {
+                    form.append('entity_id', entity_id);
+                }
                 form.append('allocation_type', allocation_type);
                 form.append('expense_date', new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0]);
                 if (fileInput.files && fileInput.files[0]) {
