@@ -150,7 +150,11 @@
 
             list.innerHTML = receivables.map(r => {
                 totalReceivables += parseFloat(r.outstanding || 0);
-                const isCard = r.has_card_outstanding || false;
+                const arOutstanding = parseFloat(r.ar_outstanding || 0);
+                const cardOutstanding = parseFloat(r.card_outstanding || 0);
+                const showPay = arOutstanding > 0;
+                const showSettlement = cardOutstanding > 0;
+                const cardLabel = showSettlement ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu: Rp' + formatRp(cardOutstanding) + '</span>' : '';
                 return `
                 <div class="p-4 hover:bg-slate-50 transition-colors">
                     <div class="flex justify-between items-start">
@@ -163,14 +167,15 @@
                             <div class="mt-2 flex gap-3 text-xs">
                                 <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">${r.bon_status}</span>
                                 <span class="text-slate-400">Total: Rp${formatRp(r.grand_total)}</span>
+                                ${cardLabel}
                             </div>
                         </div>
                         <div class="flex gap-1">
-                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            ${showPay ? `<button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.ar_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
                                 Bayar
-                            </button>
-                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
+                            </button>` : ''}
+                            ${showSettlement ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 Settlement
                             </button>` : ''}

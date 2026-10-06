@@ -173,8 +173,11 @@
                 const ageDays = Math.floor(r.age_days || 0);
                 const ageText = ageDays === 0 ? 'hari ini' : ageDays + ' hari';
                 const ageClass = ageDays > 30 ? 'text-rose-600 font-bold' : (ageDays > 7 ? 'text-amber-600' : 'text-emerald-600');
-                const isCard = r.has_card_outstanding || false;
-                const cardLabel = isCard ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu</span>' : '';
+                const arOutstanding = parseFloat(r.ar_outstanding || 0);
+                const cardOutstanding = parseFloat(r.card_outstanding || 0);
+                const showPay = arOutstanding > 0;
+                const showSettlement = cardOutstanding > 0;
+                const cardLabel = showSettlement ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu: Rp' + formatRp(cardOutstanding) + '</span>' : '';
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}</td>
@@ -187,11 +190,11 @@
                     <td class="px-4 py-3 text-center">${r.payment_method}</td>
                     <td class="px-4 py-3">
                         <div class="flex gap-1 justify-center">
-                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            ${showPay ? `<button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.ar_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
                                 Bayar
-                            </button>
-                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
+                            </button>` : ''}
+                            ${showSettlement ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 Settlement
                             </button>` : ''}
