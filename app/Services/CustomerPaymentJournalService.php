@@ -105,61 +105,86 @@ class CustomerPaymentJournalService
 
     /**
      * Hitung outstanding piutang untuk sebuah sale.
-     * Outstanding = receivable part - Σ customer payments.
+     *
+     * Two receivable pools:
+     *   AR pool (1-1210 Piutang Usaha) — settled by ordinary customer payments.
+     *   Card pool (1-1220 Piutang KPK)        — settled by card settlements.
+     *
+     * AR receivable:
      *   - lunas (non-kredit): 0
-     *   - hutang: grand_total
-     *   - dp/pending: grand_total - down_payment
-     *   - kredit: grand_total (card company receivable)
-     *   - split_payments with kredit part: kredit part amount only
-     *   - Card settlement payments are tracked via CustomerPayment table
-     *     (type from settle-card endpoint).
+     *   - hutang/dp/pending: grand_total - down_payment (the unpaid remainder)
+     * Card receivable:
+     *   - single kredit sale: grand_total
+     *   - split sale with kredit parts: Σ kredit part amounts
+     *
+     * Ordinary payments reduce the AR pool; card settlements reduce the card pool.
      */
     public function outstandingFor(Sale $sale): array
     {
-        $grandTotal = (float) $sale->grand_total;
+        $grandTotal  = (float) $sale->grand_total;
         $downPayment = (float) ($sale->down_payment ?? 0);
 
-        // Determine receivable amount
-        if ($sale->split_payments) {
-            // Split sale: only the kredit parts create card receivables (1-1220).
-            // Other parts are paid immediately (cash/bank), so no customer receivable.
-            $kreditParts = collect($sale->split_payments)
+        // --- Compute card receivable (1-1220) ---
+        if ($sale->payment_method === 'kredit' && !$sale->split_payments) {
+            $cardReceivable = $grandTotal;
+        } elseif ($sale->split_payments) {
+            $cardReceivable = (float) collect($sale->split_payments)
                 ->where('method', 'kredit')
                 ->sum('amount');
-            $receivable = (float) $kreditParts;
-        } elseif ($sale->payment_method === 'kredit') {
-            // Single kredit sale: seluruh grand_total adalah piutang kartu
-            $receivable = $grandTotal;
-        } elseif ($sale->bon_status === 'lunas') {
-            $receivable = 0.0;
         } else {
-            // hutang/dp/pending: receivable = grand_total - down_payment yang sudah dibayar
-            $receivable = max(0, $grandTotal - $downPayment);
+            $cardReceivable = 0.0;
         }
 
-        $totalPaid = (float) CustomerPayment::where('sale_id', $sale->id)->sum('amount');
-        $outstanding = max(0, $receivable - $totalPaid);
+        // --- Compute AR receivable (1-1210) ---
+        if ($sale->payment_method === 'kredit' && !$sale->split_payments) {
+            $arReceivable = 0.0;
+        } elseif ($sale->bon_status === 'lunas') {
+            $arReceivable = 0.0;
+        } else {
+            // For DP/hutang/pending: AR = grand_total - down_payment
+            $arReceivable = max(0, $grandTotal - $downPayment);
+        }
 
+        // --- Total receivable (both pools) ---
+        $receivable = $arReceivable + $cardReceivable;
+
+        // --- Payments: split into card settlements and ordinary ---
         $payments = CustomerPayment::where('sale_id', $sale->id)
             ->orderBy('paid_at', 'desc')
             ->get()
             ->map(fn ($p) => [
-                'id'            => $p->id,
-                'amount'        => (float) $p->amount,
-                'paid_at'       => $p->paid_at?->format('d/m/Y'),
-                'account_code'  => $p->account_code,
-                'notes'         => $p->notes,
+                'id'                 => $p->id,
+                'amount'             => (float) $p->amount,
+                'paid_at'            => $p->paid_at?->format('d/m/Y'),
+                'account_code'       => $p->account_code,
+                'is_card_settlement' => (bool) $p->is_card_settlement,
+                'notes'              => $p->notes,
             ]);
 
+        $cardPaid   = (float) CustomerPayment::where('sale_id', $sale->id)
+            ->where('is_card_settlement', true)->sum('amount');
+        $arPaid     = (float) CustomerPayment::where('sale_id', $sale->id)
+            ->where('is_card_settlement', false)->sum('amount');
+
+        $cardOutstanding = max(0, $cardReceivable - $cardPaid);
+        $arOutstanding   = max(0, $arReceivable - $arPaid);
+        $totalPaid       = $cardPaid + $arPaid;
+        $outstanding     = max(0, $receivable - $totalPaid);
+
         return [
-            'sale_id'      => $sale->id,
-            'invoice'      => $sale->invoice_number,
-            'grand_total'  => $grandTotal,
-            'receivable'   => $receivable,
-            'paid'         => $totalPaid,
-            'outstanding'  => $outstanding,
-            'bon_status'   => $sale->bon_status,
-            'payments'     => $payments,
+            'sale_id'           => $sale->id,
+            'invoice'           => $sale->invoice_number,
+            'grand_total'       => $grandTotal,
+            'receivable'        => $receivable,
+            'ar_receivable'     => $arReceivable,
+            'card_receivable'   => $cardReceivable,
+            'paid'              => $totalPaid,
+            'outstanding'       => $outstanding,
+            'ar_outstanding'    => $arOutstanding,
+            'card_outstanding'  => $cardOutstanding,
+            'bon_status'        => $sale->bon_status,
+            'payment_method'    => $sale->payment_method,
+            'payments'          => $payments,
         ];
     }
 

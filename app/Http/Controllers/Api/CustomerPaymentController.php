@@ -56,11 +56,14 @@ class CustomerPaymentController extends Controller
         }
 
         // Filter by bon_status (hutang, dp, pending, kredit)
+        $kreditFilter = false;
         if ($bonStatus = $request->query('bon_status')) {
             $allowed = ['hutang', 'dp', 'pending', 'kredit'];
             if (in_array($bonStatus, $allowed)) {
                 if ($bonStatus === 'kredit') {
-                    $query->where('payment_method', 'kredit');
+                    // kredit filter = "has open card amount" (single kredit or split with kredit part)
+                    // Applied at application level after outstandingFor() (see below).
+                    $kreditFilter = true;
                 } else {
                     $query->where('bon_status', $bonStatus);
                 }
@@ -68,15 +71,14 @@ class CustomerPaymentController extends Controller
         }
 
         // Filter by payment method (cash, debit, kredit)
+        $kreditMethodFilter = false;
         if ($method = $request->query('method')) {
             $allowedMethods = ['cash', 'debit', 'kredit'];
             if (in_array($method, $allowedMethods)) {
                 if ($method === 'kredit') {
-                    // F-33: Include single kredit sales AND split sales with kredit parts
-                    $query->where(function ($q) {
-                        $q->where('payment_method', 'kredit')
-                          ->orWhereNotNull('split_payments');
-                    });
+                    // method=kredit = "has open card amount" (single kredit or split with kredit part)
+                    // Applied at application level after outstandingFor() (see below).
+                    $kreditMethodFilter = true;
                 } else {
                     $query->where('payment_method', $method);
                 }
@@ -98,28 +100,42 @@ class CustomerPaymentController extends Controller
 
         $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
 
-        $data = $sales->map(function ($sale) {
+        $data = $sales->map(function ($sale) use ($kreditFilter, $kreditMethodFilter) {
             $os = $this->paymentJournalService->outstandingFor($sale);
             return [
-                'sale_id'      => $sale->id,
-                'invoice_number'=> $sale->invoice_number,
-                'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
-                'customer_phone'=> $sale->customer_phone ?? $sale->customer?->phone ?? '',
-                'grand_total'   => (float) $sale->grand_total,
-                'down_payment'  => (float) ($sale->down_payment ?? 0),
-                'receivable'    => $os['receivable'],
-                'outstanding'   => $os['outstanding'],
-                'bon_status'    => $sale->bon_status,
-                'payment_method'=> $sale->payment_method,
-                'split_payments'=> $sale->split_payments,
-                'created_at'    => $sale->created_at?->format('d/m/Y H:i'),
-                'age_days'      => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
+                'sale_id'             => $sale->id,
+                'invoice_number'      => $sale->invoice_number,
+                'customer_name'       => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
+                'customer_phone'      => $sale->customer_phone ?? $sale->customer?->phone ?? '',
+                'grand_total'         => (float) $sale->grand_total,
+                'down_payment'        => (float) ($sale->down_payment ?? 0),
+                'receivable'          => $os['receivable'],
+                'ar_receivable'       => $os['ar_receivable'],
+                'card_receivable'     => $os['card_receivable'],
+                'outstanding'         => $os['outstanding'],
+                'ar_outstanding'      => $os['ar_outstanding'],
+                'card_outstanding'    => $os['card_outstanding'],
+                'bon_status'          => $sale->bon_status,
+                'payment_method'      => $sale->payment_method,
+                'split_payments'      => $sale->split_payments,
+                'has_card_outstanding'=> $os['card_outstanding'] > 0.01,
+                'created_at'          => $sale->created_at?->format('d/m/Y H:i'),
+                'age_days'            => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
             ];
         })->filter(function ($item) {
             // Only show open receivables (outstanding > 0).
             // Kredit sales that have been fully settled (outstanding = 0) are excluded.
             return $item['outstanding'] > 0.01;
-        })->values(); // Re-index after filtering
+        });
+
+        // R2: Both method=kredit and bon_status=kredit mean "has open card amount"
+        if ($kreditFilter || $kreditMethodFilter) {
+            $data = $data->filter(function ($item) {
+                return $item['has_card_outstanding'];
+            });
+        }
+
+        $data = $data->values()->toArray(); // Re-index after filtering
 
         return response()->json([
             'success' => true,
@@ -159,29 +175,40 @@ class CustomerPaymentController extends Controller
 
             $sale = Sale::lockForUpdate()->findOrFail($request->sale_id);
 
-            // Hitung outstanding
+            // Hitung outstanding - ordinary payments only affect AR pool (1-1210)
             $os = $this->paymentJournalService->outstandingFor($sale);
-            $outstanding = (float) $os['outstanding'];
+            $arOutstanding = (float) $os['ar_outstanding'];
 
             $amount = (float) $request->amount;
 
-            // Reject overpayment
-            if ($amount > $outstanding + 0.01) {
+            // Reject if no AR receivable available to pay
+            if ($arOutstanding <= 0) {
                 DB::rollBack();
                 return response()->json([
-                    'success'    => false,
-                    'message'    => 'Pembayaran melebihi sisa piutang yang tersedia.',
-                    'outstanding' => $outstanding,
+                    'success'     => false,
+                    'message'     => 'Tidak ada piutang usaha yang dapat dibayar.',
+                    'ar_outstanding' => $arOutstanding,
                 ], 422);
             }
 
-            // Buat payment record
+            // Reject overpayment of AR amount
+            if ($amount > $arOutstanding + 0.01) {
+                DB::rollBack();
+                return response()->json([
+                    'success'      => false,
+                    'message'      => 'Pembayaran melebihi sisa piutang usaha yang tersedia.',
+                    'ar_outstanding' => $arOutstanding,
+                ], 422);
+            }
+
+             // Buat payment record (ordinary AR payment, NOT a card settlement)
             $payment = CustomerPayment::create([
                 'sale_id'            => $sale->id,
                 'amount'             => $amount,
-                'outstanding_before' => $outstanding,
+                'outstanding_before' => $arOutstanding,
                 'paid_at'            => $request->paid_at,
                 'account_code'       => $request->account_code,
+                'is_card_settlement' => false,
                 'notes'              => $request->notes,
                 'created_by'         => Auth::id(),
             ]);
@@ -201,9 +228,11 @@ class CustomerPaymentController extends Controller
                 'success' => true,
                 'message' => 'Pembayaran piutang berhasil disimpan.',
                 'data'   => [
-                    'payment_id' => $payment->id,
-                    'outstanding' => (float) $osAfter['outstanding'],
-                    'bon_status'  => $sale->fresh()->bon_status,
+                    'payment_id'     => $payment->id,
+                    'outstanding'    => (float) $osAfter['outstanding'],
+                    'ar_outstanding' => (float) $osAfter['ar_outstanding'],
+                    'card_outstanding' => (float) $osAfter['card_outstanding'],
+                    'bon_status'     => $sale->fresh()->bon_status,
                 ],
             ], 201);
         } catch (JournalException $e) {
@@ -245,10 +274,13 @@ class CustomerPaymentController extends Controller
 
             $sale = Sale::lockForUpdate()->findOrFail($request->sale_id);
 
-            // F-33: Allow settlement for any sale that has kredit receivable
-                // (single kredit sale or split sale with kredit parts).
+            // F-33: Settlement only applies to card receivable pool (1-1220).
+            // Ordinary payments cannot settle card amounts, and card settlements
+            // cannot exceed the card-outstanding amount.
             $os = $this->paymentJournalService->outstandingFor($sale);
-            if ($os['receivable'] <= 0 || $os['outstanding'] <= 0) {
+            $cardOutstanding = (float) $os['card_outstanding'];
+
+            if ($cardOutstanding <= 0) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
@@ -259,7 +291,6 @@ class CustomerPaymentController extends Controller
             $fee = (float) ($request->fee_amount ?? 0);
             $amountReceived = (float) $request->amount_received;
             $bankNet = $amountReceived - $fee;
-            $outstanding = (float) $os['outstanding'];
 
             // Validasi fee tidak boleh melebihi amount_received
             if ($fee > $amountReceived) {
@@ -271,12 +302,12 @@ class CustomerPaymentController extends Controller
             }
 
             // F-33: Reject over-settlement
-            if ($amountReceived > $outstanding + 0.01) {
+            if ($amountReceived > $cardOutstanding + 0.01) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Jumlah settlement melebihi piutang kartu kredit yang tersisa.',
-                    'outstanding' => $outstanding,
+                    'card_outstanding' => $cardOutstanding,
                 ], 422);
             }
 
@@ -284,9 +315,10 @@ class CustomerPaymentController extends Controller
             $payment = CustomerPayment::create([
                 'sale_id'            => $sale->id,
                 'amount'             => $amountReceived,
-                'outstanding_before' => $outstanding,
+                'outstanding_before' => $cardOutstanding,
                 'paid_at'            => $request->settled_at,
                 'account_code'       => $request->bank_account_code,
+                'is_card_settlement' => true,
                 'notes'              => $request->notes . ($fee > 0 ? " | Fee: Rp" . number_format($fee, 2, ',', '.') : ''),
                 'created_by'         => Auth::id(),
             ]);
@@ -311,12 +343,14 @@ class CustomerPaymentController extends Controller
                 'success' => true,
                 'message' => 'Settlement kartu kredit berhasil disimpan.',
                 'data'   => [
-                    'settlement_id'  => $payment->id,
-                    'sale_id'        => $sale->id,
-                    'bank_net'       => $bankNet,
-                    'fee_amount'     => $fee,
-                    'bon_status'     => $bonStatus,
-                    'outstanding'    => (float) $osAfter['outstanding'],
+                    'settlement_id'   => $payment->id,
+                    'sale_id'         => $sale->id,
+                    'bank_net'        => $bankNet,
+                    'fee_amount'      => $fee,
+                    'outstanding'     => (float) $osAfter['outstanding'],
+                    'ar_outstanding'  => (float) $osAfter['ar_outstanding'],
+                    'card_outstanding'=> (float) $osAfter['card_outstanding'],
+                    'bon_status'      => $bonStatus,
                 ],
             ], 201);
         } catch (JournalException $e) {
