@@ -97,18 +97,18 @@
                             <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                        <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
-                                        <th class="px-3 py-3" data-field="name" data-type="text">Nama Staf</th>
-                                        <th class="px-3 py-3" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
-                                        <th class="px-3 py-3 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
-                                        <th class="px-3 py-3 text-center" data-field="commission_percent" data-type="number">Komisi</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Hadir</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Izin</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Sakit</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Alfa</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Kasbon</th>
-                                        <th class="px-3 py-3 text-right" data-readonly>Gaji Lalu</th>
-                                        <th class="px-3 py-3 text-center" data-readonly>Aksi</th>
+                                        <th class="px-2 py-1.5 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama Staf</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
+                                        <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
+                                        <th class="px-2 py-1.5 text-center" data-field="commission_percent" data-type="number">Komisi</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Hadir</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Izin</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Sakit</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Alfa</th>
+                                        <th class="px-2 py-1.5 text-center" data-readonly>Kasbon</th>
+                                        <th class="px-2 py-1.5 text-right" data-readonly>Gaji Lalu</th>
+                                        <th class="px-2 py-1.5 text-center min-w-[80px]" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="employee-table-body" class="divide-y divide-slate-50 font-medium">
@@ -540,20 +540,20 @@
                     if (!e.target.closest('button, input, td[data-field]')) openTimeline(emp.id);
                 };
                 tr.innerHTML = `
-                    <td class="px-3 py-4" onclick="event.stopPropagation()">
+                    <td class="px-2 py-3" onclick="event.stopPropagation()">
                         <input type="checkbox" class="employee-row-check" onchange="updateCopySelectedEmployeeState()">
                     </td>
-                    <td class="px-3 py-4 text-slate-800 font-semibold text-sm" data-field="name">${emp.name}</td>
-                    <td class="px-3 py-4 text-slate-500 text-xs" data-field="position">${emp.position}</td>
-                    <td class="px-3 py-4 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
-                    <td class="px-3 py-4 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
-                    <td class="px-3 py-4 text-center font-extrabold text-sm ${hadirColor}">${att.Hadir}</td>
-                    <td class="px-3 py-4 text-center font-extrabold text-sm ${izinColor}">${att.Izin}</td>
-                    <td class="px-3 py-4 text-center font-extrabold text-sm ${sakitColor}">${att.Sakit}</td>
-                    <td class="px-3 py-4 text-center font-extrabold text-sm ${alfaColor}">${att.Alfa}</td>
-                    <td class="px-3 py-4 text-center text-xs">${kasbonBadge}</td>
-                    <td class="px-3 py-4 text-right text-xs">${lastPay}</td>
-                    <td class="px-3 py-4 text-center text-xs whitespace-nowrap employee-row-actions">
+                    <td class="px-2 py-3 text-slate-800 font-semibold text-sm min-w-0 truncate" data-field="name">${emp.name}</td>
+                    <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="position">${emp.position}</td>
+                    <td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
+                    <td class="px-2 py-3 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
+                    <td class="px-2 py-3 text-center font-extrabold text-sm ${hadirColor}">${att.Hadir}</td>
+                    <td class="px-2 py-3 text-center font-extrabold text-sm ${izinColor}">${att.Izin}</td>
+                    <td class="px-2 py-3 text-center font-extrabold text-sm ${sakitColor}">${att.Sakit}</td>
+                    <td class="px-2 py-3 text-center font-extrabold text-sm ${alfaColor}">${att.Alfa}</td>
+                    <td class="px-2 py-3 text-center text-xs">${kasbonBadge}</td>
+                    <td class="px-2 py-3 text-right text-xs">${lastPay}</td>
+                    <td class="px-2 py-3 text-center text-xs whitespace-nowrap min-w-[80px] employee-row-actions">
                         <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline">Hapus</button>
                     </td>
                 `;
