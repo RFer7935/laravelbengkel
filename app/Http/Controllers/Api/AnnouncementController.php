@@ -69,8 +69,8 @@ class AnnouncementController extends Controller
     public function update(Request $request, Announcement $announcement): JsonResponse
     {
         $validated = $request->validate([
-            'title' => 'sometimes|string|max:255',
-            'content' => 'sometimes|string',
+            'title' => 'required|string|max:255',
+            'content' => 'required|string',
             'target_roles' => 'nullable|array',
             'target_roles.*' => 'string',
             'is_active' => 'boolean',

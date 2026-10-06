@@ -115,15 +115,16 @@ class ProductController extends Controller
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
         $validated['is_flagged_for_alert'] = $validated['is_flagged_for_alert'] ?? true;
 
+        // F-13: Include hpp/is_original in the initial create so no extra save()
+        // triggers a spurious 'updated' audit log.
+        $validated['is_original'] = $isOriginal;
+        if ($hpp !== null) {
+            $validated['hpp_encrypted'] = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
+        }
+
         $this->assertNoConversionDuplicatesOrCycles($unitConversions);
 
         $product = Product::create($validated);
-
-        if ($hpp !== null) {
-            $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
-        }
-        $product->is_original = $isOriginal;
-        $product->save();
 
         foreach ($barcodes as $barcode) {
             $product->barcodes()->create(['barcode' => $barcode]);
@@ -142,8 +143,12 @@ class ProductController extends Controller
         }
 
         $product->load(['barcodes', 'aliases']);
-        $product->rebuildSearchText();
-        $product->save();
+
+        // F-13: Use saveQuietly to rebuild search_text without triggering an audit log.
+        if ($barcodes || $aliases || $motorcycleTypeIds || $unitConversions) {
+            $product->rebuildSearchText();
+            $product->saveQuietly();
+        }
 
         $product->load(self::MASTER_RELATIONS);
 
@@ -305,17 +310,16 @@ class ProductController extends Controller
             $this->assertNoConversionDuplicatesOrCycles($unitConversions);
         }
 
-        if (!empty($validated)) {
-            $product->update($validated);
-        }
-
+        // F-13: Handle hpp and is_original as part of the main update to avoid extra audit logs.
         if ($hpp !== null) {
-            $product->hpp_encrypted = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
-            $product->save();
+            $validated['hpp_encrypted'] = \Illuminate\Support\Facades\Crypt::encryptString((string) $hpp);
         }
         if ($isOriginal !== null) {
-            $product->is_original = $isOriginal;
-            $product->save();
+            $validated['is_original'] = $isOriginal;
+        }
+
+        if (!empty($validated)) {
+            $product->update($validated);
         }
 
         if ($barcodes !== null) {
@@ -343,6 +347,8 @@ class ProductController extends Controller
             }
         }
 
+        // F-13: Use saveQuietly to rebuild search_text without triggering an extra audit log.
+
         // Handle title -> write to ProductDetail default variant.
         // 'title' => 'sometimes|nullable' so the client may send title:null to clear.
         // array_key_exists distinguishes "field absent = leave unchanged" from "null = empty it".
@@ -358,7 +364,7 @@ class ProductController extends Controller
 
         $product->load(['barcodes', 'aliases']);
         $product->rebuildSearchText();
-        $product->save();
+        $product->saveQuietly();
 
         $product->load(self::MASTER_RELATIONS);
 
