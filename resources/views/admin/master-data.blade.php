@@ -162,7 +162,7 @@
                     </div>
 
                     <!-- Lokasi Rak -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
@@ -171,15 +171,14 @@
 <table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
-                                        <th class="px-3 py-2" data-field="code" data-type="text">Kode</th>
-                                        <th class="px-3 py-2" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
-                                        <th class="px-3 py-2" data-field="description" data-type="text">Deskripsi</th>
-                                        <th class="px-2 py-2 text-center" data-readonly>Foto</th>
+                                        <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
+                                        <th class="px-2 py-2 text-center min-w-[100px]" data-field="description" data-type="text">Deskripsi & Foto</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-rak-body">
-                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -187,7 +186,7 @@
                     </div>
 
                     <!-- Supplier -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
@@ -196,15 +195,13 @@
 <table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/suppliers">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
-                                        <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
-                                        <th class="px-3 py-2" data-field="contact_person" data-type="text">Contact Person</th>
-                                        <th class="px-3 py-2" data-field="phone" data-type="text">Phone</th>
-                                        <th class="px-3 py-2" data-field="address" data-type="text">Alamat</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="contact_person" data-type="text">Contact Info</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-supplier-body">
-                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1478,21 +1475,34 @@
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
                     const photoBtn = item.image_path || item.image_url
                         ? `<button onclick="openImagePreviewModal('${item.image_path || item.image_url}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
-                        : '<span class="text-slate-400">–</span>';
+                        : '<span class="text-slate-400 text-xs">–</span>';
+                    const descText = item.description || '-';
                     return `<tr data-id="${id}">
-                        <td data-field="code" data-value="${item.code || ''}">${item.code || '-'}</td>
-                        <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}">${entityName}</td>
-                        <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center">${photoBtn}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td data-field="code" data-value="${item.code || ''}" class="min-w-0 whitespace-nowrap">${item.code || '-'}</td>
+                        <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}" class="min-w-0 truncate">${entityName}</td>
+                        <td class="px-2 py-1">
+                            <div class="text-xs">
+                                <div class="truncate font-medium text-slate-700">${descText}</div>
+                                <div class="text-slate-400 mt-0.5">${photoBtn}</div>
+                            </div>
+                        </td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
+                    const nameText = item.name || '-';
+                    const contactText = item.contact_person || '-';
+                    const phoneText = item.phone || '-';
+                    const addressText = item.address || '-';
                     return `<tr data-id="${id}">
-                        <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
-                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}">${item.contact_person || '-'}</td>
-                        <td data-field="phone" data-value="${item.phone ?? ''}">${item.phone || '-'}</td>
-                        <td data-field="address" data-value="${item.address ?? ''}">${item.address || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td data-field="name" data-value="${item.name || ''}" class="min-w-0 truncate">${nameText}</td>
+                        <td data-field="contact_person" data-value="${item.contact_person ?? ''}" class="min-w-0">
+                            <div class="text-xs">
+                                <div class="font-medium text-slate-700 truncate">${contactText}</div>
+                                <div class="text-slate-500 mt-0.5">${phoneText}</div>
+                                <div class="text-slate-400 text-[11px] truncate mt-0.5">${addressText}</div>
+                            </div>
+                        </td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
                     </tr>`;
                 }
                 return '';
@@ -1895,8 +1905,15 @@
             try {
                 const res = await fetch('/api/warehouse/entities');
                 const entities = await res.json();
+                // Show only active entities, but also keep the rack's current entity if deactivated
+                const activeEntities = entities.filter(e => e.is_active !== false);
+                const currentEntityId = rack.entity_id;
+                const currentIsDeactivated = entities.find(e => e.id == currentEntityId && e.is_active === false);
+                const displayEntities = currentIsDeactivated
+                    ? [...activeEntities, currentIsDeactivated]
+                    : activeEntities;
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>' +
-                    entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+                    displayEntities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
                 select.value = rack.entity_id || '';
             } catch(e) {
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>';
@@ -2017,7 +2034,7 @@
                 const res = await fetch('/api/warehouse/entities');
                 const entities = await res.json();
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>' +
-                    entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+                    entities.filter(e => e.is_active !== false).map(e => `<option value="${e.id}">${e.name}</option>`).join('');
             } catch(e) {
                 select.innerHTML = '<option value="">-- Tanpa Gudang (Umum) --</option>';
             }
@@ -2826,6 +2843,10 @@
 
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
+            if (!bundles || bundles.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
+                return;
+            }
             tbody.innerHTML = bundles.map(b => {
                 const compNames = (b.components || []).map(c =>
                     c.component_product?.name || '?'

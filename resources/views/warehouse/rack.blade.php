@@ -18,7 +18,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                     </svg>
-                    <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Form Pemindahan Stok Rak</h2>
+                    <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Pindahkan Produk ke Rak Lain</h2>
                 </div>
 
                 <!-- Input Fields Grid -->
@@ -45,17 +45,7 @@
                             class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-500">
                     </div>
 
-                    <!-- 3. Qty yang Dipindahkan -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jumlah (Qty) Dipindahkan</label>
-                        <div class="relative flex items-center">
-                            <input type="number" id="qty_pindah" value="1" min="1" max="20" required
-                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
-                            <span class="absolute right-4 text-xs font-bold text-slate-400" id="unit_label">Liter</span>
-                        </div>
-                    </div>
-
-                    <!-- 4. Lokasi Tujuan -->
+                    <!-- 3. Lokasi Tujuan -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Lokasi Rak Tujuan</label>
                         <div class="relative">
@@ -92,7 +82,7 @@
                     </a>
                     <button type="button" onclick="submitPerpindahan()"
                         class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-3 px-8 rounded-xl text-xs shadow-md shadow-emerald-950/10 hover:shadow-lg transition-all cursor-pointer">
-                        Proses Perpindahan
+                        Pindahkan Produk
                     </button>
                 </div>
             </div>
@@ -310,13 +300,9 @@
             selectedProduct = products.find(p => p.id == id);
 
             const infoEl = document.getElementById('info_stok_asal');
-            const qtyInput = document.getElementById('qty_pindah');
-            const unitLabel = document.getElementById('unit_label');
 
             if (!selectedProduct) {
                 infoEl.value = 'Pilih produk terlebih dahulu';
-                if (qtyInput) qtyInput.value = 1;
-                if (unitLabel) unitLabel.textContent = 'Pcs';
                 return;
             }
 
@@ -324,12 +310,6 @@
             const unit = selectedProduct.base_unit || 'Pcs';
             const rak = selectedProduct.rack_location || '-';
             infoEl.value = rak + ' — Stok: ' + stok + ' ' + unit;
-
-            if (qtyInput) {
-                qtyInput.value = 1;
-                qtyInput.max = Math.max(stok, 1);
-            }
-            if (unitLabel) unitLabel.textContent = unit;
         }
 
         async function submitPerpindahan() {
@@ -349,7 +329,7 @@
                 return;
             }
 
-            const confirmed = await SwalConfirm('Pindahkan Produk?', `Pindahkan ${selectedProduct.name} ke rak tujuan?`, 'question', 'Pindahkan');
+            const confirmed = await SwalConfirm('Pindahkan produk ke rak lain?', `Produk ${selectedProduct.name} akan dipindahkan ke rak yang ditentukan.`, 'question', 'Pindahkan');
             if (!confirmed) return;
 
             try {

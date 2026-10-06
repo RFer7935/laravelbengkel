@@ -1319,7 +1319,7 @@ function renderTable() {
             });
 
             if (!items.length) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Masukkan minimal 1 item dengan kuantitas retur > 0.' });
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Isi jumlah retur minimal 1 item.' });
                 return;
             }
 
@@ -1413,13 +1413,13 @@ function renderTable() {
             const currentOs = row?.dataset?.outstanding;
 
             if (amount > parseFloat(currentOs || 0) + 0.01) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (Rp ${formatRupiah(currentOs || 0)}).` });
+                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (${formatRupiah(currentOs || 0)}).` });
                 return;
             }
 
             const confirmResult = await Swal.fire({
                 title: 'Konfirmasi Pembayaran',
-                text: `Bayar Rp ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
+                text: `Bayar ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#10b981',
@@ -1452,7 +1452,7 @@ function renderTable() {
                     closePayModal();
                     await loadReceivingHistory();
                 } else {
-                    const msg = data.message || (data.outstanding ? `Sisa utang: Rp ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
+                    const msg = data.message || (data.outstanding ? `Sisa utang: ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
                     await Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
                 }
             } catch (e) {
@@ -1470,7 +1470,20 @@ function renderTable() {
                 timerProgressBar: true,
                 customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' }
             });
-            return Toast.fire({ icon: type || msg, title: type ? msg : undefined });
+            if (type && ['error', 'success', 'warning', 'info', 'question'].includes(type)) {
+                return Toast.fire({ icon: type, title: msg });
+            }
+            // Keyword-based icon detection when type not passed
+            const lower = String(msg).toLowerCase();
+            let icon = 'info';
+            if (lower.includes('gagal') || lower.includes('error') || lower.includes('salah') || lower.includes('tidak') || lower.includes('melebihi') || lower.includes('habis') || lower.includes('kosong')) {
+                icon = 'error';
+            } else if (lower.includes('berhasil') || lower.includes('sukses') || lower.includes('disimpan') || lower.includes('diperbarui') || lower.includes('ditambahkan') || lower.includes('dihapus') || lower.includes('dibersihkan')) {
+                icon = 'success';
+            } else if (lower.includes('harap') || lower.includes('wajib') || lower.includes('pilih') || lower.includes('minimal') || lower.includes('maksimal') || lower.includes('perhatian') || lower.includes('kurang')) {
+                icon = 'warning';
+            }
+            return Toast.fire({ icon, title: msg });
         }
 
         // ── Init ──

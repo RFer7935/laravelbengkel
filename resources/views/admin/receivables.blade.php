@@ -13,7 +13,7 @@
         <div class="p-8 space-y-8">
             <!-- Toast message -->
             <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
                 <span id="toast-message" class="text-sm font-semibold"></span>
             </div>
 
@@ -173,8 +173,11 @@
                 const ageDays = Math.floor(r.age_days || 0);
                 const ageText = ageDays === 0 ? 'hari ini' : ageDays + ' hari';
                 const ageClass = ageDays > 30 ? 'text-rose-600 font-bold' : (ageDays > 7 ? 'text-amber-600' : 'text-emerald-600');
-                const isCard = r.has_card_outstanding || false;
-                const cardLabel = isCard ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu</span>' : '';
+                const arOutstanding = parseFloat(r.ar_outstanding || 0);
+                const cardOutstanding = parseFloat(r.card_outstanding || 0);
+                const showPay = arOutstanding > 0;
+                const showSettlement = cardOutstanding > 0;
+                const cardLabel = showSettlement ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu: Rp' + formatRp(cardOutstanding) + '</span>' : '';
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}</td>
@@ -187,11 +190,11 @@
                     <td class="px-4 py-3 text-center">${r.payment_method}</td>
                     <td class="px-4 py-3">
                         <div class="flex gap-1 justify-center">
-                            <button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.outstanding})"
+                            ${showPay ? `<button onclick="openPaymentModal(${r.sale_id}, '${r.invoice_number}', ${r.ar_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100">
                                 Bayar
-                            </button>
-                            ${isCard ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
+                            </button>` : ''}
+                            ${showSettlement ? `<button onclick="openCardModal(${r.sale_id}, '${r.invoice_number}', ${r.card_outstanding})"
                                 class="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100">
                                 Settlement
                             </button>` : ''}
@@ -260,14 +263,14 @@
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
-                    showToast(data.message || 'Pembayaran berhasil');
+                    showToast(data.message || 'Pembayaran berhasil', 'success');
                     loadAdminReceivables();
                     closePaymentModal();
                 } else {
-                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'), 'error');
                 }
             })
-            .catch(() => showToast('Error jaringan'));
+            .catch(() => showToast('Error jaringan', 'error'));
         }
 
         function openCardModal(saleId, invoice, outstanding) {
@@ -329,17 +332,33 @@
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
-                    showToast(data.message || 'Settlement berhasil');
+                    showToast(data.message || 'Settlement berhasil', 'success');
                     loadAdminReceivables();
                     closeCardModal();
                 } else {
-                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'));
+                    showToast(data.message || 'Gagal: ' + (data.details || 'Error'), 'error');
                 }
             })
-            .catch(() => showToast('Error jaringan'));
+            .catch(() => showToast('Error jaringan', 'error'));
         }
 
-        function showToast(msg) {
+        function showToast(msg, type) {
+            const dot = document.getElementById('toast-dot');
+            const colors = { error: 'bg-rose-400', success: 'bg-emerald-400', warning: 'bg-amber-400', info: 'bg-sky-400' };
+            let cls = colors.info;
+            if (type && colors[type]) {
+                cls = colors[type];
+            } else {
+                const lower = String(msg).toLowerCase();
+                if (lower.includes('gagal') || lower.includes('error') || lower.includes('salah') || lower.includes('tidak') || lower.includes('melebihi') || lower.includes('habis') || lower.includes('kosong')) {
+                    cls = colors.error;
+                } else if (lower.includes('berhasil') || lower.includes('sukses') || lower.includes('disimpan') || lower.includes('diperbarui') || lower.includes('ditambahkan') || lower.includes('dihapus') || lower.includes('dibersihkan')) {
+                    cls = colors.success;
+                } else if (lower.includes('harap') || lower.includes('wajib') || lower.includes('pilih') || lower.includes('minimal') || lower.includes('maksimal') || lower.includes('perhatian') || lower.includes('kurang')) {
+                    cls = colors.warning;
+                }
+            }
+            dot.className = 'w-2.5 h-2.5 rounded-full ' + cls;
             document.getElementById('toast-message').textContent = msg;
             document.getElementById('toast').classList.remove('hidden');
             setTimeout(() => document.getElementById('toast').classList.add('hidden'), 3000);
