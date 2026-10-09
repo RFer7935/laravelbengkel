@@ -2616,8 +2616,7 @@
                 document.getElementById("pos-motor-type").value = '';
                 document.getElementById("pos-phone").value = '';
                 selectedMechanic = null;
-                posMode = 'purchase';
-                if (typeof window.resetToPurchaseMode === "function") window.resetToPurchaseMode('purchase');
+                setMode('purchase'); // R5: UI mode ikut kembali ke Beli Langsung
                 updateReceiptCustomerDisplay();
             })
             .catch(err => {
@@ -2690,10 +2689,28 @@
                 if (clearBtn) clearBtn.classList.toggle("hidden", !selectedCustomer);
             }
 
+            // R5: mode + biaya jasa per tab. setMode() memakai variabel `posMode` (bukan window.posMode)
+            // dan menyetel UI; mode "purchase" mengosongkan jasa, jadi isian jasa dipulihkan SETELAH setMode.
+            function _applyService(t) {
+                const mode = (t && t.mode === "install") ? "install" : "purchase";
+                setMode(mode);
+                if (mode !== "install") return;
+                const fee = parseFloat(t.serviceFee) || 0;
+                const name = t.serviceName || "";
+                const taxable = t.serviceTaxable !== false;
+                const feeInput = document.getElementById("pos-service-fee");
+                const nameInput = document.getElementById("pos-service-name");
+                const taxCb = document.getElementById("pos-service-taxable");
+                if (feeInput) feeInput.value = fee;
+                if (nameInput) nameInput.value = name;
+                if (taxCb) taxCb.checked = taxable;
+                window.posServiceFee = fee;
+                window.posServiceName = name;
+                window.posServiceTaxable = taxable;
+            }
+
             function _syncGlobals(t) {
-                window.posMode = t.mode || "purchase";
-                window.posServiceFee = t.serviceFee || 0;
-                window.posServiceName = t.serviceName || "";
+                _applyService(t);
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
                 _applyCustomer(t);
@@ -2717,11 +2734,12 @@
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
-                t.mode = window.posMode || "purchase";
+                t.mode = posMode || "purchase";
                 t.activeTier = activeTier;
                 t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
+                t.serviceTaxable = window.posServiceTaxable !== false;
                 t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
                 t.notes = (window.POS && window.POS.notes) || "";
                 _collectCustomer(t);
@@ -2736,7 +2754,7 @@
                 try { const d = JSON.parse(raw); tabs = d.tabs || []; activeTabId = d.active || null; } catch { }
             }
             function _resetGlobals() {
-                window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
+                setMode("purchase"); // R5: juga mengosongkan biaya jasa/nama/saklar PPN jasa
                 window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
                 _applyCustomer(null);
                 cart = [];
@@ -2751,7 +2769,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
                     selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
@@ -2790,7 +2808,7 @@
             function resetActiveTab() {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
