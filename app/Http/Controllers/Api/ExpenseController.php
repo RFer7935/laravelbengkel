@@ -124,6 +124,10 @@ class ExpenseController extends Controller
 
     public function destroy(Expense $expense): JsonResponse
     {
+        if ($expense->status === 'approved') {
+            return response()->json(['message' => 'Pengeluaran yang sudah disetujui tidak bisa dihapus.'], 422);
+        }
+
         $expense->delete();
         return response()->json(['message' => 'Pengeluaran berhasil dihapus.']);
     }

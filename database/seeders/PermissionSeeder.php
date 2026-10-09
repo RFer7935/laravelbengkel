@@ -90,15 +90,14 @@ class PermissionSeeder extends Seeder
             $gudang->permissions()->sync($gudangPerms);
         }
 
-        // pegawai gets: dashboard pegawai + antrean (antrean/riwayat) + stok_pegawai (stok) + gudang (stok) + karyawan (attendance/kasbon)
+        // pegawai gets: dashboard pegawai + antrean (antrean/riwayat) + stok_pegawai (stok) + pajak_baca (tax read)
+        // module_gudang and module_karyawan removed (K15a) — pegawai no longer gets warehouse/admin privileges
         $pegawai = Role::where('name', 'pegawai')->first();
         if ($pegawai) {
             $pegawaiPerms = Permission::whereIn('name', [
                 'module_dashboard_pegawai',
                 'module_antrean',
                 'module_stok_pegawai',
-                'module_gudang',
-                'module_karyawan',
                 'module_pajak_baca',
             ])->pluck('id')->toArray();
             $pegawai->permissions()->sync($pegawaiPerms);
