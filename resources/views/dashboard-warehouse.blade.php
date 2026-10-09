@@ -927,6 +927,66 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ══════════════════════════════════════════════
     let trRowCount = 0;
 
+    // G4: search box for a product <select>. Filters the options locally by their label
+    // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
+    // The <select> keeps its id/class/onchange; Enter picks the first visible match.
+    function attachSelectSearch(sel, boxClass) {
+        if (!sel || sel.dataset.searchAttached === '1') return null;
+        sel.dataset.searchAttached = '1';
+        const box = document.createElement('input');
+        box.type = 'search';
+        box.autocomplete = 'off';
+        box.placeholder = 'Cari nama / SKU / barcode...';
+        box.setAttribute('aria-label', 'Cari produk');
+        box.className = boxClass;
+        sel.parentNode.insertBefore(box, sel);
+        let timer = null, seq = 0, serverIds = null;
+        const apply = () => {
+            const q = box.value.trim().toLowerCase();
+            let shown = 0;
+            Array.from(sel.options).forEach(o => {
+                if (!o.value) { o.hidden = false; return; }
+                const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
+                o.hidden = !match && o.value !== sel.value;
+                if (match) shown++;
+            });
+            box.title = q ? shown + ' produk cocok' : '';
+            box.classList.toggle('border-rose-300', !!q && shown === 0);
+        };
+        box.addEventListener('input', () => {
+            serverIds = null;
+            apply();
+            clearTimeout(timer);
+            const q = box.value.trim();
+            if (q.length < 3) return;
+            const my = ++seq;
+            timer = setTimeout(async () => {
+                try {
+                    const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (my !== seq || box.value.trim() !== q) return;
+                    const list = Array.isArray(data) ? data : (data.data || []);
+                    serverIds = new Set(list.map(p => String(p.id)));
+                    apply();
+                } catch (e) { /* local filter still applies */ }
+            }, 300);
+        });
+        box.addEventListener('keydown', e => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const first = Array.from(sel.options).find(o => o.value && !o.hidden);
+            if (first && sel.value !== first.value) {
+                sel.value = first.value;
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+        // Options may be rebuilt (e.g. after quick edit): re-apply the filter before opening.
+        sel.addEventListener('mousedown', apply);
+        sel.addEventListener('focus', apply);
+        return box;
+    }
+
     function addTrRow() {
         const tbody = document.getElementById('tr-items-tbody');
         const proto = document.getElementById('tr-row-prototype');
@@ -945,6 +1005,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             opt.value = p.id; opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
             prodSel.appendChild(opt);
         });
+        attachSelectSearch(prodSel, 'block w-32 mb-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] placeholder-slate-400 focus:outline-none focus:border-emerald-600');
 
         // Unit select
         const unitSel = clone.querySelector('.tr-unit');

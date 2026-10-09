@@ -429,6 +429,7 @@
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
                 populateSelect('prod_select', products, 'Pilih Produk', (p) => p.name + (p.sku ? ' (' + p.sku + ')' : ''));
+                attachSelectSearch(document.getElementById('prod_select'), 'w-full mb-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600');
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
@@ -461,6 +462,66 @@
             } catch (e) {
                 console.error('loadMasterData:', e);
             }
+        }
+
+        // G4: search box for a product <select>. Filters the options locally by their label
+        // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
+        // The <select> keeps its id/class/onchange; Enter picks the first visible match.
+        function attachSelectSearch(sel, boxClass) {
+            if (!sel || sel.dataset.searchAttached === '1') return null;
+            sel.dataset.searchAttached = '1';
+            const box = document.createElement('input');
+            box.type = 'search';
+            box.autocomplete = 'off';
+            box.placeholder = 'Cari nama / SKU / barcode...';
+            box.setAttribute('aria-label', 'Cari produk');
+            box.className = boxClass;
+            sel.parentNode.insertBefore(box, sel);
+            let timer = null, seq = 0, serverIds = null;
+            const apply = () => {
+                const q = box.value.trim().toLowerCase();
+                let shown = 0;
+                Array.from(sel.options).forEach(o => {
+                    if (!o.value) { o.hidden = false; return; }
+                    const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
+                    o.hidden = !match && o.value !== sel.value;
+                    if (match) shown++;
+                });
+                box.title = q ? shown + ' produk cocok' : '';
+                box.classList.toggle('border-rose-300', !!q && shown === 0);
+            };
+            box.addEventListener('input', () => {
+                serverIds = null;
+                apply();
+                clearTimeout(timer);
+                const q = box.value.trim();
+                if (q.length < 3) return;
+                const my = ++seq;
+                timer = setTimeout(async () => {
+                    try {
+                        const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (my !== seq || box.value.trim() !== q) return;
+                        const list = Array.isArray(data) ? data : (data.data || []);
+                        serverIds = new Set(list.map(p => String(p.id)));
+                        apply();
+                    } catch (e) { /* local filter still applies */ }
+                }, 300);
+            });
+            box.addEventListener('keydown', e => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const first = Array.from(sel.options).find(o => o.value && !o.hidden);
+                if (first && sel.value !== first.value) {
+                    sel.value = first.value;
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            // Options may be rebuilt (e.g. after quick edit): re-apply the filter before opening.
+            sel.addEventListener('mousedown', apply);
+            sel.addEventListener('focus', apply);
+            return box;
         }
 
         function populateSelect(id, data, placeholder, labelFn) {
