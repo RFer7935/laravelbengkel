@@ -346,7 +346,7 @@
                     </div>
                 </div>
                 <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs" data-editable data-resource="/api/sales">
+                    <table class="w-full text-xs" data-editable data-resource="/api/sales" data-paginate>
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left pb-3 pr-2" data-readonly>Invoice</th>
@@ -358,7 +358,7 @@
                             </tr>
                         </thead>
                         <tbody id="sales-today-body">
-                            <tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
+                            <tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -769,13 +769,13 @@
         function loadTodaySales() {
             const today = localToday();
             const tbody = document.getElementById('sales-today-body');
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
 
             fetch(`/api/sales?date=${today}`)
                 .then(r => r.json())
                 .then(sales => {
                     if (!sales || sales.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
+                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
                         return;
                     }
 
@@ -808,7 +808,7 @@
                     `).join('');
                 })
                 .catch(() => {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
                 });
         }
 
