@@ -157,3 +157,6 @@
         // Avatar handled via initials circle in Blade; no <img> sync needed.
     });
 </script>
+
+<!-- Paginasi tabel bersama: tabel bertanda data-paginate (public/js/table-pagination.js) -->
+<script src="{{ asset('js/table-pagination.js') }}?v={{ filemtime(public_path('js/table-pagination.js')) }}"></script>
