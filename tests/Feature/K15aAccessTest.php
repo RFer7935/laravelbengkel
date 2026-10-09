@@ -256,6 +256,6 @@ class K15aAccessTest extends TestCase
             ->deleteJson("/api/expenses/{$expense->id}");
 
         $res->assertStatus(422);
-        $this->assertStringContainsString('Pengeluaran yang sudah disetuju tidak bisa dihapus', $res->json('message'));
+        $this->assertStringContainsString('Pengeluaran yang sudah disetujui tidak bisa dihapus', $res->json('message'));
     }
 }
