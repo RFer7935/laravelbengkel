@@ -2565,12 +2565,41 @@
             let tabs = [];
             let activeTabId = null;
 
+            // P3: pelanggan + isian kartu "Informasi Pelanggan" disimpan per tab order
+            const CUSTOMER_FIELDS = {
+                customerName: "pos-customer-name",
+                customerPhone: "pos-phone",
+                plate: "pos-plate-number",
+                motor: "pos-motor-type",
+            };
+            function _collectCustomer(t) {
+                t.selectedCustomer = selectedCustomer || null;
+                Object.keys(CUSTOMER_FIELDS).forEach(k => {
+                    const el = document.getElementById(CUSTOMER_FIELDS[k]);
+                    t[k] = el ? el.value : "";
+                });
+            }
+            function _applyCustomer(t) {
+                selectedCustomer = (t && t.selectedCustomer) || null;
+                Object.keys(CUSTOMER_FIELDS).forEach(k => {
+                    const el = document.getElementById(CUSTOMER_FIELDS[k]);
+                    if (el) el.value = (t && t[k]) || "";
+                });
+                const search = document.getElementById("pos-customer-search");
+                if (search) search.value = "";
+                const dropdown = document.getElementById("customer-dropdown");
+                if (dropdown) dropdown.classList.add("hidden");
+                const clearBtn = document.getElementById("pos-customer-clear");
+                if (clearBtn) clearBtn.classList.toggle("hidden", !selectedCustomer);
+            }
+
             function _syncGlobals(t) {
                 window.posMode = t.mode || "purchase";
                 window.posServiceFee = t.serviceFee || 0;
                 window.posServiceName = t.serviceName || "";
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
+                _applyCustomer(t);
                 cart = t.cart ? t.cart.slice() : [];
                 window.POS = Object.assign(window.POS || {}, {
                     cart: cart, mode: t.mode, taxMode: t.taxMode,
@@ -2594,6 +2623,7 @@
                 t.serviceName = window.posServiceName || "";
                 t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
                 t.notes = (window.POS && window.POS.notes) || "";
+                _collectCustomer(t);
             }
             function _persist() {
                 const payload = { tabs: tabs, active: activeTabId };
@@ -2607,6 +2637,7 @@
             function _resetGlobals() {
                 window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
                 window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
+                _applyCustomer(null);
                 cart = [];
                 window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
@@ -2619,7 +2650,8 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                    selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
                 return id;
@@ -2658,6 +2690,7 @@
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
                 t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
                 updateTabVisuals();
