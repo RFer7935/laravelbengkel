@@ -571,7 +571,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                     </svg>
-                    <span>Simpan & Cetak</span>
+                    <span>Simpan Transaksi</span>
                 </button>
             </div>
         </div>
@@ -1151,7 +1151,9 @@
         }
 
         // ── Cetak Ulang Existing Sale ──
-        function printExistingSale(saleId) {
+        // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
+        // supaya pemblokir popup tidak menahannya setelah fetch async.
+        function printExistingSale(saleId, preOpenedWin) {
             fetch(`/api/sales/${saleId}`)
                 .then(r => r.json())
                 .then(sale => {
@@ -1159,7 +1161,11 @@
                         style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                     }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
-                    const printWin = window.open('', '_blank', 'width=400,height=600');
+                    const printWin = preOpenedWin || window.open('', '_blank', 'width=400,height=600');
+                    if (!printWin) {
+                        showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini.');
+                        return;
+                    }
                     const itemsHtml = (sale.items || []).map(item => `
                         <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
                         <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
@@ -1209,7 +1215,43 @@
                     printWin.focus();
                     printWin.print();
                 })
-                .catch(() => showToast('Gagal memuat data transaksi'));
+                .catch(() => {
+                    if (preOpenedWin) preOpenedWin.close();
+                    showToast('Gagal memuat data transaksi');
+                });
+        }
+
+        // R4: setelah transaksi tersimpan -> dialog dengan nomor invoice asli + "Cetak Struk" / "Tutup".
+        // Jendela cetak dibuka sinkron di listener klik tombol (bukan setelah promise) agar lolos pemblokir popup.
+        function showSavedSaleDialog(saleId, invoiceNumber) {
+            if (!window.Swal || !saleId) {
+                showToast("Transaksi tersimpan" + (invoiceNumber ? " (" + invoiceNumber + ")" : "") + ".");
+                return;
+            }
+            let printWin = null;
+            Swal.fire({
+                icon: 'success',
+                title: 'Transaksi tersimpan',
+                html: invoiceNumber ? `No. Invoice: <b>${invoiceNumber}</b>` : '',
+                showCancelButton: true,
+                confirmButtonText: 'Cetak Struk',
+                cancelButtonText: 'Tutup',
+                confirmButtonColor: '#005D3F',
+                cancelButtonColor: '#6b7280',
+                customClass: {
+                    popup: 'rounded-3xl p-6 shadow-2xl font-sans',
+                    confirmButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer',
+                    cancelButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer'
+                },
+                didOpen: () => {
+                    const btn = Swal.getConfirmButton();
+                    if (btn) btn.addEventListener('click', () => {
+                        printWin = window.open('', '_blank', 'width=400,height=600');
+                    }, { capture: true, once: true });
+                }
+            }).then(res => {
+                if (res.isConfirmed) printExistingSale(saleId, printWin);
+            });
         }
 
         document.addEventListener("DOMContentLoaded", () => {
@@ -1590,7 +1632,8 @@
         function isModalOpen() {
             return (!document.getElementById("split-modal").classList.contains("hidden"))
                 || (!document.getElementById("receipt-modal").classList.contains("hidden"))
-                || (!document.getElementById("void-modal").classList.contains("hidden"));
+                || (!document.getElementById("void-modal").classList.contains("hidden"))
+                || document.body.classList.contains("swal2-shown"); // R4: dialog SweetAlert terbuka
         }
 
         // Apakah fokus sedang di elemen teks/form yang harus dilindungi dari scan?
@@ -2540,7 +2583,8 @@
                 if (serverInvoice) {
                     document.getElementById("rec-invoice").innerText = serverInvoice;
                 }
-                showToast("Transaksi tersimpan" + (serverInvoice ? " (" + serverInvoice + ")" : "") + ". Cetak struk dari Riwayat Transaksi Hari Ini.");
+                const savedSaleId = (result.data && result.data.id) || result.id || null;
+                showSavedSaleDialog(savedSaleId, serverInvoice);
                 if (typeof window.saveTab === "function") window.saveTab();
                 cart = [];
                 splitPaymentAmounts = [];
