@@ -1244,6 +1244,11 @@
         function switchPriceTier(key) {
             const newTier = TAB_TIER[key];
             if (newTier === undefined) return;
+            // P4: server memaksa tier pelanggan terpilih -> tab lain tidak boleh dipakai
+            if (selectedCustomer && Object.values(TAB_TIER).includes(selectedCustomer.tier) && newTier !== selectedCustomer.tier) {
+                showToast("Harga mengikuti tier pelanggan");
+                return;
+            }
             activeTier = newTier;
             updateTabVisuals();
             recalculateCartPrices();
@@ -1270,6 +1275,25 @@
                     btn.classList.add('border-emerald-600', 'text-emerald-800');
                 }
             }
+            updateTierLock();
+        }
+
+        // P4: selama pelanggan terpilih, hanya tab tier pelanggan yang aktif
+        function updateTierLock() {
+            const lockedTier = (selectedCustomer && Object.values(TAB_TIER).includes(selectedCustomer.tier)) ? selectedCustomer.tier : null;
+            Object.keys(TAB_TIER).forEach(k => {
+                const btn = document.getElementById('tab-' + k);
+                if (!btn) return;
+                const locked = lockedTier !== null && TAB_TIER[k] !== lockedTier;
+                btn.disabled = locked;
+                btn.classList.toggle('opacity-40', locked);
+                btn.classList.toggle('cursor-not-allowed', locked);
+                if (locked) {
+                    btn.title = 'Harga mengikuti tier pelanggan';
+                } else {
+                    btn.removeAttribute('title');
+                }
+            });
         }
 
         function togglePlateRequired() {
@@ -2600,6 +2624,10 @@
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
                 _applyCustomer(t);
+                if (selectedCustomer && TIER_LABEL[selectedCustomer.tier]) {
+                    window.activeTier = selectedCustomer.tier;
+                    activeTier = selectedCustomer.tier;
+                }
                 cart = t.cart ? t.cart.slice() : [];
                 window.POS = Object.assign(window.POS || {}, {
                     cart: cart, mode: t.mode, taxMode: t.taxMode,
