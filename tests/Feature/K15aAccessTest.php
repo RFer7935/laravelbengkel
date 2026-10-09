@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Kasbon;
 use App\Models\Payroll;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -67,10 +69,14 @@ class K15aAccessTest extends TestCase
             'is_active' => true,
         ]);
 
+        $category = Category::create(['name' => 'Kategori Test']);
+        $this->pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
+
         $this->product = Product::create([
             'sku' => 'TEST-SKU-001',
             'name' => 'Product Test',
-            'base_unit_id' => 1,
+            'category_id' => $category->id,
+            'base_unit_id' => $this->pcs->id,
             'price_tier_1' => 10000,
             'is_sellable' => true,
         ]);
