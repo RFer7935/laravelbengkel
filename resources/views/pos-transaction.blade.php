@@ -130,6 +130,9 @@
                     <div id="catalog-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-4">
                         <!-- Loaded dynamically -->
                     </div>
+
+                    <!-- Catalog Pager (24 produk per halaman) -->
+                    <div id="catalog-pager" class="hidden mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
                 </div>
 
             </div> <!-- End of LEFT COLUMN -->
@@ -638,6 +641,8 @@
         let selectedMechanic = null;
         let selectedCategory = "Semua";
         let searchQuery = "";
+        let catalogPage = 1;                 // halaman katalog aktif (P1)
+        const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
         let taxMode = "exclude"; // include | exclude | none
@@ -1241,6 +1246,9 @@
             activeTier = newTier;
             updateTabVisuals();
             recalculateCartPrices();
+            // Harga kartu katalog ikut tier aktif -> render ulang dari halaman 1
+            catalogPage = 1;
+            renderCatalog();
             togglePlateRequired();
             updateReceiptCustomerDisplay();
         }
@@ -1465,6 +1473,7 @@
                 btn.innerText = c;
                 btn.onclick = () => {
                     selectedCategory = c;
+                    catalogPage = 1;
                     renderCategoryPills();
                     renderCatalog();
                 };
@@ -1474,6 +1483,7 @@
 
         function onSearchCatalog() {
             searchQuery = document.getElementById("catalog-search").value.toLowerCase();
+            catalogPage = 1;
             renderCatalog();
         }
 
@@ -1636,6 +1646,54 @@
             });
         })();
 
+        // ── Catalog pager (P1) ──
+        function goCatalogPage(page) {
+            catalogPage = page;
+            renderCatalog();
+            const search = document.getElementById("catalog-search");
+            if (search) search.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+
+        function renderCatalogPager(total, totalPages, start, end) {
+            const pager = document.getElementById("catalog-pager");
+            if (!pager) return;
+            if (total === 0) {
+                pager.classList.add("hidden");
+                pager.innerHTML = "";
+                return;
+            }
+            pager.classList.remove("hidden");
+            const btnBase = "min-w-[2rem] h-8 px-2.5 rounded-lg border text-xs font-bold transition-colors";
+            const btnIdle = "border-slate-200 bg-white text-slate-600 hover:bg-slate-50";
+            const btnActive = "border-emerald-600 bg-emerald-600 text-white";
+            const btnDisabled = "border-slate-200 bg-white text-slate-300 cursor-not-allowed";
+
+            // Nomor halaman: 1, terakhir, dan aktif±1; sisanya diringkas jadi "…"
+            const pages = [];
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || Math.abs(i - catalogPage) <= 1) {
+                    pages.push(i);
+                } else if (pages[pages.length - 1] !== '…') {
+                    pages.push('…');
+                }
+            }
+            const numHtml = pages.map(n => n === '…'
+                ? `<span class="px-1 text-slate-400">…</span>`
+                : `<button type="button" onclick="goCatalogPage(${n})" class="${btnBase} ${n === catalogPage ? btnActive : btnIdle}">${n}</button>`
+            ).join('');
+            const prevDisabled = catalogPage <= 1;
+            const nextDisabled = catalogPage >= totalPages;
+
+            pager.innerHTML = `
+                <span>Menampilkan <b class="text-slate-700">${start}–${end}</b> dari <b class="text-slate-700">${total}</b> produk</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" ${prevDisabled ? 'disabled' : `onclick="goCatalogPage(${catalogPage - 1})"`} class="${btnBase} ${prevDisabled ? btnDisabled : btnIdle}">Sebelumnya</button>
+                    ${numHtml}
+                    <button type="button" ${nextDisabled ? 'disabled' : `onclick="goCatalogPage(${catalogPage + 1})"`} class="${btnBase} ${nextDisabled ? btnDisabled : btnIdle}">Berikutnya</button>
+                </div>
+            `;
+        }
+
         function renderCatalog() {
             const grid = document.getElementById("catalog-grid");
             grid.innerHTML = "";
@@ -1670,10 +1728,19 @@
                         ${emptyMsg}
                     </div>
                 `;
+                renderCatalogPager(0, 0, 0, 0);
                 return;
             }
+
+            // P1: tampilkan hanya potongan halaman aktif (halaman dijaga, tapi dijepit bila sudah tidak ada)
+            const totalPages = Math.max(1, Math.ceil(filtered.length / CATALOG_PAGE_SIZE));
+            if (catalogPage > totalPages) catalogPage = totalPages;
+            if (catalogPage < 1) catalogPage = 1;
+            const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
+            const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
+            renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
             
-            filtered.forEach(p => {
+            pageItems.forEach(p => {
                 const div = document.createElement("div");
                 const isOutOfStock = p.stock <= 0;
                 div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm hover:shadow-md transition-shadow select-none cursor-pointer`;
