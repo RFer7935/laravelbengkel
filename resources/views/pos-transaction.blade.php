@@ -268,7 +268,7 @@
                      <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
                      <div id="pos-service-group" class="hidden mt-3">
                          <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
-                         <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+                         <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 6.5rem;">
                              <input type="text" id="pos-service-name" placeholder="Nama jasa" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                              <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                          </div>
