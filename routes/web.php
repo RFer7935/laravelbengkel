@@ -378,13 +378,17 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'show']);
     });
 
-    // Kasbons write/delete/approve/reject — module_karyawan only
-    Route::middleware('role:permission:module_karyawan')->group(function () {
-        Route::post('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'store']);
+    // Kasbons write/approve/reject — super_admin only (was module_karyawan)
+    Route::middleware('role:super_admin')->group(function () {
         Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
         Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+    });
+
+    // Kasbons create — module_karyawan or pegawai (pegawai forces own employee_id)
+    Route::middleware('role:permission:module_karyawan,pegawai')->group(function () {
+        Route::post('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'store']);
     });
 
     // Debts (admin/employee only)

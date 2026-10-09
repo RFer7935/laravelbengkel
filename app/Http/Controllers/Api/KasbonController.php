@@ -67,12 +67,13 @@ class KasbonController extends Controller
             'reason'      => 'nullable|string|max:500',
         ]);
 
-        // C12 privacy: pegawai may only request kasbon for their own employee record
+        // K15a: pegawai forces own employee_id; ignore any other value sent
         if (auth()->check() && auth()->user()->hasRole('pegawai')) {
             $ownEmployee = auth()->user()->employee;
-            if (! $ownEmployee || $ownEmployee->id !== (int) $validated['employee_id']) {
-                return response()->json(['message' => 'Akses ditolak. Pegawai hanya dapat mengajukan kasbon untuk diri sendiri.'], 403);
+            if (! $ownEmployee) {
+                return response()->json(['message' => 'Akun Anda belum tertaut ke data pegawai.'], 422);
             }
+            $validated['employee_id'] = $ownEmployee->id;
         }
 
         $validated['requested_by'] = auth()->id();
