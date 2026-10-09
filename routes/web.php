@@ -271,15 +271,23 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
     });
 
-    // Products (pos-transaction, master-data, catalog, warehouse views)
+    // Products — GET routes for POS/catalog/warehouse read (kasir, gudang, pegawai)
     Route::middleware('role:permission:module_produk')->group(function () {
+        Route::get('products', [\App\Http\Controllers\Api\ProductController::class, 'index']);
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
-        // E3: Barcode CRUD sub-resource for master catalog
+        Route::get('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'show']);
         Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);
+    });
+
+    // Products — POST/PUT/PATCH/DELETE + barcode writes = master data (super_admin, gudang)
+    Route::middleware('role:permission:module_master_data')->group(function () {
+        Route::post('products', [\App\Http\Controllers\Api\ProductController::class, 'store']);
+        Route::put('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
+        Route::patch('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
+        Route::delete('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'destroy']);
         Route::post('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'storeBarcode']);
         Route::put('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'updateBarcode']);
         Route::delete('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'destroyBarcode']);
-        Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
 
     // ===== M4: Customer Management =====
