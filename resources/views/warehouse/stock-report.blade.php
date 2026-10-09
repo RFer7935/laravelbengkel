@@ -10,76 +10,76 @@
         @include('partials.header-warehouse', ['title' => 'Laporan Stok'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6 shrink-0">
+        <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
             <!-- Summary Cards -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Produk</span>
-                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-products">—</p>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Total Produk</span>
+                            <p class="text-base sm:text-2xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-products">—</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
+                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5m.75-9l3-3 2.148 2.148A12.061 12.061 0 0116.5 7.605" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Stok</span>
-                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-stock">—</p>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Total Stok</span>
+                            <p class="text-base sm:text-2xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-stock">—</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
+                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nilai Stok (HPP)</span>
-                            <p class="text-xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-value-cost">—</p>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Nilai Stok (HPP)</span>
+                            <p class="text-sm sm:text-xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-value-cost">—</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
+                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nilai Stok (Jual)</span>
-                            <p class="text-xl font-extrabold text-slate-800 -mt-0.5" id="sum-total-value-sell">—</p>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Nilai Stok (Jual)</span>
+                            <p class="text-sm sm:text-xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-value-sell">—</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600 shrink-0">
+                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stok Menipis</span>
-                            <p class="text-2xl font-extrabold text-slate-800 -mt-0.5" id="sum-low-stock">—</p>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Stok Menipis</span>
+                            <p class="text-base sm:text-2xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-low-stock">—</p>
                         </div>
                     </div>
                 </div>

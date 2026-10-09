@@ -1,18 +1,18 @@
-<header class="bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between shrink-0">
+<header class="bg-white border-b border-slate-100 pl-16 pr-4 py-3 lg:px-8 lg:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
     <!-- Title -->
-    <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">{{ $title ?? 'Gudang' }}</h1>
+    <h1 class="min-w-0 break-words text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">{{ $title ?? 'Gudang' }}</h1>
 
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0 max-w-full">
         <!-- Warehouse switcher -->
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200/40">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Gudang</span>
-            <select id="warehouse-switcher" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer max-w-[160px]">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200/40 min-w-0">
+            <span class="hidden sm:inline text-[10px] font-bold text-slate-400 uppercase tracking-wide">Gudang</span>
+            <select id="warehouse-switcher" aria-label="Gudang aktif" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-[150px] sm:max-w-[160px]">
                 <option value="">Semua Gudang</option>
             </select>
         </div>
 
         <!-- DateTime badge -->
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200/40">
+        <div class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200/40 whitespace-nowrap">
             <span class="header-date-text">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d M Y | H:i') }} WIB</span>
         </div>
     </div>

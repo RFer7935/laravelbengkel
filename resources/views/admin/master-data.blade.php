@@ -20,7 +20,7 @@
         @include('partials.announcement-banner')
 
         <!-- Content Body -->
-        <div class="p-8 space-y-8">
+        <div class="p-4 sm:p-8 space-y-8">
             <!-- Toast notification -->
             <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
@@ -97,13 +97,14 @@
             <div id="tab-content-referensi" class="space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Kategori -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600" data-paginate data-page-size="10" data-editable data-resource="/api/categories">
+                            <div class="overflow-x-auto">
+                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600 min-w-[320px] sm:min-w-0" data-paginate data-page-size="10" data-editable data-resource="/api/categories">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
@@ -115,12 +116,13 @@
                                     <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openCategoryAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Kategori Baru</button>
                     </div>
 
                     <!-- Merk / Brand (Revisi #1) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
@@ -134,7 +136,7 @@
                     </div>
 
                     <!-- Satuan Barang (Revisi #1) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
@@ -148,7 +150,7 @@
                     </div>
 
                     <!-- Tipe Motor (Revisi) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Tipe Motor</h4>
@@ -162,13 +164,14 @@
                     </div>
 
                     <!-- Lokasi Rak -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0 lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-<table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-paginate data-editable data-resource="/api/rack-locations">
+                            <div class="overflow-x-auto">
+<table id="table-rak" class="w-full border-collapse text-xs text-slate-600 min-w-[440px] sm:min-w-0" data-paginate data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
@@ -181,18 +184,20 @@
                                     <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openRackAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Rak Gudang Baru</button>
                     </div>
 
                     <!-- Supplier -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0 lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 3</span>
                             </div>
-<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-paginate data-editable data-resource="/api/suppliers">
+                            <div class="overflow-x-auto">
+<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600 min-w-[380px] sm:min-w-0" data-paginate data-editable data-resource="/api/suppliers">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
@@ -204,6 +209,7 @@
                                     <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openSupplierAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Supplier Baru</button>
                     </div>
@@ -580,9 +586,10 @@
                     </div>
 
                     <!-- Right: Bundling List -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4 min-w-0">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
-                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600" data-paginate data-page-size="10" data-editable data-resource="/api/bundles">
+                            <div class="overflow-x-auto">
+                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600 min-w-[360px] sm:min-w-0" data-paginate data-page-size="10" data-editable data-resource="/api/bundles">
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                 <tr>
                                     <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
@@ -595,6 +602,7 @@
                                 <tr><td colspan="4" class="py-3 text-slate-400">Memuat...</td></tr>
                             </tbody>
                         </table>
+                            </div>
                     </div>
                 </div>
             </div>
