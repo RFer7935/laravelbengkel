@@ -2129,13 +2129,15 @@
             return Math.round(itemTaxable(item) * (taxRate / 100));
         }
 
-        // Transaction-level tax based on mode
-        function calcTax(afterDiscount) {
+        // Transaction-level tax based on mode.
+        // P7: cermin SaleController::store — dasar pajak = subtotal item NON-bebas-pajak
+        // dikurangi diskon global (min 0); mode "none" -> dasar 0.
+        function calcTax(taxableAmount) {
             if (taxMode === 'none') return 0;
             if (taxMode === 'include') {
-                return Math.round(afterDiscount * (taxRate / (100 + taxRate)));
+                return Math.round(taxableAmount * (taxRate / (100 + taxRate)));
             }
-            return Math.round(afterDiscount * (taxRate / 100));
+            return Math.round(taxableAmount * (taxRate / 100));
         }
 
         function taxLabelText() {
@@ -2147,8 +2149,11 @@
         // Returns object with subtotal, discountAmt, taxAmt, grandTotal, recTotal
         function hitungTotal() {
             let subtotal = 0;
+            let taxableBase = 0; // P7: hanya item yang tidak bebas pajak
             cart.forEach(item => {
-                subtotal += itemTaxable(item);
+                const line = itemTaxable(item);
+                subtotal += line;
+                if (taxMode !== 'none' && !item.product.is_tax_exempt) taxableBase += line;
             });
 
             const discInput = parseFloat(document.getElementById("cart-global-discount").value) || 0;
@@ -2164,7 +2169,7 @@
                 globalDiscountPct = 0;
             }
             const afterDiscount = subtotal - discountAmt;
-            const taxAmt = calcTax(afterDiscount);
+            const taxAmt = calcTax(Math.max(0, taxableBase - discountAmt));
             // K9: VAT on service fee (per-transaction switch)
             const serviceFee = parseFloat(window.posServiceFee) || 0;
             const serviceTaxable = window.posServiceTaxable !== false;
