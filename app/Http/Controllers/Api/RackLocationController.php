@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\RackLocation;
+use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,14 @@ class RackLocationController extends Controller
 
         unset($validated['image']);
 
+        // D5: When warehouse_id not sent but entity_id is, set warehouse_id from that entity's warehouse
+        if (isset($validated['entity_id']) && !isset($validated['warehouse_id'])) {
+            $warehouseId = $this->resolveWarehouseForEntity($validated['entity_id']);
+            if ($warehouseId) {
+                $validated['warehouse_id'] = $warehouseId;
+            }
+        }
+
         $rack = RackLocation::create($validated);
         $rack->load('entity');
 
@@ -61,6 +70,14 @@ class RackLocationController extends Controller
 
         unset($validated['image']);
 
+        // D5: When warehouse_id not sent but entity_id is, set warehouse_id from that entity's warehouse
+        if (isset($validated['entity_id']) && !isset($validated['warehouse_id'])) {
+            $warehouseId = $this->resolveWarehouseForEntity($validated['entity_id']);
+            if ($warehouseId) {
+                $validated['warehouse_id'] = $warehouseId;
+            }
+        }
+
         $rackLocation->update($validated);
         $rackLocation->load('entity');
 
@@ -72,5 +89,10 @@ class RackLocationController extends Controller
         $rackLocation->delete();
 
         return response()->json(['message' => 'Lokasi rak berhasil dihapus.']);
+    }
+
+    private function resolveWarehouseForEntity(int $entityId): ?int
+    {
+        return Warehouse::where('entity_id', $entityId)->value('id');
     }
 }

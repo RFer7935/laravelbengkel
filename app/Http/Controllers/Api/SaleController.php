@@ -275,7 +275,11 @@ class SaleController extends Controller
                     // Per-item tax (PPN): exempt products & "none" mode = 0
                     $isExempt = $product && $product->is_tax_exempt;
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
-                    $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                    if ($taxMode === 'include') {
+                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate));
+                    } else {
+                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                    }
                     if ($itemTaxRate > 0) {
                         $taxableBase += $itemSubtotal;
                     }
@@ -300,9 +304,20 @@ class SaleController extends Controller
                 // Apply global transaction discount
                 $globalDiscount = 0;
                 if (isset($validated['discount_amount']) && $validated['discount_amount'] > 0) {
-                    if (($validated['discount_type'] ?? 'fixed') === 'percentage') {
+                    $discountType = ($validated['discount_type'] ?? 'fixed');
+                    if ($discountType === 'percentage') {
+                        if ($validated['discount_amount'] > 100) {
+                            return response()->json([
+                                'message' => 'Diskon melebihi subtotal.',
+                            ], 422);
+                        }
                         $globalDiscount = $subtotal * ($validated['discount_amount'] / 100);
                     } else {
+                        if ($validated['discount_amount'] > $subtotal) {
+                            return response()->json([
+                                'message' => 'Diskon melebihi subtotal.',
+                            ], 422);
+                        }
                         $globalDiscount = $validated['discount_amount'];
                     }
                 }
@@ -693,6 +708,17 @@ class SaleController extends Controller
                 'message' => 'PIN otorisasi salah.',
                 'error_code' => 'invalid_pin',
             ], 422);
+        }
+
+        // D3: Validate damaged_items belong to this sale
+        if (!empty($validated['damaged_items'])) {
+            $saleItemIds = $sale->items()->pluck('id')->toArray();
+            $invalidIds = array_diff($validated['damaged_items'], $saleItemIds);
+            if (!empty($invalidIds)) {
+                return response()->json([
+                    'message' => 'Barang rusak harus berasal dari transaksi ini.',
+                ], 422);
+            }
         }
 
         DB::transaction(function () use ($sale, $validated) {

@@ -57,9 +57,6 @@ class Product extends Model
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
             $pcs = (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
-            if ($pcs == 0 && $totalPcs > 0 && $index == 0) {
-                $pcs = $totalPcs;
-            }
 
             // Compute qty + remainder for each applicable container unit
             $conversionEntries = [];
@@ -77,7 +74,7 @@ class Product extends Model
                 ];
             }
 
-            $rackCode = $this->rackLocation?->code ?? ('RAK ' . chr(65 + $index) . (1 + $index * 5));
+            $rackCode = $this->rackLocation?->code ?? '-';
             $result[] = [
                 'entity_id'   => $entity->id,
                 'entity_name' => $entity->name,
@@ -86,7 +83,7 @@ class Product extends Model
                 'base_unit'   => $baseUnitName,
                 'conversions' => $conversionEntries,
                 'rack_code'   => $rackCode,
-                'image_url'   => $this->image_url ?? $this->rackLocation?->image_url ?? null,
+                'image_url'   => $this->rackLocation?->image_url,
             ];
         }
         return $result;
