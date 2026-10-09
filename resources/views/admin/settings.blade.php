@@ -121,7 +121,7 @@
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang: Gudang A, Gudang B, Gudang C. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
