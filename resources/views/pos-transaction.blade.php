@@ -670,7 +670,7 @@
         let scanFieldSnapshot = null;        // { el, value, caretPos } — simpan field saat burst scanner dimulai
 
         // ── API Data Loader ──
-        async function loadPosData() {
+        async function loadPosData(silent) {
             try {
                 const [prodRes, custRes, stockRes, taxRes] = await Promise.all([
                     fetch('/api/products'),
@@ -748,7 +748,7 @@
                 initUI();
             } catch (e) {
                 console.error('Gagal muat data POS:', e);
-                showToast('Gagal memuat data dari server');
+                if (silent !== true) showToast('Gagal memuat data dari server');
             }
         }
 
@@ -1237,6 +1237,7 @@
                 title: 'Transaksi tersimpan',
                 html: invoiceNumber ? `No. Invoice: <b>${invoiceNumber}</b>` : '',
                 showCancelButton: true,
+                allowOutsideClick: false, // R4b: hanya tertutup lewat "Cetak Struk"/"Tutup" (atau Esc)
                 confirmButtonText: 'Cetak Struk',
                 cancelButtonText: 'Tutup',
                 confirmButtonColor: '#005D3F',
@@ -2587,7 +2588,6 @@
                     document.getElementById("rec-invoice").innerText = serverInvoice;
                 }
                 const savedSaleId = (result.data && result.data.id) || result.id || null;
-                showSavedSaleDialog(savedSaleId, serverInvoice);
                 if (typeof window.saveTab === "function") window.saveTab();
                 cart = [];
                 splitPaymentAmounts = [];
@@ -2595,9 +2595,10 @@
                 renderCart();
                 renderCatalog();
                 closeReceiptModal();
-                if (typeof window.resetActiveTab === "function") window.resetActiveTab();
+                if (typeof window.resetActiveTab === "function") window.resetActiveTab(true); // tanpa toast
                 loadTodaySales();
-                loadPosData();
+                loadPosData(true); // tanpa toast walau gagal muat
+
 
                 // U4: Reset form fields after successful checkout
                 document.getElementById("cart-global-discount").value = 0;
@@ -2621,6 +2622,9 @@
                 selectedMechanic = null;
                 setMode('purchase'); // R5: UI mode ikut kembali ke Beli Langsung
                 updateReceiptCustomerDisplay();
+                // R4b: dialog dibuka PALING AKHIR, setelah semua reset selesai, supaya tidak ada
+                // showToast/SwalToast lain yang menggantikannya. Tetap terbuka sampai kasir klik.
+                showSavedSaleDialog(savedSaleId, serverInvoice);
             })
             .catch(err => {
                 console.error('Checkout gagal:', err);
@@ -2645,10 +2649,12 @@
             document.getElementById("void-modal").classList.add("hidden");
         }
 
-        function clearCart() {
+        // R4b: silent=true dipakai alur pasca-checkout agar toast tidak menutup dialog "Transaksi tersimpan"
+        // (SweetAlert hanya bisa menampilkan satu popup). Tombol "Bersihkan" memanggil tanpa argumen -> tetap toast.
+        function clearCart(silent) {
             cart = [];
             renderCart();
-            showToast("Keranjang dibersihkan.");
+            if (silent !== true) showToast("Keranjang dibersihkan.");
         }
 
         /* ===========================
@@ -2808,7 +2814,7 @@
             function saveTab() { _collect(); _persist(); }
             function submitOrder() { if (activeTabId) { _collect(); _persist(); } }
             function closeActiveTab() { if (!activeTabId) return; if (tabs.length <= 1) { resetActiveTab(); return; } closeTab(activeTabId); }
-            function resetActiveTab() {
+            function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
                 t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
@@ -2818,7 +2824,7 @@
                 updateTabVisuals();
                 togglePlateRequired();
                 updateReceiptCustomerDisplay();
-                if (typeof clearCart === "function") clearCart();
+                if (typeof clearCart === "function") clearCart(silent === true);
                 if (typeof updateTotals === "function") updateTotals();
             }
             function renderTabHeaders() {
