@@ -20,7 +20,7 @@
             </div>
 
             <!-- Tab Buttons -->
-            <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400">
+            <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
                 <button onclick="switchTab('laba-rugi')" id="tab-btn-laba-rugi" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Laba / Rugi (Konsolidasi)</button>
                 <button onclick="switchTab('stok')" id="tab-btn-stok" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Kondisi Stok Aktual</button>
                 <button onclick="switchTab('pegawai')" id="tab-btn-pegawai" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Performa & Komisi Pegawai</button>
@@ -32,7 +32,7 @@
             <div id="tab-content-laba-rugi" class="space-y-6">
                 <!-- Date Filter -->
                 <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
                             <span>Dari:</span>
                             <input type="date" id="lr-from" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
@@ -67,7 +67,7 @@
                 <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Laba Rugi Konsolidasi</h3>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
                             <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('labarugi-table')).then(() => showToast('Tabel disalin (format TSV).'))"
                                 class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -121,7 +121,7 @@
                 <!-- Sales Recap Card (M9-4) -->
                 <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Penjualan</h3>
                             <select id="sales-recap-group" onchange="loadSalesRecap()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="day">Harian</option>
@@ -193,7 +193,7 @@
                         <input type="text" id="stok-search" oninput="renderStockTable()" placeholder="Cari nama produk / SKU..." 
                             class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <label class="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-600">
                             <input type="checkbox" id="filter-low-stock" onchange="renderStockTable()" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4">
                             <span>Hanya Stok Kritis</span>
@@ -298,7 +298,7 @@
             <div id="tab-content-akuntansi" class="hidden space-y-6">
 
                 <!-- Sub-tab navigation -->
-                <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400">
+                <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
                     <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
                     <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
                     <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
@@ -308,7 +308,7 @@
                 <!-- Sub-tab: BUKU BESAR -->
                 <div id="subtab-content-buku-besar" class="space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <select id="akun-select" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Pilih Akun</option>
                             </select>
@@ -328,7 +328,7 @@
                             </select>
                             <button onclick="loadBukuBesar()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span class="text-[10px] text-slate-400 font-semibold">Buku Besar per Akun</span>
                             <button type="button" onclick="copyContainerTables('buku-besar-container')"
                                 class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -345,7 +345,7 @@
                 <!-- Sub-tab: NERACA SALDO -->
                 <div id="subtab-content-neraca-saldo" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <select id="entity-neraca" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
@@ -368,13 +368,13 @@
                 <!-- Sub-tab: LAPORAN SPT -->
                 <div id="subtab-content-spt" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <select id="entity-spt" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
                             <button onclick="loadLaporanSPT()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span class="text-[10px] text-slate-400 font-semibold">Data untuk SPT Tahunan PPh Final PP 55/2022</span>
                             <button type="button" onclick="copyContainerTables('spt-container')"
                                 class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -390,7 +390,7 @@
                 <!-- Sub-tab: SALDO & MODAL AWAL -->
                 <div id="subtab-content-saldo-awal" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <select id="entity-saldo" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
