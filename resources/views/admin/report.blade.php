@@ -21,7 +21,7 @@
 
             <!-- Tab Buttons -->
             <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400">
-                <button onclick="switchTab('laba-rugi')" id="tab-btn-laba-rugi" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Laba / Rugi per Entitas</button>
+                <button onclick="switchTab('laba-rugi')" id="tab-btn-laba-rugi" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Laba / Rugi (Konsolidasi)</button>
                 <button onclick="switchTab('stok')" id="tab-btn-stok" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Kondisi Stok Aktual</button>
                 <button onclick="switchTab('pegawai')" id="tab-btn-pegawai" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Performa & Komisi Pegawai</button>
                 <button onclick="switchTab('void')" id="tab-btn-void" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">4. Transaksi Void</button>
@@ -211,13 +211,11 @@
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600"
-                               data-readonly-table="Breakdown stok per-gudang (Stok Gudang A/B/C, Total, Status) -- semuanya angka hasil hitung dari stock_batches, tidak ada kolom SKU/nama/kategori/brand/harga di tabel ini (beda dari warehouse/stock-report yang memang produk asli).">
+                               data-readonly-table="Breakdown stok per-gudang (kolom per gudang dibangun dari data, Total, Status) -- semuanya angka hasil hitung dari stock_batches, tidak ada kolom SKU/nama/kategori/brand/harga di tabel ini (beda dari warehouse/stock-report yang memang produk asli).">
                             <thead>
-                                <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <tr id="stok-head-row" class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Nama Suku Cadang / SKU</th>
-                                    <th class="px-6 py-4 text-center">Stok Gudang A</th>
-                                    <th class="px-6 py-4 text-center">Stok Gudang B</th>
-                                    <th class="px-6 py-4 text-center">Stok Gudang C</th>
+                                    <!-- kolom "Stok <nama gudang>" disisipkan JS dari daftar gudang di respons API -->
                                     <th class="px-6 py-4 text-center font-bold text-slate-800">Total Stok</th>
                                     <th class="px-6 py-4 text-center">Status</th>
                                 </tr>
@@ -418,6 +416,7 @@
     <script>
         let currentTab = "laba-rugi";
         let stockData = null; // cached stock data for search
+        let stockEntities = []; // daftar gudang dari /api/reports/stock-actual (nama & jumlah ikut data)
 
         // Copy-only helper for containers that can hold one or more report tables
         // built via string-concat HTML (buku besar / neraca saldo / SPT / saldo awal).
@@ -591,7 +590,7 @@
             html += `
                 <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100">
-                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Detail Laba Rugi per Gudang</h3>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Detail Laba Rugi per Gudang <span class="text-[10px] font-semibold text-slate-400 normal-case tracking-normal">— Analisis Internal, bukan laporan keuangan</span></h3>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm text-slate-600">
@@ -669,18 +668,38 @@
         async function loadStokTable() {
             const tbody = document.getElementById('stok-table-body');
             if (!tbody) return;
-            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
+            tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>`;
 
             try {
                 const res = await fetch('/api/reports/stock-actual');
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 stockData = data.products || [];
+                stockEntities = Array.isArray(data.entities) && data.entities.length
+                    ? data.entities
+                    : ((stockData[0] && stockData[0].by_entity) || []).map(b => ({ id: b.entity_id, name: b.entity_name }));
+                renderStockHeader();
                 renderStockTable();
             } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500">Gagal memuat data stok</td></tr>';
+                tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-rose-500">Gagal memuat data stok</td></tr>`;
                 console.error('Load stok fail:', e);
             }
+        }
+
+        function stockColspan() { return 3 + stockEntities.length; }
+
+        function renderStockHeader() {
+            const row = document.getElementById('stok-head-row');
+            if (!row) return;
+            row.querySelectorAll('th[data-entity-col]').forEach(th => th.remove());
+            const totalTh = row.children[1];
+            stockEntities.forEach(e => {
+                const th = document.createElement('th');
+                th.className = 'px-6 py-4 text-center';
+                th.dataset.entityCol = String(e.id);
+                th.textContent = 'Stok ' + (e.name || ('Gudang ' + e.id));
+                row.insertBefore(th, totalTh);
+            });
         }
 
         window.renderStockTable = function() {
@@ -699,16 +718,17 @@
             }
 
             if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Tidak ada data stok ditemukan</td></tr>';
+                tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-slate-400">Tidak ada data stok ditemukan</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = '';
             filtered.forEach(p => {
                 const byEntity = p.by_entity || [];
-                const qtyAndi = byEntity[0]?.qty ?? 0;
-                const qtyBudi = byEntity[1]?.qty ?? 0;
-                const qtyCeci = byEntity[2]?.qty ?? 0;
+                const entityCells = stockEntities.map(e => {
+                    const match = byEntity.find(b => String(b.entity_id) === String(e.id));
+                    return `<td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(match ? match.qty : 0)}</td>`;
+                }).join('');
 
                 let statusBadge = '<span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">Aman</span>';
                 if (p.is_critical) {
@@ -719,9 +739,7 @@
                 tr.className = 'hover:bg-slate-50/50 transition-colors';
                 tr.innerHTML = `
                     <td class="px-6 py-4"><span class="font-bold text-slate-800">${p.name}</span><br><span class="text-[10px] text-slate-400 font-mono">${p.sku}</span></td>
-                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyAndi)}</td>
-                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyBudi)}</td>
-                    <td class="px-6 py-4 text-center font-bold text-slate-700">${formatFloat(qtyCeci)}</td>
+                    ${entityCells}
                     <td class="px-6 py-4 text-center font-extrabold text-slate-850">${formatFloat(p.total_qty)}</td>
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                 `;
