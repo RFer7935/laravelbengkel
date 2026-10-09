@@ -244,6 +244,31 @@
                         Refresh Riwayat
                     </button>
                 </div>
+                <div class="px-6 py-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
+                        <select id="hf_supplier" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <option value="">Semua Supplier</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="hf_date_from" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dari tanggal</label>
+                        <input type="date" id="hf_date_from" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label for="hf_date_to" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sampai tanggal</label>
+                        <input type="date" id="hf_date_to" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label for="hf_warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
+                        <select id="hf_warehouse" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <option value="">Semua Gudang</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="button" onclick="resetHistoryFilters()" class="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">Reset</button>
+                    </div>
+                </div>
                  <div class="overflow-x-auto">
                      <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
                          <thead>
@@ -428,6 +453,7 @@
 
                 // ── Generate receipt number ──
                 generateReceiptNumber();
+                populateHistoryFilters();
 
                 // ── Init product details ──
                 await updateProductDetails();
@@ -1172,10 +1198,58 @@ function renderTable() {
         let returnItems = [];
         let selectedPaymentReceiving = null;
 
+        // Local YYYY-MM-DD (toISOString would give yesterday before 07:00 WIB).
+        function localYmd(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function populateHistoryFilters() {
+            const fill = (id, list, allLabel, labelFn) => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const keep = sel.value;
+                sel.innerHTML = '<option value="">' + allLabel + '</option>' +
+                    (list || []).map(x => `<option value="${x.id}">${labelFn(x)}</option>`).join('');
+                sel.value = keep;
+            };
+            fill('hf_supplier', suppliers, 'Semua Supplier', x => x.name);
+            fill('hf_warehouse', warehouses, 'Semua Gudang', x => x.name + (x.code ? ' (' + x.code + ')' : ''));
+            const to = document.getElementById('hf_date_to');
+            if (to && !to.max) to.max = localYmd(new Date());
+        }
+
+        window.resetHistoryFilters = function() {
+            ['hf_supplier', 'hf_date_from', 'hf_date_to', 'hf_warehouse'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            loadReceivingHistory();
+        };
+
+        function historyQueryString() {
+            const params = new URLSearchParams();
+            const val = id => (document.getElementById(id)?.value || '').trim();
+            const supplierId = val('hf_supplier');
+            let dateFrom = val('hf_date_from');
+            let dateTo = val('hf_date_to');
+            const warehouseId = val('hf_warehouse');
+            if (dateFrom && dateTo && dateFrom > dateTo) { const t = dateFrom; dateFrom = dateTo; dateTo = t; }
+            if (supplierId) params.set('supplier_id', supplierId);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+            if (warehouseId) params.set('warehouse_id', warehouseId);
+            // Filtered queries may return more than the default 50 rows (server caps at 500).
+            if (params.toString()) params.set('limit', '200');
+            return params.toString();
+        }
+
         async function loadReceivingHistory() {
             try {
-                const res = await fetch('/api/warehouse/receiving-history');
-                receivingHistory = await res.json();
+                const qs = historyQueryString();
+                const res = await fetch('/api/warehouse/receiving-history' + (qs ? '?' + qs : ''), { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                receivingHistory = Array.isArray(data) ? data : [];
                 renderHistoryTable();
             } catch (e) {
                 console.error('loadReceivingHistory:', e);
@@ -1191,7 +1265,8 @@ function renderTable() {
         async function renderHistoryTable() {
             const tbody = document.getElementById('history_table');
             if (!receivingHistory.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
+                const filtered = historyQueryString() !== '';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">' + (filtered ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada riwayat penerimaan') + '</td></tr>';
                 return;
             }
             tbody.innerHTML = receivingHistory.map(r => `

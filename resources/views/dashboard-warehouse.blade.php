@@ -293,12 +293,37 @@
                             Salin Tabel
                         </button>
                     </div>
+                    <div class="px-5 py-3 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 items-end">
+                        <div>
+                            <label for="tr-hf-supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
+                            <select id="tr-hf-supplier" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Supplier</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="tr-hf-date-from" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dari tanggal</label>
+                            <input type="date" id="tr-hf-date-from" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div>
+                            <label for="tr-hf-date-to" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sampai tanggal</label>
+                            <input type="date" id="tr-hf-date-to" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div>
+                            <label for="tr-hf-warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
+                            <select id="tr-hf-warehouse" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Gudang</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="button" onclick="resetTrHistoryFilters()" class="w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">Reset</button>
+                        </div>
+                    </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
                         <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
+                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Gudang</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                             </tr></thead>
-                            <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
+                            <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -549,6 +574,8 @@
             populateSelect('mv-to-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
 
 populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
+            populateSelect('tr-hf-supplier', suppliers, 'Semua Supplier');
+            populateSelect('tr-hf-warehouse', warehouses, 'Semua Gudang', w => w.name + (w.code ? ' (' + w.code + ')' : ''));
             // Warehouse buttons
             const whDiv = document.getElementById('tr-warehouses');
             warehouses.forEach((w, i) => {
@@ -1119,14 +1146,40 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         updateTrGrandTotal();
     };
 
+    function trHistoryQueryString() {
+        const params = new URLSearchParams();
+        const val = id => (document.getElementById(id)?.value || '').trim();
+        const supplierId = val('tr-hf-supplier');
+        let dateFrom = val('tr-hf-date-from');
+        let dateTo = val('tr-hf-date-to');
+        const warehouseId = val('tr-hf-warehouse');
+        if (dateFrom && dateTo && dateFrom > dateTo) { const t = dateFrom; dateFrom = dateTo; dateTo = t; }
+        if (supplierId) params.set('supplier_id', supplierId);
+        if (dateFrom) params.set('date_from', dateFrom);
+        if (dateTo) params.set('date_to', dateTo);
+        if (warehouseId) params.set('warehouse_id', warehouseId);
+        if (params.toString()) params.set('limit', '200');
+        return params.toString();
+    }
+
+    window.resetTrHistoryFilters = function() {
+        ['tr-hf-supplier', 'tr-hf-date-from', 'tr-hf-date-to', 'tr-hf-warehouse'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        loadReceivingHistory();
+    };
+
     async function loadReceivingHistory() {
         try {
-            const res = await fetch('/api/warehouse/receiving-history');
+            const qs = trHistoryQueryString();
+            const res = await fetch('/api/warehouse/receiving-history' + (qs ? '?' + qs : ''), { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
-            if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada penerimaan</td></tr>'; return; }
-            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5"><button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button></td></tr>`).join('');
-        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
+            if (!Array.isArray(data) || !data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">' + (qs ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada penerimaan') + '</td></tr>'; return; }
+            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5"><button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button></td></tr>`).join('');
+        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat penerimaan</td></tr>'; }
     }
 
     // ══════════════════════════════════════════════

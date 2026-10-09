@@ -1728,6 +1728,7 @@ class WarehouseController extends Controller
         if ($request->date_from) $q->whereDate('received_date', '>=', $request->date_from);
         if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
         if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
+        if ($request->filled('warehouse_id')) $q->where('warehouse_id', (int) $request->warehouse_id);
 
         // Sort params: sort_by, sort_dir (asc|desc)
         $sortBy = $request->get('sort_by', 'created_at');
@@ -1736,7 +1737,12 @@ class WarehouseController extends Controller
         if (!in_array($sortBy, $allowedSort, true)) $sortBy = 'created_at';
         if (!in_array(strtolower($sortDir), ['asc', 'desc'], true)) $sortDir = 'desc';
 
-        return response()->json($q->orderBy($sortBy, $sortDir)->limit(50)->get()->map(fn($gr) => [
+        // Optional limit (default 50, capped at 500).
+        $limit = (int) $request->get('limit', 50);
+        if ($limit < 1) $limit = 50;
+        $limit = min($limit, 500);
+
+        return response()->json($q->orderBy($sortBy, $sortDir)->limit($limit)->get()->map(fn($gr) => [
             'id'             => $gr->id,
             'receipt_number' => $gr->receipt_number,
             'supplier'       => $gr->supplier?->name ?? '-',
