@@ -138,7 +138,7 @@ class K15aAccessTest extends TestCase
         $res = $this->actingAs($this->gudang)
             ->putJson("/api/products/{$this->product->id}", ['name' => 'Updated by Gudang']);
 
-        $res->assertNotStatus(403);
+        $res->assertSuccessful();
     }
 
     public function test_super_admin_not_403_on_put_employees()
@@ -154,7 +154,7 @@ class K15aAccessTest extends TestCase
         $res = $this->actingAs($this->superAdmin)
             ->putJson("/api/employees/{$employee->id}", ['name' => 'Updated']);
 
-        $res->assertNotStatus(403);
+        $res->assertSuccessful();
     }
 
     public function test_pegawai_post_kasbon_uses_own_employee()
@@ -247,6 +247,7 @@ class K15aAccessTest extends TestCase
             'allocation_type' => 'Pisah',
             'expense_date' => now()->toDateString(),
             'status' => 'approved',
+            'created_by' => $this->superAdmin->id,
             'approved_by' => $this->superAdmin->id,
             'approved_at' => now(),
         ]);
