@@ -504,135 +504,6 @@
         }
         if (tab === 'bundling') loadBundlesWarehouse();
     };
-    window.warehouseBundlings = [];
-    window.loadBundlesWarehouse = async function() {
-        const grid = document.getElementById('bundling-grid');
-        grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Memuat paket bundling...</div>';
-
-        try {
-            const res = await fetch('/api/bundles');
-            window.warehouseBundlings = await res.json();
-            renderBundlesWarehouse(window.warehouseBundlings);
-        } catch (e) {
-            console.error(e);
-            grid.innerHTML = '<div class="col-span-full text-center py-12 text-red-500 text-sm font-medium">Gagal memuat paket bundling.</div>';
-        }
-    };
-
-    window.filterBundlings = function() {
-        const q = document.getElementById('bundling-search-input').value.toLowerCase().trim();
-        if (!window.warehouseBundlings) return;
-
-        const filtered = window.warehouseBundlings.filter(b =>
-            (b.name && b.name.toLowerCase().includes(q)) ||
-            (b.product && b.product.sku && b.product.sku.toLowerCase().includes(q)) ||
-            (b.components && b.components.some(c => c.component_product && c.component_product.name.toLowerCase().includes(q)))
-        );
-        renderBundlesWarehouse(filtered);
-    };
-
-    window.renderBundlesWarehouse = function(list) {
-        const grid = document.getElementById('bundling-grid');
-        document.getElementById('bundling-count').textContent = list.length + ' paket';
-
-        if (!list || list.length === 0) {
-            grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Tidak ada paket bundling ditemukan.</div>';
-            return;
-        }
-
-        grid.innerHTML = list.map(b => {
-            const componentsHtml = (b.components || []).map(c => `
-                <div class="flex justify-between items-center text-xs py-1 border-b border-slate-50 text-slate-600">
-                    <span>${c.component_product?.name || 'Komponen'}</span>
-                    <span class="font-bold text-slate-800">${c.quantity} ${c.component_product?.base_unit?.abbreviation || 'pcs'}</span>
-                </div>
-            `).join('');
-
-            return `
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between space-y-4">
-                    <div>
-                        <div class="flex justify-between items-start mb-2">
-                            <div>
-                                <h4 class="font-bold text-slate-800 text-sm">${b.name}</h4>
-                                <span class="text-[10px] font-mono text-slate-400">SKU Virtual: ${b.product?.sku || '-'}</span>
-                            </div>
-                            <button type="button" onclick="editBundleModalWarehouse(${b.id})" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-xs font-bold transition-all cursor-pointer">
-                                Edit Paket
-                            </button>
-                        </div>
-                        <div class="mt-3 bg-slate-50 p-3 rounded-xl space-y-1">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Daftar Komponen:</span>
-                            ${componentsHtml || '<span class="text-xs text-slate-400">Tidak ada komponen</span>'}
-                        </div>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    };
-
-    window.editBundleModalWarehouse = async function(bundleId) {
-        const b = window.warehouseBundlings?.find(item => item.id === bundleId);
-        if (!b) return;
-
-        const componentsText = (b.components || []).map(c => `${c.component_product_id}:${c.quantity}`).join(',');
-
-        const { value: formValues } = await Swal.fire({
-            title: `Edit Bundling: ${b.name}`,
-            html:
-                `<div class="space-y-3 text-left">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">Nama Paket</label>
-                        <input id="swal-bundle-name" class="swal2-input !m-0 !w-full" value="${b.name}">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">Format Komponen (ID_PRODUK:QTY, ID_PRODUK:QTY)</label>
-                        <input id="swal-bundle-comp" class="swal2-input !m-0 !w-full" value="${componentsText}" placeholder="Contoh: 1:2,4:1">
-                        <span class="text-[10px] text-slate-400">Masukkan ID produk dan jumlah komponen dipisah koma</span>
-                    </div>
-                </div>`,
-            focusConfirm: false,
-            showCancelButton: true,
-            confirmButtonText: 'Simpan',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: '#10b981',
-            preConfirm: () => {
-                const name = document.getElementById('swal-bundle-name').value;
-                const compStr = document.getElementById('swal-bundle-comp').value;
-                if (!name) {
-                    Swal.showValidationMessage('Nama paket wajib diisi!');
-                    return false;
-                }
-                const compArray = compStr.split(',').filter(Boolean).map(str => {
-                    const [cId, q] = str.split(':');
-                    return { component_product_id: parseInt(cId), quantity: parseFloat(q) || 1 };
-                });
-                return { name, components: compArray };
-            }
-        });
-
-        if (formValues) {
-            try {
-                const res = await fetch(`/api/bundles/${bundleId}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    },
-                    body: JSON.stringify(formValues)
-                });
-
-                if (res.ok) {
-                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Paket bundling berhasil diperbarui!', timer: 1500, showConfirmButton: false });
-                    loadBundlesWarehouse();
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui paket bundling.' });
-                }
-            } catch (e) {
-                Swal.fire({ icon: 'error', title: 'Error', text: e.message });
-            }
-        }
-    };
-
     // ══════════════════════════════════════════════
     //  INIT
     // ══════════════════════════════════════════════
@@ -962,11 +833,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             input.value = '';
             loadProductNotes(productId);
         } catch(e) { showToast('Gagal: ' + e.message, 'error'); }
-    };
-
-    window.showRackImage = function(url) {
-        const w = window.open('', '_blank', 'width=600,height=500');
-        w.document.write('<img src="' + url + '" style="max-width:100%;height:auto">');
     };
 
     // ══════════════════════════════════════════════
@@ -1492,28 +1358,38 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ══════════════════════════════════════════════
     let bundlesData = [];
 
-    async function loadBundlesWarehouse() {
+    // Single source of truth: loadBundlesWarehouse fills bundlesData, filterBundlings reads it.
+    window.loadBundlesWarehouse = async function() {
         const grid = document.getElementById('bundling-grid');
         grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm">Memuat...</div>';
 
         try {
-            const res = await fetch('/api/bundles');
-            bundlesData = await res.json();
-            document.getElementById('bundling-count').textContent = bundlesData.length + ' paket';
-            renderBundlingGrid(bundlesData);
+            const res = await fetch('/api/bundles', { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            bundlesData = Array.isArray(data) ? data : (data.data || []);
+            window.filterBundlings();
         } catch(e) {
+            console.error(e);
             grid.innerHTML = '<div class="col-span-full text-center py-12 text-rose-500 text-sm">Gagal memuat bundling</div>';
         }
-    }
+    };
 
     window.filterBundlings = function() {
-        const q = document.getElementById('bundling-search-input').value.trim().toLowerCase();
-        const filtered = q ? bundlesData.filter(b => (b.name || b.product?.name || '').toLowerCase().includes(q) || (b.components || []).some(c => (c.component_product?.name || '').toLowerCase().includes(q))) : bundlesData;
+        const input = document.getElementById('bundling-search-input');
+        const q = (input ? input.value : '').trim().toLowerCase();
+        const has = v => String(v || '').toLowerCase().includes(q);
+        const filtered = q ? bundlesData.filter(b =>
+            has(b.name) || has(b.product?.name) || has(b.product?.sku) || has(b.product?.barcode) ||
+            (b.components || []).some(c => has(c.component_product?.name) || has(c.component_product?.sku))
+        ) : bundlesData;
         renderBundlingGrid(filtered);
     };
 
     function renderBundlingGrid(bundles) {
         const grid = document.getElementById('bundling-grid');
+        const countEl = document.getElementById('bundling-count');
+        if (countEl) countEl.textContent = bundles.length + (bundles.length === bundlesData.length ? '' : ' dari ' + bundlesData.length) + ' paket';
         if (!bundles.length) {
             grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm font-medium">Tidak ada paket bundling ditemukan</div>';
             return;
@@ -1579,7 +1455,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <option value="">-- Pilih Produk --</option>
                 ${prodOptions}
             </select>
-            <input type="number" class="be-comp-qty w-24 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-center focus:outline-none focus:border-emerald-600" value="${formattedQty}" min="0.01" step="1">
+            <input type="number" class="be-comp-qty w-24 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-center focus:outline-none focus:border-emerald-600" value="${formattedQty}" min="0.01" step="any">
             <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 text-lg font-bold px-2 cursor-pointer">&times;</button>`;
         container.appendChild(row);
     };
