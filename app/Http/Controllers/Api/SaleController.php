@@ -710,6 +710,17 @@ class SaleController extends Controller
             ], 422);
         }
 
+        // D3: Validate damaged_items belong to this sale
+        if (!empty($validated['damaged_items'])) {
+            $saleItemIds = $sale->items()->pluck('id')->toArray();
+            $invalidIds = array_diff($validated['damaged_items'], $saleItemIds);
+            if (!empty($invalidIds)) {
+                return response()->json([
+                    'message' => 'Barang rusak harus berasal dari transaksi ini.',
+                ], 422);
+            }
+        }
+
         DB::transaction(function () use ($sale, $validated) {
             // Mark items as damaged if specified
             if (!empty($validated['damaged_items'])) {
