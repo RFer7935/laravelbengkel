@@ -386,9 +386,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'show']);
     });
 
-    // Kasbons write/approve/reject — super_admin only (was module_karyawan)
-    Route::middleware('role:super_admin')->group(function () {
+    // Kasbons PUT — module_karyawan (kasir edits reason; amount guarded in controller)
+    // DELETE/approve/reject — super_admin only
+    Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
+    });
+
+    Route::middleware('role:super_admin')->group(function () {
         Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
