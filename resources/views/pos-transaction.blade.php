@@ -2082,6 +2082,18 @@
             // D15: D8 - Mark JENIS MOTOR as required only in install mode
             const motorInput = document.getElementById("pos-motor-type");
             if (motorInput) motorInput.required = (mode === 'install');
+            // R1: Beli Langsung tidak punya biaya jasa -> kosongkan jasa & kembalikan saklar PPN jasa ke default
+            if (mode !== 'install') {
+                const feeInput = document.getElementById("pos-service-fee");
+                const nameInput = document.getElementById("pos-service-name");
+                const taxCb = document.getElementById("pos-service-taxable");
+                if (feeInput) feeInput.value = 0;
+                if (nameInput) nameInput.value = '';
+                if (taxCb) taxCb.checked = true;
+                window.posServiceFee = 0;
+                window.posServiceName = '';
+                window.posServiceTaxable = true;
+            }
             updateTotals();
         };
 
@@ -2453,9 +2465,10 @@
 
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value.trim();
-            const serviceName = document.getElementById("pos-service-name").value.trim();
-            const serviceFee  = parseFloat(document.getElementById("pos-service-fee").value) || 0;
             const currentMode = posMode; // 'purchase' | 'install'
+            // R1 (defensif): biaya jasa hanya dikirim pada mode Pasang Sekalian
+            const serviceName = currentMode === 'install' ? document.getElementById("pos-service-name").value.trim() : '';
+            const serviceFee  = currentMode === 'install' ? (parseFloat(document.getElementById("pos-service-fee").value) || 0) : 0;
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
