@@ -84,7 +84,7 @@
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Unggah Struk / Bukti Kwitansi</label>
                                     <div class="relative flex items-center">
-                                        <input type="file" id="receipt-file" accept=".pdf,image/*" onchange="previewReceipt(event)" class="hidden">
+                                        <input type="file" id="receipt-file" accept="image/*" onchange="previewReceipt(event)" class="hidden">
                                         <label for="receipt-file" class="w-full px-4 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-slate-500 text-sm flex items-center justify-center gap-2 cursor-pointer hover:border-emerald-500 hover:text-emerald-700 hover:bg-emerald-50/20 transition-all">
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 group-hover:text-emerald-600">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
@@ -162,13 +162,13 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
+                    <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>
                                 <th class="px-6 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
                                 <th class="px-6 py-3" data-field="category" data-type="select" data-options="expenseCategoryOptions">Kategori</th>
-                                <th class="px-6 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Pembayar / Alokasi</th>
+                                <th class="px-6 py-3" data-readonly title="Alokasi diedit lewat handler khusus (kirim entity_id)">Pembayar / Alokasi</th>
                                 <th class="px-6 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Struk</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Status</th>
@@ -234,7 +234,7 @@
                     select.appendChild(opt);
                 });
                 // Also update the table inline-edit options dynamically (not hardcoded)
-                expenseAllocationOptions = entities.map(e => ({ value: e.name, label: e.name }));
+                expenseAllocationOptions = entities.map(e => ({ value: String(e.id), label: e.name }));
                 expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
                 TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
             } catch (e) {
@@ -282,7 +282,7 @@
                     </td>
                     <td class="px-6 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}</td>
                     <td class="px-6 py-4 text-slate-500 font-normal" ${f}="category">${escHtml(exp.category)}</td>
-                    <td class="px-6 py-4 text-slate-600 font-medium" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium" ${isPending ? 'data-alloc-cell' : ''} data-value="${allocationCellValue(exp)}">${escHtml(allocLabel)}</td>
                     <td class="px-6 py-4 text-right text-slate-850 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
@@ -298,6 +298,7 @@
                         ${isPending ? '' : '<span class="text-slate-400">Terkunci</span>'}
                     </td>
                 `;
+                if (isPending) wireAllocationCell(tr.querySelector('[data-alloc-cell]'), exp, renderExpenseTable);
                 tbody.appendChild(tr);
             });
 
@@ -306,6 +307,61 @@
             if (expenses.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada pengeluaran hari ini.</td></tr>';
             }
+        }
+
+        // ========== A2: edit alokasi inline ==========
+        // Jurnal membaca entity_id, bukan allocation_type. Kolom alokasi sengaja TIDAK
+        // memakai data-field generik (yang hanya mengirim satu field, dan fill-down/tempel
+        // bisa menulis nama gudang ke allocation_type). Handler ini mengirim allocation_type
+        // + entity_id sekaligus, sama seperti form pengajuan: gudang -> 'entity' + id,
+        // Dibagi Rata -> 'Dibagi Rata' + entity_id null.
+        function allocationCellValue(exp) {
+            if (exp.allocation_type === 'Dibagi Rata') return 'Dibagi Rata';
+            return exp.entity_id ? String(exp.entity_id) : '';
+        }
+        function firstApiError(data, fallback) {
+            if (data && data.errors) {
+                const first = Object.values(data.errors)[0];
+                if (Array.isArray(first) && first[0]) return first[0];
+            }
+            return (data && data.message) || fallback;
+        }
+        function wireAllocationCell(td, exp, rerender) {
+            if (!td) return;
+            TableRowTools.makeCellEditable(td, {
+                type: 'select',
+                get options() {
+                    const opts = expenseAllocationOptions.slice();
+                    if (!td.dataset.value) opts.unshift({ value: '', label: '— Pilih alokasi —' });
+                    return opts;
+                },
+                getValue: () => td.dataset.value || '',
+                onSave: async (val) => {
+                    if (!val) throw { message: 'Pilih alokasi.' };
+                    const shared = val === 'Dibagi Rata';
+                    const body = {
+                        allocation_type: shared ? 'Dibagi Rata' : 'entity',
+                        entity_id: shared ? null : parseInt(val, 10),
+                    };
+                    const res = await fetch(`/api/expenses/${exp.id}`, {
+                        method: 'PUT',
+                        headers: csrfHeaders(),
+                        body: JSON.stringify(body),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw { message: firstApiError(data, 'Gagal menyimpan alokasi.') };
+                    return data;
+                },
+                formatDisplay: (val) => {
+                    const o = expenseAllocationOptions.find(x => String(x.value) === String(val));
+                    return escHtml(o ? o.label : val);
+                },
+                onSaved: (val, record) => {
+                    const idx = expenses.findIndex(x => x.id == exp.id);
+                    if (idx !== -1 && record && record.id) expenses[idx] = record;
+                    rerender();
+                },
+            });
         }
 
         function escHtml(str) {
@@ -318,6 +374,19 @@
         window.previewReceipt = function(e) {
             const file = e.target.files[0];
             if (!file) return;
+            // Server hanya menerima gambar (maks 5 MB) — tolak lebih awal agar tidak berakhir 422
+            if (!file.type.startsWith('image/')) {
+                showToast('Struk harus berupa foto/gambar (JPG/PNG). PDF tidak didukung.');
+                e.target.value = '';
+                window.resetForm();
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Ukuran foto struk maksimal 5 MB.');
+                e.target.value = '';
+                window.resetForm();
+                return;
+            }
             document.getElementById('upload-label').innerText = file.name;
             document.getElementById('preview-empty').classList.add('hidden');
             document.getElementById('preview-image').classList.add('hidden');
@@ -382,13 +451,14 @@
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        'Accept': 'application/json',
                     },
                     body: form,
                 });
 
                 if (!res.ok) {
-                    const err = await res.json();
-                    throw new Error(err.message || 'Gagal menyimpan');
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(firstApiError(err, 'Gagal menyimpan'));
                 }
 
                 await loadExpenses();

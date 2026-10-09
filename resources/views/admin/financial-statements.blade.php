@@ -25,7 +25,7 @@
 
             <!-- Date Filter -->
             <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <span>Dari:</span>
                         <input type="date" id="fs-from" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
@@ -40,7 +40,7 @@
             </div>
 
             <!-- Tab Buttons -->
-            <div class="shrink-0 flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400">
+            <div class="shrink-0 flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
                 <button onclick="switchTab('balance-sheet')" id="tab-btn-balance-sheet" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Neraca</button>
                 <button onclick="switchTab('income-statement')" id="tab-btn-income-statement" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Laba Rugi</button>
                 <button onclick="switchTab('equity-changes')" id="tab-btn-equity-changes" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Perubahan Ekuitas</button>

@@ -63,7 +63,7 @@
                 <!-- Data Table -->
                 <div id="data-container" class="hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm" data-readonly-table="Tabel antrean servis untuk pegawai - menampilkan transaksi yang sedang berjalan. Pegawai hanya melihat data yang diperlukan, tidak ada data HPP.">
+                        <table data-paginate class="w-full text-sm" data-readonly-table="Tabel antrean servis untuk pegawai - menampilkan transaksi yang sedang berjalan. Pegawai hanya melihat data yang diperlukan, tidak ada data HPP.">
                             <thead>
                                 <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                     <th class="text-left py-3 px-2">Invoice</th>

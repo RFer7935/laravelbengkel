@@ -93,7 +93,7 @@
                                 Salin Baris Terpilih
                             </button>
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
+                            <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                         <th class="px-2 py-1.5 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
@@ -128,6 +128,12 @@
                                 <select id="payroll-emp-select" onchange="loadPayrollStats()" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="" disabled selected>Pilih Pegawai...</option>
                                 </select>
+                            </div>
+
+                            <!-- Periode gaji (A1: boleh bulan lalu, mis. gaji September dibayar awal Oktober) -->
+                            <div>
+                                <label for="payroll-month" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Periode Gaji</label>
+                                <input type="month" id="payroll-month" onchange="loadPayrollStats()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
 
                             <!-- Breakdown Card -->
@@ -311,6 +317,7 @@
                         </div>
                         <div class="text-right text-xs text-slate-500">
                             <div class="font-bold" id="modal-slip-number">No. Slip: SLP/--/--/---</div>
+                            <div id="modal-slip-period">Periode: -</div>
                             <div id="modal-slip-date">Tanggal: -</div>
                         </div>
                     </div>
@@ -374,7 +381,7 @@
             </div>
             <div class="px-8 py-6 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
                 <button onclick="closeSlipModal()" class="px-5 py-2 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer">Tutup</button>
-                <button onclick="printSlip()" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-6 rounded-xl flex items-center gap-1.5 transition-all shadow-md text-xs cursor-pointer">
+                <button onclick="printSlip(slipCtx.empId, slipCtx.month)" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-6 rounded-xl flex items-center gap-1.5 transition-all shadow-md text-xs cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096a42.415 42.415 0 0 0-10.56 0m10.56 0L17.66 18m0 0a2.25 2.25 0 0 1-2.25 2.25H8.59A2.25 2.25 0 0 1 6.34 18M12 9.75v3.75m0 0v3.75m0-3.75h3.75m-3.75 0H8.25" />
                     </svg>
@@ -669,6 +676,31 @@
             }
         };
 
+        // ========== Periode Gaji (A1) ==========
+        function currentYearMonth() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+        function getPayrollMonth() {
+            const input = document.getElementById('payroll-month');
+            const v = input ? input.value : '';
+            return /^\d{4}-\d{2}$/.test(v) ? v : currentYearMonth();
+        }
+        // Slip yang sedang tampil di modal (bisa slip lama dari timeline) — tombol Cetak di modal memakai ini
+        var slipCtx = { empId: null, month: null };
+        function setSlipPeriod(month) {
+            const el = document.getElementById('modal-slip-period');
+            if (!el) return;
+            const [y, m] = String(month).split('-').map(Number);
+            el.innerText = 'Periode: ' + (y && m ? new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '-');
+        }
+        (function initPayrollMonth() {
+            const input = document.getElementById('payroll-month');
+            if (!input) return;
+            input.value = currentYearMonth();
+            input.max = currentYearMonth();
+        })();
+
         // ========== Payroll Preview ==========
 window.loadPayrollStats = async function() {
             const empId = parseInt(document.getElementById('payroll-emp-select').value);
@@ -679,8 +711,7 @@ window.loadPayrollStats = async function() {
                 payBtn.classList.add('opacity-50', 'cursor-not-allowed');
                 return;
             }
-            const now = new Date();
-            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const month = getPayrollMonth();
             try {
                 const pph21Switch = document.getElementById('pph21-switch');
                 const pph21Input = document.getElementById('pph21-amount');
@@ -704,9 +735,20 @@ window.loadPayrollStats = async function() {
                      pph21Row.classList.add('hidden');
                  }
                  document.getElementById('calc-net').innerText = formatRp(data.net_salary);
-                 payBtn.disabled = false;
-                 payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                 payBtn.classList.add('cursor-pointer');
+                 // Sudah dibayar untuk periode ini? → Bayar Gaji dimatikan, Cetak Slip tetap aktif
+                 let alreadyPaid = false;
+                 try {
+                     const exRes = await fetch(`/api/payrolls?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
+                     if (exRes.ok) {
+                         const exList = await exRes.json();
+                         alreadyPaid = exList.some(p => p.period_month === month && p.status === 'paid');
+                     }
+                 } catch (e) { /* abaikan: server tetap menolak bayar ganda (409) */ }
+                 payBtn.disabled = alreadyPaid;
+                 payBtn.classList.toggle('opacity-50', alreadyPaid);
+                 payBtn.classList.toggle('cursor-not-allowed', alreadyPaid);
+                 payBtn.classList.toggle('cursor-pointer', !alreadyPaid);
+                 document.getElementById('pay-btn-text').innerText = alreadyPaid ? 'Sudah Dibayar (' + month + ')' : 'Bayar Gaji (' + month + ')';
                  const printBtn = document.getElementById('print-btn');
                  printBtn.disabled = false;
                  printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -745,7 +787,7 @@ window.loadPayrollStats = async function() {
                 const res = await fetch(`/api/employees/${empId}/timeline`, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal');
                 const data = await res.json();
-                renderTimeline(container, data.timeline);
+                renderTimeline(container, data.timeline, empId);
             } catch (err) {
                 container.innerHTML = '<div class="text-center text-rose-500 text-sm py-8">Gagal memuat timeline.</div>';
             }
@@ -755,7 +797,7 @@ window.loadPayrollStats = async function() {
             document.getElementById('timeline-modal').classList.add('hidden');
         };
 
-        function renderTimeline(container, timeline) {
+        function renderTimeline(container, timeline, empId) {
             if (!timeline || timeline.length === 0) {
                 container.innerHTML = '<div class="text-center text-slate-400 text-sm py-8">Belum ada riwayat.</div>';
                 return;
@@ -763,14 +805,18 @@ window.loadPayrollStats = async function() {
             let html = '<div class="space-y-3">';
             timeline.forEach(item => {
                 if (item.type === 'payroll') {
+                    const canReprint = item.status === 'paid' && /^\d{4}-\d{2}$/.test(String(item.period || ''));
+                    const clickAttr = canReprint
+                        ? `role="button" tabindex="0" title="Klik untuk cetak ulang slip ${item.period}" onclick="reprintPayrollSlip(${parseInt(empId)}, '${item.period}')" onkeydown="if(event.key==='Enter'){reprintPayrollSlip(${parseInt(empId)}, '${item.period}')}"`
+                        : '';
                     html += `
-                        <div class="flex items-center gap-4 p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl">
+                        <div ${clickAttr} class="flex items-center gap-4 p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl ${canReprint ? 'cursor-pointer hover:bg-indigo-100/60 transition-colors' : ''}">
                             <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
                             </div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">Penggajian — ${item.period}</div>
-                                <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${item.paid_at ? new Date(item.paid_at).toLocaleDateString('id-ID') : '-'}</div>
+                                <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${item.paid_at ? new Date(item.paid_at).toLocaleDateString('id-ID') : '-'}${canReprint ? ' • <span class="text-indigo-600 font-semibold">Cetak ulang slip</span>' : ''}</div>
                             </div>
                             <div class="text-right">
                                 <div class="text-sm font-extrabold text-indigo-600">${formatRp(item.amount)}</div>
@@ -816,9 +862,10 @@ window.loadPayrollStats = async function() {
         // ========== Open Slip Modal (preview only, no payment) ==========
 window.openSlipModal = async function() {
              if (!selectedEmployee) return;
-             const now = new Date();
-             const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+             const month = getPayrollMonth();
              const yearMonth = month.replace('-', '');
+             setSlipPeriod(month);
+             slipCtx = { empId: selectedEmployee, month };
              try {
                  const pph21Switch = document.getElementById('pph21-switch');
                  const pph21Input = document.getElementById('pph21-amount');
@@ -894,13 +941,14 @@ window.openSlipModal = async function() {
         // ========== Bayar Gaji (confirm → POST) ==========
         window.paySalary = async function() {
             if (!selectedEmployee) return;
-            const now = new Date();
-            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const month = getPayrollMonth();
             const yearMonth = month.replace('-', '');
+            setSlipPeriod(month);
+            slipCtx = { empId: selectedEmployee, month };
 
             const confirmed = await SwalConfirm(
                 'Bayar Gaji?',
-                'Gaji pegawai akan dibayarkan dan tidak dapat dibatalkan.',
+                'Gaji pegawai periode ' + month + ' akan dibayarkan dan tidak dapat dibatalkan.',
                 'warning', 'Bayar', true
             );
             if (!confirmed) return;
@@ -952,6 +1000,7 @@ window.openSlipModal = async function() {
                 document.getElementById('print-btn').disabled = false;
                 document.getElementById('print-btn').classList.remove('opacity-50', 'cursor-not-allowed');
                 document.getElementById('print-btn').classList.add('cursor-pointer');
+                document.getElementById('pay-btn-text').innerText = 'Sudah Dibayar (' + month + ')';
                 showToast('Gaji berhasil dibayarkan! Silakan cetak slip.');
             } catch (err) {
                 showToast('Gagal bayar: ' + err.message);
@@ -959,15 +1008,16 @@ window.openSlipModal = async function() {
         };
 
         // ========== Print Slip (works for already-paid months — loads saved payroll) ==========
-        window.printSlip = async function() {
-            if (!selectedEmployee) return;
-            const now = new Date();
-            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        // empIdArg/monthArg dipakai untuk cetak ulang dari timeline; tombol "Cetak Slip" memakai pilihan form.
+        window.printSlip = async function(empIdArg, monthArg) {
+            const empId = empIdArg || selectedEmployee;
+            if (!empId) return;
+            const month = monthArg || getPayrollMonth();
             const yearMonth = month.replace('-', '');
 
             try {
                 // Load saved payroll to populate modal
-                const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
+                const existingRes = await fetch(`/api/payrolls?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
                 if (!existingRes.ok) {
                     showToast('Gagal memuat data payroll.');
                     return;
@@ -988,6 +1038,8 @@ window.openSlipModal = async function() {
                 const id = String(payroll.id).padStart(3, '0');
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                 document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at || payroll.created_at).toLocaleDateString('id-ID')}`;
+                setSlipPeriod(month);
+                slipCtx = { empId, month };
                 document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
@@ -1016,6 +1068,12 @@ window.openSlipModal = async function() {
             } catch (err) {
                 showToast('Gagal cetak slip: ' + err.message);
             }
+        };
+
+        // Cetak ulang slip lama dari baris penggajian di timeline (angka tersimpan di payroll, bukan hitung ulang)
+        window.reprintPayrollSlip = async function(empId, month) {
+            if (typeof window.closeTimeline === 'function') window.closeTimeline();
+            await window.printSlip(empId, month);
         };
 
         async function doPaySalary(empId, month) {
