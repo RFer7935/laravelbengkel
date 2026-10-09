@@ -113,7 +113,7 @@
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
                            data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), bukan tabel data -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -228,7 +228,7 @@
                 rackHistory = data || [];
                 const tbody = document.getElementById('history_tbody');
                 if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat perpindahan</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat perpindahan</td></tr>';
                     return;
                 }
                 tbody.innerHTML = '';

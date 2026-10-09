@@ -135,7 +135,7 @@
 
 <!-- Table -->
                 <div class="overflow-x-auto" id="section_stock_list">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
                            data-editable data-resource="/api/products">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -216,7 +216,7 @@
 
                     <!-- Tabel Ledger Mutasi -->
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
-                        <table class="w-full text-left text-xs border-collapse"
+                        <table class="w-full text-left text-xs border-collapse" data-paginate
                                data-readonly-table="Ledger Mutasi Kartu Stok adalah turunan read-only dari pergerakan stok (query /api/warehouse/stock-card). Kolom Saldo adalah jumlah berjalan yang dihitung ulang dari akumulasi Masuk dan Keluar, bukan nilai yang dapat di-PUT per baris. Baris hanya hasil query dan ditampilkan untuk audit trail; tidak ada endpoint persist per ledger row. Meng-edit satu baris tidak masuk akal karena Saldo akan selalu dihitung ulang dari mutasi, bukan dari nilai sel yang diedit.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -279,7 +279,7 @@
                 renderTable(reportData);
             } catch (e) {
                 document.getElementById('report-tbody').innerHTML =
-                    '<tr><td colspan="11" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
+                    '<tr data-tp-ignore><td colspan="11" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
             }
         }
 
@@ -287,7 +287,7 @@
         function renderTable(data) {
             const tbody = document.getElementById('report-tbody');
             if (!data.length) {
-                tbody.innerHTML = '<tr><td colspan="11" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
                 document.getElementById('filter-count').textContent = '';
                 return;
             }
@@ -590,11 +590,11 @@
 
             const tbody = document.getElementById('card_ledger_tbody');
             if (!productId) {
-                tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
 
             try {
                 let url = `/api/warehouse/stock-card?product_id=${productId}`;
@@ -656,7 +656,7 @@
                 }
 
                 if (!data.ledger || data.ledger.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
                     return;
                 }
 
@@ -679,7 +679,7 @@
             } catch (err) {
                 console.error(err);
                 showToast('Gagal memuat kartu stok: ' + (err.message || 'Unknown error'), 'error');
-                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
             }
         }
 

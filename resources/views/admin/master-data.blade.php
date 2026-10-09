@@ -103,7 +103,7 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/categories">
+                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600" data-paginate data-page-size="10" data-editable data-resource="/api/categories">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
@@ -168,7 +168,7 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-<table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/rack-locations">
+<table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-paginate data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
@@ -192,7 +192,7 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 3</span>
                             </div>
-<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/suppliers">
+<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-paginate data-editable data-resource="/api/suppliers">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
@@ -468,7 +468,7 @@
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
+                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-paginate data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
@@ -582,7 +582,7 @@
                     <!-- Right: Bundling List -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
-                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/bundles">
+                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600" data-paginate data-page-size="10" data-editable data-resource="/api/bundles">
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                 <tr>
                                     <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
@@ -2390,6 +2390,7 @@
                                 const newChild = document.createElement('tr');
                                 newChild.className = 'variant-child-row bg-slate-25';
                                 newChild.dataset.parentId = p.id;
+                                newChild.setAttribute('data-tp-follow', ''); // pages together with its product row
                                 newChild.innerHTML = '<td colspan="18" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
@@ -2871,7 +2872,7 @@
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
             if (!bundles || bundles.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
                 return;
             }
             tbody.innerHTML = bundles.map(b => {

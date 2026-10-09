@@ -270,7 +270,7 @@
                     </div>
                 </div>
                  <div class="overflow-x-auto">
-                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
+                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody" data-paginate>
                          <thead>
                              <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                  <th class="px-6 py-4">No. Bon</th>
@@ -282,7 +282,7 @@
                              </tr>
                          </thead>
                          <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                             <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                             <tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
                          </tbody>
                      </table>
                  </div>

@@ -168,12 +168,12 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), sama seperti warehouse/rack.blade.php -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-paginate data-page-size="10" data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), sama seperti warehouse/rack.blade.php -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Aktor</th>
                             </tr></thead>
                             <tbody id="mv-history-body" class="divide-y divide-slate-50">
-                                <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
+                                <tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -319,7 +319,7 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
+                        <table class="w-full text-left text-[11px] text-slate-600" data-paginate data-page-size="10" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Gudang</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                             </tr></thead>
@@ -917,9 +917,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const data = await res.json();
             const tbody = document.getElementById('mv-history-body');
             document.getElementById('mv-count').textContent = data.length;
-            if (!data.length) { tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada perpindahan</td></tr>'; return; }
-            tbody.innerHTML = data.slice(0, 20).map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.old_rack} → ${r.new_rack}</td><td class="px-4 py-2.5">${r.product_name}</td><td class="px-4 py-2.5 text-slate-500">${r.actor}</td></tr>`).join('');
-        } catch(e) { document.getElementById('mv-history-body').innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-rose-500">Gagal</td></tr>'; }
+            if (!data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada perpindahan</td></tr>'; return; }
+            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.old_rack} → ${r.new_rack}</td><td class="px-4 py-2.5">${r.product_name}</td><td class="px-4 py-2.5 text-slate-500">${r.actor}</td></tr>`).join('');
+        } catch(e) { document.getElementById('mv-history-body').innerHTML = '<tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat perpindahan</td></tr>'; }
     }
 
     // ══════════════════════════════════════════════
