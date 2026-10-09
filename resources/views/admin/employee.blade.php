@@ -93,7 +93,7 @@
                                 Salin Baris Terpilih
                             </button>
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
+                            <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                         <th class="px-2 py-1.5 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>

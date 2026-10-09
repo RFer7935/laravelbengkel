@@ -145,7 +145,7 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm" id="backup-table"
+                        <table data-paginate class="w-full text-sm" id="backup-table"
                                data-readonly-table="File fisik di filesystem, bukan record database -- rename/hapus file adalah operasi file, bukan edit kolom (lihat usulan terpisah di laporan).">
                             <thead>
                                 <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">

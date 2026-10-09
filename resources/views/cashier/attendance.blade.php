@@ -128,7 +128,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/kasbons">
+                    <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/kasbons">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-3" data-readonly>Nama Pegawai</th>

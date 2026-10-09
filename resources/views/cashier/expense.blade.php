@@ -162,7 +162,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
+                    <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/expenses">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="expense-select-all" onchange="toggleSelectAllExpenseRows(this)"></th>

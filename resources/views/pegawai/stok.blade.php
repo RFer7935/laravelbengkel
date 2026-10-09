@@ -63,7 +63,7 @@
                 <!-- Data Table -->
                 <div id="data-container" class="hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm" data-readonly-table="Tabel cek stok untuk pegawai - hanya menampilkan kuantitas stok. Read-only; tidak ada data HPP, harga modal, atau harga jual yang pernah ditampilkan.">
+                        <table data-paginate class="w-full text-sm" data-readonly-table="Tabel cek stok untuk pegawai - hanya menampilkan kuantitas stok. Read-only; tidak ada data HPP, harga modal, atau harga jual yang pernah ditampilkan.">
                             <thead>
                                 <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                     <th class="text-left py-3 px-2">Produk</th>

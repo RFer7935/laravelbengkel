@@ -86,7 +86,7 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
+                            <table data-paginate class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                         <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
@@ -137,7 +137,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
+                    <table data-paginate class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
@@ -192,7 +192,7 @@
                     </select>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
+                    <table data-paginate class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
@@ -269,7 +269,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
+                    <table data-paginate class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>

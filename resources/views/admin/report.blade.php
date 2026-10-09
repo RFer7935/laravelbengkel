@@ -135,7 +135,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table id="sales-recap-table" class="w-full text-left text-sm text-slate-600">
+                        <table data-paginate id="sales-recap-table" class="w-full text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Periode</th>
@@ -163,7 +163,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table id="purchase-summary-table" class="w-full text-left text-sm text-slate-600">
+                        <table data-paginate id="purchase-summary-table" class="w-full text-left text-sm text-slate-600">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Supplier</th>
@@ -210,7 +210,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600"
+                        <table data-paginate class="w-full text-left text-sm text-slate-600"
                                data-readonly-table="Breakdown stok per-gudang (kolom per gudang dibangun dari data, Total, Status) -- semuanya angka hasil hitung dari stock_batches, tidak ada kolom SKU/nama/kategori/brand/harga di tabel ini (beda dari warehouse/stock-report yang memang produk asli).">
                             <thead>
                                 <tr id="stok-head-row" class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
@@ -240,7 +240,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600"
+                        <table data-paginate class="w-full text-left text-sm text-slate-600"
                                data-readonly-table="Performa & Komisi Pegawai: angka agregat dihitung dari data servis, bukan field yang tersimpan langsung.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
@@ -270,7 +270,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/sales">
+                        <table data-paginate class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/sales">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4" data-readonly>Waktu</th>
@@ -1032,7 +1032,7 @@
                         <p class="text-xs text-slate-400 mt-1">Kode: ${account.code} | Tipe: ${account.type} | Saldo Normal: ${account.normal_balance}</p>
                     </div>
                     <div class="shrink-0 overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Buku Besar: entri jurnal turunan dari transaksi, ditampilkan per akun/bulan -- bukan baris tersimpan sendiri.">
+                        <table data-paginate class="w-full text-left text-sm text-slate-600" data-readonly-table="Buku Besar: entri jurnal turunan dari transaksi, ditampilkan per akun/bulan -- bukan baris tersimpan sendiri.">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-4 py-3">Tanggal</th>
