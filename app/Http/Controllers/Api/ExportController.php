@@ -263,16 +263,16 @@ class ExportController extends Controller
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:R1');
 
-        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases', 'substitutes'])->orderBy('name')->get();
+        $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases'])->orderBy('name')->get();
 
         $row = 2;
         foreach ($products as $i => $p) {
             $totalStock = StockBatch::where('product_id', $p->id)->where('quantity_remaining', '>', 0)->sum('quantity_remaining');
             $barcodes = $p->barcodes->pluck('barcode')->join(', ');
-            $aliases = $p->aliases->pluck('alias')->join(', ');
+            $aliasesList = $p->aliases->pluck('alias')->filter()->values();
             $hargaModalCode = $this->generateKodeHargaModal($p->hpp);
-            $persamaan = $p->substitutes?->pluck('name')->filter()->join(', ');
-            $kataKunci = $aliases;
+            $persamaan = $aliasesList->join('; ');
+            $kataKunci = $aliasesList->join(', ');
 
             $sheet->fromArray([
                 $i + 1, $p->sku, $p->price_code ?? '-', $p->is_original ? 'Ya' : 'Tidak',
