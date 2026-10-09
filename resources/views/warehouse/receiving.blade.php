@@ -899,7 +899,7 @@ function renderTable() {
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal / HPP (Rp)</label>
-                            <input id="swal-prod-hpp" type="number" class="swal2-input !m-0 !w-full" value="${p.purchase_price || 0}">
+                            <input id="swal-prod-hpp" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" value="" placeholder="Kosongkan bila tidak diubah">
                         </div>
                     </div>`,
                 focusConfirm: false,
@@ -921,9 +921,12 @@ function renderTable() {
                 // - If barcode unchanged (same as what was displayed), don't send key → preserves existing
                 // - Otherwise, send full list with edited barcode replacing/added
                 const newData = {
-                    name: formValues.name,
-                    hpp: formValues.hpp
+                    name: formValues.name
                 };
+                // HPP is not returned by the product list, so the field starts empty:
+                // send it only when the user typed a value (absent key = stored HPP untouched).
+                const hppTyped = String(formValues.hpp ?? '').trim();
+                if (hppTyped !== '') newData.hpp = parseFloat(hppTyped);
 
                 const inputBarcode = formValues.barcode;
                 const barcodeChanged = inputBarcode !== currentBarcode;

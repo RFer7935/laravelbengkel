@@ -420,14 +420,8 @@
                     <input type="text" id="quick-edit-prod-sku" placeholder="Misal: BRG-001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Supplier Produk</label>
-                    <select id="quick-edit-prod-supplier" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                        <option value="">-- Tanpa Supplier --</option>
-                    </select>
-                </div>
-                <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
-                    <input type="number" id="quick-edit-prod-hpp" min="0" step="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    <input type="number" id="quick-edit-prod-hpp" min="0" step="any" placeholder="Kosongkan bila tidak diubah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -998,12 +992,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         document.getElementById('quick-edit-prod-id').value = p.id;
         document.getElementById('quick-edit-prod-name').value = p.name || '';
         document.getElementById('quick-edit-prod-sku').value = p.sku || '';
-        document.getElementById('quick-edit-prod-hpp').value = p.hpp || 0;
-
-        const supplierSelect = document.getElementById('quick-edit-prod-supplier');
-        supplierSelect.innerHTML = '<option value="">-- Tanpa Supplier --</option>' +
-            suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-        supplierSelect.value = p.supplier_id || '';
+        // HPP is not part of /api/warehouse/products: start empty, only sent when typed.
+        document.getElementById('quick-edit-prod-hpp').value = '';
 
         document.getElementById('quick-edit-product-modal').classList.remove('hidden');
     };
@@ -1017,8 +1007,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const prodId = document.getElementById('quick-edit-prod-id').value;
         const name = document.getElementById('quick-edit-prod-name').value.trim();
         const sku = document.getElementById('quick-edit-prod-sku').value.trim();
-        const supplierId = document.getElementById('quick-edit-prod-supplier').value;
-        const hpp = document.getElementById('quick-edit-prod-hpp').value;
+        const hpp = document.getElementById('quick-edit-prod-hpp').value.trim();
 
         if (!name) { showToast('Nama produk tidak boleh kosong!', 'warning'); return; }
 
@@ -1030,12 +1019,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken
                 },
-                body: JSON.stringify({
-                    name: name,
-                    sku: sku,
-                    supplier_id: supplierId ? supplierId : null,
-                    hpp: hpp
-                })
+                body: JSON.stringify(Object.assign(
+                    { name: name },
+                    sku ? { sku: sku } : {},
+                    hpp !== '' ? { hpp: parseFloat(hpp) } : {}
+                ))
             });
 
             if (res.ok) {
