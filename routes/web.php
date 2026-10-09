@@ -334,9 +334,16 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::put('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'update']);
     });
 
-        // Employees — manage all staff HR (admin/cashier views)
+        // Employees — GET routes for attendance lists (kasir), write routes for HR (super_admin only)
     Route::middleware('role:permission:module_karyawan')->group(function () {
-        Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+        Route::get('employees', [\App\Http\Controllers\Api\EmployeeController::class, 'index']);
+        Route::get('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'show']);
+    });
+    Route::middleware('role:super_admin')->group(function () {
+        Route::post('employees', [\App\Http\Controllers\Api\EmployeeController::class, 'store']);
+        Route::put('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'update']);
+        Route::patch('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'update']);
+        Route::delete('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'destroy']);
     });
 
     // My own employee record — reachable by any authenticated user.
