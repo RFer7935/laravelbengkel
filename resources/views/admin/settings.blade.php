@@ -86,7 +86,7 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
+                            <table data-paginate class="w-full min-w-[640px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                         <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>
@@ -121,7 +121,7 @@
                 <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang: Gudang A, Gudang B, Gudang C. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
@@ -137,7 +137,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
+                    <table data-paginate class="w-full min-w-[600px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
@@ -192,7 +192,7 @@
                     </select>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
+                    <table data-paginate class="w-full min-w-[760px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/api/accounting/accounts">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="coa-select-all" onchange="toggleSelectAllCoaRows(this)"></th>
@@ -269,7 +269,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
+                    <table data-paginate class="w-full min-w-[640px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/api/announcements">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="announcement-select-all" onchange="toggleSelectAllAnnouncementRows(this)"></th>
@@ -311,7 +311,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Matriks izin per-peran memakai checkbox + tombol 'Simpan Hak Akses' batch tersendiri (savePermissions()), bukan click-to-edit -- setiap sel adalah toggle boolean per role x modul, bukan nilai tunggal yang cocok dengan pola click-to-edit satu-sel.">
+                    <table class="w-full min-w-[600px] lg:min-w-0 text-left text-sm text-slate-600" data-readonly-table="Matriks izin per-peran memakai checkbox + tombol 'Simpan Hak Akses' batch tersendiri (savePermissions()), bukan click-to-edit -- setiap sel adalah toggle boolean per role x modul, bukan nilai tunggal yang cocok dengan pola click-to-edit satu-sel.">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8"><input type="checkbox" id="permission-select-all" onchange="toggleSelectAllPermissionRows(this)"></th>
@@ -346,7 +346,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Log audit bersifat immutable - tidak dapat diedit">
+                    <table class="w-full min-w-[640px] lg:min-w-0 text-left text-sm text-slate-600" data-readonly-table="Log audit bersifat immutable - tidak dapat diedit">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="audit-select-all" onchange="toggleSelectAllAuditRows(this)" disabled></th>
@@ -1189,7 +1189,7 @@
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="entity-row-check" onchange="updateCopySelectedEntityState()"></td>
                     <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${e.name}</td>
-                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs min-w-[12rem]" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">

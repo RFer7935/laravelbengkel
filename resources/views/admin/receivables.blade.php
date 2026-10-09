@@ -70,7 +70,7 @@
                     <p class="text-sm text-slate-500 mt-1">Klik "Bayar" untuk pelunasan piutang, "Settlement" untuk kartu kredit</p>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
+                    <table data-paginate class="w-full text-sm">
                         <thead class="bg-slate-50 border-b border-slate-100">
                             <tr>
                                 <th class="text-left px-4 py-3 font-semibold text-slate-700">Invoice</th>

@@ -244,8 +244,33 @@
                         Refresh Riwayat
                     </button>
                 </div>
+                <div class="px-6 py-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
+                        <select id="hf_supplier" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <option value="">Semua Supplier</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="hf_date_from" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dari tanggal</label>
+                        <input type="date" id="hf_date_from" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label for="hf_date_to" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sampai tanggal</label>
+                        <input type="date" id="hf_date_to" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label for="hf_warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
+                        <select id="hf_warehouse" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <option value="">Semua Gudang</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="button" onclick="resetHistoryFilters()" class="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">Reset</button>
+                    </div>
+                </div>
                  <div class="overflow-x-auto">
-                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody">
+                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody" data-paginate>
                          <thead>
                              <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                  <th class="px-6 py-4">No. Bon</th>
@@ -257,7 +282,7 @@
                              </tr>
                          </thead>
                          <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                             <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                             <tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
                          </tbody>
                      </table>
                  </div>
@@ -404,6 +429,7 @@
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
                 populateSelect('prod_select', products, 'Pilih Produk', (p) => p.name + (p.sku ? ' (' + p.sku + ')' : ''));
+                attachSelectSearch(document.getElementById('prod_select'), 'w-full mb-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600');
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
@@ -428,6 +454,7 @@
 
                 // ── Generate receipt number ──
                 generateReceiptNumber();
+                populateHistoryFilters();
 
                 // ── Init product details ──
                 await updateProductDetails();
@@ -435,6 +462,66 @@
             } catch (e) {
                 console.error('loadMasterData:', e);
             }
+        }
+
+        // G4: search box for a product <select>. Filters the options locally by their label
+        // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
+        // The <select> keeps its id/class/onchange; Enter picks the first visible match.
+        function attachSelectSearch(sel, boxClass) {
+            if (!sel || sel.dataset.searchAttached === '1') return null;
+            sel.dataset.searchAttached = '1';
+            const box = document.createElement('input');
+            box.type = 'search';
+            box.autocomplete = 'off';
+            box.placeholder = 'Cari nama / SKU / barcode...';
+            box.setAttribute('aria-label', 'Cari produk');
+            box.className = boxClass;
+            sel.parentNode.insertBefore(box, sel);
+            let timer = null, seq = 0, serverIds = null;
+            const apply = () => {
+                const q = box.value.trim().toLowerCase();
+                let shown = 0;
+                Array.from(sel.options).forEach(o => {
+                    if (!o.value) { o.hidden = false; return; }
+                    const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
+                    o.hidden = !match && o.value !== sel.value;
+                    if (match) shown++;
+                });
+                box.title = q ? shown + ' produk cocok' : '';
+                box.classList.toggle('border-rose-300', !!q && shown === 0);
+            };
+            box.addEventListener('input', () => {
+                serverIds = null;
+                apply();
+                clearTimeout(timer);
+                const q = box.value.trim();
+                if (q.length < 3) return;
+                const my = ++seq;
+                timer = setTimeout(async () => {
+                    try {
+                        const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (my !== seq || box.value.trim() !== q) return;
+                        const list = Array.isArray(data) ? data : (data.data || []);
+                        serverIds = new Set(list.map(p => String(p.id)));
+                        apply();
+                    } catch (e) { /* local filter still applies */ }
+                }, 300);
+            });
+            box.addEventListener('keydown', e => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const first = Array.from(sel.options).find(o => o.value && !o.hidden);
+                if (first && sel.value !== first.value) {
+                    sel.value = first.value;
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            // Options may be rebuilt (e.g. after quick edit): re-apply the filter before opening.
+            sel.addEventListener('mousedown', apply);
+            sel.addEventListener('focus', apply);
+            return box;
         }
 
         function populateSelect(id, data, placeholder, labelFn) {
@@ -899,7 +986,7 @@ function renderTable() {
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal / HPP (Rp)</label>
-                            <input id="swal-prod-hpp" type="number" class="swal2-input !m-0 !w-full" value="${p.purchase_price || 0}">
+                            <input id="swal-prod-hpp" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" value="" placeholder="Kosongkan bila tidak diubah">
                         </div>
                     </div>`,
                 focusConfirm: false,
@@ -921,9 +1008,12 @@ function renderTable() {
                 // - If barcode unchanged (same as what was displayed), don't send key → preserves existing
                 // - Otherwise, send full list with edited barcode replacing/added
                 const newData = {
-                    name: formValues.name,
-                    hpp: formValues.hpp
+                    name: formValues.name
                 };
+                // HPP is not returned by the product list, so the field starts empty:
+                // send it only when the user typed a value (absent key = stored HPP untouched).
+                const hppTyped = String(formValues.hpp ?? '').trim();
+                if (hppTyped !== '') newData.hpp = parseFloat(hppTyped);
 
                 const inputBarcode = formValues.barcode;
                 const barcodeChanged = inputBarcode !== currentBarcode;
@@ -1169,10 +1259,58 @@ function renderTable() {
         let returnItems = [];
         let selectedPaymentReceiving = null;
 
+        // Local YYYY-MM-DD (toISOString would give yesterday before 07:00 WIB).
+        function localYmd(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function populateHistoryFilters() {
+            const fill = (id, list, allLabel, labelFn) => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const keep = sel.value;
+                sel.innerHTML = '<option value="">' + allLabel + '</option>' +
+                    (list || []).map(x => `<option value="${x.id}">${labelFn(x)}</option>`).join('');
+                sel.value = keep;
+            };
+            fill('hf_supplier', suppliers, 'Semua Supplier', x => x.name);
+            fill('hf_warehouse', warehouses, 'Semua Gudang', x => x.name + (x.code ? ' (' + x.code + ')' : ''));
+            const to = document.getElementById('hf_date_to');
+            if (to && !to.max) to.max = localYmd(new Date());
+        }
+
+        window.resetHistoryFilters = function() {
+            ['hf_supplier', 'hf_date_from', 'hf_date_to', 'hf_warehouse'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            loadReceivingHistory();
+        };
+
+        function historyQueryString() {
+            const params = new URLSearchParams();
+            const val = id => (document.getElementById(id)?.value || '').trim();
+            const supplierId = val('hf_supplier');
+            let dateFrom = val('hf_date_from');
+            let dateTo = val('hf_date_to');
+            const warehouseId = val('hf_warehouse');
+            if (dateFrom && dateTo && dateFrom > dateTo) { const t = dateFrom; dateFrom = dateTo; dateTo = t; }
+            if (supplierId) params.set('supplier_id', supplierId);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+            if (warehouseId) params.set('warehouse_id', warehouseId);
+            // Filtered queries may return more than the default 50 rows (server caps at 500).
+            if (params.toString()) params.set('limit', '200');
+            return params.toString();
+        }
+
         async function loadReceivingHistory() {
             try {
-                const res = await fetch('/api/warehouse/receiving-history');
-                receivingHistory = await res.json();
+                const qs = historyQueryString();
+                const res = await fetch('/api/warehouse/receiving-history' + (qs ? '?' + qs : ''), { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                receivingHistory = Array.isArray(data) ? data : [];
                 renderHistoryTable();
             } catch (e) {
                 console.error('loadReceivingHistory:', e);
@@ -1188,7 +1326,8 @@ function renderTable() {
         async function renderHistoryTable() {
             const tbody = document.getElementById('history_table');
             if (!receivingHistory.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat penerimaan</td></tr>';
+                const filtered = historyQueryString() !== '';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">' + (filtered ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada riwayat penerimaan') + '</td></tr>';
                 return;
             }
             tbody.innerHTML = receivingHistory.map(r => `

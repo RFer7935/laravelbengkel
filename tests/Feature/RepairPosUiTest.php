@@ -281,11 +281,22 @@ class RepairPosUiTest extends TestCase
         // - motor type = ''
         // - phone = ''
 
-        // Check that showToast appears after successful checkout (success message)
+        // R4: after a successful checkout a "Transaksi tersimpan" SweetAlert (with "Cetak Struk"/"Tutup")
+        // is shown instead of a toast, and the cart/tab reset is silent so no toast replaces that dialog.
         $this->assertStringContainsString(
-            'showToast("Transaksi Berhasil Diproses!")',
+            "title: 'Transaksi tersimpan'",
             $html,
-            'U4: After checkout, success toast should be shown'
+            'R4: After checkout, the "Transaksi tersimpan" dialog should be shown'
+        );
+        $this->assertStringContainsString(
+            'showSavedSaleDialog(savedSaleId, serverInvoice)',
+            $html,
+            'R4: Checkout success should open the saved-sale dialog with the real invoice number'
+        );
+        $this->assertStringContainsString(
+            'window.resetActiveTab(true)',
+            $html,
+            'R4: Post-checkout cart reset must be silent so it does not close the saved dialog'
         );
 
         // Check that discount is reset to 0
@@ -303,8 +314,9 @@ class RepairPosUiTest extends TestCase
         );
 
         // Check that posMode is reset
+        // R5: mode is reset through setMode('purchase') (updates posMode AND the mode UI)
         $this->assertStringContainsString(
-            "posMode = 'purchase'",
+            "setMode('purchase'); // R5",
             $html,
             'U4: Mode should reset to "purchase" after checkout'
         );

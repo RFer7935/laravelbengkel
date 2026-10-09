@@ -96,7 +96,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm" data-readonly-table="Halaman pribadi pegawai untuk melihat riwayat absensinya sendiri. Pegawai tidak boleh mengedit absensinya sendiri (ditegakkan di server, lihat AttendanceRouteGuardTest); jalur edit untuk admin ada di cashier/attendance, bukan di sini.">
+                    <table data-paginate class="w-full text-sm" data-readonly-table="Halaman pribadi pegawai untuk melihat riwayat absensinya sendiri. Pegawai tidak boleh mengedit absensinya sendiri (ditegakkan di server, lihat AttendanceRouteGuardTest); jalur edit untuk admin ada di cashier/attendance, bukan di sini.">
                         <thead>
                             <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left py-3">Tanggal</th>

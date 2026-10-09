@@ -20,7 +20,7 @@
         @include('partials.announcement-banner')
 
         <!-- Content Body -->
-        <div class="p-8 space-y-8">
+        <div class="p-4 sm:p-8 space-y-8">
             <!-- Toast notification -->
             <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl transition-all duration-300">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
@@ -97,13 +97,14 @@
             <div id="tab-content-referensi" class="space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Kategori -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/categories">
+                            <div class="overflow-x-auto">
+                            <table id="table-kategori" class="w-full border-collapse text-xs text-slate-600 min-w-[320px] sm:min-w-0" data-paginate data-page-size="10" data-editable data-resource="/api/categories">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-3 py-2" data-field="name" data-type="text">Nama</th>
@@ -115,12 +116,13 @@
                                     <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openCategoryAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Kategori Baru</button>
                     </div>
 
                     <!-- Merk / Brand (Revisi #1) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
@@ -134,7 +136,7 @@
                     </div>
 
                     <!-- Satuan Barang (Revisi #1) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
@@ -148,7 +150,7 @@
                     </div>
 
                     <!-- Tipe Motor (Revisi) -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Tipe Motor</h4>
@@ -162,13 +164,14 @@
                     </div>
 
                     <!-- Lokasi Rak -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0 lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
-<table id="table-rak" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/rack-locations">
+                            <div class="overflow-x-auto">
+<table id="table-rak" class="w-full border-collapse text-xs text-slate-600 min-w-[440px] sm:min-w-0" data-paginate data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
@@ -181,18 +184,20 @@
                                     <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openRackAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Rak Gudang Baru</button>
                     </div>
 
                     <!-- Supplier -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between lg:col-span-3">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-w-0 lg:col-span-3">
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Supplier Produk</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 3</span>
                             </div>
-<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/suppliers">
+                            <div class="overflow-x-auto">
+<table id="table-supplier" class="w-full border-collapse text-xs text-slate-600 min-w-[380px] sm:min-w-0" data-paginate data-editable data-resource="/api/suppliers">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
@@ -204,6 +209,7 @@
                                     <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                         <button onclick="openSupplierAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Supplier Baru</button>
                     </div>
@@ -468,7 +474,7 @@
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
+                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-paginate data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
@@ -580,9 +586,10 @@
                     </div>
 
                     <!-- Right: Bundling List -->
-                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
+                    <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4 min-w-0">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
-                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600" data-editable data-resource="/api/bundles">
+                            <div class="overflow-x-auto">
+                        <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600 min-w-[360px] sm:min-w-0" data-paginate data-page-size="10" data-editable data-resource="/api/bundles">
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                 <tr>
                                     <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
@@ -595,6 +602,7 @@
                                 <tr><td colspan="4" class="py-3 text-slate-400">Memuat...</td></tr>
                             </tbody>
                         </table>
+                            </div>
                     </div>
                 </div>
             </div>
@@ -2390,6 +2398,7 @@
                                 const newChild = document.createElement('tr');
                                 newChild.className = 'variant-child-row bg-slate-25';
                                 newChild.dataset.parentId = p.id;
+                                newChild.setAttribute('data-tp-follow', ''); // pages together with its product row
                                 newChild.innerHTML = '<td colspan="18" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
@@ -2724,6 +2733,11 @@
                 return;
             }
 
+            // G5a: the form has no type field — keep the loaded product's type on edit
+            // (sending a hard-coded 'product' turned service items into goods).
+            const editingProduct = editId ? products.find(prod => prod.id == editId) : null;
+            const productType = (editingProduct && editingProduct.product_type) ? editingProduct.product_type : 'product';
+
             const body = {
                 name,
                 sku: sku || undefined,
@@ -2731,7 +2745,7 @@
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
                 rack_location_id: rakId ? parseInt(rakId) : null,
-                product_type: 'product',
+                product_type: productType,
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2),
                 price_tier_3: parseFloat(t3),
@@ -2826,11 +2840,15 @@
                     <div class="flex items-center gap-2">
                         <input type="checkbox" id="comp-${p.id}" value="${p.name}"
                             data-product-id="${p.id}" data-price="${p.price_tier_1}"
-                            class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                            class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                             onchange="calculateBundleTotal()">
-                        <label for="comp-${p.id}" class="text-xs font-semibold text-slate-600">
+                        <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
                             ${p.name} (${formatRp(p.price_tier_1)})
                         </label>
+                        <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="1" min="0.01" step="any"
+                            title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
+                            class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
+                            oninput="calculateBundleTotal()">
                     </div>
                 `).join('');
 
@@ -2841,10 +2859,28 @@
             attachSavedListeners();
         }
 
+        // G5b: quantity per component (decimal allowed, must be > 0).
+        function bundleComponentQty(productId) {
+            const el = document.getElementById('comp-qty-' + productId);
+            const raw = el ? String(el.value).replace(',', '.').trim() : '1';
+            return raw === '' ? NaN : parseFloat(raw);
+        }
+
+        // Estimated bundle price shown under the grid: sum of price_tier_1 x quantity of checked components.
+        function calculateBundleTotal() {
+            let total = 0;
+            document.querySelectorAll('#bundle-component-grid input[type="checkbox"][data-product-id]:checked').forEach(cb => {
+                const qty = bundleComponentQty(cb.dataset.productId);
+                total += (parseFloat(cb.dataset.price) || 0) * (qty > 0 ? qty : 0);
+            });
+            const el = document.getElementById('bundle-total');
+            if (el) el.innerText = formatRp(total);
+        }
+
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
             if (!bundles || bundles.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
                 return;
             }
             tbody.innerHTML = bundles.map(b => {
@@ -2888,8 +2924,15 @@
 
             const components = Array.from(checkboxes).map(cb => ({
                 product_id: parseInt(cb.dataset.productId),
-                quantity: 1,
+                quantity: bundleComponentQty(cb.dataset.productId),
             }));
+            const badQty = components.find(c => !(c.quantity > 0));
+            if (badQty) {
+                const badCb = document.getElementById('comp-' + badQty.product_id);
+                showToast('Jumlah komponen "' + (badCb ? badCb.value : badQty.product_id) + '" harus lebih dari 0.');
+                document.getElementById('comp-qty-' + badQty.product_id)?.focus();
+                return;
+            }
 
             const body = {
                 name,
@@ -2910,7 +2953,11 @@
                 renderProductTable();
                 document.getElementById('bundle-name').value = '';
                 document.getElementById('bundle-sku').value = '';
-                checkboxes.forEach(cb => cb.checked = false);
+                checkboxes.forEach(cb => {
+                    cb.checked = false;
+                    const q = document.getElementById('comp-qty-' + cb.dataset.productId);
+                    if (q) q.value = '1';
+                });
                 document.getElementById('bundle-total').innerText = 'Rp 0';
                 showToast(`Paket "${name}" berhasil terdaftar!`);
             } else {

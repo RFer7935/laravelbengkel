@@ -157,7 +157,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm" data-editable data-resource="/api/products">
+                    <table data-paginate class="w-full text-sm" data-editable data-resource="/api/products">
                         <thead>
                             <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="pb-3 pr-4" data-readonly>No</th>

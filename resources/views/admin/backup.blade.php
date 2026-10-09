@@ -145,7 +145,7 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm" id="backup-table"
+                        <table data-paginate class="w-full text-sm" id="backup-table"
                                data-readonly-table="File fisik di filesystem, bukan record database -- rename/hapus file adalah operasi file, bukan edit kolom (lihat usulan terpisah di laporan).">
                             <thead>
                                 <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
@@ -193,7 +193,7 @@
                         ['url' => '/api/export/products',  'variant' => 'box',    'bg' => 'bg-blue-50',  'text' => 'text-blue-600',  'title' => 'Master Produk',   'desc' => 'SKU, nama, harga, stok'],
                         ['url' => '/api/export/sales',     'variant' => 'doc',    'bg' => 'bg-emerald-50','text' => 'text-emerald-600','title' => 'Transaksi',       'desc' => 'Penjualan dengan filter tanggal'],
                         ['url' => '/api/export/customers', 'variant' => 'users',  'bg' => 'bg-violet-50', 'text' => 'text-violet-600', 'title' => 'Pelanggan',       'desc' => 'Data pelanggan & riwayat'],
-                        ['url' => '/api/export/inventory', 'variant' => 'chart',  'bg' => 'bg-amber-50',  'text' => 'text-amber-600',  'title' => 'Stok per Entitas','desc' => 'Stok Gudang A, Gudang B, Gudang C'],
+                        ['url' => '/api/export/inventory', 'variant' => 'chart',  'bg' => 'bg-amber-50',  'text' => 'text-amber-600',  'title' => 'Stok per Gudang','desc' => 'Stok per gudang (semua gudang terdaftar)'],
                         ['url' => '/api/export/expenses',  'variant' => 'money',  'bg' => 'bg-rose-50',   'text' => 'text-rose-600',   'title' => 'Pengeluaran',     'desc' => 'OPEX dengan filter tanggal'],
                         ['url' => '/api/export/payroll',   'variant' => 'brief',  'bg' => 'bg-indigo-50', 'text' => 'text-indigo-600', 'title' => 'Payroll',         'desc' => 'Gaji & potongan pegawai'],
                     ];

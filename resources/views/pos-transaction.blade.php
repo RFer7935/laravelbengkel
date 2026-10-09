@@ -110,7 +110,7 @@
                             </svg>
                         </span>
                         
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, SKU, alias, atau kompatibilitas motor..."
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, merek, SKU, alias, atau kompatibilitas motor..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
                         <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
@@ -130,6 +130,9 @@
                     <div id="catalog-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-4">
                         <!-- Loaded dynamically -->
                     </div>
+
+                    <!-- Catalog Pager (24 produk per halaman) -->
+                    <div id="catalog-pager" class="hidden mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
                 </div>
 
             </div> <!-- End of LEFT COLUMN -->
@@ -265,9 +268,9 @@
                      <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
                      <div id="pos-service-group" class="hidden mt-3">
                          <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
-                         <div class="flex gap-2">
-                             <input type="text" id="pos-service-name" placeholder="Nama jasa" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                             <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                         <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 6.5rem;">
+                             <input type="text" id="pos-service-name" placeholder="Nama jasa" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                             <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                          </div>
                          <div class="mt-2 flex items-center gap-2" id="pos-service-taxable-row" style="display:none;">
                              <input type="checkbox" id="pos-service-taxable" checked class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-600">
@@ -343,7 +346,7 @@
                     </div>
                 </div>
                 <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs" data-editable data-resource="/api/sales">
+                    <table class="w-full text-xs" data-editable data-resource="/api/sales" data-paginate>
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left pb-3 pr-2" data-readonly>Invoice</th>
@@ -355,7 +358,7 @@
                             </tr>
                         </thead>
                         <tbody id="sales-today-body">
-                            <tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
+                            <tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -491,7 +494,7 @@
                     </div>
                     
                     <div class="space-y-1 text-[10px]">
-                        <div class="flex justify-between"><span>No. Invoice:</span><span id="rec-invoice" class="font-bold">INV-Pending</span></div>
+                        <div class="flex justify-between"><span>No. Invoice:</span><span id="rec-invoice" class="font-bold">Belum tersimpan</span></div>
                         <div class="flex justify-between"><span>Tanggal:</span><span id="rec-date" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Kasir:</span><span id="rec-cashier" class="font-bold">-</span></div>
                         <div class="flex justify-between"><span>Pelanggan:</span><span id="rec-customer" class="font-bold">Umum (Eceran)</span></div>
@@ -559,16 +562,16 @@
                     <button onclick="closeReceiptModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">
                         Batal
                     </button>
-                    <button onclick="reprintReceipt()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer">
+                    <button onclick="reprintReceipt()" title="Cetak pratinjau sebelum transaksi disimpan (tanpa nomor invoice)" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.02 48.02 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
-                        Cetak Ulang
+                        Pratinjau (belum tersimpan)
                     </button>
                 </div>
                 <button onclick="submitReceiptCheckout()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                     </svg>
-                    <span>Simpan & Cetak</span>
+                    <span>Simpan Transaksi</span>
                 </button>
             </div>
         </div>
@@ -638,6 +641,8 @@
         let selectedMechanic = null;
         let selectedCategory = "Semua";
         let searchQuery = "";
+        let catalogPage = 1;                 // halaman katalog aktif (P1)
+        const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
         let taxMode = "exclude"; // include | exclude | none
@@ -665,7 +670,7 @@
         let scanFieldSnapshot = null;        // { el, value, caretPos } — simpan field saat burst scanner dimulai
 
         // ── API Data Loader ──
-        async function loadPosData() {
+        async function loadPosData(silent) {
             try {
                 const [prodRes, custRes, stockRes, taxRes] = await Promise.all([
                     fetch('/api/products'),
@@ -704,7 +709,13 @@
                     barcode: (p.barcodes && p.barcodes.length > 0) ? p.barcodes[0].barcode : '',
                     barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
-                    rak: p.rack_location ? p.rack_location.name : '-',
+                    brand: p.brand ? (p.brand.name || '') : '',
+                    // P5: rack_location punya `code` (bukan `name`); gudang/entitas bila ikut dimuat
+                    rak: p.rack_location ? (p.rack_location.code || '') : '',
+                    rakGudang: p.rack_location
+                        ? ((p.rack_location.warehouse && p.rack_location.warehouse.name)
+                            || (p.rack_location.entity && p.rack_location.entity.name) || '')
+                        : '',
                     stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
@@ -712,6 +723,10 @@
                     price_code: p.price_code || '',
                     is_tax_exempt: !!p.is_tax_exempt,
                     isBundle: !!p.is_bundle,
+                    isService: p.product_type === 'service',
+                    // R6: accessor Product::image_url (ikut $appends) -> gambar katalog & keranjang
+                    image_url: p.image_url || '',
+                    image_path: p.image_path || '',
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -733,7 +748,7 @@
                 initUI();
             } catch (e) {
                 console.error('Gagal muat data POS:', e);
-                showToast('Gagal memuat data dari server');
+                if (silent !== true) showToast('Gagal memuat data dari server');
             }
         }
 
@@ -757,13 +772,13 @@
         function loadTodaySales() {
             const today = localToday();
             const tbody = document.getElementById('sales-today-body');
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
 
             fetch(`/api/sales?date=${today}`)
                 .then(r => r.json())
                 .then(sales => {
                     if (!sales || sales.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
+                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
                         return;
                     }
 
@@ -796,7 +811,7 @@
                     `).join('');
                 })
                 .catch(() => {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
                 });
         }
 
@@ -1089,7 +1104,7 @@
 
             const printWin = window.open('', '_blank', 'width=400,height=600');
             printWin.document.write(`
-                <html><head><title>Cetak Ulang Struk</title>
+                <html><head><title>Pratinjau Struk (belum tersimpan)</title>
                 <style>
                     body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
                     table { width: 100%; border-collapse: collapse; }
@@ -1102,7 +1117,8 @@
                 </style></head><body>
                 <div style="text-align:center;margin-bottom:10px">
                     <h2 style="margin:0">Bengkel Pro</h2>
-                    <p style="margin:2px 0">${document.getElementById('rec-invoice').innerText}</p>
+                    <p style="margin:4px 0;font-weight:bold;border:1px dashed #000;padding:2px">PRATINJAU (BELUM TERSIMPAN)</p>
+                    <p style="margin:2px 0">No. Invoice: ${document.getElementById('rec-invoice').innerText}</p>
                     <p style="margin:2px 0">${document.getElementById('rec-date').innerText}</p>
                     <p style="margin:2px 0">${document.getElementById('rec-cashier').innerText}</p>
                 </div>
@@ -1138,7 +1154,9 @@
         }
 
         // ── Cetak Ulang Existing Sale ──
-        function printExistingSale(saleId) {
+        // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
+        // supaya pemblokir popup tidak menahannya setelah fetch async.
+        function printExistingSale(saleId, preOpenedWin) {
             fetch(`/api/sales/${saleId}`)
                 .then(r => r.json())
                 .then(sale => {
@@ -1146,7 +1164,11 @@
                         style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                     }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
-                    const printWin = window.open('', '_blank', 'width=400,height=600');
+                    const printWin = preOpenedWin || window.open('', '_blank', 'width=400,height=600');
+                    if (!printWin) {
+                        showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini.');
+                        return;
+                    }
                     const itemsHtml = (sale.items || []).map(item => `
                         <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
                         <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
@@ -1196,7 +1218,44 @@
                     printWin.focus();
                     printWin.print();
                 })
-                .catch(() => showToast('Gagal memuat data transaksi'));
+                .catch(() => {
+                    if (preOpenedWin) preOpenedWin.close();
+                    showToast('Gagal memuat data transaksi');
+                });
+        }
+
+        // R4: setelah transaksi tersimpan -> dialog dengan nomor invoice asli + "Cetak Struk" / "Tutup".
+        // Jendela cetak dibuka sinkron di listener klik tombol (bukan setelah promise) agar lolos pemblokir popup.
+        function showSavedSaleDialog(saleId, invoiceNumber) {
+            if (!window.Swal || !saleId) {
+                showToast("Transaksi tersimpan" + (invoiceNumber ? " (" + invoiceNumber + ")" : "") + ".");
+                return;
+            }
+            let printWin = null;
+            Swal.fire({
+                icon: 'success',
+                title: 'Transaksi tersimpan',
+                html: invoiceNumber ? `No. Invoice: <b>${invoiceNumber}</b>` : '',
+                showCancelButton: true,
+                allowOutsideClick: false, // R4b: hanya tertutup lewat "Cetak Struk"/"Tutup" (atau Esc)
+                confirmButtonText: 'Cetak Struk',
+                cancelButtonText: 'Tutup',
+                confirmButtonColor: '#005D3F',
+                cancelButtonColor: '#6b7280',
+                customClass: {
+                    popup: 'rounded-3xl p-6 shadow-2xl font-sans',
+                    confirmButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer',
+                    cancelButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer'
+                },
+                didOpen: () => {
+                    const btn = Swal.getConfirmButton();
+                    if (btn) btn.addEventListener('click', () => {
+                        printWin = window.open('', '_blank', 'width=400,height=600');
+                    }, { capture: true, once: true });
+                }
+            }).then(res => {
+                if (res.isConfirmed) printExistingSale(saleId, printWin);
+            });
         }
 
         document.addEventListener("DOMContentLoaded", () => {
@@ -1238,9 +1297,17 @@
         function switchPriceTier(key) {
             const newTier = TAB_TIER[key];
             if (newTier === undefined) return;
+            // P4: server memaksa tier pelanggan terpilih -> tab lain tidak boleh dipakai
+            if (selectedCustomer && Object.values(TAB_TIER).includes(selectedCustomer.tier) && newTier !== selectedCustomer.tier) {
+                showToast("Harga mengikuti tier pelanggan");
+                return;
+            }
             activeTier = newTier;
             updateTabVisuals();
             recalculateCartPrices();
+            // Harga kartu katalog ikut tier aktif -> render ulang dari halaman 1
+            catalogPage = 1;
+            renderCatalog();
             togglePlateRequired();
             updateReceiptCustomerDisplay();
         }
@@ -1261,6 +1328,25 @@
                     btn.classList.add('border-emerald-600', 'text-emerald-800');
                 }
             }
+            updateTierLock();
+        }
+
+        // P4: selama pelanggan terpilih, hanya tab tier pelanggan yang aktif
+        function updateTierLock() {
+            const lockedTier = (selectedCustomer && Object.values(TAB_TIER).includes(selectedCustomer.tier)) ? selectedCustomer.tier : null;
+            Object.keys(TAB_TIER).forEach(k => {
+                const btn = document.getElementById('tab-' + k);
+                if (!btn) return;
+                const locked = lockedTier !== null && TAB_TIER[k] !== lockedTier;
+                btn.disabled = locked;
+                btn.classList.toggle('opacity-40', locked);
+                btn.classList.toggle('cursor-not-allowed', locked);
+                if (locked) {
+                    btn.title = 'Harga mengikuti tier pelanggan';
+                } else {
+                    btn.removeAttribute('title');
+                }
+            });
         }
 
         function togglePlateRequired() {
@@ -1465,6 +1551,7 @@
                 btn.innerText = c;
                 btn.onclick = () => {
                     selectedCategory = c;
+                    catalogPage = 1;
                     renderCategoryPills();
                     renderCatalog();
                 };
@@ -1474,6 +1561,7 @@
 
         function onSearchCatalog() {
             searchQuery = document.getElementById("catalog-search").value.toLowerCase();
+            catalogPage = 1;
             renderCatalog();
         }
 
@@ -1516,6 +1604,11 @@
                 showToast('Barcode tidak dikenali: ' + code, 'error');
                 return false;
             }
+            // P2: produk jasa tidak pernah masuk keranjang -> ke Biaya Jasa
+            if (product.isService) {
+                addServiceToFee(product);
+                return true;
+            }
             // addToCart sudah menangani: stok habis, stok tidak cukup,
             // dan qty bertambah bila produk sama (bukan duplikat baris)
             addToCart(product);
@@ -1543,7 +1636,8 @@
         function isModalOpen() {
             return (!document.getElementById("split-modal").classList.contains("hidden"))
                 || (!document.getElementById("receipt-modal").classList.contains("hidden"))
-                || (!document.getElementById("void-modal").classList.contains("hidden"));
+                || (!document.getElementById("void-modal").classList.contains("hidden"))
+                || document.body.classList.contains("swal2-shown"); // R4: dialog SweetAlert terbuka
         }
 
         // Apakah fokus sedang di elemen teks/form yang harus dilindungi dari scan?
@@ -1636,6 +1730,54 @@
             });
         })();
 
+        // ── Catalog pager (P1) ──
+        function goCatalogPage(page) {
+            catalogPage = page;
+            renderCatalog();
+            const search = document.getElementById("catalog-search");
+            if (search) search.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+
+        function renderCatalogPager(total, totalPages, start, end) {
+            const pager = document.getElementById("catalog-pager");
+            if (!pager) return;
+            if (total === 0) {
+                pager.classList.add("hidden");
+                pager.innerHTML = "";
+                return;
+            }
+            pager.classList.remove("hidden");
+            const btnBase = "min-w-[2rem] h-8 px-2.5 rounded-lg border text-xs font-bold transition-colors";
+            const btnIdle = "border-slate-200 bg-white text-slate-600 hover:bg-slate-50";
+            const btnActive = "border-emerald-600 bg-emerald-600 text-white";
+            const btnDisabled = "border-slate-200 bg-white text-slate-300 cursor-not-allowed";
+
+            // Nomor halaman: 1, terakhir, dan aktif±1; sisanya diringkas jadi "…"
+            const pages = [];
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || Math.abs(i - catalogPage) <= 1) {
+                    pages.push(i);
+                } else if (pages[pages.length - 1] !== '…') {
+                    pages.push('…');
+                }
+            }
+            const numHtml = pages.map(n => n === '…'
+                ? `<span class="px-1 text-slate-400">…</span>`
+                : `<button type="button" onclick="goCatalogPage(${n})" class="${btnBase} ${n === catalogPage ? btnActive : btnIdle}">${n}</button>`
+            ).join('');
+            const prevDisabled = catalogPage <= 1;
+            const nextDisabled = catalogPage >= totalPages;
+
+            pager.innerHTML = `
+                <span>Menampilkan <b class="text-slate-700">${start}–${end}</b> dari <b class="text-slate-700">${total}</b> produk</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" ${prevDisabled ? 'disabled' : `onclick="goCatalogPage(${catalogPage - 1})"`} class="${btnBase} ${prevDisabled ? btnDisabled : btnIdle}">Sebelumnya</button>
+                    ${numHtml}
+                    <button type="button" ${nextDisabled ? 'disabled' : `onclick="goCatalogPage(${catalogPage + 1})"`} class="${btnBase} ${nextDisabled ? btnDisabled : btnIdle}">Berikutnya</button>
+                </div>
+            `;
+        }
+
         function renderCatalog() {
             const grid = document.getElementById("catalog-grid");
             grid.innerHTML = "";
@@ -1655,8 +1797,9 @@
                     const barcodesListMatch = (p.barcodesList || []).some(b => b.toLowerCase().includes(searchQuery));
                     const aliasMatch = p.alias ? p.alias.toLowerCase().includes(searchQuery) : false;
                     const motorMatch = p.motor ? p.motor.toLowerCase().includes(searchQuery) : false;
+                    const brandMatch = p.brand ? p.brand.toLowerCase().includes(searchQuery) : false;
                     
-                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch;
+                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch || brandMatch;
                 }
                 return true;
             });
@@ -1670,15 +1813,28 @@
                         ${emptyMsg}
                     </div>
                 `;
+                renderCatalogPager(0, 0, 0, 0);
                 return;
             }
+
+            // P1: tampilkan hanya potongan halaman aktif (halaman dijaga, tapi dijepit bila sudah tidak ada)
+            const totalPages = Math.max(1, Math.ceil(filtered.length / CATALOG_PAGE_SIZE));
+            if (catalogPage > totalPages) catalogPage = totalPages;
+            if (catalogPage < 1) catalogPage = 1;
+            const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
+            const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
+            renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
             
-            filtered.forEach(p => {
+            pageItems.forEach(p => {
                 const div = document.createElement("div");
-                const isOutOfStock = p.stock <= 0;
+                // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
+                const isOutOfStock = !p.isService && p.stock <= 0;
                 div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm hover:shadow-md transition-shadow select-none cursor-pointer`;
                 if (isOutOfStock) {
                     div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm select-none cursor-not-allowed`;
+                } else if (p.isService) {
+                    div.title = "Klik untuk menambah ke Biaya Jasa";
+                    div.onclick = () => addServiceToFee(p);
                 } else {
                     div.onclick = () => addToCart(p);
                 }
@@ -1694,13 +1850,19 @@
                     imgUrl = placeholderImg;
                 }
                 
-                const locationText = p.rack_location ? (p.rack_location.entity ? p.rack_location.entity.name + ' - ' : '') + p.rack_location.code : '';
+                const locationText = p.rak ? (p.rakGudang ? p.rakGudang + ' - ' : '') + p.rak : '';
                 
                 div.innerHTML = `
                     <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
+                        ${p.isService ? `
+                        <span class="bg-indigo-600/90 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
+                            Jasa
+                        </span>
+                        ` : `
                         <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
                             Stok: ${p.stock}
                         </span>
+                        `}
                         <img src="${imgUrl}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
                         ${isOutOfStock ? `
                         <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
@@ -1722,7 +1884,42 @@
             });
         }
 
+        // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,
+        // persis seolah kasir mengetik angkanya (event input yang sama memicu total & struk).
+        function addServiceToFee(product) {
+            const price = getProductPriceForActiveTier(product) || product.t1 || 0;
+            // Biaya Jasa hanya tampil/berlaku di mode Pasang Sekalian -> pindah lewat fungsi tombol mode
+            if (posMode !== 'install') setMode('install');
+
+            const nameInput = document.getElementById("pos-service-name");
+            const feeInput = document.getElementById("pos-service-fee");
+            if (nameInput) {
+                const current = nameInput.value.trim();
+                const names = current ? current.split(',').map(n => n.trim()) : [];
+                if (!names.includes(product.name)) {
+                    nameInput.value = current ? current + ', ' + product.name : product.name;
+                    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+            if (feeInput) {
+                feeInput.value = (parseFloat(feeInput.value) || 0) + price;
+                feeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            // R2: jangan dobel "Jasa Jasa ..." bila nama produk sudah diawali "Jasa"
+            const label = /^jasa\b/i.test(product.name.trim()) ? product.name : 'Jasa ' + product.name;
+            showToast(`${label} ditambahkan ke Biaya Jasa (${formatRp(price)})`);
+        }
+
         function addToCart(product) {
+            // P2: produk jasa tidak boleh masuk keranjang
+            if (product.isService) {
+                addServiceToFee(product);
+                return;
+            }
             if (product.stock <= 0) {
                 showToast("Stok produk habis!");
                 return;
@@ -1934,6 +2131,18 @@
             // D15: D8 - Mark JENIS MOTOR as required only in install mode
             const motorInput = document.getElementById("pos-motor-type");
             if (motorInput) motorInput.required = (mode === 'install');
+            // R1: Beli Langsung tidak punya biaya jasa -> kosongkan jasa & kembalikan saklar PPN jasa ke default
+            if (mode !== 'install') {
+                const feeInput = document.getElementById("pos-service-fee");
+                const nameInput = document.getElementById("pos-service-name");
+                const taxCb = document.getElementById("pos-service-taxable");
+                if (feeInput) feeInput.value = 0;
+                if (nameInput) nameInput.value = '';
+                if (taxCb) taxCb.checked = true;
+                window.posServiceFee = 0;
+                window.posServiceName = '';
+                window.posServiceTaxable = true;
+            }
             updateTotals();
         };
 
@@ -1981,13 +2190,15 @@
             return Math.round(itemTaxable(item) * (taxRate / 100));
         }
 
-        // Transaction-level tax based on mode
-        function calcTax(afterDiscount) {
+        // Transaction-level tax based on mode.
+        // P7: cermin SaleController::store — dasar pajak = subtotal item NON-bebas-pajak
+        // dikurangi diskon global (min 0); mode "none" -> dasar 0.
+        function calcTax(taxableAmount) {
             if (taxMode === 'none') return 0;
             if (taxMode === 'include') {
-                return Math.round(afterDiscount * (taxRate / (100 + taxRate)));
+                return Math.round(taxableAmount * (taxRate / (100 + taxRate)));
             }
-            return Math.round(afterDiscount * (taxRate / 100));
+            return Math.round(taxableAmount * (taxRate / 100));
         }
 
         function taxLabelText() {
@@ -1999,8 +2210,11 @@
         // Returns object with subtotal, discountAmt, taxAmt, grandTotal, recTotal
         function hitungTotal() {
             let subtotal = 0;
+            let taxableBase = 0; // P7: hanya item yang tidak bebas pajak
             cart.forEach(item => {
-                subtotal += itemTaxable(item);
+                const line = itemTaxable(item);
+                subtotal += line;
+                if (taxMode !== 'none' && !item.product.is_tax_exempt) taxableBase += line;
             });
 
             const discInput = parseFloat(document.getElementById("cart-global-discount").value) || 0;
@@ -2016,7 +2230,7 @@
                 globalDiscountPct = 0;
             }
             const afterDiscount = subtotal - discountAmt;
-            const taxAmt = calcTax(afterDiscount);
+            const taxAmt = calcTax(Math.max(0, taxableBase - discountAmt));
             // K9: VAT on service fee (per-transaction switch)
             const serviceFee = parseFloat(window.posServiceFee) || 0;
             const serviceTaxable = window.posServiceTaxable !== false;
@@ -2115,7 +2329,8 @@
                 }
             }
 
-            const invNumber = "INV-Pending";
+            // P6: nomor invoice baru ada setelah disimpan server
+            const invNumber = "Belum tersimpan";
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
 
@@ -2299,9 +2514,10 @@
 
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value.trim();
-            const serviceName = document.getElementById("pos-service-name").value.trim();
-            const serviceFee  = parseFloat(document.getElementById("pos-service-fee").value) || 0;
             const currentMode = posMode; // 'purchase' | 'install'
+            // R1 (defensif): biaya jasa hanya dikirim pada mode Pasang Sekalian
+            const serviceName = currentMode === 'install' ? document.getElementById("pos-service-name").value.trim() : '';
+            const serviceFee  = currentMode === 'install' ? (parseFloat(document.getElementById("pos-service-fee").value) || 0) : 0;
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
@@ -2371,7 +2587,7 @@
                 if (serverInvoice) {
                     document.getElementById("rec-invoice").innerText = serverInvoice;
                 }
-                showToast("Transaksi Berhasil Diproses!");
+                const savedSaleId = (result.data && result.data.id) || result.id || null;
                 if (typeof window.saveTab === "function") window.saveTab();
                 cart = [];
                 splitPaymentAmounts = [];
@@ -2379,9 +2595,10 @@
                 renderCart();
                 renderCatalog();
                 closeReceiptModal();
-                if (typeof window.resetActiveTab === "function") window.resetActiveTab();
+                if (typeof window.resetActiveTab === "function") window.resetActiveTab(true); // tanpa toast
                 loadTodaySales();
-                loadPosData();
+                loadPosData(true); // tanpa toast walau gagal muat
+
 
                 // U4: Reset form fields after successful checkout
                 document.getElementById("cart-global-discount").value = 0;
@@ -2403,9 +2620,11 @@
                 document.getElementById("pos-motor-type").value = '';
                 document.getElementById("pos-phone").value = '';
                 selectedMechanic = null;
-                posMode = 'purchase';
-                if (typeof window.resetToPurchaseMode === "function") window.resetToPurchaseMode('purchase');
+                setMode('purchase'); // R5: UI mode ikut kembali ke Beli Langsung
                 updateReceiptCustomerDisplay();
+                // R4b: dialog dibuka PALING AKHIR, setelah semua reset selesai, supaya tidak ada
+                // showToast/SwalToast lain yang menggantikannya. Tetap terbuka sampai kasir klik.
+                showSavedSaleDialog(savedSaleId, serverInvoice);
             })
             .catch(err => {
                 console.error('Checkout gagal:', err);
@@ -2430,10 +2649,12 @@
             document.getElementById("void-modal").classList.add("hidden");
         }
 
-        function clearCart() {
+        // R4b: silent=true dipakai alur pasca-checkout agar toast tidak menutup dialog "Transaksi tersimpan"
+        // (SweetAlert hanya bisa menampilkan satu popup). Tombol "Bersihkan" memanggil tanpa argumen -> tetap toast.
+        function clearCart(silent) {
             cart = [];
             renderCart();
-            showToast("Keranjang dibersihkan.");
+            if (silent !== true) showToast("Keranjang dibersihkan.");
         }
 
         /* ===========================
@@ -2449,12 +2670,63 @@
             let tabs = [];
             let activeTabId = null;
 
+            // P3: pelanggan + isian kartu "Informasi Pelanggan" disimpan per tab order
+            const CUSTOMER_FIELDS = {
+                customerName: "pos-customer-name",
+                customerPhone: "pos-phone",
+                plate: "pos-plate-number",
+                motor: "pos-motor-type",
+            };
+            function _collectCustomer(t) {
+                t.selectedCustomer = selectedCustomer || null;
+                Object.keys(CUSTOMER_FIELDS).forEach(k => {
+                    const el = document.getElementById(CUSTOMER_FIELDS[k]);
+                    t[k] = el ? el.value : "";
+                });
+            }
+            function _applyCustomer(t) {
+                selectedCustomer = (t && t.selectedCustomer) || null;
+                Object.keys(CUSTOMER_FIELDS).forEach(k => {
+                    const el = document.getElementById(CUSTOMER_FIELDS[k]);
+                    if (el) el.value = (t && t[k]) || "";
+                });
+                const search = document.getElementById("pos-customer-search");
+                if (search) search.value = "";
+                const dropdown = document.getElementById("customer-dropdown");
+                if (dropdown) dropdown.classList.add("hidden");
+                const clearBtn = document.getElementById("pos-customer-clear");
+                if (clearBtn) clearBtn.classList.toggle("hidden", !selectedCustomer);
+            }
+
+            // R5: mode + biaya jasa per tab. setMode() memakai variabel `posMode` (bukan window.posMode)
+            // dan menyetel UI; mode "purchase" mengosongkan jasa, jadi isian jasa dipulihkan SETELAH setMode.
+            function _applyService(t) {
+                const mode = (t && t.mode === "install") ? "install" : "purchase";
+                setMode(mode);
+                if (mode !== "install") return;
+                const fee = parseFloat(t.serviceFee) || 0;
+                const name = t.serviceName || "";
+                const taxable = t.serviceTaxable !== false;
+                const feeInput = document.getElementById("pos-service-fee");
+                const nameInput = document.getElementById("pos-service-name");
+                const taxCb = document.getElementById("pos-service-taxable");
+                if (feeInput) feeInput.value = fee;
+                if (nameInput) nameInput.value = name;
+                if (taxCb) taxCb.checked = taxable;
+                window.posServiceFee = fee;
+                window.posServiceName = name;
+                window.posServiceTaxable = taxable;
+            }
+
             function _syncGlobals(t) {
-                window.posMode = t.mode || "purchase";
-                window.posServiceFee = t.serviceFee || 0;
-                window.posServiceName = t.serviceName || "";
+                _applyService(t);
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
+                _applyCustomer(t);
+                if (selectedCustomer && TIER_LABEL[selectedCustomer.tier]) {
+                    window.activeTier = selectedCustomer.tier;
+                    activeTier = selectedCustomer.tier;
+                }
                 cart = t.cart ? t.cart.slice() : [];
                 window.POS = Object.assign(window.POS || {}, {
                     cart: cart, mode: t.mode, taxMode: t.taxMode,
@@ -2471,13 +2743,15 @@
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
-                t.mode = window.posMode || "purchase";
+                t.mode = posMode || "purchase";
                 t.activeTier = activeTier;
                 t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
+                t.serviceTaxable = window.posServiceTaxable !== false;
                 t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
                 t.notes = (window.POS && window.POS.notes) || "";
+                _collectCustomer(t);
             }
             function _persist() {
                 const payload = { tabs: tabs, active: activeTabId };
@@ -2489,8 +2763,9 @@
                 try { const d = JSON.parse(raw); tabs = d.tabs || []; activeTabId = d.active || null; } catch { }
             }
             function _resetGlobals() {
-                window.posMode = "purchase"; window.posServiceFee = 0; window.posServiceName = "";
+                setMode("purchase"); // R5: juga mengosongkan biaya jasa/nama/saklar PPN jasa
                 window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
+                _applyCustomer(null);
                 cart = [];
                 window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
@@ -2503,7 +2778,8 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                    selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
                 return id;
@@ -2538,16 +2814,17 @@
             function saveTab() { _collect(); _persist(); }
             function submitOrder() { if (activeTabId) { _collect(); _persist(); } }
             function closeActiveTab() { if (!activeTabId) return; if (tabs.length <= 1) { resetActiveTab(); return; } closeTab(activeTabId); }
-            function resetActiveTab() {
+            function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
                 updateTabVisuals();
                 togglePlateRequired();
                 updateReceiptCustomerDisplay();
-                if (typeof clearCart === "function") clearCart();
+                if (typeof clearCart === "function") clearCart(silent === true);
                 if (typeof updateTotals === "function") updateTotals();
             }
             function renderTabHeaders() {
