@@ -724,6 +724,9 @@
                     is_tax_exempt: !!p.is_tax_exempt,
                     isBundle: !!p.is_bundle,
                     isService: p.product_type === 'service',
+                    // R6: accessor Product::image_url (ikut $appends) -> gambar katalog & keranjang
+                    image_url: p.image_url || '',
+                    image_path: p.image_path || '',
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
