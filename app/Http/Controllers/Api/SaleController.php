@@ -275,7 +275,11 @@ class SaleController extends Controller
                     // Per-item tax (PPN): exempt products & "none" mode = 0
                     $isExempt = $product && $product->is_tax_exempt;
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
-                    $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                    if ($taxMode === 'include') {
+                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate));
+                    } else {
+                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                    }
                     if ($itemTaxRate > 0) {
                         $taxableBase += $itemSubtotal;
                     }
