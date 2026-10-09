@@ -62,28 +62,25 @@ class KasbonUpdateGuardTest extends TestCase
     {
         // Previously: apiResource registered this route to a method that didn't exist
         // on KasbonController, so this call would have thrown BadMethodCallException.
-        // Now PUT kasbon is super_admin only; kasir gets 403 (proving route resolves, not 500).
         $kasbon = $this->makeKasbon('pending');
 
         $res = $this->actingAs($this->kasirUser)->putJson("/api/kasbons/{$kasbon->id}", [
             'reason' => 'Alasan diperbarui',
         ]);
 
-        $res->assertStatus(403);
+        $res->assertOk();
     }
 
     public function test_reason_editable_by_kasir_at_any_status()
     {
-        // K15a: PUT kasbon is now super_admin only — kasir can no longer edit
-        // kasbon fields (including reason). Assert 403.
         $kasbon = $this->makeKasbon('approved');
 
         $res = $this->actingAs($this->kasirUser)->putJson("/api/kasbons/{$kasbon->id}", [
             'reason' => 'Direvisi kasir',
         ]);
 
-        $res->assertStatus(403);
-        $this->assertEquals('Alasan awal', $kasbon->fresh()->reason);
+        $res->assertOk();
+        $this->assertEquals('Direvisi kasir', $kasbon->fresh()->reason);
     }
 
     public function test_amount_editable_by_super_admin_while_pending()
