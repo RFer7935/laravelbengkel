@@ -110,7 +110,7 @@
                             </svg>
                         </span>
                         
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, SKU, alias, atau kompatibilitas motor..."
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, merek, SKU, alias, atau kompatibilitas motor..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
                         <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
@@ -709,7 +709,13 @@
                     barcode: (p.barcodes && p.barcodes.length > 0) ? p.barcodes[0].barcode : '',
                     barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
-                    rak: p.rack_location ? p.rack_location.name : '-',
+                    brand: p.brand ? (p.brand.name || '') : '',
+                    // P5: rack_location punya `code` (bukan `name`); gudang/entitas bila ikut dimuat
+                    rak: p.rack_location ? (p.rack_location.code || '') : '',
+                    rakGudang: p.rack_location
+                        ? ((p.rack_location.warehouse && p.rack_location.warehouse.name)
+                            || (p.rack_location.entity && p.rack_location.entity.name) || '')
+                        : '',
                     stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
@@ -1743,8 +1749,9 @@
                     const barcodesListMatch = (p.barcodesList || []).some(b => b.toLowerCase().includes(searchQuery));
                     const aliasMatch = p.alias ? p.alias.toLowerCase().includes(searchQuery) : false;
                     const motorMatch = p.motor ? p.motor.toLowerCase().includes(searchQuery) : false;
+                    const brandMatch = p.brand ? p.brand.toLowerCase().includes(searchQuery) : false;
                     
-                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch;
+                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch || brandMatch;
                 }
                 return true;
             });
@@ -1795,7 +1802,7 @@
                     imgUrl = placeholderImg;
                 }
                 
-                const locationText = p.rack_location ? (p.rack_location.entity ? p.rack_location.entity.name + ' - ' : '') + p.rack_location.code : '';
+                const locationText = p.rak ? (p.rakGudang ? p.rakGudang + ' - ' : '') + p.rak : '';
                 
                 div.innerHTML = `
                     <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
