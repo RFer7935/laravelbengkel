@@ -300,9 +300,20 @@ class SaleController extends Controller
                 // Apply global transaction discount
                 $globalDiscount = 0;
                 if (isset($validated['discount_amount']) && $validated['discount_amount'] > 0) {
-                    if (($validated['discount_type'] ?? 'fixed') === 'percentage') {
+                    $discountType = ($validated['discount_type'] ?? 'fixed');
+                    if ($discountType === 'percentage') {
+                        if ($validated['discount_amount'] > 100) {
+                            return response()->json([
+                                'message' => 'Diskon melebihi subtotal.',
+                            ], 422);
+                        }
                         $globalDiscount = $subtotal * ($validated['discount_amount'] / 100);
                     } else {
+                        if ($validated['discount_amount'] > $subtotal) {
+                            return response()->json([
+                                'message' => 'Diskon melebihi subtotal.',
+                            ], 422);
+                        }
                         $globalDiscount = $validated['discount_amount'];
                     }
                 }
