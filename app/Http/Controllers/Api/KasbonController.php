@@ -174,6 +174,10 @@ class KasbonController extends Controller
 
     public function destroy(Kasbon $kasbon): JsonResponse
     {
+        if (in_array($kasbon->status, ['approved', 'paid'])) {
+            return response()->json(['message' => 'Kasbon yang sudah disetujui tidak bisa dihapus.'], 422);
+        }
+
         $kasbon->delete();
 
         return response()->json(['message' => 'Kasbon berhasil dihapus.']);

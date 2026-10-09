@@ -220,6 +220,10 @@ class PayrollController extends Controller
 
     public function destroy(Payroll $payroll): JsonResponse
     {
+        if ($payroll->status === 'paid') {
+            return response()->json(['message' => 'Gaji yang sudah dibayar tidak bisa dihapus.'], 422);
+        }
+
         $payroll->delete();
 
         return response()->json(['message' => 'Payroll berhasil dihapus.']);
