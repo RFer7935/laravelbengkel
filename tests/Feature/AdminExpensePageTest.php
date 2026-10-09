@@ -59,6 +59,11 @@ class AdminExpensePageTest extends TestCase
         $res->assertSee('data-resource="/api/expenses"', false);
         $res->assertSee('data-field="description"', false);
         $res->assertSee('data-field="category"', false);
-        $res->assertSee('data-options="expenseAllocationOptions"', false);
+        // A2: allocation is wired by its own handler (not the generic one-field PUT) so
+        // allocation_type and entity_id are always saved together.
+        $res->assertSee("isPending ? 'data-alloc-cell' : ''", false);
+        $res->assertSee("wireAllocationCell(tr.querySelector('[data-alloc-cell]'), exp, renderOpex)", false);
+        $res->assertSee("allocation_type: shared ? 'Dibagi Rata' : 'entity',", false);
+        $res->assertSee('entity_id: shared ? null : parseInt(val, 10),', false);
     }
 }
