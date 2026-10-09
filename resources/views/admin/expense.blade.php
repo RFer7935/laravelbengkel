@@ -99,7 +99,7 @@
                                         <th class="px-4 py-3" data-field="expense_date" data-type="date">Tanggal</th>
                                         <th class="px-4 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
                                         <th class="px-4 py-3" data-field="category" data-type="text">Kategori</th>
-                                        <th class="px-4 py-3" data-field="allocation_type" data-type="select" data-options="expenseAllocationOptions">Alokasi</th>
+                                        <th class="px-4 py-3" data-readonly title="Alokasi diedit lewat handler khusus (kirim entity_id)">Alokasi</th>
                                         <th class="px-4 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Status</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Tindakan</th>
@@ -153,6 +153,61 @@
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+        }
+
+        // ========== A2: edit alokasi inline ==========
+        // Jurnal membaca entity_id, bukan allocation_type. Kolom alokasi sengaja TIDAK
+        // memakai data-field generik (yang hanya mengirim satu field, dan fill-down/tempel
+        // bisa menulis nama gudang ke allocation_type). Handler ini mengirim allocation_type
+        // + entity_id sekaligus, sama seperti form pengajuan: gudang -> 'entity' + id,
+        // Dibagi Rata -> 'Dibagi Rata' + entity_id null.
+        function allocationCellValue(exp) {
+            if (exp.allocation_type === 'Dibagi Rata') return 'Dibagi Rata';
+            return exp.entity_id ? String(exp.entity_id) : '';
+        }
+        function firstApiError(data, fallback) {
+            if (data && data.errors) {
+                const first = Object.values(data.errors)[0];
+                if (Array.isArray(first) && first[0]) return first[0];
+            }
+            return (data && data.message) || fallback;
+        }
+        function wireAllocationCell(td, exp, rerender) {
+            if (!td) return;
+            TableRowTools.makeCellEditable(td, {
+                type: 'select',
+                get options() {
+                    const opts = expenseAllocationOptions.slice();
+                    if (!td.dataset.value) opts.unshift({ value: '', label: '— Pilih alokasi —' });
+                    return opts;
+                },
+                getValue: () => td.dataset.value || '',
+                onSave: async (val) => {
+                    if (!val) throw { message: 'Pilih alokasi.' };
+                    const shared = val === 'Dibagi Rata';
+                    const body = {
+                        allocation_type: shared ? 'Dibagi Rata' : 'entity',
+                        entity_id: shared ? null : parseInt(val, 10),
+                    };
+                    const res = await fetch(`/api/expenses/${exp.id}`, {
+                        method: 'PUT',
+                        headers: csrfHeaders(),
+                        body: JSON.stringify(body),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw { message: firstApiError(data, 'Gagal menyimpan alokasi.') };
+                    return data;
+                },
+                formatDisplay: (val) => {
+                    const o = expenseAllocationOptions.find(x => String(x.value) === String(val));
+                    return escHtml(o ? o.label : val);
+                },
+                onSaved: (val, record) => {
+                    const idx = expenses.findIndex(x => x.id == exp.id);
+                    if (idx !== -1 && record && record.id) expenses[idx] = record;
+                    rerender();
+                },
+            });
         }
 
         function escHtml(str) {
@@ -265,7 +320,7 @@
                     <td class="px-4 py-4 text-slate-400 font-normal" ${f}="expense_date" data-value="${rawDate}">${escHtml(dateDisplay)}</td>
                     <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}${exp.receipt_image ? `<div class="mt-1"><a href="/storage/${escHtml(exp.receipt_image)}" target="_blank" class="text-[10px] text-emerald-600 font-bold underline">Lihat struk</a></div>` : ''}</td>
                     <td class="px-4 py-4 text-slate-500" ${f}="category">${escHtml(exp.category)}</td>
-                    <td class="px-4 py-4 text-slate-600 font-semibold" ${f}="allocation_type" data-value="${escHtml(exp.allocation_type)}">${escHtml(allocLabel)}</td>
+                    <td class="px-4 py-4 text-slate-600 font-semibold" ${isPending ? 'data-alloc-cell' : ''} data-value="${allocationCellValue(exp)}">${escHtml(allocLabel)}</td>
                     <td class="px-4 py-4 text-right text-slate-800 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-4 py-4 text-center">
                         <span class="status-badge inline-flex items-center px-3 py-1 rounded-full ${badgeClass} text-[10px] font-extrabold uppercase tracking-wide">
@@ -274,6 +329,7 @@
                     </td>
                     <td class="px-4 py-4 text-center space-x-1 whitespace-nowrap expense-row-actions">${actionsHtml}</td>
                 `;
+                if (isPending) wireAllocationCell(tr.querySelector('[data-alloc-cell]'), exp, renderOpex);
                 tbody.appendChild(tr);
             });
 
@@ -402,7 +458,7 @@
             try {
                 const res = await fetch('/api/expenses/entities', { headers: csrfHeaders() });
                 const entities = await res.json();
-                expenseAllocationOptions = entities.map(e => ({ value: e.name, label: e.name }));
+                expenseAllocationOptions = entities.map(e => ({ value: String(e.id), label: e.name }));
                 expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
             } catch (e) {
                 console.error('loadAllocationOptions error:', e);
