@@ -40,7 +40,7 @@
 </div>
                     </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
                         data-readonly-table="Tabel input sesi opname aktif: sel Stok Fisik sudah berisi input jenis number yang memicu onchange calcRow, dan sel Catatan sudah berisi input teks -- keduanya membentuk jalur edit yang tepat untuk opname, bukan wiring click-to-edit generik. Kolom Selisih dan Status dihitung klien-side oleh calcRow(), bukan field API. Seluruh baris disubmit sekali oleh submitStockOpname() via POST /api/warehouse/stock-opname dengan array adjustments (product_id, actual_stock, notes) -- flow delta/surplus khusus opname, bukan PUT langsung ke field produk. Stok Fisik adalah physical count yang direkam, bukan field produk yang bisa di-PUT; memasang mekanisme click-to-edit generik akan menimpa semantik ini dan bentrok dengan input yang sudah ada.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -55,7 +55,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="products_tbody">
-                            <tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Memuat data produk...</td></tr>
+                            <tr data-tp-ignore><td colspan="8" class="px-6 py-8 text-center text-slate-400">Memuat data produk...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -78,7 +78,7 @@
                     <span class="ml-auto text-xs text-slate-400" id="opname_history_count"></span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600"
+                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
                            data-readonly-table="Ringkasan satu baris per sesi opname (tanggal/gudang/petugas/jumlah item), bukan data item individual -- tidak ada field di sini yang punya makna untuk diedit langsung. Koreksi yang sebenarnya (per item, delta-based) ada di modal yang dibuka lewat tombol Lihat/Koreksi, lihat tabel od-items-body di file yang sama.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -91,7 +91,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="opname_history_tbody">
-                            <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
+                            <tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -228,7 +228,7 @@ function renderTable() {
     tbody.innerHTML = '';
 
     if (products.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Tidak ada produk</td></tr>';
+        tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="px-6 py-8 text-center text-slate-400">Tidak ada produk</td></tr>';
         return;
     }
 
@@ -351,7 +351,7 @@ async function loadOpnameHistory() {
         document.getElementById('opname_history_count').textContent = data.length + ' opname';
 
         if (!data.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat opname</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat opname</td></tr>';
             return;
         }
 
