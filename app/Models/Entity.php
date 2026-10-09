@@ -56,4 +56,9 @@ class Entity extends Model
     {
         return $this->hasMany(RackLocation::class);
     }
+
+    public function warehouses(): HasMany
+    {
+        return $this->hasMany(Warehouse::class);
+    }
 }
