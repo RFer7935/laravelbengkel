@@ -2724,6 +2724,11 @@
                 return;
             }
 
+            // G5a: the form has no type field — keep the loaded product's type on edit
+            // (sending a hard-coded 'product' turned service items into goods).
+            const editingProduct = editId ? products.find(prod => prod.id == editId) : null;
+            const productType = (editingProduct && editingProduct.product_type) ? editingProduct.product_type : 'product';
+
             const body = {
                 name,
                 sku: sku || undefined,
@@ -2731,7 +2736,7 @@
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
                 rack_location_id: rakId ? parseInt(rakId) : null,
-                product_type: 'product',
+                product_type: productType,
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2),
                 price_tier_3: parseFloat(t3),
@@ -2826,11 +2831,15 @@
                     <div class="flex items-center gap-2">
                         <input type="checkbox" id="comp-${p.id}" value="${p.name}"
                             data-product-id="${p.id}" data-price="${p.price_tier_1}"
-                            class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                            class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                             onchange="calculateBundleTotal()">
-                        <label for="comp-${p.id}" class="text-xs font-semibold text-slate-600">
+                        <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
                             ${p.name} (${formatRp(p.price_tier_1)})
                         </label>
+                        <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="1" min="0.01" step="any"
+                            title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
+                            class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
+                            oninput="calculateBundleTotal()">
                     </div>
                 `).join('');
 
@@ -2839,6 +2848,24 @@
             bundles = await res.json();
             renderBundleList(bundles);
             attachSavedListeners();
+        }
+
+        // G5b: quantity per component (decimal allowed, must be > 0).
+        function bundleComponentQty(productId) {
+            const el = document.getElementById('comp-qty-' + productId);
+            const raw = el ? String(el.value).replace(',', '.').trim() : '1';
+            return raw === '' ? NaN : parseFloat(raw);
+        }
+
+        // Estimated bundle price shown under the grid: sum of price_tier_1 x quantity of checked components.
+        function calculateBundleTotal() {
+            let total = 0;
+            document.querySelectorAll('#bundle-component-grid input[type="checkbox"][data-product-id]:checked').forEach(cb => {
+                const qty = bundleComponentQty(cb.dataset.productId);
+                total += (parseFloat(cb.dataset.price) || 0) * (qty > 0 ? qty : 0);
+            });
+            const el = document.getElementById('bundle-total');
+            if (el) el.innerText = formatRp(total);
         }
 
         function renderBundleList(bundles) {
@@ -2888,8 +2915,15 @@
 
             const components = Array.from(checkboxes).map(cb => ({
                 product_id: parseInt(cb.dataset.productId),
-                quantity: 1,
+                quantity: bundleComponentQty(cb.dataset.productId),
             }));
+            const badQty = components.find(c => !(c.quantity > 0));
+            if (badQty) {
+                const badCb = document.getElementById('comp-' + badQty.product_id);
+                showToast('Jumlah komponen "' + (badCb ? badCb.value : badQty.product_id) + '" harus lebih dari 0.');
+                document.getElementById('comp-qty-' + badQty.product_id)?.focus();
+                return;
+            }
 
             const body = {
                 name,
@@ -2910,7 +2944,11 @@
                 renderProductTable();
                 document.getElementById('bundle-name').value = '';
                 document.getElementById('bundle-sku').value = '';
-                checkboxes.forEach(cb => cb.checked = false);
+                checkboxes.forEach(cb => {
+                    cb.checked = false;
+                    const q = document.getElementById('comp-qty-' + cb.dataset.productId);
+                    if (q) q.value = '1';
+                });
                 document.getElementById('bundle-total').innerText = 'Rp 0';
                 showToast(`Paket "${name}" berhasil terdaftar!`);
             } else {
