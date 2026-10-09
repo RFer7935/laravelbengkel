@@ -717,6 +717,7 @@
                     price_code: p.price_code || '',
                     is_tax_exempt: !!p.is_tax_exempt,
                     isBundle: !!p.is_bundle,
+                    isService: p.product_type === 'service',
                     buyPrice: 0, // HPP hidden for kasir
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -1526,6 +1527,11 @@
                 showToast('Barcode tidak dikenali: ' + code, 'error');
                 return false;
             }
+            // P2: produk jasa tidak pernah masuk keranjang -> ke Biaya Jasa
+            if (product.isService) {
+                addServiceToFee(product);
+                return true;
+            }
             // addToCart sudah menangani: stok habis, stok tidak cukup,
             // dan qty bertambah bila produk sama (bukan duplikat baris)
             addToCart(product);
@@ -1742,10 +1748,14 @@
             
             pageItems.forEach(p => {
                 const div = document.createElement("div");
-                const isOutOfStock = p.stock <= 0;
+                // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
+                const isOutOfStock = !p.isService && p.stock <= 0;
                 div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm hover:shadow-md transition-shadow select-none cursor-pointer`;
                 if (isOutOfStock) {
                     div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm select-none cursor-not-allowed`;
+                } else if (p.isService) {
+                    div.title = "Klik untuk menambah ke Biaya Jasa";
+                    div.onclick = () => addServiceToFee(p);
                 } else {
                     div.onclick = () => addToCart(p);
                 }
@@ -1765,9 +1775,15 @@
                 
                 div.innerHTML = `
                     <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
+                        ${p.isService ? `
+                        <span class="bg-indigo-600/90 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
+                            Jasa
+                        </span>
+                        ` : `
                         <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
                             Stok: ${p.stock}
                         </span>
+                        `}
                         <img src="${imgUrl}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
                         ${isOutOfStock ? `
                         <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
@@ -1789,7 +1805,40 @@
             });
         }
 
+        // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,
+        // persis seolah kasir mengetik angkanya (event input yang sama memicu total & struk).
+        function addServiceToFee(product) {
+            const price = getProductPriceForActiveTier(product) || product.t1 || 0;
+            // Biaya Jasa hanya tampil/berlaku di mode Pasang Sekalian -> pindah lewat fungsi tombol mode
+            if (posMode !== 'install') setMode('install');
+
+            const nameInput = document.getElementById("pos-service-name");
+            const feeInput = document.getElementById("pos-service-fee");
+            if (nameInput) {
+                const current = nameInput.value.trim();
+                const names = current ? current.split(',').map(n => n.trim()) : [];
+                if (!names.includes(product.name)) {
+                    nameInput.value = current ? current + ', ' + product.name : product.name;
+                    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+            if (feeInput) {
+                feeInput.value = (parseFloat(feeInput.value) || 0) + price;
+                feeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            const formatRp = val => new Intl.NumberFormat('id-ID', {
+                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            showToast(`Jasa ${product.name} ditambahkan ke Biaya Jasa (${formatRp(price)})`);
+        }
+
         function addToCart(product) {
+            // P2: produk jasa tidak boleh masuk keranjang
+            if (product.isService) {
+                addServiceToFee(product);
+                return;
+            }
             if (product.stock <= 0) {
                 showToast("Stok produk habis!");
                 return;
