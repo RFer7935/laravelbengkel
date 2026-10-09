@@ -114,6 +114,56 @@ class K15aAccessTest extends TestCase
         $res->assertStatus(403);
     }
 
+    public function test_kasir_can_put_kasbon_reason_only()
+    {
+        $kasbon = Kasbon::create([
+            'employee_id' => $this->employee->id,
+            'amount' => 500000,
+            'reason' => 'Uang makan',
+            'status' => 'pending',
+            'requested_by' => $this->superAdmin->id,
+        ]);
+
+        $res = $this->actingAs($this->kasir)
+            ->putJson("/api/kasbons/{$kasbon->id}", ['reason' => 'Updated reason']);
+
+        $res->assertOk();
+        $this->assertEquals('Updated reason', $kasbon->fresh()->reason);
+    }
+
+    public function test_kasir_cannot_put_kasbon_amount()
+    {
+        $kasbon = Kasbon::create([
+            'employee_id' => $this->employee->id,
+            'amount' => 500000,
+            'reason' => 'Uang makan',
+            'status' => 'pending',
+            'requested_by' => $this->superAdmin->id,
+        ]);
+
+        $res = $this->actingAs($this->kasir)
+            ->putJson("/api/kasbons/{$kasbon->id}", ['amount' => 999000]);
+
+        $res->assertStatus(403);
+        $this->assertEquals(500000, $kasbon->fresh()->amount);
+    }
+
+    public function test_pegawai_cannot_put_kasbon()
+    {
+        $kasbon = Kasbon::create([
+            'employee_id' => $this->employee->id,
+            'amount' => 500000,
+            'reason' => 'Uang makan',
+            'status' => 'pending',
+            'requested_by' => $this->superAdmin->id,
+        ]);
+
+        $res = $this->actingAs($this->pegawai)
+            ->putJson("/api/kasbons/{$kasbon->id}", ['reason' => 'Updated']);
+
+        $res->assertStatus(403);
+    }
+
     public function test_kasir_gets_403_on_put_products()
     {
         $res = $this->actingAs($this->kasir)
