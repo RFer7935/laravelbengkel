@@ -1862,7 +1862,9 @@
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            showToast(`Jasa ${product.name} ditambahkan ke Biaya Jasa (${formatRp(price)})`);
+            // R2: jangan dobel "Jasa Jasa ..." bila nama produk sudah diawali "Jasa"
+            const label = /^jasa\b/i.test(product.name.trim()) ? product.name : 'Jasa ' + product.name;
+            showToast(`${label} ditambahkan ke Biaya Jasa (${formatRp(price)})`);
         }
 
         function addToCart(product) {
