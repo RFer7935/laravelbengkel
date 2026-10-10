@@ -3053,7 +3053,7 @@
                                 <input type="checkbox" data-item-id="${item.id}" data-max="${maxQty}" data-unit-price="${item.unit_price}" data-product="${(item.custom_print_name || item.product_name || 'Produk').replace(/"/g, '&quot;')}" onchange="toggleReturnItem(this.checked, ${item.id}, ${maxQty})" class="return-item-checkbox shrink-0 mt-0.5">
                             </div>
                             <div class="flex items-center gap-2 text-xs" id="return-qty-row-${item.id}">
-                                <input type="number" min="0" max="${maxQty}" value="${maxQty}" data-item-id="${item.id}" data-max="${maxQty}" onkeyup="validateReturnQty(this, ${maxQty})" class="return-qty-input w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-bold text-xs focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 disabled:opacity-40" disabled>
+                                <input type="number" min="0" max="${maxQty}" value="${maxQty}" data-item-id="${item.id}" data-max="${maxQty}" oninput="validateReturnQty(this, ${maxQty})" onchange="validateReturnQty(this, ${maxQty})" class="return-qty-input w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-bold text-xs focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 disabled:opacity-40" disabled>
                                 <span class="text-slate-400">dari maks ${maxQty}</span>
                             </div>
                         </div>
@@ -3073,9 +3073,16 @@
             if (qtyRow) qtyRow.querySelector('input[type="number"]').disabled = !checked;
 
             if (checked) {
+                // Read the current live input value, not maxQty
+                const qtyInput = qtyRow ? qtyRow.querySelector('input[type="number"]') : null;
+                let val = maxQty;
+                if (qtyInput && qtyInput.value) {
+                    const parsed = parseInt(qtyInput.value) || 0;
+                    val = Math.min(Math.max(0, parsed), maxQty);
+                }
                 returnSelectedItems.push({
                     sale_item_id: itemId,
-                    quantity: Math.min(maxQty, maxQty),
+                    quantity: val,
                     remain: maxQty
                 });
             } else {
@@ -3114,7 +3121,25 @@
                 return;
             }
 
-            const selected = returnSelectedItems.filter(it => it.quantity > 0);
+            // Read live input values at submit time — never a cached value
+            const selected = [];
+            document.querySelectorAll('.return-item-checkbox:checked').forEach(cb => {
+                const itemId = parseInt(cb.dataset.itemId);
+                const maxQty = parseInt(cb.dataset.max) || 0;
+                const qtyRow = document.getElementById("return-qty-row-" + itemId);
+                let qty = 0;
+                if (qtyRow) {
+                    const input = qtyRow.querySelector('input[type="number"]');
+                    if (input) {
+                        qty = parseInt(input.value) || 0;
+                    }
+                }
+                qty = Math.min(Math.max(0, qty), maxQty);
+                if (qty > 0) {
+                    selected.push({ sale_item_id: itemId, quantity: qty });
+                }
+            });
+
             if (selected.length === 0) {
                 showToast("Pilih minimal satu item untuk diretur!", "error");
                 return;
