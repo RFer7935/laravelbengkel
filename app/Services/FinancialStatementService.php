@@ -108,19 +108,32 @@ class FinancialStatementService
     }
 
     /**
-     * Income Statement (Laporan Laba Rugi) PSAK 201 order.
+     * Omzet (net revenue) from journals, net of returns — shared by
+     * FinancialStatementService::incomeStatement and ReportController::dashboardStats.
      */
-    public function incomeStatement(string $from, string $to): array
+    public function omzet(string $from, string $to): float
     {
-        // Pendapatan (4-xxxx): total from journal (revenue type = 4-xxxx & 7-xxxx)
         $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to);
-
-        // Potongan Jual (4-1500) and Retur Jual (4-1600) - contra-revenue (credit balance, subtract)
         $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to));
         $returJual = abs($this->getAccountBalance('4-1600', $from, $to));
+        return max(0, $pendapatan - $potonganJual - $returJual);
+    }
 
-        // Pendapatan bersih (net of contra-revenue)
-        $pendapatanBersih = max(0, $pendapatan - $potonganJual - $returJual);
+    /**
+      * Income Statement (Laporan Laba Rugi) PSAK 201 order.
+      */
+     public function incomeStatement(string $from, string $to): array
+     {
+         $pendapatanBersih = $this->omzet($from, $to);
+
+         // Pendapatan (4-xxxx): total from journal (revenue type = 4-xxxx & 7-xxxx)
+         $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to);
+
+         // Potongan Jual (4-1500) and Retur Jual (4-1600) - contra-revenue (credit balance, subtract)
+         $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to));
+         $returJual = abs($this->getAccountBalance('4-1600', $from, $to));
+
+         // Pendapatan bersih (net of contra-revenue) — via shared omzet() method
 
         // Beban Pokok Penjualan (5-1300 HPP from journal)
         // HPP is expense type, normal balance debit from journal, only 5-xxxx (cost group)
@@ -404,14 +417,29 @@ class FinancialStatementService
      */
     protected function getCounterAccountCode(int $accountId, int $journalEntryId): ?string
     {
+        // Prefer non-cash counter accounts so multi-cash entries (e.g. capital deposit
+        // Dr 1-1110 + Dr 1-1120 / Cr 3-1000) classify by the equity account, not another cash account.
         $counter = DB::table('journal_lines')
+            ->where('journal_lines.journal_entry_id', $journalEntryId)
+            ->where('journal_lines.account_id', '!=', $accountId)
+            ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+            ->whereNot('chart_of_accounts.code', 'LIKE', '1-11%')
+            ->select('chart_of_accounts.code')
+            ->first();
+
+        if ($counter) {
+            return $counter->code;
+        }
+
+        // Fallback: if all counter accounts are cash/bank, return the first one
+        $fallback = DB::table('journal_lines')
             ->where('journal_lines.journal_entry_id', $journalEntryId)
             ->where('journal_lines.account_id', '!=', $accountId)
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
             ->select('chart_of_accounts.code')
             ->first();
 
-        return $counter?->code;
+        return $fallback?->code;
     }
 
     /**

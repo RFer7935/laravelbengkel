@@ -1371,6 +1371,7 @@
 
         function toggleProductForm() {
             editId = null;
+            originalBarcodes = [];
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
             if (card.classList.contains('hidden')) {
@@ -2636,19 +2637,42 @@
         }
 
         let editId = null;
+        let originalBarcodes = [];
 
         function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
 
             editId = id;
+            originalBarcodes = [];
+
             document.getElementById('prod-name').value = p.name || '';
             document.getElementById('prod-sku').value = p.sku || '';
+
+            // Load ALL barcodes: first in main field, rest in extra fields
+            const barcodeList = document.getElementById('barcode-list');
+            barcodeList.innerHTML = '';
+            barcodeCounter = 1;
+
             if (p.barcodes && p.barcodes.length > 0) {
                 document.getElementById('prod-barcode-0').value = p.barcodes[0].barcode || '';
+                originalBarcodes.push(p.barcodes[0].barcode || '');
+                // Load remaining barcodes into extra fields
+                for (let i = 1; i < p.barcodes.length; i++) {
+                    const extraInput = document.createElement('input');
+                    extraInput.type = 'text';
+                    extraInput.id = 'prod-barcode-' + barcodeCounter;
+                    extraInput.className = 'barcode-input w-full px-3 py-2 mt-1 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600';
+                    extraInput.placeholder = 'Barcode tambahan';
+                    extraInput.value = p.barcodes[i].barcode || '';
+                    barcodeList.appendChild(extraInput);
+                    originalBarcodes.push(p.barcodes[i].barcode || '');
+                    barcodeCounter++;
+                }
             } else {
                 document.getElementById('prod-barcode-0').value = '';
             }
+
             document.getElementById('prod-original').checked = !!p.is_original;
             document.getElementById('prod-category').value = p.category_id || (p.category ? p.category.id : '');
             document.getElementById('prod-brand').value = p.brand_id || (p.brand ? p.brand.id : '');
@@ -2698,11 +2722,31 @@
 
         async function saveProduct(e) {
             e.preventDefault();
+            const isEdit = !!editId;
             const name = document.getElementById('prod-name').value;
             const sku = document.getElementById('prod-sku').value || null;
             const barcode = document.getElementById('prod-barcode-0').value;
             const barcodeInputs = document.querySelectorAll('.barcode-input');
-            const barcodes = Array.from(barcodeInputs).map(i => i.value).filter(v => v);
+            // E3-03: split main barcode field on ';' (owner decision), trim, drop empties, de-duplicate.
+            // Merge with "Barcode tambahan" inputs (also de-duplicated, first = main).
+            const mainBarcodes = barcode ? barcode.split(';').map(b => b.trim()).filter(Boolean) : [];
+            const extraBarcodes = Array.from(barcodeInputs)
+                .map(i => i.value)
+                .filter((v, idx, arr) => {
+                    // skip the main field (prod-barcode-0) which is handled above
+                    const el = arr[idx];
+                    return el.id !== 'prod-barcode-0';
+                })
+                .map(i => i.value.trim()).filter(Boolean);
+            // Combine: main first, then extras, deduplicated preserving order
+            const barcodesSet = new Set();
+            const barcodes = [];
+            [...mainBarcodes, ...extraBarcodes].forEach(b => {
+                if (b && !barcodesSet.has(b)) {
+                    barcodesSet.add(b);
+                    barcodes.push(b);
+                }
+            });
             const isOriginal = document.getElementById('prod-original').checked;
             const categoryId = document.getElementById('prod-category').value;
             const rakId = document.getElementById('prod-rak').value || null;
@@ -2751,10 +2795,9 @@
                 price_tier_3: parseFloat(t3),
                 price_tier_4: parseFloat(t4),
                 min_stock_threshold: parseInt(minStock) || 0,
-                is_flagged_for_alert: isAlertFlagged,
+                is_flagged_for_alert: isAlertFlagged ? '1' : '0',
                 specification: specification || null,
-                barcodes: barcodes.length ? barcodes : [],
-                is_original: isOriginal,
+                is_original: isOriginal ? '1' : '0',
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
                 motorcycle_type_ids: motorcycleTypeIds,
@@ -2764,6 +2807,15 @@
             // elemen input hpp tidak ada di DOM bagi peran lain.
             if (hppEl) {
                 body.hpp = parseFloat(hpp) || null;
+            }
+
+            // E-15: only send barcodes if user changed them; if unchanged don't send the key
+            if (isEdit) {
+                if (JSON.stringify(barcodes) !== JSON.stringify(originalBarcodes)) {
+                    body.barcodes = barcodes;
+                }
+            } else {
+                body.barcodes = barcodes;
             }
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
@@ -2800,10 +2852,11 @@
             if (res.ok) {
                 await loadProducts();
                 toggleProductForm();
-                showToast(`Produk "${name}" berhasil ${editId ? 'diperbarui' : 'terdaftar'}!`);
+                showToast(isEdit ? 'Produk berhasil diperbarui!' : `Produk "${name}" berhasil terdaftar!`);
                 e.target.reset();
                 resetUnitConversionRows();
                 editId = null;
+                originalBarcodes = [];
             } else {
                 const err = await res.json();
                 showToast(err.message || 'Gagal menyimpan produk.');
@@ -3321,7 +3374,7 @@
         function downloadMasterTemplate() {
             const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
                 'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN'];
+                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN', 'HARGA DEALER'];
             
             const csvContent = headers.join(';') + '\n';
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

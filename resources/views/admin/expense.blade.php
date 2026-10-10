@@ -28,7 +28,7 @@
             <!-- Stat Cards -->
             <section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                    <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Total OPEX Terhitung (Mei)</span>
+                    <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Total OPEX Terhitung <span id="stat-month-name">Bulan Ini</span></span>
                     <span id="total-opex" class="text-2xl font-extrabold text-slate-800 mt-2 block">Rp 0</span>
                 </div>
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
@@ -37,7 +37,7 @@
                 </div>
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                     <span class="text-xs font-semibold text-slate-400 block tracking-wide uppercase">Pembagian Beban</span>
-                    <span class="text-2xl font-extrabold text-[#12A26A] mt-2 block">3 Entity Owner</span>
+                    <span id="stat-entity-count" class="text-2xl font-extrabold text-[#12A26A] mt-2 block">0 Entity Owner</span>
                 </div>
              </section>
 
@@ -238,7 +238,7 @@
             }
         }
 
-        function renderAllocationBars(data) {
+         function renderAllocationBars(data) {
             const container = document.getElementById('allocation-stats');
             const allocs = data.allocations || [];
             const colors = ['bg-emerald-600', 'bg-teal-600', 'bg-sky-600', 'bg-indigo-600', 'bg-purple-600'];
@@ -257,6 +257,12 @@
                 `;
                 container.appendChild(bar);
             });
+
+            const monthEl = document.getElementById('stat-month-name');
+            if (monthEl) monthEl.textContent = data.month_name || 'Bulan Ini';
+
+            const entEl = document.getElementById('stat-entity-count');
+            if (entEl) entEl.textContent = `${data.entity_count || 0} Entity Owner`;
         }
 
         function formatDateDisplay(dateStr) {

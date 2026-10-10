@@ -16,6 +16,7 @@ class CustomerPayment extends Model
         'notes',
         'is_card_settlement',
         'created_by',
+        'voided_at',
     ];
 
     protected $casts = [
@@ -23,6 +24,7 @@ class CustomerPayment extends Model
         'outstanding_before'=> 'decimal:2',
         'paid_at'           => 'date',
         'is_card_settlement'=> 'boolean',
+        'voided_at'         => 'datetime',
     ];
 
     public function sale(): BelongsTo

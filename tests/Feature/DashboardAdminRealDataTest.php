@@ -7,26 +7,36 @@ use App\Models\User;
 use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Expense;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\Product;
+use App\Models\Category;
+use App\Models\Unit;
+use App\Models\StockBatch;
+use App\Models\Entity;
+use App\Services\SaleJournalService;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\ChartOfAccountsPdfSeeder;
+use Database\Seeders\AccountingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * Tests for U1 admin dashboard: kasbon card, approval feed, growth badge.
- * Tests dir is .gitignored; git add -f required.
- */
 class DashboardAdminRealDataTest extends TestCase
 {
     use RefreshDatabase;
 
     protected User $user;
     protected Employee $employee;
+    protected SaleJournalService $journalService;
+    protected Entity $entity;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seed(RoleSeeder::class);
+        $this->seed(ChartOfAccountsPdfSeeder::class);
+        $this->seed(AccountingSeeder::class);
         $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
         $this->user = User::factory()->create([
             'role_id' => $superAdminRole->id,
@@ -41,6 +51,66 @@ class DashboardAdminRealDataTest extends TestCase
             'commission_percent' => 10,
             'is_active' => true,
         ]);
+
+        $this->entity = Entity::firstOrCreate(['name' => 'Gudang Utama']);
+        $this->journalService = app(SaleJournalService::class);
+    }
+
+    protected function createProduct(float $price, float $stock = 10): Product
+    {
+        $cat = Category::firstOrCreate(['name' => 'Sparepart']);
+        $unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);
+        $product = Product::create([
+            'name' => 'Test ' . uniqid(), 'sku' => 'SKU-' . uniqid(),
+            'category_id' => $cat->id, 'base_unit_id' => $unit->id,
+            'price_tier_1' => $price, 'product_type' => 'product',
+        ]);
+        StockBatch::create([
+            'product_id' => $product->id, 'entity_id' => $this->entity->id,
+            'purchase_price' => round($price / 2, 2), 'unit_cost' => round($price / 2, 2),
+            'quantity_received' => $stock, 'quantity_remaining' => $stock,
+            'unit_id' => $unit->id, 'received_at' => now(),
+        ]);
+        return $product;
+    }
+
+    protected function makeSaleWithJournal(float $price, string $invoicePrefix, string $createdDate): Sale
+    {
+        $product = $this->createProduct($price, 10);
+        $subtotal = $price;
+        $sale = Sale::create([
+            'invoice_number' => $invoicePrefix . '-' . uniqid(),
+            'customer_id' => null,
+            'subtotal' => $subtotal,
+            'discount_amount' => 0,
+            'discount_type' => 'fixed',
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'grand_total' => $subtotal,
+            'payment_method' => 'cash',
+            'cash_received' => $subtotal,
+            'change_amount' => 0,
+            'tax_mode' => 'exclude',
+            'status' => 'completed',
+            'bon_status' => 'lunas',
+            'cashier_id' => $this->user->id,
+        ]);
+        $sale->created_at = $createdDate;
+        $sale->save();
+
+        $item = SaleItem::create([
+            'sale_id' => $sale->id, 'product_id' => $product->id,
+            'quantity' => 1, 'unit_price' => $price, 'subtotal' => $subtotal,
+            'discount_amount' => 0, 'discount_type' => 'fixed',
+        ]);
+        $batch = $product->stockBatches()->first();
+        $batch->update(['quantity_remaining' => $batch->quantity_remaining - 1]);
+        $item->itemBatches()->create([
+            'stock_batch_id' => $batch->id, 'quantity_deducted' => 1,
+            'hpp_at_sale' => $batch->purchase_price,
+        ]);
+        $this->journalService->createForCompletedSale($sale);
+        return $sale;
     }
 
     // ========== TEST 1: kasbon_berjalan excludes paid status ==========
@@ -114,45 +184,11 @@ class DashboardAdminRealDataTest extends TestCase
 
     public function test_dashboard_growth_badge_calculates_vs_same_period_last_month(): void
     {
-        // Create completed sales in current month-to-date period
-        $sale1 = \App\Models\Sale::create([
-            'invoice_number' => 'INV-GROWTH-01',
-            'customer_id' => null,
-            'subtotal' => 300000,
-            'discount_amount' => 0,
-            'tax_rate' => 0,
-            'tax_amount' => 0,
-            'grand_total' => 300000,
-            'payment_method' => 'cash',
-            'cash_received' => 300000,
-            'change_amount' => 0,
-            'tax_mode' => 'exclude',
-            'status' => 'completed',
-            'bon_status' => 'lunas',
-            'cashier_id' => $this->user->id,
-        ]);
-        $sale1->created_at = now()->startOfDay();
-        $sale1->save();
+        // Create completed sales with journal entries so omzet() sees them.
+        $sale1 = $this->makeSaleWithJournal(300000, 'INV-GROWTH-01', now()->startOfDay()->toDateTimeString());
 
         // Create sales in same period last month (1..today-1month)
-        $sale2 = \App\Models\Sale::create([
-            'invoice_number' => 'INV-GROWTH-02',
-            'customer_id' => null,
-            'subtotal' => 200000,
-            'discount_amount' => 0,
-            'tax_rate' => 0,
-            'tax_amount' => 0,
-            'grand_total' => 200000,
-            'payment_method' => 'cash',
-            'cash_received' => 200000,
-            'change_amount' => 0,
-            'tax_mode' => 'exclude',
-            'status' => 'completed',
-            'bon_status' => 'lunas',
-            'cashier_id' => $this->user->id,
-        ]);
-        $sale2->created_at = now()->subMonth()->startOfDay();
-        $sale2->save();
+        $sale2 = $this->makeSaleWithJournal(200000, 'INV-GROWTH-02', now()->subMonth()->startOfDay()->toDateTimeString());
 
         // Expected growth: (300000 - 200000) / 200000 * 100 = 50%
         $expectedGrowth = round((300000 - 200000) / 200000 * 100, 1);

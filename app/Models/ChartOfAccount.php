@@ -53,6 +53,11 @@ class ChartOfAccount extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    public function journalLines(): HasMany
+    {
+        return $this->hasMany(JournalLine::class, 'account_id');
+    }
+
     public function scopeHeaders($query)
     {
         return $query->where('node_type', 'header');

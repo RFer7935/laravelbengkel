@@ -652,14 +652,34 @@
             internalBreakdown.forEach(e => {
                 const np = e.net_profit || 0;
                 const cls = np >= 0 ? 'text-emerald-950' : 'text-rose-800';
-                html += `<td class="px-4 py-3 text-right font-bold ${cls}">${formatRp(np)}</td>`;
-            });
-            html += `</tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
+                 html += `<td class="px-4 py-3 text-right font-bold ${cls}">${formatRp(np)}</td>`;
+             });
+
+             // Tidak teralokasi / selisih — reconciling row: A+B+C+D + this row = consolidated
+             const sumProd = internalBreakdown.reduce((s, e) => s + (e.prod_revenue || 0), 0);
+             const sumSvc = internalBreakdown.reduce((s, e) => s + (e.service_revenue || 0), 0);
+             const sumRev = internalBreakdown.reduce((s, e) => s + (e.total_revenue || 0), 0);
+             const sumHpp = internalBreakdown.reduce((s, e) => s + (e.hpp || 0), 0);
+             const sumOpex = internalBreakdown.reduce((s, e) => s + (e.opex || 0), 0);
+
+             const allocRev = (consolidated.revenue || 0) - sumRev;
+             const allocSvc = (serviceRevenue || 0) - sumSvc;
+             const allocHpp = (consolidated.hpp || 0) - sumHpp;
+             const allocOpex = (consolidated.opex || 0) - sumOpex;
+
+             html += `</tr>
+                                 <tr class="bg-slate-100/50 font-semibold text-slate-500">
+                                     <td colspan="${internalBreakdown.length + 1}" class="px-4 py-3 italic">
+                                         Tidak teralokasi / selisih — jumlah per gudang ± selisih dibanding konsolidasi:
+                                         Omzet ${formatRp(allocRev || 0)}, HPP ${formatRp(allocHpp || 0)}, Jasa ${formatRp(allocSvc || 0)}, OPEX ${formatRp(allocOpex || 0)}.
+                                         A+B+C(+D) + selisih = kolom konsolidasi.
+                                     </td>
+                                 </tr>
+                             </tbody>
+                         </table>
+                     </div>
+                 </div>
+             `;
 
             container.innerHTML = html;
         }
@@ -1202,13 +1222,11 @@
                         }
 
                         html += `</tbody>
-                                        <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold">
-                                            <tr class="text-xs text-slate-800">
-                                                <td colspan="3" class="px-4 py-3 uppercase">Total</td>
-                                                <td class="px-4 py-3 text-right text-rose-700">${formatRp(entity.total_debit || 0)}</td>
-                                                <td class="px-4 py-3 text-right text-emerald-700">${formatRp(entity.total_credit || 0)}</td>
-                                            </tr>
-                                        </tfoot>
+                                            <tfoot class="bg-slate-50 border-t border-slate-200">
+                                                <tr class="text-xs text-slate-500 italic">
+                                                    <td colspan="5" class="px-4 py-3">Analisis internal per gudang — kolom tidak dimaksudkan seimbang. Angka resmi: tabel konsolidasi di atas.</td>
+                                                </tr>
+                                            </tfoot>
                                     </table>
                                 </div>
                             </div>`;

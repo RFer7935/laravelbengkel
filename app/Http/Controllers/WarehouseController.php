@@ -1174,9 +1174,29 @@ class WarehouseController extends Controller
                 return response()->json(['success' => false, 'message' => 'File Excel kosong atau tidak memiliki baris data.'], 422);
             }
 
-            // Assume Row 1 is Header: SKU / Barcode, Physical Stock, Notes
+            // Validate headers: require SKU/Kode and Stok Fisik/Fisik
             $headers = array_map(fn($h) => strtolower(trim((string)$h)), $rows[0]);
 
+            $hasSkuHeader = false;
+            $hasStockHeader = false;
+
+            foreach ($headers as $header) {
+                if (str_contains($header, 'sku') || str_contains($header, 'barcode') || str_contains($header, 'kode')) {
+                    $hasSkuHeader = true;
+                }
+                if (str_contains($header, 'fisik') || str_contains($header, 'stock') || str_contains($header, 'stok')) {
+                    $hasStockHeader = true;
+                }
+            }
+
+            if (!$hasSkuHeader || !$hasStockHeader) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Format kolom tidak dikenali (butuh: SKU/Kode dan Stok Fisik/Fisik)',
+                ], 422);
+            }
+
+            // Find column indices by header match
             $skuColIndex = 0;
             $stockColIndex = 1;
             $notesColIndex = 2;
@@ -1197,8 +1217,27 @@ class WarehouseController extends Controller
                 $code = trim((string)($row[$skuColIndex] ?? ''));
                 if (empty($code)) continue;
 
-                $actualStock = (float) ($row[$stockColIndex] ?? 0);
-                $notes = trim((string)($row[$notesColIndex] ?? 'Import Opname Excel'));
+                $stockRaw = trim((string)($row[$stockColIndex] ?? ''));
+                $notes = trim((string)($row[$notesColIndex] ?? ''));
+
+                // Validate physical stock is numeric and non-negative
+                if (!is_numeric($stockRaw) || (string)$stockRaw === '') {
+                    $previewItems[] = [
+                        'valid'        => false,
+                        'product_id'   => null,
+                        'sku'          => $code,
+                        'name'         => '[Produk Tidak Ditemukan]',
+                        'rack'         => '-',
+                        'unit'         => '-',
+                        'system_stock' => 0,
+                        'actual_stock' => 0,
+                        'difference'   => 0,
+                        'notes'        => 'Tidak valid: stok fisik bukan angka',
+                    ];
+                    continue;
+                }
+
+                $actualStock = (float) $stockRaw;
 
                 // Find product by SKU or Barcode
                 $product = Product::where('sku', $code)
@@ -1219,7 +1258,7 @@ class WarehouseController extends Controller
                         'system_stock' => $systemStock,
                         'actual_stock' => $actualStock,
                         'difference'   => $diff,
-                        'notes'        => $notes,
+                        'notes'        => $notes ?: '',
                     ];
                 } else {
                     $previewItems[] = [
@@ -1232,7 +1271,7 @@ class WarehouseController extends Controller
                         'system_stock' => 0,
                         'actual_stock' => $actualStock,
                         'difference'   => 0,
-                        'notes'        => 'SKU / Barcode tidak terdaftar di sistem',
+                        'notes'        => 'Kode "' . $code . '" tidak ditemukan',
                     ];
                 }
             }
@@ -2705,7 +2744,8 @@ class WarehouseController extends Controller
                     }
 
                     // Create product_detail
-                    // D9: HARGA HET → price_tier_1, HARGA JUAL → price_tier_2, HARGA LANGGANAN → price_tier_3 & 4
+                    // E2-18: HARGA HET → tier_1, HARGA JUAL → tier_2, HARGA LANGGANAN → tier_3,
+                    // HARGA DEALER → tier_4 (optional; falls back to HARGA LANGGANAN when absent)
                     $detail = \App\Models\ProductDetail::create([
                         'product_id'    => $product->id,
                         'is_default'    => $isDefault,
@@ -2713,7 +2753,7 @@ class WarehouseController extends Controller
                         'price_tier_1'  => $vRow['harga_het'] ?? 0,
                         'price_tier_2'  => $vRow['harga_jual'] ?? 0,
                         'price_tier_3'  => $vRow['harga_langganan'] ?? 0,
-                        'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
+                        'price_tier_4'  => $vRow['harga_dealer'] ?? $vRow['harga_langganan'] ?? 0,
                         'kemasan'       => $vRow['kemasan'] ?: null,
                     ]);
 
@@ -2755,13 +2795,13 @@ class WarehouseController extends Controller
                     }
 
                     // Sync price_tier to product from default detail (backward-compat)
-                    // D9: HARGA MODAL → hpp (reference cost, not a selling tier)
+                    // E2-14: HARGA MODAL → hpp (reference cost, not a selling tier)
                     if ($isDefault) {
                         $product->hpp = $vRow['harga_modal'] ?? 0;
                         $product->price_tier_1 = $vRow['harga_het'] ?? 0;
                         $product->price_tier_2 = $vRow['harga_jual'] ?? 0;
                         $product->price_tier_3 = $vRow['harga_langganan'] ?? 0;
-                        $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
+                        $product->price_tier_4 = $vRow['harga_dealer'] ?? $vRow['harga_langganan'] ?? 0;
                     }
 
                     $isDefault = false;
@@ -2835,7 +2875,7 @@ class WarehouseController extends Controller
     public function resolveBarcodeClashes(Request $request)
     {
         // Accept both direct body and nested choices[] array
-        $choices = $request->input('choices', is_array($request->all()) ? array_filter($request->all(), fn($v, $k) => str_starts_with($k, 'choice_'), ARRAY_FILTER_USE_KEY) : []);
+        $choices = $request->input('choices', is_array($request->all()) ? array_filter($request->all(), fn($v, $k) => str_starts_with($k, 'choice_'), ARRAY_FILTER_USE_BOTH) : []);
         
         if (empty($choices)) {
             return response()->json(['success' => false, 'message' => 'Tidak ada pilihan yang diberikan'], 422);
@@ -3014,11 +3054,13 @@ class WarehouseController extends Controller
                 'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
                 'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
                 'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                'harga_dealer'      => $this->parseFloatLocalized($this->val($row, $idx, 'harga_dealer')),
                 // Raw values — untuk membedakan kosong vs tidak terbaca saat validasi
                 'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
                 'harga_het_raw'     => $this->val($row, $idx, 'harga_het'),
                 'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
                 'harga_langganan_raw' => $this->val($row, $idx, 'harga_langganan'),
+                'harga_dealer_raw'    => $this->val($row, $idx, 'harga_dealer'),
             ];
 
             $rowNumber++;
@@ -3050,6 +3092,7 @@ class WarehouseController extends Controller
             'harga_het'       => ['HARGA HET', 'HARGA HET (T1)', 'HARGA HET (T2)', 'HET'],
             'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T2)', 'HARGA JUAL (T3)', 'JUAL'],
             'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T3)', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
+            'harga_dealer'    => ['HARGA DEALER', 'HARGA DEALER (T4)', 'DEALER'],
         ];
     }
 

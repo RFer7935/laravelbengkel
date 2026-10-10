@@ -7,10 +7,12 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\Customer;
+use App\Models\CustomerPayment;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\FifoStockService;
 use App\Services\SaleJournalService;
+use App\Services\CustomerPaymentJournalService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -23,11 +25,13 @@ class SaleController extends Controller
 {
     protected FifoStockService $fifoService;
     protected SaleJournalService $journalService;
+    protected CustomerPaymentJournalService $paymentJournalService;
 
-    public function __construct(FifoStockService $fifoService, SaleJournalService $journalService)
+    public function __construct(FifoStockService $fifoService, SaleJournalService $journalService, CustomerPaymentJournalService $paymentJournalService)
     {
         $this->fifoService = $fifoService;
         $this->journalService = $journalService;
+        $this->paymentJournalService = $paymentJournalService;
     }
 
     /**
@@ -679,6 +683,12 @@ class SaleController extends Controller
             ], 422);
         }
 
+        if ($sale->returns()->exists()) {
+            return response()->json([
+                'message' => 'Transaksi ini sudah diretur sebagian. Gunakan Retur untuk sisa barang.',
+            ], 422);
+        }
+
         // C10: Validate PIN — any auth user (kasir/super_admin) can void with valid admin PIN
         $user = Auth::user();
         if (!$user) {
@@ -742,6 +752,15 @@ class SaleController extends Controller
             }
 
             $this->journalService->createReverseForVoidedSale($sale);
+
+            // E-23: Reverse every non-voided settlement (customer payment) of this sale.
+            $payments = CustomerPayment::where('sale_id', $sale->id)
+                ->whereNull('voided_at')
+                ->get();
+            foreach ($payments as $payment) {
+                $this->paymentJournalService->reverseForPayment($payment);
+                $payment->update(['voided_at' => now()]);
+            }
 
             $this->fifoService->voidSale($sale);
         });
