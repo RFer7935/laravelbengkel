@@ -194,7 +194,7 @@
                         return;
                     }
                     grid.innerHTML = rackLocations.map(r => {
-                        const imgUrl = r.image_url || r.image_path;
+                        const imgUrl = r.image_url || (r.image_path && r.image_path.startsWith('http') ? r.image_path : '');
                         const imgHtml = imgUrl
                             ? `<img src="${imgUrl}" alt="${r.code}" class="w-full h-28 object-cover rounded-xl border border-slate-100" onerror="rackImgFallback(this)">`
                             : `<div class="w-full h-28 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-semibold text-xs">[Tanpa Foto]</div>`;

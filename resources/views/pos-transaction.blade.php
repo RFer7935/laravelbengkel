@@ -1865,8 +1865,8 @@
                 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
                 
                 const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
-                let imgUrl = p.image_url || p.image_path || placeholderImg;
-                if (!p.image_url && !p.image_path) {
+                let imgUrl = p.image_url || (p.image_path && p.image_path.startsWith('http') ? p.image_path : '') || placeholderImg;
+                if (!p.image_url && !(p.image_path && p.image_path.startsWith('http'))) {
                     imgUrl = placeholderImg;
                 }
                 
@@ -1986,8 +1986,8 @@
             
             cart.forEach((item, index) => {
                 const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
-                let imgUrl = item.product.image_url || item.product.image_path || placeholderImg;
-                if (!item.product.image_url && !item.product.image_path) {
+                let imgUrl = item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : '') || placeholderImg;
+                if (!item.product.image_url && !(item.product.image_path && item.product.image_path.startsWith('http'))) {
                     imgUrl = placeholderImg;
                 }
                 

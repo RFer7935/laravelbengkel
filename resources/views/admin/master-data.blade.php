@@ -1443,8 +1443,8 @@
                 let imgHtml = '';
                 let editHtml = '';
                 if (listId === 'list-rak') {
-                    if (item.image_path || item.image_url) {
-                        const imgUrl = item.image_path || item.image_url;
+                    if (item.image_url || (item.image_path && item.image_path.startsWith('http'))) {
+                        const imgUrl = item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '');
                         imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer" title="Lihat Foto Rak">Foto</button>`;
                     }
                     editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
@@ -1482,8 +1482,8 @@
                     </tr>`;
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
-                    const photoBtn = item.image_path || item.image_url
-                        ? `<button onclick="openImagePreviewModal('${item.image_path || item.image_url}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
+                    const photoBtn = item.image_url || (item.image_path && item.image_path.startsWith('http'))
+                        ? `<button onclick="openImagePreviewModal('${item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '')}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
                         : '<span class="text-slate-400 text-xs">–</span>';
                     const descText = item.description || '-';
                     return `<tr data-id="${id}">
@@ -1930,7 +1930,7 @@
 
             const imgWrap = document.getElementById('edit-rack-img-preview-wrap');
             const imgPreview = document.getElementById('edit-rack-img-preview');
-            const imgUrl = rack.image_path || rack.image_url;
+            const imgUrl = rack.image_url || (rack.image_path && rack.image_path.startsWith('http') ? rack.image_path : '');
             if (imgUrl) {
                 imgPreview.src = imgUrl;
                 imgWrap.classList.remove('hidden');
