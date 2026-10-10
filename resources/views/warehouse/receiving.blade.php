@@ -921,7 +921,7 @@ function renderTable() {
                         biaya_lain: parseFloat(document.getElementById('biaya_lain')?.value) || 0,
                         items: addedItems.map((item, idx) => ({
                             product_id: parseInt(item.productId),
-                            quantity: item.conversionQty,
+                            quantity: item.qty,
                             unit_id: parseInt(item.unitId),
                             purchase_price: item.buyPrice,
                             discount_percent: item.discountPercent ?? 0,
@@ -1219,6 +1219,10 @@ function renderTable() {
             const rackId = rakSelect ? rakSelect.value : '';
             const rack = rackId ? rackLocations.find(r => r.id == rackId) : null;
 
+            // Compute TRUE converted quantity (qty in base unit) using same factor helper
+            const convFactor = getConversionFactor(prod, unitId);
+            const convQty = (convFactor !== null) ? qty * convFactor : qty;
+
             addedItems.push({
                 productId: prod.id,
                 prodName: prod.name,
@@ -1226,7 +1230,7 @@ function renderTable() {
                 qty: qty,
                 unitId: unitId,
                 unitName: unitName,
-                conversionQty: qty,
+                conversionQty: convQty,
                 baseUnit: prod.base_unit || 'Pcs',
                 batchCode: batchCode,
                 rakId: rackId || null,
