@@ -11,6 +11,7 @@ use App\Models\Payroll;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockBatch;
+use App\Services\FinancialStatementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ use Carbon\Carbon;
 
 class ReportController extends Controller
 {
-    /**
+     /**
      * Allocation types yang dikenang sebagai "biaya bersama" (dibagi rata antar gudang).
      * 'Dibagi Rata' adalah nilai utama yang dipakai aplikasi, 'shared' adalah alias legacy.
      */
@@ -466,10 +467,10 @@ class ReportController extends Controller
         $startOfMonth = $now->copy()->startOfMonth();
         $endOfMonth = $now->copy()->endOfMonth();
 
-        // 1. Omzet bulan ini
-        $monthlyOmset = Sale::where('status', 'completed')
-            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-            ->sum('grand_total');
+        $fs = app(FinancialStatementService::class);
+
+        // 1. Omzet bulan ini (from journals, net of returns)
+        $monthlyOmset = $fs->omzet($startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d'));
 
         // 2. OPEX bulan ini
         $monthlyOpex = Expense::where('status', 'approved')
@@ -485,26 +486,17 @@ class ReportController extends Controller
         // 5. Omzet last month (full previous month) for reference
         $lastMonthStart = $startOfMonth->copy()->subMonth()->startOfMonth();
         $lastMonthEnd = $startOfMonth->copy()->subMonth()->endOfMonth();
-        $omzetLastMonth = Sale::where('status', 'completed')
-            ->whereBetween('created_at', [$lastMonthStart, $lastMonthEnd])
-            ->sum('grand_total');
+        $omzetLastMonth = $fs->omzet($lastMonthStart->format('Y-m-d'), $lastMonthEnd->format('Y-m-d'));
 
         // 6. Growth badge: month-to-date vs SAME period last month (clamp day to last month's length).
-        // E.g. if today is Sep 25, compare Sep 1-25 with Aug 1-25.
-        // Growth period end = current moment (not startOfDay, which cuts off today's sales after midnight)
         $growthPeriodEnd = $now->copy();
         $growthLastPeriodEnd = $startOfMonth->copy()->subMonth()->addDays($now->day - 1)->endOfDay();
-        // Clamp: if last month doesn't have this day, use end of last month
         if ($growthLastPeriodEnd > $lastMonthEnd) {
             $growthLastPeriodEnd = $lastMonthEnd->copy();
         }
 
-        $growthCurrentPeriod = Sale::where('status', 'completed')
-            ->whereBetween('created_at', [$startOfMonth, $growthPeriodEnd])
-            ->sum('grand_total');
-        $growthLastPeriod = Sale::where('status', 'completed')
-            ->whereBetween('created_at', [$lastMonthStart, $growthLastPeriodEnd])
-            ->sum('grand_total');
+        $growthCurrentPeriod = $fs->omzet($startOfMonth->format('Y-m-d'), $growthPeriodEnd->format('Y-m-d'));
+        $growthLastPeriod = $fs->omzet($lastMonthStart->format('Y-m-d'), $growthLastPeriodEnd->format('Y-m-d'));
 
         // Growth: (current_period - last_period) / last_period * 100. Hide badge when last period is 0.
         $growth = $growthLastPeriod > 0
@@ -518,9 +510,7 @@ class ReportController extends Controller
             $monthEnd = $now->copy()->subMonths($i)->endOfMonth();
             $monthLabel = $monthStart->format('M');
 
-            $revenue = Sale::where('status', 'completed')
-                ->whereBetween('created_at', [$monthStart, $monthEnd])
-                ->sum('grand_total');
+            $revenue = $fs->omzet($monthStart->format('Y-m-d'), $monthEnd->format('Y-m-d'));
 
             $opex = Expense::where('status', 'approved')
                 ->whereBetween('created_at', [$monthStart, $monthEnd])
