@@ -148,25 +148,13 @@ class RepairHrTest extends TestCase
     }
 
     // ===== C11: Privacy - pegawai sees only own data =====
-    public function test_c11_pegawai_sees_only_own_employees()
+    public function test_c11_pegawai_cannot_list_employees()
     {
-        // pegawai user is linked to employee1 only
+        // pegawai no longer has module_karyawan permission → 403 on employee listing
         $res = $this->actingAs($this->pegawaiUser)
             ->getJson('/api/employees');
 
-        $res->assertOk();
-
-        $data = $res->json();
-        $this->assertIsArray($data);
-
-        // Each employee in response should NOT have base_salary for pegawai role
-        // This prevents salary data leakage
-        foreach ($data as $emp) {
-            $this->assertArrayNotHasKey('base_salary', $emp, 'base_salary must be hidden from pegawai');
-            $this->assertArrayNotHasKey('commission_percent', $emp, 'commission_percent must be hidden from pegawai');
-            $this->assertArrayNotHasKey('total_kasbon', $emp, 'total_kasbon must be hidden from pegawai');
-            $this->assertArrayNotHasKey('total_debt', $emp, 'total_debt must be hidden from pegawai');
-        }
+        $res->assertStatus(403);
     }
 
     public function test_c11_admin_can_see_all_employees_with_salaries()
