@@ -308,6 +308,8 @@ class DpSaleReceivableTest extends TestCase
         $response = $this->postJson('/api/sales', [
             'mode' => 'purchase',
             'tax_mode' => 'exclude',
+            'customer_name' => 'Test Customer',
+            'customer_phone' => '081234567890',
             'items' => [
                 ['product_id' => $product->id, 'quantity' => 1, 'price_tier_used' => 1],
             ],
