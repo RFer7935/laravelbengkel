@@ -679,6 +679,12 @@ class SaleController extends Controller
             ], 422);
         }
 
+        if ($sale->returns()->exists()) {
+            return response()->json([
+                'message' => 'Transaksi ini sudah diretur sebagian. Gunakan Retur untuk sisa barang.',
+            ], 422);
+        }
+
         // C10: Validate PIN — any auth user (kasir/super_admin) can void with valid admin PIN
         $user = Auth::user();
         if (!$user) {
