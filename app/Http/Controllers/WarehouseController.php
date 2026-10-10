@@ -1293,6 +1293,7 @@ class WarehouseController extends Controller
         $request->validate([
             'product_id'     => 'required|exists:products,id',
             'to_rack_id'     => 'required|exists:rack_locations,id',
+            'reason'         => 'nullable|string|max:255',
         ]);
 
         try {
@@ -1304,6 +1305,11 @@ class WarehouseController extends Controller
             $product->rack_location_id = $toRack->id;
             $product->save();
 
+            $reason = trim($request->input('reason') ?? '');
+            if ($reason === '') {
+                $reason = 'Penataan gudang';
+            }
+
             \App\Models\PhysicalStockLog::record([
                 'product_id'     => $product->id,
                 'entity_id'      => $toRack->entity_id,
@@ -1313,7 +1319,7 @@ class WarehouseController extends Controller
                 'qty_before'     => (float) $product->total_stock,
                 'qty_change'     => 0,
                 'qty_after'      => (float) $product->total_stock,
-                'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $request->input('reason', 'Penataan gudang'),
+                'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $reason,
                 'user_id'        => Auth::id(),
             ]);
 
@@ -1327,7 +1333,7 @@ class WarehouseController extends Controller
                 'new_values'   => json_encode([
                     'rack'     => $toRack->code,
                     'rack_id'  => $toRack->id,
-                    'reason'   => $request->input('reason', 'Penataan gudang'),
+                    'reason'   => $reason,
                 ]),
                 'ip_address'   => $request->ip(),
             ]);
