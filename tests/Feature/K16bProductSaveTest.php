@@ -100,4 +100,25 @@ class K16bProductSaveTest extends TestCase
         $this->assertEquals('BARCODE-B', $product->barcodes()->get()[1]->barcode);
         $this->assertEquals('BARCODE-C', $product->barcodes()->get()[2]->barcode);
     }
+
+    public function test_create_product_with_multiple_barcodes_array(): void
+    {
+        $this->actingAs($this->user);
+
+        $data = $this->makeProductData();
+        $data['barcodes'] = ['BARCODE-A', 'BARCODE-B', 'BARCODE-C'];
+
+        $response = $this->postJson('/api/products', $data);
+
+        $response->assertStatus(201);
+
+        $product = Product::where('sku', $data['sku'])->first();
+        $this->assertNotNull($product, 'Product should be created');
+
+        $barcodes = $product->barcodes()->get();
+        $this->assertCount(3, $barcodes, 'Should have 3 barcodes created');
+        $this->assertEquals('BARCODE-A', $barcodes[0]->barcode);
+        $this->assertEquals('BARCODE-B', $barcodes[1]->barcode);
+        $this->assertEquals('BARCODE-C', $barcodes[2]->barcode);
+    }
 }

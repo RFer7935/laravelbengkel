@@ -2722,11 +2722,31 @@
 
         async function saveProduct(e) {
             e.preventDefault();
+            const isEdit = !!editId;
             const name = document.getElementById('prod-name').value;
             const sku = document.getElementById('prod-sku').value || null;
             const barcode = document.getElementById('prod-barcode-0').value;
             const barcodeInputs = document.querySelectorAll('.barcode-input');
-            const barcodes = Array.from(barcodeInputs).map(i => i.value).filter(v => v);
+            // E3-03: split main barcode field on ';' (owner decision), trim, drop empties, de-duplicate.
+            // Merge with "Barcode tambahan" inputs (also de-duplicated, first = main).
+            const mainBarcodes = barcode ? barcode.split(';').map(b => b.trim()).filter(Boolean) : [];
+            const extraBarcodes = Array.from(barcodeInputs)
+                .map(i => i.value)
+                .filter((v, idx, arr) => {
+                    // skip the main field (prod-barcode-0) which is handled above
+                    const el = arr[idx];
+                    return el.id !== 'prod-barcode-0';
+                })
+                .map(i => i.value.trim()).filter(Boolean);
+            // Combine: main first, then extras, deduplicated preserving order
+            const barcodesSet = new Set();
+            const barcodes = [];
+            [...mainBarcodes, ...extraBarcodes].forEach(b => {
+                if (b && !barcodesSet.has(b)) {
+                    barcodesSet.add(b);
+                    barcodes.push(b);
+                }
+            });
             const isOriginal = document.getElementById('prod-original').checked;
             const categoryId = document.getElementById('prod-category').value;
             const rakId = document.getElementById('prod-rak').value || null;
@@ -2790,7 +2810,7 @@
             }
 
             // E-15: only send barcodes if user changed them; if unchanged don't send the key
-            if (editId) {
+            if (isEdit) {
                 if (JSON.stringify(barcodes) !== JSON.stringify(originalBarcodes)) {
                     body.barcodes = barcodes;
                 }
@@ -2832,7 +2852,7 @@
             if (res.ok) {
                 await loadProducts();
                 toggleProductForm();
-                showToast(editId ? 'Produk berhasil diperbarui!' : `Produk "${name}" berhasil terdaftar!`);
+                showToast(isEdit ? 'Produk berhasil diperbarui!' : `Produk "${name}" berhasil terdaftar!`);
                 e.target.reset();
                 resetUnitConversionRows();
                 editId = null;
