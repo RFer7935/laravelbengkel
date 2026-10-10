@@ -234,18 +234,32 @@ class RepairHrTest extends TestCase
     }
 
     // ===== C12: pegawai cannot request kasbon for others =====
-    public function test_c12_pegawai_cannot_request_kasbon_for_other()
+    public function test_c12_pegawai_kasbon_for_other_is_created_for_self()
     {
+        // pegawai sends another employee's id; server ignores it and creates for caller's OWN employee (employee1)
         $payload = [
-            'employee_id' => $this->employee2->id,  // Not pegawai's own employee
-            'amount' => 500000,
-            'reason' => 'Ulangan birin',
+            'employee_id' => $this->employee2->id,  // Not pegawai's own employee — ignored per new rules
+            'amount'      => 500000,
+            'reason'      => 'Ulangan birin',
         ];
 
         $res = $this->actingAs($this->pegawaiUser)
             ->postJson('/api/kasbons', $payload);
 
-        $res->assertStatus(403);
+        $res->assertStatus(201);
+
+        // Kasbon created for pegawai's OWN employee (employee1), not employee2
+        $this->assertEquals($this->employee1->id, $res->json('employee_id'));
+
+        $this->assertDatabaseHas('kasbons', [
+            'employee_id'  => $this->employee1->id,
+            'amount'       => 500000,
+            'reason'       => 'Ulangan birin',
+            'requested_by' => $this->pegawaiUser->id,
+        ]);
+        $this->assertDatabaseMissing('kasbons', [
+            'employee_id' => $this->employee2->id,
+        ]);
     }
 
     public function test_c12_pegawai_can_request_kasbon_for_self()
