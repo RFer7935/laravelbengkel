@@ -377,6 +377,7 @@
                     <td class="px-6 py-4 text-center" data-field="business_type" data-value="${c.business_type || 'retail'}">${businessTypeBadgeHtml(c.business_type)}</td>
                     <td class="px-6 py-4 text-center" data-field="price_tier" data-value="${c.price_tier || 1}">${tierBadgeHtml(c.price_tier)}</td>
                     <td class="px-6 py-4 text-center text-xs whitespace-nowrap customer-row-actions">
+                        <button onclick="event.stopPropagation(); showHistory('${c.id}')" class="text-emerald-600 hover:text-emerald-800 hover:underline mr-2">Riwayat</button>
                         <button onclick="event.stopPropagation(); editCustomer('${c.id}')" class="text-amber-600 hover:text-amber-800 hover:underline mr-2">Edit</button>
                         <button onclick="event.stopPropagation(); deleteCustomer('${c.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>
