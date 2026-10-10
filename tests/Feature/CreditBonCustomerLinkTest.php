@@ -195,15 +195,10 @@ class CreditBonCustomerLinkTest extends TestCase
             'down_payment' => 50000,
         ]);
 
-        $response->assertCreated();
-
-        // No customer should be created
-        $this->assertEquals(0, Customer::count(), 'No customer should be created for "Umum" name');
-
-        // Sale should have customer_name but no customer_id
-        $sale = Sale::first();
-        $this->assertNull($sale->customer_id, 'customer_id should be null for Umum sale');
-        $this->assertEquals('Umum', $sale->customer_name);
+        // E-04/E2-02: dp sale with "Umum" or empty customer_name is now rejected
+        $response->assertStatus(422);
+        $this->assertEquals('credit_bon_requires_customer', $response->json('error_code'));
+        $this->assertEquals(0, Customer::count(), 'No customer should be created for rejected Umum sale');
     }
 
     public function test_receivables_api_shows_customer_name(): void

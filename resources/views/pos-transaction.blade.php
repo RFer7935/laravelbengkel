@@ -959,11 +959,11 @@
         let splitPaymentAmounts = [];
 
         function openSplitPayment() {
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            // E-02: read CURRENT grand total from hitungTotal() (same source as the main total)
+            const { grandTotal } = hitungTotal();
             document.getElementById("split-total-display").innerText = new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(total).replace(/,00$/, '').replace('IDR', 'Rp');
+            }).format(grandTotal).replace(/,00$/, '').replace('IDR', 'Rp');
 
             // Reset entries
             const container = document.getElementById("split-entries");
@@ -1010,8 +1010,9 @@
         }
 
         function updateSplitRemaining() {
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            // E-02: stay in sync with current cart total via hitungTotal()
+            const { grandTotal } = hitungTotal();
+            const total = parseInt(grandTotal) || 0;
             let sum = 0;
             document.querySelectorAll("#split-entries .split-amount").forEach(inp => {
                 sum += parseInt(inp.value) || 0;
@@ -1617,19 +1618,38 @@
 
         // Handler Enter pada #catalog-search (mode scan aktif)
         function handleCatalogKeyDown(e) {
-            if (e.key === 'Enter' && scanMode) {
-                e.preventDefault();
-                const val = document.getElementById("catalog-search").value.trim();
-                if (!val) return;
+        if (e.key === 'Enter' && scanMode) {
+            e.preventDefault();
+            const val = document.getElementById("catalog-search").value.trim();
+            if (!val) return;
+
+            // E2-15: check if input looks like a barcode (digits/letters, no spaces, length >= 6)
+            const looksLikeBarcode = /^[A-Za-z0-9]+$/.test(val) && val.length >= 6;
+
+            if (looksLikeBarcode) {
+                // Try barcode first
                 if (processScanResult(val)) {
-                    // Berhasil: kosongkan input & tetap fokus untuk scan berikutnya
                     document.getElementById("catalog-search").value = "";
                     onSearchCatalog();
                     document.getElementById("catalog-search").focus();
+                    return;
                 }
-                // Jika gagal (barcode tidak dikenali), biarkan input & fokus
+                // Not a barcode match - check if catalog name matches
+                const testQuery = val.toLowerCase();
+                const catalogMatch = products.some(p =>
+                    (p.name && p.name.toLowerCase().includes(testQuery)) ||
+                    (p.sku && p.sku.toLowerCase().includes(testQuery)) ||
+                    (p.alias && p.alias.toLowerCase().includes(testQuery))
+                );
+                if (!catalogMatch) {
+                    showToast('Barcode tidak dikenali: ' + val, 'error');
+                }
+            } else {
+                // Not barcode-like: filter catalog
+                onSearchCatalog();
             }
         }
+    }
 
         // Global scanner capture via document keydown (speed heuristic)
         // Barcode scanner mengetik cepat lalu Enter, fokus tidak harus di search box.
@@ -2070,7 +2090,10 @@
             let discount = parseFloat(val) || 0;
             const item = cart[index];
             const maxVal = (item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty;
-            if (discount > maxVal) discount = maxVal;
+            if (discount > maxVal) {
+                discount = maxVal;
+                showToast('Diskon melebihi nilai barang', 'warning');
+            }
             if (discount < 0) discount = 0;
             item.discount = discount;
             updateTotals();
@@ -2521,6 +2544,14 @@
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
+            // E-04 / E2-02: DP / Hutang (not pending) require a named customer
+            if (bonStatus === 'dp' || bonStatus === 'hutang') {
+                if (!selectedCustomer && (customerName === '' || customerName === 'Umum')) {
+                    showToast('Status DP/Hutang wajib memilih atau mengisi nama pelanggan.');
+                    return;
+                }
+            }
+
             // Map payment method for API
             let apiPaymentMethod = paymentMethod.toLowerCase();
             if (apiPaymentMethod === 'qris') apiPaymentMethod = 'qris';
@@ -2654,6 +2685,8 @@
         function clearCart(silent) {
             cart = [];
             renderCart();
+            // E-27: also clear service fee/name + reset PPN-jasa checkbox (same clearing as setMode('purchase'))
+            setMode('purchase');
             if (silent !== true) showToast("Keranjang dibersihkan.");
         }
 
@@ -3052,7 +3085,10 @@
 
         function validateReturnQty(input, maxQty) {
             let val = parseInt(input.value) || 0;
-            if (val > maxQty) val = maxQty;
+            if (val > maxQty) {
+                showToast(`Jumlah retur melebihi sisa (maks ${maxQty})`, 'warning');
+                val = maxQty;
+            }
             if (val < 0) val = 0;
             input.value = val;
 
