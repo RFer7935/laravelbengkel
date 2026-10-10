@@ -921,7 +921,7 @@ function renderTable() {
                         biaya_lain: parseFloat(document.getElementById('biaya_lain')?.value) || 0,
                         items: addedItems.map((item, idx) => ({
                             product_id: parseInt(item.productId),
-                            quantity: item.conversionQty,
+                            quantity: item.qty,
                             unit_id: parseInt(item.unitId),
                             purchase_price: item.buyPrice,
                             discount_percent: item.discountPercent ?? 0,
@@ -1121,6 +1121,17 @@ function renderTable() {
                     const rows = XLSX.utils.sheet_to_json(sheet);
                     if (!rows.length) return showToast('File kosong atau format tidak dikenali', 'error');
 
+                    // Validate headers: require recognisable column names
+                    const allHeaders = Object.keys(rows[0] || {}).join('|').toLowerCase();
+                    const hasKodeItem = /kode.*item|sku/.test(allHeaders) || rows[0]['Kode Item'] !== undefined || rows[0]['SKU'] !== undefined;
+                    const hasJumlah = /jumlah|qty|quantity/.test(allHeaders) || rows[0]['Jumlah'] !== undefined || rows[0]['Qty'] !== undefined;
+                    const hasSatuan = /satuan|unit/.test(allHeaders) || rows[0]['Satuan'] !== undefined || rows[0]['Unit'] !== undefined;
+                    const hasHarga = /harga|price/.test(allHeaders) || rows[0]['Harga'] !== undefined;
+
+                    if (!hasKodeItem || !hasJumlah || !hasSatuan || !hasHarga) {
+                        return showToast('Header kolom tidak dikenali (butuh: Kode Item, Jumlah, Satuan, Harga)', 'error');
+                    }
+
                     const warehouseId = document.getElementById('warehouse_pemilik').value;
                     const warehouse = warehouses.find(w => w.id == warehouseId);
                     const whCode = warehouse?.code || '';
@@ -1157,24 +1168,25 @@ function renderTable() {
         };
 
         function fillTrItem(row, rowNum, warehouseId, whCode, dateStr) {
-            // Product / SKU matching
+            // Product / SKU matching — EXACT match only (case-insensitive, trimmed)
             const kode = String(row['Kode Item'] || row['Kode'] || row['SKU'] || row['sku'] || '').trim();
             let prod = null;
             if (kode) {
+                const lowerKode = kode.toLowerCase();
                 prod = products.find(p =>
-                    (p.sku && p.sku.toLowerCase() === kode.toLowerCase()) ||
-                    (p.name && p.name.toLowerCase().includes(kode.toLowerCase()))
+                    (p.sku && p.sku.toLowerCase() === lowerKode) ||
+                    (p.barcodes && p.barcodes.some(b => (b.barcode || '').toLowerCase() === lowerKode))
                 );
             }
             if (!prod) {
-                return { rowNum, msg: 'Produk tidak ditemukan untuk kode "' + kode + '"' };
+                return { rowNum, msg: 'Kode "' + kode + '" tidak ditemukan' };
             }
 
             // Qty
             const qtyRaw = row['Jumlah'] || row['Qty'] || row['quantity'];
             const qty = parseIndonesianNumber(qtyRaw);
             if (qty === null || qty <= 0) {
-                return { rowNum, msg: 'Jumlah tidak valid: "' + qtyRaw + '"' };
+                return { rowNum, msg: 'Jumlah tidak valid pada baris ' + rowNum };
             }
 
             // Unit matching (fallback to product's base unit)
@@ -1219,6 +1231,10 @@ function renderTable() {
             const rackId = rakSelect ? rakSelect.value : '';
             const rack = rackId ? rackLocations.find(r => r.id == rackId) : null;
 
+            // Compute TRUE converted quantity (qty in base unit) using same factor helper
+            const convFactor = getConversionFactor(prod, unitId);
+            const convQty = (convFactor !== null) ? qty * convFactor : qty;
+
             addedItems.push({
                 productId: prod.id,
                 prodName: prod.name,
@@ -1226,7 +1242,7 @@ function renderTable() {
                 qty: qty,
                 unitId: unitId,
                 unitName: unitName,
-                conversionQty: qty,
+                conversionQty: convQty,
                 baseUnit: prod.base_unit || 'Pcs',
                 batchCode: batchCode,
                 rakId: rackId || null,
