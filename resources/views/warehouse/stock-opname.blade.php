@@ -548,7 +548,7 @@ function renderImportPreview(items) {
         const diffClass = it.difference < 0 ? 'text-red-600 font-bold' : (it.difference > 0 ? 'text-blue-600 font-bold' : 'text-slate-500');
         const statusBadge = it.valid
             ? '<span class="inline-flex px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Valid</span>'
-            : '<span class="inline-flex px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">Tidak Ditemukan</span>';
+            : '<span class="inline-flex px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">' + (it.notes || 'Tidak valid') + '</span>';
 
         tr.innerHTML = `
             <td class="p-2 font-mono text-slate-600">${it.sku}</td>

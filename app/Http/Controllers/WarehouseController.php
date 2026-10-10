@@ -1174,9 +1174,29 @@ class WarehouseController extends Controller
                 return response()->json(['success' => false, 'message' => 'File Excel kosong atau tidak memiliki baris data.'], 422);
             }
 
-            // Assume Row 1 is Header: SKU / Barcode, Physical Stock, Notes
+            // Validate headers: require SKU/Kode and Stok Fisik/Fisik
             $headers = array_map(fn($h) => strtolower(trim((string)$h)), $rows[0]);
 
+            $hasSkuHeader = false;
+            $hasStockHeader = false;
+
+            foreach ($headers as $header) {
+                if (str_contains($header, 'sku') || str_contains($header, 'barcode') || str_contains($header, 'kode')) {
+                    $hasSkuHeader = true;
+                }
+                if (str_contains($header, 'fisik') || str_contains($header, 'stock') || str_contains($header, 'stok')) {
+                    $hasStockHeader = true;
+                }
+            }
+
+            if (!$hasSkuHeader || !$hasStockHeader) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Format kolom tidak dikenali (butuh: SKU/Kode dan Stok Fisik/Fisik)',
+                ], 422);
+            }
+
+            // Find column indices by header match
             $skuColIndex = 0;
             $stockColIndex = 1;
             $notesColIndex = 2;
@@ -1197,8 +1217,27 @@ class WarehouseController extends Controller
                 $code = trim((string)($row[$skuColIndex] ?? ''));
                 if (empty($code)) continue;
 
-                $actualStock = (float) ($row[$stockColIndex] ?? 0);
-                $notes = trim((string)($row[$notesColIndex] ?? 'Import Opname Excel'));
+                $stockRaw = trim((string)($row[$stockColIndex] ?? ''));
+                $notes = trim((string)($row[$notesColIndex] ?? ''));
+
+                // Validate physical stock is numeric and non-negative
+                if (!is_numeric($stockRaw) || (string)$stockRaw === '') {
+                    $previewItems[] = [
+                        'valid'        => false,
+                        'product_id'   => null,
+                        'sku'          => $code,
+                        'name'         => '[Produk Tidak Ditemukan]',
+                        'rack'         => '-',
+                        'unit'         => '-',
+                        'system_stock' => 0,
+                        'actual_stock' => 0,
+                        'difference'   => 0,
+                        'notes'        => 'Tidak valid: stok fisik bukan angka',
+                    ];
+                    continue;
+                }
+
+                $actualStock = (float) $stockRaw;
 
                 // Find product by SKU or Barcode
                 $product = Product::where('sku', $code)
@@ -1219,7 +1258,7 @@ class WarehouseController extends Controller
                         'system_stock' => $systemStock,
                         'actual_stock' => $actualStock,
                         'difference'   => $diff,
-                        'notes'        => $notes,
+                        'notes'        => $notes ?: '',
                     ];
                 } else {
                     $previewItems[] = [
@@ -1232,7 +1271,7 @@ class WarehouseController extends Controller
                         'system_stock' => 0,
                         'actual_stock' => $actualStock,
                         'difference'   => 0,
-                        'notes'        => 'SKU / Barcode tidak terdaftar di sistem',
+                        'notes'        => 'Kode "' . $code . '" tidak ditemukan',
                     ];
                 }
             }
