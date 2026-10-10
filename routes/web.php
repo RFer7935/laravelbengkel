@@ -271,15 +271,23 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
     });
 
-    // Products (pos-transaction, master-data, catalog, warehouse views)
+    // Products — GET routes for POS/catalog/warehouse read (kasir, gudang, pegawai)
     Route::middleware('role:permission:module_produk')->group(function () {
+        Route::get('products', [\App\Http\Controllers\Api\ProductController::class, 'index']);
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
-        // E3: Barcode CRUD sub-resource for master catalog
+        Route::get('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'show']);
         Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);
+    });
+
+    // Products — POST/PUT/PATCH/DELETE + barcode writes = master data (super_admin, gudang)
+    Route::middleware('role:permission:module_master_data')->group(function () {
+        Route::post('products', [\App\Http\Controllers\Api\ProductController::class, 'store']);
+        Route::put('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
+        Route::patch('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
+        Route::delete('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'destroy']);
         Route::post('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'storeBarcode']);
         Route::put('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'updateBarcode']);
         Route::delete('products/{product}/barcodes/{barcode}', [\App\Http\Controllers\Api\ProductController::class, 'destroyBarcode']);
-        Route::apiResource('products', \App\Http\Controllers\Api\ProductController::class);
     });
 
     // ===== M4: Customer Management =====
@@ -334,9 +342,16 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::put('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'update']);
     });
 
-        // Employees — manage all staff HR (admin/cashier views)
+        // Employees — GET routes for attendance lists (kasir), write routes for HR (super_admin only)
     Route::middleware('role:permission:module_karyawan')->group(function () {
-        Route::apiResource('employees', \App\Http\Controllers\Api\EmployeeController::class);
+        Route::get('employees', [\App\Http\Controllers\Api\EmployeeController::class, 'index']);
+        Route::get('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'show']);
+    });
+    Route::middleware('role:super_admin')->group(function () {
+        Route::post('employees', [\App\Http\Controllers\Api\EmployeeController::class, 'store']);
+        Route::put('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'update']);
+        Route::patch('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'update']);
+        Route::delete('employees/{employee}', [\App\Http\Controllers\Api\EmployeeController::class, 'destroy']);
     });
 
     // My own employee record — reachable by any authenticated user.
@@ -371,13 +386,21 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'show']);
     });
 
-    // Kasbons write/delete/approve/reject — module_karyawan only
+    // Kasbons PUT — module_karyawan (kasir edits reason; amount guarded in controller)
+    // DELETE/approve/reject — super_admin only
     Route::middleware('role:permission:module_karyawan')->group(function () {
-        Route::post('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'store']);
         Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
+    });
+
+    Route::middleware('role:super_admin')->group(function () {
         Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+    });
+
+    // Kasbons create — module_karyawan or pegawai (pegawai forces own employee_id)
+    Route::middleware('role:permission:module_karyawan,pegawai')->group(function () {
+        Route::post('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'store']);
     });
 
     // Debts (admin/employee only)

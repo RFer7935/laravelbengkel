@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
+use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EntityController extends Controller
 {
@@ -34,13 +36,25 @@ class EntityController extends Controller
             'description' => 'nullable|string|max:500',
         ]);
 
-        $entity = Entity::create([
-            'name'        => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'is_active'   => true,
-        ]);
+        return DB::transaction(function () use ($validated) {
+            $entity = Entity::create([
+                'name'        => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'is_active'   => true,
+            ]);
 
-        return response()->json($entity, 201);
+            // D4: Create matching warehouses row (same name, linked via entity_id like migration 2026_09_03_000002)
+            $code = $this->nextWarehouseCode();
+            Warehouse::create([
+                'entity_id' => $entity->id,
+                'name'      => $entity->name,
+                'code'      => $code,
+                'address'   => null,
+                'is_active' => true,
+            ]);
+
+            return response()->json($entity, 201);
+        });
     }
 
     /**
@@ -54,9 +68,17 @@ class EntityController extends Controller
             'is_active'   => 'boolean',
         ]);
 
-        $entity->update($validated);
+        return DB::transaction(function () use ($entity, $validated) {
+            $oldName = $entity->name;
+            $entity->update($validated);
 
-        return response()->json($entity);
+            // D4: Sync warehouse name when entity name changes
+            if ($validated['name'] !== $oldName) {
+                $entity->warehouses()->update(['name' => $validated['name']]);
+            }
+
+            return response()->json($entity);
+        });
     }
 
     /**
@@ -74,6 +96,21 @@ class EntityController extends Controller
 
         $entity->update(['is_active' => false]);
 
+        // D4: Deactivate linked warehouse if it has is_active flag
+        $entity->warehouses()->update(['is_active' => false]);
+
         return response()->json(['message' => 'Entitas berhasil dinonaktifkan.']);
+    }
+
+    private function nextWarehouseCode(): string
+    {
+        $seq = 1;
+        do {
+            $code = 'WH-' . sprintf('%02d', $seq);
+            $exists = Warehouse::where('code', $code)->exists();
+            $seq++;
+        } while ($exists);
+
+        return $code;
     }
 }

@@ -148,25 +148,13 @@ class RepairHrTest extends TestCase
     }
 
     // ===== C11: Privacy - pegawai sees only own data =====
-    public function test_c11_pegawai_sees_only_own_employees()
+    public function test_c11_pegawai_cannot_list_employees()
     {
-        // pegawai user is linked to employee1 only
+        // pegawai no longer has module_karyawan permission → 403 on employee listing
         $res = $this->actingAs($this->pegawaiUser)
             ->getJson('/api/employees');
 
-        $res->assertOk();
-
-        $data = $res->json();
-        $this->assertIsArray($data);
-
-        // Each employee in response should NOT have base_salary for pegawai role
-        // This prevents salary data leakage
-        foreach ($data as $emp) {
-            $this->assertArrayNotHasKey('base_salary', $emp, 'base_salary must be hidden from pegawai');
-            $this->assertArrayNotHasKey('commission_percent', $emp, 'commission_percent must be hidden from pegawai');
-            $this->assertArrayNotHasKey('total_kasbon', $emp, 'total_kasbon must be hidden from pegawai');
-            $this->assertArrayNotHasKey('total_debt', $emp, 'total_debt must be hidden from pegawai');
-        }
+        $res->assertStatus(403);
     }
 
     public function test_c11_admin_can_see_all_employees_with_salaries()
@@ -246,18 +234,32 @@ class RepairHrTest extends TestCase
     }
 
     // ===== C12: pegawai cannot request kasbon for others =====
-    public function test_c12_pegawai_cannot_request_kasbon_for_other()
+    public function test_c12_pegawai_kasbon_for_other_is_created_for_self()
     {
+        // pegawai sends another employee's id; server ignores it and creates for caller's OWN employee (employee1)
         $payload = [
-            'employee_id' => $this->employee2->id,  // Not pegawai's own employee
-            'amount' => 500000,
-            'reason' => 'Ulangan birin',
+            'employee_id' => $this->employee2->id,  // Not pegawai's own employee — ignored per new rules
+            'amount'      => 500000,
+            'reason'      => 'Ulangan birin',
         ];
 
         $res = $this->actingAs($this->pegawaiUser)
             ->postJson('/api/kasbons', $payload);
 
-        $res->assertStatus(403);
+        $res->assertStatus(201);
+
+        // Kasbon created for pegawai's OWN employee (employee1), not employee2
+        $this->assertEquals($this->employee1->id, $res->json('employee_id'));
+
+        $this->assertDatabaseHas('kasbons', [
+            'employee_id'  => $this->employee1->id,
+            'amount'       => 500000,
+            'reason'       => 'Ulangan birin',
+            'requested_by' => $this->pegawaiUser->id,
+        ]);
+        $this->assertDatabaseMissing('kasbons', [
+            'employee_id' => $this->employee2->id,
+        ]);
     }
 
     public function test_c12_pegawai_can_request_kasbon_for_self()
