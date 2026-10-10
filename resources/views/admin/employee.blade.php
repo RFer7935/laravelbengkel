@@ -738,21 +738,14 @@ window.loadPayrollStats = async function() {
                  } else {
                      pph21Row.classList.add('hidden');
                  }
-                 document.getElementById('calc-net').innerText = formatRp(data.net_salary);
-                 // Sudah dibayar untuk periode ini? → Bayar Gaji dimatikan, Cetak Slip tetap aktif
-                 let alreadyPaid = false;
-                 try {
-                     const exRes = await fetch(`/api/payrolls?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
-                     if (exRes.ok) {
-                         const exList = await exRes.json();
-                         alreadyPaid = exList.some(p => p.period_month === month && p.status === 'paid');
-                     }
-                 } catch (e) { /* abaikan: server tetap menolak bayar ganda (409) */ }
-                 payBtn.disabled = alreadyPaid;
-                 payBtn.classList.toggle('opacity-50', alreadyPaid);
-                 payBtn.classList.toggle('cursor-not-allowed', alreadyPaid);
-                 payBtn.classList.toggle('cursor-pointer', !alreadyPaid);
-                 document.getElementById('pay-btn-text').innerText = alreadyPaid ? 'Sudah Dibayar (' + month + ')' : 'Bayar Gaji (' + month + ')';
+                document.getElementById('calc-net').innerText = formatRp(data.net_salary);
+                  // already_paid di-set oleh API preview; Bayar Gaji dimatikan, Cetak Slip tetap aktif
+                  const alreadyPaid = !!data.already_paid;
+                  payBtn.disabled = alreadyPaid;
+                  payBtn.classList.toggle('opacity-50', alreadyPaid);
+                  payBtn.classList.toggle('cursor-not-allowed', alreadyPaid);
+                  payBtn.classList.toggle('cursor-pointer', !alreadyPaid);
+                  document.getElementById('pay-btn-text').innerText = alreadyPaid ? 'Gaji periode ini sudah dibayar' : 'Bayar Gaji (' + month + ')';
                  const printBtn = document.getElementById('print-btn');
                  printBtn.disabled = false;
                  printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -898,41 +891,30 @@ window.openSlipModal = async function() {
                      modalPph21Row.classList.add('hidden');
                  }
 
-                 // Check if already paid this month → enable "Cetak Slip", disable "Bayar Gaji"
-                 const existingRes = await fetch(`/api/payrolls?employee_id=${selectedEmployee}&month=${month}`, { headers: csrfHeaders() });
-                 const payBtn = document.getElementById('pay-btn');
-                 const printBtn = document.getElementById('print-btn');
-                 if (existingRes.ok) {
-                     const existingPayrolls = await existingRes.json();
-                     const existing = existingPayrolls.find(p => p.period_month === month);
-                     if (existing && existing.status === 'paid') {
-                         const id = String(existing.id).padStart(3, '0');
-                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                         document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(existing.paid_at).toLocaleDateString('id-ID')}`;
-                         // Already paid → can print, cannot pay again
-                         payBtn.disabled = true;
-                         payBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                         printBtn.disabled = false;
-                         printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                         printBtn.classList.add('cursor-pointer');
-                     } else {
-                         document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
-                         document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
-                         payBtn.disabled = false;
-                         payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                         printBtn.disabled = true;
-                         printBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                     }
-                 } else {
-                     document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
-                     document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
-                     payBtn.disabled = false;
-                     payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                     printBtn.disabled = true;
-                     printBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                 }
+                  // already_paid di-set oleh API preview; Bayar Gaji dimatikan, Cetak Slip tetap aktif
+                  const alreadyPaid = !!data.already_paid;
+                  const payBtn = document.getElementById('pay-btn');
+                  const printBtn = document.getElementById('print-btn');
+                  if (alreadyPaid && data.payroll_id && data.paid_at) {
+                      const id = String(data.payroll_id).padStart(3, '0');
+                      document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
+                      document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(data.paid_at).toLocaleDateString('id-ID')}`;
+                      // Already paid → can print, cannot pay again
+                      payBtn.disabled = true;
+                      payBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                      printBtn.disabled = false;
+                      printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                      printBtn.classList.add('cursor-pointer');
+                  } else {
+                      document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/---`;
+                      document.getElementById('modal-slip-date').innerText = `Tanggal: -`;
+                      payBtn.disabled = false;
+                      payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                      printBtn.disabled = true;
+                      printBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                  }
 
-                 document.getElementById('slip-modal').classList.remove('hidden');
+                  document.getElementById('slip-modal').classList.remove('hidden');
              } catch (err) {
                  showToast('Gagal buka slip: ' + err.message);
              }

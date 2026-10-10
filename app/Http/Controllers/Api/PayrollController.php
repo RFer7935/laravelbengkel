@@ -81,6 +81,10 @@ class PayrollController extends Controller
 
     /**
      * Calculate payroll preview for an employee in a given month.
+     *
+     * If a saved payroll (status = 'paid') already exists for this employee+period,
+     * the preview returns the SAVED values instead of recomputing, plus
+     * `already_paid: true`.
      */
     public function preview(Request $request): JsonResponse
     {
@@ -92,6 +96,27 @@ class PayrollController extends Controller
 
         $employee = Employee::findOrFail($validated['employee_id']);
         $month = $validated['month'];
+
+        $existing = Payroll::where('employee_id', $employee->id)
+            ->where('period_month', $month)
+            ->where('status', 'paid')
+            ->first();
+
+        if ($existing) {
+            return response()->json([
+                'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent']),
+                'period_month'       => $month,
+                'base_salary'        => (float) $existing->base_salary,
+                'commission_amount'  => (float) $existing->commission_amount,
+                'kasbon_deduction'   => (float) $existing->kasbon_deduction,
+                'debt_deduction'     => (float) $existing->debt_deduction,
+                'pph21_amount'       => (float) $existing->pph21_amount,
+                'net_salary'         => (float) $existing->net_salary,
+                'already_paid'       => true,
+                'payroll_id'         => $existing->id,
+                'paid_at'            => $existing->paid_at,
+            ]);
+        }
 
         [$commissionTotal, $kasbonTotal, $debtDeduction] = $this->calculateComponents($employee, $month);
 
@@ -108,6 +133,7 @@ class PayrollController extends Controller
             'debt_deduction'     => (float) $debtDeduction,
             'pph21_amount'       => $pph21Amount,
             'net_salary'         => max(0, (float) $netSalary),
+            'already_paid'       => false,
         ]);
     }
 
