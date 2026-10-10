@@ -26,8 +26,7 @@ class CustomerPaymentController extends Controller
 
     /**
      * Daftar piutang terbuka (open receivables).
-     * Untuk kasir: hanya yang terbuka hari ini + search by invoice/customer.
-     * Untuk admin: semua piutang terbuka dengan aging.
+     * Untuk kasir dan admin: semua piutang terbuka dengan aging.
      * 
      * Termasuk penjualan kartu kredit (kredit) yang masih memiliki piutang
      * dari perusahaan penerima (1-1220 Piutang Kartu Kredit).
@@ -37,23 +36,14 @@ class CustomerPaymentController extends Controller
         $user = Auth::user();
         $isAdmin = $user->isSuperAdmin();
 
-        // Base query: regular receivables (hutang/dp/pending) OR kredit sales OR
-        // split payments with kredit parts (shown under kredit filter)
         $query = Sale::query()
             ->where('status', 'completed')
             ->where('grand_total', '>', 0)
             ->where(function ($q) {
                 $q->whereIn('bon_status', ['hutang', 'dp', 'pending'])
-                  // Kredit sales are always card receivables (from card company),
-                  // shown regardless of bon_status (they get 1-1220 Dr, not 1-1210 Cr)
                   ->orWhere('payment_method', 'kredit')
                   ->orWhereNotNull('split_payments');
             });
-
-        if (!$isAdmin) {
-            // Kasir: hanya bon terbuka hari ini
-            $query->whereDate('created_at', today());
-        }
 
         // Filter by bon_status (hutang, dp, pending, kredit)
         $kreditFilter = false;
@@ -61,8 +51,6 @@ class CustomerPaymentController extends Controller
             $allowed = ['hutang', 'dp', 'pending', 'kredit'];
             if (in_array($bonStatus, $allowed)) {
                 if ($bonStatus === 'kredit') {
-                    // kredit filter = "has open card amount" (single kredit or split with kredit part)
-                    // Applied at application level after outstandingFor() (see below).
                     $kreditFilter = true;
                 } else {
                     $query->where('bon_status', $bonStatus);
@@ -76,8 +64,6 @@ class CustomerPaymentController extends Controller
             $allowedMethods = ['cash', 'debit', 'kredit'];
             if (in_array($method, $allowedMethods)) {
                 if ($method === 'kredit') {
-                    // method=kredit = "has open card amount" (single kredit or split with kredit part)
-                    // Applied at application level after outstandingFor() (see below).
                     $kreditMethodFilter = true;
                 } else {
                     $query->where('payment_method', $method);
@@ -119,6 +105,7 @@ class CustomerPaymentController extends Controller
                 'payment_method'      => $sale->payment_method,
                 'split_payments'      => $sale->split_payments,
                 'has_card_outstanding'=> $os['card_outstanding'] > 0.01,
+                'remaining'           => (float) $os['outstanding'],
                 'created_at'          => $sale->created_at?->format('d/m/Y H:i'),
                 'age_days'            => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
             ];
