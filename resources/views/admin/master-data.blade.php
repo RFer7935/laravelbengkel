@@ -1371,6 +1371,7 @@
 
         function toggleProductForm() {
             editId = null;
+            originalBarcodes = [];
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
             if (card.classList.contains('hidden')) {
@@ -2636,19 +2637,42 @@
         }
 
         let editId = null;
+        let originalBarcodes = [];
 
         function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
 
             editId = id;
+            originalBarcodes = [];
+
             document.getElementById('prod-name').value = p.name || '';
             document.getElementById('prod-sku').value = p.sku || '';
+
+            // Load ALL barcodes: first in main field, rest in extra fields
+            const barcodeList = document.getElementById('barcode-list');
+            barcodeList.innerHTML = '';
+            barcodeCounter = 1;
+
             if (p.barcodes && p.barcodes.length > 0) {
                 document.getElementById('prod-barcode-0').value = p.barcodes[0].barcode || '';
+                originalBarcodes.push(p.barcodes[0].barcode || '');
+                // Load remaining barcodes into extra fields
+                for (let i = 1; i < p.barcodes.length; i++) {
+                    const extraInput = document.createElement('input');
+                    extraInput.type = 'text';
+                    extraInput.id = 'prod-barcode-' + barcodeCounter;
+                    extraInput.className = 'barcode-input w-full px-3 py-2 mt-1 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600';
+                    extraInput.placeholder = 'Barcode tambahan';
+                    extraInput.value = p.barcodes[i].barcode || '';
+                    barcodeList.appendChild(extraInput);
+                    originalBarcodes.push(p.barcodes[i].barcode || '');
+                    barcodeCounter++;
+                }
             } else {
                 document.getElementById('prod-barcode-0').value = '';
             }
+
             document.getElementById('prod-original').checked = !!p.is_original;
             document.getElementById('prod-category').value = p.category_id || (p.category ? p.category.id : '');
             document.getElementById('prod-brand').value = p.brand_id || (p.brand ? p.brand.id : '');
@@ -2753,7 +2777,6 @@
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: isAlertFlagged ? '1' : '0',
                 specification: specification || null,
-                barcodes: barcodes.length ? barcodes : [],
                 is_original: isOriginal ? '1' : '0',
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
@@ -2764,6 +2787,15 @@
             // elemen input hpp tidak ada di DOM bagi peran lain.
             if (hppEl) {
                 body.hpp = parseFloat(hpp) || null;
+            }
+
+            // E-15: only send barcodes if user changed them; if unchanged don't send the key
+            if (editId) {
+                if (JSON.stringify(barcodes) !== JSON.stringify(originalBarcodes)) {
+                    body.barcodes = barcodes;
+                }
+            } else {
+                body.barcodes = barcodes;
             }
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
@@ -2800,10 +2832,11 @@
             if (res.ok) {
                 await loadProducts();
                 toggleProductForm();
-                showToast(`Produk "${name}" berhasil ${editId ? 'diperbarui' : 'terdaftar'}!`);
+                showToast(editId ? 'Produk berhasil diperbarui!' : `Produk "${name}" berhasil terdaftar!`);
                 e.target.reset();
                 resetUnitConversionRows();
                 editId = null;
+                originalBarcodes = [];
             } else {
                 const err = await res.json();
                 showToast(err.message || 'Gagal menyimpan produk.');
