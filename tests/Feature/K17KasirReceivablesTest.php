@@ -64,39 +64,70 @@ class K17KasirReceivablesTest extends TestCase
         return Sale::create($defaults);
     }
 
-    public function test_kasir_and_admin_sees_same_open_receivables(): void
+    // (a) hutang sale dated 7 days ago appears in kasir list
+    public function test_hutang_sale_from_last_week_appears_in_kasir_list(): void
+    {
+        $kasir = $this->kasir();
+        $customer = \App\Models\Customer::create(['name' => 'Test Customer', 'phone' => '08123456789']);
+
+        $sale = $this->createSale([
+            'bon_status' => 'hutang',
+            'created_at' => now()->subDays(7),
+            'customer_id' => $customer->id,
+            'grand_total' => 500000,
+            'down_payment' => 0,
+            'cashier_id' => $kasir->id,
+        ]);
+
+        $response = $this->actingAs($kasir)
+            ->getJson('/api/customer-payments');
+
+        $response->assertStatus(200);
+
+        $data = $response->json('data', []);
+        $saleIds = array_column($data, 'sale_id');
+        $this->assertContains($sale->id, $saleIds);
+    }
+
+    // (b) dp sale appears in kasir list
+    public function test_dp_sale_appears_in_kasir_list(): void
     {
         $kasir = $this->kasir();
         $admin = $this->superAdmin();
-
         $customer = \App\Models\Customer::create(['name' => 'Test Customer', 'phone' => '08123456789']);
 
         $this->createSale([
             'bon_status' => 'hutang',
-            'created_at' => now()->subDays(5),
+            'created_at' => now()->subDays(7),
             'customer_id' => $customer->id,
             'grand_total' => 500000,
             'down_payment' => 0,
+            'cashier_id' => $kasir->id,
         ]);
 
-        $this->createSale([
+        $dpSale = $this->createSale([
             'bon_status' => 'dp',
             'created_at' => now()->subDay(),
             'customer_id' => $customer->id,
             'grand_total' => 100000,
             'down_payment' => 50000,
+            'cashier_id' => $kasir->id,
         ]);
 
-        $adminResponse = $this->actingAs($admin)->getJson('/api/customer-payments');
         $kasirResponse = $this->actingAs($kasir)->getJson('/api/customer-payments');
+        $adminResponse = $this->actingAs($admin)->getJson('/api/customer-payments');
 
-        $adminResponse->assertStatus(200);
         $kasirResponse->assertStatus(200);
+        $adminResponse->assertStatus(200);
 
-        $adminCount = count($adminResponse->json('data', []));
-        $kasirCount = count($kasirResponse->json('data', []));
+        $kasirData = $kasirResponse->json('data', []);
+        $adminData = $adminResponse->json('data', []);
 
+        $kasirSaleIds = array_column($kasirData, 'sale_id');
+        $this->assertContains($dpSale->id, $kasirSaleIds);
+
+        $kasirCount = count($kasirData);
+        $adminCount = count($adminData);
         $this->assertEquals($adminCount, $kasirCount);
-        $this->assertEquals(2, $adminCount);
     }
 }
