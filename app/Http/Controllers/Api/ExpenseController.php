@@ -192,26 +192,41 @@ class ExpenseController extends Controller
      * Returns per-entity totals (read from entity_id, not the entity name
      * stored in allocation_type) plus the shared ("Dibagi Rata") total.
      */
-    public function stats(): JsonResponse
+    public function stats(Request $request): JsonResponse
     {
-        $expenses = Expense::where('status', 'approved')->get();
-        $entities = Entity::active()->orderBy('name')->get(['id', 'name']);
+        $month = (int) $request->input('month', now()->month);
+        $year = (int) $request->input('year', now()->year);
+
+        $startOfMonth = \Carbon\Carbon::create($year, $month, 1)->startOfMonth();
+        $endOfMonth = \Carbon\Carbon::create($year, $month, 1)->endOfMonth();
+
+        $expenses = Expense::where('status', 'approved')
+            ->whereBetween('expense_date', [$startOfMonth, $endOfMonth])
+            ->get();
+        $entities = Entity::active()->orderBy('name')->get(['id', 'name', 'created_at']);
 
         $perEntity = [];
         foreach ($entities as $e) {
             $perEntity[$e->id] = ['id' => $e->id, 'name' => $e->name, 'total' => 0.0];
         }
 
-        $entityCount = max(1, $entities->count());
         $nameToId = $entities->pluck('id', 'name')->all();
         $sharedTotal = 0.0;
         $grandTotal = 0.0;
 
         foreach ($expenses as $exp) {
+            $expenseDate = $exp->expense_date ?? $exp->created_at;
             if ($exp->allocation_type === 'Dibagi Rata') {
+                $eligible = $entities->filter(function ($e) use ($expenseDate) {
+                    $entityCreatedAt = $e->created_at ?: \Carbon\Carbon::minDate();
+                    return \Carbon\Carbon::parse($entityCreatedAt)->lte(\Carbon\Carbon::parse($expenseDate));
+                });
+                $entityCount = max(1, $eligible->count());
                 $share = $exp->amount / $entityCount;
                 foreach ($perEntity as &$pe) {
-                    $pe['total'] += $share;
+                    if (isset($eligible[$pe['id']])) {
+                        $pe['total'] += $share;
+                    }
                 }
                 unset($pe);
                 $sharedTotal += $exp->amount;
@@ -223,7 +238,6 @@ class ExpenseController extends Controller
                 }
                 unset($pe);
             } elseif (isset($nameToId[$exp->allocation_type])) {
-                // backward-compat: old rows stored the entity name in allocation_type
                 $eid = $nameToId[$exp->allocation_type];
                 $perEntity[$eid]['total'] += $exp->amount;
             }
@@ -240,11 +254,15 @@ class ExpenseController extends Controller
             ];
         }
 
+        $monthName = \Carbon\Carbon::create($year, $month, 1)->format('F');
+
         return response()->json([
-            'total'       => round($grandTotal),
-            'pending'     => Expense::where('status', 'pending')->count(),
-            'allocations' => $allocData,
-            'shared'      => round($sharedTotal),
+            'total'        => round($grandTotal),
+            'pending'      => Expense::where('status', 'pending')->count(),
+            'allocations'  => $allocData,
+            'shared'       => round($sharedTotal),
+            'month_name'   => $monthName,
+            'entity_count' => $entities->count(),
         ]);
     }
 
