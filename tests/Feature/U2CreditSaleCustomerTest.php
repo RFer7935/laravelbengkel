@@ -38,7 +38,7 @@ class U2CreditSaleCustomerTest extends TestCase
         $this->product = Product::create([
             'name' => 'Test Product', 'sku' => 'SKU-U2-TEST',
             'category_id' => $category->id, 'base_unit_id' => $unit->id,
-            'price_tier_1' => 100000,
+            'price_tier_1' => 100000, 'price_tier_4' => 200000,
             'is_tax_exempt' => false, 'product_type' => 'product',
         ]);
 
@@ -110,5 +110,22 @@ class U2CreditSaleCustomerTest extends TestCase
         ]);
         $response->assertCreated();
         $this->assertNull(Sale::first()->customer_id);
+    }
+
+    public function test_implicit_dealer_customer_saves_tier_and_business_type(): void
+    {
+        $this->actingAs($this->kasir);
+        $response = $this->postJson('/api/sales', [
+            'mode' => 'purchase', 'tax_mode' => 'exclude',
+            'customer_name' => 'Dealer Sejahtera', 'customer_phone' => '089999999999',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'price_tier_used' => 4]],
+            'payment_method' => 'cash', 'cash_received' => 220000,
+            'bon_status' => 'dp', 'down_payment' => 100000,
+        ]);
+        $response->assertCreated();
+        $customer = Customer::where('name', 'Dealer Sejahtera')->first();
+        $this->assertEquals(4, $customer->price_tier);
+        $this->assertEquals('dealer', $customer->business_type);
+        $this->assertEquals('089999999999', $customer->phone);
     }
 }

@@ -443,6 +443,12 @@ class SaleController extends Controller
                     $customerName = trim($validated['customer_name']);
                     $customerPhone = trim($validated['customer_phone'] ?? '');
 
+                    // E2-04: derive tier + business_type from the sale's price_tier_used (admin/customer autoTierFromType)
+                    $usedTier = (int) ($validated['items'][0]['price_tier_used'] ?? 1);
+                    $usedTier = max(1, min(4, $usedTier));
+                    $tierToBusiness = [1 => 'retail', 2 => 'bengkel', 3 => 'langganan', 4 => 'dealer'];
+                    $businessType = $tierToBusiness[$usedTier] ?? 'retail';
+
                     if ($customerPhone !== '') {
                         // F-23: First look for a customer with the same phone
                         $existingCustomer = Customer::where('phone', $customerPhone)->first();
@@ -454,8 +460,8 @@ class SaleController extends Controller
                                 'name' => $customerName,
                                 'phone' => $customerPhone,
                                 'address' => $validated['address'] ?? null,
-                                'business_type' => 'retail',
-                                'price_tier' => 1,
+                                'business_type' => $businessType,
+                                'price_tier' => $usedTier,
                             ]);
                             $validated['customer_id'] = $newCustomer->id;
                         }
@@ -465,8 +471,8 @@ class SaleController extends Controller
                             'name' => $customerName,
                             'phone' => null,
                             'address' => $validated['address'] ?? null,
-                            'business_type' => 'retail',
-                            'price_tier' => 1,
+                            'business_type' => $businessType,
+                            'price_tier' => $usedTier,
                         ]);
                         $validated['customer_id'] = $newCustomer->id;
                     }
