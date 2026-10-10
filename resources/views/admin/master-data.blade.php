@@ -3354,7 +3354,7 @@
         function downloadMasterTemplate() {
             const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
                 'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN'];
+                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN', 'HARGA DEALER'];
             
             const csvContent = headers.join(';') + '\n';
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

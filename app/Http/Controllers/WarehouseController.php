@@ -2744,7 +2744,8 @@ class WarehouseController extends Controller
                     }
 
                     // Create product_detail
-                    // D9: HARGA HET → price_tier_1, HARGA JUAL → price_tier_2, HARGA LANGGANAN → price_tier_3 & 4
+                    // E2-18: HARGA HET → tier_1, HARGA JUAL → tier_2, HARGA LANGGANAN → tier_3,
+                    // HARGA DEALER → tier_4 (optional; falls back to HARGA LANGGANAN when absent)
                     $detail = \App\Models\ProductDetail::create([
                         'product_id'    => $product->id,
                         'is_default'    => $isDefault,
@@ -2752,7 +2753,7 @@ class WarehouseController extends Controller
                         'price_tier_1'  => $vRow['harga_het'] ?? 0,
                         'price_tier_2'  => $vRow['harga_jual'] ?? 0,
                         'price_tier_3'  => $vRow['harga_langganan'] ?? 0,
-                        'price_tier_4'  => $vRow['harga_langganan'] ?? 0,
+                        'price_tier_4'  => $vRow['harga_dealer'] ?? $vRow['harga_langganan'] ?? 0,
                         'kemasan'       => $vRow['kemasan'] ?: null,
                     ]);
 
@@ -2794,13 +2795,13 @@ class WarehouseController extends Controller
                     }
 
                     // Sync price_tier to product from default detail (backward-compat)
-                    // D9: HARGA MODAL → hpp (reference cost, not a selling tier)
+                    // E2-14: HARGA MODAL → hpp (reference cost, not a selling tier)
                     if ($isDefault) {
                         $product->hpp = $vRow['harga_modal'] ?? 0;
                         $product->price_tier_1 = $vRow['harga_het'] ?? 0;
                         $product->price_tier_2 = $vRow['harga_jual'] ?? 0;
                         $product->price_tier_3 = $vRow['harga_langganan'] ?? 0;
-                        $product->price_tier_4 = $vRow['harga_langganan'] ?? 0;
+                        $product->price_tier_4 = $vRow['harga_dealer'] ?? $vRow['harga_langganan'] ?? 0;
                     }
 
                     $isDefault = false;
@@ -3053,11 +3054,13 @@ class WarehouseController extends Controller
                 'harga_het'         => $this->parseFloatLocalized($this->val($row, $idx, 'harga_het')),
                 'harga_jual'        => $this->parseFloatLocalized($this->val($row, $idx, 'harga_jual')),
                 'harga_langganan'   => $this->parseFloatLocalized($this->val($row, $idx, 'harga_langganan')),
+                'harga_dealer'      => $this->parseFloatLocalized($this->val($row, $idx, 'harga_dealer')),
                 // Raw values — untuk membedakan kosong vs tidak terbaca saat validasi
                 'harga_modal_raw'   => $this->val($row, $idx, 'harga_modal'),
                 'harga_het_raw'     => $this->val($row, $idx, 'harga_het'),
                 'harga_jual_raw'    => $this->val($row, $idx, 'harga_jual'),
                 'harga_langganan_raw' => $this->val($row, $idx, 'harga_langganan'),
+                'harga_dealer_raw'    => $this->val($row, $idx, 'harga_dealer'),
             ];
 
             $rowNumber++;
@@ -3089,6 +3092,7 @@ class WarehouseController extends Controller
             'harga_het'       => ['HARGA HET', 'HARGA HET (T1)', 'HARGA HET (T2)', 'HET'],
             'harga_jual'      => ['HARGA JUAL', 'HARGA JUAL (T2)', 'HARGA JUAL (T3)', 'JUAL'],
             'harga_langganan' => ['HARGA LANGGANAN', 'HARGA LANGGANAN (T3)', 'HARGA LANGGANAN (T4)', 'LANGGANAN'],
+            'harga_dealer'    => ['HARGA DEALER', 'HARGA DEALER (T4)', 'DEALER'],
         ];
     }
 

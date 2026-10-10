@@ -248,4 +248,62 @@ class ImportMasterTest extends TestCase
         $this->assertEquals(30000, (float) $product->price_tier_3, 'price_tier_3 should be updated from HARGA LANGGANAN');
         $this->assertEquals(30000, (float) $product->price_tier_4, 'price_tier_4 should be updated from HARGA LANGGANAN');
     }
+
+    /**
+     * E2-18: HARGA DEALER column → Tier 4.
+     * When HARGA DEALER is present, tier_4 = HARGA DEALER (not HARGA LANGGANAN).
+     * When absent, tier_4 = HARGA LANGGANAN (backward compat).
+     */
+    public function test_import_harga_dealer_maps_to_tier4()
+    {
+        $this->actingAs($this->user);
+
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (ACUAN HPP);HARGA HET (T1);HARGA JUAL (T2);HARGA LANGGANAN (T3);HARGA DEALER (T4)\n";
+        $csvContent .= "PROD-DEALER;Dealer Tier Test;Sparepart;Honda;Dealer Tier;BARCODE-DEALER;20000;50000;40000;30000;55000\n";
+
+        $file = File::createWithContent('products_dealer.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $product = Product::where('sku', 'PROD-DEALER')->first();
+        $this->assertNotNull($product);
+
+        $this->assertEquals(50000, (float) $product->price_tier_1, 'T1 from HARGA HET');
+        $this->assertEquals(40000, (float) $product->price_tier_2, 'T2 from HARGA JUAL');
+        $this->assertEquals(30000, (float) $product->price_tier_3, 'T3 from HARGA LANGGANAN');
+        $this->assertEquals(55000, (float) $product->price_tier_4, 'T4 should be HARGA DEALER (55000), not HARGA LANGGANAN (30000)');
+    }
+
+    /**
+     * E2-18: Without HARGA DEALER, tier_4 falls back to HARGA LANGGANAN.
+     */
+    public function test_import_without_harga_dealer_falls_back_to_langganan()
+    {
+        $this->actingAs($this->user);
+
+        $csvContent = "KODE ITEM;NAMA ITEM;JENIS;MERK;JUDUL ITEM;BARCODE;HARGA MODAL (ACUAN HPP);HARGA HET (T1);HARGA JUAL (T2);HARGA LANGGANAN (T3)\n";
+        $csvContent .= "PROD-NODEALER;No Dealer Column;Sparepart;Honda;No Dealer;BARCODE-NODEALER;20000;50000;40000;35000\n";
+
+        $file = File::createWithContent('products_nodealer.csv', $csvContent)
+            ->mimeType('text/csv');
+
+        $response = $this->postJson('/api/warehouse/import-excel', [
+            'file' => $file,
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $product = Product::where('sku', 'PROD-NODEALER')->first();
+        $this->assertNotNull($product);
+
+        $this->assertEquals(35000, (float) $product->price_tier_3, 'T3 from HARGA LANGGANAN');
+        $this->assertEquals(35000, (float) $product->price_tier_4, 'T4 should fall back to HARGA LANGGANAN when HARGA DEALER absent');
+    }
 }
