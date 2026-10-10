@@ -25,6 +25,7 @@ use App\Services\GoodsReturnJournalService;
 use App\Services\StockAdjustmentJournalService;
 use App\Models\PhysicalStockLog;
 use App\Exceptions\JournalException;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -2162,6 +2163,10 @@ class WarehouseController extends Controller
                 'error_code' => 'journal_failed',
                 'details'    => $e->getMessage(),
             ], 500);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            $msg = $e->errors()['stock'][0] ?? 'Validasi gagal';
+            return response()->json(['success' => false, 'message' => $msg], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockMove: ' . $e->getMessage());
@@ -2458,10 +2463,10 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId();
 
         if (!$fromWarehouseId || !$toWarehouseId) {
-            throw new \Exception('Gudang asal dan tujuan wajib diisi');
+            throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan wajib diisi']);
         }
         if ($fromWarehouseId === $toWarehouseId) {
-            throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
+            throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan tidak boleh sama']);
         }
 
         // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
@@ -2501,7 +2506,7 @@ class WarehouseController extends Controller
         }
 
         if ($remaining > 0) {
-            throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
+            throw ValidationException::withMessages(['stock' => "Stok di gudang asal tidak mencukupi. Kurang {$remaining}"]);
         }
 
         AuditLog::create([
