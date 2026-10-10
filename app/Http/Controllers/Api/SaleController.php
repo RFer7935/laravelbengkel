@@ -228,6 +228,18 @@ class SaleController extends Controller
             }
         }
 
+        // E-04 / E2-02: DP / Hutang (but NOT pending) require a named customer
+        if (in_array($bonStatus, ['dp', 'hutang'])) {
+            $customerId = $validated['customer_id'] ?? null;
+            $customerName = trim($validated['customer_name'] ?? '');
+            if (empty($customerId) && ($customerName === '' || $customerName === 'Umum')) {
+                return response()->json([
+                    'message' => 'Status DP/Hutang wajib memilih atau mengisi nama pelanggan.',
+                    'error_code' => 'credit_bon_requires_customer',
+                ], 422);
+            }
+        }
+
         try {
             return DB::transaction(function () use ($validated, $request) {
                 $invoiceNumber = 'INV-' . now()->format('Ymd') . '-' . strtoupper(uniqid());

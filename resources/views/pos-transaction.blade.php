@@ -2522,6 +2522,14 @@
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
+            // E-04 / E2-02: DP / Hutang (not pending) require a named customer
+            if (bonStatus === 'dp' || bonStatus === 'hutang') {
+                if (!selectedCustomer && (customerName === '' || customerName === 'Umum')) {
+                    showToast('Status DP/Hutang wajib memilih atau mengisi nama pelanggan.');
+                    return;
+                }
+            }
+
             // Map payment method for API
             let apiPaymentMethod = paymentMethod.toLowerCase();
             if (apiPaymentMethod === 'qris') apiPaymentMethod = 'qris';
