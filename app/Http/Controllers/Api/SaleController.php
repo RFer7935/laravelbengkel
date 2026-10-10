@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sale;
+use App\Models\SalesReturn;
 use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\Customer;
@@ -68,16 +69,35 @@ class SaleController extends Controller
         }
 
         // A1-summary: Dashboard figures endpoint — returns count + omzet excluding
-        // voided/cancelled sales, matching the admin dashboard which only counts
+        // voided/cancelled sales and returns, matching the admin dashboard which only counts
         // status='completed' as revenue. The caller (dashboard-cashier) uses this
         // for txCount + omzet while the table still uses ?summary=0 (default) to
         // show all rows including voided badges.
+        // E32: omzet subtracts refunds from fully returned bon (contributes 0).
         if ($request->boolean('summary')) {
             $nonVoid = (clone $query)->whereNotIn('status', [Sale::STATUS_VOIDED, Sale::STATUS_CANCELLED]);
 
+            $txCount = $nonVoid->count();
+
+            // Get total sales grand_total without returns
+            $grossOmzet = $nonVoid->sum('grand_total');
+
+            // Get total refunded cash from returns (journal entries with reference_type SalesReturn)
+            $cashAccountCodes = ['1-1110', '1-1120', '1-1220', '1-1121', '1-1122', '1-1130', '1-1111', '1-1112'];
+            $totalRefunds = DB::table('journal_entries as je')
+                ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
+                ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+                ->join('returns as r', 'r.id', '=', 'je.reference_id')
+                ->join('sales as s', 's.id', '=', 'r.sale_id')
+                ->where('je.reference_type', SalesReturn::class)
+                ->whereIn('coa.code', $cashAccountCodes)
+                ->where('jl.credit', '>', 0)
+                ->whereIn('s.id', $nonVoid->pluck('id'))
+                ->sum('jl.credit');
+
             return response()->json([
-                'transactions' => $nonVoid->count(),
-                'omzet' => (float) $nonVoid->sum('grand_total'),
+                'transactions' => $txCount,
+                'omzet' => max(0, (float) ($grossOmzet - $totalRefunds)),
             ]);
         }
 
