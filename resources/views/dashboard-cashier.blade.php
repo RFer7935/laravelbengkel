@@ -331,18 +331,22 @@
             }
 
             const isInProgress = s => (s.status || '').toLowerCase() === 'in_progress';
+            const isVoided = s => (s.status || '').toLowerCase() === 'voided';
 
             tbody.innerHTML = recent.map(sale => {
                 const items = sale.items || [];
                 const actionCell = isInProgress(sale)
                     ? '<button onclick="markSaleCompleted(' + sale.id + ')" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>'
                     : '<span class="text-slate-400 text-xs">-</span>';
+                const statusCell = isVoided(sale)
+                    ? '<span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold uppercase tracking-wide">VOID</span>'
+                    : getBonStatusBadge(sale.bon_status);
                 return '<tr class="hover:bg-slate-50/40 transition-colors">' +
                     '<td class="px-6 py-4 text-slate-400 font-normal">' + formatTime(sale.created_at) + '</td>' +
                     '<td class="px-6 py-4 text-slate-800 font-semibold">' + (sale.plate_number || '-') + '</td>' +
                     '<td class="px-6 py-4 text-slate-500 font-normal">' + formatRingkasanItem(items) + '</td>' +
                     '<td class="px-6 py-4 text-right text-slate-800 font-semibold">' + formatRp(sale.grand_total) + '</td>' +
-                    '<td class="px-6 py-4 text-center">' + getBonStatusBadge(sale.bon_status) + '</td>' +
+                    '<td class="px-6 py-4 text-center">' + statusCell + '</td>' +
                     '<td class="px-6 py-4 text-center">' + actionCell + '</td>' +
                     '</tr>';
             }).join('');

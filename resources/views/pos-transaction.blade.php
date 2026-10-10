@@ -1045,8 +1045,8 @@
                 }
             });
 
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            const { grandTotal } = hitungTotal();
+            const total = grandTotal;
             const sum = splitPaymentAmounts.reduce((a, s) => a + s.amount, 0);
             if (sum < total) {
                 showToast("Total split pembayaran kurang dari total!");

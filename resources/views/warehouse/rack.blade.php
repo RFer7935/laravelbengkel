@@ -339,10 +339,11 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                     },
-                    body: JSON.stringify({
-                        product_id: selectedProduct.id,
-                        to_rack_id: parseInt(toRackId),
-                    })
+                     body: JSON.stringify({
+                         product_id: selectedProduct.id,
+                         to_rack_id: parseInt(toRackId),
+                         reason: document.getElementById('alasan_pindah').value.trim() || null,
+                     })
                 });
 
                 const data = await res.json();

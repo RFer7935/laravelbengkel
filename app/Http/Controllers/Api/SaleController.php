@@ -371,12 +371,6 @@ class SaleController extends Controller
 
                 $grandTotal = round($grandTotal, 2);
 
-                $cashReceived = $validated['cash_received'] ?? 0;
-                $changeAmount = 0;
-                if ($validated['payment_method'] === 'cash') {
-                    $changeAmount = max(0, $cashReceived - $grandTotal);
-                }
-
                 // Resolve mode-specific fields
                 $mode = $validated['mode'] ?? Sale::MODE_PURCHASE;
 
@@ -401,6 +395,13 @@ class SaleController extends Controller
                 // Add service fee (and service tax in exclude mode) to grand total
                 $grandTotal += $serviceFee + ($taxMode === 'exclude' ? $serviceTax : 0);
                 $grandTotal = round($grandTotal, 2);
+
+                // E5-03: compute change AFTER final grand total (with service fee)
+                $cashReceived = $validated['cash_received'] ?? 0;
+                $changeAmount = 0;
+                if ($validated['payment_method'] === 'cash') {
+                    $changeAmount = max(0, $cashReceived - $grandTotal);
+                }
 
                 // D14: DP validation - down_payment must be < grand_total
                 $statusForDpCheck = $validated['bon_status'] ?? 'lunas';

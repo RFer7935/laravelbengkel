@@ -4,7 +4,7 @@
     @include('partials.header-pegawai', ['title' => 'Cek Stok'])
     <div class="flex flex-1 overflow-hidden">
         @include('partials.sidebar-pegawai', ['active' => 'stok'])
-        <main class="flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center relative">
+        <main class="flex-1 overflow-y-auto bg-slate-50 flex items-start min-h-0 relative">
             <!-- Background Blur Decorative Elements -->
             <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
                 <div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-emerald-200/40 blur-3xl"></div>
@@ -23,7 +23,11 @@
                         </h2>
                         <p class="text-sm text-slate-500">Stok tersedia per produk (read-only — tidak ada data HPP yang ditampilkan)</p>
                     </div>
-                    <button type="button" id="refresh-stok"
+
+                    <div class="flex items-center gap-3">
+                        <input type="text" id="stok-search" placeholder="Cari produk / SKU..."
+                               class="hidden w-48 px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 bg-slate-50">
+                        <button type="button" id="refresh-stok"
                         class="p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
                         title="Refresh data">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -111,9 +115,10 @@
                 loading.classList.add('hidden');
 
                 if (products.length === 0) {
-                    tbody.innerHTML = '';
-                    empty.classList.remove('hidden');
-                    return;
+                     tbody.innerHTML = '';
+                     empty.classList.remove('hidden');
+                     document.getElementById('stok-search')?.classList.add('hidden');
+                     return;
                 }
 
                 tbody.innerHTML = products.map(p => {
@@ -169,10 +174,27 @@
                 }
 
                 dataContainer.classList.remove('hidden');
+                document.getElementById('stok-search')?.classList.remove('hidden');
+
+                // Setup search filter
+                document.getElementById('stok-search')?.addEventListener('input', function () {
+                    const query = this.value.toLowerCase().trim();
+                    const rows = tbody.querySelectorAll('tr');
+                    rows.forEach(row => {
+                        const name = row.querySelector('td:first-child')?.textContent.toLowerCase() || '';
+                        const sku = row.querySelector('td:nth-child(2)')?.textContent.toLowerCase() || '';
+                        if (name.includes(query) || sku.includes(query)) {
+                            row.classList.remove('hidden');
+                        } else {
+                            row.classList.add('hidden');
+                        }
+                    });
+                });
             } catch (e) {
                 console.error('Load stok fail:', e);
                 loading.classList.add('hidden');
                 tbody.innerHTML = '';
+                document.getElementById('stok-search')?.classList.add('hidden');
                 document.getElementById('error-message').textContent = e.message || 'Gagal memuat data stok.';
                 error.classList.remove('hidden');
             }
