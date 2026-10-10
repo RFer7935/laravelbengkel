@@ -2835,7 +2835,7 @@ class WarehouseController extends Controller
     public function resolveBarcodeClashes(Request $request)
     {
         // Accept both direct body and nested choices[] array
-        $choices = $request->input('choices', is_array($request->all()) ? array_filter($request->all(), fn($v, $k) => str_starts_with($k, 'choice_'), ARRAY_FILTER_USE_KEY) : []);
+        $choices = $request->input('choices', is_array($request->all()) ? array_filter($request->all(), fn($v, $k) => str_starts_with($k, 'choice_'), ARRAY_FILTER_USE_BOTH) : []);
         
         if (empty($choices)) {
             return response()->json(['success' => false, 'message' => 'Tidak ada pilihan yang diberikan'], 422);
