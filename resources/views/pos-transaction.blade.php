@@ -1618,19 +1618,38 @@
 
         // Handler Enter pada #catalog-search (mode scan aktif)
         function handleCatalogKeyDown(e) {
-            if (e.key === 'Enter' && scanMode) {
-                e.preventDefault();
-                const val = document.getElementById("catalog-search").value.trim();
-                if (!val) return;
+        if (e.key === 'Enter' && scanMode) {
+            e.preventDefault();
+            const val = document.getElementById("catalog-search").value.trim();
+            if (!val) return;
+
+            // E2-15: check if input looks like a barcode (digits/letters, no spaces, length >= 6)
+            const looksLikeBarcode = /^[A-Za-z0-9]+$/.test(val) && val.length >= 6;
+
+            if (looksLikeBarcode) {
+                // Try barcode first
                 if (processScanResult(val)) {
-                    // Berhasil: kosongkan input & tetap fokus untuk scan berikutnya
                     document.getElementById("catalog-search").value = "";
                     onSearchCatalog();
                     document.getElementById("catalog-search").focus();
+                    return;
                 }
-                // Jika gagal (barcode tidak dikenali), biarkan input & fokus
+                // Not a barcode match - check if catalog name matches
+                const testQuery = val.toLowerCase();
+                const catalogMatch = products.some(p =>
+                    (p.name && p.name.toLowerCase().includes(testQuery)) ||
+                    (p.sku && p.sku.toLowerCase().includes(testQuery)) ||
+                    (p.alias && p.alias.toLowerCase().includes(testQuery))
+                );
+                if (!catalogMatch) {
+                    showToast('Barcode tidak dikenali: ' + val, 'error');
+                }
+            } else {
+                // Not barcode-like: filter catalog
+                onSearchCatalog();
             }
         }
+    }
 
         // Global scanner capture via document keydown (speed heuristic)
         // Barcode scanner mengetik cepat lalu Enter, fokus tidak harus di search box.
@@ -2071,7 +2090,10 @@
             let discount = parseFloat(val) || 0;
             const item = cart[index];
             const maxVal = (item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty;
-            if (discount > maxVal) discount = maxVal;
+            if (discount > maxVal) {
+                discount = maxVal;
+                showToast('Diskon melebihi nilai barang', 'warning');
+            }
             if (discount < 0) discount = 0;
             item.discount = discount;
             updateTotals();
@@ -3063,7 +3085,10 @@
 
         function validateReturnQty(input, maxQty) {
             let val = parseInt(input.value) || 0;
-            if (val > maxQty) val = maxQty;
+            if (val > maxQty) {
+                showToast(`Jumlah retur melebihi sisa (maks ${maxQty})`, 'warning');
+                val = maxQty;
+            }
             if (val < 0) val = 0;
             input.value = val;
 
