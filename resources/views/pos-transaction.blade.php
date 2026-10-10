@@ -959,11 +959,11 @@
         let splitPaymentAmounts = [];
 
         function openSplitPayment() {
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            // E-02: read CURRENT grand total from hitungTotal() (same source as the main total)
+            const { grandTotal } = hitungTotal();
             document.getElementById("split-total-display").innerText = new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(total).replace(/,00$/, '').replace('IDR', 'Rp');
+            }).format(grandTotal).replace(/,00$/, '').replace('IDR', 'Rp');
 
             // Reset entries
             const container = document.getElementById("split-entries");
@@ -1010,8 +1010,9 @@
         }
 
         function updateSplitRemaining() {
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            // E-02: stay in sync with current cart total via hitungTotal()
+            const { grandTotal } = hitungTotal();
+            const total = parseInt(grandTotal) || 0;
             let sum = 0;
             document.querySelectorAll("#split-entries .split-amount").forEach(inp => {
                 sum += parseInt(inp.value) || 0;
@@ -2654,6 +2655,8 @@
         function clearCart(silent) {
             cart = [];
             renderCart();
+            // E-27: also clear service fee/name + reset PPN-jasa checkbox (same clearing as setMode('purchase'))
+            setMode('purchase');
             if (silent !== true) showToast("Keranjang dibersihkan.");
         }
 
