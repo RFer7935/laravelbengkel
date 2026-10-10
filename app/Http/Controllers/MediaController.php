@@ -35,9 +35,10 @@ class MediaController extends Controller
 
         $mimeType = $disk->mimeType($path) ?? 'application/octet-stream';
 
-        return Storage::disk('public')->download($path, null, [
-            'Content-Type' => $mimeType,
-            'Cache-Control' => 'private, max-age=3600',
-        ]);
+        $response = response()->file($fullPath);
+        $response->headers->set('Content-Type', $mimeType);
+        $response->headers->set('Cache-Control', 'private, max-age=3600');
+
+        return $response;
     }
 }

@@ -136,4 +136,18 @@ class K17MediaTest extends TestCase
         $this->assertStringContainsString('/media/receipts/test-receipt.jpg', $mediaUrl);
         $this->assertStringNotContainsString('/storage/', $mediaUrl);
     }
+
+    public function test_authenticated_get_png_receipt_returns_200_with_inline_content_disposition(): void
+    {
+        Storage::disk('public')->put('receipts/test-receipt.png', 'fake-png-content');
+        $response = $this->actingAs($this->kasir())
+            ->get('/media/receipts/test-receipt.png');
+        Storage::disk('public')->delete('receipts/test-receipt.png');
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'image/png');
+        $contentDisposition = $response->headers->get('Content-Disposition');
+        if ($contentDisposition) {
+            $this->assertStringNotContainsString('attachment', $contentDisposition);
+        }
+    }
 }
