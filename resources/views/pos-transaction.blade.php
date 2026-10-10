@@ -974,7 +974,7 @@
             if (splitPaymentAmounts.length > 0) {
                 splitPaymentAmounts.forEach(s => addSplitEntry(s.method, s.amount));
             } else {
-                addSplitEntry('cash', total);
+                addSplitEntry('cash', grandTotal);
             }
             updateSplitRemaining();
             document.getElementById("split-modal").classList.remove("hidden");
