@@ -1105,7 +1105,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 },
                 body: JSON.stringify(Object.assign(
                     { name: name },
@@ -1612,68 +1612,46 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         container.innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>';
 
         try {
-            const res = await fetch('/audit-logs?subject_type=App\\Models\\Product&subject_id=' + productId + '&per_page=50', {
+            // E-10: use stock-card endpoint (gudang may call) instead of audit-logs (403)
+            const res = await fetch('/api/warehouse/stock-card?product_id=' + productId, {
                 headers: { 'Accept': 'application/json' }
             });
             const data = await res.json();
-            const logs = data.data || [];
 
-            if (!logs.length) {
-                container.innerHTML = '<div class="text-center py-8"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 mx-auto text-slate-300 mb-2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg><p class="text-sm text-slate-400 font-medium">Belum ada riwayat aktivitas</p></div>';
+            // E-10: render stock movements (date, type, qty in/out, balance, note)
+            const ledger = data.data?.ledger || [];
+
+            if (ledger.length === 0) {
+                container.innerHTML = '<div class="text-center py-8"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 mx-auto text-slate-300 mb-2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg><p class="text-sm text-slate-400 font-medium">Belum ada riwayat mutasi stok</p></div>';
                 return;
             }
 
-            const actionConfig = {
-                'create': { icon: '+', color: 'bg-emerald-100 text-emerald-700', label: 'Dibuat' },
-                'update': { icon: '✎', color: 'bg-sky-100 text-sky-700', label: 'Diubah' },
-                'delete': { icon: '✕', color: 'bg-rose-100 text-rose-700', label: 'Dihapus' },
-                'Item Masuk': { icon: '↓', color: 'bg-emerald-100 text-emerald-700', label: 'Item Masuk' },
-                'Item Keluar': { icon: '↑', color: 'bg-amber-100 text-amber-700', label: 'Item Keluar' },
-                'Perpindahan Rak': { icon: '↔', color: 'bg-violet-100 text-violet-700', label: 'Pindah Rak' },
-                'Pindah Gudang': { icon: '⇄', color: 'bg-indigo-100 text-indigo-700', label: 'Pindah Gudang' },
-                'Stock Opname': { icon: '☑', color: 'bg-orange-100 text-orange-700', label: 'Stock Opname' },
-            };
-
-            container.innerHTML = '<div class="relative pl-6 border-l-2 border-slate-200 space-y-4">' +
-                logs.map(log => {
-                    const cfg = actionConfig[log.action] || { icon: '•', color: 'bg-slate-100 text-slate-600', label: log.action };
-                    const actor = log.user?.name || log.user?.username || 'System';
-                    const timestamp = log.formatted_timestamp || '';
-
-                    let detailHtml = '';
-                    if (log.action === 'update' && log.old_values && log.new_values) {
-                        const changes = Object.keys(log.new_values).filter(k => k !== 'updated_at' && k !== 'search_text');
-                        if (changes.length) {
-                            detailHtml = '<div class="mt-1.5 space-y-0.5">' + changes.map(k => {
-                                const oldVal = log.old_values[k] ?? '-';
-                                const newVal = log.new_values[k] ?? '-';
-                                return `<div class="text-[11px] text-slate-500"><span class="font-semibold text-slate-600">${k}</span>: <span class="line-through text-rose-400">${oldVal}</span> → <span class="text-emerald-600 font-medium">${newVal}</span></div>`;
-                            }).join('') + '</div>';
-                        }
-                    } else if (log.new_values) {
-                        const vals = typeof log.new_values === 'string' ? JSON.parse(log.new_values) : log.new_values;
-                        const keys = Object.keys(vals).filter(k => k !== 'updated_at' && k !== 'search_text');
-                        if (keys.length && keys.length <= 5) {
-                            detailHtml = '<div class="mt-1.5 space-y-0.5">' + keys.map(k =>
-                                `<div class="text-[11px] text-slate-500"><span class="font-semibold text-slate-600">${k}</span>: ${vals[k]}</div>`
-                            ).join('') + '</div>';
-                        }
-                    }
-
-                    return `<div class="relative">
-                        <div class="absolute -left-[25px] top-1 w-4 h-4 rounded-full ${cfg.color} flex items-center justify-center text-[9px] font-bold border-2 border-white">${cfg.icon}</div>
-                        <div class="pb-1">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-xs font-bold text-slate-700">${cfg.label}</span>
-                                <span class="text-[10px] text-slate-400">oleh ${actor}</span>
-                                <span class="text-[10px] text-slate-400 ml-auto">${timestamp}</span>
+            container.innerHTML = '<div class="relative pl-6 border-l-2 border-slate-200 space-y-3">' +
+                ledger.map(row => {
+                    return `
+                        <div class="relative">
+                            <div class="absolute -left-[25px] top-1 w-4 h-4 rounded-full bg-emerald-100 flex items-center justify-center text-[9px] font-bold border-2 border-white">↓</div>
+                            <div class="pb-1">
+                                <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">
+                                    <span class="text-slate-700">${row.date || '-'}</span>
+                                    <span class="text-slate-500">·</span>
+                                    <span class="text-emerald-700">${row.type || 'Masuk'}</span>
+                                    <span class="text-slate-500 ml-auto">${row.entity_name || '-'}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-1">
+                                    <span class="text-emerald-600 font-medium">Masuk: ${row.qty_in > 0 ? row.qty_in : '-'}</span>
+                                    <span class="mx-2">|</span>
+                                    <span class="text-rose-600 font-medium">Keluar: ${row.qty_out > 0 ? row.qty_out : '-'}</span>
+                                    <span class="text-slate-400 mx-2">·</span>
+                                    <span class="font-bold text-slate-800">Saldo: ${row.balance}</span>
+                                    ${row.description ? `<span class="text-slate-400 ml-2">(${row.description})</span>` : ''}
+                                </div>
                             </div>
-                            ${detailHtml}
                         </div>
-                    </div>`;
+                    `;
                 }).join('') + '</div>';
         } catch(e) {
-            container.innerHTML = '<div class="text-center text-sm text-rose-500 py-8">Gagal memuat riwayat</div>';
+            container.innerHTML = '<div class="text-center text-sm text-rose-500 py-8">Gagal memuat riwayat stok</div>';
         }
     };
 

@@ -56,6 +56,8 @@
                             class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 transition-all">
                             <option value="">Semua</option>
                             <option value="dp">DP / Kurang Bayar</option>
+                            <option value="hutang">Hutang</option>
+                            <option value="pending">Pending</option>
                         </select>
                     </div>
                 </div>
@@ -154,6 +156,7 @@
                 const cardOutstanding = parseFloat(r.card_outstanding || 0);
                 const showPay = arOutstanding > 0;
                 const showSettlement = cardOutstanding > 0;
+                const remaining = parseFloat(r.remaining || 0);
                 const cardLabel = showSettlement ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu: Rp' + formatRp(cardOutstanding) + '</span>' : '';
                 return `
                 <div class="p-4 hover:bg-slate-50 transition-colors">
@@ -167,6 +170,7 @@
                             <div class="mt-2 flex gap-3 text-xs">
                                 <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">${r.bon_status}</span>
                                 <span class="text-slate-400">Total: Rp${formatRp(r.grand_total)}</span>
+                                <span class="text-emerald-600 font-semibold">Sisa: Rp${formatRp(remaining)}</span>
                                 ${cardLabel}
                             </div>
                         </div>

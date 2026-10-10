@@ -46,4 +46,19 @@ class Expense extends Model
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
+
+    public function getReceiptImageUrlAttribute(): ?string
+    {
+        if (!$this->receipt_image) {
+            return null;
+        }
+        if (str_starts_with($this->receipt_image, 'http://') || str_starts_with($this->receipt_image, 'https://')) {
+            return $this->receipt_image;
+        }
+        $path = $this->receipt_image;
+        $path = ltrim($path, '/');
+        $path = preg_replace('#^storage/#', '', $path);
+
+        return url('/media/' . $path);
+    }
 }

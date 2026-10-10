@@ -286,7 +286,7 @@
                     <td class="px-6 py-4 text-right text-slate-850 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>
                     <td class="px-6 py-4 text-center">
                         <span class="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 select-none">
-                            ${exp.receipt_image ? 'Ada Struk' : 'Tanpa Struk'}
+                            ${exp.receipt_image ? `<a href="/media/${escHtml(exp.receipt_image.replace(/^\/?storage\//, ''))}" target="_blank" class="text-[10px] text-emerald-600 font-bold underline">Lihat struk</a>` : 'Tanpa Struk'}
                         </span>
                     </td>
                     <td class="px-6 py-4 text-center">

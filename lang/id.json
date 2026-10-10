@@ -1,3 +1,9 @@
 {
-    "The given data was invalid.": "Data yang diberikan tidak valid."
+    "The given data was invalid.": "Data yang diberikan tidak valid.",
+    "Showing": "Menampilkan",
+    "to": "sampai",
+    "of": "dari",
+    "results": "hasil",
+    "Pagination Navigation": "Navigasi halaman",
+    "Go to page :page": "Ke halaman :page"
 }

@@ -258,7 +258,9 @@
 
         async function showHistory(id) {
             selectedCustomerId = id;
-            const container = document.getElementById('history-details');
+            const historyPanel = document.getElementById('history-details');
+            historyPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const container = historyPanel;
             const customer = customers.find(c => c.id == id);
 
             if (!customer) return;
@@ -299,10 +301,13 @@
                         const date = new Date(h.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
                         const total = formatRp(h.grand_total || h.total || 0);
                         html += `
-                            <div class="p-4 bg-slate-50/70 border border-slate-100 rounded-2xl space-y-2">
-                                <div class="flex justify-between font-bold">
+                            <div class="p-4 bg-slate-50/70 border border-slate-100 rounded-2xl space-y-2 ${h.status === 'voided' ? 'opacity-60' : ''}">
+                                <div class="flex justify-between font-bold items-center">
                                     <span class="text-slate-700">${h.invoice_number || '-'}</span>
-                                    <span class="text-slate-400 font-normal">${date}</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-slate-400 font-normal">${date}</span>
+                                        ${h.status === 'voided' ? `<span class="px-2 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-bold rounded">Void</span>` : ''}
+                                    </div>
                                 </div>
                                 <div class="flex justify-between items-baseline pt-1 border-t border-slate-200/50">
                                     <span class="text-[9px] text-slate-400 font-bold">TOTAL BELANJA</span>
@@ -377,6 +382,7 @@
                     <td class="px-6 py-4 text-center" data-field="business_type" data-value="${c.business_type || 'retail'}">${businessTypeBadgeHtml(c.business_type)}</td>
                     <td class="px-6 py-4 text-center" data-field="price_tier" data-value="${c.price_tier || 1}">${tierBadgeHtml(c.price_tier)}</td>
                     <td class="px-6 py-4 text-center text-xs whitespace-nowrap customer-row-actions">
+                        <button onclick="event.stopPropagation(); showHistory('${c.id}')" class="text-emerald-600 hover:text-emerald-800 hover:underline mr-2">Riwayat</button>
                         <button onclick="event.stopPropagation(); editCustomer('${c.id}')" class="text-amber-600 hover:text-amber-800 hover:underline mr-2">Edit</button>
                         <button onclick="event.stopPropagation(); deleteCustomer('${c.id}')" class="text-rose-600 hover:text-rose-800 hover:underline">Hapus</button>
                     </td>

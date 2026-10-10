@@ -1979,9 +1979,7 @@ class WarehouseController extends Controller
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
                 'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
-                'rack_image'       => $p->rackLocation?->image_path
-                    ? (str_starts_with($p->rackLocation->image_path, 'http') ? $p->rackLocation->image_path : (str_starts_with($p->rackLocation->image_path, '/storage/') ? $p->rackLocation->image_path : Storage::url($p->rackLocation->image_path)))
-                    : null,
+                'rack_image'       => $p->rackLocation?->image_url,
                 'total_stock'      => (float) $p->total_stock,
                 'stock_per_entity' => $p->stockBatches
                     ->groupBy(fn($sb) => $sb->entity?->name ?? 'Umum')

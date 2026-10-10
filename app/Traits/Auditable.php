@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Request;
 
 trait Auditable
 {
+    protected static array $_ignoredAuditAttrs = ['last_activity_at', 'updated_at', 'remember_token'];
+
     public static function bootAuditable()
     {
         static::created(function ($model) {
@@ -18,12 +20,14 @@ trait Auditable
             $oldValues = array_intersect_key($model->getOriginal(), $model->getChanges());
             $newValues = $model->getChanges();
             
-            // Exclude updated_at if it's the only change
-            if (count($newValues) === 1 && isset($newValues['updated_at'])) {
+            $filteredNew = array_diff_key($newValues, array_flip(static::$_ignoredAuditAttrs));
+            $filteredOld = array_intersect_key($oldValues, array_flip(array_keys($filteredNew)));
+            
+            if (empty($filteredNew)) {
                 return;
             }
 
-            $model->logAudit('update', $oldValues, $newValues);
+            $model->logAudit('update', $filteredOld, $filteredNew);
         });
 
         static::deleted(function ($model) {

@@ -324,7 +324,7 @@
                         <input type="checkbox" class="expense-row-check" onchange="updateCopySelectedExpenseState()">
                     </td>
                     <td class="px-4 py-4 text-slate-400 font-normal" ${f}="expense_date" data-value="${rawDate}">${escHtml(dateDisplay)}</td>
-                    <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}${exp.receipt_image ? `<div class="mt-1"><a href="/storage/${escHtml(exp.receipt_image)}" target="_blank" class="text-[10px] text-emerald-600 font-bold underline">Lihat struk</a></div>` : ''}</td>
+                    <td class="px-4 py-4 text-slate-800 font-semibold" ${f}="description">${escHtml(exp.description)}${exp.receipt_image ? `<div class="mt-1"><a href="/media/${escHtml(exp.receipt_image.replace(/^\/?storage\//, ''))}" target="_blank" class="text-[10px] text-emerald-600 font-bold underline">Lihat struk</a></div>` : ''}</td>
                     <td class="px-4 py-4 text-slate-500" ${f}="category">${escHtml(exp.category)}</td>
                     <td class="px-4 py-4 text-slate-600 font-semibold" ${isPending ? 'data-alloc-cell' : ''} data-value="${allocationCellValue(exp)}">${escHtml(allocLabel)}</td>
                     <td class="px-4 py-4 text-right text-slate-800 font-bold" ${f}="amount" data-value="${exp.amount}">${formatRp(exp.amount)}</td>

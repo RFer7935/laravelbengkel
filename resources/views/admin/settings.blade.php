@@ -342,7 +342,6 @@
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
                         </button>
-                        <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -646,6 +645,7 @@
         loadCoaData();
         loadAuditData();
         loadTaxSetting();
+        loadVoidPinStatus();
         loadPermissionsData();
 
         async function loadPermissionsData() {
@@ -1361,15 +1361,6 @@
             });
         }
 
-        function clearAuditLogs() {
-            Swal.fire({
-                icon: 'info',
-                title: 'Log Audit',
-                text: 'Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).',
-                confirmButtonColor: '#13B077',
-            });
-        }
-
         // ===== COA MANAGEMENT (M10) =====
         let coaList = [];
 
@@ -1781,12 +1772,34 @@
                 document.getElementById("pin-new").value = "";
                 document.getElementById("pin-confirm").value = "";
                 document.getElementById("pin-current").value = "••••••••";
-                document.getElementById("void-pin-status").textContent = "Status: PIN telah diatur";
+                loadVoidPinStatus();
             })
             .catch(err => {
                 showToast(err.message || "Gagal menyimpan PIN otorisasi void.");
             });
         }
+
+        function loadVoidPinStatus() {
+            fetch('/api/me/void-pin', {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(res => {
+                if (!res.ok) throw new Error('Gagal memuat status PIN');
+                return res.json();
+            })
+            .then(data => {
+                const statusEl = document.getElementById("void-pin-status");
+                if (statusEl) {
+                    statusEl.textContent = `Status: ${data.status}`;
+                    statusEl.className = data.has_pin ? 'text-xs font-semibold text-slate-600' : 'text-xs font-semibold text-slate-600';
+                }
+            })
+            .catch(err => {
+                console.error('Gagal memuat status PIN:', err);
+            });
+        }
+
         function loadTaxSetting() {
             fetch('/api/tax-settings')
                 .then(r => {

@@ -76,7 +76,7 @@
                     </a>
 
                     <!-- 2. Cek Stok -->
-                    <button class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
+                    <a href="/pos-transaction" class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
                         <div class="w-11 h-11 bg-emerald-50 rounded-full flex items-center justify-center mb-3 text-[#12A26A]">
                             <!-- Search Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
@@ -84,10 +84,10 @@
                             </svg>
                         </div>
                         <span class="text-sm font-bold">Cek Stok</span>
-                    </button>
+                    </a>
 
                     <!-- 3. Catat Pengeluaran -->
-                    <button class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
+                    <a href="/cashier/expense" class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
                         <div class="w-11 h-11 bg-emerald-50 rounded-full flex items-center justify-center mb-3 text-[#12A26A]">
                             <!-- Document Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
@@ -95,7 +95,7 @@
                             </svg>
                         </div>
                         <span class="text-sm font-bold">Catat Pengeluaran</span>
-                    </button>
+                    </a>
 
                 </div>
             </section>
@@ -109,7 +109,7 @@
                             class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
-                        <a href="#" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
+                        <a href="/pos-transaction" class="text-xs font-bold text-[#12A26A] hover:text-[#0e7d51] flex items-center gap-1 transition-colors">
                             <span>Lihat Semua</span>
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
@@ -175,6 +175,19 @@
                 return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200/50 text-[10px] font-extrabold uppercase tracking-wide">Batal</span>';
             }
             return '<span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200/50 text-[10px] font-extrabold uppercase tracking-wide">' + (status || '--') + '</span>';
+        };
+
+        // E2-05: bon_status badge — Lunas(green) / DP(amber) / Hutang(rose) / Pending(slate)
+        const getBonStatusBadge = (bonStatus) => {
+            const bs = (bonStatus || 'lunas').toLowerCase();
+            const cfg = {
+                lunas:   { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/50', label: 'Lunas' },
+                dp:      { cls: 'bg-amber-50 text-amber-700 border-amber-200/50',       label: 'DP' },
+                hutang:  { cls: 'bg-rose-50 text-rose-700 border-rose-200/50',          label: 'Hutang' },
+                pending: { cls: 'bg-slate-100 text-slate-600 border-slate-200/50',     label: 'Pending' },
+            };
+            const c = cfg[bs] || cfg.lunas;
+            return '<span class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide border ' + c.cls + '">' + c.label + '</span>';
         };
 
         const formatRingkasanItem = (items, maxChars = 35) => {
@@ -329,7 +342,7 @@
                     '<td class="px-6 py-4 text-slate-800 font-semibold">' + (sale.plate_number || '-') + '</td>' +
                     '<td class="px-6 py-4 text-slate-500 font-normal">' + formatRingkasanItem(items) + '</td>' +
                     '<td class="px-6 py-4 text-right text-slate-800 font-semibold">' + formatRp(sale.grand_total) + '</td>' +
-                    '<td class="px-6 py-4 text-center">' + getStatusBadge(sale.status) + '</td>' +
+                    '<td class="px-6 py-4 text-center">' + getBonStatusBadge(sale.bon_status) + '</td>' +
                     '<td class="px-6 py-4 text-center">' + actionCell + '</td>' +
                     '</tr>';
             }).join('');

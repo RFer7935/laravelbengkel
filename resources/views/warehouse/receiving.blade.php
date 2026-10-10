@@ -934,8 +934,18 @@ function renderTable() {
 
                 const data = await res.json();
                 if (data.success) {
-                    SwalSuccess('Berhasil', 'Penerimaan berhasil! Bon: ' + data.data.receipt_number);
-                    window.location.href = '{{ route("dashboard.warehouse") }}';
+                    // E3-07: show success toast, delay redirect ~1.2s so the message is visible
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: 'Penerimaan barang tersimpan (No: ' + (data.data.receipt_number || data.data.no_bon || '-') + ')',
+                        timer: 1200,
+                        showConfirmButton: false,
+                        timerProgressBar: true,
+                    });
+                    setTimeout(() => {
+                        window.location.href = '{{ route("dashboard.warehouse") }}';
+                    }, 1200);
                 } else {
                     SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
                 }
@@ -1039,7 +1049,7 @@ function renderTable() {
                         method: 'PUT',
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                         },
                         body: JSON.stringify(newData)
                     });
