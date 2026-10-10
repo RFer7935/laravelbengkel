@@ -652,14 +652,34 @@
             internalBreakdown.forEach(e => {
                 const np = e.net_profit || 0;
                 const cls = np >= 0 ? 'text-emerald-950' : 'text-rose-800';
-                html += `<td class="px-4 py-3 text-right font-bold ${cls}">${formatRp(np)}</td>`;
-            });
-            html += `</tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
+                 html += `<td class="px-4 py-3 text-right font-bold ${cls}">${formatRp(np)}</td>`;
+             });
+
+             // Tidak teralokasi / selisih — reconciling row: A+B+C+D + this row = consolidated
+             const sumProd = internalBreakdown.reduce((s, e) => s + (e.prod_revenue || 0), 0);
+             const sumSvc = internalBreakdown.reduce((s, e) => s + (e.service_revenue || 0), 0);
+             const sumRev = internalBreakdown.reduce((s, e) => s + (e.total_revenue || 0), 0);
+             const sumHpp = internalBreakdown.reduce((s, e) => s + (e.hpp || 0), 0);
+             const sumOpex = internalBreakdown.reduce((s, e) => s + (e.opex || 0), 0);
+
+             const allocRev = (consolidated.revenue || 0) - sumRev;
+             const allocSvc = (serviceRevenue || 0) - sumSvc;
+             const allocHpp = (consolidated.hpp || 0) - sumHpp;
+             const allocOpex = (consolidated.opex || 0) - sumOpex;
+
+             html += `</tr>
+                                 <tr class="bg-slate-100/50 font-semibold text-slate-500">
+                                     <td colspan="${internalBreakdown.length + 1}" class="px-4 py-3 italic">
+                                         Tidak teralokasi / selisih — jumlah per gudang ± selisih dibanding konsolidasi:
+                                         Omzet ${formatRp(allocRev || 0)}, HPP ${formatRp(allocHpp || 0)}, Jasa ${formatRp(allocSvc || 0)}, OPEX ${formatRp(allocOpex || 0)}.
+                                         A+B+C(+D) + selisih = kolom konsolidasi.
+                                     </td>
+                                 </tr>
+                             </tbody>
+                         </table>
+                     </div>
+                 </div>
+             `;
 
             container.innerHTML = html;
         }
