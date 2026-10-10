@@ -404,14 +404,29 @@ class FinancialStatementService
      */
     protected function getCounterAccountCode(int $accountId, int $journalEntryId): ?string
     {
+        // Prefer non-cash counter accounts so multi-cash entries (e.g. capital deposit
+        // Dr 1-1110 + Dr 1-1120 / Cr 3-1000) classify by the equity account, not another cash account.
         $counter = DB::table('journal_lines')
+            ->where('journal_lines.journal_entry_id', $journalEntryId)
+            ->where('journal_lines.account_id', '!=', $accountId)
+            ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+            ->whereNot('chart_of_accounts.code', 'LIKE', '1-11%')
+            ->select('chart_of_accounts.code')
+            ->first();
+
+        if ($counter) {
+            return $counter->code;
+        }
+
+        // Fallback: if all counter accounts are cash/bank, return the first one
+        $fallback = DB::table('journal_lines')
             ->where('journal_lines.journal_entry_id', $journalEntryId)
             ->where('journal_lines.account_id', '!=', $accountId)
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
             ->select('chart_of_accounts.code')
             ->first();
 
-        return $counter?->code;
+        return $fallback?->code;
     }
 
     /**
