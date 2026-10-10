@@ -186,4 +186,93 @@ class K21RecapNetOfReturnsTest extends TestCase
         // omzet should be reduced by return amount (fully returned → 0)
         $this->assertEquals(0, $data['omzet'], 'Fully returned sale should contribute 0 to omzet');
     }
+
+    /**
+     * DP bon (credit sale) with partial return: recap and dashboard omzet
+     * subtract the RETURNED VALUE (sales value + PPN), not just actual cash refunded.
+     * This ensures bon_status='dp' or 'hutang' returns are properly accounted for
+     * even when no cash is refunded or only partial cash is refunded.
+     */
+    public function test_dp_bon_partial_return_subtracts_returned_value(): void
+    {
+        // Create a DP bon sale with 10% PPN tax
+        $sale = $this->createSaleWithTax(100000, 'dp');
+
+        // Partial return of 40% of the sale
+        $this->saleReturnService->processReturn($sale->id, [
+            ['sale_item_id' => $sale->items->first()->id, 'quantity' => 0.4],
+        ], 'Test DP return');
+
+        // Sales recap should show full returned value (sales value + PPN)
+        $recapResponse = $this->getJson('/api/reports/sales-recap?from=' . now()->startOfMonth()->format('Y-m-d'));
+        $recapResponse->assertStatus(200);
+
+        $recapData = $recapResponse->json();
+        $recapRow = collect($recapData['recap'] ?? [])->firstWhere('period', now()->format('Y-m-d'));
+
+        $this->assertNotNull($recapRow, 'Should have recap row for today');
+
+        // Returned value = 40% of subtotal (90909.09) + 40% of tax (9090.91) = 36363.64 + 3636.36 = 40000
+        $expectedReturnedValue = 40000;
+        $this->assertEquals($expectedReturnedValue, $recapRow['returns'],
+            'Returns should equal returned sales value + PPN from journal debits (4-1600 + 2-4110)');
+
+        // Net = grand_total - returns = 100000 - 40000 = 60000
+        $this->assertEquals(60000, $recapRow['net'],
+            'Net should be sale grand_total minus returned value');
+
+        // Cashier dashboard omzet should also decrease by the returned value
+        $dashboardResponse = $this->getJson('/api/sales?date=' . now()->format('Y-m-d') . '&summary=1');
+        $dashboardResponse->assertStatus(200);
+
+        $dashboardData = $dashboardResponse->json();
+
+        // omzet = grossOmzet - totalRefunds = 100000 - 40000 = 60000
+        $this->assertEquals(60000, $dashboardData['omzet'],
+            'Dashboard omzet should decrease by returned value, not just cash refunded');
+    }
+
+    protected function createSaleWithTax(float $grandTotal, string $bonStatus = 'lunas'): Sale
+    {
+        $subtotal = $grandTotal / 1.11; // Remove PPN from grand total
+        $taxAmount = $grandTotal - $subtotal;
+
+        $sale = Sale::create([
+            'invoice_number' => 'INV-NETRET-TAX-' . uniqid(),
+            'customer_id' => null,
+            'subtotal' => round($subtotal, 2),
+            'discount_amount' => 0,
+            'tax_rate' => 11,
+            'tax_amount' => round($taxAmount, 2),
+            'grand_total' => $grandTotal,
+            'service_fee' => 0,
+            'service_tax_amount' => 0,
+            'payment_method' => 'cash',
+            'cash_received' => $grandTotal,
+            'change_amount' => 0,
+            'tax_mode' => 'exclude',
+            'status' => 'completed',
+            'bon_status' => $bonStatus,
+            'down_payment' => $bonStatus === 'dp' ? $grandTotal * 0.5 : 0,
+            'cashier_id' => $this->user->id,
+        ]);
+
+        SaleItem::create([
+            'sale_id' => $sale->id,
+            'product_id' => $this->product->id,
+            'quantity' => 1,
+            'unit_price' => round($subtotal, 2),
+            'subtotal' => round($subtotal, 2),
+            'tax_amount' => round($taxAmount, 2),
+            'tax_rate' => 11,
+        ]);
+
+        $sale->items()->first()->itemBatches()->create([
+            'stock_batch_id' => $this->stockBatch->id,
+            'quantity_deducted' => 1,
+            'hpp_at_sale' => 50000,
+        ]);
+
+        return $sale;
+    }
 }

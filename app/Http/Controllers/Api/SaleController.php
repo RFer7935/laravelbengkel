@@ -82,18 +82,18 @@ class SaleController extends Controller
             // Get total sales grand_total without returns
             $grossOmzet = $nonVoid->sum('grand_total');
 
-            // Get total refunded cash from returns (journal entries with reference_type SalesReturn)
-            $cashAccountCodes = ['1-1110', '1-1120', '1-1220', '1-1121', '1-1122', '1-1130', '1-1111', '1-1112'];
+            // Returned value: SUM(debit) of 4-1600 (sales value) + 2-4110 (PPN) from SalesReturn journal entries
+            $returnAccountCodes = ['4-1600', '2-4110'];
             $totalRefunds = DB::table('journal_entries as je')
                 ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
                 ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
                 ->join('returns as r', 'r.id', '=', 'je.reference_id')
                 ->join('sales as s', 's.id', '=', 'r.sale_id')
                 ->where('je.reference_type', SalesReturn::class)
-                ->whereIn('coa.code', $cashAccountCodes)
-                ->where('jl.credit', '>', 0)
+                ->whereIn('coa.code', $returnAccountCodes)
+                ->where('jl.debit', '>', 0)
                 ->whereIn('s.id', $nonVoid->pluck('id'))
-                ->sum('jl.credit');
+                ->sum('jl.debit');
 
             return response()->json([
                 'transactions' => $txCount,

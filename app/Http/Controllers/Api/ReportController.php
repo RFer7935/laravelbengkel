@@ -338,22 +338,22 @@ class ReportController extends Controller
             ->orderBy('period')
             ->get();
 
-        // Refunds per period (from SalesReturn journal entries — credit to cash account)
-        $cashAccountCodes = ['1-1110', '1-1120', '1-1220', '1-1121', '1-1122', '1-1130', '1-1111', '1-1112'];
+        // Returned value per period: SUM(debit) of 4-1600 (sales value) + 2-4110 (PPN)
+        $returnAccountCodes = ['4-1600', '2-4110'];
         $refundRows = DB::table('journal_entries as je')
             ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
             ->where('je.reference_type', SalesReturn::class)
             ->whereDate('je.entry_date', '>=', $from->format('Y-m-d'))
             ->whereDate('je.entry_date', '<=', $to->format('Y-m-d'))
-            ->where('jl.credit', '>', 0)
-            ->whereIn('coa.code', $cashAccountCodes)
+            ->where('jl.debit', '>', 0)
+            ->whereIn('coa.code', $returnAccountCodes)
             ->select(
                 DB::raw("DATE_FORMAT(je.entry_date, '{$dateFormat}') as period"),
-                DB::raw('COALESCE(SUM(jl.credit), 0) as refunded')
+                DB::raw('COALESCE(SUM(jl.debit), 0) as returned')
             )
             ->groupBy('period')
-            ->pluck('refunded', 'period');
+            ->pluck('returned', 'period');
 
         $recap = $rows->map(function ($r) use ($group, $refundRows) {
             $label = match ($group) {
@@ -361,15 +361,15 @@ class ReportController extends Controller
                 'week'  => 'Week ' . $r->period,
                 'month' => $r->period,
             };
-            $refunded = (float) ($refundRows[$r->period] ?? 0);
+            $returned = (float) ($refundRows[$r->period] ?? 0);
             return [
                 'period'       => $label,
                 'transactions' => (int) $r->transactions,
                 'gross'        => (float) $r->gross,
                 'discount'     => (float) $r->discount,
                 'tax'          => (float) $r->tax,
-                'returns'      => $refunded,
-                'net'          => (float) $r->net - $refunded,
+                'returns'      => $returned,
+                'net'          => (float) $r->net - $returned,
             ];
         })->values()->all();
 
