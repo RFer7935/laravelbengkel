@@ -228,6 +228,9 @@ Route::get('/cashier/receivables', function () {
     });
     Route::apiResource('/api/announcements', \App\Http\Controllers\Api\AnnouncementController::class)->only(['index', 'show'])->middleware('auth');
 
+    Route::get('/media/{path}', [\App\Http\Controllers\MediaController::class, 'show'])
+        ->middleware('auth')->where('path', '.*')->name('media.show');
+
     // Permission management API (Revisi #5)
     // GET+PUT only super_admin — any authenticated user could previously
     // read/overwrite the entire permission matrix.

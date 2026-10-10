@@ -23,7 +23,11 @@ class RackLocation extends Model
         if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
             return $this->image_path;
         }
-        return asset(ltrim($this->image_path, '/'));
+        $path = $this->image_path;
+        $path = ltrim($path, '/');
+        $path = preg_replace('#^storage/#', '', $path);
+
+        return url('/media/' . $path);
     }
 
     public function entity(): BelongsTo
