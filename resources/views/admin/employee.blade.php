@@ -664,11 +664,14 @@
 
         // ========== Delete Employee ==========
         window.deleteEmployee = async function(id) {
-            const confirmed = await SwalConfirm('Hapus Pegawai?', 'Pegawai ini akan dihapus permanen.', 'warning', 'Hapus', true);
+            const confirmed = await SwalConfirm('Hapus Pegawai?', 'Pegawai ini akan dihapus dari daftar (data riwayat tetap tersimpan).', 'warning', 'Hapus', true);
             if (!confirmed) return;
             try {
                 const res = await fetch(`/api/employees/${id}`, { method: 'DELETE', headers: csrfHeaders() });
-                if (!res.ok) throw new Error('Gagal');
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Gagal menghapus pegawai');
+                }
                 showToast('Pegawai berhasil dihapus.');
                 loadSummary(currentPeriod);
             } catch (err) {

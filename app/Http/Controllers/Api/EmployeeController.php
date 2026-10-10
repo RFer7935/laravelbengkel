@@ -106,6 +106,16 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee): JsonResponse
     {
+        $hasPaidPayroll = \App\Models\Payroll::where('employee_id', $employee->id)
+            ->where('status', 'paid')
+            ->exists();
+
+        if ($hasPaidPayroll) {
+            return response()->json([
+                'message' => 'Pegawai ini sudah punya slip gaji. Nonaktifkan saja, jangan dihapus.',
+            ], 422);
+        }
+
         $employee->delete();
 
         return response()->json(['message' => 'Pegawai berhasil dihapus.']);
