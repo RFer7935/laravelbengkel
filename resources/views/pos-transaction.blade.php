@@ -2024,7 +2024,7 @@
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
-                             <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this.value)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
+                             <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
                                  class="w-16 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
                                  class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
@@ -2086,8 +2086,8 @@
             renderCart();
         }
 
-        function updateItemDiscount(index, val) {
-            let discount = parseFloat(val) || 0;
+        function updateItemDiscount(index, input) {
+            let discount = parseFloat(input.value) || 0;
             const item = cart[index];
             const maxVal = (item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty;
             if (discount > maxVal) {
@@ -2096,6 +2096,7 @@
             }
             if (discount < 0) discount = 0;
             item.discount = discount;
+            input.value = discount;
             updateTotals();
         }
 
