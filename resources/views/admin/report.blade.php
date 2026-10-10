@@ -992,6 +992,9 @@
 
                     sel.innerHTML = placeholder;
                     internalBreakdown.forEach(e => {
+                        // Skip inactive entities so they don't clutter the dropdown,
+                        // but keep one if it is the currently selected value.
+                        if (!e.is_active && String(e.entity_id) !== String(currentVal)) return;
                         const opt = document.createElement('option');
                         opt.value = e.entity_id;
                         opt.textContent = e.entity_name;

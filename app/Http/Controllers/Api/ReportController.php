@@ -109,6 +109,7 @@ class ReportController extends Controller
             $internalBreakdown[] = [
                 'entity_id'       => $eid,
                 'entity_name'     => $entity->name,
+                'is_active'       => (bool) $entity->is_active,
                 'prod_revenue'    => $prodRev,
                 'service_revenue' => 0,
                 'total_revenue'   => $prodRev,
