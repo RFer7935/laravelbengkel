@@ -16,6 +16,22 @@ use App\Models\User;
 class VoidPinController extends Controller
 {
     /**
+     * Check whether the authenticated super_admin has a void PIN set.
+     */
+    public function status(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user || !$user->isSuperAdmin()) {
+            return response()->json(['has_pin' => false, 'status' => 'belum diatur'], 403);
+        }
+        $hasPin = !empty($user->void_pin);
+        return response()->json([
+            'has_pin' => $hasPin,
+            'status' => $hasPin ? 'PIN sudah diatur' : 'PIN belum diatur',
+        ]);
+    }
+
+    /**
      * Set or update the authenticated super_admin's void PIN.
      */
     public function update(Request $request): JsonResponse

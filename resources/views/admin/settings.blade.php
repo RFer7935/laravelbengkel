@@ -645,6 +645,7 @@
         loadCoaData();
         loadAuditData();
         loadTaxSetting();
+        loadVoidPinStatus();
         loadPermissionsData();
 
         async function loadPermissionsData() {
@@ -1771,12 +1772,34 @@
                 document.getElementById("pin-new").value = "";
                 document.getElementById("pin-confirm").value = "";
                 document.getElementById("pin-current").value = "••••••••";
-                document.getElementById("void-pin-status").textContent = "Status: PIN telah diatur";
+                loadVoidPinStatus();
             })
             .catch(err => {
                 showToast(err.message || "Gagal menyimpan PIN otorisasi void.");
             });
         }
+
+        function loadVoidPinStatus() {
+            fetch('/api/me/void-pin', {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(res => {
+                if (!res.ok) throw new Error('Gagal memuat status PIN');
+                return res.json();
+            })
+            .then(data => {
+                const statusEl = document.getElementById("void-pin-status");
+                if (statusEl) {
+                    statusEl.textContent = `Status: ${data.status}`;
+                    statusEl.className = data.has_pin ? 'text-xs font-semibold text-slate-600' : 'text-xs font-semibold text-slate-600';
+                }
+            })
+            .catch(err => {
+                console.error('Gagal memuat status PIN:', err);
+            });
+        }
+
         function loadTaxSetting() {
             fetch('/api/tax-settings')
                 .then(r => {

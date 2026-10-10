@@ -343,6 +343,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     Route::middleware('role:super_admin')->group(function () {
         Route::put('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'update']);
+        Route::get('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'status']);
     });
 
         // Employees — GET routes for attendance lists (kasir), write routes for HR (super_admin only)

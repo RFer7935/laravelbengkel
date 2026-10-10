@@ -75,6 +75,10 @@ class AuthenticatedSessionController extends Controller
                 'ip_address' => $request->ip(),
                 'user_agent' => substr((string) $request->userAgent(), 0, 1000),
             ]);
+
+            $user = $request->user();
+            $user->last_activity_at = null;
+            $user->save();
         }
 
         Auth::guard('web')->logout();
