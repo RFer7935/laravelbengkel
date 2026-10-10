@@ -89,9 +89,10 @@
                         <!-- Employees Table -->
                         <div class="flex justify-end mb-2">
                             <button type="button" id="btn-copy-selected-employees" onclick="copySelectedEmployeeRows()" disabled
-                                class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
+                                class="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                                 Salin Baris Terpilih
                             </button>
+                        </div>
                         <div class="overflow-x-auto">
                             <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
