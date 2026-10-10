@@ -30,8 +30,8 @@ class BarcodeSameProductDuplicateTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
 
-        $kasirRole = Role::where('name', 'kasir')->first();
-        $this->user = User::factory()->create(['role_id' => $kasirRole->id]);
+        $gudangRole = Role::where('name', 'gudang')->first();
+        $this->user = User::factory()->create(['role_id' => $gudangRole->id]);
         $this->actingAs($this->user);
 
         $entity = Entity::firstOrCreate(['name' => 'Toko Utama']);
@@ -140,5 +140,19 @@ class BarcodeSameProductDuplicateTest extends TestCase
             'barcode' => 'RENAMED-BARCODE',
         ]);
         $res->assertStatus(200);
+    }
+
+    public function test_kasir_cannot_write_barcodes(): void
+    {
+        // kasir lacks module_master_data permission → barcode writes forbidden (403)
+        $kasirRole = Role::where('name', 'kasir')->first();
+        $kasirUser = User::factory()->create(['role_id' => $kasirRole->id]);
+
+        $res = $this->actingAs($kasirUser)
+            ->postJson("/api/products/{$this->product1->id}/barcodes", [
+                'barcode' => 'KASIR-BARCODE',
+            ]);
+
+        $res->assertStatus(403);
     }
 }
