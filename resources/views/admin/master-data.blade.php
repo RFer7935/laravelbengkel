@@ -2731,13 +2731,9 @@
             // Merge with "Barcode tambahan" inputs (also de-duplicated, first = main).
             const mainBarcodes = barcode ? barcode.split(';').map(b => b.trim()).filter(Boolean) : [];
             const extraBarcodes = Array.from(barcodeInputs)
-                .map(i => i.value)
-                .filter((v, idx, arr) => {
-                    // skip the main field (prod-barcode-0) which is handled above
-                    const el = arr[idx];
-                    return el.id !== 'prod-barcode-0';
-                })
-                .map(i => i.value.trim()).filter(Boolean);
+                .filter(el => el.id !== 'prod-barcode-0')
+                .map(el => el.value.trim())
+                .filter(Boolean);
             // Combine: main first, then extras, deduplicated preserving order
             const barcodesSet = new Set();
             const barcodes = [];
