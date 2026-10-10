@@ -2277,7 +2277,7 @@
 
         // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
         function clampGlobalDiscount(input) {
-            const type = document.getElementById("cart-global-discount-type")?.value || 'fixed';
+            const type = document.getElementById("cart-global-discount-type")?.value || 'percentage';
             let val = parseFloat(input.value) || 0;
             if (type === 'percentage') {
                 val = Math.max(0, Math.min(100, val));
@@ -2634,7 +2634,7 @@
 
                 // U4: Reset form fields after successful checkout
                 document.getElementById("cart-global-discount").value = 0;
-                document.getElementById("cart-global-discount-type").value = 'fixed';
+                document.getElementById("cart-global-discount-type").value = 'percentage';
                 updateTotals();
                 document.getElementById("pos-bon-status").value = 'lunas';
                 onBonStatusChange();

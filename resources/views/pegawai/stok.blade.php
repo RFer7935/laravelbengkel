@@ -32,9 +32,10 @@
                         title="Refresh data">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2L20 10V6a4 4 0 00-4-4H5a4 4 0 00-4 4v4h4.416a2 2 0 011.977 1.357l1.85 4.624a3 3 0 001.496 1.857l1.388.56a2 2 0 001.94 0l.56-.23a2 2 0 011.94 0l.56.23a3 3 0 001.496-1.857l1.85-4.624A2 2 0 0015.582 9H20a4 4 0 004-4V4a4 4 0 00-4-4H9a4 4 0 00-4 4v5h4.416" />
-                        </svg>
-                    </button>
-                </div>
+                     </svg>
+                 </button>
+                 </div>
+                 </div>
 
                 <!-- Loading State -->
                 <div id="loading-state" class="text-center py-12">
@@ -95,6 +96,23 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const searchInput = document.getElementById('stok-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', function () {
+                    const query = this.value.toLowerCase().trim();
+                    const tbody = document.getElementById('stok-table-body');
+                    const rows = tbody.querySelectorAll('tr');
+                    rows.forEach(row => {
+                        const name = row.querySelector('td:first-child')?.textContent.toLowerCase() || '';
+                        const sku = row.querySelector('td:nth-child(2)')?.textContent.toLowerCase() || '';
+                        if (name.includes(query) || sku.includes(query)) {
+                            row.classList.remove('hidden');
+                        } else {
+                            row.classList.add('hidden');
+                        }
+                    });
+                });
+            }
             loadStok();
         });
 
@@ -175,21 +193,6 @@
 
                 dataContainer.classList.remove('hidden');
                 document.getElementById('stok-search')?.classList.remove('hidden');
-
-                // Setup search filter
-                document.getElementById('stok-search')?.addEventListener('input', function () {
-                    const query = this.value.toLowerCase().trim();
-                    const rows = tbody.querySelectorAll('tr');
-                    rows.forEach(row => {
-                        const name = row.querySelector('td:first-child')?.textContent.toLowerCase() || '';
-                        const sku = row.querySelector('td:nth-child(2)')?.textContent.toLowerCase() || '';
-                        if (name.includes(query) || sku.includes(query)) {
-                            row.classList.remove('hidden');
-                        } else {
-                            row.classList.add('hidden');
-                        }
-                    });
-                });
             } catch (e) {
                 console.error('Load stok fail:', e);
                 loading.classList.add('hidden');
