@@ -4,7 +4,7 @@
     @include('partials.header-pegawai', ['title' => 'Antrean Servis'])
     <div class="flex flex-1 overflow-hidden">
         @include('partials.sidebar-pegawai', ['active' => 'antrean'])
-        <main class="flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center relative">
+        <main class="flex-1 overflow-y-auto bg-slate-50 flex items-start min-h-0 relative">
             <!-- Background Blur Decorative Elements -->
             <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
                 <div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-emerald-200/40 blur-3xl"></div>
