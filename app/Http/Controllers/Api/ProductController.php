@@ -83,6 +83,7 @@ class ProductController extends Controller
             'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
+            'specification' => 'nullable|string|max:65535',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
