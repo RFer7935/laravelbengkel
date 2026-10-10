@@ -59,4 +59,81 @@ class K17MediaTest extends TestCase
             ->get('/media/unknown_folder/file.png')
             ->assertStatus(404);
     }
+
+    public function test_accessor_products_converts_storage_url_to_media(): void
+    {
+        $product = \App\Models\Product::create([
+            'sku' => 'TEST-ACC',
+            'name' => 'Test Product',
+            'category_id' => \App\Models\Category::firstOrCreate(['name' => 'Sparepart'])->id,
+            'base_unit_id' => \App\Models\Unit::firstOrCreate(['name' => 'Pcs', 'abbreviation' => 'pcs'])->id,
+            'price_tier_1' => 100000,
+            'price_tier_2' => 100000,
+            'price_tier_3' => 100000,
+            'price_tier_4' => 100000,
+            'is_tax_exempt' => false,
+            'product_type' => 'product',
+            'image_path' => '/storage/products/a.png',
+        ]);
+
+        $mediaUrl = $product->image_url;
+        $this->assertStringContainsString('/media/products/a.png', $mediaUrl);
+        $this->assertStringNotContainsString('/storage/', $mediaUrl);
+    }
+
+    public function test_accessor_absolute_url_untouched(): void
+    {
+        $product = \App\Models\Product::create([
+            'sku' => 'TEST-ABS',
+            'name' => 'Test Product',
+            'category_id' => \App\Models\Category::firstOrCreate(['name' => 'Sparepart'])->id,
+            'base_unit_id' => \App\Models\Unit::firstOrCreate(['name' => 'Pcs', 'abbreviation' => 'pcs'])->id,
+            'price_tier_1' => 100000,
+            'price_tier_2' => 100000,
+            'price_tier_3' => 100000,
+            'price_tier_4' => 100000,
+            'is_tax_exempt' => false,
+            'product_type' => 'product',
+            'image_path' => 'https://example.com/image.png',
+        ]);
+
+        $mediaUrl = $product->image_url;
+        $this->assertEquals('https://example.com/image.png', $mediaUrl);
+    }
+
+    public function test_rack_location_accessor_converts_to_media(): void
+    {
+        $entity = \App\Models\Entity::firstOrCreate(['name' => 'Toko Utama']);
+        $warehouse = \App\Models\Warehouse::create(['name' => 'Gudang Utama', 'code' => 'WH-001', 'entity_id' => $entity->id]);
+        $rack = \App\Models\RackLocation::create([
+            'code' => 'A-001',
+            'image_path' => '/storage/racks/a.png',
+            'entity_id' => $entity->id,
+            'warehouse_id' => $warehouse->id,
+        ]);
+
+        $mediaUrl = $rack->image_url;
+        $this->assertStringContainsString('/media/racks/a.png', $mediaUrl);
+        $this->assertStringNotContainsString('/storage/', $mediaUrl);
+    }
+
+    public function test_expense_receipt_accessor_converts_to_media(): void
+    {
+        $entity = \App\Models\Entity::firstOrCreate(['name' => 'Toko Utama']);
+        $user = $this->kasir();
+        $expense = \App\Models\Expense::create([
+            'entity_id' => $entity->id,
+            'description' => 'Test expense',
+            'category' => 'Listrik',
+            'amount' => 10000,
+            'allocation_type' => 'Dibagi Rata',
+            'expense_date' => now()->toDateString(),
+            'receipt_image' => 'receipts/test-receipt.jpg',
+            'created_by' => $user->id,
+        ]);
+
+        $mediaUrl = $expense->receipt_image_url;
+        $this->assertStringContainsString('/media/receipts/test-receipt.jpg', $mediaUrl);
+        $this->assertStringNotContainsString('/storage/', $mediaUrl);
+    }
 }
