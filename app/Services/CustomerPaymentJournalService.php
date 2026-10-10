@@ -104,6 +104,49 @@ class CustomerPaymentJournalService
     }
 
     /**
+     * Reverse all journal entries for a customer payment (void).
+     * Finds the original entry by reference (CustomerPayment::class, payment->id),
+     * creates a mirror entry with debit/credit swapped.
+     */
+    public function reverseForPayment(CustomerPayment $payment): ?JournalEntry
+    {
+        $originalEntry = JournalEntry::where('reference_type', CustomerPayment::class)
+            ->where('reference_id', $payment->id)
+            ->first();
+
+        if (! $originalEntry) {
+            return null;
+        }
+
+        $originalLines = $originalEntry->lines()->get();
+
+        $lines = [];
+        $i = 1;
+        foreach ($originalLines as $orig) {
+            $lines[] = [
+                'account_id' => $orig->account_id,
+                'debit'      => $orig->credit,
+                'credit'     => $orig->debit,
+                'memo'       => 'Pembalik void pembayaran ' . $payment->sale->invoice_number,
+                'sort_order' => $i++,
+            ];
+        }
+
+        $postedAt = now();
+
+        $entry = [
+            'reference_type' => JournalEntry::class,
+            'reference_id'   => $originalEntry->id,
+            'entry_date'     => $postedAt->format('Y-m-d'),
+            'posting_period' => $postedAt->format('Y-m'),
+            'description'    => 'Void (reverse) payment ' . $payment->sale->invoice_number,
+            'created_by'     => $payment->created_by,
+        ];
+
+        return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
      * Hitung outstanding piutang untuk sebuah sale.
      *
      * Two receivable pools:
