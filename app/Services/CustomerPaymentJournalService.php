@@ -150,6 +150,7 @@ class CustomerPaymentJournalService
 
         // --- Payments: split into card settlements and ordinary ---
         $payments = CustomerPayment::where('sale_id', $sale->id)
+            ->whereNull('voided_at')
             ->orderBy('paid_at', 'desc')
             ->get()
             ->map(fn ($p) => [
@@ -159,11 +160,14 @@ class CustomerPaymentJournalService
                 'account_code'       => $p->account_code,
                 'is_card_settlement' => (bool) $p->is_card_settlement,
                 'notes'              => $p->notes,
+                'voided_at'          => $p->voided_at?->format('Y-m-d H:i'),
             ]);
 
         $cardPaid   = (float) CustomerPayment::where('sale_id', $sale->id)
+            ->whereNull('voided_at')
             ->where('is_card_settlement', true)->sum('amount');
         $arPaid     = (float) CustomerPayment::where('sale_id', $sale->id)
+            ->whereNull('voided_at')
             ->where('is_card_settlement', false)->sum('amount');
 
         $cardOutstanding = max(0, $cardReceivable - $cardPaid);
