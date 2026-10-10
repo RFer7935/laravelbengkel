@@ -39,7 +39,10 @@ class LedgerBalanceService
     {
         $accounts = ChartOfAccount::whereNull('entity_id')
             ->where('code', 'LIKE', '%-%')
-            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where('is_active', true)
+                  ->orWhereHas('journalLines');
+            })
             ->orderBy('code')
             ->get();
 
