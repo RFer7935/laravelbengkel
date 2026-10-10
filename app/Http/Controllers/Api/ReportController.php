@@ -72,18 +72,24 @@ class ReportController extends Controller
 
         // Internal breakdown per entity (OLD derived calculation — sale journals have
         // entity_id NULL, so per-warehouse revenue stays attributed via stock_batches).
+        // E3-02: Aggregate batches in subquery to sum revenue once per sale_item,
+        // using total quantity_deducted as denominator to prevent double-counting when
+        // a sale item has multiple batches.
         $internalBreakdown = [];
+        $itemQtySubquery = DB::table('sale_item_batches')
+            ->select('sale_item_id', DB::raw('SUM(quantity_deducted) as total_qty'))
+            ->groupBy('sale_item_id');
         foreach ($entities as $eid => $entity) {
-            // Product revenue & HPP per entity
             $entityFinancials = DB::table('sale_item_batches')
                 ->join('stock_batches', 'stock_batches.id', '=', 'sale_item_batches.stock_batch_id')
                 ->join('sale_items', 'sale_items.id', '=', 'sale_item_batches.sale_item_id')
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                ->joinSub($itemQtySubquery, 'item_totals', 'item_totals.sale_item_id', '=', 'sale_items.id')
                 ->where('stock_batches.entity_id', $eid)
                 ->where('sales.status', Sale::STATUS_COMPLETED)
                 ->whereBetween('sales.created_at', [$from, $to])
                 ->select(
-                    DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(sale_items.quantity, 0) * sale_items.subtotal) as revenue'),
+                    DB::raw('SUM(sale_item_batches.quantity_deducted / NULLIF(item_totals.total_qty, 0) * sale_items.subtotal) as revenue'),
                     DB::raw('SUM(sale_item_batches.hpp_at_sale * sale_item_batches.quantity_deducted) as hpp')
                 )
                 ->first();
