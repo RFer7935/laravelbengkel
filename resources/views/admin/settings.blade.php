@@ -342,7 +342,6 @@
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
                         </button>
-                        <button onclick="clearAuditLogs()" class="text-rose-600 hover:text-rose-800 text-xs font-bold transition-all">Bersihkan Log</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -1358,15 +1357,6 @@
             })
             .catch(err => {
                 showToast(err.message || "Gagal menonaktifkan entitas.");
-            });
-        }
-
-        function clearAuditLogs() {
-            Swal.fire({
-                icon: 'info',
-                title: 'Log Audit',
-                text: 'Sesuai standar audit keamanan, log aktivitas sistem bersifat immutable (tidak dapat dihapus).',
-                confirmButtonColor: '#13B077',
             });
         }
 
