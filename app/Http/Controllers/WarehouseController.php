@@ -25,6 +25,7 @@ use App\Services\GoodsReturnJournalService;
 use App\Services\StockAdjustmentJournalService;
 use App\Models\PhysicalStockLog;
 use App\Exceptions\JournalException;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -1293,6 +1294,7 @@ class WarehouseController extends Controller
         $request->validate([
             'product_id'     => 'required|exists:products,id',
             'to_rack_id'     => 'required|exists:rack_locations,id',
+            'reason'         => 'nullable|string|max:255',
         ]);
 
         try {
@@ -1304,6 +1306,11 @@ class WarehouseController extends Controller
             $product->rack_location_id = $toRack->id;
             $product->save();
 
+            $reason = trim($request->input('reason') ?? '');
+            if ($reason === '') {
+                $reason = 'Penataan gudang';
+            }
+
             \App\Models\PhysicalStockLog::record([
                 'product_id'     => $product->id,
                 'entity_id'      => $toRack->entity_id,
@@ -1313,7 +1320,7 @@ class WarehouseController extends Controller
                 'qty_before'     => (float) $product->total_stock,
                 'qty_change'     => 0,
                 'qty_after'      => (float) $product->total_stock,
-                'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $request->input('reason', 'Penataan gudang'),
+                'notes'          => "Perpindahan Rak dari [{$oldRack}] ke [{$toRack->code}] | Alasan: " . $reason,
                 'user_id'        => Auth::id(),
             ]);
 
@@ -1327,7 +1334,7 @@ class WarehouseController extends Controller
                 'new_values'   => json_encode([
                     'rack'     => $toRack->code,
                     'rack_id'  => $toRack->id,
-                    'reason'   => $request->input('reason', 'Penataan gudang'),
+                    'reason'   => $reason,
                 ]),
                 'ip_address'   => $request->ip(),
             ]);
@@ -2156,6 +2163,10 @@ class WarehouseController extends Controller
                 'error_code' => 'journal_failed',
                 'details'    => $e->getMessage(),
             ], 500);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            $msg = $e->errors()['stock'][0] ?? 'Validasi gagal';
+            return response()->json(['success' => false, 'message' => $msg], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockMove: ' . $e->getMessage());
@@ -2452,10 +2463,10 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId();
 
         if (!$fromWarehouseId || !$toWarehouseId) {
-            throw new \Exception('Gudang asal dan tujuan wajib diisi');
+            throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan wajib diisi']);
         }
         if ($fromWarehouseId === $toWarehouseId) {
-            throw new \Exception('Gudang asal dan tujuan tidak boleh sama');
+            throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan tidak boleh sama']);
         }
 
         // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
@@ -2495,7 +2506,7 @@ class WarehouseController extends Controller
         }
 
         if ($remaining > 0) {
-            throw new \Exception("Stok di gudang asal tidak mencukupi. Kurang {$remaining}");
+            throw ValidationException::withMessages(['stock' => "Stok di gudang asal tidak mencukupi. Kurang {$remaining}"]);
         }
 
         AuditLog::create([
