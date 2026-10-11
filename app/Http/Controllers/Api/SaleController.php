@@ -41,6 +41,12 @@ class SaleController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Sale::with(['customer', 'cashier', 'mechanic', 'items.product', 'items.itemBatches'])
+            ->selectRaw(
+                '*, COALESCE((SELECT SUM(ri.quantity_returned)
+                    FROM returns r
+                    JOIN return_items ri ON ri.return_id = r.id
+                    WHERE r.sale_id = sales.id), 0) AS total_returned_qty'
+            )
             ->orderByDesc('created_at');
 
         if ($request->filled('date')) {
@@ -138,6 +144,9 @@ class SaleController extends Controller
                 'split_payments' => $sale->split_payments,
                 'void_reason' => $sale->void_reason,
                 'created_at' => $sale->created_at->format('Y-m-d H:i:s'),
+                'is_fully_returned' => $sale->items->isNotEmpty()
+                    && (float) $sale->total_returned_qty > 0
+                    && (float) $sale->total_returned_qty >= (float) $sale->items->sum('quantity'),
             ];
         });
 
