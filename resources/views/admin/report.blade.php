@@ -140,14 +140,15 @@
                                 <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                     <th class="px-6 py-4">Periode</th>
                                     <th class="px-6 py-4 text-right">Transaksi</th>
-                                    <th class="px-6 py-4 text-right">Kotor</th>
+                                    <th class="px-6 py-4 text-right">Kotor (termasuk jasa)</th>
                                     <th class="px-6 py-4 text-right">Diskon</th>
                                     <th class="px-6 py-4 text-right">PPN</th>
-                                    <th class="px-6 py-4 text-right font-bold text-emerald-800">Bersih</th>
+                                    <th class="px-6 py-4 text-right">Retur</th>
+                                    <th class="px-6 py-4 text-right font-bold text-emerald-800">Bersih (berbayar)</th>
                                 </tr>
                             </thead>
                             <tbody id="sales-recap-body" class="divide-y divide-slate-100 font-medium">
-                                <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
+                                <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -833,7 +834,7 @@
 
                 tbody.innerHTML = '';
                 if (rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">Tidak ada data penjualan.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Tidak ada data penjualan.</td></tr>';
                     return;
                 }
                 rows.forEach(r => {
@@ -845,12 +846,13 @@
                         <td class="px-6 py-3 text-right">${formatRp(r.gross)}</td>
                         <td class="px-6 py-3 text-right text-slate-600">-${formatRp(r.discount)}</td>
                         <td class="px-6 py-3 text-right text-slate-600">${formatRp(r.tax)}</td>
+                        <td class="px-6 py-3 text-right text-rose-600">-${formatRp(r.returns || 0)}</td>
                         <td class="px-6 py-3 text-right font-bold text-emerald-800">${formatRp(r.net)}</td>
                     `;
                     tbody.appendChild(tr);
                 });
             } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-rose-500">Gagal memuat data.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-rose-500">Gagal memuat data.</td></tr>';
                 console.error('Load sales recap fail:', e);
             }
         }
@@ -992,6 +994,9 @@
 
                     sel.innerHTML = placeholder;
                     internalBreakdown.forEach(e => {
+                        // Skip inactive entities so they don't clutter the dropdown,
+                        // but keep one if it is the currently selected value.
+                        if (!e.is_active && String(e.entity_id) !== String(currentVal)) return;
                         const opt = document.createElement('option');
                         opt.value = e.entity_id;
                         opt.textContent = e.entity_name;

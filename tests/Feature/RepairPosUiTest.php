@@ -188,11 +188,17 @@ class RepairPosUiTest extends TestCase
         // 1. In showPayrollModal(): if (existing) should be if (existing && existing.status === 'paid')
         // 2. In printSlip(): should not auto-pay when not paid
 
-        // Check fix #1: payroll modal print button only enables for status === 'paid'
+        // Check fix #1: payroll modal print button only enables for already_paid
+        // K22: replaced `if (existing && existing.status === 'paid')` with new already_paid logic
         $this->assertStringContainsString(
-            "if (existing && existing.status === 'paid')",
+            "!!data.already_paid",
             $html,
-            'U8 FAIL: Payroll modal print button should only enable when existing.status === "paid"'
+            'U8 FAIL: Payroll modal check should use !!data.already_paid'
+        );
+        $this->assertStringContainsString(
+            "if (alreadyPaid && data.payroll_id && data.paid_at)",
+            $html,
+            'U8 FAIL: Payroll modal print button should only enable when alreadyPaid && data.payroll_id && data.paid_at'
         );
 
         // Check fix #2: printSlip should show error message for unpaid payroll and return, not auto-pay

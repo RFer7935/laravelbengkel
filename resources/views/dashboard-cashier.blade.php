@@ -340,7 +340,9 @@
                     : '<span class="text-slate-400 text-xs">-</span>';
                 const statusCell = isVoided(sale)
                     ? '<span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold uppercase tracking-wide">VOID</span>'
-                    : getBonStatusBadge(sale.bon_status);
+                    : (sale.is_fully_returned
+                        ? '<span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200/50 text-[10px] font-extrabold uppercase tracking-wide">RETUR</span>'
+                        : getBonStatusBadge(sale.bon_status));
                 return '<tr class="hover:bg-slate-50/40 transition-colors">' +
                     '<td class="px-6 py-4 text-slate-400 font-normal">' + formatTime(sale.created_at) + '</td>' +
                     '<td class="px-6 py-4 text-slate-800 font-semibold">' + (sale.plate_number || '-') + '</td>' +

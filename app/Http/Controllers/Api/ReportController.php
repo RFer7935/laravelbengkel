@@ -10,6 +10,7 @@ use App\Models\Kasbon;
 use App\Models\Payroll;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SalesReturn;
 use App\Models\StockBatch;
 use App\Services\FinancialStatementService;
 use Illuminate\Http\JsonResponse;
@@ -109,6 +110,7 @@ class ReportController extends Controller
             $internalBreakdown[] = [
                 'entity_id'       => $eid,
                 'entity_name'     => $entity->name,
+                'is_active'       => (bool) $entity->is_active,
                 'prod_revenue'    => $prodRev,
                 'service_revenue' => 0,
                 'total_revenue'   => $prodRev,
@@ -295,7 +297,9 @@ class ReportController extends Controller
     /**
      * Sales recap (M9-4).
      * Group by day|week|month within from/to range for completed sales.
-     * Returns rows: period, transactions, gross, discount, tax, net.
+     * Net of returns: subtract refunded cash (from SalesReturn journal entries)
+     * from both gross and net columns. Both columns include service_fee.
+     * Returns rows: period, transactions, gross, discount, tax, returns, net.
      */
     public function salesRecap(Request $request): JsonResponse
     {
@@ -325,7 +329,7 @@ class ReportController extends Controller
             ->select(
                 DB::raw("DATE_FORMAT(created_at, '{$dateFormat}') as period"),
                 DB::raw('COUNT(*) as transactions'),
-                DB::raw('COALESCE(SUM(subtotal), 0) as gross'),
+                DB::raw('COALESCE(SUM(subtotal + service_fee), 0) as gross'),
                 DB::raw('COALESCE(SUM(discount_amount), 0) as discount'),
                 DB::raw('COALESCE(SUM(tax_amount), 0) as tax'),
                 DB::raw('COALESCE(SUM(grand_total), 0) as net')
@@ -334,19 +338,38 @@ class ReportController extends Controller
             ->orderBy('period')
             ->get();
 
-        $recap = $rows->map(function ($r) use ($group) {
+        // Returned value per period: SUM(debit) of 4-1600 (sales value) + 2-4110 (PPN)
+        $returnAccountCodes = ['4-1600', '2-4110'];
+        $refundRows = DB::table('journal_entries as je')
+            ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
+            ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->where('je.reference_type', SalesReturn::class)
+            ->whereDate('je.entry_date', '>=', $from->format('Y-m-d'))
+            ->whereDate('je.entry_date', '<=', $to->format('Y-m-d'))
+            ->where('jl.debit', '>', 0)
+            ->whereIn('coa.code', $returnAccountCodes)
+            ->select(
+                DB::raw("DATE_FORMAT(je.entry_date, '{$dateFormat}') as period"),
+                DB::raw('COALESCE(SUM(jl.debit), 0) as returned')
+            )
+            ->groupBy('period')
+            ->pluck('returned', 'period');
+
+        $recap = $rows->map(function ($r) use ($group, $refundRows) {
             $label = match ($group) {
                 'day'   => $r->period,
                 'week'  => 'Week ' . $r->period,
                 'month' => $r->period,
             };
+            $returned = (float) ($refundRows[$r->period] ?? 0);
             return [
                 'period'       => $label,
                 'transactions' => (int) $r->transactions,
                 'gross'        => (float) $r->gross,
                 'discount'     => (float) $r->discount,
                 'tax'          => (float) $r->tax,
-                'net'          => (float) $r->net,
+                'returns'      => $returned,
+                'net'          => (float) $r->net - $returned,
             ];
         })->values()->all();
 
