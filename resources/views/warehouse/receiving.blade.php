@@ -1400,11 +1400,15 @@ function renderTable() {
 
                     let addedCount = 0;
                     const errors = [];
+                    const unknownRows = [];
 
                     rows.forEach((row, idx) => {
                         const result = fillTrItem(row, idx + 2, warehouseId, whCode, dateStr);
                         if (result === true) {
                             addedCount++;
+                        } else if (result.unknown) {
+                            unknownRows.push({ rowNum: result.rowNum, kode: result.unknown.kode, nama: result.unknown.nama, row });
+                            errors.push({ rowNum: result.rowNum, msg: result.msg });
                         } else {
                             errors.push(result);
                         }
@@ -1420,6 +1424,53 @@ function renderTable() {
                     } else if (!errors.length) {
                         showToast('Tidak ada data yang dapat diimpor', 'warning');
                     }
+
+                    // Handle unknown product codes: offer to create them
+                    if (unknownRows.length) {
+                        // Get unique codes in order of first appearance
+                        const seenCodes = new Set();
+                        const uniqueUnknown = [];
+                        for (const u of unknownRows) {
+                            if (!seenCodes.has(u.kode)) {
+                                seenCodes.add(u.kode);
+                                uniqueUnknown.push(u);
+                            }
+                        }
+
+                        const shouldCreate = await Swal.fire({
+                            icon: 'question',
+                            title: 'Item belum terdaftar',
+                            text: uniqueUnknown.length + ' kode belum terdaftar. Buat item baru sekarang?',
+                            showCancelButton: true,
+                            confirmButtonText: 'Buat Item Baru',
+                            cancelButtonText: 'Lewati',
+                            confirmButtonColor: '#10b981'
+                        });
+
+                        if (shouldCreate.isConfirmed) {
+                            let anyCreated = false;
+                            for (const u of uniqueUnknown) {
+                                const created = await openNewItemModal({ sku: u.kode, name: u.nama || u.kode });
+                                if (!created) break; // User cancelled or failed
+                                anyCreated = true;
+                            }
+                            // Re-run fillTrItem for ALL unknown rows (only those whose product now exists will succeed)
+                            if (anyCreated) {
+                                let newAdded = 0, newFailed = 0;
+                                for (const u of unknownRows) {
+                                    const result = fillTrItem(u.row, u.rowNum, warehouseId, whCode, dateStr);
+                                    if (result === true) {
+                                        addedCount++;
+                                        newAdded++;
+                                    } else {
+                                        newFailed++;
+                                    }
+                                }
+                                renderTable();
+                                showToast('Item baru: ' + newAdded + ' berhasil ditambahkan, ' + newFailed + ' gagal', newAdded > 0 ? 'success' : 'error');
+                            }
+                        }
+                    }
                 } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
             };
             reader.readAsArrayBuffer(file);
@@ -1428,6 +1479,7 @@ function renderTable() {
         function fillTrItem(row, rowNum, warehouseId, whCode, dateStr) {
             // Product / SKU matching — EXACT match only (case-insensitive, trimmed)
             const kode = String(row['Kode Item'] || row['Kode'] || row['SKU'] || row['sku'] || '').trim();
+            const nama = row['Nama Item'] || row['Nama'] || row['Nama Produk'] || row['name'] || '';
             let prod = null;
             if (kode) {
                 const lowerKode = kode.toLowerCase();
@@ -1437,7 +1489,7 @@ function renderTable() {
                 );
             }
             if (!prod) {
-                return { rowNum, msg: 'Kode "' + kode + '" tidak ditemukan' };
+                return { rowNum, msg: 'Kode "' + kode + '" tidak ditemukan', unknown: { kode, nama } };
             }
 
             // Qty
