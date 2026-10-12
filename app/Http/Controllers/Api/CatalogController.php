@@ -175,7 +175,7 @@ class CatalogController extends Controller
         $priceTier = (int) $request->input('price_tier', 1);
         $priceField = 'price_tier_' . min(max($priceTier, 1), 4);
 
-        $query = Product::with(['category', 'brand', 'baseUnit'])
+        $query = Product::with(['category', 'brand', 'baseUnit', 'barcodes'])
             ->where('product_type', '!=', 'service')
             ->orderBy('name');
 
@@ -202,6 +202,7 @@ class CatalogController extends Controller
             return [
                 'id'          => $p->id,
                 'sku'         => $p->sku,
+                'barcode'     => $p->barcodes->pluck('barcode')->join('; '),
                 'name'        => $p->name,
                 'category'    => $p->category?->name ?? '-',
                 'category_id' => $p->category_id,
