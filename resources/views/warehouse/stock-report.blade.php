@@ -141,6 +141,7 @@
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-5 py-4 w-10" data-readonly>No</th>
                                 <th class="px-5 py-4" data-field="sku" data-type="text">SKU</th>
+                                <th class="px-5 py-4" data-readonly>Barcode</th>
                                 <th class="px-5 py-4" data-field="name" data-type="text">Nama Produk</th>
                                 <th class="px-5 py-4" data-field="category_id" data-type="select" data-options="srCategoryOptions">Kategori</th>
                                 <th class="px-5 py-4" data-field="brand_id" data-type="select" data-options="srBrandOptions">Merek</th>
@@ -154,7 +155,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="report-tbody">
-                            <tr><td colspan="12" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
+                            <tr><td colspan="13" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -279,7 +280,7 @@
                 renderTable(reportData);
             } catch (e) {
                 document.getElementById('report-tbody').innerHTML =
-                    '<tr data-tp-ignore><td colspan="11" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
+                    '<tr data-tp-ignore><td colspan="12" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
             }
         }
 
@@ -287,7 +288,7 @@
         function renderTable(data) {
             const tbody = document.getElementById('report-tbody');
             if (!data.length) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="12" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
                 document.getElementById('filter-count').textContent = '';
                 return;
             }
@@ -305,6 +306,7 @@
                 return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}" data-id="${p.id}">
                     <td class="px-5 py-3 text-slate-400">${i + 1}</td>
                     <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-field="sku" data-value="${p.sku || ''}">${p.sku || '-'}</td>
+                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-readonly>${escHtml(p.barcode || '-')}</td>
                     <td class="px-5 py-3 font-semibold text-slate-700" data-field="name" data-value="${escHtml(p.name)}">${escHtml(p.name)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${escHtml(p.category)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
@@ -464,6 +466,7 @@
                 filtered = filtered.filter(p =>
                     (p.name && p.name.toLowerCase().includes(q)) ||
                     (p.sku && p.sku.toLowerCase().includes(q)) ||
+                    (p.barcode && p.barcode.toLowerCase().includes(q)) ||
                     (p.category && p.category.toLowerCase().includes(q)) ||
                     (p.brand && p.brand.toLowerCase().includes(q))
                 );
@@ -482,7 +485,7 @@
 
         // ── Export CSV ──
         function exportCsv() {
-            const rows = [['SKU', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga', 'Nilai Stok', 'Lokasi Rak', 'Status']];
+            const rows = [['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga', 'Nilai Stok', 'Lokasi Rak', 'Status']];
             reportData.forEach(p => {
                 const stok = p.stock ?? 0;
                 const minStok = p.min_stock ?? 0;
@@ -492,6 +495,7 @@
                 else if (isLow) status = 'Menipis';
                 rows.push([
                     p.sku || '',
+                    p.barcode || '',
                     p.name,
                     p.category,
                     p.brand,

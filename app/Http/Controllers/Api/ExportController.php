@@ -18,6 +18,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ExportController extends Controller
@@ -359,7 +360,7 @@ class ExportController extends Controller
         $sheet->setTitle('Stok per Entitas');
 
         $entities = Entity::orderBy('id')->get();
-        $headers = ['No', 'SKU', 'Nama Produk'];
+        $headers = ['No', 'SKU', 'Barcode', 'Nama Produk'];
         foreach ($entities as $e) {
             $headers[] = 'Stok ' . $e->name;
         }
@@ -370,7 +371,7 @@ class ExportController extends Controller
         $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($lastColIndex + 1);
         $this->applyHeaderStyle($sheet, "A1:{$lastCol}1");
 
-        $products = Product::orderBy('name')->get();
+        $products = Product::with('barcodes')->orderBy('name')->get();
         $stocks = StockBatch::select('product_id', 'entity_id', DB::raw('SUM(quantity_remaining) as qty'))
             ->where('quantity_remaining', '>', 0)
             ->groupBy('product_id', 'entity_id')
@@ -378,7 +379,8 @@ class ExportController extends Controller
 
         $row = 2;
         foreach ($products as $i => $p) {
-            $data = [$i + 1, $p->sku, $p->name];
+            $barcodeStr = $p->barcodes->pluck('barcode')->join('; ');
+            $data = [$i + 1, $p->sku, $barcodeStr, $p->name];
             $totalQty = 0;
             foreach ($entities as $e) {
                 $qty = isset($stocks[$p->id]) ? (float) ($stocks[$p->id]->firstWhere('entity_id', $e->id)?->qty ?? 0) : 0;
@@ -387,6 +389,8 @@ class ExportController extends Controller
             }
             $data[] = $totalQty;
             $sheet->fromArray($data, null, "A{$row}");
+            // Barcode column must be TEXT so Excel doesn't coerce e.g. "0123" to 123
+            $sheet->setCellValueExplicit('C' . $row, $barcodeStr, DataType::TYPE_STRING);
             $row++;
         }
 
