@@ -493,10 +493,10 @@
             let shownCount = 0;
             const refreshHint = () => {
                 const q = box.value.trim();
-                if (q.length >= 2 && shownCount === 0) {
+                if (q.length >= 2) {
                     hint.style.display = 'block';
                     hint.innerHTML = '';
-                    hint.appendChild(document.createTextNode('Item belum terdaftar. '));
+                    hint.appendChild(document.createTextNode(shownCount === 0 ? 'Item belum terdaftar. ' : 'Tidak menemukan item yang dicari? '));
                     const link = document.createElement('a');
                     link.href = '#';
                     link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
