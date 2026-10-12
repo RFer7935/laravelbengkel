@@ -1070,6 +1070,9 @@ function renderTable() {
 
         let categoriesCache = null, brandsCache = null;
 
+        // HTML escape helper for interpolating user data into form fields
+        const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
         async function openNewItemModal(prefill = {}) {
             // Fetch categories (cached)
             if (categoriesCache === null) {
@@ -1108,22 +1111,22 @@ function renderTable() {
                 }
             }
 
-            const categoryOptions = categoriesCache.map(c => '<option value="' + c.id + '">' + (c.name || c.label || c.text || '') + '</option>').join('');
-            const brandOptions = brandsCache.map(b => '<option value="' + b.id + '">' + (b.name || b.label || b.text || '') + '</option>').join('');
-            const unitOptions = units.map(u => '<option value="' + u.id + '">' + (u.abbreviation || u.name || '') + '</option>').join('');
-            const rackOptions = (rackLocations || []).map(r => '<option value="' + r.id + '">' + (r.code || '') + '</option>').join('');
+            const categoryOptions = categoriesCache.map(c => '<option value="' + escHtml(c.id) + '">' + escHtml(c.name) + '</option>').join('');
+            const brandOptions = brandsCache.map(b => '<option value="' + escHtml(b.id) + '">' + escHtml(b.name) + '</option>').join('');
+            const unitOptions = units.map(u => '<option value="' + escHtml(u.id) + '">' + escHtml(u.abbreviation) + '</option>').join('');
+            const rackOptions = (rackLocations || []).map(r => '<option value="' + escHtml(r.id) + '">' + escHtml(r.code) + '</option>').join('');
 
-            const { value: formValues } = await Swal.fire({
+            const { isConfirmed, value: result } = await Swal.fire({
                 title: 'Item Baru',
                 html:
                     `<div class="space-y-3 text-left">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Nama Produk</label>
-                            <input id="swal-new-name" class="swal2-input !m-0 !w-full" value="${prefill.name || ''}" placeholder="Misal: Oli Shell Advance Ultra 10W-40">
+                            <input id="swal-new-name" class="swal2-input !m-0 !w-full" value="${escHtml(prefill.name || '')}" placeholder="Misal: Oli Shell Advance Ultra 10W-40">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">SKU / Kode (opsional)</label>
-                            <input id="swal-new-sku" class="swal2-input !m-0 !w-full" value="${prefill.sku || ''}" placeholder="Opsional (auto-generated)">
+                            <input id="swal-new-sku" class="swal2-input !m-0 !w-full" value="${escHtml(prefill.sku || '')}" placeholder="Opsional (auto-generated)">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Barcode (pisahkan dengan titik koma)</label>
@@ -1179,15 +1182,21 @@ function renderTable() {
                 confirmButtonText: 'Simpan',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#10b981',
-                preFocus: () => {
+                preConfirm: async () => {
+                    // Read ALL fields from the form
                     const name = document.getElementById('swal-new-name').value.trim();
+                    const sku = document.getElementById('swal-new-sku').value.trim();
+                    const barcodeInput = document.getElementById('swal-new-barcode').value.trim();
                     const categoryId = document.getElementById('swal-new-category').value;
+                    const brandId = document.getElementById('swal-new-brand').value;
                     const unitId = document.getElementById('swal-new-unit').value;
+                    const rackId = document.getElementById('swal-new-rak').value;
                     const t1 = document.getElementById('swal-new-t1').value;
                     const t2 = document.getElementById('swal-new-t2').value;
                     const t3 = document.getElementById('swal-new-t3').value;
                     const t4 = document.getElementById('swal-new-t4').value;
 
+                    // Validation
                     if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }
                     if (!categoryId) { Swal.showValidationMessage('Kategori wajib dipilih'); return false; }
                     if (!unitId) { Swal.showValidationMessage('Satuan dasar wajib dipilih'); return false; }
@@ -1196,82 +1205,79 @@ function renderTable() {
                             Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
                         }
                     }
-                    return { name, categoryId, unitId, t1, t2, t3, t4 };
+
+                    // Build barcodes array (split by ';', trim, dedupe)
+                    const barcodes = barcodeInput ? barcodeInput.split(';').map(b => b.trim()).filter(Boolean) : [];
+                    const barcodesSet = new Set();
+                    const barcodesFinal = [];
+                    barcodes.forEach(b => { if (b && !barcodesSet.has(b)) { barcodesSet.add(b); barcodesFinal.push(b); } });
+
+                    // Build payload
+                    const payload = {
+                        name,
+                        sku: sku || undefined,
+                        category_id: parseInt(categoryId),
+                        base_unit_id: parseInt(unitId),
+                        product_type: 'product',
+                        price_tier_1: parseFloat(t1),
+                        price_tier_2: parseFloat(t2),
+                        price_tier_3: parseFloat(t3),
+                        price_tier_4: parseFloat(t4),
+                    };
+                    if (brandId) payload.brand_id = parseInt(brandId);
+                    if (rackId) payload.rack_location_id = parseInt(rackId);
+                    if (barcodesFinal.length > 0) payload.barcodes = barcodesFinal;
+
+                    // POST to API
+                    try {
+                        const res = await fetch('/api/products', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                            },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (res.status === 403) {
+                            Swal.showValidationMessage('Tidak ada izin. Anda tidak memiliki izin membuat item baru. Hubungi admin.');
+                            return false;
+                        }
+
+                        if (res.status === 422) {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = err.errors ? Object.values(err.errors).flat().join(' ') : (err.message || 'Validasi gagal');
+                            Swal.showValidationMessage(msg);
+                            return false;
+                        }
+
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            Swal.showValidationMessage(err.message || 'Gagal membuat item baru');
+                            return false;
+                        }
+
+                        const created = await res.json();
+                        return created;
+                    } catch (e) {
+                        Swal.showValidationMessage('Error: ' + e.message);
+                        return false;
+                    }
                 }
             });
 
-            if (!formValues) return null;
+            if (!isConfirmed) return null;
 
-            // Build payload
-            const barcodeInput = document.getElementById('swal-new-barcode').value;
-            const barcodes = barcodeInput ? barcodeInput.split(';').map(b => b.trim()).filter(Boolean) : [];
-            // de-duplicate preserving order
-            const barcodesSet = new Set();
-            const barcodesFinal = [];
-            barcodes.forEach(b => { if (b && !barcodesSet.has(b)) { barcodesSet.add(b); barcodesFinal.push(b); } });
+            // Success path after dialog closes
+            const created = result;
+            if (!created) return null;
 
-            const payload = {
-                name: formValues.name,
-                sku: document.getElementById('swal-new-sku').value.trim() || undefined,
-                category_id: parseInt(formValues.categoryId),
-                base_unit_id: parseInt(formValues.unitId),
-                product_type: 'product',
-                price_tier_1: parseFloat(formValues.t1),
-                price_tier_2: parseFloat(formValues.t2),
-                price_tier_3: parseFloat(formValues.t3),
-                price_tier_4: parseFloat(formValues.t4),
-            };
-
-            const brandId = document.getElementById('swal-new-brand').value;
-            if (brandId) payload.brand_id = parseInt(brandId);
-            const rackId = document.getElementById('swal-new-rak').value;
-            if (rackId) payload.rack_location_id = parseInt(rackId);
-            if (barcodesFinal.length > 0) payload.barcodes = barcodesFinal;
-
-            try {
-                const res = await fetch('/api/products', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                if (res.status === 403) {
-                    SwalError('Tidak ada izin', 'Anda tidak memiliki izin membuat item baru. Hubungi admin.');
-                    return null;
-                }
-
-                if (res.status === 422) {
-                    const err = await res.json().catch(() => ({}));
-                    let msg;
-                    if (err.errors) {
-                        msg = Object.values(err.errors).flat().join(' ');
-                    } else {
-                        msg = err.message || 'Validasi gagal';
-                    }
-                    SwalError('Gagal', msg);
-                    return null;
-                }
-
-                if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    SwalError('Gagal', err.message || 'Gagal membuat item baru');
-                    return null;
-                }
-
-                const created = await res.json();
-                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Item baru berhasil dibuat!', timer: 1500, showConfirmButton: false });
-                await loadMasterData();
-                document.getElementById('prod_select').value = created.id;
-                await updateProductDetails();
-                return created;
-            } catch (e) {
-                SwalError('Gagal', e.message);
-                return null;
-            }
+            Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Item baru berhasil dibuat!', timer: 1500, showConfirmButton: false });
+            await loadMasterData();
+            document.getElementById('prod_select').value = created.id;
+            await updateProductDetails();
+            return created;
         }
 
         // ── Load XLSX Library ──
