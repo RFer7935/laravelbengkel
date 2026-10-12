@@ -161,12 +161,13 @@
             <thead>
                 <tr>
                     <th style="width: 5%">No</th>
-                    <th style="width: 12%">SKU</th>
-                    <th style="width: 33%">Nama Produk</th>
-                    <th style="width: 12%">Brand</th>
-                    <th style="width: 8%">Satuan</th>
-                    <th style="width: 18%" class="text-right">Harga</th>
-                    <th style="width: 12%" class="text-center">Stok</th>
+                    <th style="width: 11%">SKU</th>
+                    <th style="width: 14%">Barcode</th>
+                    <th style="width: 26%">Nama Produk</th>
+                    <th style="width: 11%">Brand</th>
+                    <th style="width: 7%">Satuan</th>
+                    <th style="width: 16%" class="text-right">Harga</th>
+                    <th style="width: 10%" class="text-center">Stok</th>
                 </tr>
             </thead>
             <tbody>
@@ -174,6 +175,7 @@
                     <tr>
                         <td class="text-center">{{ $i + 1 }}</td>
                         <td>{{ $product['sku'] }}</td>
+                        <td style="font-size: 8px; word-break: break-all;">{{ $product['barcode'] ?: '-' }}</td>
                         <td>{{ $product['name'] }}</td>
                         <td>{{ $product['brand'] }}</td>
                         <td class="text-center">{{ $product['unit'] }}</td>
