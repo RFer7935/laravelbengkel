@@ -109,13 +109,19 @@
                     
                     <!-- 1. Produk -->
                     <div class="lg:col-span-2">
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Nama Sparepart</label>
-                            <button type="button" onclick="openQuickEditModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
-                                <span>Edit Master Data Produk</span>
-                            </button>
-                        </div>
+<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-2">
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider whitespace-nowrap">Nama Sparepart</label>
+                            <div class="flex items-center gap-3">
+                                <button type="button" onclick="openQuickEditModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
+                                    <span>Edit Master Data Produk</span>
+                                </button>
+                                <button type="button" onclick="openNewItemModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                                    <span>Item Baru</span>
+                                </button>
+                            </div>
+                         </div>
                         <select id="prod_select" onchange="updateProductDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                         </select>
                     </div>
@@ -464,6 +470,28 @@
             }
         }
 
+        // C: reload master data without losing current bon state (supplier, warehouse, receipt no).
+        async function reloadMasterKeepingBon(selectProductId) {
+            const savedSupplier = document.getElementById('supplier_select')?.value || '';
+            const savedWarehouseId = document.getElementById('warehouse_pemilik')?.value || '';
+            const savedReceipt = document.getElementById('no_bon')?.value || '';
+            await loadMasterData();
+            if (savedSupplier) {
+                const s = document.getElementById('supplier_select');
+                if (s.querySelector('option[value="' + savedSupplier + '"]')) s.value = savedSupplier;
+            }
+            if (savedWarehouseId) {
+                selectWarehouse(savedWarehouseId);
+            }
+            const noBon = document.getElementById('no_bon');
+            if (noBon && savedReceipt) noBon.value = savedReceipt;
+            if (selectProductId) {
+                const prodSel = document.getElementById('prod_select');
+                if (prodSel) prodSel.value = selectProductId;
+                await updateProductDetails();
+            }
+        }
+
         // G4: search box for a product <select>. Filters the options locally by their label
         // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
         // The <select> keeps its id/class/onchange; Enter picks the first visible match.
@@ -477,18 +505,48 @@
             box.setAttribute('aria-label', 'Cari produk');
             box.className = boxClass;
             sel.parentNode.insertBefore(box, sel);
+
+            // "Item not found" hint — shown when search yields zero matches
+            const hint = document.createElement('div');
+            hint.className = 'mt-1 text-[11px] text-slate-500';
+            hint.style.display = 'none';
+            sel.parentNode.insertBefore(hint, sel);
+
+            let shownCount = 0;
+            const refreshHint = () => {
+                const q = box.value.trim();
+                if (q.length >= 2) {
+                    hint.style.display = 'block';
+                    hint.innerHTML = '';
+                    hint.appendChild(document.createTextNode(shownCount === 0 ? 'Item belum terdaftar. ' : 'Tidak menemukan item yang dicari? '));
+                    const link = document.createElement('a');
+                    link.href = '#';
+                    link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
+                    link.textContent = 'Buat item baru';
+                    link.onclick = function(e) {
+                        e.preventDefault();
+                        openNewItemModal({name: q});
+                        return false;
+                    };
+                    hint.appendChild(link);
+                } else {
+                    hint.style.display = 'none';
+                }
+            };
+
             let timer = null, seq = 0, serverIds = null;
             const apply = () => {
                 const q = box.value.trim().toLowerCase();
-                let shown = 0;
+                shownCount = 0;
                 Array.from(sel.options).forEach(o => {
                     if (!o.value) { o.hidden = false; return; }
                     const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
                     o.hidden = !match && o.value !== sel.value;
-                    if (match) shown++;
+                    if (match) shownCount++;
                 });
-                box.title = q ? shown + ' produk cocok' : '';
-                box.classList.toggle('border-rose-300', !!q && shown === 0);
+                box.title = q ? shownCount + ' produk cocok' : '';
+                box.classList.toggle('border-rose-300', !!q && shownCount === 0);
+                refreshHint();
             };
             box.addEventListener('input', () => {
                 serverIds = null;
@@ -1056,9 +1114,7 @@ function renderTable() {
 
                     if (res.ok) {
                         Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Master data produk berhasil diperbarui!', timer: 1500, showConfirmButton: false });
-                        await loadMasterData();
-                        document.getElementById('prod_select').value = prodId;
-                        await updateProductDetails();
+                        await reloadMasterKeepingBon(prodId);
                     } else {
                         Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui master produk.' });
                     }
@@ -1066,6 +1122,226 @@ function renderTable() {
                     Swal.fire({ icon: 'error', title: 'Error', text: e.message });
                 }
             }
+        }
+
+        let categoriesCache = null, brandsCache = null;
+
+        // HTML escape helper for interpolating user data into form fields
+        const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        async function openNewItemModal(prefill = {}) {
+            // Fetch categories (cached)
+            if (categoriesCache === null) {
+                try {
+                    const res = await fetch('/api/categories');
+                    if (!res.ok) {
+                        if (res.status === 403) {
+                            SwalError('Tidak ada izin', 'Anda tidak memiliki izin membuat item baru. Hubungi admin.');
+                            return null;
+                        }
+                        throw new Error('HTTP ' + res.status);
+                    }
+                    const data = await res.json();
+                    categoriesCache = Array.isArray(data) ? data : (data.data || []);
+                } catch (e) {
+                    SwalError('Gagal', 'Gagal memuat kategori: ' + e.message);
+                    categoriesCache = [];
+                }
+            }
+            // Fetch brands (cached)
+            if (brandsCache === null) {
+                try {
+                    const res = await fetch('/api/brands');
+                    if (!res.ok) {
+                        if (res.status === 403) {
+                            SwalError('Tidak ada izin', 'Anda tidak memiliki izin membuat item baru. Hubungi admin.');
+                            return null;
+                        }
+                        throw new Error('HTTP ' + res.status);
+                    }
+                    const data = await res.json();
+                    brandsCache = Array.isArray(data) ? data : (data.data || []);
+                } catch (e) {
+                    SwalError('Gagal', 'Gagal memuat merek: ' + e.message);
+                    brandsCache = [];
+                }
+            }
+
+            const categoryOptions = categoriesCache.map(c => '<option value="' + escHtml(c.id) + '">' + escHtml(c.name) + '</option>').join('');
+            const brandOptions = brandsCache.map(b => '<option value="' + escHtml(b.id) + '">' + escHtml(b.name) + '</option>').join('');
+            const unitOptions = units.map(u => '<option value="' + escHtml(u.id) + '">' + escHtml(u.abbreviation) + '</option>').join('');
+            const rackOptions = (rackLocations || []).map(r => '<option value="' + escHtml(r.id) + '">' + escHtml(r.code) + '</option>').join('');
+
+            const { isConfirmed, value: result } = await Swal.fire({
+                title: 'Item Baru',
+                width: 560,
+                html:
+                    `<div class="space-y-3 text-left">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Produk</label>
+                            <input id="swal-new-name" class="swal2-input !m-0 !w-full" value="${escHtml(prefill.name || '')}" placeholder="Misal: Oli Shell Advance Ultra 10W-40">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">SKU / Kode (opsional)</label>
+                            <input id="swal-new-sku" class="swal2-input !m-0 !w-full" value="${escHtml(prefill.sku || '')}" placeholder="Opsional (auto-generated)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Barcode (pisahkan dengan titik koma)</label>
+                            <input id="swal-new-barcode" class="swal2-input !m-0 !w-full" placeholder="Misal: 8801234567;8801234568">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
+                                <select id="swal-new-category" class="swal2-select !m-0 !w-full">
+                                    <option value="">Pilih Kategori</option>
+                                    ${categoryOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Satuan Dasar</label>
+                                <select id="swal-new-unit" class="swal2-select !m-0 !w-full">
+                                    <option value="">Pilih Satuan</option>
+                                    ${unitOptions}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Merek (opsional)</label>
+                                <select id="swal-new-brand" class="swal2-select !m-0 !w-full">
+                                    <option value="">Tanpa Merek</option>
+                                    ${brandOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Rak (opsional)</label>
+                                <select id="swal-new-rak" class="swal2-select !m-0 !w-full">
+                                    <option value="">Tanpa Rak</option>
+                                    ${rackOptions}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Eceran/HET (Tier 1)</label>
+                                <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 2 (Bengkel)</label>
+                                <input id="swal-new-t2" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 155000">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 3 (Jual)</label>
+                                <input id="swal-new-t3" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 145000">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 4 (Langganan)</label>
+                                <input id="swal-new-t4" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 135000">
+                            </div>
+                        </div>
+                    </div>`,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#10b981',
+                preConfirm: async () => {
+                    // Read ALL fields from the form
+                    const name = document.getElementById('swal-new-name').value.trim();
+                    const sku = document.getElementById('swal-new-sku').value.trim();
+                    const barcodeInput = document.getElementById('swal-new-barcode').value.trim();
+                    const categoryId = document.getElementById('swal-new-category').value;
+                    const brandId = document.getElementById('swal-new-brand').value;
+                    const unitId = document.getElementById('swal-new-unit').value;
+                    const rackId = document.getElementById('swal-new-rak').value;
+                    const t1 = document.getElementById('swal-new-t1').value;
+                    const t2 = document.getElementById('swal-new-t2').value;
+                    const t3 = document.getElementById('swal-new-t3').value;
+                    const t4 = document.getElementById('swal-new-t4').value;
+
+                    // Validation
+                    if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }
+                    if (!categoryId) { Swal.showValidationMessage('Kategori wajib dipilih'); return false; }
+                    if (!unitId) { Swal.showValidationMessage('Satuan dasar wajib dipilih'); return false; }
+                    for (const [label, val] of [['Tier 1', t1], ['Tier 2', t2], ['Tier 3', t3], ['Tier 4', t4]]) {
+                        if (val === '' || isNaN(Number(val)) || Number(val) < 0) {
+                            Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
+                        }
+                    }
+
+                    // Build barcodes array (split by ';', trim, dedupe)
+                    const barcodes = barcodeInput ? barcodeInput.split(';').map(b => b.trim()).filter(Boolean) : [];
+                    const barcodesSet = new Set();
+                    const barcodesFinal = [];
+                    barcodes.forEach(b => { if (b && !barcodesSet.has(b)) { barcodesSet.add(b); barcodesFinal.push(b); } });
+
+                    // Build payload
+                    const payload = {
+                        name,
+                        sku: sku || undefined,
+                        category_id: parseInt(categoryId),
+                        base_unit_id: parseInt(unitId),
+                        product_type: 'product',
+                        price_tier_1: parseFloat(t1),
+                        price_tier_2: parseFloat(t2),
+                        price_tier_3: parseFloat(t3),
+                        price_tier_4: parseFloat(t4),
+                    };
+                    if (brandId) payload.brand_id = parseInt(brandId);
+                    if (rackId) payload.rack_location_id = parseInt(rackId);
+                    if (barcodesFinal.length > 0) payload.barcodes = barcodesFinal;
+
+                    // POST to API
+                    try {
+                        const res = await fetch('/api/products', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                            },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (res.status === 403) {
+                            Swal.showValidationMessage('Tidak ada izin. Anda tidak memiliki izin membuat item baru. Hubungi admin.');
+                            return false;
+                        }
+
+                        if (res.status === 422) {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = err.errors ? Object.values(err.errors).flat().join(' ') : (err.message || 'Validasi gagal');
+                            Swal.showValidationMessage(msg);
+                            return false;
+                        }
+
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            Swal.showValidationMessage(err.message || 'Gagal membuat item baru');
+                            return false;
+                        }
+
+                        const created = await res.json();
+                        return created;
+                    } catch (e) {
+                        Swal.showValidationMessage('Error: ' + e.message);
+                        return false;
+                    }
+                }
+            });
+
+            if (!isConfirmed) return null;
+
+            // Success path after dialog closes
+            const created = result;
+            if (!created) return null;
+
+            Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Item baru berhasil dibuat!', timer: 1500, showConfirmButton: false });
+            await reloadMasterKeepingBon(created.id);
+            return created;
         }
 
         // ── Load XLSX Library ──
@@ -1152,11 +1428,15 @@ function renderTable() {
 
                     let addedCount = 0;
                     const errors = [];
+                    const unknownRows = [];
 
                     rows.forEach((row, idx) => {
                         const result = fillTrItem(row, idx + 2, warehouseId, whCode, dateStr);
                         if (result === true) {
                             addedCount++;
+                        } else if (result.unknown) {
+                            unknownRows.push({ rowNum: result.rowNum, kode: result.unknown.kode, nama: result.unknown.nama, row });
+                            errors.push({ rowNum: result.rowNum, msg: result.msg });
                         } else {
                             errors.push(result);
                         }
@@ -1172,6 +1452,53 @@ function renderTable() {
                     } else if (!errors.length) {
                         showToast('Tidak ada data yang dapat diimpor', 'warning');
                     }
+
+                    // Handle unknown product codes: offer to create them
+                    if (unknownRows.length) {
+                        // Get unique codes in order of first appearance
+                        const seenCodes = new Set();
+                        const uniqueUnknown = [];
+                        for (const u of unknownRows) {
+                            if (!seenCodes.has(u.kode)) {
+                                seenCodes.add(u.kode);
+                                uniqueUnknown.push(u);
+                            }
+                        }
+
+                        const shouldCreate = await Swal.fire({
+                            icon: 'question',
+                            title: 'Item belum terdaftar',
+                            text: uniqueUnknown.length + ' kode belum terdaftar. Buat item baru sekarang?',
+                            showCancelButton: true,
+                            confirmButtonText: 'Buat Item Baru',
+                            cancelButtonText: 'Lewati',
+                            confirmButtonColor: '#10b981'
+                        });
+
+                        if (shouldCreate.isConfirmed) {
+                            let anyCreated = false;
+                            for (const u of uniqueUnknown) {
+                                const created = await openNewItemModal({ sku: u.kode, name: u.nama || u.kode });
+                                if (!created) break; // User cancelled or failed
+                                anyCreated = true;
+                            }
+                            // Re-run fillTrItem for ALL unknown rows (only those whose product now exists will succeed)
+                            if (anyCreated) {
+                                let newAdded = 0, newFailed = 0;
+                                for (const u of unknownRows) {
+                                    const result = fillTrItem(u.row, u.rowNum, warehouseId, whCode, dateStr);
+                                    if (result === true) {
+                                        addedCount++;
+                                        newAdded++;
+                                    } else {
+                                        newFailed++;
+                                    }
+                                }
+                                renderTable();
+                                showToast('Item baru: ' + newAdded + ' berhasil ditambahkan, ' + newFailed + ' gagal', newAdded > 0 ? 'success' : 'error');
+                            }
+                        }
+                    }
                 } catch(ex) { showToast('Gagal import Excel: ' + ex.message, 'error'); }
             };
             reader.readAsArrayBuffer(file);
@@ -1180,6 +1507,7 @@ function renderTable() {
         function fillTrItem(row, rowNum, warehouseId, whCode, dateStr) {
             // Product / SKU matching — EXACT match only (case-insensitive, trimmed)
             const kode = String(row['Kode Item'] || row['Kode'] || row['SKU'] || row['sku'] || '').trim();
+            const nama = row['Nama Item'] || row['Nama'] || row['Nama Produk'] || row['name'] || '';
             let prod = null;
             if (kode) {
                 const lowerKode = kode.toLowerCase();
@@ -1189,7 +1517,7 @@ function renderTable() {
                 );
             }
             if (!prod) {
-                return { rowNum, msg: 'Kode "' + kode + '" tidak ditemukan' };
+                return { rowNum, msg: 'Kode "' + kode + '" tidak ditemukan', unknown: { kode, nama } };
             }
 
             // Qty
