@@ -1174,6 +1174,7 @@ function renderTable() {
 
             const { isConfirmed, value: result } = await Swal.fire({
                 title: 'Item Baru',
+                width: 560,
                 html:
                     `<div class="space-y-3 text-left">
                         <div>
@@ -1188,49 +1189,58 @@ function renderTable() {
                             <label class="block text-xs font-bold text-slate-600 mb-1">Barcode (pisahkan dengan titik koma)</label>
                             <input id="swal-new-barcode" class="swal2-input !m-0 !w-full" placeholder="Misal: 8801234567;8801234568">
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
-                            <select id="swal-new-category" class="swal2-select !m-0 !w-full">
-                                <option value="">Pilih Kategori</option>
-                                ${categoryOptions}
-                            </select>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
+                                <select id="swal-new-category" class="swal2-select !m-0 !w-full">
+                                    <option value="">Pilih Kategori</option>
+                                    ${categoryOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Satuan Dasar</label>
+                                <select id="swal-new-unit" class="swal2-select !m-0 !w-full">
+                                    <option value="">Pilih Satuan</option>
+                                    ${unitOptions}
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Merek (opsional)</label>
-                            <select id="swal-new-brand" class="swal2-select !m-0 !w-full">
-                                <option value="">Tanpa Merek</option>
-                                ${brandOptions}
-                            </select>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Merek (opsional)</label>
+                                <select id="swal-new-brand" class="swal2-select !m-0 !w-full">
+                                    <option value="">Tanpa Merek</option>
+                                    ${brandOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Rak (opsional)</label>
+                                <select id="swal-new-rak" class="swal2-select !m-0 !w-full">
+                                    <option value="">Tanpa Rak</option>
+                                    ${rackOptions}
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Satuan Dasar</label>
-                            <select id="swal-new-unit" class="swal2-select !m-0 !w-full">
-                                <option value="">Pilih Satuan</option>
-                                ${unitOptions}
-                            </select>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Eceran/HET (Tier 1)</label>
+                                <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 2 (Bengkel)</label>
+                                <input id="swal-new-t2" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 155000">
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Rak (opsional)</label>
-                            <select id="swal-new-rak" class="swal2-select !m-0 !w-full">
-                                <option value="">Tanpa Rak</option>
-                                ${rackOptions}
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Harga Eceran/HET (Tier 1)</label>
-                            <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Tier 2 (Bengkel)</label>
-                            <input id="swal-new-t2" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 155000">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Tier 3 (Jual)</label>
-                            <input id="swal-new-t3" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 145000">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Tier 4 (Langganan)</label>
-                            <input id="swal-new-t4" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 135000">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 3 (Jual)</label>
+                                <input id="swal-new-t3" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 145000">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 4 (Langganan)</label>
+                                <input id="swal-new-t4" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 135000">
+                            </div>
                         </div>
                     </div>`,
                 focusConfirm: false,
