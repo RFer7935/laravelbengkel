@@ -470,6 +470,28 @@
             }
         }
 
+        // C: reload master data without losing current bon state (supplier, warehouse, receipt no).
+        async function reloadMasterKeepingBon(selectProductId) {
+            const savedSupplier = document.getElementById('supplier_select')?.value || '';
+            const savedWarehouseId = document.getElementById('warehouse_pemilik')?.value || '';
+            const savedReceipt = document.getElementById('no_bon')?.value || '';
+            await loadMasterData();
+            if (savedSupplier) {
+                const s = document.getElementById('supplier_select');
+                if (s.querySelector('option[value="' + savedSupplier + '"]')) s.value = savedSupplier;
+            }
+            if (savedWarehouseId) {
+                selectWarehouse(savedWarehouseId);
+            }
+            const noBon = document.getElementById('no_bon');
+            if (noBon && savedReceipt) noBon.value = savedReceipt;
+            if (selectProductId) {
+                const prodSel = document.getElementById('prod_select');
+                if (prodSel) prodSel.value = selectProductId;
+                await updateProductDetails();
+            }
+        }
+
         // G4: search box for a product <select>. Filters the options locally by their label
         // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
         // The <select> keeps its id/class/onchange; Enter picks the first visible match.
@@ -1092,9 +1114,7 @@ function renderTable() {
 
                     if (res.ok) {
                         Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Master data produk berhasil diperbarui!', timer: 1500, showConfirmButton: false });
-                        await loadMasterData();
-                        document.getElementById('prod_select').value = prodId;
-                        await updateProductDetails();
+                        await reloadMasterKeepingBon(prodId);
                     } else {
                         Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memperbarui master produk.' });
                     }
@@ -1310,9 +1330,7 @@ function renderTable() {
             if (!created) return null;
 
             Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Item baru berhasil dibuat!', timer: 1500, showConfirmButton: false });
-            await loadMasterData();
-            document.getElementById('prod_select').value = created.id;
-            await updateProductDetails();
+            await reloadMasterKeepingBon(created.id);
             return created;
         }
 
