@@ -1828,7 +1828,7 @@ class WarehouseController extends Controller
         }
         $costBatches = $costQuery->groupBy('product_id')->get()->keyBy('product_id');
 
-        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
+        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
@@ -1845,6 +1845,7 @@ class WarehouseController extends Controller
                 return [
                     'id'               => $p->id,
                     'sku'              => $p->sku,
+                    'barcode'          => $p->barcodes->pluck('barcode')->join('; '),
                     'name'             => $p->name,
                     'category'         => $p->category?->name ?? '-',
                     'category_id'      => $p->category_id,
