@@ -483,18 +483,48 @@
             box.setAttribute('aria-label', 'Cari produk');
             box.className = boxClass;
             sel.parentNode.insertBefore(box, sel);
+
+            // "Item not found" hint — shown when search yields zero matches
+            const hint = document.createElement('div');
+            hint.className = 'mt-1 text-[11px] text-slate-500';
+            hint.style.display = 'none';
+            sel.parentNode.insertBefore(hint, sel);
+
+            let shownCount = 0;
+            const refreshHint = () => {
+                const q = box.value.trim();
+                if (q.length >= 2 && shownCount === 0) {
+                    hint.style.display = 'block';
+                    hint.innerHTML = '';
+                    hint.appendChild(document.createTextNode('Item belum terdaftar. '));
+                    const link = document.createElement('a');
+                    link.href = '#';
+                    link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
+                    link.textContent = 'Buat item baru';
+                    link.onclick = function(e) {
+                        e.preventDefault();
+                        openNewItemModal({name: q});
+                        return false;
+                    };
+                    hint.appendChild(link);
+                } else {
+                    hint.style.display = 'none';
+                }
+            };
+
             let timer = null, seq = 0, serverIds = null;
             const apply = () => {
                 const q = box.value.trim().toLowerCase();
-                let shown = 0;
+                shownCount = 0;
                 Array.from(sel.options).forEach(o => {
                     if (!o.value) { o.hidden = false; return; }
                     const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
                     o.hidden = !match && o.value !== sel.value;
-                    if (match) shown++;
+                    if (match) shownCount++;
                 });
-                box.title = q ? shown + ' produk cocok' : '';
-                box.classList.toggle('border-rose-300', !!q && shown === 0);
+                box.title = q ? shownCount + ' produk cocok' : '';
+                box.classList.toggle('border-rose-300', !!q && shownCount === 0);
+                refreshHint();
             };
             box.addEventListener('input', () => {
                 serverIds = null;
