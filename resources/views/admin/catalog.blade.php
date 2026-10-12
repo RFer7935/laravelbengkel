@@ -162,6 +162,7 @@
                             <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="pb-3 pr-4" data-readonly>No</th>
                                 <th class="pb-3 pr-4" data-field="sku" data-type="text">SKU</th>
+                                <th class="pb-3 pr-4" data-readonly>Barcode</th>
                                 <th class="pb-3 pr-4" data-field="name" data-type="text">Nama Produk</th>
                                 <th class="pb-3 pr-4" data-field="category_id" data-type="select" data-options="catalogCategoryOptions">Kategori</th>
                                 <th class="pb-3 pr-4" data-field="brand_id" data-type="select" data-options="catalogBrandOptions">Brand</th>
@@ -178,7 +179,7 @@
                             </tr>
                         </thead>
                         <tbody id="catalog-tbody">
-                            <tr><td colspan="7" class="py-8 text-center text-slate-400">Klik "Preview" untuk melihat data katalog.</td></tr>
+                            <tr><td colspan="8" class="py-8 text-center text-slate-400">Klik "Preview" untuk melihat data katalog.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -368,7 +369,7 @@
         function renderCatalogTable(data) {
             const tbody = document.getElementById('catalog-tbody');
             if (data.products.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Tidak ada produk yang sesuai filter.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Tidak ada produk yang sesuai filter.</td></tr>';
                 return;
             }
 
@@ -380,6 +381,7 @@
                 <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}" data-id="${p.id}">
                     <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
                     <td class="py-2.5 pr-4 font-mono text-xs text-slate-600" data-field="sku">${p.sku}</td>
+                    <td class="py-2.5 pr-4 font-mono text-xs text-slate-500">${escapeHtml(p.barcode || '-')}</td>
                     <td class="py-2.5 pr-4 font-medium text-slate-800" data-field="name">${p.name}</td>
                     <td class="py-2.5 pr-4 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${p.category}</td>
                     <td class="py-2.5 pr-4 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${p.brand}</td>
