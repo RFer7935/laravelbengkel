@@ -2637,6 +2637,7 @@ class WarehouseController extends Controller
             'produk_baru'       => $analysis['produk_baru'],
             'varian_baru'       => $analysis['varian_baru'],
             'produk_diperbarui' => $analysis['produk_diperbarui'],
+            'kode_otomatis'     => count(array_unique(array_column(array_filter($rows, fn($r) => $r['kode_otomatis']), 'kode_item'))),
             'masalah'           => $analysis['masalah'],
             'rows'              => $analysis['rows'],
             'new_categories'    => $analysis['new_categories'],
@@ -3044,6 +3045,7 @@ class WarehouseController extends Controller
 
             $parsed[] = [
                 'row_number'        => $rowNumber,
+                'kode_otomatis'     => false,
                 'kode_item'         => trim((string) $this->val($row, $idx, 'kode_item')),
                 'nama_item'         => trim((string) $this->val($row, $idx, 'nama_item')),
                 'jenis'             => trim((string) $this->val($row, $idx, 'jenis')),
@@ -3075,6 +3077,27 @@ class WarehouseController extends Controller
 
             $rowNumber++;
         }
+
+        // KODE ITEM kosong => kode dibuatkan otomatis. Baris berurutan yang kodenya kosong dan
+        // nama_item-nya sama (atau kosong) dihitung varian tambahan dari produk di atasnya.
+        $autoSku = null;
+        $autoName = null;
+        foreach ($parsed as &$p) {
+            if ($p['kode_item'] !== '') {
+                $autoSku = null;
+                continue;
+            }
+            if ($autoSku === null || ($p['nama_item'] !== '' && $p['nama_item'] !== $autoName)) {
+                if ($p['nama_item'] === '') {
+                    continue; // tanpa nama tak ada dasar membuat produk -> tetap fatal di analyzeMasterRows
+                }
+                $autoSku = \App\Models\Product::generateSku();
+                $autoName = $p['nama_item'];
+            }
+            $p['kode_item'] = $autoSku;
+            $p['kode_otomatis'] = true;
+        }
+        unset($p);
 
         return $parsed;
     }
@@ -3203,7 +3226,7 @@ class WarehouseController extends Controller
             $isVarianNew  = false;
 
             if ($sku === '') {
-                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item wajib diisi.', 'fatal' => true];
+                $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item dan nama_item sama-sama kosong; isi salah satunya (kode_item kosong akan dibuat otomatis).', 'fatal' => true];
             }
 
             // D13: blank barcode array is fatal (requires at least one barcode)
