@@ -44,7 +44,7 @@ class ImportMasterTest extends TestCase
 
     /**
      * C7/D9: Import with 4-price row verifies correct tier mapping.
-     * HARGA MODAL = hpp reference, HARGA HET → T1, HARGA JUAL → T2, HARGA LANGGANAN → T3 & T4.
+     * HARGA MODAL = hpp reference, HARGA JUAL → T1 & T2 (no HARGA BENGKEL), HARGA LANGGANAN → T3 & T4; HET is not a selling tier.
      *
      * Uses OLD header labels (HARGA MODAL (T1), HARGA HET (T2), etc.) which must
      * be accepted for backward compat.
@@ -78,11 +78,11 @@ class ImportMasterTest extends TestCase
         // HARGA MODAL=30000 → hpp (reference cost, NOT a selling tier)
         $this->assertEquals(30000, (float) $product->hpp, 'hpp should be from HARGA MODAL (reference cost)');
 
-        // HARGA HET=50000 → price_tier_1 (retail/HET)
-        $this->assertEquals(50000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA HET');
+        // HARGA JUAL=48000 → price_tier_1 (konsumen umum); HET 50000 bukan harga jual
+        $this->assertEquals(48000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA JUAL');
 
-        // HARGA JUAL=48000 → price_tier_2 (bengkel)
-        $this->assertEquals(48000, (float) $product->price_tier_2, 'price_tier_2 should be from HARGA JUAL');
+        // Tanpa kolom HARGA BENGKEL → price_tier_2 ikut HARGA JUAL
+        $this->assertEquals(48000, (float) $product->price_tier_2, 'price_tier_2 should fall back to HARGA JUAL');
 
         // HARGA LANGGANAN=45000 → price_tier_3 AND price_tier_4
         $this->assertEquals(45000, (float) $product->price_tier_3, 'price_tier_3 should be from HARGA LANGGANAN');
@@ -91,7 +91,7 @@ class ImportMasterTest extends TestCase
         // Verify product_detail created with same tier mapping
         $detail = ProductDetail::where('product_id', $product->id)->first();
         $this->assertNotNull($detail, 'Product detail should be created');
-        $this->assertEquals(50000, (float) $detail->price_tier_1, 'detail price_tier_1 should be from HARGA HET');
+        $this->assertEquals(48000, (float) $detail->price_tier_1, 'detail price_tier_1 should be from HARGA JUAL');
         $this->assertEquals(48000, (float) $detail->price_tier_2, 'detail price_tier_2 should be from HARGA JUAL');
         $this->assertEquals(45000, (float) $detail->price_tier_3, 'detail price_tier_3 should be from HARGA LANGGANAN');
         $this->assertEquals(45000, (float) $detail->price_tier_4, 'detail price_tier_4 should be from HARGA LANGGANAN');
@@ -128,7 +128,7 @@ class ImportMasterTest extends TestCase
         $this->assertNotNull($product);
 
         $this->assertEquals(30000, (float) $product->hpp);
-        $this->assertEquals(50000, (float) $product->price_tier_1);
+        $this->assertEquals(48000, (float) $product->price_tier_1);
         $this->assertEquals(48000, (float) $product->price_tier_2);
         $this->assertEquals(45000, (float) $product->price_tier_3);
         $this->assertEquals(45000, (float) $product->price_tier_4);
@@ -243,7 +243,7 @@ class ImportMasterTest extends TestCase
 
         // Verify UPDATED tier values
         $this->assertEquals(20000, (float) $product->hpp, 'hpp should be updated from HARGA MODAL');
-        $this->assertEquals(40000, (float) $product->price_tier_1, 'price_tier_1 should be updated from HARGA HET');
+        $this->assertEquals(35000, (float) $product->price_tier_1, 'price_tier_1 should be updated from HARGA JUAL');
         $this->assertEquals(35000, (float) $product->price_tier_2, 'price_tier_2 should be updated from HARGA JUAL');
         $this->assertEquals(30000, (float) $product->price_tier_3, 'price_tier_3 should be updated from HARGA LANGGANAN');
         $this->assertEquals(30000, (float) $product->price_tier_4, 'price_tier_4 should be updated from HARGA LANGGANAN');
@@ -274,7 +274,7 @@ class ImportMasterTest extends TestCase
         $product = Product::where('sku', 'PROD-DEALER')->first();
         $this->assertNotNull($product);
 
-        $this->assertEquals(50000, (float) $product->price_tier_1, 'T1 from HARGA HET');
+        $this->assertEquals(40000, (float) $product->price_tier_1, 'T1 from HARGA JUAL');
         $this->assertEquals(40000, (float) $product->price_tier_2, 'T2 from HARGA JUAL');
         $this->assertEquals(30000, (float) $product->price_tier_3, 'T3 from HARGA LANGGANAN');
         $this->assertEquals(55000, (float) $product->price_tier_4, 'T4 should be HARGA DEALER (55000), not HARGA LANGGANAN (30000)');
@@ -305,5 +305,27 @@ class ImportMasterTest extends TestCase
 
         $this->assertEquals(35000, (float) $product->price_tier_3, 'T3 from HARGA LANGGANAN');
         $this->assertEquals(35000, (float) $product->price_tier_4, 'T4 should fall back to HARGA LANGGANAN when HARGA DEALER absent');
+    }
+
+    /** Data Koko: HET di bawah HARGA JUAL, kolom HARGA BENGKEL opsional, tier kosong tak boleh jadi Rp 0. */
+    public function test_jual_is_consumer_price_and_blank_tiers_fall_back(): void
+    {
+        $this->actingAs($this->user);
+
+        $csv = "KODE ITEM;NAMA ITEM;JENIS;JUDUL ITEM;BARCODE;HARGA MODAL;HARGA HET;HARGA JUAL;HARGA LANGGANAN\n"
+            . "PROD-KOKO;Handgrip;Sparepart;Handgrip;BC-KOKO;26400;33000;50000;\n"
+            . "PROD-BKL;Handgrip B;Sparepart;Handgrip B;BC-BKL;26400;33000;50000;45000\n";
+        $csvB = "KODE ITEM;NAMA ITEM;JENIS;JUDUL ITEM;BARCODE;HARGA MODAL;HARGA HET;HARGA JUAL;HARGA BENGKEL;HARGA LANGGANAN;HARGA DEALER\n"
+            . "PROD-T2;Handgrip C;Sparepart;Handgrip C;BC-T2;26400;33000;50000;47000;45000;\n";
+
+        foreach ([$csv, $csvB] as $c) {
+            $this->postJson('/api/warehouse/import-excel', ['file' => File::createWithContent('k.csv', $c)->mimeType('text/csv')])->assertOk();
+        }
+
+        $tiers = fn ($sku) => array_map('floatval', Product::where('sku', $sku)->first()->only('price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4'));
+        $this->assertSame([50000.0, 50000.0, 50000.0, 50000.0], array_values($tiers('PROD-KOKO')));
+        $this->assertSame([50000.0, 50000.0, 45000.0, 45000.0], array_values($tiers('PROD-BKL')));
+        $this->assertSame([50000.0, 47000.0, 45000.0, 45000.0], array_values($tiers('PROD-T2')));
+        $this->assertEquals(26400, (float) Product::where('sku', 'PROD-KOKO')->first()->hpp);
     }
 }

@@ -134,13 +134,13 @@ class WarehouseReceivingTest extends TestCase
 
         $p1 = Product::where('sku', 'SKU-001')->first();
         $this->assertEquals('Oli Mesin Honda', $p1->name);
-        // D9: HARGA MODAL → hpp, HARGA HET → price_tier_1
-        $this->assertEquals(54000, $p1->price_tier_1);
+        // HARGA MODAL → hpp, HARGA JUAL → price_tier_1 (HET bukan harga jual)
+        $this->assertEquals(58000, $p1->price_tier_1);
 
         $p2 = Product::where('sku', 'SKU-NEW')->first();
         $this->assertNotNull($p2);
         $this->assertEquals('Rantai Motor', $p2->name);
-        $this->assertEquals(85000, $p2->price_tier_1);
+        $this->assertEquals(90000, $p2->price_tier_1);
 
         // === Assertions: struktur berjenjang terbentuk ===
         // product_details terbuat untuk tiap produk, satu is_default
