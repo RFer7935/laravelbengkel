@@ -1963,6 +1963,7 @@ class WarehouseController extends Controller
                 'brand:id,name',
                 'baseUnit:id,name,abbreviation',
                 'rackLocation:id,code,description,image_path',
+                'barcodes:id,product_id,barcode',
                 'stockBatches' => fn($q) => $q->select('id', 'product_id', 'entity_id', 'quantity_remaining', 'purchase_price')
                     ->with('entity:id,name'),
                 'unitConversions.fromUnit:id,name,abbreviation',
@@ -1988,6 +1989,8 @@ class WarehouseController extends Controller
                 'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
                 'rack_image'       => $p->rackLocation?->image_url,
+                'barcodes'         => $p->barcodes->pluck('barcode')->values(),
+                'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
                 'total_stock'      => (float) $p->total_stock,
                 'stock_per_entity' => $p->stockBatches
                     ->groupBy(fn($sb) => $sb->entity?->name ?? 'Umum')
