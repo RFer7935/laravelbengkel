@@ -727,6 +727,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || '-'})', event)" title="Lihat gambar rak">`
             : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const stockList = p.stock_per_entity || [];
+        const barcodes = p.barcodes || [];
         const stockHtml = stockList.map(s => {
             const entName = s.entity_name || s.entity || '-';
             const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
@@ -741,6 +742,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <span class="font-mono font-bold text-slate-700">${p.sku}</span>
                         <span class="px-1.5 py-0.5 bg-slate-100 rounded">${p.category}</span>
                         <span class="px-1.5 py-0.5 bg-slate-100 rounded">${p.brand}</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1.5 text-[11px]">
+                        <span class="text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${barcodes.length ? barcodes[0] : '-'}</strong>${barcodes.length > 1 ? ' <span class="text-slate-400">+' + (barcodes.length - 1) + '</span>' : ''}</span>
+                        <span class="text-slate-300">|</span>
+                        <span class="text-slate-500 whitespace-nowrap">Harga: <strong class="text-emerald-700">Rp ${new Intl.NumberFormat('id-ID').format(Math.round(p.price || 0))}</strong></span>
                     </div>
                     <div class="flex items-center gap-2 mt-2 text-[11px]">
                         <span class="font-bold text-slate-800">Stok: ${p.total_stock} ${p.base_unit}</span>
