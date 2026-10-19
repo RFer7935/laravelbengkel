@@ -278,14 +278,6 @@
                                 <button type="button" onclick="addBarcodeField()" class="mt-2 text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">+ Tambah Barcode</button>
                             </div>
 
-                            <!-- ORIGINAL -->
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Original Pabrikan</label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" id="prod-original" class="w-4 h-4 text-emerald-600 border-slate-300 rounded">
-                                    <span class="text-sm text-slate-700">Ya, barang ini original</span>
-                                </label>
-                            </div>
                             <!-- Kategori -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori</label>
@@ -314,11 +306,6 @@
                                 <select id="prod-unit" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="">Memuat...</option>
                                 </select>
-                            </div>
-                            <!-- Tipe Motor -->
-                            <div class="sm:col-span-3">
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Motor Cocok</label>
-                                <div id="prod-motorcycle-types" class="flex flex-wrap gap-3 text-xs"></div>
                             </div>
                             <!-- Alias / Kata Kunci -->
                             <div>
@@ -655,6 +642,17 @@
                 </button>
             </div>
             <input type="hidden" id="clash-import-id" value="">
+            <div class="px-6 pt-4 flex flex-wrap items-center gap-4 text-xs">
+                <span class="font-bold text-slate-600">Tetapkan semua:</span>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="clash_all" value="keep_old" onchange="setAllClashChoices(this.value)" class="w-3.5 h-3.5 text-emerald-600 border-slate-300">
+                    <span class="text-slate-700">Tetap di produk lama</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="clash_all" value="move_new" onchange="setAllClashChoices(this.value)" class="w-3.5 h-3.5 text-emerald-600 border-slate-300">
+                    <span class="text-slate-700">Pindahkan ke produk baru</span>
+                </label>
+            </div>
             <div id="clash-modal-body" class="px-6 py-4 space-y-2 max-h-96 overflow-y-auto">
                 <!-- Clash rows injected by showBarcodeClashModal() -->
             </div>
@@ -1330,29 +1328,6 @@
             unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
         }
 
-        function formatMotorcycleLabel(mt) {
-            const name = mt.name || '';
-            const brand = mt.brand || '';
-            if (!brand) return name;
-            if (name.toLowerCase().startsWith(brand.toLowerCase() + ' ')) {
-                return name;
-            }
-            return brand + ' ' + name;
-        }
-
-        function renderMotorcycleTypeCheckboxes(selectedIds = []) {
-            const container = document.getElementById('prod-motorcycle-types');
-            if (!container) return;
-             container.innerHTML = motorcycleTypes.map(mt => {
-                const checked = selectedIds.includes(mt.id) ? 'checked' : '';
-                const label = formatMotorcycleLabel(mt);
-                return `<label class="flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" name="prod-motorcycle-type" value="${mt.id}" ${checked} class="w-3.5 h-3.5 text-emerald-600 border-slate-300 rounded">
-                    <span class="text-xs text-slate-600">${label}</span>
-                </label>`;
-            }).join('');
-        }
-
         // ========== Tab Switching ==========
         function switchTab(tabName) {
             activeTab = tabName;
@@ -1378,8 +1353,6 @@
                 const form = card.querySelector('form');
                 if (form) form.reset();
                 resetUnitConversionRows();
-            } else {
-                renderMotorcycleTypeCheckboxes();
             }
         }
 
@@ -2673,7 +2646,6 @@
                 document.getElementById('prod-barcode-0').value = '';
             }
 
-            document.getElementById('prod-original').checked = !!p.is_original;
             document.getElementById('prod-category').value = p.category_id || (p.category ? p.category.id : '');
             document.getElementById('prod-brand').value = p.brand_id || (p.brand ? p.brand.id : '');
             document.getElementById('prod-rak').value = p.rack_location_id || (p.rack_location ? p.rack_location.id : '');
@@ -2685,7 +2657,6 @@
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
-            renderMotorcycleTypeCheckboxes((p.motorcycle_types || []).map(mt => mt.id));
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -2743,7 +2714,6 @@
                     barcodes.push(b);
                 }
             });
-            const isOriginal = document.getElementById('prod-original').checked;
             const categoryId = document.getElementById('prod-category').value;
             const rakId = document.getElementById('prod-rak').value || null;
             const brandId = document.getElementById('prod-brand').value || null;
@@ -2763,8 +2733,6 @@
             const t4 = document.getElementById('prod-t4').value;
             const minStock = document.getElementById('prod-min-stock').value;
             const isAlertFlagged = document.getElementById('prod-alert-flag').checked;
-            const motorcycleTypeIds = Array.from(document.querySelectorAll('#prod-motorcycle-types input[type="checkbox"]:checked'))
-                .map(cb => parseInt(cb.value));
 
             const unitConversions = collectUnitConversionRows();
             const ucError = validateUnitConversionRows(unitConversions);
@@ -2793,10 +2761,8 @@
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: isAlertFlagged ? '1' : '0',
                 specification: specification || null,
-                is_original: isOriginal ? '1' : '0',
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
-                motorcycle_type_ids: motorcycleTypeIds,
             };
 
             // HPP (angka sensitif) hanya dikirim untuk peran super_admin —
@@ -3408,7 +3374,12 @@
                 </div>`;
             }).join('');
             container.innerHTML = rowsHtml;
+            document.querySelectorAll('input[name="clash_all"]').forEach(r => r.checked = false);
             document.getElementById('barcode-clash-modal').classList.remove('hidden');
+        }
+
+        function setAllClashChoices(value) {
+            document.querySelectorAll(`#clash-modal-body input[type="radio"][value="${value}"]`).forEach(r => r.checked = true);
         }
 
         function closeBarcodeClashModal() {
