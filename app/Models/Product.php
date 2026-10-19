@@ -450,12 +450,17 @@ class Product extends Model
 
     // ========== Boot ==========
 
+    public static function generateSku(): string
+    {
+        return 'SKU-' . strtoupper(uniqid());
+    }
+
     protected static function booted(): void
     {
         // Auto-generate SKU if empty (M2-B3)
         static::creating(function (Product $product) {
             if (empty($product->sku)) {
-                $product->sku = 'SKU-' . strtoupper(uniqid());
+                $product->sku = static::generateSku();
             }
             $product->rebuildSearchText();
         });

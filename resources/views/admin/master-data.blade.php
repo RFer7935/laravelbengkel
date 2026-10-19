@@ -46,7 +46,7 @@
             <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
             <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal. Barcode bisa dipisahkan dengan titik koma (;).</p>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal. Barcode bisa dipisahkan dengan titik koma (;). Kolom KODE ITEM boleh dikosongkan &mdash; kode dibuat otomatis (baris berurutan dengan nama item sama dihitung varian dari produk yang sama).</p>
 
                 <!-- File selection row -->
                 <div class="flex items-center gap-3">
@@ -3320,6 +3320,7 @@
                     'Baris: ' + data.row_count + ' | Produk Baru: ' + data.produk_baru + 
                     ' | Produk Diperbarui: ' + data.produk_diperbarui + 
                     ' | Varian Baru: ' + data.varian_baru +
+                    (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
                     (data.new_brands?.length ? ' | Brand Baru: ' + data.new_brands.length : '');
                 
