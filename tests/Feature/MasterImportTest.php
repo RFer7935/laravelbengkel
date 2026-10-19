@@ -218,10 +218,10 @@ class MasterImportTest extends TestCase
         $brand = Brand::where('name', 'Honda')->first();
         $this->assertEquals($brand->id, $product->brand_id, 'Brand should be set');
 
-        // Check price tiers (D9: HARGA MODAL→hpp, HARGA HET→T1, HARGA JUAL→T2, HARGA LANGGANAN→T3&T4)
+        // Check price tiers (HARGA MODAL→hpp, HARGA JUAL→T1&T2, HARGA LANGGANAN→T3&T4; HET bukan harga jual)
         $this->assertEquals(5000, (float) $product->hpp, 'hpp should be from HARGA MODAL');
-        $this->assertEquals(10000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA HET');
-        $this->assertEquals(8000, (float) $product->price_tier_2, 'price_tier_2 should be from HARGA JUAL');
+        $this->assertEquals(8000, (float) $product->price_tier_1, 'price_tier_1 should be from HARGA JUAL');
+        $this->assertEquals(8000, (float) $product->price_tier_2, 'price_tier_2 should fall back to HARGA JUAL');
         $this->assertEquals(7000, (float) $product->price_tier_3, 'price_tier_3 should be from HARGA LANGGANAN');
         $this->assertEquals(7000, (float) $product->price_tier_4, 'price_tier_4 should be from HARGA LANGGANAN');
 

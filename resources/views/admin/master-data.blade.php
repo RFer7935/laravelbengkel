@@ -500,10 +500,10 @@
                                     <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis</th>
                                     <!-- 7 Merk: brand -->
                                     <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
-                                    <!-- 8 Harga Produk: price_tier_1 (Eceran/HET) & price_tier_2 (Bengkel) -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga Produk</th>
-                                    <!-- 9 Harga Jual: price_tier_3 (jual) & price_tier_4 (langganan) -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Harga Jual</th>
+                                    <!-- 8 Harga Umum: price_tier_1 (konsumen umum = HARGA JUAL impor) & price_tier_2 (Bengkel) -->
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga Umum / Bengkel</th>
+                                    <!-- 9 Langganan / Dealer: price_tier_3 & price_tier_4 -->
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Langganan / Dealer</th>
                                     <!-- 10 Tipe Item -->
                                     <th class="px-4 py-3" data-field="product_type" data-type="text">Tipe Item</th>
                                     <!-- 11 Sistem HPP -->
@@ -2292,10 +2292,10 @@
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
 
-                // Harga Produk: price_tier_1 (Eceran/HET) & price_tier_2 (Bengkel)
+                // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
                 const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : ''}">Bengkel ${formatRp(p.price_tier_2)}</div>`;
                 // Harga Jual: price_tier_3 (Langganan) & price_tier_4 (Dealer)
-                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400" data-field="price_tier_4" data-value="${p.price_tier_4 != null ? Math.round(parseFloat(p.price_tier_4)) : ''}">${formatRp(p.price_tier_4)}</div>`;
+                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400" data-field="price_tier_4" data-value="${p.price_tier_4 != null ? Math.round(parseFloat(p.price_tier_4)) : ''}">Dealer ${formatRp(p.price_tier_4)}</div>`;
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
@@ -2330,7 +2330,7 @@
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
-                    <!-- 8. Harga Produk (price_tier_1 Eceran/HET & price_tier_2 Bengkel) -->
+                    <!-- 8. Harga Umum (price_tier_1 konsumen umum & price_tier_2 Bengkel) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${hargaProdukHtml}</td>
                     <!-- 9. Harga Jual (price_tier_3 Langganan & price_tier_4 Dealer) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
@@ -2450,7 +2450,7 @@
                 .map(function (c) { return c.closest('tr'); });
             if (!rows.length) return;
 
-            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Produk', 'Harga Jual', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Pantau Stok', 'Status Jual', 'Persamaan', 'Kata Kunci'];
+            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Umum / Bengkel', 'Langganan / Dealer', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Pantau Stok', 'Status Jual', 'Persamaan', 'Kata Kunci'];
 
             const data = rows.map(function (tr) {
                 const productId = Number(tr.dataset.productId);
@@ -3371,7 +3371,7 @@
         function downloadMasterTemplate() {
             const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
                 'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA LANGGANAN', 'HARGA DEALER'];
+                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
             
             const csvContent = headers.join(';') + '\n';
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

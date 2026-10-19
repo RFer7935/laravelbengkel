@@ -1224,7 +1224,7 @@ function renderTable() {
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Eceran/HET (Tier 1)</label>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Umum (Tier 1)</label>
                                 <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
                             </div>
                             <div>
