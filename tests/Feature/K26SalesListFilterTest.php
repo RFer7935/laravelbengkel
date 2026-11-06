@@ -27,6 +27,8 @@ class K26SalesListFilterTest extends K26SellFromLocationTest
         $this->assertEqualsCanonicalizing(['INV-AAA', 'INV-BBB'], collect($r->json())->pluck('invoice_number')->all());
         $this->assertSame($u->name, $r->json('0.created_by_name'));
         $this->assertArrayHasKey('mechanic_name', $r->json('0'));
+        $this->assertArrayHasKey('tax_mode', $r->json('0')); // E8-01: dipakai kolom PPN riwayat
+        $this->assertArrayHasKey('tax_amount', $r->json('0'));
 
         $r = $this->actingAs($u)->getJson('/api/sales?q=belanja')->assertOk();
         $this->assertSame(['INV-AAA'], collect($r->json())->pluck('invoice_number')->all());

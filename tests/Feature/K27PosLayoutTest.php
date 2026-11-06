@@ -63,4 +63,15 @@ class K27PosLayoutTest extends TestCase
         $this->assertStringNotContainsString('nilai stok', $list);
         $this->assertStringContainsString('stok min.', $list);
     }
+
+    public function test_k28_storage_per_user_toast_and_history_reset(): void
+    {
+        $html = $this->html();
+        $this->assertStringContainsString('"pos_tabs_u" + (CURRENT_USER_ID || 0)', $html);
+        $this->assertStringNotContainsString('const STORAGE_KEY = "pos_tabs";', $html);
+        $this->assertStringContainsString('!Swal.getPopup().classList.contains("swal2-toast")', $html);
+        $this->assertStringContainsString('resetHistoryFilter(); // E8-04', $html);
+        $this->assertStringContainsString("classList.remove('border-transparent', 'text-slate-500')", $html);
+        $this->assertStringContainsString("tax_mode", file_get_contents(base_path('app/Http/Controllers/Api/SaleController.php')));
+    }
 }

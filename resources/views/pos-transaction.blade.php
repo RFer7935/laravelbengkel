@@ -1442,7 +1442,8 @@
             ['umum', 'bengkel', 'langganan', 'dealer'].forEach(t => {
                 const btn = document.getElementById('tab-' + t);
                 if (btn) {
-                    btn.classList.remove('border-emerald-600', 'text-emerald-800');
+                    btn.classList.remove('border-emerald-600', 'text-emerald-800', 'bg-emerald-50');
+                    btn.classList.add('border-transparent', 'text-slate-500');
                 }
             });
             // Tunujuk tab aktif
@@ -1450,7 +1451,8 @@
             if (activeKey) {
                 const btn = document.getElementById('tab-' + activeKey);
                 if (btn) {
-                    btn.classList.add('border-emerald-600', 'text-emerald-800');
+                    btn.classList.remove('border-transparent', 'text-slate-500'); // E8-06: kelas bawaan menimpa gaya aktif
+                    btn.classList.add('border-emerald-600', 'text-emerald-800', 'bg-emerald-50');
                 }
             }
             updateTierLock();
@@ -1631,8 +1633,12 @@
                 o.value = c.id; o.textContent = c.name + (c.username ? ' (' + c.username + ')' : '');
                 sel.appendChild(o);
             });
-            if (selectedCashierId && cashierOptions.some(c => String(c.id) === String(selectedCashierId))) sel.value = String(selectedCashierId);
-            else if (cashierOptions.length) { sel.value = String(cashierOptions[0].id); selectedCashierId = cashierOptions[0].id; }
+            if (!(selectedCashierId && cashierOptions.some(c => String(c.id) === String(selectedCashierId)))) {
+                // E8-03: pilihan tersimpan yang tak ada di daftar -> pengguna login, lalu entri pertama
+                const fb = cashierOptions.find(c => String(c.id) === String(CURRENT_USER_ID)) || cashierOptions[0];
+                selectedCashierId = fb ? fb.id : null;
+            }
+            if (selectedCashierId) sel.value = String(selectedCashierId);
         }
         function onCashierChange() {
             selectedCashierId = document.getElementById("pos-cashier-select").value || null;
@@ -2858,7 +2864,7 @@
                 renderCatalog();
                 closeReceiptModal();
                 if (typeof window.resetActiveTab === "function") window.resetActiveTab(true); // tanpa toast
-                loadTodaySales();
+                resetHistoryFilter(); // E8-04: bon baru harus terlihat saat kembali ke riwayat
                 loadPosData(true); // tanpa toast walau gagal muat
 
 
@@ -2931,7 +2937,7 @@
         =========================== */
         (function () {
             const MAX_TABS = 10;
-            const STORAGE_KEY = "pos_tabs";
+            const STORAGE_KEY = "pos_tabs_u" + (CURRENT_USER_ID || 0); // E8-03: per pengguna login
             const ACTIVE_KEY = "pos_active_tab";
             let tabs = [];
             let activeTabId = null;
