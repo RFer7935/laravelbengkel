@@ -14,17 +14,207 @@
         <!-- Top Bar Header -->
         @include('partials.header-cashier', ['is_pos' => true])
 
+        <!-- ═══════════ VIEW 1: Riwayat Penjualan (landing) ═══════════ -->
+        <div id="view-history" class="p-8">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]" id="sales-history-section">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
+                        </svg>
+                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penjualan</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
+                            Retur
+                        </button>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
+                            Salin Tabel
+                        </button>
+                        <button type="button" onclick="showView('transaksi')" id="btn-new-transaction" class="bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer">
+                            Transaksi Baru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filter: Periode + Kata kunci -->
+                <div class="flex flex-wrap items-end gap-3 mb-5">
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Periode</label>
+                        <div class="flex items-center gap-2">
+                            <input type="date" id="hist-date-from" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <span class="text-xs text-slate-400 font-semibold">s/d</span>
+                            <input type="date" id="hist-date-to" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-[12rem]">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kata Kunci</label>
+                        <input type="text" id="hist-q" onkeydown="if(event.key==='Enter'){loadTodaySales();}" placeholder="No transaksi, pelanggan, plat nomor..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                    </div>
+                    <button type="button" onclick="loadTodaySales()" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-4 py-2 rounded-xl cursor-pointer">Cari</button>
+                    <button type="button" onclick="resetHistoryFilter()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl cursor-pointer">Reset</button>
+                </div>
+
+                <div id="sales-history-table" class="overflow-x-auto">
+                    <table class="w-full text-xs whitespace-nowrap" data-editable data-resource="/api/sales" data-paginate>
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-3" data-readonly>No Transaksi</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Tanggal</th>
+                                <th class="text-left pb-3 pr-3" data-field="customer_name" data-type="text">Pelanggan</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Montir</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Keterangan</th>
+                                <th class="text-right pb-3 pr-3" data-readonly>Total</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Kasir</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Dibuat oleh</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>PPN</th>
+                                <th class="text-center pb-3 pr-3" data-readonly>Status</th>
+                                <th class="text-right pb-3" data-readonly>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-today-body">
+                            <tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════ VIEW 2: Transaksi Baru ═══════════ -->
+        <div id="view-transaksi" class="hidden">
+        <!-- TOP BAR: order tab, kasir, montir, grand total -->
+        <div id="pos-topbar" class="px-8 pt-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-wrap items-center gap-4">
+                <div class="flex-1 min-w-0 space-y-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" id="btn-back-history" onclick="showView('riwayat')" title="Kembali ke riwayat (Alt+H)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                            Riwayat
+                        </button>
+                        <div id="tab-headers" class="flex items-center gap-1 overflow-x-auto min-w-0"></div>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-4">
+                        <div>
+                            <label for="pos-cashier-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kasir</label>
+                            <select id="pos-cashier-select" onchange="onCashierChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="">Memuat...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="pos-mechanic-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Montir <span class="text-slate-300 font-normal normal-case">(F4)</span></label>
+                            <select id="pos-mechanic-select" onchange="onMechanicChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="">— Tanpa montir —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Lokasi</span>
+                            <span id="pos-location-name" class="inline-block text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">Semua lokasi</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-right shrink-0 ml-auto">
+                    <span class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Grand Total</span>
+                    <span id="pos-topbar-total" class="block text-5xl font-black text-emerald-800 font-sans">Rp0</span>
+                </div>
+            </div>
+        </div>
+
         <!-- Content Body (2-Column Layout) -->
         <div class="p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
-            <!-- LEFT COLUMN: Customer Info, Mechanics & Product Catalog (8/12 width) -->
+            <!-- LEFT COLUMN: Product Catalog (8/12 width) -->
             <div class="lg:col-span-8 space-y-6">
                 
-                <!-- TOP ROW: Customer Info & Mechanics side-by-side -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                <!-- Card 1: Informasi Pelanggan -->
+
+                <!-- BOTTOM ROW: Product Catalog -->
+                <!-- Product Catalog Main Card -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                    
+                    <!-- Search Input + toggle Grid/List -->
+                    <div class="flex items-center gap-2 mb-4">
+                    <div class="relative flex items-center flex-1 min-w-0">
+                        <span class="absolute left-4 text-slate-400">
+                            <!-- Search Icon -->
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.637 10.637Z" />
+                            </svg>
+                        </span>
+                        
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, merek, SKU, alias, atau kompatibilitas motor..."
+                            class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        
+                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
+                            <!-- Barcode/Scanner Icon -->
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Tampilan katalog">
+                        <button type="button" id="catalog-view-grid" onclick="setCatalogView('grid')" title="Tampilan kartu (F6)" aria-label="Tampilan kartu" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25a2.25 2.25 0 0 1-2.25-2.25v-2.25Z" /></svg>
+                        </button>
+                        <button type="button" id="catalog-view-list" onclick="setCatalogView('list')" title="Tampilan daftar (F6)" aria-label="Tampilan daftar" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /></svg>
+                        </button>
+                    </div>
+                    </div>
+
+                    <!-- Category Pills -->
+                    <div id="category-pills" class="flex gap-2 overflow-x-auto pb-2 mb-5 select-none">
+                        <!-- Loaded dynamically -->
+                    </div>
+
+                    <!-- Product Grid (2 columns matching layout) -->
+                    <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <!-- Loaded dynamically -->
+                    </div>
+
+                    <!-- Product List (mode daftar, tanpa HPP) -->
+                    <div id="catalog-list" class="hidden overflow-x-auto"></div>
+
+                    <!-- Catalog Pager (24 produk per halaman) -->
+                    <div id="catalog-pager" class="hidden mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
+                </div>
+
+            </div> <!-- End of LEFT COLUMN -->
+
+            <!-- RIGHT COLUMN: Shopping Cart & Totals (4/12 width) -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Shopping Cart Card -->
+                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.116 60.116 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                            </svg>
+                            <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Keranjang Belanja</h2>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="triggerVoid()" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                </svg>
+                                <span>Void</span>
+                            </button>
+                            <button onclick="clearCart()" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-600 transition-colors focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                </svg>
+                                <span>Bersihkan</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cart Item List -->
+                    <div id="cart-items-container" class="space-y-4 max-h-80 overflow-y-auto mb-6 pr-1">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <!-- Informasi Pelanggan (di dalam keranjang, di bawah daftar item) -->
+                    <div id="pos-customer-card" class="border-t border-slate-100 pt-5 mb-6">
                     <div class="flex items-center gap-2 mb-6">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
@@ -78,97 +268,6 @@
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                         </div>
                     </div>
-                </div>
-
-                <!-- Card 2: Mekanik Bertugas -->
-                <div id="pos-mechanic-card" class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-2 mb-6">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.002-.001a1.56 1.56 0 0 1 1.883 1.882l-.001.002c-.14.468-.382.89-.766 1.208l-3.03 2.496ZM11.42 15.17 9.17 11.42m0 0L3.75 6a2.652 2.652 0 0 1 3.75-3.75l5.42 5.42" />
-                        </svg>
-                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Mekanik Bertugas</h2>
-                    </div>
-
-                    <!-- Mechanic Cards Grid -->
-                    <div id="pos-mechanic-list" class="grid grid-cols-2 gap-3">
-                        <!-- Loaded dynamically from attendance log -->
-                    </div>
-                </div>
-
-                </div> <!-- End of TOP ROW: Customer Info & Mechanics -->
-
-                <!-- BOTTOM ROW: Product Catalog -->
-                <!-- Product Catalog Main Card -->
-                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    
-                    <!-- Search Input -->
-                    <div class="relative flex items-center mb-4">
-                        <span class="absolute left-4 text-slate-400">
-                            <!-- Search Icon -->
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.637 10.637Z" />
-                            </svg>
-                        </span>
-                        
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, merek, SKU, alias, atau kompatibilitas motor..."
-                            class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                        
-                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
-                            <!-- Barcode/Scanner Icon -->
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <!-- Category Pills -->
-                    <div id="category-pills" class="flex gap-2 overflow-x-auto pb-2 mb-5 select-none">
-                        <!-- Loaded dynamically -->
-                    </div>
-
-                    <!-- Product Grid (2 columns matching layout) -->
-                    <div id="catalog-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                        <!-- Loaded dynamically -->
-                    </div>
-
-                    <!-- Catalog Pager (24 produk per halaman) -->
-                    <div id="catalog-pager" class="hidden mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
-                </div>
-
-            </div> <!-- End of LEFT COLUMN -->
-
-            <!-- RIGHT COLUMN: Shopping Cart & Totals (4/12 width) -->
-            <div class="lg:col-span-4 space-y-6">
-                
-                <!-- Shopping Cart Card -->
-                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div id="tab-headers" class="flex items-center gap-1 mb-4 overflow-x-auto"></div>
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center gap-2">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.116 60.116 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-                            </svg>
-                            <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Keranjang Belanja</h2>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="triggerVoid()" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors focus:outline-none">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
-                                </svg>
-                                <span>Void</span>
-                            </button>
-                            <button onclick="clearCart()" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-600 transition-colors focus:outline-none">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                                </svg>
-                                <span>Bersihkan</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Cart Item List -->
-                    <div id="cart-items-container" class="space-y-4 max-h-80 overflow-y-auto mb-6 pr-1">
-                        <!-- Populated dynamically -->
                     </div>
 
                     <!-- Totals and discount section -->
@@ -318,52 +417,19 @@
 
         </div>
 
-        <!-- ═══════════ Sales History (Today's Transactions) ═══════════ -->
-        <div class="p-8 pt-0" id="sales-history-section">
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                <div class="flex items-center justify-between mb-5">
-                    <div class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
-                        </svg>
-                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transaksi Hari Ini</h2>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3M16 7V4a4 4 0 0 0-8 0v3m4 0h.01M7 20h10a2 2 0 0 0 2-2v-5H5v5a2 2 0 0 0 2 2z"/></svg>
-                            Retur
-                        </button>
-                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
-                            Salin Tabel
-                        </button>
-                        <button onclick="loadTodaySales()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
-                            </svg>
-                            <span>Refresh</span>
-                        </button>
-                    </div>
-                </div>
-                <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs" data-editable data-resource="/api/sales" data-paginate>
-                        <thead>
-                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                                <th class="text-left pb-3 pr-2" data-readonly>Invoice</th>
-                                <th class="text-left pb-3 pr-2" data-field="customer_name" data-type="text">Pelanggan</th>
-                                <th class="text-left pb-3 pr-2" data-readonly>Items</th>
-                                <th class="text-right pb-3 pr-2" data-readonly>Total</th>
-                                <th class="text-center pb-3 pr-2" data-readonly>Status</th>
-                                <th class="text-right pb-3" data-readonly>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="sales-today-body">
-                            <tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <!-- Bilah petunjuk pintasan (seperti footer iPos) -->
+        <div id="pos-hint-bar" class="sticky bottom-0 bg-white border-t border-slate-100 px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-wrap gap-4">
+            <span><b class="text-slate-700">F2</b> Cari barang</span>
+            <span><b class="text-slate-700">F3</b> Pelanggan</span>
+            <span><b class="text-slate-700">F4</b> Montir</span>
+            <span><b class="text-slate-700">F6</b> Grid/Daftar</span>
+            <span><b class="text-slate-700">F7</b> Ganti nama order</span>
+            <span><b class="text-slate-700">F8</b> Order baru</span>
+            <span><b class="text-slate-700">F9</b> / <b class="text-slate-700">End</b> Bayar</span>
+            <span><b class="text-slate-700">Esc</b> Tutup</span>
+            <span><b class="text-slate-700">Alt+H</b> Riwayat</span>
         </div>
+        </div> <!-- End of #view-transaksi -->
     </main>
 
     <!-- SPLIT PAYMENT MODAL -->
@@ -653,6 +719,7 @@
 
         // Logged-in cashier name (real user), rendered server-side.
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
+        const CURRENT_USER_ID = {{ (int) (auth()->id() ?? 0) }} || null;
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
         // ASUMSI orchestrator — bukan keputusan final pemilik.
@@ -716,7 +783,14 @@
                         ? ((p.rack_location.warehouse && p.rack_location.warehouse.name)
                             || (p.rack_location.entity && p.rack_location.entity.name) || '')
                         : '',
-                    stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
+                    // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
+                    stock: (p.saleable_stock !== undefined && p.saleable_stock !== null)
+                        ? (parseFloat(p.saleable_stock) || 0)
+                        : (stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0)),
+                    hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
+                    stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
+                    unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
+                    notes: p.notes || '',
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
@@ -768,34 +842,84 @@
         // ── Local date helper (avoids UTC day-rollover before 07:00 WIB) ──
         function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
-        // ── Load Today's Sales History ──
-        function loadTodaySales() {
-            const today = localToday();
-            const tbody = document.getElementById('sales-today-body');
-            tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+        // ── Tampilan: Riwayat (landing) <-> Transaksi Baru, hash #transaksi ──
+        let currentView = 'riwayat';
+        function showView(v) {
+            currentView = (v === 'transaksi') ? 'transaksi' : 'riwayat';
+            const tx = currentView === 'transaksi';
+            document.getElementById('view-history').classList.toggle('hidden', tx);
+            document.getElementById('view-transaksi').classList.toggle('hidden', !tx);
+            try {
+                history.replaceState(null, '', tx ? '#transaksi' : location.pathname + location.search);
+            } catch (e) { /* abaikan */ }
+            if (tx) {
+                const s = document.getElementById('catalog-search');
+                if (s) s.focus();
+            } else {
+                loadTodaySales();
+            }
+        }
+        window.addEventListener('hashchange', () => {
+            const want = location.hash === '#transaksi' ? 'transaksi' : 'riwayat';
+            if (want !== currentView) showView(want);
+        });
 
-            fetch(`/api/sales?date=${today}`)
+        function resetHistoryFilter() {
+            document.getElementById('hist-date-from').value = localToday();
+            document.getElementById('hist-date-to').value = localToday();
+            document.getElementById('hist-q').value = '';
+            loadTodaySales();
+        }
+
+        // ── Load Riwayat Penjualan (periode + kata kunci; default hari ini) ──
+        function loadTodaySales() {
+            const fromEl = document.getElementById('hist-date-from');
+            const toEl = document.getElementById('hist-date-to');
+            if (!fromEl.value) fromEl.value = localToday();
+            if (!toEl.value) toEl.value = fromEl.value;
+            const params = new URLSearchParams({ date_from: fromEl.value, date_to: toEl.value });
+            const q = document.getElementById('hist-q').value.trim();
+            if (q) params.set('q', q);
+            const tbody = document.getElementById('sales-today-body');
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+
+            fetch(`/api/sales?${params.toString()}`)
                 .then(r => r.json())
                 .then(sales => {
-                    if (!sales || sales.length === 0) {
-                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
+                    if (!Array.isArray(sales)) sales = (sales && sales.data) || [];
+                    if (sales.length === 0) {
+                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Tidak ada transaksi pada periode ini</td></tr>';
                         return;
                     }
 
                     const formatRp = val => new Intl.NumberFormat('id-ID', {
                         style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                     }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+                    const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+                    const fmtDate = v => {
+                        if (!v) return '-';
+                        const d = new Date(v);
+                        return isNaN(d) ? '-' : d.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                    };
 
                     todaySalesData = {};
                     sales.forEach(s => { todaySalesData[s.id] = s; });
 
-                    tbody.innerHTML = sales.map(s => `
+                    tbody.innerHTML = sales.map(s => {
+                        const keterangan = [s.order_label, s.plate_number].filter(Boolean).join(' · ') || s.notes || '-';
+                        const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : 'Non';
+                        return `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
-                            <td class="py-3 pr-2 font-bold text-slate-800">${s.invoice_number || s.id}</td>
-                            <td class="py-3 pr-2 text-slate-600" data-field="customer_name" data-value="${(s.customer_name || '').replace(/"/g, '&quot;')}">${s.customer_name || 'Umum'}</td>
-                            <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
-                            <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
-                            <td class="py-3 pr-2 text-center">
+                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number || s.id)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${fmtDate(s.created_at)}</td>
+                            <td class="py-3 pr-3 text-slate-600" data-field="customer_name" data-value="${esc(s.customer_name)}">${esc(s.customer_name || 'Umum')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || (s.mechanic && s.mechanic.name) || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600 truncate" style="max-width:14rem" title="${esc(keterangan)}">${esc(keterangan)}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.cashier_name || (s.cashier && s.cashier.name) || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.created_by_name || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${ppn}</td>
+                            <td class="py-3 pr-3 text-center">
                                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
                                       ${s.status === 'in_progress' ? 'Dikerjakan' : s.status === 'completed' ? 'Selesai' : 'Void'}
                                   </span>
@@ -807,11 +931,11 @@
                                    ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                                   ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>
-                        </tr>
-                    `).join('');
+                        </tr>`;
+                    }).join('');
                 })
                 .catch(() => {
-                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
                 });
         }
 
@@ -1450,83 +1574,87 @@
             }
         });
 
-        function renderMechanics() {
-            const list = document.getElementById("pos-mechanic-list");
-            list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Memuat mekanik...</div>";
+        // Montir: select (menggantikan kartu "Mekanik Bertugas"); sumber data sama (absensi hari ini).
+        let mechanicOptions = [];
+        function renderMechanicSelect() {
+            const sel = document.getElementById("pos-mechanic-select");
+            if (!sel) return;
+            const list = mechanicOptions.slice();
+            if (selectedMechanic && selectedMechanic.id && !list.some(m => String(m.id) === String(selectedMechanic.id))) {
+                list.push({ id: selectedMechanic.id, name: selectedMechanic.name || 'Montir' });
+            }
+            sel.innerHTML = '';
+            const none = document.createElement('option');
+            none.value = ''; none.textContent = '— Tanpa montir —';
+            sel.appendChild(none);
+            list.forEach(m => {
+                const o = document.createElement('option');
+                o.value = m.id; o.textContent = m.name;
+                sel.appendChild(o);
+            });
+            sel.value = selectedMechanic ? String(selectedMechanic.id) : '';
+        }
 
+        function renderMechanics() {
             fetch('/api/attendances?date=' + localToday())
                 .then(r => r.json())
                 .then(attendance => {
-                    list.innerHTML = "";
-                    // Filter employees who are mechanics: position contains 'mekanik' or 'montir' (case-insensitive)
-                    // OR have commission_percent > 0
-                    const activeMechs = (attendance || []).filter(a => {
-                        const status = a.status;
-                        if (status !== 'present' && status !== 'Hadir') return false;
+                    // Montir: posisi mengandung 'mekanik'/'montir' ATAU komisi > 0, status Hadir
+                    mechanicOptions = (attendance || []).filter(a => {
+                        if (a.status !== 'present' && a.status !== 'Hadir') return false;
                         const emp = a.employee;
                         if (!emp) return false;
                         const pos = (emp.position || '').toLowerCase();
-                        const hasCommission = parseFloat(emp.commission_percent || 0) > 0;
-                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || hasCommission;
-                    });
-                    
-                    if (activeMechs.length === 0) {
-                        list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Belum ada montir yang absen Hadir hari ini</div>";
-                        return;
-                    }
-                    renderMechanicCards(activeMechs.map(a => ({
-                        id: a.employee?.id || a.employee_id || a.id,
-                        name: a.employee?.name || a.name || 'Mekanik',
-                        status: 'Hadir',
-                        position: a.employee?.position || '',
-                        commissionPercent: parseFloat(a.employee?.commission_percent || 0)
-                    })));
+                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || parseFloat(emp.commission_percent || 0) > 0;
+                    }).map(a => ({ id: a.employee?.id || a.employee_id || a.id, name: a.employee?.name || a.name || 'Mekanik' }));
+                    renderMechanicSelect();
                 })
-                .catch(() => {
-                    list.innerHTML = "<div class='col-span-2 text-center text-xs text-rose-400 py-4'>Gagal muat data mekanik</div>";
-                });
+                .catch(() => { mechanicOptions = []; renderMechanicSelect(); });
         }
 
-        function renderMechanicCards(mechs) {
-            const list = document.getElementById("pos-mechanic-list");
-            list.innerHTML = "";
-            const items = (Array.isArray(mechs) && mechs.length > 0) ? mechs : [];
+        function onMechanicChange() {
+            const sel = document.getElementById("pos-mechanic-select");
+            const opt = sel.options[sel.selectedIndex];
+            selectedMechanic = sel.value ? { id: isNaN(sel.value) ? sel.value : Number(sel.value), name: opt ? opt.textContent : '' } : null;
+            if (typeof window.saveTab === "function") window.saveTab();
+        }
 
-            if (items.length === 0) {
-                list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Tidak ada mekanik tersedia</div>";
-                return;
-            }
-
-            // Helper to generate initials circle
-            function getInitialsCircle(name) {
-                const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-                return `<div class="w-10 h-10 rounded-full bg-slate-200 border border-slate-100 flex items-center justify-center mb-2 text-slate-600 text-xs font-bold">${initials}</div>`;
-            }
-
-            items.forEach((m, idx) => {
-                const itemObj = typeof m === 'string' ? {name: m} : m;
-                const id = itemObj.id || itemObj.employee_id || itemObj.employee?.id || null;
-                const name = itemObj.name || itemObj.user?.name || 'Mekanik';
-                const isSelected = selectedMechanic && selectedMechanic.id === id;
-
-                const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20 shadow-sm' : 'border border-slate-200 bg-white hover:border-slate-300';
-
-                const card = document.createElement("div");
-                card.className = `${activeClass} rounded-2xl p-3 text-center flex flex-col items-center select-none cursor-pointer transition-all`;
-                card.onclick = () => selectMechanic(id, name);
-
-                card.innerHTML = `
-                    ${getInitialsCircle(name)}
-                    <span class="text-[10px] font-bold text-slate-800 leading-none truncate w-full">${name}</span>
-                    <span class="text-[8px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full mt-1.5">Hadir</span>
-                `;
-                list.appendChild(card);
+        // Kasir: dari /api/pos/context; cadangan = user yang login saja.
+        let selectedCashierId = CURRENT_USER_ID;
+        let cashierOptions = [];
+        function renderCashierSelect() {
+            const sel = document.getElementById("pos-cashier-select");
+            if (!sel) return;
+            sel.innerHTML = '';
+            cashierOptions.forEach(c => {
+                const o = document.createElement('option');
+                o.value = c.id; o.textContent = c.name + (c.username ? ' (' + c.username + ')' : '');
+                sel.appendChild(o);
             });
+            if (selectedCashierId && cashierOptions.some(c => String(c.id) === String(selectedCashierId))) sel.value = String(selectedCashierId);
+            else if (cashierOptions.length) { sel.value = String(cashierOptions[0].id); selectedCashierId = cashierOptions[0].id; }
         }
-
-        function selectMechanic(id, name) {
-            selectedMechanic = {id, name: name || ''};
-            renderMechanics();
+        function onCashierChange() {
+            selectedCashierId = document.getElementById("pos-cashier-select").value || null;
+            if (typeof window.saveTab === "function") window.saveTab();
+        }
+        function loadPosContext() {
+            const me = { id: CURRENT_USER_ID, name: CURRENT_USER_NAME, username: '' };
+            cashierOptions = me.id ? [me] : [];
+            renderCashierSelect();
+            fetch('/api/pos/context')
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(ctx => {
+                    const list = Array.isArray(ctx.cashiers) ? ctx.cashiers : [];
+                    if (list.length) cashierOptions = list;
+                    if (ctx.user && ctx.user.id && !selectedCashierId) selectedCashierId = ctx.user.id;
+                    renderCashierSelect();
+                    const loc = document.getElementById("pos-location-name");
+                    if (loc) loc.textContent = (ctx.user && ctx.user.warehouse_name) || 'Semua lokasi';
+                    window.POS_USER_WAREHOUSE_ID = (ctx.user && ctx.user.warehouse_id) || null;
+                    if (typeof renderCatalog === 'function' && products.length) renderCatalog();
+                })
+                .catch(() => { /* API belum ada: tetap pakai user login */ });
         }
 
         function renderCategoryPills() {
@@ -1618,6 +1746,11 @@
 
         // Handler Enter pada #catalog-search (mode scan aktif)
         function handleCatalogKeyDown(e) {
+        if (e.key === 'ArrowDown' && catalogView === 'list') {
+            const first = document.querySelector('#catalog-list tbody tr');
+            if (first) { e.preventDefault(); first.focus(); }
+            return;
+        }
         if (e.key === 'Enter' && scanMode) {
             e.preventDefault();
             const val = document.getElementById("catalog-search").value.trim();
@@ -1698,6 +1831,7 @@
             document.addEventListener('keydown', function (e) {
                 // Cek modal terbuka → jangan ganggu input di dalam modal
                 if (isModalOpen()) return;
+                if (currentView !== 'transaksi') return; // scanner hanya di tampilan Transaksi Baru
                 // Hanya aktif saat mode scan ON
                 if (!scanMode) return;
 
@@ -1798,9 +1932,93 @@
             `;
         }
 
+        // ── Mode tampilan katalog: grid (kartu) / list (tabel); pilihan diingat di localStorage ──
+        let catalogView = 'grid';
+        try { if (localStorage.getItem('pos_catalog_view') === 'list') catalogView = 'list'; } catch (e) { /* abaikan */ }
+        function setCatalogView(v) {
+            catalogView = (v === 'list') ? 'list' : 'grid';
+            try { localStorage.setItem('pos_catalog_view', catalogView); } catch (e) { /* abaikan */ }
+            renderCatalog();
+        }
+        function toggleCatalogView() { setCatalogView(catalogView === 'grid' ? 'list' : 'grid'); }
+        function updateCatalogViewButtons() {
+            const on = "p-2.5 rounded-xl border border-emerald-600 bg-emerald-50 text-emerald-700 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600";
+            const off = "p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600";
+            const g = document.getElementById('catalog-view-grid'), l = document.getElementById('catalog-view-list');
+            if (g) { g.className = catalogView === 'grid' ? on : off; g.setAttribute('aria-pressed', catalogView === 'grid'); }
+            if (l) { l.className = catalogView === 'list' ? on : off; l.setAttribute('aria-pressed', catalogView === 'list'); }
+        }
+
+        let catalogListItems = [];
+        // Satu aksi tambah untuk baris daftar (klik / Enter): jasa -> Biaya Jasa, habis -> toast, selain itu -> keranjang
+        function activateCatalogRow(idx) {
+            const p = catalogListItems[idx];
+            if (!p) return;
+            if (p.isService) { addServiceToFee(p); return; }
+            if (p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
+            addToCart(p);
+        }
+        function onCatalogRowKey(e, idx) {
+            const row = e.currentTarget;
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); activateCatalogRow(idx); }
+            else if (e.key === 'ArrowDown' && row.nextElementSibling) { e.preventDefault(); row.nextElementSibling.focus(); }
+            else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (row.previousElementSibling) row.previousElementSibling.focus();
+                else document.getElementById('catalog-search').focus();
+            }
+        }
+
+        // Tabel daftar (seperti iPos "Daftar Item"): TIDAK menampilkan HPP / harga pokok / nilai stok.
+        function renderCatalogList(items) {
+            const box = document.getElementById("catalog-list");
+            const whMap = new Map();
+            products.forEach(p => (p.stockByWh || []).forEach(w => { if (!whMap.has(w.warehouse_id)) whMap.set(w.warehouse_id, w.name); }));
+            const whCols = Array.from(whMap.entries()).sort((a, b) => a[0] - b[0]);
+            const num = v => new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
+            const th = (t, right) => `<th class="${right ? 'text-right' : 'text-left'} px-2 py-2.5">${t}</th>`;
+            catalogListItems = items;
+            const rows = items.map((p, i) => {
+                const out = !p.isService && p.stock <= 0;
+                const low = !out && !p.isService && p.stock <= (p.min || 0);
+                const status = p.isService ? ['Jasa', 'bg-indigo-50 text-indigo-700'] : out ? ['Habis', 'bg-rose-50 text-rose-600'] : low ? ['Menipis', 'bg-amber-50 text-amber-700'] : ['Tersedia', 'bg-emerald-50 text-emerald-700'];
+                const whCells = whCols.map(([id]) => {
+                    const w = (p.stockByWh || []).find(x => String(x.warehouse_id) === String(id));
+                    return `<td class="px-2 py-2 text-right">${w ? escHtml(w.qty) : 0}</td>`;
+                }).join('');
+                return `<tr tabindex="0" onclick="activateCatalogRow(${i})" onkeydown="onCatalogRowKey(event, ${i})"
+                        class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
+                    <td class="px-2 py-2 font-mono font-bold">${escHtml(p.sku || '-')}</td>
+                    <td class="px-2 py-2 font-mono">${escHtml(p.barcode || '-')}</td>
+                    <td class="px-2 py-2 font-bold text-slate-800" style="white-space:normal;min-width:10rem">${escHtml(p.name)}</td>
+                    <td class="px-2 py-2 text-right font-bold">${p.isService ? '-' : escHtml(p.stock)}</td>
+                    <td class="px-2 py-2">${escHtml(p.unit || 'pcs')}</td>
+                    <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
+                    <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
+                    <td class="px-2 py-2">${escHtml(p.brand || '-')}</td>
+                    <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
+                    <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
+                    ${whCells}
+                    <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
+                    <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
+                    <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${status[1]}">${status[0]}</span></td>
+                </tr>`;
+            }).join('');
+            box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
+                <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
+                </tr></thead>
+                <tbody>${rows}</tbody></table>`;
+        }
+
         function renderCatalog() {
             const grid = document.getElementById("catalog-grid");
             grid.innerHTML = "";
+            updateCatalogViewButtons();
+            const listBox = document.getElementById("catalog-list");
+            const showList = catalogView === 'list';
+            grid.classList.toggle('hidden', showList);
+            listBox.classList.toggle('hidden', !showList);
             
             const filtered = products.filter(p => {
                 if (selectedCategory !== "Semua") {
@@ -1829,11 +2047,14 @@
                     ? "Produk tidak ditemukan"
                     : (selectedCategory !== "Semua" ? "Belum ada produk di kategori ini" : "Produk tidak ditemukan");
                 grid.innerHTML = `
-                    <div class="col-span-3 py-10 text-center text-slate-400 font-medium">
+                    <div class="col-span-full py-10 text-center text-slate-400 font-medium">
                         ${emptyMsg}
                     </div>
                 `;
                 renderCatalogPager(0, 0, 0, 0);
+                // daftar kosong: tampilkan pesan di area grid walau mode list
+                grid.classList.remove('hidden');
+                listBox.classList.add('hidden');
                 return;
             }
 
@@ -1844,64 +2065,72 @@
             const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
             const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
             renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
-            
+
+            if (showList) {
+                renderCatalogList(pageItems);
+                return;
+            }
+
             pageItems.forEach(p => {
                 const div = document.createElement("div");
                 // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
                 const isOutOfStock = !p.isService && p.stock <= 0;
-                div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm hover:shadow-md transition-shadow select-none cursor-pointer`;
+                div.className = `bg-white border border-slate-100 rounded-2xl p-4 shadow-sm select-none ${isOutOfStock ? 'cursor-not-allowed opacity-70' : 'hover:shadow-md transition-shadow cursor-pointer'}`;
                 if (isOutOfStock) {
-                    div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm select-none cursor-not-allowed`;
+                    div.title = "Stok di lokasi ini habis";
                 } else if (p.isService) {
                     div.title = "Klik untuk menambah ke Biaya Jasa";
                     div.onclick = () => addServiceToFee(p);
                 } else {
                     div.onclick = () => addToCart(p);
                 }
-                
-                const price = getProductPriceForActiveTier(p);
-                const formatRp = val => new Intl.NumberFormat('id-ID', {
-                    style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-                }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-                
-                const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
-                let imgUrl = p.image_url || (p.image_path && p.image_path.startsWith('http') ? p.image_path : '') || placeholderImg;
-                if (!p.image_url && !(p.image_path && p.image_path.startsWith('http'))) {
-                    imgUrl = placeholderImg;
-                }
-                
-                const locationText = p.rak ? (p.rakGudang ? p.rakGudang + ' - ' : '') + p.rak : '';
-                
-                div.innerHTML = `
-                    <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
-                        ${p.isService ? `
-                        <span class="bg-indigo-600/90 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
-                            Jasa
-                        </span>
-                        ` : `
-                        <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
-                            Stok: ${p.stock}
-                        </span>
-                        `}
-                        <img src="${imgUrl}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
-                        ${isOutOfStock ? `
-                        <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
-                            Habis
-                        </div>
-                        ` : ''}
-                    </div>
-                    <div class="p-3 text-left">
-                        <h4 class="text-xs font-bold text-slate-800 leading-tight truncate">${p.name}</h4>
-                        <div class="flex items-center justify-between mt-0.5">
-                            <span class="text-[9px] text-slate-400 font-bold block">${p.category || 'Umum'}</span>
-                            ${locationText ? `<span class="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">${locationText}</span>` : ''}
-                        </div>
-                        ${p.price_code ? `<span class="text-[10px] font-bold text-indigo-500 block mt-1">${p.price_code}</span>` : ''}
-                        <span class="text-xs font-extrabold text-emerald-700 block mt-2">${formatRp(price)}</span>
-                    </div>
-                `;
+                div.innerHTML = catalogCardHtml(p, isOutOfStock);
                 grid.appendChild(div);
             });
+        }
+
+        const escHtml = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const rpPlain = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
+
+        // Kartu produk (seperti kartu "Cari Barang" dasbor gudang). Harga Jual = SELALU tier 1 (t1);
+        // keranjang tetap memakai harga sesuai tab tier. Tanpa HPP.
+        function catalogCardHtml(p, isOutOfStock) {
+            const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
+            const hasImg = !!(p.image_url || (p.image_path && p.image_path.startsWith('http')));
+            const imgUrl = p.image_url || (hasImg ? p.image_path : placeholderImg);
+            const myWh = window.POS_USER_WAREHOUSE_ID;
+            const whChips = (p.stockByWh || []).map(w => {
+                const mine = myWh && String(w.warehouse_id) === String(myWh);
+                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}</span>`;
+            }).join('');
+            const stockLine = p.isService
+                ? `<span class="font-bold text-indigo-600">Jasa</span>`
+                : (isOutOfStock
+                    ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>`
+                    : `<span class="font-bold text-slate-800">Stok: ${escHtml(p.stock)} pcs</span>`);
+            return `
+                <div class="flex gap-3">
+                    <img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-sm font-bold text-slate-800 truncate">${escHtml(p.name)}</h4>
+                        <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
+                            <span class="font-mono font-bold text-slate-700">${escHtml(p.sku || '-')}</span>
+                            <span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.category || 'Umum')}</span>
+                            ${p.brand ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.brand)}</span>` : ''}
+                        </div>
+                        <div class="mt-1.5 text-[11px] text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${escHtml(p.barcode || '-')}</strong>${(p.barcodesList || []).length > 1 ? ` <span class="text-slate-400">+${p.barcodesList.length - 1}</span>` : ''}</div>
+                        <div class="flex flex-wrap items-center gap-x-3 mt-1 text-[11px]">
+                            <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${p.hetPrice !== null && p.hetPrice !== undefined ? rpPlain(p.hetPrice) : '-'}</strong></span>
+                            <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${rpPlain(p.t1)}</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2 mt-2 text-[11px]">
+                            ${stockLine}
+                            <span class="text-slate-300">|</span>
+                            <span class="text-slate-500">Rak: <strong>${escHtml(p.rak || '-')}</strong></span>
+                        </div>
+                        ${whChips ? `<div class="flex flex-wrap gap-1 mt-1.5">${whChips}</div>` : ''}
+                    </div>
+                </div>`;
         }
 
         // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,
@@ -2149,9 +2378,6 @@
             if (grp) grp.classList.toggle("hidden", mode !== 'install');
             const taxableRow = document.getElementById("pos-service-taxable-row");
             if (taxableRow) taxableRow.style.display = (mode === 'install') ? 'flex' : 'none';
-            // Toggle mechanic card: only show for install mode
-            const mc = document.getElementById("pos-mechanic-card");
-            if (mc) mc.classList.toggle("hidden", mode !== 'install');
             // D15: D8 - Mark JENIS MOTOR as required only in install mode
             const motorInput = document.getElementById("pos-motor-type");
             if (motorInput) motorInput.required = (mode === 'install');
@@ -2307,6 +2533,8 @@
             const taxLabel = document.getElementById("cart-tax-label");
             if (taxLabel) taxLabel.innerText = taxLabelText();
             document.getElementById("cart-total").innerText = formatRp(recTotal);
+            const topTotal = document.getElementById("pos-topbar-total");
+            if (topTotal) topTotal.innerText = formatRp(recTotal);
         }
 
         function setPaymentMethod(method) {
@@ -2589,6 +2817,8 @@
                 down_payment: downPayment,
                 notes: notes,
                 mechanic_id: selectedMechanic ? selectedMechanic.id : null,
+                cashier_id: selectedCashierId ? Number(selectedCashierId) : null,
+                order_label: ((typeof window.getActiveTabName === 'function' ? window.getActiveTabName() : '') || '').slice(0, 100) || null,
                 split_payments: isSplit ? splitPaymentAmounts.filter(s => parseInt(s.amount) > 0).map(s => ({
                     method: s.method,
                     amount: parseInt(s.amount)
@@ -2652,6 +2882,8 @@
                 document.getElementById("pos-motor-type").value = '';
                 document.getElementById("pos-phone").value = '';
                 selectedMechanic = null;
+                renderMechanicSelect();
+                selectedCashierId = CURRENT_USER_ID; renderCashierSelect();
                 setMode('purchase'); // R5: UI mode ikut kembali ke Beli Langsung
                 updateReceiptCustomerDisplay();
                 // R4b: dialog dibuka PALING AKHIR, setelah semua reset selesai, supaya tidak ada
@@ -2757,6 +2989,9 @@
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
                 _applyCustomer(t);
+                selectedMechanic = t.selectedMechanic || null;
+                selectedCashierId = t.cashierId || CURRENT_USER_ID;
+                renderMechanicSelect(); renderCashierSelect();
                 if (selectedCustomer && TIER_LABEL[selectedCustomer.tier]) {
                     window.activeTier = selectedCustomer.tier;
                     activeTier = selectedCustomer.tier;
@@ -2783,7 +3018,8 @@
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
                 t.serviceTaxable = window.posServiceTaxable !== false;
-                t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
+                t.selectedMechanic = selectedMechanic || null;
+                t.cashierId = selectedCashierId || null;
                 t.notes = (window.POS && window.POS.notes) || "";
                 _collectCustomer(t);
             }
@@ -2800,6 +3036,8 @@
                 setMode("purchase"); // R5: juga mengosongkan biaya jasa/nama/saklar PPN jasa
                 window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
                 _applyCustomer(null);
+                selectedMechanic = null; selectedCashierId = CURRENT_USER_ID;
+                renderMechanicSelect(); renderCashierSelect();
                 cart = [];
                 window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
@@ -2851,7 +3089,7 @@
             function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
@@ -2861,6 +3099,21 @@
                 if (typeof clearCart === "function") clearCart(silent === true);
                 if (typeof updateTotals === "function") updateTotals();
             }
+            // Ganti nama order (keputusan 3): nama per tab, ikut tersimpan di sessionStorage, dikirim sbg order_label
+            let renamingId = null;
+            function startRename(id) { renamingId = id; renderTabHeaders(); }
+            function cancelRename() { renamingId = null; renderTabHeaders(); }
+            function commitRename(id, value) {
+                if (renamingId !== id) return; // sudah diproses (blur setelah Enter/Esc)
+                renamingId = null;
+                const t = tabs.find(x => x.id === id);
+                const v = String(value || "").trim().slice(0, 100);
+                if (t && v) { t.name = v; _persist(); }
+                renderTabHeaders();
+            }
+            function renameActiveTab() { if (activeTabId) startRename(activeTabId); }
+            function getActiveTabName() { const t = tabs.find(x => x.id === activeTabId); return t ? t.name : ""; }
+
             function renderTabHeaders() {
                 const box = document.getElementById("tab-headers");
                 if (!box) return;
@@ -2872,11 +3125,46 @@
                     tabDiv.className = isActive
                         ? "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#006341] text-white shadow-sm transition-all cursor-pointer shrink-0"
                         : "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer shrink-0";
-                    tabDiv.onclick = () => switchTab(t.id);
+                    tabDiv.onclick = () => { if (t.id !== activeTabId) switchTab(t.id); };
+                    tabDiv.ondblclick = (e) => { e.stopPropagation(); startRename(t.id); };
+
+                    if (renamingId === t.id) {
+                        // Ganti nama inline: Enter/blur = simpan, Esc = batal
+                        const input = document.createElement("input");
+                        input.type = "text";
+                        input.id = "tab-rename-input";
+                        input.maxLength = 100;
+                        input.value = t.name;
+                        input.setAttribute("aria-label", "Nama order");
+                        input.className = "w-24 bg-white text-slate-800 text-xs font-bold rounded-md px-1.5 py-0.5 border border-emerald-600 focus:outline-none";
+                        input.onclick = (e) => e.stopPropagation();
+                        input.ondblclick = (e) => e.stopPropagation();
+                        // jangan biarkan penangkap barcode / pintasan global ikut memproses ketikan
+                        input.onkeydown = (e) => {
+                            e.stopPropagation();
+                            if (e.key === "Enter") { e.preventDefault(); commitRename(t.id, input.value); }
+                            else if (e.key === "Escape") { e.preventDefault(); cancelRename(); }
+                        };
+                        input.onblur = () => commitRename(t.id, input.value);
+                        tabDiv.appendChild(input);
+                        box.appendChild(tabDiv);
+                        setTimeout(() => { input.focus(); input.select(); }, 0);
+                        return;
+                    }
 
                     const labelSpan = document.createElement("span");
                     labelSpan.textContent = t.name;
+                    labelSpan.title = "Klik dua kali untuk mengganti nama";
                     tabDiv.appendChild(labelSpan);
+
+                    const editBtn = document.createElement("button");
+                    editBtn.type = "button";
+                    editBtn.title = "Ganti nama order (F7)";
+                    editBtn.setAttribute("aria-label", "Ganti nama order");
+                    editBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>`;
+                    editBtn.className = isActive ? "text-white/80 hover:text-white cursor-pointer" : "text-slate-400 hover:text-slate-700 cursor-pointer";
+                    editBtn.onclick = (e) => { e.stopPropagation(); if (t.id !== activeTabId) switchTab(t.id); startRename(t.id); };
+                    tabDiv.appendChild(editBtn);
 
                     const closeBtn = document.createElement("button");
                     closeBtn.type = "button";
@@ -2925,7 +3213,58 @@
             window.closeActiveTab = closeActiveTab;
             window.resetActiveTab = resetActiveTab;
             window.renderTabHeaders = renderTabHeaders;
+            window.renameActiveTab = renameActiveTab;
+            window.getActiveTabName = getActiveTabName;
         })();
+
+        // ── Pintasan keyboard ──
+        // Tombol F selalu aktif (kecuali ada modal terbuka); tombol polos (End) diabaikan saat fokus di input.
+        // preventDefault hanya untuk tombol yang ditangani; F5 sengaja tidak dipakai (muat ulang browser).
+        function closeOpenModal() {
+            const m = [['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]];
+            for (const [id, fn] of m) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) { fn(); return true; }
+            }
+            return false;
+        }
+        function focusField(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.scrollIntoView({ block: 'nearest' });
+            el.focus();
+            if (el.select) el.select();
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                if (closeOpenModal()) e.preventDefault();
+                return;
+            }
+            if (currentView !== 'transaksi' || isModalOpen()) return;
+            if (!document.getElementById('return-modal').classList.contains('hidden')) return;
+
+            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'h' || e.key === 'H')) {
+                e.preventDefault(); showView('riwayat'); return;
+            }
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+            switch (e.key) {
+                case 'F2': e.preventDefault(); focusField('catalog-search'); break;
+                case 'F3': e.preventDefault(); focusField('pos-customer-search'); break;
+                case 'F4': e.preventDefault(); focusField('pos-mechanic-select'); break;
+                case 'F6': e.preventDefault(); toggleCatalogView(); break;
+                case 'F7': e.preventDefault(); if (typeof window.renameActiveTab === 'function') window.renameActiveTab(); break;
+                case 'F8': e.preventDefault(); if (typeof window.openTab === 'function') window.openTab(); break;
+                case 'F9': e.preventDefault(); processCheckout(); break;
+                case 'End':
+                    if (isProtectedInput(document.activeElement)) return;
+                    e.preventDefault(); processCheckout(); break;
+            }
+        });
+
+        // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
+        loadPosContext();
+        showView(location.hash === '#transaksi' ? 'transaksi' : 'riwayat');
     </script>
 
     <!-- Retur Produk dari Konsumen (B2) -->
