@@ -2819,6 +2819,9 @@ class WarehouseController extends Controller
                     // E2-14: HARGA MODAL → hpp (reference cost, not a selling tier)
                     if ($isDefault) {
                         $product->hpp = $vRow['harga_modal'] ?? 0;
+                        if (($vRow['harga_het'] ?? null) !== null) {
+                            $product->het_price = $vRow['harga_het'];
+                        }
                         $product->price_tier_1 = $t1;
                         $product->price_tier_2 = $t2;
                         $product->price_tier_3 = $t3;

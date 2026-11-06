@@ -366,6 +366,10 @@
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tier 4: Dealer Resmi (Rp)</label>
                                     <input type="number" id="prod-t4" placeholder="Contoh: 135000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
+                                    <input type="number" id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                </div>
                             </div>
                         </div>
 
@@ -2680,6 +2684,7 @@
             document.getElementById('prod-t2').value = p.price_tier_2 ? Math.round(parseFloat(p.price_tier_2)) : '';
             document.getElementById('prod-t3').value = p.price_tier_3 ? Math.round(parseFloat(p.price_tier_3)) : '';
             document.getElementById('prod-t4').value = p.price_tier_4 ? Math.round(parseFloat(p.price_tier_4)) : '';
+            document.getElementById('prod-het').value = p.het_price ? Math.round(parseFloat(p.het_price)) : '';
 
             resetUnitConversionRows();
             (p.unit_conversions || []).forEach(uc => {
@@ -2758,6 +2763,7 @@
                 price_tier_2: parseFloat(t2),
                 price_tier_3: parseFloat(t3),
                 price_tier_4: parseFloat(t4),
+                het_price: document.getElementById('prod-het').value === '' ? null : parseFloat(document.getElementById('prod-het').value),
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: isAlertFlagged ? '1' : '0',
                 specification: specification || null,

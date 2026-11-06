@@ -76,6 +76,7 @@ class ProductController extends Controller
             'price_tier_2' => 'required|numeric|min:0',
             'price_tier_3' => 'required|numeric|min:0',
             'price_tier_4' => 'required|numeric|min:0',
+            'het_price' => 'nullable|numeric|min:0',
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
@@ -268,6 +269,7 @@ class ProductController extends Controller
             'price_tier_2' => 'sometimes|numeric|min:0',
             'price_tier_3' => 'sometimes|numeric|min:0',
             'price_tier_4' => 'sometimes|numeric|min:0',
+            'het_price' => 'sometimes|nullable|numeric|min:0',
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
@@ -480,8 +482,27 @@ class ProductController extends Controller
 
     private function safeProducts($products, ?Request $request = null): array
     {
-        return $products->map(function ($product) use ($request) {
+        // K26: satu query grup untuk seluruh halaman -> stok per gudang (tanpa N+1).
+        $warehouses = \App\Models\Warehouse::orderBy('id')->get(['id', 'name']);
+        $qtyMap = \App\Models\StockBatch::whereIn('product_id', $products->pluck('id'))
+            ->where('quantity_remaining', '>', 0)
+            ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id', 'warehouse_id')->get()
+            ->groupBy('product_id');
+        $myWarehouse = $request?->user()?->warehouse_id;
+
+        return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse) {
             $data = $this->safeProduct($product, $request);
+            $rows = $qtyMap->get($product->id, collect());
+            $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;
+            $data['stock_by_warehouse'] = $warehouses->map(fn ($w) => [
+                'warehouse_id' => $w->id,
+                'name' => $w->name,
+                'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
+            ])->values()->all();
+            $data['saleable_stock'] = (float) ($myWarehouse
+                ? $rows->where('warehouse_id', $myWarehouse)->sum('qty')
+                : $rows->sum('qty'));
             // Compute bundle stock if applicable
             if (isset($data['bundle']) && $data['bundle'] && !empty($data['bundle']['components'])) {
                 $minStock = null;
@@ -530,6 +551,15 @@ class ProductController extends Controller
                 }
             }
             unset($detail);
+        }
+
+        // K26: biaya batch stok komponen bundle tidak boleh sampai ke non-admin.
+        foreach ($data['bundle']['components'] ?? [] as $i => $comp) {
+            foreach ($comp['component_product']['stock_batches'] ?? [] as $j => $batch) {
+                unset($data['bundle']['components'][$i]['component_product']['stock_batches'][$j]['purchase_price'],
+                    $data['bundle']['components'][$i]['component_product']['stock_batches'][$j]['unit_cost']);
+            }
+            unset($data['bundle']['components'][$i]['component_product']['hpp'], $data['bundle']['components'][$i]['component_product']['hpp_encrypted']);
         }
 
         if (isset($data['suppliers']) && is_array($data['suppliers'])) {
