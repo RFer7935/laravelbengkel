@@ -23,7 +23,7 @@ class Product extends Model
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
         'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path',
-        'hpp_method', 'is_sellable',
+        'hpp_method', 'is_sellable', 'het_price',
     ];
 
     protected $casts = [
@@ -31,6 +31,7 @@ class Product extends Model
         'price_tier_2' => 'decimal:2',
         'price_tier_3' => 'decimal:2',
         'price_tier_4' => 'decimal:2',
+        'het_price' => 'decimal:2',
         'min_stock_threshold' => 'integer',
         'is_flagged_for_alert' => 'boolean',
         'is_tax_exempt' => 'boolean',

@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notifiable;
 
 use App\Traits\Auditable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active', 'last_activity_at', 'void_pin'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role_id', 'is_active', 'last_activity_at', 'void_pin', 'warehouse_id'])]
 #[Hidden(['password', 'remember_token', 'void_pin'])]
 class User extends Authenticatable
 {
@@ -25,6 +25,11 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function employee(): HasOne

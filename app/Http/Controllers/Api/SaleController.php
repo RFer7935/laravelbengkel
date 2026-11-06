@@ -40,7 +40,7 @@ class SaleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Sale::with(['customer', 'cashier', 'mechanic', 'items.product', 'items.itemBatches'])
+        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product', 'items.itemBatches'])
             ->selectRaw(
                 '*, COALESCE((SELECT SUM(ri.quantity_returned)
                     FROM returns r
@@ -63,6 +63,14 @@ class SaleController extends Controller
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('q')) {
+            $like = '%' . addcslashes($request->input('q'), '%_\\') . '%';
+            $query->where(fn ($w) => $w->where('invoice_number', 'like', $like)
+                ->orWhere('customer_name', 'like', $like)
+                ->orWhere('order_label', 'like', $like)
+                ->orWhere('plate_number', 'like', $like));
         }
 
                 // C11: Pegawai may only see sales where mechanic_id = their own employee id
@@ -125,6 +133,8 @@ class SaleController extends Controller
                 'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
                 'customer_phone' => $sale->customer_phone,
                 'cashier_name' => $sale->cashier?->name ?? 'Tidak diketahui',
+                'created_by_name' => $sale->creator?->name,
+                'order_label' => $sale->order_label,
                 'mechanic_id' => $sale->mechanic_id,
                 'mechanic_name' => $sale->mechanic?->name ?? null,
                 'plate_number' => $sale->plate_number,
@@ -132,6 +142,7 @@ class SaleController extends Controller
                 'items' => $items,
                 'subtotal' => (float) $sale->subtotal,
                 'discount_amount' => (float) $sale->discount_amount,
+                'tax_mode' => $sale->tax_mode,
                 'tax_amount' => (float) $sale->tax_amount,
                 'grand_total' => (float) $sale->grand_total,
                 'payment_method' => $sale->payment_method,
@@ -151,6 +162,29 @@ class SaleController extends Controller
         });
 
         return response()->json($sales);
+    }
+
+    /**
+     * K26: konteks kasir POS — pengguna login, daftar kasir se-lokasi, daftar gudang.
+     */
+    public function posContext(Request $request): JsonResponse
+    {
+        $user = $request->user()->load('warehouse');
+        $cashiers = User::where('is_active', true)
+            ->whereHas('role', fn ($q) => $q->where('name', 'kasir'))
+            ->when($user->warehouse_id, fn ($q) => $q->where('warehouse_id', $user->warehouse_id))
+            ->orderBy('name')->get(['id', 'name', 'username']);
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'warehouse_id' => $user->warehouse_id,
+                'warehouse_name' => $user->warehouse?->name,
+            ],
+            'cashiers' => $cashiers,
+            'warehouses' => \App\Models\Warehouse::orderBy('id')->get(['id', 'name']),
+        ]);
     }
 
     /**
@@ -236,7 +270,25 @@ class SaleController extends Controller
             'split_payments' => 'nullable|array',
             'split_payments.*.method' => 'required|in:cash,debit,kredit',
             'split_payments.*.amount' => 'required|numeric|min:0',
+            'cashier_id' => 'nullable|integer|exists:users,id',
+            'order_label' => 'nullable|string|max:100',
         ]);
+
+        // K26: kasir pilihan harus kasir aktif di lokasi yang sama dengan pengguna login.
+        $actor = $request->user();
+        $cashierId = $actor?->id;
+        if (!empty($validated['cashier_id']) && (int) $validated['cashier_id'] !== $actor?->id) {
+            $picked = User::with('role')->find($validated['cashier_id']);
+            $okRole = $picked && $picked->is_active && $picked->hasRole('kasir');
+            $okLoc = $picked && (!$actor?->warehouse_id || $picked->warehouse_id === $actor->warehouse_id);
+            if (!$okRole || !$okLoc) {
+                return response()->json([
+                    'message' => 'Kasir yang dipilih harus berperan kasir, aktif, dan berada di lokasi yang sama.',
+                    'errors' => ['cashier_id' => ['Kasir tidak valid untuk lokasi ini.']],
+                ], 422);
+            }
+            $cashierId = $picked->id;
+        }
 
         // C19: QRIS payment rejected up front with 422
         if ($validated['payment_method'] === 'qris') {
@@ -270,7 +322,7 @@ class SaleController extends Controller
         }
 
         try {
-            return DB::transaction(function () use ($validated, $request) {
+            return DB::transaction(function () use ($validated, $request, $cashierId) {
                 $invoiceNumber = 'INV-' . now()->format('Ymd') . '-' . strtoupper(uniqid());
 
                 // Calculate totals
@@ -513,7 +565,9 @@ class SaleController extends Controller
                     'customer_id' => $validated['customer_id'] ?? null,
                     'customer_name' => $validated['customer_name'] ?? null,
                     'customer_phone' => $validated['customer_phone'] ?? null,
-                    'cashier_id' => Auth::id(),
+                    'cashier_id' => $cashierId,
+                    'created_by' => Auth::id(),
+                    'order_label' => $validated['order_label'] ?? null,
                     'mechanic_id' => $validated['mechanic_id'] ?? null,
                     'plate_number' => $validated['plate_number'] ?? null,
                     'motorcycle_type' => $validated['motorcycle_type'] ?? null,
@@ -544,7 +598,7 @@ class SaleController extends Controller
                     $saleItem = $sale->items()->create($itemData);
 
                     $product = Product::findOrFail($itemData['product_id']);
-                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
+                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem, $request->user()?->warehouse_id);
                 }
 
                 // D7: WIP journal for install mode (in_progress sales)
@@ -573,7 +627,7 @@ class SaleController extends Controller
             ], 500);
         } catch (\RuntimeException $e) {
             // C23: Stok tidak cukup → 422, bukan 500
-            if (str_contains($e->getMessage(), 'tidak mencukupi')) {
+            if (str_contains($e->getMessage(), 'tidak mencukupi') || str_contains($e->getMessage(), 'tidak cukup.')) {
                 return response()->json([
                     'message' => $e->getMessage(),
                     'error_code' => 'insufficient_stock',
