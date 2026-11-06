@@ -2689,6 +2689,7 @@
                 notes: notes,
                 mechanic_id: selectedMechanic ? selectedMechanic.id : null,
                 cashier_id: selectedCashierId ? Number(selectedCashierId) : null,
+                order_label: ((typeof window.getActiveTabName === 'function' ? window.getActiveTabName() : '') || '').slice(0, 100) || null,
                 split_payments: isSplit ? splitPaymentAmounts.filter(s => parseInt(s.amount) > 0).map(s => ({
                     method: s.method,
                     amount: parseInt(s.amount)
@@ -2969,6 +2970,21 @@
                 if (typeof clearCart === "function") clearCart(silent === true);
                 if (typeof updateTotals === "function") updateTotals();
             }
+            // Ganti nama order (keputusan 3): nama per tab, ikut tersimpan di sessionStorage, dikirim sbg order_label
+            let renamingId = null;
+            function startRename(id) { renamingId = id; renderTabHeaders(); }
+            function cancelRename() { renamingId = null; renderTabHeaders(); }
+            function commitRename(id, value) {
+                if (renamingId !== id) return; // sudah diproses (blur setelah Enter/Esc)
+                renamingId = null;
+                const t = tabs.find(x => x.id === id);
+                const v = String(value || "").trim().slice(0, 100);
+                if (t && v) { t.name = v; _persist(); }
+                renderTabHeaders();
+            }
+            function renameActiveTab() { if (activeTabId) startRename(activeTabId); }
+            function getActiveTabName() { const t = tabs.find(x => x.id === activeTabId); return t ? t.name : ""; }
+
             function renderTabHeaders() {
                 const box = document.getElementById("tab-headers");
                 if (!box) return;
@@ -2980,11 +2996,46 @@
                     tabDiv.className = isActive
                         ? "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#006341] text-white shadow-sm transition-all cursor-pointer shrink-0"
                         : "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer shrink-0";
-                    tabDiv.onclick = () => switchTab(t.id);
+                    tabDiv.onclick = () => { if (t.id !== activeTabId) switchTab(t.id); };
+                    tabDiv.ondblclick = (e) => { e.stopPropagation(); startRename(t.id); };
+
+                    if (renamingId === t.id) {
+                        // Ganti nama inline: Enter/blur = simpan, Esc = batal
+                        const input = document.createElement("input");
+                        input.type = "text";
+                        input.id = "tab-rename-input";
+                        input.maxLength = 100;
+                        input.value = t.name;
+                        input.setAttribute("aria-label", "Nama order");
+                        input.className = "w-28 bg-white text-slate-800 text-xs font-bold rounded-md px-1.5 py-0.5 border border-emerald-600 focus:outline-none";
+                        input.onclick = (e) => e.stopPropagation();
+                        input.ondblclick = (e) => e.stopPropagation();
+                        // jangan biarkan penangkap barcode / pintasan global ikut memproses ketikan
+                        input.onkeydown = (e) => {
+                            e.stopPropagation();
+                            if (e.key === "Enter") { e.preventDefault(); commitRename(t.id, input.value); }
+                            else if (e.key === "Escape") { e.preventDefault(); cancelRename(); }
+                        };
+                        input.onblur = () => commitRename(t.id, input.value);
+                        tabDiv.appendChild(input);
+                        box.appendChild(tabDiv);
+                        setTimeout(() => { input.focus(); input.select(); }, 0);
+                        return;
+                    }
 
                     const labelSpan = document.createElement("span");
                     labelSpan.textContent = t.name;
+                    labelSpan.title = "Klik dua kali untuk mengganti nama";
                     tabDiv.appendChild(labelSpan);
+
+                    const editBtn = document.createElement("button");
+                    editBtn.type = "button";
+                    editBtn.title = "Ganti nama order (F7)";
+                    editBtn.setAttribute("aria-label", "Ganti nama order");
+                    editBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>`;
+                    editBtn.className = isActive ? "text-white/80 hover:text-white cursor-pointer" : "text-slate-400 hover:text-slate-700 cursor-pointer";
+                    editBtn.onclick = (e) => { e.stopPropagation(); if (t.id !== activeTabId) switchTab(t.id); startRename(t.id); };
+                    tabDiv.appendChild(editBtn);
 
                     const closeBtn = document.createElement("button");
                     closeBtn.type = "button";
@@ -3033,6 +3084,8 @@
             window.closeActiveTab = closeActiveTab;
             window.resetActiveTab = resetActiveTab;
             window.renderTabHeaders = renderTabHeaders;
+            window.renameActiveTab = renameActiveTab;
+            window.getActiveTabName = getActiveTabName;
         })();
 
         // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
