@@ -416,6 +416,19 @@
             </div>
 
         </div>
+
+        <!-- Bilah petunjuk pintasan (seperti footer iPos) -->
+        <div id="pos-hint-bar" class="sticky bottom-0 bg-white border-t border-slate-100 px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-wrap gap-4">
+            <span><b class="text-slate-700">F2</b> Cari barang</span>
+            <span><b class="text-slate-700">F3</b> Pelanggan</span>
+            <span><b class="text-slate-700">F4</b> Montir</span>
+            <span><b class="text-slate-700">F6</b> Grid/Daftar</span>
+            <span><b class="text-slate-700">F7</b> Ganti nama order</span>
+            <span><b class="text-slate-700">F8</b> Order baru</span>
+            <span><b class="text-slate-700">F9</b> / <b class="text-slate-700">End</b> Bayar</span>
+            <span><b class="text-slate-700">Esc</b> Tutup</span>
+            <span><b class="text-slate-700">Alt+H</b> Riwayat</span>
+        </div>
         </div> <!-- End of #view-transaksi -->
     </main>
 
@@ -901,7 +914,7 @@
                             <td class="py-3 pr-3 text-slate-600">${fmtDate(s.created_at)}</td>
                             <td class="py-3 pr-3 text-slate-600" data-field="customer_name" data-value="${esc(s.customer_name)}">${esc(s.customer_name || 'Umum')}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || (s.mechanic && s.mechanic.name) || '-')}</td>
-                            <td class="py-3 pr-3 text-slate-600 max-w-[14rem] truncate" title="${esc(keterangan)}">${esc(keterangan)}</td>
+                            <td class="py-3 pr-3 text-slate-600 truncate" style="max-width:14rem" title="${esc(keterangan)}">${esc(keterangan)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(s.cashier_name || (s.cashier && s.cashier.name) || '-')}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(s.created_by_name || '-')}</td>
@@ -1977,7 +1990,7 @@
                         class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
                     <td class="px-2 py-2 font-mono font-bold">${escHtml(p.sku || '-')}</td>
                     <td class="px-2 py-2 font-mono">${escHtml(p.barcode || '-')}</td>
-                    <td class="px-2 py-2 font-bold text-slate-800 whitespace-normal min-w-[10rem]">${escHtml(p.name)}</td>
+                    <td class="px-2 py-2 font-bold text-slate-800" style="white-space:normal;min-width:10rem">${escHtml(p.name)}</td>
                     <td class="px-2 py-2 text-right font-bold">${p.isService ? '-' : escHtml(p.stock)}</td>
                     <td class="px-2 py-2">${escHtml(p.unit || 'pcs')}</td>
                     <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
@@ -1986,7 +1999,7 @@
                     <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
                     <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
                     ${whCells}
-                    <td class="px-2 py-2 whitespace-normal min-w-[8rem]">${escHtml(p.notes || '')}</td>
+                    <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
                     <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
                     <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${status[1]}">${status[0]}</span></td>
                 </tr>`;
@@ -3123,7 +3136,7 @@
                         input.maxLength = 100;
                         input.value = t.name;
                         input.setAttribute("aria-label", "Nama order");
-                        input.className = "w-28 bg-white text-slate-800 text-xs font-bold rounded-md px-1.5 py-0.5 border border-emerald-600 focus:outline-none";
+                        input.className = "w-24 bg-white text-slate-800 text-xs font-bold rounded-md px-1.5 py-0.5 border border-emerald-600 focus:outline-none";
                         input.onclick = (e) => e.stopPropagation();
                         input.ondblclick = (e) => e.stopPropagation();
                         // jangan biarkan penangkap barcode / pintasan global ikut memproses ketikan
@@ -3203,6 +3216,51 @@
             window.renameActiveTab = renameActiveTab;
             window.getActiveTabName = getActiveTabName;
         })();
+
+        // ── Pintasan keyboard ──
+        // Tombol F selalu aktif (kecuali ada modal terbuka); tombol polos (End) diabaikan saat fokus di input.
+        // preventDefault hanya untuk tombol yang ditangani; F5 sengaja tidak dipakai (muat ulang browser).
+        function closeOpenModal() {
+            const m = [['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]];
+            for (const [id, fn] of m) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) { fn(); return true; }
+            }
+            return false;
+        }
+        function focusField(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.scrollIntoView({ block: 'nearest' });
+            el.focus();
+            if (el.select) el.select();
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                if (closeOpenModal()) e.preventDefault();
+                return;
+            }
+            if (currentView !== 'transaksi' || isModalOpen()) return;
+            if (!document.getElementById('return-modal').classList.contains('hidden')) return;
+
+            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'h' || e.key === 'H')) {
+                e.preventDefault(); showView('riwayat'); return;
+            }
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+            switch (e.key) {
+                case 'F2': e.preventDefault(); focusField('catalog-search'); break;
+                case 'F3': e.preventDefault(); focusField('pos-customer-search'); break;
+                case 'F4': e.preventDefault(); focusField('pos-mechanic-select'); break;
+                case 'F6': e.preventDefault(); toggleCatalogView(); break;
+                case 'F7': e.preventDefault(); if (typeof window.renameActiveTab === 'function') window.renameActiveTab(); break;
+                case 'F8': e.preventDefault(); if (typeof window.openTab === 'function') window.openTab(); break;
+                case 'F9': e.preventDefault(); processCheckout(); break;
+                case 'End':
+                    if (isProtectedInput(document.activeElement)) return;
+                    e.preventDefault(); processCheckout(); break;
+            }
+        });
 
         // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
         loadPosContext();
