@@ -40,7 +40,7 @@ class SaleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Sale::with(['customer', 'cashier', 'mechanic', 'items.product', 'items.itemBatches'])
+        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product', 'items.itemBatches'])
             ->selectRaw(
                 '*, COALESCE((SELECT SUM(ri.quantity_returned)
                     FROM returns r
@@ -63,6 +63,14 @@ class SaleController extends Controller
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('q')) {
+            $like = '%' . addcslashes($request->input('q'), '%_\\') . '%';
+            $query->where(fn ($w) => $w->where('invoice_number', 'like', $like)
+                ->orWhere('customer_name', 'like', $like)
+                ->orWhere('order_label', 'like', $like)
+                ->orWhere('plate_number', 'like', $like));
         }
 
                 // C11: Pegawai may only see sales where mechanic_id = their own employee id
@@ -125,6 +133,8 @@ class SaleController extends Controller
                 'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
                 'customer_phone' => $sale->customer_phone,
                 'cashier_name' => $sale->cashier?->name ?? 'Tidak diketahui',
+                'created_by_name' => $sale->creator?->name,
+                'order_label' => $sale->order_label,
                 'mechanic_id' => $sale->mechanic_id,
                 'mechanic_name' => $sale->mechanic?->name ?? null,
                 'plate_number' => $sale->plate_number,
@@ -151,6 +161,29 @@ class SaleController extends Controller
         });
 
         return response()->json($sales);
+    }
+
+    /**
+     * K26: konteks kasir POS — pengguna login, daftar kasir se-lokasi, daftar gudang.
+     */
+    public function posContext(Request $request): JsonResponse
+    {
+        $user = $request->user()->load('warehouse');
+        $cashiers = User::where('is_active', true)
+            ->whereHas('role', fn ($q) => $q->where('name', 'kasir'))
+            ->when($user->warehouse_id, fn ($q) => $q->where('warehouse_id', $user->warehouse_id))
+            ->orderBy('name')->get(['id', 'name', 'username']);
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'warehouse_id' => $user->warehouse_id,
+                'warehouse_name' => $user->warehouse?->name,
+            ],
+            'cashiers' => $cashiers,
+            'warehouses' => \App\Models\Warehouse::orderBy('id')->get(['id', 'name']),
+        ]);
     }
 
     /**
