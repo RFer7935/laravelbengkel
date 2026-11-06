@@ -44,6 +44,8 @@ class Sale extends Model
         'void_reason',
         'voided_by',
         'voided_at',
+        'order_label',
+        'created_by',
     ];
 
     protected $casts = [
@@ -83,6 +85,11 @@ class Sale extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function mechanic(): BelongsTo
