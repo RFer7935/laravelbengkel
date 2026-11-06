@@ -123,70 +123,9 @@
         <!-- Content Body (2-Column Layout) -->
         <div class="p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
-            <!-- LEFT COLUMN: Customer Info, Mechanics & Product Catalog (8/12 width) -->
+            <!-- LEFT COLUMN: Product Catalog (8/12 width) -->
             <div class="lg:col-span-8 space-y-6">
                 
-                <!-- TOP ROW: Customer Info & Mechanics side-by-side -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                <!-- Card 1: Informasi Pelanggan -->
-                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-2 mb-6">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                        </svg>
-                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Informasi Pelanggan</h2>
-                    </div>
-
-                    <!-- Tabs -->
-                    <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400 whitespace-nowrap -mx-6 px-6 overflow-x-auto">
-                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">Umum</button>
-                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Bengkel</button>
-                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Langganan</button>
-                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Dealer</button>
-                    </div>
-
-                    <!-- Inputs -->
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Pelanggan</label>
-                            <input type="text" id="pos-customer-name" placeholder="Contoh: Budi Santoso" 
-                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
-                        </div>
-                        <!-- Customer Picker (search + dropdown) -->
-                        <div id="pos-customer-picker" class="relative">
-                            <input type="text" id="pos-customer-search" placeholder="Cari pelanggan..."
-                                oninput="onCustomerSearch()"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
-                            <button type="button" id="pos-customer-clear" onclick="clearCustomer()"
-                                class="absolute right-3 top-1/2 -translate-y-1/2 hidden text-slate-400 hover:text-slate-600 focus:outline-none">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                            <div id="customer-dropdown" class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
-                                <!-- matching customers rendered here -->
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Plat Nomor</label>
-                            <input type="text" id="pos-plate-number" placeholder="Contoh: B 1234 ABC" required
-                                class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 tracking-wider">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Telepon <span class="text-slate-300 font-normal normal-case">(opsional)</span></label>
-                            <input type="tel" id="pos-phone" placeholder="Contoh: 0812-3456-7890"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor <span class="text-rose-500">*</span></label>
-                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" required
-                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
-                        </div>
-                    </div>
-                </div>
-
-                </div> <!-- End of TOP ROW: Customer Info & Mechanics -->
 
                 <!-- BOTTOM ROW: Product Catalog -->
                 <!-- Product Catalog Main Card -->
@@ -259,6 +198,63 @@
                     <!-- Cart Item List -->
                     <div id="cart-items-container" class="space-y-4 max-h-80 overflow-y-auto mb-6 pr-1">
                         <!-- Populated dynamically -->
+                    </div>
+
+                    <!-- Informasi Pelanggan (di dalam keranjang, di bawah daftar item) -->
+                    <div id="pos-customer-card" class="border-t border-slate-100 pt-5 mb-6">
+                    <div class="flex items-center gap-2 mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                        </svg>
+                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Informasi Pelanggan</h2>
+                    </div>
+
+                    <!-- Tabs -->
+                    <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400 whitespace-nowrap -mx-6 px-6 overflow-x-auto">
+                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">Umum</button>
+                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Bengkel</button>
+                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Langganan</button>
+                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Dealer</button>
+                    </div>
+
+                    <!-- Inputs -->
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nama Pelanggan</label>
+                            <input type="text" id="pos-customer-name" placeholder="Contoh: Budi Santoso" 
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                        </div>
+                        <!-- Customer Picker (search + dropdown) -->
+                        <div id="pos-customer-picker" class="relative">
+                            <input type="text" id="pos-customer-search" placeholder="Cari pelanggan..."
+                                oninput="onCustomerSearch()"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                            <button type="button" id="pos-customer-clear" onclick="clearCustomer()"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 hidden text-slate-400 hover:text-slate-600 focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                            <div id="customer-dropdown" class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                <!-- matching customers rendered here -->
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Plat Nomor</label>
+                            <input type="text" id="pos-plate-number" placeholder="Contoh: B 1234 ABC" required
+                                class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 tracking-wider">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Telepon <span class="text-slate-300 font-normal normal-case">(opsional)</span></label>
+                            <input type="tel" id="pos-phone" placeholder="Contoh: 0812-3456-7890"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jenis Motor <span class="text-rose-500">*</span></label>
+                            <input type="text" id="pos-motor-type" placeholder="Contoh: Honda Vario 150" required
+                                class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
+                        </div>
+                    </div>
                     </div>
 
                     <!-- Totals and discount section -->
