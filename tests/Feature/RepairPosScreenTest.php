@@ -288,14 +288,12 @@ class RepairPosScreenTest extends TestCase
             'Mechanic filter should check position includes mekanik');
         $this->assertStringContainsString("pos.includes('montir')", $html,
             'Mechanic filter should check position includes montir');
-        $this->assertStringContainsString("hasCommission", $html,
+        $this->assertStringContainsString("commission_percent", $html,
             'Mechanic filter should check commission_percent > 0');
 
-        // Verify initials circle is used instead of Unsplash images
-        $this->assertStringContainsString('getInitialsCircle', $html,
-            'Mechanic card should use initials circle avatar helper');
-        $this->assertStringContainsString('rounded-full', $html,
-            'Avatar should be a round circle');
+        // K27: kartu montir diganti select (tanpa avatar/Unsplash)
+        $this->assertStringContainsString('id="pos-mechanic-select"', $html,
+            'Montir kini dipilih lewat select');
 
         // Verify old Unsplash image URL patterns are NOT present
         $this->assertStringNotContainsString('images.unsplash.com', $html,
