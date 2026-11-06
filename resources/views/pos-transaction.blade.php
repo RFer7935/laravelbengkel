@@ -1790,7 +1790,7 @@
             return (!document.getElementById("split-modal").classList.contains("hidden"))
                 || (!document.getElementById("receipt-modal").classList.contains("hidden"))
                 || (!document.getElementById("void-modal").classList.contains("hidden"))
-                || document.body.classList.contains("swal2-shown"); // R4: dialog SweetAlert terbuka
+                || (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains("swal2-toast")); // R4: dialog SweetAlert terbuka (toast tidak dihitung)
         }
 
         // Apakah fokus sedang di elemen teks/form yang harus dilindungi dari scan?
