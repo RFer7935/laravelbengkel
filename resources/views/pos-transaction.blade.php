@@ -131,8 +131,9 @@
                 <!-- Product Catalog Main Card -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     
-                    <!-- Search Input -->
-                    <div class="relative flex items-center mb-4">
+                    <!-- Search Input + toggle Grid/List -->
+                    <div class="flex items-center gap-2 mb-4">
+                    <div class="relative flex items-center flex-1 min-w-0">
                         <span class="absolute left-4 text-slate-400">
                             <!-- Search Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -150,6 +151,15 @@
                             </svg>
                         </button>
                     </div>
+                    <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Tampilan katalog">
+                        <button type="button" id="catalog-view-grid" onclick="setCatalogView('grid')" title="Tampilan kartu (F6)" aria-label="Tampilan kartu" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25a2.25 2.25 0 0 1-2.25-2.25v-2.25Z" /></svg>
+                        </button>
+                        <button type="button" id="catalog-view-list" onclick="setCatalogView('list')" title="Tampilan daftar (F6)" aria-label="Tampilan daftar" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /></svg>
+                        </button>
+                    </div>
+                    </div>
 
                     <!-- Category Pills -->
                     <div id="category-pills" class="flex gap-2 overflow-x-auto pb-2 mb-5 select-none">
@@ -160,6 +170,9 @@
                     <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <!-- Loaded dynamically -->
                     </div>
+
+                    <!-- Product List (mode daftar, tanpa HPP) -->
+                    <div id="catalog-list" class="hidden overflow-x-auto"></div>
 
                     <!-- Catalog Pager (24 produk per halaman) -->
                     <div id="catalog-pager" class="hidden mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
@@ -1720,6 +1733,11 @@
 
         // Handler Enter pada #catalog-search (mode scan aktif)
         function handleCatalogKeyDown(e) {
+        if (e.key === 'ArrowDown' && catalogView === 'list') {
+            const first = document.querySelector('#catalog-list tbody tr');
+            if (first) { e.preventDefault(); first.focus(); }
+            return;
+        }
         if (e.key === 'Enter' && scanMode) {
             e.preventDefault();
             const val = document.getElementById("catalog-search").value.trim();
@@ -1901,9 +1919,93 @@
             `;
         }
 
+        // ── Mode tampilan katalog: grid (kartu) / list (tabel); pilihan diingat di localStorage ──
+        let catalogView = 'grid';
+        try { if (localStorage.getItem('pos_catalog_view') === 'list') catalogView = 'list'; } catch (e) { /* abaikan */ }
+        function setCatalogView(v) {
+            catalogView = (v === 'list') ? 'list' : 'grid';
+            try { localStorage.setItem('pos_catalog_view', catalogView); } catch (e) { /* abaikan */ }
+            renderCatalog();
+        }
+        function toggleCatalogView() { setCatalogView(catalogView === 'grid' ? 'list' : 'grid'); }
+        function updateCatalogViewButtons() {
+            const on = "p-2.5 rounded-xl border border-emerald-600 bg-emerald-50 text-emerald-700 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600";
+            const off = "p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-600";
+            const g = document.getElementById('catalog-view-grid'), l = document.getElementById('catalog-view-list');
+            if (g) { g.className = catalogView === 'grid' ? on : off; g.setAttribute('aria-pressed', catalogView === 'grid'); }
+            if (l) { l.className = catalogView === 'list' ? on : off; l.setAttribute('aria-pressed', catalogView === 'list'); }
+        }
+
+        let catalogListItems = [];
+        // Satu aksi tambah untuk baris daftar (klik / Enter): jasa -> Biaya Jasa, habis -> toast, selain itu -> keranjang
+        function activateCatalogRow(idx) {
+            const p = catalogListItems[idx];
+            if (!p) return;
+            if (p.isService) { addServiceToFee(p); return; }
+            if (p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
+            addToCart(p);
+        }
+        function onCatalogRowKey(e, idx) {
+            const row = e.currentTarget;
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); activateCatalogRow(idx); }
+            else if (e.key === 'ArrowDown' && row.nextElementSibling) { e.preventDefault(); row.nextElementSibling.focus(); }
+            else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (row.previousElementSibling) row.previousElementSibling.focus();
+                else document.getElementById('catalog-search').focus();
+            }
+        }
+
+        // Tabel daftar (seperti iPos "Daftar Item"): TIDAK menampilkan HPP / harga pokok / nilai stok.
+        function renderCatalogList(items) {
+            const box = document.getElementById("catalog-list");
+            const whMap = new Map();
+            products.forEach(p => (p.stockByWh || []).forEach(w => { if (!whMap.has(w.warehouse_id)) whMap.set(w.warehouse_id, w.name); }));
+            const whCols = Array.from(whMap.entries()).sort((a, b) => a[0] - b[0]);
+            const num = v => new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
+            const th = (t, right) => `<th class="${right ? 'text-right' : 'text-left'} px-2 py-2.5">${t}</th>`;
+            catalogListItems = items;
+            const rows = items.map((p, i) => {
+                const out = !p.isService && p.stock <= 0;
+                const low = !out && !p.isService && p.stock <= (p.min || 0);
+                const status = p.isService ? ['Jasa', 'bg-indigo-50 text-indigo-700'] : out ? ['Habis', 'bg-rose-50 text-rose-600'] : low ? ['Menipis', 'bg-amber-50 text-amber-700'] : ['Tersedia', 'bg-emerald-50 text-emerald-700'];
+                const whCells = whCols.map(([id]) => {
+                    const w = (p.stockByWh || []).find(x => String(x.warehouse_id) === String(id));
+                    return `<td class="px-2 py-2 text-right">${w ? escHtml(w.qty) : 0}</td>`;
+                }).join('');
+                return `<tr tabindex="0" onclick="activateCatalogRow(${i})" onkeydown="onCatalogRowKey(event, ${i})"
+                        class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
+                    <td class="px-2 py-2 font-mono font-bold">${escHtml(p.sku || '-')}</td>
+                    <td class="px-2 py-2 font-mono">${escHtml(p.barcode || '-')}</td>
+                    <td class="px-2 py-2 font-bold text-slate-800 whitespace-normal min-w-[10rem]">${escHtml(p.name)}</td>
+                    <td class="px-2 py-2 text-right font-bold">${p.isService ? '-' : escHtml(p.stock)}</td>
+                    <td class="px-2 py-2">${escHtml(p.unit || 'pcs')}</td>
+                    <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
+                    <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
+                    <td class="px-2 py-2">${escHtml(p.brand || '-')}</td>
+                    <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
+                    <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
+                    ${whCells}
+                    <td class="px-2 py-2 whitespace-normal min-w-[8rem]">${escHtml(p.notes || '')}</td>
+                    <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
+                    <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${status[1]}">${status[0]}</span></td>
+                </tr>`;
+            }).join('');
+            box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
+                <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
+                </tr></thead>
+                <tbody>${rows}</tbody></table>`;
+        }
+
         function renderCatalog() {
             const grid = document.getElementById("catalog-grid");
             grid.innerHTML = "";
+            updateCatalogViewButtons();
+            const listBox = document.getElementById("catalog-list");
+            const showList = catalogView === 'list';
+            grid.classList.toggle('hidden', showList);
+            listBox.classList.toggle('hidden', !showList);
             
             const filtered = products.filter(p => {
                 if (selectedCategory !== "Semua") {
@@ -1937,6 +2039,9 @@
                     </div>
                 `;
                 renderCatalogPager(0, 0, 0, 0);
+                // daftar kosong: tampilkan pesan di area grid walau mode list
+                grid.classList.remove('hidden');
+                listBox.classList.add('hidden');
                 return;
             }
 
@@ -1947,7 +2052,12 @@
             const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
             const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
             renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
-            
+
+            if (showList) {
+                renderCatalogList(pageItems);
+                return;
+            }
+
             pageItems.forEach(p => {
                 const div = document.createElement("div");
                 // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
