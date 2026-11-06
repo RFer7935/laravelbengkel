@@ -157,7 +157,7 @@
                     </div>
 
                     <!-- Product Grid (2 columns matching layout) -->
-                    <div id="catalog-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <!-- Loaded dynamically -->
                     </div>
 
@@ -757,7 +757,14 @@
                         ? ((p.rack_location.warehouse && p.rack_location.warehouse.name)
                             || (p.rack_location.entity && p.rack_location.entity.name) || '')
                         : '',
-                    stock: stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0),
+                    // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
+                    stock: (p.saleable_stock !== undefined && p.saleable_stock !== null)
+                        ? (parseFloat(p.saleable_stock) || 0)
+                        : (stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0)),
+                    hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
+                    stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
+                    unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
+                    notes: p.notes || '',
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
@@ -1925,7 +1932,7 @@
                     ? "Produk tidak ditemukan"
                     : (selectedCategory !== "Semua" ? "Belum ada produk di kategori ini" : "Produk tidak ditemukan");
                 grid.innerHTML = `
-                    <div class="col-span-3 py-10 text-center text-slate-400 font-medium">
+                    <div class="col-span-full py-10 text-center text-slate-400 font-medium">
                         ${emptyMsg}
                     </div>
                 `;
@@ -1945,59 +1952,62 @@
                 const div = document.createElement("div");
                 // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
                 const isOutOfStock = !p.isService && p.stock <= 0;
-                div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm hover:shadow-md transition-shadow select-none cursor-pointer`;
+                div.className = `bg-white border border-slate-100 rounded-2xl p-4 shadow-sm select-none ${isOutOfStock ? 'cursor-not-allowed opacity-70' : 'hover:shadow-md transition-shadow cursor-pointer'}`;
                 if (isOutOfStock) {
-                    div.className = `bg-white border border-slate-100 rounded-2xl overflow-hidden relative shadow-sm select-none cursor-not-allowed`;
+                    div.title = "Stok di lokasi ini habis";
                 } else if (p.isService) {
                     div.title = "Klik untuk menambah ke Biaya Jasa";
                     div.onclick = () => addServiceToFee(p);
                 } else {
                     div.onclick = () => addToCart(p);
                 }
-                
-                const price = getProductPriceForActiveTier(p);
-                const formatRp = val => new Intl.NumberFormat('id-ID', {
-                    style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-                }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-                
-                const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
-                let imgUrl = p.image_url || (p.image_path && p.image_path.startsWith('http') ? p.image_path : '') || placeholderImg;
-                if (!p.image_url && !(p.image_path && p.image_path.startsWith('http'))) {
-                    imgUrl = placeholderImg;
-                }
-                
-                const locationText = p.rak ? (p.rakGudang ? p.rakGudang + ' - ' : '') + p.rak : '';
-                
-                div.innerHTML = `
-                    <div class="relative h-28 bg-slate-50 flex items-center justify-center p-3">
-                        ${p.isService ? `
-                        <span class="bg-indigo-600/90 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
-                            Jasa
-                        </span>
-                        ` : `
-                        <span class="${isOutOfStock ? 'bg-rose-600/90' : 'bg-emerald-600/90'} text-white font-extrabold text-[9px] px-2 py-0.5 rounded-br-lg absolute top-0 left-0 border-r border-b border-white z-10">
-                            Stok: ${p.stock}
-                        </span>
-                        `}
-                        <img src="${imgUrl}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${p.name}" class="h-full object-contain rounded-lg">
-                        ${isOutOfStock ? `
-                        <div class="bg-slate-900/60 absolute inset-0 flex items-center justify-center text-white font-extrabold text-xs tracking-wider uppercase backdrop-blur-[1px]">
-                            Habis
-                        </div>
-                        ` : ''}
-                    </div>
-                    <div class="p-3 text-left">
-                        <h4 class="text-xs font-bold text-slate-800 leading-tight truncate">${p.name}</h4>
-                        <div class="flex items-center justify-between mt-0.5">
-                            <span class="text-[9px] text-slate-400 font-bold block">${p.category || 'Umum'}</span>
-                            ${locationText ? `<span class="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">${locationText}</span>` : ''}
-                        </div>
-                        ${p.price_code ? `<span class="text-[10px] font-bold text-indigo-500 block mt-1">${p.price_code}</span>` : ''}
-                        <span class="text-xs font-extrabold text-emerald-700 block mt-2">${formatRp(price)}</span>
-                    </div>
-                `;
+                div.innerHTML = catalogCardHtml(p, isOutOfStock);
                 grid.appendChild(div);
             });
+        }
+
+        const escHtml = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const rpPlain = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
+
+        // Kartu produk (seperti kartu "Cari Barang" dasbor gudang). Harga Jual = SELALU tier 1 (t1);
+        // keranjang tetap memakai harga sesuai tab tier. Tanpa HPP.
+        function catalogCardHtml(p, isOutOfStock) {
+            const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
+            const hasImg = !!(p.image_url || (p.image_path && p.image_path.startsWith('http')));
+            const imgUrl = p.image_url || (hasImg ? p.image_path : placeholderImg);
+            const myWh = window.POS_USER_WAREHOUSE_ID;
+            const whChips = (p.stockByWh || []).map(w => {
+                const mine = myWh && String(w.warehouse_id) === String(myWh);
+                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}</span>`;
+            }).join('');
+            const stockLine = p.isService
+                ? `<span class="font-bold text-indigo-600">Jasa</span>`
+                : (isOutOfStock
+                    ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>`
+                    : `<span class="font-bold text-slate-800">Stok: ${escHtml(p.stock)} pcs</span>`);
+            return `
+                <div class="flex gap-3">
+                    <img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-sm font-bold text-slate-800 truncate">${escHtml(p.name)}</h4>
+                        <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
+                            <span class="font-mono font-bold text-slate-700">${escHtml(p.sku || '-')}</span>
+                            <span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.category || 'Umum')}</span>
+                            ${p.brand ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.brand)}</span>` : ''}
+                        </div>
+                        <div class="mt-1.5 text-[11px] text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${escHtml(p.barcode || '-')}</strong>${(p.barcodesList || []).length > 1 ? ` <span class="text-slate-400">+${p.barcodesList.length - 1}</span>` : ''}</div>
+                        <div class="flex flex-wrap items-center gap-x-3 mt-1 text-[11px]">
+                            <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${p.hetPrice !== null && p.hetPrice !== undefined ? rpPlain(p.hetPrice) : '-'}</strong></span>
+                            <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${rpPlain(p.t1)}</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2 mt-2 text-[11px]">
+                            ${stockLine}
+                            <span class="text-slate-300">|</span>
+                            <span class="text-slate-500">Rak: <strong>${escHtml(p.rak || '-')}</strong></span>
+                        </div>
+                        ${whChips ? `<div class="flex flex-wrap gap-1 mt-1.5">${whChips}</div>` : ''}
+                    </div>
+                </div>`;
         }
 
         // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,
