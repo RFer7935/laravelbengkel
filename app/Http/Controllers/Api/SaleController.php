@@ -142,6 +142,7 @@ class SaleController extends Controller
                 'items' => $items,
                 'subtotal' => (float) $sale->subtotal,
                 'discount_amount' => (float) $sale->discount_amount,
+                'tax_mode' => $sale->tax_mode,
                 'tax_amount' => (float) $sale->tax_amount,
                 'grand_total' => (float) $sale->grand_total,
                 'payment_method' => $sale->payment_method,
