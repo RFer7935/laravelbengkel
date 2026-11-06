@@ -83,13 +83,43 @@
 
         <!-- ═══════════ VIEW 2: Transaksi Baru ═══════════ -->
         <div id="view-transaksi" class="hidden">
-        <!-- TOP BAR (item 3 mengisi order tab, kasir, montir, grand total) -->
-        <div id="pos-topbar" class="px-8 pt-6 flex flex-wrap items-center gap-3">
-            <button type="button" id="btn-back-history" onclick="showView('riwayat')" title="Kembali ke riwayat (Alt+H)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
-                Riwayat
-            </button>
+        <!-- TOP BAR: order tab, kasir, montir, grand total -->
+        <div id="pos-topbar" class="px-8 pt-6">
+            <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-wrap items-center gap-4">
+                <div class="flex-1 min-w-0 space-y-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" id="btn-back-history" onclick="showView('riwayat')" title="Kembali ke riwayat (Alt+H)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                            Riwayat
+                        </button>
+                        <div id="tab-headers" class="flex items-center gap-1 overflow-x-auto min-w-0"></div>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-4">
+                        <div>
+                            <label for="pos-cashier-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kasir</label>
+                            <select id="pos-cashier-select" onchange="onCashierChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="">Memuat...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="pos-mechanic-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Montir <span class="text-slate-300 font-normal normal-case">(F4)</span></label>
+                            <select id="pos-mechanic-select" onchange="onMechanicChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="">— Tanpa montir —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Lokasi</span>
+                            <span id="pos-location-name" class="inline-block text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">Semua lokasi</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-right shrink-0 ml-auto">
+                    <span class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Grand Total</span>
+                    <span id="pos-topbar-total" class="block text-5xl font-black text-emerald-800 font-sans">Rp0</span>
+                </div>
+            </div>
         </div>
+
         <!-- Content Body (2-Column Layout) -->
         <div class="p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
@@ -156,21 +186,6 @@
                     </div>
                 </div>
 
-                <!-- Card 2: Mekanik Bertugas -->
-                <div id="pos-mechanic-card" class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center gap-2 mb-6">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.002-.001a1.56 1.56 0 0 1 1.883 1.882l-.001.002c-.14.468-.382.89-.766 1.208l-3.03 2.496ZM11.42 15.17 9.17 11.42m0 0L3.75 6a2.652 2.652 0 0 1 3.75-3.75l5.42 5.42" />
-                        </svg>
-                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Mekanik Bertugas</h2>
-                    </div>
-
-                    <!-- Mechanic Cards Grid -->
-                    <div id="pos-mechanic-list" class="grid grid-cols-2 gap-3">
-                        <!-- Loaded dynamically from attendance log -->
-                    </div>
-                </div>
-
                 </div> <!-- End of TOP ROW: Customer Info & Mechanics -->
 
                 <!-- BOTTOM ROW: Product Catalog -->
@@ -218,7 +233,6 @@
                 
                 <!-- Shopping Cart Card -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div id="tab-headers" class="flex items-center gap-1 mb-4 overflow-x-auto"></div>
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
@@ -683,6 +697,7 @@
 
         // Logged-in cashier name (real user), rendered server-side.
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
+        const CURRENT_USER_ID = {{ (int) (auth()->id() ?? 0) }} || null;
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
         // ASUMSI orchestrator — bukan keputusan final pemilik.
@@ -1530,83 +1545,87 @@
             }
         });
 
-        function renderMechanics() {
-            const list = document.getElementById("pos-mechanic-list");
-            list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Memuat mekanik...</div>";
+        // Montir: select (menggantikan kartu "Mekanik Bertugas"); sumber data sama (absensi hari ini).
+        let mechanicOptions = [];
+        function renderMechanicSelect() {
+            const sel = document.getElementById("pos-mechanic-select");
+            if (!sel) return;
+            const list = mechanicOptions.slice();
+            if (selectedMechanic && selectedMechanic.id && !list.some(m => String(m.id) === String(selectedMechanic.id))) {
+                list.push({ id: selectedMechanic.id, name: selectedMechanic.name || 'Montir' });
+            }
+            sel.innerHTML = '';
+            const none = document.createElement('option');
+            none.value = ''; none.textContent = '— Tanpa montir —';
+            sel.appendChild(none);
+            list.forEach(m => {
+                const o = document.createElement('option');
+                o.value = m.id; o.textContent = m.name;
+                sel.appendChild(o);
+            });
+            sel.value = selectedMechanic ? String(selectedMechanic.id) : '';
+        }
 
+        function renderMechanics() {
             fetch('/api/attendances?date=' + localToday())
                 .then(r => r.json())
                 .then(attendance => {
-                    list.innerHTML = "";
-                    // Filter employees who are mechanics: position contains 'mekanik' or 'montir' (case-insensitive)
-                    // OR have commission_percent > 0
-                    const activeMechs = (attendance || []).filter(a => {
-                        const status = a.status;
-                        if (status !== 'present' && status !== 'Hadir') return false;
+                    // Montir: posisi mengandung 'mekanik'/'montir' ATAU komisi > 0, status Hadir
+                    mechanicOptions = (attendance || []).filter(a => {
+                        if (a.status !== 'present' && a.status !== 'Hadir') return false;
                         const emp = a.employee;
                         if (!emp) return false;
                         const pos = (emp.position || '').toLowerCase();
-                        const hasCommission = parseFloat(emp.commission_percent || 0) > 0;
-                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || hasCommission;
-                    });
-                    
-                    if (activeMechs.length === 0) {
-                        list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Belum ada montir yang absen Hadir hari ini</div>";
-                        return;
-                    }
-                    renderMechanicCards(activeMechs.map(a => ({
-                        id: a.employee?.id || a.employee_id || a.id,
-                        name: a.employee?.name || a.name || 'Mekanik',
-                        status: 'Hadir',
-                        position: a.employee?.position || '',
-                        commissionPercent: parseFloat(a.employee?.commission_percent || 0)
-                    })));
+                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || parseFloat(emp.commission_percent || 0) > 0;
+                    }).map(a => ({ id: a.employee?.id || a.employee_id || a.id, name: a.employee?.name || a.name || 'Mekanik' }));
+                    renderMechanicSelect();
                 })
-                .catch(() => {
-                    list.innerHTML = "<div class='col-span-2 text-center text-xs text-rose-400 py-4'>Gagal muat data mekanik</div>";
-                });
+                .catch(() => { mechanicOptions = []; renderMechanicSelect(); });
         }
 
-        function renderMechanicCards(mechs) {
-            const list = document.getElementById("pos-mechanic-list");
-            list.innerHTML = "";
-            const items = (Array.isArray(mechs) && mechs.length > 0) ? mechs : [];
+        function onMechanicChange() {
+            const sel = document.getElementById("pos-mechanic-select");
+            const opt = sel.options[sel.selectedIndex];
+            selectedMechanic = sel.value ? { id: isNaN(sel.value) ? sel.value : Number(sel.value), name: opt ? opt.textContent : '' } : null;
+            if (typeof window.saveTab === "function") window.saveTab();
+        }
 
-            if (items.length === 0) {
-                list.innerHTML = "<div class='col-span-2 text-center text-xs text-slate-400 py-4'>Tidak ada mekanik tersedia</div>";
-                return;
-            }
-
-            // Helper to generate initials circle
-            function getInitialsCircle(name) {
-                const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-                return `<div class="w-10 h-10 rounded-full bg-slate-200 border border-slate-100 flex items-center justify-center mb-2 text-slate-600 text-xs font-bold">${initials}</div>`;
-            }
-
-            items.forEach((m, idx) => {
-                const itemObj = typeof m === 'string' ? {name: m} : m;
-                const id = itemObj.id || itemObj.employee_id || itemObj.employee?.id || null;
-                const name = itemObj.name || itemObj.user?.name || 'Mekanik';
-                const isSelected = selectedMechanic && selectedMechanic.id === id;
-
-                const activeClass = isSelected ? 'border-2 border-emerald-600 bg-emerald-50/20 shadow-sm' : 'border border-slate-200 bg-white hover:border-slate-300';
-
-                const card = document.createElement("div");
-                card.className = `${activeClass} rounded-2xl p-3 text-center flex flex-col items-center select-none cursor-pointer transition-all`;
-                card.onclick = () => selectMechanic(id, name);
-
-                card.innerHTML = `
-                    ${getInitialsCircle(name)}
-                    <span class="text-[10px] font-bold text-slate-800 leading-none truncate w-full">${name}</span>
-                    <span class="text-[8px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full mt-1.5">Hadir</span>
-                `;
-                list.appendChild(card);
+        // Kasir: dari /api/pos/context; cadangan = user yang login saja.
+        let selectedCashierId = CURRENT_USER_ID;
+        let cashierOptions = [];
+        function renderCashierSelect() {
+            const sel = document.getElementById("pos-cashier-select");
+            if (!sel) return;
+            sel.innerHTML = '';
+            cashierOptions.forEach(c => {
+                const o = document.createElement('option');
+                o.value = c.id; o.textContent = c.name + (c.username ? ' (' + c.username + ')' : '');
+                sel.appendChild(o);
             });
+            if (selectedCashierId && cashierOptions.some(c => String(c.id) === String(selectedCashierId))) sel.value = String(selectedCashierId);
+            else if (cashierOptions.length) { sel.value = String(cashierOptions[0].id); selectedCashierId = cashierOptions[0].id; }
         }
-
-        function selectMechanic(id, name) {
-            selectedMechanic = {id, name: name || ''};
-            renderMechanics();
+        function onCashierChange() {
+            selectedCashierId = document.getElementById("pos-cashier-select").value || null;
+            if (typeof window.saveTab === "function") window.saveTab();
+        }
+        function loadPosContext() {
+            const me = { id: CURRENT_USER_ID, name: CURRENT_USER_NAME, username: '' };
+            cashierOptions = me.id ? [me] : [];
+            renderCashierSelect();
+            fetch('/api/pos/context')
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(ctx => {
+                    const list = Array.isArray(ctx.cashiers) ? ctx.cashiers : [];
+                    if (list.length) cashierOptions = list;
+                    if (ctx.user && ctx.user.id && !selectedCashierId) selectedCashierId = ctx.user.id;
+                    renderCashierSelect();
+                    const loc = document.getElementById("pos-location-name");
+                    if (loc) loc.textContent = (ctx.user && ctx.user.warehouse_name) || 'Semua lokasi';
+                    window.POS_USER_WAREHOUSE_ID = (ctx.user && ctx.user.warehouse_id) || null;
+                    if (typeof renderCatalog === 'function' && products.length) renderCatalog();
+                })
+                .catch(() => { /* API belum ada: tetap pakai user login */ });
         }
 
         function renderCategoryPills() {
@@ -2230,9 +2249,6 @@
             if (grp) grp.classList.toggle("hidden", mode !== 'install');
             const taxableRow = document.getElementById("pos-service-taxable-row");
             if (taxableRow) taxableRow.style.display = (mode === 'install') ? 'flex' : 'none';
-            // Toggle mechanic card: only show for install mode
-            const mc = document.getElementById("pos-mechanic-card");
-            if (mc) mc.classList.toggle("hidden", mode !== 'install');
             // D15: D8 - Mark JENIS MOTOR as required only in install mode
             const motorInput = document.getElementById("pos-motor-type");
             if (motorInput) motorInput.required = (mode === 'install');
@@ -2388,6 +2404,8 @@
             const taxLabel = document.getElementById("cart-tax-label");
             if (taxLabel) taxLabel.innerText = taxLabelText();
             document.getElementById("cart-total").innerText = formatRp(recTotal);
+            const topTotal = document.getElementById("pos-topbar-total");
+            if (topTotal) topTotal.innerText = formatRp(recTotal);
         }
 
         function setPaymentMethod(method) {
@@ -2670,6 +2688,7 @@
                 down_payment: downPayment,
                 notes: notes,
                 mechanic_id: selectedMechanic ? selectedMechanic.id : null,
+                cashier_id: selectedCashierId ? Number(selectedCashierId) : null,
                 split_payments: isSplit ? splitPaymentAmounts.filter(s => parseInt(s.amount) > 0).map(s => ({
                     method: s.method,
                     amount: parseInt(s.amount)
@@ -2733,6 +2752,8 @@
                 document.getElementById("pos-motor-type").value = '';
                 document.getElementById("pos-phone").value = '';
                 selectedMechanic = null;
+                renderMechanicSelect();
+                selectedCashierId = CURRENT_USER_ID; renderCashierSelect();
                 setMode('purchase'); // R5: UI mode ikut kembali ke Beli Langsung
                 updateReceiptCustomerDisplay();
                 // R4b: dialog dibuka PALING AKHIR, setelah semua reset selesai, supaya tidak ada
@@ -2838,6 +2859,9 @@
                 window.activeTier = t.activeTier || TAB_TIER.umum;
                 activeTier = window.activeTier;
                 _applyCustomer(t);
+                selectedMechanic = t.selectedMechanic || null;
+                selectedCashierId = t.cashierId || CURRENT_USER_ID;
+                renderMechanicSelect(); renderCashierSelect();
                 if (selectedCustomer && TIER_LABEL[selectedCustomer.tier]) {
                     window.activeTier = selectedCustomer.tier;
                     activeTier = selectedCustomer.tier;
@@ -2864,7 +2888,8 @@
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
                 t.serviceTaxable = window.posServiceTaxable !== false;
-                t.selectedMechanic = (window.POS && window.POS.selectedMechanic) || null;
+                t.selectedMechanic = selectedMechanic || null;
+                t.cashierId = selectedCashierId || null;
                 t.notes = (window.POS && window.POS.notes) || "";
                 _collectCustomer(t);
             }
@@ -2881,6 +2906,8 @@
                 setMode("purchase"); // R5: juga mengosongkan biaya jasa/nama/saklar PPN jasa
                 window.activeTier = TAB_TIER.umum; activeTier = TAB_TIER.umum;
                 _applyCustomer(null);
+                selectedMechanic = null; selectedCashierId = CURRENT_USER_ID;
+                renderMechanicSelect(); renderCashierSelect();
                 cart = [];
                 window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
@@ -2932,7 +2959,7 @@
             function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
@@ -3009,6 +3036,7 @@
         })();
 
         // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
+        loadPosContext();
         showView(location.hash === '#transaksi' ? 'transaksi' : 'riwayat');
     </script>
 
