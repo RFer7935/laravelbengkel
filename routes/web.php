@@ -316,6 +316,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // ===== B4: Customer Receivable Settlement =====
     // Kasir: pay receivables, view open bon, card settlement (all roles via kasir group)
     Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('pos/context', [\App\Http\Controllers\Api\SaleController::class, 'posContext']);
         Route::get('customer-payments', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'index']);
         Route::post('customer-payments', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'store']);
         Route::get('sales/{sale}/outstanding', [\App\Http\Controllers\Api\CustomerPaymentController::class, 'outstanding']);

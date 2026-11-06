@@ -16,7 +16,14 @@ class UserController extends Controller
             return redirect('/admin/settings#akun');
         }
 
-        return response()->json(User::with('role')->get());
+        return response()->json(User::with(['role', 'warehouse'])->get()->map(fn ($u) => $this->withLocation($u)));
+    }
+
+    private function withLocation(User $user): User
+    {
+        $user->setAttribute('warehouse_name', $user->warehouse?->name);
+
+        return $user;
     }
 
     public function store(Request $request)
@@ -27,6 +34,7 @@ class UserController extends Controller
             'password' => 'required|string|min:6',
             'role' => 'required|string|exists:roles,name',
             'current_password' => 'nullable|string|max:255',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
         ]);
 
         $role = Role::where('name', $validated['role'])->firstOrFail();
@@ -46,9 +54,10 @@ class UserController extends Controller
             'password' => Hash::make($validated['password']),
             'role_id' => $role->id,
             'is_active' => true,
+            'warehouse_id' => $validated['warehouse_id'] ?? null,
         ]);
 
-        return response()->json($user->load('role'), 201);
+        return response()->json($this->withLocation($user->load(['role', 'warehouse'])), 201);
     }
 
     public function update(Request $request, User $user)
@@ -59,6 +68,7 @@ class UserController extends Controller
             'role' => 'required|string|exists:roles,name',
             'is_active' => 'boolean',
             'current_password' => 'nullable|string|max:255',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
         ]);
 
         $currentUser = $request->user();
@@ -119,9 +129,13 @@ class UserController extends Controller
         if (isset($validated['is_active'])) {
             $user->is_active = $validated['is_active'];
         }
+        // Edit sebaris hanya kirim name+role: lokasi tidak boleh terhapus bila kunci tidak dikirim.
+        if ($request->exists('warehouse_id')) {
+            $user->warehouse_id = $validated['warehouse_id'] ?? null;
+        }
         $user->save();
 
-        return response()->json($user->load('role'));
+        return response()->json($this->withLocation($user->load(['role', 'warehouse'])));
     }
 
     public function destroy(User $user)
