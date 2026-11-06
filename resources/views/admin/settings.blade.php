@@ -93,6 +93,7 @@
                                         <th class="px-4 py-3" data-field="name" data-type="text">Nama Lengkap</th>
                                         <th class="px-4 py-3" data-readonly>Nama Pengguna</th>
                                         <th class="px-4 py-3" data-field="role" data-type="select" data-options="userRoleOptions">Peran Akses (Role)</th>
+                                        <th class="px-4 py-3" data-readonly>Lokasi</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
@@ -497,6 +498,17 @@
                         </select>
                 </div>
 
+                <div>
+                    <label for="usr-warehouse" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi</label>
+                    <select id="usr-warehouse"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">Semua lokasi (tanpa lokasi)</option>
+                        @foreach (\App\Models\Warehouse::orderBy('id')->get() as $wh)
+                            <option value="{{ $wh->id }}">{{ $wh->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
                     <button type="button" onclick="closeUserModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
                     <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Akun</button>
@@ -860,6 +872,7 @@
                     <td class="px-4 py-4 text-slate-800 font-bold" ${f}="name" data-value="${String(u.name).replace(/"/g, '&quot;')}">${userNameDisplayHtml(u)}</td>
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
                     <td class="px-4 py-4" ${f}="role" data-value="${roleVal}">${userRoleBadgeHtml(roleName)}</td>
+                    <td class="px-4 py-4 text-slate-500 text-xs">${u.warehouse_name ? String(u.warehouse_name).replace(/</g, '&lt;') : 'Semua lokasi'}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
                 tr.dataset.id = u.id;
@@ -1003,6 +1016,7 @@
             document.getElementById("usr-username").value = "";
             document.getElementById("usr-password").value = "";
             document.getElementById("usr-role").value = "kasir";
+            document.getElementById("usr-warehouse").value = "";
             
             document.getElementById("usr-username").removeAttribute("disabled");
             document.getElementById("user-modal").classList.remove("hidden");
@@ -1045,6 +1059,7 @@
                     payload.is_active = userObj.is_active;
                 }
                 payload.role = roleVal;
+                payload.warehouse_id = document.getElementById('usr-warehouse').value || null;
                 if (currentPassword) payload.current_password = currentPassword;
 
                 const url = idxVal === ""
@@ -1122,6 +1137,7 @@
             document.getElementById("usr-password").value = ""; // Don't show password hash
             document.getElementById("usr-role").value = u.role && typeof u.role === 'object' ? (u.role.name === 'super_admin' ? 'admin' : u.role.name) : u.role;
 
+            document.getElementById("usr-warehouse").value = u.warehouse_id || "";
             document.getElementById("usr-username").setAttribute("disabled", "true");
             document.getElementById("user-modal").classList.remove("hidden");
         }
