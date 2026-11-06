@@ -14,6 +14,82 @@
         <!-- Top Bar Header -->
         @include('partials.header-cashier', ['is_pos' => true])
 
+        <!-- ═══════════ VIEW 1: Riwayat Penjualan (landing) ═══════════ -->
+        <div id="view-history" class="p-8">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]" id="sales-history-section">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
+                        </svg>
+                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penjualan</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
+                            Retur
+                        </button>
+                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
+                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
+                            Salin Tabel
+                        </button>
+                        <button type="button" onclick="showView('transaksi')" id="btn-new-transaction" class="bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer">
+                            Transaksi Baru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filter: Periode + Kata kunci -->
+                <div class="flex flex-wrap items-end gap-3 mb-5">
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Periode</label>
+                        <div class="flex items-center gap-2">
+                            <input type="date" id="hist-date-from" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <span class="text-xs text-slate-400 font-semibold">s/d</span>
+                            <input type="date" id="hist-date-to" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-[12rem]">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kata Kunci</label>
+                        <input type="text" id="hist-q" onkeydown="if(event.key==='Enter'){loadTodaySales();}" placeholder="No transaksi, pelanggan, plat nomor..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                    </div>
+                    <button type="button" onclick="loadTodaySales()" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-4 py-2 rounded-xl cursor-pointer">Cari</button>
+                    <button type="button" onclick="resetHistoryFilter()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl cursor-pointer">Reset</button>
+                </div>
+
+                <div id="sales-history-table" class="overflow-x-auto">
+                    <table class="w-full text-xs whitespace-nowrap" data-editable data-resource="/api/sales" data-paginate>
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-3" data-readonly>No Transaksi</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Tanggal</th>
+                                <th class="text-left pb-3 pr-3" data-field="customer_name" data-type="text">Pelanggan</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Montir</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Keterangan</th>
+                                <th class="text-right pb-3 pr-3" data-readonly>Total</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Kasir</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>Dibuat oleh</th>
+                                <th class="text-left pb-3 pr-3" data-readonly>PPN</th>
+                                <th class="text-center pb-3 pr-3" data-readonly>Status</th>
+                                <th class="text-right pb-3" data-readonly>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-today-body">
+                            <tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════ VIEW 2: Transaksi Baru ═══════════ -->
+        <div id="view-transaksi" class="hidden">
+        <!-- TOP BAR (item 3 mengisi order tab, kasir, montir, grand total) -->
+        <div id="pos-topbar" class="px-8 pt-6 flex flex-wrap items-center gap-3">
+            <button type="button" id="btn-back-history" onclick="showView('riwayat')" title="Kembali ke riwayat (Alt+H)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                Riwayat
+            </button>
+        </div>
         <!-- Content Body (2-Column Layout) -->
         <div class="p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
@@ -317,53 +393,7 @@
             </div>
 
         </div>
-
-        <!-- ═══════════ Sales History (Today's Transactions) ═══════════ -->
-        <div class="p-8 pt-0" id="sales-history-section">
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                <div class="flex items-center justify-between mb-5">
-                    <div class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
-                        </svg>
-                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transaksi Hari Ini</h2>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3M16 7V4a4 4 0 0 0-8 0v3m4 0h.01M7 20h10a2 2 0 0 0 2-2v-5H5v5a2 2 0 0 0 2 2z"/></svg>
-                            Retur
-                        </button>
-                        <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
-                            Salin Tabel
-                        </button>
-                        <button onclick="loadTodaySales()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
-                            </svg>
-                            <span>Refresh</span>
-                        </button>
-                    </div>
-                </div>
-                <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs" data-editable data-resource="/api/sales" data-paginate>
-                        <thead>
-                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                                <th class="text-left pb-3 pr-2" data-readonly>Invoice</th>
-                                <th class="text-left pb-3 pr-2" data-field="customer_name" data-type="text">Pelanggan</th>
-                                <th class="text-left pb-3 pr-2" data-readonly>Items</th>
-                                <th class="text-right pb-3 pr-2" data-readonly>Total</th>
-                                <th class="text-center pb-3 pr-2" data-readonly>Status</th>
-                                <th class="text-right pb-3" data-readonly>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="sales-today-body">
-                            <tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        </div> <!-- End of #view-transaksi -->
     </main>
 
     <!-- SPLIT PAYMENT MODAL -->
@@ -768,34 +798,84 @@
         // ── Local date helper (avoids UTC day-rollover before 07:00 WIB) ──
         function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
-        // ── Load Today's Sales History ──
-        function loadTodaySales() {
-            const today = localToday();
-            const tbody = document.getElementById('sales-today-body');
-            tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+        // ── Tampilan: Riwayat (landing) <-> Transaksi Baru, hash #transaksi ──
+        let currentView = 'riwayat';
+        function showView(v) {
+            currentView = (v === 'transaksi') ? 'transaksi' : 'riwayat';
+            const tx = currentView === 'transaksi';
+            document.getElementById('view-history').classList.toggle('hidden', tx);
+            document.getElementById('view-transaksi').classList.toggle('hidden', !tx);
+            try {
+                history.replaceState(null, '', tx ? '#transaksi' : location.pathname + location.search);
+            } catch (e) { /* abaikan */ }
+            if (tx) {
+                const s = document.getElementById('catalog-search');
+                if (s) s.focus();
+            } else {
+                loadTodaySales();
+            }
+        }
+        window.addEventListener('hashchange', () => {
+            const want = location.hash === '#transaksi' ? 'transaksi' : 'riwayat';
+            if (want !== currentView) showView(want);
+        });
 
-            fetch(`/api/sales?date=${today}`)
+        function resetHistoryFilter() {
+            document.getElementById('hist-date-from').value = localToday();
+            document.getElementById('hist-date-to').value = localToday();
+            document.getElementById('hist-q').value = '';
+            loadTodaySales();
+        }
+
+        // ── Load Riwayat Penjualan (periode + kata kunci; default hari ini) ──
+        function loadTodaySales() {
+            const fromEl = document.getElementById('hist-date-from');
+            const toEl = document.getElementById('hist-date-to');
+            if (!fromEl.value) fromEl.value = localToday();
+            if (!toEl.value) toEl.value = fromEl.value;
+            const params = new URLSearchParams({ date_from: fromEl.value, date_to: toEl.value });
+            const q = document.getElementById('hist-q').value.trim();
+            if (q) params.set('q', q);
+            const tbody = document.getElementById('sales-today-body');
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+
+            fetch(`/api/sales?${params.toString()}`)
                 .then(r => r.json())
                 .then(sales => {
-                    if (!sales || sales.length === 0) {
-                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi hari ini</td></tr>';
+                    if (!Array.isArray(sales)) sales = (sales && sales.data) || [];
+                    if (sales.length === 0) {
+                        tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Tidak ada transaksi pada periode ini</td></tr>';
                         return;
                     }
 
                     const formatRp = val => new Intl.NumberFormat('id-ID', {
                         style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                     }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+                    const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+                    const fmtDate = v => {
+                        if (!v) return '-';
+                        const d = new Date(v);
+                        return isNaN(d) ? '-' : d.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                    };
 
                     todaySalesData = {};
                     sales.forEach(s => { todaySalesData[s.id] = s; });
 
-                    tbody.innerHTML = sales.map(s => `
+                    tbody.innerHTML = sales.map(s => {
+                        const keterangan = [s.order_label, s.plate_number].filter(Boolean).join(' · ') || s.notes || '-';
+                        const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : 'Non';
+                        return `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
-                            <td class="py-3 pr-2 font-bold text-slate-800">${s.invoice_number || s.id}</td>
-                            <td class="py-3 pr-2 text-slate-600" data-field="customer_name" data-value="${(s.customer_name || '').replace(/"/g, '&quot;')}">${s.customer_name || 'Umum'}</td>
-                            <td class="py-3 pr-2 text-slate-600">${s.items ? s.items.length : 0} item</td>
-                            <td class="py-3 pr-2 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
-                            <td class="py-3 pr-2 text-center">
+                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number || s.id)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${fmtDate(s.created_at)}</td>
+                            <td class="py-3 pr-3 text-slate-600" data-field="customer_name" data-value="${esc(s.customer_name)}">${esc(s.customer_name || 'Umum')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || (s.mechanic && s.mechanic.name) || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600 max-w-[14rem] truncate" title="${esc(keterangan)}">${esc(keterangan)}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-slate-800">${formatRp(s.grand_total || 0)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.cashier_name || (s.cashier && s.cashier.name) || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.created_by_name || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${ppn}</td>
+                            <td class="py-3 pr-3 text-center">
                                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
                                       ${s.status === 'in_progress' ? 'Dikerjakan' : s.status === 'completed' ? 'Selesai' : 'Void'}
                                   </span>
@@ -807,11 +887,11 @@
                                    ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                                   ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>
-                        </tr>
-                    `).join('');
+                        </tr>`;
+                    }).join('');
                 })
                 .catch(() => {
-                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>';
                 });
         }
 
@@ -1698,6 +1778,7 @@
             document.addEventListener('keydown', function (e) {
                 // Cek modal terbuka → jangan ganggu input di dalam modal
                 if (isModalOpen()) return;
+                if (currentView !== 'transaksi') return; // scanner hanya di tampilan Transaksi Baru
                 // Hanya aktif saat mode scan ON
                 if (!scanMode) return;
 
@@ -2926,6 +3007,9 @@
             window.resetActiveTab = resetActiveTab;
             window.renderTabHeaders = renderTabHeaders;
         })();
+
+        // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
+        showView(location.hash === '#transaksi' ? 'transaksi' : 'riwayat');
     </script>
 
     <!-- Retur Produk dari Konsumen (B2) -->
