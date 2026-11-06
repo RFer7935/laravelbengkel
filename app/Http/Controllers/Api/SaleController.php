@@ -544,7 +544,7 @@ class SaleController extends Controller
                     $saleItem = $sale->items()->create($itemData);
 
                     $product = Product::findOrFail($itemData['product_id']);
-                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
+                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem, $request->user()?->warehouse_id);
                 }
 
                 // D7: WIP journal for install mode (in_progress sales)
@@ -573,7 +573,7 @@ class SaleController extends Controller
             ], 500);
         } catch (\RuntimeException $e) {
             // C23: Stok tidak cukup → 422, bukan 500
-            if (str_contains($e->getMessage(), 'tidak mencukupi')) {
+            if (str_contains($e->getMessage(), 'tidak mencukupi') || str_contains($e->getMessage(), 'tidak cukup.')) {
                 return response()->json([
                     'message' => $e->getMessage(),
                     'error_code' => 'insufficient_stock',

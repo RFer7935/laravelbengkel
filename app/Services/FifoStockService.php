@@ -15,7 +15,7 @@ class FifoStockService
      * Throws an exception if the aggregated stock is insufficient.
      * Automatically handles Virtual Bundles (M2-C2) and Service BOMs (M2-C3).
      */
-    public function deductStock(Product $product, float $quantity, SaleItem $saleItem): void
+    public function deductStock(Product $product, float $quantity, SaleItem $saleItem, ?int $warehouseId = null): void
     {
         if ($quantity <= 0) {
             return;
@@ -28,7 +28,7 @@ class FifoStockService
             foreach ($product->bundle->components as $component) {
                 $compProd = $component->componentProduct;
                 if ($compProd) {
-                    $this->deductProductStock($compProd, $component->quantity * $quantity, $saleItem);
+                    $this->deductProductStock($compProd, $component->quantity * $quantity, $saleItem, $warehouseId);
                 }
             }
             return;
@@ -40,7 +40,7 @@ class FifoStockService
                 foreach ($product->serviceBom as $bomItem) {
                     $matProd = $bomItem->material;
                     if ($matProd) {
-                        $this->deductProductStock($matProd, $bomItem->quantity * $quantity, $saleItem);
+                        $this->deductProductStock($matProd, $bomItem->quantity * $quantity, $saleItem, $warehouseId);
                     }
                 }
             }
@@ -48,13 +48,13 @@ class FifoStockService
         }
 
         // Case 3: Standard Product
-        $this->deductProductStock($product, $quantity, $saleItem);
+        $this->deductProductStock($product, $quantity, $saleItem, $warehouseId);
     }
 
     /**
      * Deduct standard product stock.
      */
-    protected function deductProductStock(Product $product, float $quantity, SaleItem $saleItem): void
+    protected function deductProductStock(Product $product, float $quantity, SaleItem $saleItem, ?int $warehouseId = null): void
     {
         if ($quantity <= 0) {
             return;
@@ -64,6 +64,7 @@ class FifoStockService
 
         // Fetch active batches of the product, sorted by oldest first
         $batches = StockBatch::where('product_id', $product->id)
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at', 'asc')
             ->orderBy('id', 'asc')
@@ -72,6 +73,10 @@ class FifoStockService
 
         $totalAvailable = $batches->sum('quantity_remaining');
         if ($totalAvailable < $remainingToDeduct) {
+            if ($warehouseId) {
+                $whName = \App\Models\Warehouse::find($warehouseId)?->name ?? "#{$warehouseId}";
+                throw new \RuntimeException("Stok '{$product->name}' di {$whName} tidak cukup. Dibutuhkan: {$quantity}, Tersedia: {$totalAvailable}.");
+            }
             throw new \RuntimeException("Stok untuk produk '{$product->name}' tidak mencukupi. Dibutuhkan: {$quantity}, Tersedia: {$totalAvailable}.");
         }
 
