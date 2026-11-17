@@ -47,7 +47,8 @@ class K24ReceivingNewItemTest extends TestCase
         $this->assertStringContainsString('Item Baru', $html);
         $this->assertStringContainsString('Item belum terdaftar', $html);
         // K24b fix assertions
-        $this->assertStringContainsString('Tidak menemukan item yang dicari?', $html);
+        // K34: hint only on zero results
+        $this->assertStringNotContainsString('Tidak menemukan item yang dicari?', $html);
         $this->assertStringContainsString('M12 4.5v15m7.5-7.5h-15', $html);
         $this->assertStringContainsString('reloadMasterKeepingBon', $html);
     }
