@@ -10,7 +10,7 @@ class K26ProductStockByWarehouseTest extends K26SellFromLocationTest
         $p->update(['het_price' => 12500]);
 
         $r = $this->actingAs($this->user('kasir', $this->w1->id))->getJson('/api/products')->assertOk();
-        $row = collect($r->json())->firstWhere('id', $p->id);
+        $row = collect($r->json('data'))->firstWhere('id', $p->id);
         $this->assertEquals(12500, $row['het_price']);
         $this->assertEquals(5, $row['saleable_stock']);
         $this->assertEquals([

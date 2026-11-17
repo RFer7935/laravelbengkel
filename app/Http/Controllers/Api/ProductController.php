@@ -37,9 +37,35 @@ class ProductController extends Controller
             $query->where('category_id', $request->input('category_id'));
         }
 
-        $products = $query->orderBy('name')->get();
+        if ($request->filled('category')) {
+            $query->whereHas('category', fn ($c) => $c->where('name', $request->input('category')));
+        }
 
-        return response()->json($this->safeProducts($products, $request));
+        if ($request->boolean('bundle')) {
+            $query->whereHas('bundle');
+        }
+
+        if ($request->filled('q')) {
+            $query->search((string) $request->input('q'));
+        }
+
+        // K31: never return the whole catalog (15k+ rows); always one page.
+        $perPage = max(1, min(200, (int) $request->input('per_page', 50)));
+        $page = $query->orderBy('name')->orderBy('id')->paginate($perPage);
+        Product::preloadPageContext($page->getCollection()->pluck('id')->all());
+        try {
+            $page->setCollection(collect($this->safeProducts($page->getCollection(), $request)));
+        } finally {
+            Product::$pageCtx = null;
+        }
+
+        return response()->json($page);
+    }
+
+    /** Category names for the POS filter pills (kasir cannot read /api/categories). */
+    public function categoryNames(): JsonResponse
+    {
+        return response()->json(\App\Models\Category::orderBy('name')->pluck('name'));
     }
 
     public function search(Request $request): JsonResponse

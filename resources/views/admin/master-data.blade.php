@@ -494,7 +494,7 @@
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-paginate data-editable data-resource="/api/products">
+                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
@@ -553,6 +553,9 @@
                 <div id="product-view-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                     <!-- Loaded dynamically via JS -->
                 </div>
+
+                <!-- K31: paginasi sisi server untuk katalog (menggantikan data-paginate) -->
+                <div id="product-server-pager" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
             </div>
 
             <!-- TAB 3: PAKET BUNDLING (BOM) -->
@@ -1183,11 +1186,34 @@
             motorcycleTypes = await res.json();
         }
 
+        // K31: katalog dipaginasi di server (15 rb+ produk); hanya satu halaman dimuat.
+        let productPage = 1;
+        const PRODUCT_PAGE_SIZE = 50;
         async function loadProducts() {
-            const res = await fetch('/api/products', { headers: apiHeaders });
-            products = await res.json();
+            const res = await fetch('/api/products?per_page=' + PRODUCT_PAGE_SIZE + '&page=' + productPage, { headers: apiHeaders });
+            const json = await res.json();
+            if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
+            products = json.data || [];
+            products.__wasFullList = true;
             renderProductTable();
+            renderProductPager(json);
         }
+        function renderProductPager(json) {
+            const el = document.getElementById('product-server-pager');
+            if (!el) return;
+            if (!json || !json.total || productSearchActive) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            const btn = 'min-w-[2rem] h-8 px-2.5 rounded-lg border text-xs font-bold ';
+            const idle = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+            const off = 'border-slate-200 bg-white text-slate-300 cursor-not-allowed';
+            const cur = json.current_page, last = json.last_page;
+            el.classList.remove('hidden');
+            el.innerHTML = '<span>Menampilkan <b class="text-slate-700">' + json.from + '\u2013' + json.to + '</b> dari <b class="text-slate-700">' + json.total + '</b> produk</span>' +
+                '<div class="flex items-center gap-1.5">' +
+                '<button type="button" ' + (cur <= 1 ? 'disabled' : 'onclick="goProductPage(' + (cur - 1) + ')"') + ' class="' + btn + (cur <= 1 ? off : idle) + '">Sebelumnya</button>' +
+                '<span class="px-2">Halaman <b class="text-slate-700">' + cur + '</b> / ' + last + '</span>' +
+                '<button type="button" ' + (cur >= last ? 'disabled' : 'onclick="goProductPage(' + (cur + 1) + ')"') + ' class="' + btn + (cur >= last ? off : idle) + '">Berikutnya</button></div>';
+        }
+        function goProductPage(n) { productPage = n; loadProducts(); }
 
         // ========== Tab 2 product search autocomplete ==========
         // Mirrors catalog.blade.php combobox: debounced fetch to /api/products/search
@@ -1276,6 +1302,7 @@
             productSearchActive = true;
             products = [p]; // filter the master `products` set to this single row
             renderProductTable();
+            renderProductPager(null);
             closeProductSearchDropdown();
         }
         async function fetchProductSuggestions(term) {
@@ -1287,6 +1314,7 @@
             const input = document.getElementById('product-search');
             input.value = '';
             productSearchActive = false;
+            productPage = 1;
             loadProducts(); // restore full product list
             closeProductSearchDropdown();
             const clearBtn = document.getElementById('btn-product-search-clear');

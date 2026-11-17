@@ -160,8 +160,31 @@ class WarehouseController extends Controller
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
-            ->with('unitConversions')
-            ->orderBy('name')
+            ->with('unitConversions');
+
+        // K31: filtered modes never return the whole catalog (Tambah Bon). No filter = legacy full list
+        // for the screens that still need it (opname, rak, dashboard).
+        $filtered = false;
+        if ($request->filled('q')) {
+            $filtered = true;
+            $products->search((string) $request->input('q'));
+        }
+        if ($request->filled('ids')) {
+            $filtered = true;
+            $products->whereIn('id', array_slice((array) $request->input('ids'), 0, 200));
+        }
+        if ($request->filled('skus')) {
+            // exact SKU or exact barcode, batch (Excel import of receiving rows)
+            $filtered = true;
+            $codes = array_slice(array_map('strval', (array) $request->input('skus')), 0, 200);
+            $products->where(fn ($w) => $w->whereIn('sku', $codes)
+                ->orWhereHas('barcodes', fn ($b) => $b->whereIn('barcode', $codes)));
+            $products->with('barcodes:id,product_id,barcode');
+        }
+
+        $limit = !$filtered ? null : ($request->filled('skus') || $request->filled('ids') ? 200 : 50);
+        $products = $products->orderBy('name')
+            ->when($limit, fn ($q) => $q->limit($limit))
             ->get()
             ->map(function ($p) use ($stockByProduct, &$globalRules) {
                 // Harga beli terakhir per satuan dasar; aturan konversi sama dengan UnitConversionService::factorToBase.
@@ -206,7 +229,7 @@ class WarehouseController extends Controller
                         'to_unit_id'   => (int) $uc->to_unit_id,
                         'factor'       => (float) $uc->conversion_factor,
                     ])->values(),
-                ];
+                ] + ($p->relationLoaded('barcodes') ? ['barcodes' => $p->barcodes->pluck('barcode')->values()] : []);
             });
 
         return response()->json($products);

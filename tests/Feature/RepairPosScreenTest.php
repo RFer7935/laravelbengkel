@@ -139,7 +139,7 @@ class RepairPosScreenTest extends TestCase
 
         $response->assertStatus(200);
 
-        $products = $response->json();
+        $products = $response->json("data");
         $bundleProduct = collect($products)->firstWhere('id', $bundle->id);
 
         $this->assertNotNull($bundleProduct, 'Bundle product should be in the list');
@@ -181,7 +181,7 @@ class RepairPosScreenTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->kasir)->get('/api/products');
-        $products = $response->json();
+        $products = $response->json("data");
         $bundleProduct = collect($products)->firstWhere('id', $bundle->id);
 
         // Bundle stock = min(floor(1/2), floor(10/1)) = min(0, 10) = 0
@@ -216,7 +216,7 @@ class RepairPosScreenTest extends TestCase
             ->get('/api/products?q=Paket');
 
         $response->assertStatus(200);
-        $products = $response->json();
+        $products = $response->json("data");
         $bundleProduct = collect($products)->firstWhere('name', 'Paket Cari');
 
         $this->assertNotNull($bundleProduct);
