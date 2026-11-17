@@ -2762,10 +2762,11 @@ class WarehouseController extends Controller
             $ordered[] = ['sku' => $sku, 'rows' => $itemRows];
         }
         $token = (string) Str::uuid();
-        Cache::put('master_import:' . $token, [
+        // Compressed: 15k-row files serialize to ~14 MB, near the MEDIUMTEXT limit of the cache table.
+        Cache::put('master_import:' . $token, base64_encode(gzcompress(serialize([
             'groups' => $ordered,
             'total_rows' => count($rows),
-        ], now()->addMinutes(30));
+        ]), 6)), now()->addMinutes(30));
 
         return response()->json([
             'success'           => true,
@@ -2806,6 +2807,11 @@ class WarehouseController extends Controller
         $isChunked = false;
         if ($token) {
             $cached = Cache::get('master_import:' . $token);
+            if (is_string($cached)) {
+                $raw = base64_decode($cached, true);
+                $plain = $raw === false ? false : @gzuncompress($raw);
+                $cached = $plain === false ? null : unserialize($plain, ['allowed_classes' => false]);
+            }
             if (!$cached || !isset($cached['groups'])) {
                 return response()->json(['success' => false, 'message' => 'Sesi impor tidak ditemukan atau kedaluwarsa. Silakan pratinjau ulang.'], 422);
             }

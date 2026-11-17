@@ -87,4 +87,19 @@ class K30CsvIndonesianNumberTest extends TestCase
         $this->assertNotNull($c);
         $this->assertEquals(15000, $c->price_tier_1);
     }
+
+    public function test_preview_then_import_via_token_works_with_compressed_cache(): void
+    {
+        $this->actingAs($this->user);
+        $file = File::createWithContent('master.csv', $this->cp1252Csv())->mimeType('text/csv');
+
+        $token = $this->postJson('/api/warehouse/import-excel-preview', ['file' => $file])
+            ->assertOk()->json('import_token');
+        $this->assertNotEmpty($token);
+
+        $this->postJson('/api/warehouse/import-excel', ['import_token' => $token])->assertOk();
+        $this->assertEquals(120000, Product::where('sku', 'K30-A')->first()->price_tier_1);
+
+        $this->postJson('/api/warehouse/import-excel', ['import_token' => 'tidak-ada'])->assertStatus(422);
+    }
 }
