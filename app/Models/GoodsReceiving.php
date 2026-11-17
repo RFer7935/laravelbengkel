@@ -27,6 +27,8 @@ class GoodsReceiving extends Model
         'biaya_lain',
         'total_akhir',
         'import_batch_id',
+        'tax_mode',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -56,6 +58,11 @@ class GoodsReceiving extends Model
     public function receivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function items(): HasMany
