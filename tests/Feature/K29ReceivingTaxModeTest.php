@@ -169,4 +169,21 @@ class K29ReceivingTaxModeTest extends TestCase
         $this->assertEquals($this->user->id, $g->fresh()->updated_by);
         $this->assertEqualsWithDelta(round(3 * 33333 * 0.9 * 0.95, 2), (float) $item->fresh()->total_price, 0.001);
     }
+
+    public function test_products_expose_last_purchase_price_per_base_unit(): void
+    {
+        $this->actingAs($this->user);
+        $find = fn () => collect($this->getJson('/api/warehouse/products')->json())->firstWhere('id', $this->product->id);
+        $this->assertEquals(0, $find()['last_purchase_price_base']);
+
+        $dus = Unit::create(['name' => 'Dus', 'abbreviation' => 'Dus']);
+        $this->product->unitConversions()->create(['from_unit_id' => $dus->id, 'to_unit_id' => $this->pcs->id, 'conversion_factor' => 12]);
+        // 1 Dus @ 120000 with 10% pot-nota-free discount-less => 10000 per Pcs, untouched by nota allocation
+        $this->recv('non', ['pot_faktur' => 5000, 'biaya_lain' => 0, 'items' => [
+            ['product_id' => $this->product->id, 'quantity' => 1, 'unit_id' => $dus->id, 'purchase_price' => 120000],
+        ]]);
+        $row = $find();
+        $this->assertEqualsWithDelta(10000, $row['last_purchase_price_base'], 0.001);
+        $this->assertNotEquals(10000, $row['last_unit_cost']); // unit_cost carries the nota discount
+    }
 }

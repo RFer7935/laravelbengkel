@@ -151,6 +151,16 @@ class WarehouseController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function ($p) use ($warehouseId) {
+                // Harga beli terakhir per satuan dasar (harga item diinput dalam unit_id-nya sendiri).
+                $last = GoodsReceivingItem::where('product_id', $p->id)->orderByDesc('id')->first(['purchase_price', 'unit_id']);
+                $lastPriceBase = 0.0;
+                if ($last) {
+                    try {
+                        $lastPriceBase = round((float) $last->purchase_price / $this->unitConversionService->factorToBase($p, (int) $last->unit_id), 6);
+                    } catch (\Throwable $e) {
+                        $lastPriceBase = 0.0;
+                    }
+                }
                 $stock = $warehouseId
                     ? (float) $p->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
                     : (float) $p->total_stock;
@@ -166,6 +176,7 @@ class WarehouseController extends Controller
                     'stock'            => $stock,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
                     'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
+                    'last_purchase_price_base' => $lastPriceBase,
                     'unit_conversions' => $p->unitConversions->map(fn ($uc) => [
                         'from_unit_id' => (int) $uc->from_unit_id,
                         'to_unit_id'   => (int) $uc->to_unit_id,

@@ -119,7 +119,7 @@
                     <!-- 3. Satuan Masuk -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Satuan</label>
-                        <select id="satuan_masuk" onchange="calculateConversion()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
+                        <select id="satuan_masuk" onchange="onUnitChange()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                         </select>
                     </div>
 
@@ -609,10 +609,11 @@
             }
 
             // Auto-fill buy price
-            document.getElementById('harga_beli').value = selectedProduct.last_unit_cost ?? 0;
+            document.getElementById('harga_beli').value = 0; // diisi setelah satuan terisi (lihat prefillHargaBeli)
 
             // C26: Populate satuan_masuk with only base unit + units with conversion rules
             populateSatuanMasuk(selectedProduct);
+            prefillHargaBeli(selectedProduct);
 
             // Generate batch code (use warehouse code for clarity)
             const warehouseId = document.getElementById('warehouse_pemilik').value;
@@ -624,6 +625,19 @@
                 String(now.getDate()).padStart(2, '0');
             document.getElementById('kode_batch').value = 'BCH-' + (selectedProduct.sku || 'XXX') + '-' + whCode + '-' + dateStr;
 
+            calculateConversion();
+        }
+
+        // Harga beli terakhir per satuan terpilih = harga per satuan dasar x faktor satuan.
+        function prefillHargaBeli(p) {
+            const base = parseFloat(p?.last_purchase_price_base) || 0;
+            const unitId = document.getElementById('satuan_masuk').value;
+            const f = p && unitId ? getConversionFactor(p, unitId) : 1;
+            document.getElementById('harga_beli').value = Math.round(base * (f ?? 1) * 100) / 100;
+        }
+
+        function onUnitChange() {
+            prefillHargaBeli(selectedProduct);
             calculateConversion();
         }
 
@@ -836,7 +850,7 @@
             // Reset form
             document.getElementById('qty_masuk').value = 1;
             document.getElementById('satuan_masuk').value = '';
-            document.getElementById('harga_beli').value = p.last_unit_cost ?? 0;
+            document.getElementById('harga_beli').value = 0;
             document.getElementById('disc1').value = 0;
             document.getElementById('disc2').value = 0;
             document.getElementById('disc3').value = 0;
