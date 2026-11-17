@@ -463,29 +463,44 @@ class Product extends Model
     // ========== Scopes ==========
 
     /**
-     * FULLTEXT search across name, aliases, barcodes, and brand.
+     * K34: every whitespace-separated word must match name/sku/search_text/alias/barcode (AND),
+     * ordered by relevance (exact code, exact name/alias, name prefix, name contains phrase) before
+     * any existing ordering. LIKE per word because FULLTEXT is unreliable for 1-2 char words.
      */
     public function scopeSearch($query, string $term): void
     {
-        if (empty(trim($term))) {
+        $term = trim($term);
+        if ($term === '') {
             return;
         }
+        $esc = fn ($v) => '%' . addcslashes($v, '\\%_') . '%';
 
-        $query->where(function ($q) use ($term) {
-            // MySQL FULLTEXT on search_text. The FULLTEXT index (and thus this
-            // clause) only exists on mysql (see migration guard); on sqlite/pg
-            // the LIKE fallbacks below cover partial matches. Guarding here
-            // keeps scopeSearch usable on the sqlite test DB.
-            if (DB::getDriverName() === 'mysql') {
-                $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
-            }
+        foreach (preg_split('/\s+/', $term) as $word) {
+            $like = $esc($word);
+            $query->where(function ($q) use ($like) {
+                $q->where('products.name', 'like', $like)
+                    ->orWhere('products.sku', 'like', $like)
+                    ->orWhere('products.search_text', 'like', $like)
+                    ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('product_aliases')
+                        ->whereColumn('product_aliases.product_id', 'products.id')->where('alias', 'like', $like))
+                    ->orWhereExists(fn ($b) => $b->selectRaw('1')->from('product_barcodes')
+                        ->whereColumn('product_barcodes.product_id', 'products.id')->where('barcode', 'like', $like));
+            });
+        }
 
-            // Fallback LIKE for partial matches (works on all drivers)
-            $q->orWhere('products.name', 'like', "%{$term}%");
-            $q->orWhere('products.sku', 'like', "%{$term}%");
-            $q->orWhereHas('aliases', fn($a) => $a->where('alias', 'like', "%{$term}%"));
-            $q->orWhereHas('barcodes', fn($b) => $b->where('barcode', 'like', "%{$term}%"));
-        });
+        $base = $query->getQuery();
+        $existing = $base->orders ?? [];
+        $base->orders = null;
+        $base->orderByRaw(
+            'CASE WHEN products.sku = ? OR EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.product_id = products.id AND pb.barcode = ?) THEN 0'
+            . ' WHEN products.name = ? OR EXISTS (SELECT 1 FROM product_aliases pa WHERE pa.product_id = products.id AND pa.alias = ?) THEN 1'
+            . ' WHEN products.name LIKE ? THEN 2 WHEN products.name LIKE ? THEN 3 ELSE 4 END',
+            [$term, $term, $term, $term, addcslashes($term, '\\%_') . '%', $esc($term)]
+        );
+        foreach ($existing as $o) {
+            $base->orders[] = $o;
+        }
+        // later ->orderBy('name') calls append after the relevance rank
     }
 
     // ========== Boot ==========
