@@ -64,9 +64,9 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN</label>
                         <select id="tax_mode" onchange="onTaxModeChange(true)" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 cursor-pointer">
-                            <option value="non">Non PPN</option>
+                            <option value="non" selected>Non PPN</option>
                             <option value="include">Include (harga sudah termasuk PPN)</option>
-                            <option value="exclude" selected>Exclude (PPN ditambahkan)</option>
+                            <option value="exclude">Exclude (PPN ditambahkan)</option>
                         </select>
                     </div>
                 </div>
