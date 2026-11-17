@@ -108,7 +108,7 @@
                         <!-- Product -->
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Produk</label>
-                            <input type="text" id="mv-product-search" placeholder="Cari barang..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-1.5" oninput="filterMvProduct()">
+                            <input type="text" id="mv-product-search" placeholder="Cari barang..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-1.5">
                             <select id="mv-product" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                                 <option value="">-- Pilih --</option>
                             </select>
@@ -528,15 +528,13 @@
     // ══════════════════════════════════════════════
     document.addEventListener('DOMContentLoaded', async () => {
         try {
-            const [prodRes, suppRes, whRes, rackRes, unitRes, statRes] = await Promise.all([
-                fetch('/api/warehouse/products'),
+            const [suppRes, whRes, rackRes, unitRes, statRes] = await Promise.all([
                 fetch('/api/warehouse/suppliers'),
                 fetch('/api/warehouses'),
                 fetch('/api/warehouse/rack-locations'),
                 fetch('/api/units'),
                 fetch('/api/warehouse/dashboard-stats'),
             ]);
-            products = await prodRes.json();
             suppliers = await suppRes.json();
             warehouses = await whRes.json();
             rackLocations = await rackRes.json();
@@ -547,16 +545,9 @@
             document.getElementById('stat-total-sparepart').innerText = new Intl.NumberFormat('id-ID').format(stats.total_products || 0);
             document.getElementById('stat-stok-rendah').innerText = stats.low_stock_count ?? 0;
 
-            // Rack metric: count distinct racks that have stock (from products+rackLocations data)
-            // ponytail: computed client-side from already-loaded rackLocations and products data
-            const rackTotal = (rackLocations || []).length;
-            const filledRackIds = new Set();
-            (products || []).forEach(p => {
-                if ((p.rack_location_id || 0) > 0 && (p.stock || 0) > 0) {
-                    filledRackIds.add(p.rack_location_id);
-                }
-            });
-            const rackFilled = filledRackIds.size;
+            // K31b: metrik rak dihitung server (dashboard-stats), tanpa memuat katalog.
+            const rackTotal = stats.rack_total ?? 0;
+            const rackFilled = stats.rack_filled ?? 0;
 
             const rackEl = document.getElementById('stat-rack-filled');
             rackEl.innerText = rackFilled + '/' + rackTotal;
@@ -567,7 +558,7 @@
             if (valEl) valEl.innerText = stats.total_value != null ? 'Rp ' + new Intl.NumberFormat('id-ID', {maximumFractionDigits: 0}).format(stats.total_value) : '--';
 
             // ── Populate selects ──
-            populateSelect('mv-product', products, 'Pilih Produk', p => p.name + (p.sku ? ' ('+p.sku+')' : ''));
+            attachSelectSearch(document.getElementById('mv-product'), null, document.getElementById('mv-product-search'));
             populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-from-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
@@ -772,7 +763,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         modal.classList.remove('hidden');
         document.body.classList.add('modal-open');
         try {
-            const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(products.find(p => p.id == productId)?.name || ''));
+            const res = await fetch('/api/warehouse/search-products?ids[]=' + encodeURIComponent(productId));
             const data = await res.json();
             const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
@@ -880,18 +871,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;
     };
 
-    function filterMvProduct() {
-        const search = document.getElementById('mv-product-search').value.toLowerCase().trim();
-        const select = document.getElementById('mv-product');
-        if (!select) return;
-        const options = select.querySelectorAll('option');
-        options.forEach(opt => {
-            const text = opt.textContent.toLowerCase();
-            const show = opt.value === '' || text.includes(search);
-            opt.style.display = show ? '' : 'none';
-        });
-    }
-
     window.submitStockMove = async function() {
         const type = document.querySelector('#mv-form-fields .flex.items-end')?.dataset?.mvType || 'in';
         const payload = {
@@ -933,63 +912,62 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ══════════════════════════════════════════════
     let trRowCount = 0;
 
-    // G4: search box for a product <select>. Filters the options locally by their label
-    // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
-    // The <select> keeps its id/class/onchange; Enter picks the first visible match.
-    function attachSelectSearch(sel, boxClass) {
+    // K31b: kotak cari untuk <select> produk. Katalog tidak dimuat: dari 2 huruf, hasil dicari ke server
+    // (nama/alias/barcode/SKU, maks 50) lalu opsi dibangun ulang; produk terpilih tetap dipertahankan.
+    // `products` hanya cache produk yang pernah muncul. Enter memilih hasil pertama.
+    function attachSelectSearch(sel, boxClass, existingBox) {
         if (!sel || sel.dataset.searchAttached === '1') return null;
         sel.dataset.searchAttached = '1';
-        const box = document.createElement('input');
-        box.type = 'search';
-        box.autocomplete = 'off';
-        box.placeholder = 'Cari nama / SKU / barcode...';
-        box.setAttribute('aria-label', 'Cari produk');
-        box.className = boxClass;
-        sel.parentNode.insertBefore(box, sel);
-        let timer = null, seq = 0, serverIds = null;
-        const apply = () => {
-            const q = box.value.trim().toLowerCase();
-            let shown = 0;
-            Array.from(sel.options).forEach(o => {
-                if (!o.value) { o.hidden = false; return; }
-                const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
-                o.hidden = !match && o.value !== sel.value;
-                if (match) shown++;
+        let box = existingBox;
+        if (!box) {
+            box = document.createElement('input');
+            box.type = 'search';
+            box.autocomplete = 'off';
+            box.placeholder = 'Ketik 2 huruf: nama / SKU / barcode...';
+            box.setAttribute('aria-label', 'Cari produk');
+            box.className = boxClass;
+            sel.parentNode.insertBefore(box, sel);
+        }
+        let timer = null, seq = 0;
+        const rebuild = (list) => {
+            const keep = sel.value ? Array.from(sel.options).find(o => o.value === sel.value) : null;
+            sel.innerHTML = '<option value="">--</option>';
+            if (keep) sel.appendChild(keep);
+            list.forEach(p => {
+                if (String(p.id) === sel.value) return;
+                const opt = document.createElement('option');
+                opt.value = p.id; opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
+                sel.appendChild(opt);
             });
-            box.title = q ? shown + ' produk cocok' : '';
-            box.classList.toggle('border-rose-300', !!q && shown === 0);
         };
         box.addEventListener('input', () => {
-            serverIds = null;
-            apply();
             clearTimeout(timer);
             const q = box.value.trim();
-            if (q.length < 3) return;
+            box.title = '';
+            if (q.length < 2) return;
             const my = ++seq;
             timer = setTimeout(async () => {
                 try {
-                    const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                    const res = await fetch('/api/warehouse/products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
                     if (!res.ok) return;
-                    const data = await res.json();
+                    const list = await res.json();
                     if (my !== seq || box.value.trim() !== q) return;
-                    const list = Array.isArray(data) ? data : (data.data || []);
-                    serverIds = new Set(list.map(p => String(p.id)));
-                    apply();
-                } catch (e) { /* local filter still applies */ }
-            }, 300);
+                    list.forEach(p => { if (!products.some(x => x.id == p.id)) products.push(p); });
+                    rebuild(list);
+                    box.title = list.length + ' produk cocok';
+                    box.classList.toggle('border-rose-300', list.length === 0);
+                } catch (e) { /* tetap pada pilihan terakhir */ }
+            }, 250);
         });
         box.addEventListener('keydown', e => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            const first = Array.from(sel.options).find(o => o.value && !o.hidden);
+            const first = Array.from(sel.options).find(o => o.value);
             if (first && sel.value !== first.value) {
                 sel.value = first.value;
                 sel.dispatchEvent(new Event('change', { bubbles: true }));
             }
         });
-        // Options may be rebuilt (e.g. after quick edit): re-apply the filter before opening.
-        sel.addEventListener('mousedown', apply);
-        sel.addEventListener('focus', apply);
         return box;
     }
 
@@ -1006,11 +984,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         // Product select
         const prodSel = clone.querySelector('.tr-prod');
         prodSel.innerHTML = '<option value="">--</option>';
-        products.forEach(p => {
-            const opt = document.createElement('option');
-            opt.value = p.id; opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
-            prodSel.appendChild(opt);
-        });
         attachSelectSearch(prodSel, 'block w-32 mb-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] placeholder-slate-400 focus:outline-none focus:border-emerald-600');
 
         // Unit select
@@ -1555,7 +1528,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2';
 
-        const prodOptions = products.map(p => `<option value="${p.id}" ${p.id == productId ? 'selected' : ''}>${p.name}${p.sku ? ' ('+p.sku+')' : ''}</option>`).join('');
+        // K31b: hanya komponen terpilih yang dimuat; produk lain dicari lewat kotak cari.
+        const prodOptions = productId ? `<option value="${productId}" selected>${String(name || ('Produk #' + productId)).replace(/</g, '&lt;')}</option>` : '';
         const formattedQty = parseFloat(qty || 1);
 
         row.innerHTML = `
@@ -1566,6 +1540,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <input type="number" class="be-comp-qty w-24 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-center focus:outline-none focus:border-emerald-600" value="${formattedQty}" min="0.01" step="any">
             <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 text-lg font-bold px-2 cursor-pointer">&times;</button>`;
         container.appendChild(row);
+        attachSelectSearch(row.querySelector('.be-comp-product'), 'flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs placeholder-slate-400 focus:outline-none focus:border-emerald-600');
     };
 
     window.saveBundleEdit = async function() {
