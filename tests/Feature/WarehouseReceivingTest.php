@@ -170,7 +170,7 @@ class WarehouseReceivingTest extends TestCase
         $this->assertEquals('1234567890002', $barcode2->barcode);
     }
 
-    public function test_it_rejects_csv_without_barcode()
+    public function test_it_accepts_csv_without_barcode()
     {
         $this->actingAs($this->user);
 
@@ -185,23 +185,13 @@ class WarehouseReceivingTest extends TestCase
             'file' => $file,
         ]);
 
-        // Harus 422 (masalah fatal: barcode wajib diisi)
-        $response->assertStatus(422);
-        $response->assertJsonStructure(['success', 'masalah']);
+        // Barcode opsional (keputusan pemilik): impor berhasil, produk dibuat tanpa barcode
+        $response->assertStatus(200);
+        $this->assertTrue($response->json('success'));
 
-        // Tidak boleh membuat produk
-        $this->assertDatabaseMissing('products', ['sku' => 'SKU-NOBAR']);
-
-        // Pastikan ada masalah barcode wajib
-        $masalah = $response->json('masalah');
-        $found = false;
-        foreach ($masalah as $m) {
-            if (($m['kolom'] ?? '') === 'barcode' && str_contains($m['pesan'] ?? '', 'wajib')) {
-                $found = true;
-                break;
-            }
-        }
-        $this->assertTrue($found, 'Harus ada masalah fatal "barcode wajib diisi"');
+        $product = Product::where('sku', 'SKU-NOBAR')->first();
+        $this->assertNotNull($product);
+        $this->assertSame(0, ProductBarcode::where('product_id', $product->id)->count());
     }
 
     public function test_it_rejects_unparseable_modal()
