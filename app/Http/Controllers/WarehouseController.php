@@ -3187,6 +3187,47 @@ class WarehouseController extends Controller
     }
 
     /**
+     * Read an uploaded sheet into rows of cells. CSV/TXT are read as raw text so every
+     * cell stays a string (PhpSpreadsheet would turn "102.120" into 102.12).
+     */
+    private function readSpreadsheetRows($file): array
+    {
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $isCsv = in_array($ext, ['csv', 'txt'], true)
+            || ($ext === '' && in_array($file->getClientMimeType(), ['text/csv', 'text/plain'], true));
+
+        if (!$isCsv) {
+            return \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath())->getActiveSheet()->toArray();
+        }
+
+        $text = (string) file_get_contents($file->getRealPath());
+        $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+        }
+
+        // Delimiter = the candidate yielding the most columns in the header line (quotes ignored: header is plain).
+        $firstLine = strtok($text, "\r\n") ?: '';
+        $best = ';';
+        $bestCount = 0;
+        foreach ([';', ',', "\t"] as $d) {
+            $c = substr_count($firstLine, $d);
+            if ($c > $bestCount) { $best = $d; $bestCount = $c; }
+        }
+
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, $text);
+        rewind($handle);
+        $rows = [];
+        while (($data = fgetcsv($handle, 0, $best, '"', '')) !== false) {
+            if ($data === [null]) continue; // blank line
+            $rows[] = $data;
+        }
+        fclose($handle);
+        return $rows;
+    }
+
+    /**
      * Parse an uploaded Excel/CSV file into a normalized array of rows using the
      * MASTER_BARU (17 kolom) header map. Supports PhpSpreadsheet when available;
      * falls back to fgetcsv for CSV.
@@ -3196,20 +3237,7 @@ class WarehouseController extends Controller
      */
     private function parseExcelFile($file): array
     {
-        $spreadsheet = null;
-        $class = 'PhpOffice\\PhpSpreadsheet\\IOFactory';
-        if (class_exists($class)) {
-            $spreadsheet = $class::load($file->getRealPath());
-            $rows = $spreadsheet->getActiveSheet()->toArray();
-        } else {
-            $handle = fopen($file->getRealPath(), 'r');
-            if ($handle === false) return [];
-            $rows = [];
-            while (($data = fgetcsv($handle, 0, ';')) !== false) {
-                $rows[] = $data;
-            }
-            fclose($handle);
-        }
+        $rows = $this->readSpreadsheetRows($file);
 
         if (empty($rows)) return [];
 
