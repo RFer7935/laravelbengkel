@@ -140,9 +140,20 @@ class WarehouseController extends Controller
             ? (int) $request->warehouse_id
             : $this->activeWarehouseId();
 
+        // Satu query agregat untuk stok (bukan per produk).
+        $stockByProduct = StockBatch::query()
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity_remaining) AS qty')
+            ->pluck('qty', 'product_id');
+
+        $globalRules = null; // dimuat sekali bila ada produk tanpa aturan sendiri (fallback seperti UnitConversionService)
+
         $products = Product::select([
             'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
+            DB::raw('(SELECT purchase_price FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_price'),
+            DB::raw('(SELECT unit_id FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_unit_id'),
         ])
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
@@ -150,20 +161,31 @@ class WarehouseController extends Controller
             ->with('unitConversions')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($warehouseId) {
-                // Harga beli terakhir per satuan dasar (harga item diinput dalam unit_id-nya sendiri).
-                $last = GoodsReceivingItem::where('product_id', $p->id)->orderByDesc('id')->first(['purchase_price', 'unit_id']);
+            ->map(function ($p) use ($stockByProduct, &$globalRules) {
+                // Harga beli terakhir per satuan dasar; aturan konversi sama dengan UnitConversionService::factorToBase.
                 $lastPriceBase = 0.0;
-                if ($last) {
-                    try {
-                        $lastPriceBase = round((float) $last->purchase_price / $this->unitConversionService->factorToBase($p, (int) $last->unit_id), 6);
-                    } catch (\Throwable $e) {
-                        $lastPriceBase = 0.0;
+                if ($p->last_purchase_price !== null) {
+                    $unitId = (int) $p->last_purchase_unit_id;
+                    $baseId = (int) $p->base_unit_id;
+                    $factor = null;
+                    if ($unitId === $baseId) {
+                        $factor = 1.0;
+                    } elseif ($baseId > 0) {
+                        $rules = $p->unitConversions;
+                        if ($rules->isEmpty()) {
+                            $rules = $globalRules ??= \App\Models\UnitConversion::query()->get();
+                        }
+                        foreach ($rules as $r) {
+                            $f = (float) $r->conversion_factor;
+                            if ($f <= 0) continue;
+                            if ((int) $r->from_unit_id === $unitId && (int) $r->to_unit_id === $baseId) { $factor = $f; break; }
+                            if ((int) $r->from_unit_id === $baseId && (int) $r->to_unit_id === $unitId) { $factor = 1.0 / $f; break; }
+                        }
+                    }
+                    if ($factor) {
+                        $lastPriceBase = round((float) $p->last_purchase_price / $factor, 6);
                     }
                 }
-                $stock = $warehouseId
-                    ? (float) $p->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
-                    : (float) $p->total_stock;
 
                 return [
                     'id'               => $p->id,
@@ -173,7 +195,7 @@ class WarehouseController extends Controller
                     'base_unit_id'     => $p->base_unit_id,
                     'rack_location'    => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
-                    'stock'            => $stock,
+                    'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
                     'price'            => (float) ($p->price_tier_1 ?? 0),
                     'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
                     'last_purchase_price_base' => $lastPriceBase,

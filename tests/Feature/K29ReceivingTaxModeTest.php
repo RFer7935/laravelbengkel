@@ -186,4 +186,41 @@ class K29ReceivingTaxModeTest extends TestCase
         $this->assertEqualsWithDelta(10000, $row['last_purchase_price_base'], 0.001);
         $this->assertNotEquals(10000, $row['last_unit_cost']); // unit_cost carries the nota discount
     }
+
+    private function productsQueryCount(): int
+    {
+        \DB::flushQueryLog();
+        \DB::enableQueryLog();
+        $this->getJson('/api/warehouse/products')->assertOk();
+        $n = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+        return $n;
+    }
+
+    public function test_products_endpoint_query_count_is_constant(): void
+    {
+        $this->actingAs($this->user);
+        $cat = \App\Models\Category::first();
+        $mk = function (int $from, int $to) use ($cat) {
+            for ($i = $from; $i <= $to; $i++) {
+                \App\Models\Product::create(['sku' => "BULK-$i", 'name' => "Bulk $i", 'category_id' => $cat->id,
+                    'base_unit_id' => $this->pcs->id, 'product_type' => 'product',
+                    'price_tier_1' => 1, 'price_tier_2' => 1, 'price_tier_3' => 1, 'price_tier_4' => 1]);
+            }
+        };
+        $mk(1, 4); // + setUp product = 5
+        $this->recv('non', ['pot_faktur' => 0, 'biaya_lain' => 0, 'items' => [
+            ['product_id' => $this->product->id, 'quantity' => 4, 'unit_id' => $this->pcs->id, 'purchase_price' => 2500],
+        ]]);
+        $n5 = $this->productsQueryCount();
+        $mk(5, 29); // 30 products
+        $this->assertSame($n5, $this->productsQueryCount());
+
+        $rows = collect($this->getJson('/api/warehouse/products')->json());
+        $this->assertCount(30, $rows);
+        $r = $rows->firstWhere('id', $this->product->id);
+        $this->assertEquals(4, $r['stock']);
+        $this->assertEquals(2500, $r['last_purchase_price_base']);
+        $this->assertEquals(0, $rows->firstWhere('sku', 'BULK-7')['stock']);
+    }
 }
