@@ -61,6 +61,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/warehouse/receiving', function () {
             return view('warehouse.receiving');
         })->name('warehouse.receiving');
+        Route::get('/warehouse/receiving/create', function () {
+            return view('warehouse.receiving-create');
+        })->name('warehouse.receiving.create');
     });
 
     Route::middleware('role:permission:module_rak')->group(function () {
