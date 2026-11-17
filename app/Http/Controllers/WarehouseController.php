@@ -961,6 +961,8 @@ class WarehouseController extends Controller
                     'purchase_price'          => (float) $item->purchase_price,
                     'discount_percent'        => (float) ($item->discount_percent ?? 0),
                     'second_discount_percent' => (float) ($item->second_discount_percent ?? 0),
+                    'third_discount_percent'  => (float) ($item->third_discount_percent ?? 0),
+                    'fourth_discount_percent' => (float) ($item->fourth_discount_percent ?? 0),
                     'discount_amount'         => (float) ($item->discount_amount ?? 0),
                     'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
                     'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
@@ -975,6 +977,9 @@ class WarehouseController extends Controller
             'receiving' => [
                 'id'             => $receiving->id,
                 'receipt_number' => $receiving->receipt_number,
+                'tax_mode'        => $receiving->tax_mode ?? 'exclude',
+                'created_by_name' => $receiving->receivedBy?->name,
+                'updated_by_name' => $receiving->updater?->name,
             ],
             'items' => $items,
         ]);
@@ -1824,17 +1829,26 @@ class WarehouseController extends Controller
     // ── GET: receiving history ──
     public function getReceivingHistory(Request $request)
     {
-        $q = GoodsReceiving::with(['supplier:id,name', 'entity:id,name']);
+        $q = GoodsReceiving::with(['supplier:id,name', 'entity:id,name', 'warehouse:id,name', 'receivedBy:id,name', 'updater:id,name']);
 
         if ($request->date_from) $q->whereDate('received_date', '>=', $request->date_from);
         if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
         if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
         if ($request->filled('warehouse_id')) $q->where('warehouse_id', (int) $request->warehouse_id);
+        if ($request->filled('q')) {
+            $kw = '%' . addcslashes(trim($request->q), '%_\\') . '%';
+            $q->where(function ($w) use ($kw) {
+                $w->where('receipt_number', 'like', $kw)
+                  ->orWhere('no_faktur', 'like', $kw)
+                  ->orWhere('notes', 'like', $kw)
+                  ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $kw));
+            });
+        }
 
         // Sort params: sort_by, sort_dir (asc|desc)
         $sortBy = $request->get('sort_by', 'created_at');
         $sortDir = $request->get('sort_dir', 'desc');
-        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id'];
+        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id', 'total_akhir', 'no_faktur', 'supplier'];
         if (!in_array($sortBy, $allowedSort, true)) $sortBy = 'created_at';
         if (!in_array(strtolower($sortDir), ['asc', 'desc'], true)) $sortDir = 'desc';
 
@@ -1843,13 +1857,26 @@ class WarehouseController extends Controller
         if ($limit < 1) $limit = 50;
         $limit = min($limit, 500);
 
-        return response()->json($q->orderBy($sortBy, $sortDir)->limit($limit)->get()->map(fn($gr) => [
+        if ($sortBy === 'supplier') {
+            $q->orderBy(Supplier::select('name')->whereColumn('suppliers.id', 'goods_receivings.supplier_id'), $sortDir);
+        } else {
+            $q->orderBy($sortBy, $sortDir);
+        }
+
+        return response()->json($q->limit($limit)->get()->map(fn($gr) => [
             'id'             => $gr->id,
             'receipt_number' => $gr->receipt_number,
             'supplier'       => $gr->supplier?->name ?? '-',
             'entity'         => $gr->entity?->name ?? '-',
             'received_date'  => $gr->received_date?->format('d/m/Y'),
             'created_at'     => $gr->created_at->format('d/m/Y H:i'),
+            'no_faktur'      => $gr->no_faktur,
+            'notes'          => $gr->notes,
+            'total_akhir'    => (float) $gr->total_akhir,
+            'tax_mode'       => $gr->tax_mode ?? 'exclude',
+            'warehouse'      => $gr->warehouse?->name ?? '-',
+            'created_by_name' => $gr->receivedBy?->name,
+            'updated_by_name' => $gr->updater?->name,
         ]));
     }
 
