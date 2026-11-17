@@ -3564,8 +3564,13 @@ class WarehouseController extends Controller
         $existingBarcodes   = \App\Models\ProductBarcode::whereIn('barcode', $barcodes)
             ->join('products', 'products.id', '=', 'product_barcodes.product_id')
             ->pluck('products.sku', 'product_barcodes.barcode')->all();
-        $existingJenis      = \App\Models\Category::whereIn('name', $jenis)->pluck('name')->all();
-        $existingMerk       = \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all();
+        // K34: MySQL mencocokkan tanpa beda huruf/spasi akhir (sama seperti firstOrCreate saat apply),
+        // jadi kunci pembanding dinormalisasi agar pratinjau tidak menghitung "baru" yang tidak dibuat.
+        $norm               = fn ($v) => mb_strtolower(trim((string) $v));
+        $existingBarcodes   = array_combine(array_map($norm, array_keys($existingBarcodes)), array_values($existingBarcodes)) ?: [];
+        $existingJenis      = array_map($norm, \App\Models\Category::whereIn('name', $jenis)->pluck('name')->all());
+        $existingMerk       = array_map($norm, \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all());
+        $seenNewBarcodes    = [];
         $existingRaks       = $raks ? \App\Models\RackLocation::whereIn('code', $raks)->pluck('id', 'code')->all() : [];
 
         $produkBaru    = 0;
@@ -3603,10 +3608,10 @@ class WarehouseController extends Controller
             }
 
             // kategori / brand baru — hanya ditandai, akan dibuat saat apply
-            if ($first['jenis'] !== '' && !in_array($first['jenis'], $existingJenis) && !in_array($first['jenis'], $newCategories)) {
+            if ($first['jenis'] !== '' && !in_array($norm($first['jenis']), $existingJenis) && !in_array($norm($first['jenis']), array_map($norm, $newCategories))) {
                 $newCategories[] = $first['jenis'];
             }
-            if ($first['merk'] !== '' && !in_array($first['merk'], $existingMerk) && !in_array($first['merk'], $newBrands)) {
+            if ($first['merk'] !== '' && !in_array($norm($first['merk']), $existingMerk) && !in_array($norm($first['merk']), array_map($norm, $newBrands))) {
                 $newBrands[] = $first['merk'];
             }
 
@@ -3660,7 +3665,7 @@ class WarehouseController extends Controller
                 // product is still created; the clash is collected (not thrown)
                 // so the user can decide per-barcode later.
                 foreach ($rowBarcodes as $bc) {
-                    $owningSku = $existingBarcodes[$bc] ?? null;
+                    $owningSku = $existingBarcodes[$norm($bc)] ?? null;
                     if ($owningSku !== null && (string) $owningSku !== (string) $sku) {
                         $masalah[] = [
                             'baris'  => $r['row_number'],
@@ -3670,12 +3675,13 @@ class WarehouseController extends Controller
                         ];
                     }
                 }
-                // Count as new variant if at least one barcode is new
+                // K34: sama seperti apply — satu per barcode baru (tanpa hitung ulang barcode yang sama)
                 foreach ($rowBarcodes as $bc) {
-                    if (!isset($existingBarcodes[$bc])) {
+                    $nbc = $norm($bc);
+                    if (!isset($existingBarcodes[$nbc]) && !isset($seenNewBarcodes[$nbc])) {
+                        $seenNewBarcodes[$nbc] = true;
                         $isVarianNew = true;
                         $varianBaru++;
-                        break; // Count once per row for preview stats
                     }
                 }
             }
