@@ -34,13 +34,17 @@
                     </div>
                     <div class="flex items-center gap-3">
                         <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang</label>
-                        <select id="opname-warehouse-id" onchange="loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <select id="opname-warehouse-id" onchange="counted.clear(); opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Memuat...</option>
                         </select>
 </div>
                     </div>
+                <div class="px-6 py-3 flex items-center gap-3 border-b border-slate-100">
+                    <input type="search" id="opname-search" autocomplete="off" placeholder="Cari nama / SKU / barcode..." oninput="onOpnameSearch()" class="w-72 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    <span class="text-[11px] text-slate-400" id="opname-counted-info"></span>
+                </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
                         data-readonly-table="Tabel input sesi opname aktif: sel Stok Fisik sudah berisi input jenis number yang memicu onchange calcRow, dan sel Catatan sudah berisi input teks -- keduanya membentuk jalur edit yang tepat untuk opname, bukan wiring click-to-edit generik. Kolom Selisih dan Status dihitung klien-side oleh calcRow(), bukan field API. Seluruh baris disubmit sekali oleh submitStockOpname() via POST /api/warehouse/stock-opname dengan array adjustments (product_id, actual_stock, notes) -- flow delta/surplus khusus opname, bukan PUT langsung ke field produk. Stok Fisik adalah physical count yang direkam, bukan field produk yang bisa di-PUT; memasang mekanisme click-to-edit generik akan menimpa semantik ini dan bentrok dengan input yang sudah ada.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -58,6 +62,13 @@
                             <tr data-tp-ignore><td colspan="8" class="px-6 py-8 text-center text-slate-400">Memuat data produk...</td></tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="px-6 py-3 flex items-center justify-between border-t border-slate-100 text-xs text-slate-500">
+                    <span id="opname-page-info"></span>
+                    <div class="flex gap-2">
+                        <button type="button" id="opname-prev" onclick="goOpnamePage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                        <button type="button" id="opname-next" onclick="goOpnamePage(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                    </div>
                 </div>
             </div>
 
@@ -205,21 +216,53 @@ async function loadWarehouses() {
     }
 }
 
-// ── Load products from API ──
+// ── Load products from API (K31b: per halaman, katalog tidak dimuat penuh) ──
+// `counted`: product_id -> {actual, sys, note}; hanya baris yang fisiknya beda dari sistem (atau bercatatan),
+// dipertahankan lintas halaman dan dikirim semua saat submit.
+const counted = new Map();
+const OPNAME_PER_PAGE = 50;
+let opnamePage = 1, opnameLastPage = 1, opnameTimer = null, opnameSeq = 0;
+
+function onOpnameSearch() {
+    clearTimeout(opnameTimer);
+    opnameTimer = setTimeout(() => { opnamePage = 1; loadProducts(); }, 300);
+}
+
+function goOpnamePage(d) {
+    const n = opnamePage + d;
+    if (n < 1 || n > opnameLastPage) return;
+    opnamePage = n;
+    loadProducts();
+}
+
 async function loadProducts() {
+    const my = ++opnameSeq;
     try {
         const warehouseId = document.getElementById('opname-warehouse-id').value;
-        const url = warehouseId
-            ? `/api/warehouse/products?warehouse_id=${warehouseId}`
-            : '/api/warehouse/products';
-        const res = await fetch(url);
-        products = await res.json();
-        document.getElementById('products_count').textContent = products.length + ' produk';
+        const q = document.getElementById('opname-search').value.trim();
+        const params = new URLSearchParams({ page: opnamePage, per_page: OPNAME_PER_PAGE });
+        if (warehouseId) params.set('warehouse_id', warehouseId);
+        if (q) params.set('q', q);
+        const res = await fetch('/api/warehouse/products?' + params, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        if (my !== opnameSeq) return;
+        products = rows;
+        const total = q ? null : parseInt(res.headers.get('X-Total') || '0');
+        opnameLastPage = q ? 1 : parseInt(res.headers.get('X-Last-Page') || '1');
+        document.getElementById('products_count').textContent = (total !== null ? total : rows.length) + ' produk';
+        document.getElementById('opname-page-info').textContent = q ? 'Hasil pencarian (maks. 50)' : 'Halaman ' + opnamePage + ' dari ' + opnameLastPage;
+        document.getElementById('opname-prev').disabled = opnamePage <= 1;
+        document.getElementById('opname-next').disabled = opnamePage >= opnameLastPage;
         renderTable();
     } catch (e) {
         console.error('loadProducts:', e);
         document.getElementById('products_tbody').innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-red-500">Gagal memuat data: ' + e.message + '</td></tr>';
     }
+}
+
+function updateCountedInfo() {
+    document.getElementById('opname-counted-info').textContent = counted.size ? counted.size + ' produk sudah dihitung berbeda (tersimpan lintas halaman)' : '';
 }
 
 // ── Render table ──
@@ -232,26 +275,39 @@ function renderTable() {
         return;
     }
 
+    const offset = (opnamePage - 1) * OPNAME_PER_PAGE;
     products.forEach((p, i) => {
         const sysStock = p.stock || 0;
         const unit = p.base_unit || 'Pcs';
         const rowId = 'row_' + p.id;
+        const c = counted.get(p.id);
+        const fisik = c ? c.actual : sysStock;
 
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 transition-colors';
         tr.id = rowId;
         tr.innerHTML =
-            '<td class="px-6 py-3 text-slate-400">' + (i + 1) + '</td>' +
+            '<td class="px-6 py-3 text-slate-400">' + (offset + i + 1) + '</td>' +
             '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + '</div></td>' +
             '<td class="px-6 py-3 text-slate-500">' + (p.rack_location || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
-            '<td class="px-6 py-3"><input type="number" id="fisik_' + p.id + '" value="' + sysStock + '" min="0" step="0.01" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')"></td>' +
+            '<td class="px-6 py-3"><input type="number" id="fisik_' + p.id + '" value="' + fisik + '" min="0" step="0.01" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')"></td>' +
             '<td class="px-6 py-3 text-center font-semibold" id="diff_' + p.id + '">0</td>' +
             '<td class="px-6 py-3 text-center" id="status_' + p.id + '"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">Cocok</span></td>' +
-            '<td class="px-6 py-3"><input type="text" id="note_' + p.id + '" placeholder="Catatan..." class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></td>';
+            '<td class="px-6 py-3"><input type="text" id="note_' + p.id + '" placeholder="Catatan..." oninput="noteRow(' + p.id + ')" class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></td>';
 
         tbody.appendChild(tr);
+        if (c) {
+            document.getElementById('note_' + p.id).value = c.note || '';
+            calcRow(p.id);
+        }
     });
+    updateCountedInfo();
+}
+
+function noteRow(productId) {
+    const c = counted.get(productId);
+    if (c) c.note = document.getElementById('note_' + productId).value;
 }
 
 // ── Calculate row diff on input change ──
@@ -260,6 +316,10 @@ function calcRow(productId) {
     const fisikVal = parseFloat(fisikInput.value) || 0;
     const sysVal = products.find(p => p.id == productId)?.stock || 0;
     const diff = fisikVal - sysVal;
+
+    if (Math.abs(diff) < 0.001) counted.delete(productId);
+    else counted.set(productId, { actual: fisikVal, sys: sysVal, note: document.getElementById('note_' + productId)?.value || '' });
+    updateCountedInfo();
 
     const diffCell = document.getElementById('diff_' + productId);
     const statusCell = document.getElementById('status_' + productId);
@@ -282,22 +342,9 @@ function calcRow(productId) {
 async function submitStockOpname() {
     const adjustments = [];
 
-    for (const p of products) {
-        const fisikInput = document.getElementById('fisik_' + p.id);
-        if (!fisikInput) continue;
-
-        const actualStock = parseFloat(fisikInput.value) || 0;
-        const sysStock = p.stock || 0;
-
-        if (Math.abs(actualStock - sysStock) < 0.001) continue;
-
-        const noteInput = document.getElementById('note_' + p.id);
-
-        adjustments.push({
-            product_id: p.id,
-            actual_stock: actualStock,
-            notes: noteInput?.value || null,
-        });
+    // Semua produk yang sudah dihitung berbeda, dari halaman mana pun.
+    for (const [id, c] of counted) {
+        adjustments.push({ product_id: id, actual_stock: c.actual, notes: c.note || null });
     }
 
     if (adjustments.length === 0) {
@@ -326,6 +373,7 @@ async function submitStockOpname() {
         const data = await res.json();
         if (data.success) {
             SwalSuccess('Berhasil', data.message);
+            counted.clear();
             loadProducts(); // reload fresh data
             loadOpnameHistory();
         } else {
@@ -568,16 +616,13 @@ function applyImportedOpname() {
     importedItemsCache.forEach(it => {
         if (!it.valid || !it.product_id) return;
 
-        const fisikInput = document.getElementById('fisik_' + it.product_id);
-        const noteInput = document.getElementById('note_' + it.product_id);
-
-        if (fisikInput) {
-            fisikInput.value = it.actual_stock;
-            calcRow(it.product_id);
-            if (noteInput && it.notes) noteInput.value = it.notes;
-            appliedCount++;
-        }
+        // K31b: tabel hanya memuat satu halaman, jadi hasil impor masuk ke `counted` (semua halaman).
+        const sys = parseFloat(it.system_stock) || 0, actual = parseFloat(it.actual_stock) || 0;
+        if (Math.abs(actual - sys) < 0.001) counted.delete(it.product_id);
+        else counted.set(it.product_id, { actual, sys, note: it.notes || '' });
+        appliedCount++;
     });
+    renderTable();
 
     closeImportModal();
     SwalSuccess('Berhasil Diterapkan', `${appliedCount} data fisik dari Excel diterapkan ke tabel.`);
