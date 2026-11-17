@@ -355,13 +355,15 @@
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const d = await res.json();
                 const r = d.receiving || {};
-                const row = receivingHistory.find(x => x.id == receivingId) || {};
                 document.getElementById('detail_modal_title').textContent = 'Detail Bon #' + (r.receipt_number ?? '');
                 const meta = [
-                    ['PPN', TAX_LABEL[r.tax_mode] || '-'],
                     ['User Buat', r.created_by_name || '-'],
                     ['User Ubah', r.updated_by_name || '-'],
-                    ['Total', formatRupiah(row.total_akhir)],
+                    ['Subtotal Item', formatRupiah(r.subtotal_items)],
+                    ['Potongan Nota', formatRupiah(r.pot_faktur)],
+                    ['Biaya Lain', formatRupiah(r.biaya_lain)],
+                    ['PPN (' + (TAX_LABEL[r.tax_mode] || '-') + ')', (r.pajak_persen || 0) + '% = ' + formatRupiah(r.pajak_nominal)],
+                    ['Total Akhir', formatRupiah(r.total_akhir)],
                 ];
                 document.getElementById('detail_meta').innerHTML = meta.map(([k, v]) =>
                     `<div class="bg-slate-50 rounded-xl px-3 py-2"><div class="text-[10px] font-bold text-slate-400 uppercase">${k}</div><div class="font-bold text-slate-800">${esc(v)}</div></div>`).join('');

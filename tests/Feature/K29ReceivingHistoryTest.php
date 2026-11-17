@@ -64,5 +64,9 @@ class K29ReceivingHistoryTest extends TestCase
         $d = $this->getJson('/api/warehouse/receiving-detail/' . GoodsReceiving::first()->id)->assertOk()->json();
         $this->assertSame('include', $d['receiving']['tax_mode']);
         $this->assertSame('Budi', $d['receiving']['created_by_name']);
+        foreach (['subtotal_items', 'pot_faktur', 'biaya_lain', 'pajak_persen', 'pajak_nominal', 'total_akhir'] as $k) {
+            $this->assertArrayHasKey($k, $d['receiving']);
+        }
+        $this->assertEquals(300, $d['receiving']['total_akhir']);
     }
 }
