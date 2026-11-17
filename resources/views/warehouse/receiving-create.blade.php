@@ -450,10 +450,11 @@
             let shownCount = 0;
             const refreshHint = () => {
                 const q = box.value.trim();
-                if (q.length >= 2) {
+                // K34: tautan hanya saat pencarian kosong dan belum ada produk terpilih
+                if (q.length >= 2 && shownCount === 0 && !sel.value) {
                     hint.style.display = 'block';
                     hint.innerHTML = '';
-                    hint.appendChild(document.createTextNode(shownCount === 0 ? 'Item belum terdaftar. ' : 'Tidak menemukan item yang dicari? '));
+                    hint.appendChild(document.createTextNode('Item belum terdaftar. '));
                     const link = document.createElement('a');
                     link.href = '#';
                     link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
@@ -469,6 +470,7 @@
                 }
             };
 
+            sel.addEventListener('change', refreshHint);
             // K31: pencarian di server (>= 2 huruf, nama/alias/barcode/SKU); <select> hanya berisi hasil + pilihan aktif.
             let timer = null, seq = 0;
             const showList = (list) => {
