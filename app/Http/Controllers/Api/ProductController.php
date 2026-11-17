@@ -37,9 +37,21 @@ class ProductController extends Controller
             $query->where('category_id', $request->input('category_id'));
         }
 
-        $products = $query->orderBy('name')->get();
+        if ($request->filled('q')) {
+            $query->search((string) $request->input('q'));
+        }
 
-        return response()->json($this->safeProducts($products, $request));
+        // K31: never return the whole catalog (15k+ rows); always one page.
+        $perPage = max(1, min(200, (int) $request->input('per_page', 50)));
+        $page = $query->orderBy('name')->orderBy('id')->paginate($perPage);
+        Product::preloadPageContext($page->getCollection()->pluck('id')->all());
+        try {
+            $page->setCollection(collect($this->safeProducts($page->getCollection(), $request)));
+        } finally {
+            Product::$pageCtx = null;
+        }
+
+        return response()->json($page);
     }
 
     public function search(Request $request): JsonResponse

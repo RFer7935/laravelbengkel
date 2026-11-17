@@ -41,9 +41,34 @@ class Product extends Model
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown', 'is_bundle'];
 
+    /**
+     * K31: list endpoints preload entities, global conversion rules, units and
+     * per-entity stock sums for the page, so the appended accessors below do
+     * not query once per product. Null outside those endpoints.
+     */
+    public static ?array $pageCtx = null;
+
+    public static function preloadPageContext(iterable $productIds): void
+    {
+        $sums = [];
+        $rows = StockBatch::whereIn('product_id', $productIds)->where('quantity_remaining', '>', 0)
+            ->selectRaw('product_id, entity_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id', 'entity_id')->get();
+        foreach ($rows as $r) {
+            $sums[$r->product_id][$r->entity_id] = (float) $r->qty;
+        }
+        static::$pageCtx = [
+            'entities' => Entity::orderBy('name')->get(),
+            'rules' => UnitConversion::query()->get(),
+            'units' => Unit::all()->keyBy('id'),
+            'sums' => $sums,
+            'ids' => array_flip(is_array($productIds) ? $productIds : iterator_to_array($productIds)),
+        ];
+    }
+
     public function getStockBreakdownAttribute(): array
     {
-        $entities = Entity::orderBy('name')->get();
+        $entities = static::$pageCtx['entities'] ?? Entity::orderBy('name')->get();
         if ($entities->isEmpty()) {
             return [];
         }
@@ -52,12 +77,16 @@ class Product extends Model
         $conversions = $this->resolveBreakdownConversions();
 
         // Use eager-loaded batches when available to avoid redundant queries
-        $batches = $this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get();
+        $ctxSums = $this->ctxSums();
+        $batches = $ctxSums !== null ? null
+            : ($this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get());
 
         $result = [];
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
-            $pcs = (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
+            $pcs = $batches === null
+                ? (float) ($ctxSums[$entity->id] ?? 0)
+                : (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
 
             // Compute qty + remainder for each applicable container unit
             $conversionEntries = [];
@@ -124,7 +153,7 @@ class Product extends Model
 
         // 2. Global rules — fallback
         if ($rules->isEmpty()) {
-            $rules = UnitConversion::query()->get();
+            $rules = static::$pageCtx['rules'] ?? UnitConversion::query()->get();
         }
 
         if ($rules->isEmpty()) {
@@ -136,7 +165,7 @@ class Product extends Model
             ->merge($rules->pluck('to_unit_id'))
             ->unique()
             ->toArray();
-        $units = Unit::whereIn('id', $unitIds)->get()->keyBy('id');
+        $units = static::$pageCtx['units'] ?? Unit::whereIn('id', $unitIds)->get()->keyBy('id');
 
         // Build bidirectional graph for BFS.
         // Rule "A → B, factor F" means 1 A = F B.
@@ -327,8 +356,18 @@ class Product extends Model
         ];
     }
 
+    /** Per-entity stock sums preloaded for this product by the list endpoint, else null. */
+    private function ctxSums(): ?array
+    {
+        $ctx = static::$pageCtx;
+        return $ctx !== null && isset($ctx['ids'][$this->id]) ? ($ctx['sums'][$this->id] ?? []) : null;
+    }
+
     public function getTotalStockAttribute(): float
     {
+        if (($sums = $this->ctxSums()) !== null) {
+            return (float) array_sum($sums);
+        }
         return (float) $this->stockBatches()->sum('quantity_remaining');
     }
 
