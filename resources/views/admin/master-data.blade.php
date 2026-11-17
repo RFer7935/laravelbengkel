@@ -590,8 +590,9 @@
                                 <!-- Component Selection Grid -->
                                 <div class="space-y-4">
                                     <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Komponen & Jasa Servis Penyusun</h4>
+                                    <input type="search" id="bundle-comp-search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode untuk mencari komponen..." oninput="onBundleCompSearch()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <div id="bundle-component-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <p class="text-xs text-slate-400 col-span-2">Memuat produk...</p>
+                                        <p class="text-xs text-slate-400 col-span-2">Ketik nama atau kode produk untuk memilih komponen.</p>
                                     </div>
                                 </div>
 
@@ -2910,25 +2911,7 @@
                     categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
             }
 
-            // Populate component checkboxes from loaded products
-            const grid = document.getElementById('bundle-component-grid');
-            grid.innerHTML = products
-                .filter(p => p.product_type === 'product')
-                .map(p => `
-                    <div class="flex items-center gap-2">
-                        <input type="checkbox" id="comp-${p.id}" value="${p.name}"
-                            data-product-id="${p.id}" data-price="${p.price_tier_1}"
-                            class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-                            onchange="calculateBundleTotal()">
-                        <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
-                            ${p.name} (${formatRp(p.price_tier_1)})
-                        </label>
-                        <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="1" min="0.01" step="any"
-                            title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
-                            class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
-                            oninput="calculateBundleTotal()">
-                    </div>
-                `).join('');
+            renderBundleGrid([]);
 
             // Load existing bundles list
             const res = await fetch('/api/bundles', { headers: apiHeaders });
@@ -2937,19 +2920,77 @@
             attachSavedListeners();
         }
 
+        // K31b: komponen dicari lewat server (katalog tidak dimuat); pilihan disimpan di bundleSel
+        // sehingga tetap ada saat pencarian berganti.
+        const bundleSel = new Map();
+        let bundleSearchTimer = null, bundleSearchSeq = 0;
+
+        function renderBundleGrid(results) {
+            const grid = document.getElementById('bundle-component-grid');
+            const rows = Array.from(bundleSel.values());
+            (results || []).forEach(p => {
+                if (bundleSel.has(p.id)) return;
+                if (p.product_type && p.product_type !== 'product') return;
+                rows.push({ id: p.id, name: p.name, price: parseFloat(p.price_tier_1) || 0, qty: 1, checked: false });
+            });
+            if (!rows.length) {
+                grid.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Ketik nama atau kode produk untuk memilih komponen.</p>';
+                return;
+            }
+            grid.innerHTML = rows.map(p => `
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="comp-${p.id}" value="${p.name}"
+                        data-product-id="${p.id}" data-price="${p.price}" ${bundleSel.has(p.id) ? 'checked' : ''}
+                        class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                        onchange="toggleBundleComp(${p.id})">
+                    <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
+                        ${p.name} (${formatRp(p.price)})
+                    </label>
+                    <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="${p.qty}" min="0.01" step="any"
+                        title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
+                        class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
+                        oninput="toggleBundleComp(${p.id}, true)">
+                </div>
+            `).join('');
+        }
+
+        function toggleBundleComp(id, fromQty) {
+            const cb = document.getElementById('comp-' + id);
+            const qtyEl = document.getElementById('comp-qty-' + id);
+            if (!cb) return;
+            if (cb.checked) {
+                bundleSel.set(id, { id, name: cb.value, price: parseFloat(cb.dataset.price) || 0, qty: qtyEl ? qtyEl.value : 1 });
+            } else if (!fromQty) {
+                bundleSel.delete(id);
+            }
+            calculateBundleTotal();
+        }
+
+        function onBundleCompSearch() {
+            clearTimeout(bundleSearchTimer);
+            const q = document.getElementById('bundle-comp-search').value.trim();
+            if (q.length < 2) { renderBundleGrid([]); return; }
+            const my = ++bundleSearchSeq;
+            bundleSearchTimer = setTimeout(async () => {
+                const list = await fetchProductSuggestions(q);
+                if (my !== bundleSearchSeq) return;
+                renderBundleGrid(Array.isArray(list) ? list : (list.data || []));
+            }, 300);
+        }
+
         // G5b: quantity per component (decimal allowed, must be > 0).
         function bundleComponentQty(productId) {
             const el = document.getElementById('comp-qty-' + productId);
-            const raw = el ? String(el.value).replace(',', '.').trim() : '1';
+            const raw = el ? String(el.value).replace(',', '.').trim() : String(bundleSel.get(Number(productId))?.qty ?? '1');
             return raw === '' ? NaN : parseFloat(raw);
         }
 
         // Estimated bundle price shown under the grid: sum of price_tier_1 x quantity of checked components.
         function calculateBundleTotal() {
             let total = 0;
-            document.querySelectorAll('#bundle-component-grid input[type="checkbox"][data-product-id]:checked').forEach(cb => {
-                const qty = bundleComponentQty(cb.dataset.productId);
-                total += (parseFloat(cb.dataset.price) || 0) * (qty > 0 ? qty : 0);
+            bundleSel.forEach(c => {
+                const qty = bundleComponentQty(c.id);
+                total += (c.price || 0) * (qty > 0 ? qty : 0);
             });
             const el = document.getElementById('bundle-total');
             if (el) el.innerText = formatRp(total);
@@ -2994,7 +3035,7 @@
             }
 
             // Gather checked components
-            const checkboxes = document.querySelectorAll('#tab-content-bundling input[type="checkbox"][data-product-id]:checked');
+            const checkboxes = Array.from(bundleSel.values()).map(c => ({ dataset: { productId: String(c.id) } }));
             if (checkboxes.length === 0) {
                 showToast('Pilih minimal satu komponen penyusun!');
                 return;
@@ -3006,8 +3047,8 @@
             }));
             const badQty = components.find(c => !(c.quantity > 0));
             if (badQty) {
-                const badCb = document.getElementById('comp-' + badQty.product_id);
-                showToast('Jumlah komponen "' + (badCb ? badCb.value : badQty.product_id) + '" harus lebih dari 0.');
+                const badCb = bundleSel.get(badQty.product_id);
+                showToast('Jumlah komponen "' + (badCb ? badCb.name : badQty.product_id) + '" harus lebih dari 0.');
                 document.getElementById('comp-qty-' + badQty.product_id)?.focus();
                 return;
             }
@@ -3031,11 +3072,9 @@
                 renderProductTable();
                 document.getElementById('bundle-name').value = '';
                 document.getElementById('bundle-sku').value = '';
-                checkboxes.forEach(cb => {
-                    cb.checked = false;
-                    const q = document.getElementById('comp-qty-' + cb.dataset.productId);
-                    if (q) q.value = '1';
-                });
+                bundleSel.clear();
+                document.getElementById('bundle-comp-search').value = '';
+                renderBundleGrid([]);
                 document.getElementById('bundle-total').innerText = 'Rp 0';
                 showToast(`Paket "${name}" berhasil terdaftar!`);
             } else {

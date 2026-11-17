@@ -182,9 +182,15 @@ class WarehouseController extends Controller
             $products->with('barcodes:id,product_id,barcode');
         }
 
-        $limit = !$filtered ? null : ($request->filled('skus') || $request->filled('ids') ? 200 : 50);
-        $products = $products->orderBy('name')
-            ->when($limit, fn ($q) => $q->limit($limit))
+        // K31b: tanpa filter pun dipaging (page, per_page default 50, maks 200); body tetap array,
+        // total ada di header X-Total / X-Last-Page agar pemanggil lama tidak rusak.
+        $perPage = max(1, min(200, (int) $request->input('per_page', 50)));
+        $limit = $filtered ? ($request->filled('skus') || $request->filled('ids') ? 200 : 50) : $perPage;
+        $products->orderBy('name');
+        $total = $filtered ? null : (clone $products)->toBase()->getCountForPagination();
+        $products = $products
+            ->when(!$filtered, fn ($q) => $q->offset((max(1, (int) $request->input('page', 1)) - 1) * $perPage))
+            ->limit($limit)
             ->get()
             ->map(function ($p) use ($stockByProduct, &$globalRules) {
                 // Harga beli terakhir per satuan dasar; aturan konversi sama dengan UnitConversionService::factorToBase.
@@ -232,7 +238,11 @@ class WarehouseController extends Controller
                 ] + ($p->relationLoaded('barcodes') ? ['barcodes' => $p->barcodes->pluck('barcode')->values()] : []);
             });
 
-        return response()->json($products);
+        $resp = response()->json($products);
+        if ($total !== null) {
+            $resp->header('X-Total', $total)->header('X-Last-Page', max(1, (int) ceil($total / $perPage)));
+        }
+        return $resp;
     }
 
     // ── GET: suppliers ──
@@ -2057,11 +2067,16 @@ class WarehouseController extends Controller
             });
         }
         $rackTotal = $rackQuery->count();
-        $rackFilled = Product::where('product_type', 'product')
-            ->whereNotNull('rack_location_id')
-            ->when($activeWarehouseId, fn($q) => $q->whereHas('rackLocation', function ($rq) use ($activeWarehouseId) {
-                $rq->where('warehouse_id', $activeWarehouseId)->orWhereNull('warehouse_id');
-            }))
+        // Rak terisi = rak berbeda yang menampung produk ber-stok (satu query agregat, tanpa muat katalog).
+        $rackFilled = (int) DB::table('products')
+            ->join('stock_batches', 'stock_batches.product_id', '=', 'products.id')
+            ->where('products.product_type', 'product')
+            ->where('products.rack_location_id', '>', 0)
+            ->when($activeWarehouseId, fn ($q) => $q->where('stock_batches.warehouse_id', $activeWarehouseId))
+            ->groupBy('products.id', 'products.rack_location_id')
+            ->havingRaw('SUM(stock_batches.quantity_remaining) > 0')
+            ->pluck('products.rack_location_id')
+            ->unique()
             ->count();
 
         $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
@@ -2117,6 +2132,9 @@ class WarehouseController extends Controller
 
         if (!empty(trim($query))) {
             $products->search($query);
+        }
+        if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog
+            $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
         }
 
         $products = $products->orderBy('name')
