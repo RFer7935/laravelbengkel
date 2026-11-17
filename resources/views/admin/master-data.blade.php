@@ -1191,6 +1191,16 @@
         let productPage = 1;
         const PRODUCT_PAGE_SIZE = 50;
         async function loadProducts() {
+            // K34: saat pencarian aktif (pilihan saran), muat ulang baris itu saja, jangan lompat ke halaman 1 tanpa filter
+            if (productSearchActive && productSearchPickId) {
+                const r = await fetch('/api/products/' + productSearchPickId, { headers: apiHeaders });
+                if (r.ok) {
+                    products = [await r.json()];
+                    renderProductTable();
+                    renderProductPager(null);
+                    return;
+                }
+            }
             const res = await fetch('/api/products?per_page=' + PRODUCT_PAGE_SIZE + '&page=' + productPage, { headers: apiHeaders });
             const json = await res.json();
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
@@ -1211,10 +1221,16 @@
             el.innerHTML = '<span>Menampilkan <b class="text-slate-700">' + json.from + '\u2013' + json.to + '</b> dari <b class="text-slate-700">' + json.total + '</b> produk</span>' +
                 '<div class="flex items-center gap-1.5">' +
                 '<button type="button" ' + (cur <= 1 ? 'disabled' : 'onclick="goProductPage(' + (cur - 1) + ')"') + ' class="' + btn + (cur <= 1 ? off : idle) + '">Sebelumnya</button>' +
+                '<label class="flex items-center gap-1 px-1">ke halaman <input type="number" min="1" max="' + last + '" value="' + cur + '" onkeydown="if(event.key===\'Enter\')goProductPage(Math.min(' + last + ',this.value))" class="w-16 h-8 px-1.5 rounded-lg border border-slate-200 text-xs text-center"></label>' +
                 '<span class="px-2">Halaman <b class="text-slate-700">' + cur + '</b> / ' + last + '</span>' +
                 '<button type="button" ' + (cur >= last ? 'disabled' : 'onclick="goProductPage(' + (cur + 1) + ')"') + ' class="' + btn + (cur >= last ? off : idle) + '">Berikutnya</button></div>';
         }
-        function goProductPage(n) { productPage = n; loadProducts(); }
+        function goProductPage(n) {
+            n = parseInt(n, 10);
+            if (!n || n < 1) return;
+            productPage = n;
+            loadProducts();
+        }
 
         // ========== Tab 2 product search autocomplete ==========
         // Mirrors catalog.blade.php combobox: debounced fetch to /api/products/search
@@ -1225,6 +1241,7 @@
         let productSearchDebounce = null;
         let productLastSuggestions = [];
         let productDropdownHighlight = -1;
+        let productSearchPickId = null;
         let productSearchActive = false; // guards trt:saved re-render when search is filtering
 
         function escapeHtmlProduct(s) {
@@ -1301,6 +1318,7 @@
             const input = document.getElementById('product-search');
             input.value = p.name;
             productSearchActive = true;
+            productSearchPickId = p.id;
             products = [p]; // filter the master `products` set to this single row
             renderProductTable();
             renderProductPager(null);
@@ -1315,6 +1333,7 @@
             const input = document.getElementById('product-search');
             input.value = '';
             productSearchActive = false;
+            productSearchPickId = null;
             productPage = 1;
             loadProducts(); // restore full product list
             closeProductSearchDropdown();
@@ -1330,6 +1349,7 @@
                 const term = this.value;
                 if (term.trim() === '') {
                     productSearchActive = false;
+                    productSearchPickId = null;
                     closeProductSearchDropdown();
                     if (products.length === 0 || !products.__wasFullList) loadProducts();
                 }
@@ -2457,6 +2477,8 @@
             });
 
             updateCopySelectedState();
+            // K34: mode kartu ikut tersaring/terpaging (sebelumnya hanya dirender saat ganti mode)
+            if (localStorage.getItem('masterData.produkViewMode') === 'grid') renderProductGrid();
         }
 
         // ---- Item 1: multi-row select + copy as TSV ----
