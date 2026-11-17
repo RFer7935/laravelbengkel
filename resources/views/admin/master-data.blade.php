@@ -46,7 +46,7 @@
             <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
             <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal. Barcode bisa dipisahkan dengan titik koma (;). Kolom KODE ITEM boleh dikosongkan &mdash; kode dibuat otomatis (baris berurutan dengan nama item sama dihitung varian dari produk yang sama).</p>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Kolom RAK diisi kode rak. KODE ITEM boleh kosong (dibuat otomatis).</p>
 
                 <!-- File selection row -->
                 <div class="flex items-center gap-3">
@@ -61,6 +61,12 @@
 
                 <!-- Download template link -->
                 <a href="#" onclick="downloadMasterTemplate()" class="text-xs font-bold text-emerald-700 hover:underline">Download Template Master</a>
+
+                <!-- Progress -->
+                <div id="master-progress-wrap" class="hidden space-y-1">
+                    <div class="flex justify-between text-[11px] text-slate-600"><span id="master-progress-label">Menyiapkan...</span><span id="master-progress-pct">0%</span></div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div id="master-progress-bar" class="h-2 bg-emerald-600 rounded-full transition-all" style="width:0%"></div></div>
+                </div>
 
                 <!-- Preview & Apply Section -->
                 <div id="master-preview-section" class="hidden border border-slate-100 rounded-2xl overflow-hidden">
@@ -81,6 +87,29 @@
                                 class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:cursor-not-allowed">
                             Terapkan
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Master Import Result Modal -->
+            <div id="master-import-result-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMasterImportResult()">
+                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-100">
+                    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-800">Hasil Impor</h3>
+                            <p id="import-result-summary" class="text-xs text-slate-500 mt-0.5"></p>
+                        </div>
+                        <button onclick="closeMasterImportResult()" class="text-slate-400 hover:text-slate-600">✕</button>
+                    </div>
+                    <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                        <div id="import-result-counts" class="grid grid-cols-3 gap-3"></div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Alasan per baris (gagal/dilewati)</div>
+                            <div id="import-result-errors" class="border border-slate-100 rounded-xl overflow-hidden max-h-64 overflow-y-auto text-xs"></div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+                        <button onclick="closeMasterImportResult()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">Tutup</button>
                     </div>
                 </div>
             </div>
@@ -3219,6 +3248,9 @@
             document.getElementById('btn-apply-master').classList.add('disabled:cursor-not-allowed');
             document.getElementById('master-preview-section').classList.add('hidden');
             document.getElementById('master-problems-container').innerHTML = '';
+            document.getElementById('master-progress-wrap').classList.add('hidden');
+            document.getElementById('master-progress-bar').style.width = '0%';
+            document.getElementById('master-progress-pct').textContent = '0%';
             masterImportData = null;
         }
 
@@ -3303,47 +3335,114 @@
             }
         }
 
+        function setImportProgress(processed, total, label) {
+            const wrap = document.getElementById('master-progress-wrap');
+            wrap.classList.remove('hidden');
+            const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+            document.getElementById('master-progress-bar').style.width = pct + '%';
+            document.getElementById('master-progress-pct').textContent = pct + '%';
+            document.getElementById('master-progress-label').textContent = label || `Memproses ${processed}/${total} grup...`;
+        }
+
+        function showMasterImportResult(finalData) {
+            const summary = finalData.summary || {};
+            const errors = finalData.errors || (finalData.masalah || []).map(m => ({ baris: m.baris, alasan: m.pesan, kolom: m.kolom }));
+            const berhasil = summary.berhasil != null ? summary.berhasil : (summary.total_baris || 0) - (errors.length || 0);
+            const gagal = summary.gagal != null ? summary.gagal : errors.length;
+            const dilewati = summary.dilewati != null ? summary.dilewati : 0;
+            document.getElementById('import-result-summary').textContent = finalData.message || 'Impor selesai.';
+            document.getElementById('import-result-counts').innerHTML = `
+                <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-emerald-700">${berhasil}</div><div class="text-[11px] text-emerald-700 font-semibold">Berhasil</div></div>
+                <div class="bg-rose-50 border border-rose-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-rose-700">${gagal}</div><div class="text-[11px] text-rose-700 font-semibold">Gagal</div></div>
+                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-slate-700">${dilewati}</div><div class="text-[11px] text-slate-600 font-semibold">Dilewati</div></div>`;
+            const errBox = document.getElementById('import-result-errors');
+            if (!errors.length) {
+                errBox.innerHTML = '<div class="p-4 text-slate-400 text-center">Tidak ada baris gagal.</div>';
+            } else {
+                let html = '<table class="w-full text-left border-collapse"><thead class="bg-slate-50"><tr><th class="px-3 py-2 border-b">Baris</th><th class="px-3 py-2 border-b">Kode/Nama</th><th class="px-3 py-2 border-b">Alasan</th></tr></thead><tbody>';
+                errors.forEach(e => {
+                    const ident = [e.kode_item, e.nama].filter(Boolean).join(' - ') || '-';
+                    html += `<tr><td class="px-3 py-2 border-b border-slate-50">${e.baris ?? '-'}</td><td class="px-3 py-2 border-b border-slate-50">${ident}</td><td class="px-3 py-2 border-b border-slate-50 text-rose-700">${e.alasan || e.pesan || '-'}</td></tr>`;
+                });
+                html += '</tbody></table>';
+                errBox.innerHTML = html;
+            }
+            document.getElementById('master-import-result-modal').classList.remove('hidden');
+        }
+
+        function closeMasterImportResult() {
+            document.getElementById('master-import-result-modal').classList.add('hidden');
+        }
+
         async function applyMasterImport() {
             const fileInput = document.getElementById('master-import-file');
             const file = fileInput.files[0];
-            
-            if (!file) {
-                showToast('Pilih file terlebih dahulu', 'warning');
+            if (!file) { showToast('Pilih file terlebih dahulu', 'warning'); return; }
+            if (!masterImportData || !masterImportData.import_token) {
+                showToast('Silakan pratinjau file terlebih dahulu.', 'warning');
                 return;
             }
 
-            const formData = new FormData();
-            formData.append('file', file);
+            const btn = document.getElementById('btn-apply-master');
+            btn.disabled = true; btn.classList.add('disabled:cursor-not-allowed');
+            const token = masterImportData.import_token;
+            const totalGroups = masterImportData.group_count || 0;
+            const chunkSize = 50;
+            let offset = 0;
+            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
 
             try {
-                const res = await fetch('/api/warehouse/import-excel', {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: formData,
-                });
-
-                const data = await res.json();
-
-                if (data.success) {
-                    showToast(data.message || 'Impor berhasil!', 'success');
-                    // D14: if the import produced barcode clashes, prompt the user to resolve them.
-                    if (data.clashes && data.clashes.length > 0) {
-                        await showBarcodeClashModal(data.clashes, data.import_id);
-                    } else {
-                        closeMasterImport();
+                setImportProgress(0, totalGroups || 1, 'Memulai impor...');
+                while (true) {
+                    const formData = new FormData();
+                    formData.append('import_token', token);
+                    formData.append('offset', String(offset));
+                    formData.append('limit', String(chunkSize));
+                    const res = await fetch('/api/warehouse/import-excel', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                        body: formData,
+                    });
+                    const data = await res.json();
+                    if (!res.ok && !data.done) {
+                        showToast(data.message || 'Gagal impor', 'error');
+                        break;
                     }
-                } else {
-                    showToast(data.message || 'Gagal impor', 'error');
+                    if (data.summary) {
+                        agg.summary.berhasil += (data.summary.berhasil || 0);
+                        agg.summary.gagal += (data.summary.gagal || 0);
+                        agg.summary.dilewati += (data.summary.dilewati || 0);
+                        agg.summary.produk_baru += (data.summary.produk_baru || 0);
+                        agg.summary.produk_diperbarui += (data.summary.produk_diperbarui || 0);
+                        agg.summary.varian_baru += (data.summary.varian_baru || 0);
+                        agg.summary.varian_diperbarui += (data.summary.varian_diperbarui || 0);
+                        agg.summary.total_baris = data.summary.total_baris || agg.summary.total_baris;
+                    }
+                    if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
+                    if (Array.isArray(data.clashes)) agg.clashes.push(...data.clashes);
+                    agg.message = data.message || agg.message;
+                    offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
+                    setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);
+                    if (data.done) {
+                        showMasterImportResult(agg);
+                        if (agg.clashes.length > 0) {
+                            await showBarcodeClashModal(agg.clashes, data.import_id);
+                        }
+                        break;
+                    }
                 }
             } catch (e) {
                 showToast('Error: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false; btn.classList.remove('disabled:cursor-not-allowed');
+                document.getElementById('master-progress-wrap').classList.add('hidden');
             }
         }
 
         function downloadMasterTemplate() {
             const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
                 'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
+                'BARCODE', 'KEMASAN', 'RAK', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
             
             const csvContent = headers.join(';') + '\n';
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

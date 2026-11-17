@@ -643,6 +643,21 @@
         </div>
     </div>
 
+    <!-- SALE PREVIEW MODAL (read-only nota) -->
+    <div id="sale-preview-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
+        <div class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+            <div class="px-6 pt-5 pb-3 flex justify-between items-center border-b border-slate-100">
+                <span id="sale-preview-title" class="text-xs font-bold text-slate-800 uppercase tracking-wider">Preview Nota</span>
+                <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeSalePreview()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
+                <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
+            </div>
+        </div>
+    </div>
+
     <!-- VOID TRANSACTION MODAL -->
     <div id="void-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
@@ -925,6 +940,9 @@
                                   </span>
                              </td>
                              <td class="py-3 text-right flex gap-1 justify-end">
+                                 <button onclick="previewSaleHistory(${s.id})" class="text-[10px] font-bold text-sky-600 hover:text-sky-800" title="Preview Nota">
+                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                                 </button>
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
@@ -1281,26 +1299,75 @@
         // ── Cetak Ulang Existing Sale ──
         // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
         // supaya pemblokir popup tidak menahannya setelah fetch async.
+        function buildSaleReceiptHtml(sale) {
+            const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            const itemsHtml = (sale.items || []).map(item => `
+                <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
+                <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
+            `).join('');
+            const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
+            return `
+                <div style="text-align:center;margin-bottom:10px">
+                    <h2 style="margin:0">Bengkel Pro</h2>
+                    <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
+                    <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
+                    <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
+                </div>
+                <table style="width:100%;border-collapse:collapse"><tbody>
+                    <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
+                    ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
+                    <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
+                    ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
+                </tbody></table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table style="width:100%;border-collapse:collapse"><tbody>
+                    <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
+                    ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td style="text-align:right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
+                    <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount || 0)}</td></tr>
+                    <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
+                    ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
+                    <tr><td>Metode</td><td style="text-align:right">${sale.payment_method || '-'}</td></tr>
+                    <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                    ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td style="text-align:right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td style="text-align:right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
+                </tbody></table>
+                ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
+                <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>`;
+        }
+
+        let previewSaleId = null;
+        function previewSaleHistory(saleId) {
+            previewSaleId = saleId;
+            fetch(`/api/sales/${saleId}`)
+                .then(r => r.json())
+                .then(sale => {
+                    const body = document.getElementById('sale-preview-body');
+                    if (!body) return;
+                    body.innerHTML = `<div style="font-family:'Courier New',monospace;font-size:12px;width:100%;max-width:360px;margin:0 auto">${buildSaleReceiptHtml(sale)}</div>`;
+                    document.getElementById('sale-preview-title').textContent = `Preview Nota - ${sale.invoice_number || sale.id}`;
+                    document.getElementById('sale-preview-modal').classList.remove('hidden');
+                })
+                .catch(() => showToast('Gagal memuat data transaksi'));
+        }
+        function closeSalePreview() {
+            const m = document.getElementById('sale-preview-modal');
+            if (m) m.classList.add('hidden');
+            previewSaleId = null;
+        }
+        function printPreviewSale() {
+            if (previewSaleId) printExistingSale(previewSaleId);
+        }
+
         function printExistingSale(saleId, preOpenedWin) {
             fetch(`/api/sales/${saleId}`)
                 .then(r => r.json())
                 .then(sale => {
-                    const formatRp = val => new Intl.NumberFormat('id-ID', {
-                        style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-                    }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-
                     const printWin = preOpenedWin || window.open('', '_blank', 'width=400,height=600');
                     if (!printWin) {
                         showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini.');
                         return;
                     }
-                    const itemsHtml = (sale.items || []).map(item => `
-                        <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
-                        <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
-                    `).join('');
-
-                    const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
-
                     printWin.document.write(`
                         <html><head><title>Cetak Ulang - ${sale.invoice_number || sale.id}</title>
                         <style>
@@ -1308,37 +1375,8 @@
                             table { width: 100%; border-collapse: collapse; }
                             td { padding: 2px 0; }
                             .text-right { text-align: right; }
-                            .font-bold { font-weight: bold; }
                             hr { border-top: 1px dashed #000; margin: 8px 0; }
-                        </style></head><body>
-                        <div style="text-align:center;margin-bottom:10px">
-                            <h2 style="margin:0">Bengkel Pro</h2>
-                            <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
-                            <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
-                            <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
-                        </div>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
-                            <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
-                            ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
-                            <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
-                            ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
-                        </table>
-                        <hr>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">${itemsHtml}</table>
-                        <hr>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
-                            <tr><td>Subtotal</td><td class="text-right">${formatRp(sale.subtotal || 0)}</td></tr>
-                            ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
-                            <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
-                            <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
-                            ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td class="text-right">${formatRp(sale.service_fee)}</td></tr>` : ''}
-                            <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
-                            <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
-                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
-                        </table>
-                        ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
-                        <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
-                    </body></html>`);
+                        </style></head><body>${buildSaleReceiptHtml(sale)}</body></html>`);
                     printWin.document.close();
                     printWin.focus();
                     printWin.print();

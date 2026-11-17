@@ -392,10 +392,13 @@ class ProductController extends Controller
     public function storeBarcode(Request $request, Product $product): JsonResponse
     {
         $validated = $request->validate([
-            'barcode' => 'required|string|max:255',
+            'barcode' => 'nullable|string|max:255',
         ]);
 
-        $barcodeStr = $validated['barcode'];
+        $barcodeStr = trim((string) ($validated['barcode'] ?? ''));
+        if ($barcodeStr === '') {
+            return response()->json(['message' => 'Barcode tidak boleh kosong.'], 422);
+        }
 
         // Check if barcode already exists on this product
         $existingOnSameProduct = $product->barcodes()->where('barcode', $barcodeStr)->first();
@@ -421,10 +424,13 @@ class ProductController extends Controller
     public function updateBarcode(Request $request, Product $product, ProductBarcode $barcode): JsonResponse
     {
         $validated = $request->validate([
-            'barcode' => 'required|string|max:255',
+            'barcode' => 'nullable|string|max:255',
         ]);
 
-        $barcodeStr = $validated['barcode'];
+        $barcodeStr = trim((string) ($validated['barcode'] ?? ''));
+        if ($barcodeStr === '') {
+            return response()->json(['message' => 'Barcode tidak boleh kosong.'], 422);
+        }
 
         // Verify barcode belongs to this product
         if ($barcode->product_id !== $product->id) {
