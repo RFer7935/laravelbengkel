@@ -848,7 +848,7 @@
         }
         function registerProduct(p) {
             productById.set(p.id, p);
-            (p.barcodesList || []).forEach(code => barcodeIndex.set(code.trim().toLowerCase(), p));
+            (p.barcodesList || []).forEach(code => barcodeIndex.set(normScanCode(code), p));
         }
         function applyCatalogPage(json) {
             products = ((json && json.data) || []).map(mapPosProduct);
@@ -1790,27 +1790,31 @@
         }
 
         // Cari produk by exact barcode match (case-insensitive, trimmed)
+        // K35: kode pemasok boleh berisi spasi/strip/titik -> bandingkan utuh, spasi ganda dilipat
+        function normScanCode(code) {
+            return String(code || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
         function findProductByBarcode(code) {
             if (!code) return null;
-            return barcodeIndex.get(code.trim().toLowerCase()) || null;
+            return barcodeIndex.get(normScanCode(code)) || null;
         }
 
         // Proses hasil scan: tambah ke keranjang via addToCart yang sudah ada
-        async function processScanResult(code) {
+        async function processScanResult(code, quietMiss = false) {
             let product = findProductByBarcode(code);
             if (!product) {
                 // K31: tidak ada di halaman termuat -> cari persis (barcode/SKU) di server
                 try {
                     const res = await fetch('/api/products?per_page=20&q=' + encodeURIComponent(code.trim()));
                     const found = res.ok ? ((await res.json()).data || []).map(mapPosProduct) : [];
-                    const lc = code.trim().toLowerCase();
-                    product = found.find(p => (p.barcodesList || []).some(b => b.trim().toLowerCase() === lc) || (p.sku || '').toLowerCase() === lc) || null;
+                    const lc = normScanCode(code);
+                    product = found.find(p => (p.barcodesList || []).some(b => normScanCode(b) === lc) || normScanCode(p.sku) === lc) || null;
                     if (product) registerProduct(product);
                 } catch (e) { console.error('Cari barcode gagal:', e); }
             }
             if (!product) {
                 // Input tidak dikosongkan supaya bisa dikoreksi manual
-                showToast('Barcode tidak dikenali: ' + code, 'error');
+                if (!quietMiss) showToast('Barcode tidak dikenali: ' + code, 'error');
                 return false;
             }
             // P2: produk jasa tidak pernah masuk keranjang -> ke Biaya Jasa
@@ -1836,23 +1840,16 @@
             const val = document.getElementById("catalog-search").value.trim();
             if (!val) return;
 
-            // E2-15: check if input looks like a barcode (digits/letters, no spaces, length >= 6)
+            // K35: selalu coba cocok persis (barcode/SKU apa adanya). Gagal -> cari biasa;
+            // toast "tidak dikenali" hanya untuk satu token alfanumerik >= 6 (maksud E2-15), selain itu mungkin nama.
             const looksLikeBarcode = /^[A-Za-z0-9]+$/.test(val) && val.length >= 6;
-
-            if (looksLikeBarcode) {
-                // Try barcode first
-                if (await processScanResult(val)) {
-                    document.getElementById("catalog-search").value = "";
-                    onSearchCatalog();
-                    document.getElementById("catalog-search").focus();
-                    return;
-                }
-                // Bukan barcode/SKU persis: hasil pencarian server tetap ditampilkan
+            if (await processScanResult(val, !looksLikeBarcode)) {
+                document.getElementById("catalog-search").value = "";
                 onSearchCatalog();
-            } else {
-                // Not barcode-like: filter catalog
-                onSearchCatalog();
+                document.getElementById("catalog-search").focus();
+                return;
             }
+            onSearchCatalog();
         }
     }
 
