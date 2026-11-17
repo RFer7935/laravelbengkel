@@ -1268,9 +1268,7 @@ class WarehouseController extends Controller
 
         try {
             $file = $request->file('file');
-            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath());
-            $sheet = $spreadsheet->getActiveSheet();
-            $rows = $sheet->toArray();
+            $rows = $this->readSpreadsheetRows($file);
 
             if (empty($rows) || count($rows) < 2) {
                 return response()->json(['success' => false, 'message' => 'File Excel kosong atau tidak memiliki baris data.'], 422);
