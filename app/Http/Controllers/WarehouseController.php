@@ -140,9 +140,20 @@ class WarehouseController extends Controller
             ? (int) $request->warehouse_id
             : $this->activeWarehouseId();
 
+        // Satu query agregat untuk stok (bukan per produk).
+        $stockByProduct = StockBatch::query()
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity_remaining) AS qty')
+            ->pluck('qty', 'product_id');
+
+        $globalRules = null; // dimuat sekali bila ada produk tanpa aturan sendiri (fallback seperti UnitConversionService)
+
         $products = Product::select([
             'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
+            DB::raw('(SELECT purchase_price FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_price'),
+            DB::raw('(SELECT unit_id FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_unit_id'),
         ])
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
@@ -150,10 +161,31 @@ class WarehouseController extends Controller
             ->with('unitConversions')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($warehouseId) {
-                $stock = $warehouseId
-                    ? (float) $p->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
-                    : (float) $p->total_stock;
+            ->map(function ($p) use ($stockByProduct, &$globalRules) {
+                // Harga beli terakhir per satuan dasar; aturan konversi sama dengan UnitConversionService::factorToBase.
+                $lastPriceBase = 0.0;
+                if ($p->last_purchase_price !== null) {
+                    $unitId = (int) $p->last_purchase_unit_id;
+                    $baseId = (int) $p->base_unit_id;
+                    $factor = null;
+                    if ($unitId === $baseId) {
+                        $factor = 1.0;
+                    } elseif ($baseId > 0) {
+                        $rules = $p->unitConversions;
+                        if ($rules->isEmpty()) {
+                            $rules = $globalRules ??= \App\Models\UnitConversion::query()->get();
+                        }
+                        foreach ($rules as $r) {
+                            $f = (float) $r->conversion_factor;
+                            if ($f <= 0) continue;
+                            if ((int) $r->from_unit_id === $unitId && (int) $r->to_unit_id === $baseId) { $factor = $f; break; }
+                            if ((int) $r->from_unit_id === $baseId && (int) $r->to_unit_id === $unitId) { $factor = 1.0 / $f; break; }
+                        }
+                    }
+                    if ($factor) {
+                        $lastPriceBase = round((float) $p->last_purchase_price / $factor, 6);
+                    }
+                }
 
                 return [
                     'id'               => $p->id,
@@ -163,9 +195,10 @@ class WarehouseController extends Controller
                     'base_unit_id'     => $p->base_unit_id,
                     'rack_location'    => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
-                    'stock'            => $stock,
+                    'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
                     'price'            => (float) ($p->price_tier_1 ?? 0),
                     'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
+                    'last_purchase_price_base' => $lastPriceBase,
                     'unit_conversions' => $p->unitConversions->map(fn ($uc) => [
                         'from_unit_id' => (int) $uc->from_unit_id,
                         'to_unit_id'   => (int) $uc->to_unit_id,
@@ -225,6 +258,8 @@ class WarehouseController extends Controller
             'items.*.purchase_price'             => 'required|numeric|min:0',
             'items.*.discount_percent'             => 'nullable|numeric|min:0|max:100',
             'items.*.second_discount_percent'    => 'nullable|numeric|min:0|max:100',
+            'items.*.third_discount_percent' => 'nullable|numeric|min:0|max:100',
+            'items.*.fourth_discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.sort_order'                 => 'nullable|integer|min:0',
             // Footer fields
             'no_faktur'                          => 'nullable|string|max:100',
@@ -232,6 +267,7 @@ class WarehouseController extends Controller
             'pajak_persen'                       => 'nullable|numeric|min:0|max:100',
             'pajak_nominal'                      => 'nullable|numeric|min:0',
             'biaya_lain'                         => 'nullable|numeric|min:0',
+            'tax_mode'                           => 'nullable|in:non,include,exclude',
         ]);
 
         try {
@@ -270,6 +306,8 @@ class WarehouseController extends Controller
                 $price = (float) $item['purchase_price'];
                 $disc1 = (float) ($item['discount_percent'] ?? 0);
                 $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+                $disc3 = (float) ($item['third_discount_percent'] ?? 0);
+                $disc4 = (float) ($item['fourth_discount_percent'] ?? 0);
 
                 $product = $products[$item['product_id']] ?? null;
                 $factor = $product
@@ -279,7 +317,7 @@ class WarehouseController extends Controller
 
                 $subtotal       = $qty * $price;
                 $afterDisc1     = $subtotal * (1 - $disc1 / 100);
-                $totalPrice     = $afterDisc1 * (1 - $disc2 / 100);
+                $totalPrice     = $afterDisc1 * (1 - $disc2 / 100) * (1 - $disc3 / 100) * (1 - $disc4 / 100);
                 $discountAmount = $subtotal - $totalPrice;
 
                 $itemData[] = [
@@ -289,6 +327,8 @@ class WarehouseController extends Controller
                     'purchase_price'        => $price,
                     'discount_percent'      => $disc1,
                     'second_discount_percent' => $disc2,
+                    'third_discount_percent' => $disc3,
+                    'fourth_discount_percent' => $disc4,
                     'discount_amount'       => round($discountAmount, 2),
                     'total_price'           => round($totalPrice, 2),
                     'sort_order'            => $item['sort_order'] ?? 0,
@@ -301,7 +341,20 @@ class WarehouseController extends Controller
 
             // Calculate proportional allocation
             $totalAlokasi = $potFaktur + $biayaLain;
-            $totalAkhir = $totalPriceSum - $potFaktur + $biayaLain + $pajakNominal;
+            $taxMode = $request->input('tax_mode') ?: 'exclude';
+            $taxable = $totalPriceSum - $potFaktur + $biayaLain;
+            if ($taxMode === 'non') {
+                $pajakPersen = 0.0;
+                $pajakNominal = 0.0;
+                $totalAkhir = $taxable;
+            } elseif ($taxMode === 'include') {
+                // Harga item sudah memuat PPN: pajak dihitung server, tidak ditambahkan lagi.
+                $pajakNominal = round($taxable * $pajakPersen / (100 + $pajakPersen), 2);
+                $totalAkhir = $taxable;
+            } else {
+                $totalAkhir = $taxable + $pajakNominal;
+            }
+            $totalAkhir = round($totalAkhir, 2);
 
             // Create receiving with footer fields
             $receiving = GoodsReceiving::create([
@@ -318,6 +371,7 @@ class WarehouseController extends Controller
                 'pajak_nominal'    => $pajakNominal,
                 'biaya_lain'       => $biayaLain,
                 'total_akhir'      => $totalAkhir,
+                'tax_mode'         => $taxMode,
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
@@ -375,6 +429,8 @@ class WarehouseController extends Controller
                     'purchase_price'             => $item['purchase_price'],
                     'discount_percent'             => $item['discount_percent'],
                     'second_discount_percent'    => $item['second_discount_percent'],
+                    'third_discount_percent' => $item['third_discount_percent'],
+                    'fourth_discount_percent' => $item['fourth_discount_percent'],
                     'discount_amount'            => $item['discount_amount'],
                     'total_price'                => round($totalPrice, 2),
                     'sort_order'                 => $item['sort_order'],
@@ -466,6 +522,8 @@ class WarehouseController extends Controller
             'items.*.purchase_price'   => 'required|numeric|min:0',
             'items.*.discount_percent'           => 'nullable|numeric|min:0|max:100',
             'items.*.second_discount_percent'    => 'nullable|numeric|min:0|max:100',
+            'items.*.third_discount_percent' => 'nullable|numeric|min:0|max:100',
+            'items.*.fourth_discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.description'            => 'nullable|string|max:500',
             'items.*.order_qty'              => 'nullable|numeric|min:0',
             'items.*.type'                     => 'nullable|string|in:produk,jasa',
@@ -477,6 +535,7 @@ class WarehouseController extends Controller
             'pajak_persen'                 => 'nullable|numeric|min:0|max:100',
             'pajak_nominal'                => 'nullable|numeric|min:0',
             'biaya_lain'                   => 'nullable|numeric|min:0',
+            'tax_mode'                     => 'nullable|in:non,include,exclude',
         ]);
 
         try {
@@ -521,6 +580,8 @@ class WarehouseController extends Controller
                 $price = (float) $item['purchase_price'];
                 $disc1 = (float) ($item['discount_percent'] ?? 0);
                 $disc2 = (float) ($item['second_discount_percent'] ?? 0);
+                $disc3 = (float) ($item['third_discount_percent'] ?? 0);
+                $disc4 = (float) ($item['fourth_discount_percent'] ?? 0);
 
                 $product = $products[$item['product_id']] ?? null;
                 $factor = $product
@@ -531,7 +592,7 @@ class WarehouseController extends Controller
                 // Stacking discount: disc1 applied first, then disc2 of remaining
                 $subtotal = $qty * $price;
                 $afterDisc1 = $subtotal * (1 - $disc1 / 100);
-                $totalPrice = $afterDisc1 * (1 - $disc2 / 100);
+                $totalPrice = $afterDisc1 * (1 - $disc2 / 100) * (1 - $disc3 / 100) * (1 - $disc4 / 100);
                 $discountAmount = $subtotal - $totalPrice;
 
                 $itemData[] = [
@@ -541,6 +602,8 @@ class WarehouseController extends Controller
                     'purchase_price'       => $price,
                     'discount_percent'        => $disc1,
                     'second_discount_percent' => $disc2,
+                    'third_discount_percent' => $disc3,
+                    'fourth_discount_percent' => $disc4,
                     'discount_amount'          => round($discountAmount, 2),
                     'total_price'          => round($totalPrice, 2),
                     'description'          => $item['description'] ?? null,
@@ -555,7 +618,20 @@ class WarehouseController extends Controller
             }
 
             // Calculate total_aKhir
-            $totalAkhir = $totalPriceSum - $potFaktur + $biayaLain + $pajakNominal;
+            $taxMode = $request->input('tax_mode') ?: 'exclude';
+            $taxable = $totalPriceSum - $potFaktur + $biayaLain;
+            if ($taxMode === 'non') {
+                $pajakPersen = 0.0;
+                $pajakNominal = 0.0;
+                $totalAkhir = $taxable;
+            } elseif ($taxMode === 'include') {
+                // Harga item sudah memuat PPN: pajak dihitung server, tidak ditambahkan lagi.
+                $pajakNominal = round($taxable * $pajakPersen / (100 + $pajakPersen), 2);
+                $totalAkhir = $taxable;
+            } else {
+                $totalAkhir = $taxable + $pajakNominal;
+            }
+            $totalAkhir = round($totalAkhir, 2);
 
             // Create receiving with footer fields
             $receiving = GoodsReceiving::create([
@@ -573,6 +649,7 @@ class WarehouseController extends Controller
                 'pajak_nominal'   => $pajakNominal,
                 'biaya_lain'      => $biayaLain,
                 'total_akhir'     => $totalAkhir,
+                'tax_mode'        => $taxMode,
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
@@ -629,6 +706,8 @@ class WarehouseController extends Controller
                     'purchase_price'         => $item['purchase_price'],
                     'discount_percent'          => $item['discount_percent'],
                     'second_discount_percent'   => $item['second_discount_percent'],
+                    'third_discount_percent' => $item['third_discount_percent'],
+                    'fourth_discount_percent' => $item['fourth_discount_percent'],
                     'discount_amount'          => $item['discount_amount'],
                     'total_price'           => round($totalPrice, 2),
                     'description'           => $item['description'],
@@ -915,6 +994,8 @@ class WarehouseController extends Controller
                     'purchase_price'          => (float) $item->purchase_price,
                     'discount_percent'        => (float) ($item->discount_percent ?? 0),
                     'second_discount_percent' => (float) ($item->second_discount_percent ?? 0),
+                    'third_discount_percent'  => (float) ($item->third_discount_percent ?? 0),
+                    'fourth_discount_percent' => (float) ($item->fourth_discount_percent ?? 0),
                     'discount_amount'         => (float) ($item->discount_amount ?? 0),
                     'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
                     'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
@@ -929,6 +1010,15 @@ class WarehouseController extends Controller
             'receiving' => [
                 'id'             => $receiving->id,
                 'receipt_number' => $receiving->receipt_number,
+                'tax_mode'        => $receiving->tax_mode ?? 'exclude',
+                'subtotal_items'  => round((float) $receiving->items()->sum('total_price'), 2),
+                'pot_faktur'      => (float) $receiving->pot_faktur,
+                'biaya_lain'      => (float) $receiving->biaya_lain,
+                'pajak_persen'    => (float) $receiving->pajak_persen,
+                'pajak_nominal'   => (float) $receiving->pajak_nominal,
+                'total_akhir'     => (float) $receiving->total_akhir,
+                'created_by_name' => $receiving->receivedBy?->name,
+                'updated_by_name' => $receiving->updater?->name,
             ],
             'items' => $items,
         ]);
@@ -942,6 +1032,8 @@ class WarehouseController extends Controller
             'purchase_price'           => 'nullable|numeric|min:0',
             'discount_percent'         => 'nullable|numeric|min:0|max:100',
             'second_discount_percent'  => 'nullable|numeric|min:0|max:100',
+            'third_discount_percent'   => 'nullable|numeric|min:0|max:100',
+            'fourth_discount_percent'  => 'nullable|numeric|min:0|max:100',
             'batch_code'               => 'nullable|string|max:255',
         ]);
 
@@ -979,7 +1071,11 @@ class WarehouseController extends Controller
             $disc1 = $request->filled('discount_percent') ? (float) $request->discount_percent : (float) ($item->discount_percent ?? 0);
             $disc2 = $request->filled('second_discount_percent') ? (float) $request->second_discount_percent : (float) ($item->second_discount_percent ?? 0);
 
-            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent');
+            $disc3 = $request->filled('third_discount_percent') ? (float) $request->third_discount_percent : (float) ($item->third_discount_percent ?? 0);
+            $disc4 = $request->filled('fourth_discount_percent') ? (float) $request->fourth_discount_percent : (float) ($item->fourth_discount_percent ?? 0);
+
+            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent')
+                || $request->filled('third_discount_percent') || $request->filled('fourth_discount_percent');
 
             // Capture pre-correction stock value so we can journal the delta.
             // Per defect C6 + D10: corrections must post an adjustment journal;
@@ -1005,12 +1101,14 @@ class WarehouseController extends Controller
             if ($priceOrDiscountChanged || $delta != 0) {
                 $subtotal      = $newQuantity * $price;
                 $afterDisc1    = $subtotal * (1 - $disc1 / 100);
-                $totalPrice    = $afterDisc1 * (1 - $disc2 / 100);
+                $totalPrice    = $afterDisc1 * (1 - $disc2 / 100) * (1 - $disc3 / 100) * (1 - $disc4 / 100);
                 $discountAmount = $subtotal - $totalPrice;
 
                 $itemUpdate['purchase_price']          = $price;
                 $itemUpdate['discount_percent']         = $disc1;
                 $itemUpdate['second_discount_percent']  = $disc2;
+                $itemUpdate['third_discount_percent']   = $disc3;
+                $itemUpdate['fourth_discount_percent']  = $disc4;
                 $itemUpdate['discount_amount']          = round($discountAmount, 2);
                 $itemUpdate['total_price']              = round($totalPrice, 2);
 
@@ -1025,6 +1123,7 @@ class WarehouseController extends Controller
 
             $item->update($itemUpdate);
             $batch->update($batchUpdate);
+            $receiving?->update(['updated_by' => Auth::id()]);
 
             // C6: post the value-difference adjustment journal so ledger stays
             // consistent (Σ 1-2010 = Σ qty_remaining × unit_cost, 2-1101 = outstanding).
@@ -1769,17 +1868,26 @@ class WarehouseController extends Controller
     // ── GET: receiving history ──
     public function getReceivingHistory(Request $request)
     {
-        $q = GoodsReceiving::with(['supplier:id,name', 'entity:id,name']);
+        $q = GoodsReceiving::with(['supplier:id,name', 'entity:id,name', 'warehouse:id,name', 'receivedBy:id,name', 'updater:id,name']);
 
         if ($request->date_from) $q->whereDate('received_date', '>=', $request->date_from);
         if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
         if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
         if ($request->filled('warehouse_id')) $q->where('warehouse_id', (int) $request->warehouse_id);
+        if ($request->filled('q')) {
+            $kw = '%' . addcslashes(trim($request->q), '%_\\') . '%';
+            $q->where(function ($w) use ($kw) {
+                $w->where('receipt_number', 'like', $kw)
+                  ->orWhere('no_faktur', 'like', $kw)
+                  ->orWhere('notes', 'like', $kw)
+                  ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $kw));
+            });
+        }
 
         // Sort params: sort_by, sort_dir (asc|desc)
         $sortBy = $request->get('sort_by', 'created_at');
         $sortDir = $request->get('sort_dir', 'desc');
-        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id'];
+        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id', 'total_akhir', 'no_faktur', 'supplier'];
         if (!in_array($sortBy, $allowedSort, true)) $sortBy = 'created_at';
         if (!in_array(strtolower($sortDir), ['asc', 'desc'], true)) $sortDir = 'desc';
 
@@ -1788,13 +1896,26 @@ class WarehouseController extends Controller
         if ($limit < 1) $limit = 50;
         $limit = min($limit, 500);
 
-        return response()->json($q->orderBy($sortBy, $sortDir)->limit($limit)->get()->map(fn($gr) => [
+        if ($sortBy === 'supplier') {
+            $q->orderBy(Supplier::select('name')->whereColumn('suppliers.id', 'goods_receivings.supplier_id'), $sortDir);
+        } else {
+            $q->orderBy($sortBy, $sortDir);
+        }
+
+        return response()->json($q->limit($limit)->get()->map(fn($gr) => [
             'id'             => $gr->id,
             'receipt_number' => $gr->receipt_number,
             'supplier'       => $gr->supplier?->name ?? '-',
             'entity'         => $gr->entity?->name ?? '-',
             'received_date'  => $gr->received_date?->format('d/m/Y'),
             'created_at'     => $gr->created_at->format('d/m/Y H:i'),
+            'no_faktur'      => $gr->no_faktur,
+            'notes'          => $gr->notes,
+            'total_akhir'    => (float) $gr->total_akhir,
+            'tax_mode'       => $gr->tax_mode ?? 'exclude',
+            'warehouse'      => $gr->warehouse?->name ?? '-',
+            'created_by_name' => $gr->receivedBy?->name,
+            'updated_by_name' => $gr->updater?->name,
         ]));
     }
 

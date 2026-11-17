@@ -39,7 +39,7 @@ class K24ReceivingNewItemTest extends TestCase
      */
     public function test_receiving_page_contains_new_item_ui(): void
     {
-        $response = $this->actingAs($this->gudang)->get('/warehouse/receiving');
+        $response = $this->actingAs($this->gudang)->get('/warehouse/receiving/create');
         $response->assertStatus(200);
 
         $html = $response->getContent();
