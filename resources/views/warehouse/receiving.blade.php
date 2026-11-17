@@ -644,6 +644,11 @@
             setDefaultPeriod();
             document.getElementById('hf_q').addEventListener('keydown', e => { if (e.key === 'Enter') loadReceivingHistory(); });
             document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') {
+                    closeDetailModal();
+                    if (!document.getElementById('return_modal').classList.contains('hidden')) closeReturnModal();
+                    if (!document.getElementById('payment_modal').classList.contains('hidden')) closePayModal();
+                }
                 if (e.key === 'F9') { e.preventDefault(); window.location.href = document.getElementById('btn_tambah_bon').href; }
             });
             await loadFilterData();
