@@ -26,6 +26,7 @@
                     <!-- 1. Cari Sparepart -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Suku Cadang</label>
+                        <input type="search" id="prod_search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode..." class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-2">
                         <div class="relative">
                             <select id="prod_select" onchange="updateStockDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
 
@@ -145,21 +146,42 @@
         let rackLocations = [];
         let selectedProduct = null;
 
-        // ── Load products ──
-        async function loadProducts() {
-            try {
-                const res = await fetch('/api/warehouse/products');
-                products = await res.json();
-                const sel = document.getElementById('prod_select');
-                sel.innerHTML = '<option value="">-- Pilih Produk --</option>';
-                products.forEach(p => {
-                    const opt = document.createElement('option');
-                    opt.value = p.id;
-                    opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
-                    sel.appendChild(opt);
+        // ── Cari produk lewat server (K31b: katalog tidak dimuat) ──
+        let prodSearchTimer = null, prodSearchSeq = 0;
+        function loadProducts() {
+            products = [];
+            const sel = document.getElementById('prod_select');
+            sel.innerHTML = '<option value="">-- Pilih Produk --</option>';
+            const box = document.getElementById('prod_search');
+            if (box) box.value = '';
+            if (box && box.dataset.bound !== '1') {
+                box.dataset.bound = '1';
+                box.addEventListener('input', () => {
+                    clearTimeout(prodSearchTimer);
+                    const q = box.value.trim();
+                    if (q.length < 2) return;
+                    const my = ++prodSearchSeq;
+                    prodSearchTimer = setTimeout(async () => {
+                        try {
+                            const res = await fetch('/api/warehouse/products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                            if (!res.ok) return;
+                            const list = await res.json();
+                            if (my !== prodSearchSeq) return;
+                            const keep = selectedProduct && sel.value ? selectedProduct : null;
+                            products = keep ? [keep] : [];
+                            list.forEach(p => { if (!keep || p.id !== keep.id) products.push(p); });
+                            sel.innerHTML = '<option value="">-- Pilih Produk --</option>';
+                            products.forEach(p => {
+                                const opt = document.createElement('option');
+                                opt.value = p.id;
+                                opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '');
+                                sel.appendChild(opt);
+                            });
+                            if (keep) sel.value = keep.id;
+                            box.title = list.length + ' produk cocok';
+                        } catch (e) { console.error('cariProduk:', e); }
+                    }, 250);
                 });
-            } catch (e) {
-                console.error('loadProducts:', e);
             }
         }
 

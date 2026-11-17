@@ -55,7 +55,7 @@ class ProductListIsBundleFlagTest extends TestCase
         $products = $this->actingAs($this->admin)
             ->get('/api/products')
             ->assertStatus(200)
-            ->json();
+            ->json('data');
 
         $product = collect($products)->firstWhere('sku', 'REG-001');
         $this->assertNotNull($product, 'Product should appear in /api/products');
@@ -83,7 +83,7 @@ class ProductListIsBundleFlagTest extends TestCase
         $products = $this->actingAs($this->admin)
             ->get('/api/products')
             ->assertStatus(200)
-            ->json();
+            ->json('data');
 
         $product = collect($products)->firstWhere('sku', 'BNDL-001');
         $this->assertNotNull($product, 'Bundle product should appear in /api/products');

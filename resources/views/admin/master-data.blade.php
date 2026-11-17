@@ -46,7 +46,7 @@
             <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
             <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                <p class="text-xs text-slate-500">Unggah file Excel/CSV dengan 17 kolom untuk membuat atau perbarui data produk secara massal. Barcode bisa dipisahkan dengan titik koma (;). Kolom KODE ITEM boleh dikosongkan &mdash; kode dibuat otomatis (baris berurutan dengan nama item sama dihitung varian dari produk yang sama).</p>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Kolom RAK diisi kode rak. KODE ITEM boleh kosong (dibuat otomatis).</p>
 
                 <!-- File selection row -->
                 <div class="flex items-center gap-3">
@@ -61,6 +61,12 @@
 
                 <!-- Download template link -->
                 <a href="#" onclick="downloadMasterTemplate()" class="text-xs font-bold text-emerald-700 hover:underline">Download Template Master</a>
+
+                <!-- Progress -->
+                <div id="master-progress-wrap" class="hidden space-y-1">
+                    <div class="flex justify-between text-[11px] text-slate-600"><span id="master-progress-label">Menyiapkan...</span><span id="master-progress-pct">0%</span></div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div id="master-progress-bar" class="h-2 bg-emerald-600 rounded-full transition-all" style="width:0%"></div></div>
+                </div>
 
                 <!-- Preview & Apply Section -->
                 <div id="master-preview-section" class="hidden border border-slate-100 rounded-2xl overflow-hidden">
@@ -81,6 +87,29 @@
                                 class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:cursor-not-allowed">
                             Terapkan
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Master Import Result Modal -->
+            <div id="master-import-result-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMasterImportResult()">
+                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-100">
+                    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-800">Hasil Impor</h3>
+                            <p id="import-result-summary" class="text-xs text-slate-500 mt-0.5"></p>
+                        </div>
+                        <button onclick="closeMasterImportResult()" class="text-slate-400 hover:text-slate-600">✕</button>
+                    </div>
+                    <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                        <div id="import-result-counts" class="grid grid-cols-3 gap-3"></div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Alasan per baris (gagal/dilewati)</div>
+                            <div id="import-result-errors" class="border border-slate-100 rounded-xl overflow-hidden max-h-64 overflow-y-auto text-xs"></div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+                        <button onclick="closeMasterImportResult()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">Tutup</button>
                     </div>
                 </div>
             </div>
@@ -465,7 +494,7 @@
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-paginate data-editable data-resource="/api/products">
+                        <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
@@ -524,6 +553,9 @@
                 <div id="product-view-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                     <!-- Loaded dynamically via JS -->
                 </div>
+
+                <!-- K31: paginasi sisi server untuk katalog (menggantikan data-paginate) -->
+                <div id="product-server-pager" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
             </div>
 
             <!-- TAB 3: PAKET BUNDLING (BOM) -->
@@ -558,8 +590,9 @@
                                 <!-- Component Selection Grid -->
                                 <div class="space-y-4">
                                     <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Komponen & Jasa Servis Penyusun</h4>
+                                    <input type="search" id="bundle-comp-search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode untuk mencari komponen..." oninput="onBundleCompSearch()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <div id="bundle-component-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <p class="text-xs text-slate-400 col-span-2">Memuat produk...</p>
+                                        <p class="text-xs text-slate-400 col-span-2">Ketik nama atau kode produk untuk memilih komponen.</p>
                                     </div>
                                 </div>
 
@@ -1154,10 +1187,49 @@
             motorcycleTypes = await res.json();
         }
 
+        // K31: katalog dipaginasi di server (15 rb+ produk); hanya satu halaman dimuat.
+        let productPage = 1;
+        const PRODUCT_PAGE_SIZE = 50;
         async function loadProducts() {
-            const res = await fetch('/api/products', { headers: apiHeaders });
-            products = await res.json();
+            // K34: saat pencarian aktif (pilihan saran), muat ulang baris itu saja, jangan lompat ke halaman 1 tanpa filter
+            if (productSearchActive && productSearchPickId) {
+                const r = await fetch('/api/products/' + productSearchPickId, { headers: apiHeaders });
+                if (r.ok) {
+                    products = [await r.json()];
+                    renderProductTable();
+                    renderProductPager(null);
+                    return;
+                }
+            }
+            const res = await fetch('/api/products?per_page=' + PRODUCT_PAGE_SIZE + '&page=' + productPage, { headers: apiHeaders });
+            const json = await res.json();
+            if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
+            products = json.data || [];
+            products.__wasFullList = true;
             renderProductTable();
+            renderProductPager(json);
+        }
+        function renderProductPager(json) {
+            const el = document.getElementById('product-server-pager');
+            if (!el) return;
+            if (!json || !json.total || productSearchActive) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            const btn = 'min-w-[2rem] h-8 px-2.5 rounded-lg border text-xs font-bold ';
+            const idle = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+            const off = 'border-slate-200 bg-white text-slate-300 cursor-not-allowed';
+            const cur = json.current_page, last = json.last_page;
+            el.classList.remove('hidden');
+            el.innerHTML = '<span>Menampilkan <b class="text-slate-700">' + json.from + '\u2013' + json.to + '</b> dari <b class="text-slate-700">' + json.total + '</b> produk</span>' +
+                '<div class="flex items-center gap-1.5">' +
+                '<button type="button" ' + (cur <= 1 ? 'disabled' : 'onclick="goProductPage(' + (cur - 1) + ')"') + ' class="' + btn + (cur <= 1 ? off : idle) + '">Sebelumnya</button>' +
+                '<label class="flex items-center gap-1 px-1">ke halaman <input type="number" min="1" max="' + last + '" value="' + cur + '" onkeydown="if(event.key===\'Enter\')goProductPage(Math.min(' + last + ',this.value))" class="w-16 h-8 px-1.5 rounded-lg border border-slate-200 text-xs text-center"></label>' +
+                '<span class="px-2">Halaman <b class="text-slate-700">' + cur + '</b> / ' + last + '</span>' +
+                '<button type="button" ' + (cur >= last ? 'disabled' : 'onclick="goProductPage(' + (cur + 1) + ')"') + ' class="' + btn + (cur >= last ? off : idle) + '">Berikutnya</button></div>';
+        }
+        function goProductPage(n) {
+            n = parseInt(n, 10);
+            if (!n || n < 1) return;
+            productPage = n;
+            loadProducts();
         }
 
         // ========== Tab 2 product search autocomplete ==========
@@ -1169,6 +1241,7 @@
         let productSearchDebounce = null;
         let productLastSuggestions = [];
         let productDropdownHighlight = -1;
+        let productSearchPickId = null;
         let productSearchActive = false; // guards trt:saved re-render when search is filtering
 
         function escapeHtmlProduct(s) {
@@ -1245,8 +1318,10 @@
             const input = document.getElementById('product-search');
             input.value = p.name;
             productSearchActive = true;
+            productSearchPickId = p.id;
             products = [p]; // filter the master `products` set to this single row
             renderProductTable();
+            renderProductPager(null);
             closeProductSearchDropdown();
         }
         async function fetchProductSuggestions(term) {
@@ -1258,6 +1333,8 @@
             const input = document.getElementById('product-search');
             input.value = '';
             productSearchActive = false;
+            productSearchPickId = null;
+            productPage = 1;
             loadProducts(); // restore full product list
             closeProductSearchDropdown();
             const clearBtn = document.getElementById('btn-product-search-clear');
@@ -1272,6 +1349,7 @@
                 const term = this.value;
                 if (term.trim() === '') {
                     productSearchActive = false;
+                    productSearchPickId = null;
                     closeProductSearchDropdown();
                     if (products.length === 0 || !products.__wasFullList) loadProducts();
                 }
@@ -2399,6 +2477,8 @@
             });
 
             updateCopySelectedState();
+            // K34: mode kartu ikut tersaring/terpaging (sebelumnya hanya dirender saat ganti mode)
+            if (localStorage.getItem('masterData.produkViewMode') === 'grid') renderProductGrid();
         }
 
         // ---- Item 1: multi-row select + copy as TSV ----
@@ -2853,25 +2933,7 @@
                     categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
             }
 
-            // Populate component checkboxes from loaded products
-            const grid = document.getElementById('bundle-component-grid');
-            grid.innerHTML = products
-                .filter(p => p.product_type === 'product')
-                .map(p => `
-                    <div class="flex items-center gap-2">
-                        <input type="checkbox" id="comp-${p.id}" value="${p.name}"
-                            data-product-id="${p.id}" data-price="${p.price_tier_1}"
-                            class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-                            onchange="calculateBundleTotal()">
-                        <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
-                            ${p.name} (${formatRp(p.price_tier_1)})
-                        </label>
-                        <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="1" min="0.01" step="any"
-                            title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
-                            class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
-                            oninput="calculateBundleTotal()">
-                    </div>
-                `).join('');
+            renderBundleGrid([]);
 
             // Load existing bundles list
             const res = await fetch('/api/bundles', { headers: apiHeaders });
@@ -2880,19 +2942,77 @@
             attachSavedListeners();
         }
 
+        // K31b: komponen dicari lewat server (katalog tidak dimuat); pilihan disimpan di bundleSel
+        // sehingga tetap ada saat pencarian berganti.
+        const bundleSel = new Map();
+        let bundleSearchTimer = null, bundleSearchSeq = 0;
+
+        function renderBundleGrid(results) {
+            const grid = document.getElementById('bundle-component-grid');
+            const rows = Array.from(bundleSel.values());
+            (results || []).forEach(p => {
+                if (bundleSel.has(p.id)) return;
+                if (p.product_type && p.product_type !== 'product') return;
+                rows.push({ id: p.id, name: p.name, price: parseFloat(p.price_tier_1) || 0, qty: 1, checked: false });
+            });
+            if (!rows.length) {
+                grid.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Ketik nama atau kode produk untuk memilih komponen.</p>';
+                return;
+            }
+            grid.innerHTML = rows.map(p => `
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="comp-${p.id}" value="${p.name}"
+                        data-product-id="${p.id}" data-price="${p.price}" ${bundleSel.has(p.id) ? 'checked' : ''}
+                        class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                        onchange="toggleBundleComp(${p.id})">
+                    <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
+                        ${p.name} (${formatRp(p.price)})
+                    </label>
+                    <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="${p.qty}" min="0.01" step="any"
+                        title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
+                        class="bundle-comp-qty shrink-0 w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right focus:outline-none focus:border-emerald-600"
+                        oninput="toggleBundleComp(${p.id}, true)">
+                </div>
+            `).join('');
+        }
+
+        function toggleBundleComp(id, fromQty) {
+            const cb = document.getElementById('comp-' + id);
+            const qtyEl = document.getElementById('comp-qty-' + id);
+            if (!cb) return;
+            if (cb.checked) {
+                bundleSel.set(id, { id, name: cb.value, price: parseFloat(cb.dataset.price) || 0, qty: qtyEl ? qtyEl.value : 1 });
+            } else if (!fromQty) {
+                bundleSel.delete(id);
+            }
+            calculateBundleTotal();
+        }
+
+        function onBundleCompSearch() {
+            clearTimeout(bundleSearchTimer);
+            const q = document.getElementById('bundle-comp-search').value.trim();
+            if (q.length < 2) { renderBundleGrid([]); return; }
+            const my = ++bundleSearchSeq;
+            bundleSearchTimer = setTimeout(async () => {
+                const list = await fetchProductSuggestions(q);
+                if (my !== bundleSearchSeq) return;
+                renderBundleGrid(Array.isArray(list) ? list : (list.data || []));
+            }, 300);
+        }
+
         // G5b: quantity per component (decimal allowed, must be > 0).
         function bundleComponentQty(productId) {
             const el = document.getElementById('comp-qty-' + productId);
-            const raw = el ? String(el.value).replace(',', '.').trim() : '1';
+            const raw = el ? String(el.value).replace(',', '.').trim() : String(bundleSel.get(Number(productId))?.qty ?? '1');
             return raw === '' ? NaN : parseFloat(raw);
         }
 
         // Estimated bundle price shown under the grid: sum of price_tier_1 x quantity of checked components.
         function calculateBundleTotal() {
             let total = 0;
-            document.querySelectorAll('#bundle-component-grid input[type="checkbox"][data-product-id]:checked').forEach(cb => {
-                const qty = bundleComponentQty(cb.dataset.productId);
-                total += (parseFloat(cb.dataset.price) || 0) * (qty > 0 ? qty : 0);
+            bundleSel.forEach(c => {
+                const qty = bundleComponentQty(c.id);
+                total += (c.price || 0) * (qty > 0 ? qty : 0);
             });
             const el = document.getElementById('bundle-total');
             if (el) el.innerText = formatRp(total);
@@ -2937,7 +3057,7 @@
             }
 
             // Gather checked components
-            const checkboxes = document.querySelectorAll('#tab-content-bundling input[type="checkbox"][data-product-id]:checked');
+            const checkboxes = Array.from(bundleSel.values()).map(c => ({ dataset: { productId: String(c.id) } }));
             if (checkboxes.length === 0) {
                 showToast('Pilih minimal satu komponen penyusun!');
                 return;
@@ -2949,8 +3069,8 @@
             }));
             const badQty = components.find(c => !(c.quantity > 0));
             if (badQty) {
-                const badCb = document.getElementById('comp-' + badQty.product_id);
-                showToast('Jumlah komponen "' + (badCb ? badCb.value : badQty.product_id) + '" harus lebih dari 0.');
+                const badCb = bundleSel.get(badQty.product_id);
+                showToast('Jumlah komponen "' + (badCb ? badCb.name : badQty.product_id) + '" harus lebih dari 0.');
                 document.getElementById('comp-qty-' + badQty.product_id)?.focus();
                 return;
             }
@@ -2974,11 +3094,9 @@
                 renderProductTable();
                 document.getElementById('bundle-name').value = '';
                 document.getElementById('bundle-sku').value = '';
-                checkboxes.forEach(cb => {
-                    cb.checked = false;
-                    const q = document.getElementById('comp-qty-' + cb.dataset.productId);
-                    if (q) q.value = '1';
-                });
+                bundleSel.clear();
+                document.getElementById('bundle-comp-search').value = '';
+                renderBundleGrid([]);
                 document.getElementById('bundle-total').innerText = 'Rp 0';
                 showToast(`Paket "${name}" berhasil terdaftar!`);
             } else {
@@ -3219,6 +3337,9 @@
             document.getElementById('btn-apply-master').classList.add('disabled:cursor-not-allowed');
             document.getElementById('master-preview-section').classList.add('hidden');
             document.getElementById('master-problems-container').innerHTML = '';
+            document.getElementById('master-progress-wrap').classList.add('hidden');
+            document.getElementById('master-progress-bar').style.width = '0%';
+            document.getElementById('master-progress-pct').textContent = '0%';
             masterImportData = null;
         }
 
@@ -3286,11 +3407,20 @@
                     document.getElementById('btn-apply-master').classList.remove('disabled:cursor-not-allowed');
                 }
 
-                container.innerHTML = problemsHtml || '<div class="p-4 text-xs text-slate-400">Tidak ada masalah.</div>';
+                // K32: kolom "Cocok" per baris (kode / barcode / nama / baru), maks 200 baris ditampilkan
+                const cocokLabel = { kode: 'Kode', barcode: 'Barcode', nama: 'Nama', baru: 'Baru', dilewati: 'Dilewati' };
+                const cocokRows = (data.rows || []).slice(0, 200).map(r =>
+                    '<tr><td class="px-2 py-1 border border-slate-100">' + (r.row_number ?? '') + '</td><td class="px-2 py-1 border border-slate-100">' +
+                    String(r.nama_item || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) +
+                    '</td><td class="px-2 py-1 border border-slate-100 font-semibold">' + (cocokLabel[r.cocok] || '-') + '</td></tr>').join('');
+                const cocokHtml = cocokRows ? '<div class="p-4"><div class="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Pencocokan Produk' +
+                    ((data.rows || []).length > 200 ? ' (200 baris pertama)' : '') + '</div><table class="w-full text-left text-xs text-slate-600 border-collapse"><thead><tr class="bg-slate-100"><th class="px-2 py-1 border border-slate-200">Baris</th><th class="px-2 py-1 border border-slate-200">Nama</th><th class="px-2 py-1 border border-slate-200">Cocok</th></tr></thead><tbody>' + cocokRows + '</tbody></table></div>' : '';
+                container.innerHTML = (problemsHtml || '<div class="p-4 text-xs text-slate-400">Tidak ada masalah.</div>') + cocokHtml;
                 statsRow.classList.remove('hidden');
                 statsRow.querySelector('#master-stats').innerHTML = 
-                    'Baris: ' + data.row_count + ' | Produk Baru: ' + data.produk_baru + 
-                    ' | Produk Diperbarui: ' + data.produk_diperbarui + 
+                    'Baris: ' + data.row_count + ' | Akan dibuat: ' + data.akan_dibuat + 
+                    ' | Akan diperbarui: ' + data.akan_diperbarui + 
+                    (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
@@ -3303,47 +3433,117 @@
             }
         }
 
+        function setImportProgress(processed, total, label) {
+            const wrap = document.getElementById('master-progress-wrap');
+            wrap.classList.remove('hidden');
+            const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+            document.getElementById('master-progress-bar').style.width = pct + '%';
+            document.getElementById('master-progress-pct').textContent = pct + '%';
+            document.getElementById('master-progress-label').textContent = label || `Memproses ${processed}/${total} grup...`;
+        }
+
+        function showMasterImportResult(finalData) {
+            const summary = finalData.summary || {};
+            const errors = finalData.errors || (finalData.masalah || []).map(m => ({ baris: m.baris, alasan: m.pesan, kolom: m.kolom }));
+            const berhasil = summary.berhasil != null ? summary.berhasil : (summary.total_baris || 0) - (errors.length || 0);
+            const gagal = summary.gagal != null ? summary.gagal : errors.length;
+            const dilewati = summary.dilewati != null ? summary.dilewati : 0;
+            document.getElementById('import-result-summary').textContent = finalData.message || 'Impor selesai.';
+            document.getElementById('import-result-counts').innerHTML = `
+                <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-emerald-700">${berhasil}</div><div class="text-[11px] text-emerald-700 font-semibold">Berhasil</div></div>
+                <div class="bg-rose-50 border border-rose-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-rose-700">${gagal}</div><div class="text-[11px] text-rose-700 font-semibold">Gagal</div></div>
+                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><div class="text-lg font-extrabold text-slate-700">${dilewati}</div><div class="text-[11px] text-slate-600 font-semibold">Dilewati</div></div>`;
+            const errBox = document.getElementById('import-result-errors');
+            if (!errors.length) {
+                errBox.innerHTML = '<div class="p-4 text-slate-400 text-center">Tidak ada baris gagal.</div>';
+            } else {
+                let html = '<table class="w-full text-left border-collapse"><thead class="bg-slate-50"><tr><th class="px-3 py-2 border-b">Baris</th><th class="px-3 py-2 border-b">Kode/Nama</th><th class="px-3 py-2 border-b">Alasan</th></tr></thead><tbody>';
+                errors.forEach(e => {
+                    const ident = [e.kode_item, e.nama].filter(Boolean).join(' - ') || '-';
+                    html += `<tr><td class="px-3 py-2 border-b border-slate-50">${e.baris ?? '-'}</td><td class="px-3 py-2 border-b border-slate-50">${ident}</td><td class="px-3 py-2 border-b border-slate-50 text-rose-700">${e.alasan || e.pesan || '-'}</td></tr>`;
+                });
+                html += '</tbody></table>';
+                errBox.innerHTML = html;
+            }
+            document.getElementById('master-import-result-modal').classList.remove('hidden');
+        }
+
+        function closeMasterImportResult() {
+            document.getElementById('master-import-result-modal').classList.add('hidden');
+        }
+
         async function applyMasterImport() {
             const fileInput = document.getElementById('master-import-file');
             const file = fileInput.files[0];
-            
-            if (!file) {
-                showToast('Pilih file terlebih dahulu', 'warning');
+            if (!file) { showToast('Pilih file terlebih dahulu', 'warning'); return; }
+            if (!masterImportData || !masterImportData.import_token) {
+                showToast('Silakan pratinjau file terlebih dahulu.', 'warning');
                 return;
             }
 
-            const formData = new FormData();
-            formData.append('file', file);
+            const btn = document.getElementById('btn-apply-master');
+            btn.disabled = true; btn.classList.add('disabled:cursor-not-allowed');
+            const token = masterImportData.import_token;
+            const totalGroups = masterImportData.group_count || 0;
+            const chunkSize = 50;
+            let offset = 0;
+            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
+            agg.summary.dilewati = masterImportData.dilewati_baris || 0; // baris yang dilewati sejak pratinjau (nama ambigu)
 
             try {
-                const res = await fetch('/api/warehouse/import-excel', {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                    body: formData,
-                });
-
-                const data = await res.json();
-
-                if (data.success) {
-                    showToast(data.message || 'Impor berhasil!', 'success');
-                    // D14: if the import produced barcode clashes, prompt the user to resolve them.
-                    if (data.clashes && data.clashes.length > 0) {
-                        await showBarcodeClashModal(data.clashes, data.import_id);
-                    } else {
-                        closeMasterImport();
+                setImportProgress(0, totalGroups || 1, 'Memulai impor...');
+                while (true) {
+                    const formData = new FormData();
+                    formData.append('import_token', token);
+                    formData.append('offset', String(offset));
+                    formData.append('limit', String(chunkSize));
+                    const res = await fetch('/api/warehouse/import-excel', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                        body: formData,
+                    });
+                    const data = await res.json();
+                    if (!res.ok && !data.done) {
+                        showToast(data.message || 'Gagal impor', 'error');
+                        break;
                     }
-                } else {
-                    showToast(data.message || 'Gagal impor', 'error');
+                    if (data.summary) {
+                        agg.summary.berhasil += (data.summary.berhasil || 0);
+                        agg.summary.gagal += (data.summary.gagal || 0);
+                        agg.summary.dilewati += (data.summary.dilewati || 0);
+                        agg.summary.produk_baru += (data.summary.produk_baru || 0);
+                        agg.summary.produk_diperbarui += (data.summary.produk_diperbarui || 0);
+                        agg.summary.varian_baru += (data.summary.varian_baru || 0);
+                        agg.summary.varian_diperbarui += (data.summary.varian_diperbarui || 0);
+                        agg.summary.total_baris = data.summary.total_baris || agg.summary.total_baris;
+                    }
+                    if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
+                    if (Array.isArray(data.clashes)) agg.clashes.push(...data.clashes);
+                    agg.message = 'Impor selesai: ' + agg.summary.produk_baru + ' produk baru, ' + agg.summary.produk_diperbarui + ' diperbarui, ' +
+                        agg.summary.berhasil + ' baris berhasil, ' + agg.summary.gagal + ' baris gagal' +
+                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '');
+                    offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
+                    setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);
+                    if (data.done) {
+                        showMasterImportResult(agg);
+                        if (agg.clashes.length > 0) {
+                            await showBarcodeClashModal(agg.clashes, data.import_id);
+                        }
+                        break;
+                    }
                 }
             } catch (e) {
                 showToast('Error: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false; btn.classList.remove('disabled:cursor-not-allowed');
+                document.getElementById('master-progress-wrap').classList.add('hidden');
             }
         }
 
         function downloadMasterTemplate() {
             const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
                 'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
+                'BARCODE', 'KEMASAN', 'RAK', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
             
             const csvContent = headers.join(';') + '\n';
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

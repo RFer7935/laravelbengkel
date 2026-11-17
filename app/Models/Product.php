@@ -41,9 +41,34 @@ class Product extends Model
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown', 'is_bundle'];
 
+    /**
+     * K31: list endpoints preload entities, global conversion rules, units and
+     * per-entity stock sums for the page, so the appended accessors below do
+     * not query once per product. Null outside those endpoints.
+     */
+    public static ?array $pageCtx = null;
+
+    public static function preloadPageContext(iterable $productIds): void
+    {
+        $sums = [];
+        $rows = StockBatch::whereIn('product_id', $productIds)->where('quantity_remaining', '>', 0)
+            ->selectRaw('product_id, entity_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id', 'entity_id')->get();
+        foreach ($rows as $r) {
+            $sums[$r->product_id][$r->entity_id] = (float) $r->qty;
+        }
+        static::$pageCtx = [
+            'entities' => Entity::orderBy('name')->get(),
+            'rules' => UnitConversion::query()->get(),
+            'units' => Unit::all()->keyBy('id'),
+            'sums' => $sums,
+            'ids' => array_flip(is_array($productIds) ? $productIds : iterator_to_array($productIds)),
+        ];
+    }
+
     public function getStockBreakdownAttribute(): array
     {
-        $entities = Entity::orderBy('name')->get();
+        $entities = static::$pageCtx['entities'] ?? Entity::orderBy('name')->get();
         if ($entities->isEmpty()) {
             return [];
         }
@@ -52,12 +77,16 @@ class Product extends Model
         $conversions = $this->resolveBreakdownConversions();
 
         // Use eager-loaded batches when available to avoid redundant queries
-        $batches = $this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get();
+        $ctxSums = $this->ctxSums();
+        $batches = $ctxSums !== null ? null
+            : ($this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get());
 
         $result = [];
         $totalPcs = (float) $this->total_stock;
         foreach ($entities as $index => $entity) {
-            $pcs = (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
+            $pcs = $batches === null
+                ? (float) ($ctxSums[$entity->id] ?? 0)
+                : (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
 
             // Compute qty + remainder for each applicable container unit
             $conversionEntries = [];
@@ -124,7 +153,7 @@ class Product extends Model
 
         // 2. Global rules — fallback
         if ($rules->isEmpty()) {
-            $rules = UnitConversion::query()->get();
+            $rules = static::$pageCtx['rules'] ?? UnitConversion::query()->get();
         }
 
         if ($rules->isEmpty()) {
@@ -136,7 +165,7 @@ class Product extends Model
             ->merge($rules->pluck('to_unit_id'))
             ->unique()
             ->toArray();
-        $units = Unit::whereIn('id', $unitIds)->get()->keyBy('id');
+        $units = static::$pageCtx['units'] ?? Unit::whereIn('id', $unitIds)->get()->keyBy('id');
 
         // Build bidirectional graph for BFS.
         // Rule "A → B, factor F" means 1 A = F B.
@@ -327,8 +356,18 @@ class Product extends Model
         ];
     }
 
+    /** Per-entity stock sums preloaded for this product by the list endpoint, else null. */
+    private function ctxSums(): ?array
+    {
+        $ctx = static::$pageCtx;
+        return $ctx !== null && isset($ctx['ids'][$this->id]) ? ($ctx['sums'][$this->id] ?? []) : null;
+    }
+
     public function getTotalStockAttribute(): float
     {
+        if (($sums = $this->ctxSums()) !== null) {
+            return (float) array_sum($sums);
+        }
         return (float) $this->stockBatches()->sum('quantity_remaining');
     }
 
@@ -424,29 +463,44 @@ class Product extends Model
     // ========== Scopes ==========
 
     /**
-     * FULLTEXT search across name, aliases, barcodes, and brand.
+     * K34: every whitespace-separated word must match name/sku/search_text/alias/barcode (AND),
+     * ordered by relevance (exact code, exact name/alias, name prefix, name contains phrase) before
+     * any existing ordering. LIKE per word because FULLTEXT is unreliable for 1-2 char words.
      */
     public function scopeSearch($query, string $term): void
     {
-        if (empty(trim($term))) {
+        $term = trim($term);
+        if ($term === '') {
             return;
         }
+        $esc = fn ($v) => '%' . addcslashes($v, '\\%_') . '%';
 
-        $query->where(function ($q) use ($term) {
-            // MySQL FULLTEXT on search_text. The FULLTEXT index (and thus this
-            // clause) only exists on mysql (see migration guard); on sqlite/pg
-            // the LIKE fallbacks below cover partial matches. Guarding here
-            // keeps scopeSearch usable on the sqlite test DB.
-            if (DB::getDriverName() === 'mysql') {
-                $q->whereRaw('MATCH(products.search_text) AGAINST(? IN BOOLEAN MODE)', [$term]);
-            }
+        foreach (preg_split('/\s+/', $term) as $word) {
+            $like = $esc($word);
+            $query->where(function ($q) use ($like) {
+                $q->where('products.name', 'like', $like)
+                    ->orWhere('products.sku', 'like', $like)
+                    ->orWhere('products.search_text', 'like', $like)
+                    ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('product_aliases')
+                        ->whereColumn('product_aliases.product_id', 'products.id')->where('alias', 'like', $like))
+                    ->orWhereExists(fn ($b) => $b->selectRaw('1')->from('product_barcodes')
+                        ->whereColumn('product_barcodes.product_id', 'products.id')->where('barcode', 'like', $like));
+            });
+        }
 
-            // Fallback LIKE for partial matches (works on all drivers)
-            $q->orWhere('products.name', 'like', "%{$term}%");
-            $q->orWhere('products.sku', 'like', "%{$term}%");
-            $q->orWhereHas('aliases', fn($a) => $a->where('alias', 'like', "%{$term}%"));
-            $q->orWhereHas('barcodes', fn($b) => $b->where('barcode', 'like', "%{$term}%"));
-        });
+        $base = $query->getQuery();
+        $existing = $base->orders ?? [];
+        $base->orders = null;
+        $base->orderByRaw(
+            'CASE WHEN products.sku = ? OR EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.product_id = products.id AND pb.barcode = ?) THEN 0'
+            . ' WHEN products.name = ? OR EXISTS (SELECT 1 FROM product_aliases pa WHERE pa.product_id = products.id AND pa.alias = ?) THEN 1'
+            . ' WHEN products.name LIKE ? THEN 2 WHEN products.name LIKE ? THEN 3 ELSE 4 END',
+            [$term, $term, $term, $term, addcslashes($term, '\\%_') . '%', $esc($term)]
+        );
+        foreach ($existing as $o) {
+            $base->orders[] = $o;
+        }
+        // later ->orderBy('name') calls append after the relevance rank
     }
 
     // ========== Boot ==========

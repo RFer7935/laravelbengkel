@@ -280,6 +280,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Products — GET routes for POS/catalog/warehouse read (kasir, gudang, pegawai)
     Route::middleware('role:permission:module_produk')->group(function () {
         Route::get('products', [\App\Http\Controllers\Api\ProductController::class, 'index']);
+        Route::get('products/categories', [\App\Http\Controllers\Api\ProductController::class, 'categoryNames']);
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
         Route::get('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'show']);
         Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);

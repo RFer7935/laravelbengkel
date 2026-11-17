@@ -321,17 +321,35 @@
             return null;
         }
 
+        const prodLabel = (p) => p.name + (p.sku ? ' (' + p.sku + ')' : '');
+
+        // K31: gabungkan produk hasil server ke `products` (dipakai products.find di seluruh halaman).
+        function mergeProducts(list) {
+            list.forEach(p => {
+                const i = products.findIndex(x => x.id == p.id);
+                if (i >= 0) products[i] = p; else products.push(p);
+                if (p.unit_conversions) productConversions[p.id] = p.unit_conversions;
+            });
+        }
+        // params: URLSearchParams berisi q | ids[] | skus[] (server selalu membatasi hasil).
+        async function fetchProducts(params) {
+            const res = await fetch('/api/warehouse/products?' + params, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const list = await res.json();
+            mergeProducts(list);
+            return list;
+        }
+
         // ── Load all master data ──
         async function loadMasterData() {
             try {
-                const [prodRes, suppRes, whRes, unitRes, rackRes] = await Promise.all([
-                    fetch('/api/warehouse/products'),
+                // K31: katalog TIDAK dimuat penuh (15 rb+ produk); produk dicari lewat server (attachSelectSearch).
+                const [suppRes, whRes, unitRes, rackRes] = await Promise.all([
                     fetch('/api/warehouse/suppliers'),
                     fetch('/api/warehouses'),
                     fetch('/api/units'),
                     fetch('/api/rack-locations'),
                 ]);
-                products = await prodRes.json();
                 suppliers = await suppRes.json();
                 warehouses = await whRes.json();
                 units = await unitRes.json();
@@ -346,7 +364,7 @@
 
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
-                populateSelect('prod_select', products, 'Pilih Produk', (p) => p.name + (p.sku ? ' (' + p.sku + ')' : ''));
+                populateSelect('prod_select', products, 'Cari produk di kotak di atas', prodLabel);
                 attachSelectSearch(document.getElementById('prod_select'), 'w-full mb-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600');
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
                 populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
@@ -389,6 +407,11 @@
             const savedWarehouseId = document.getElementById('warehouse_pemilik')?.value || '';
             const savedReceipt = document.getElementById('no_bon')?.value || '';
             await loadMasterData();
+            if (selectProductId) {
+                // produk baru/hasil edit: ambil data segarnya dari server, lalu bangun ulang pilihan
+                try { await fetchProducts(new URLSearchParams({ 'ids[]': selectProductId })); } catch (e) { console.error('muat produk:', e); }
+                populateSelect('prod_select', products, 'Cari produk di kotak di atas', prodLabel);
+            }
             if (savedSupplier) {
                 const s = document.getElementById('supplier_select');
                 if (s.querySelector('option[value="' + savedSupplier + '"]')) s.value = savedSupplier;
@@ -405,9 +428,8 @@
             }
         }
 
-        // G4: search box for a product <select>. Filters the options locally by their label
-        // (name + SKU) and, from 3 characters, also by the server search (barcode/alias/keywords).
-        // The <select> keeps its id/class/onchange; Enter picks the first visible match.
+        // G4/K31: search box for the product <select>: queries the server (name/alias/barcode/SKU).
+        // The <select> keeps its id/class/onchange; Enter picks the first match.
         function attachSelectSearch(sel, boxClass) {
             if (!sel || sel.dataset.searchAttached === '1') return null;
             sel.dataset.searchAttached = '1';
@@ -428,10 +450,11 @@
             let shownCount = 0;
             const refreshHint = () => {
                 const q = box.value.trim();
-                if (q.length >= 2) {
+                // K34: tautan hanya saat pencarian kosong dan belum ada produk terpilih
+                if (q.length >= 2 && shownCount === 0 && !sel.value) {
                     hint.style.display = 'block';
                     hint.innerHTML = '';
-                    hint.appendChild(document.createTextNode(shownCount === 0 ? 'Item belum terdaftar. ' : 'Tidak menemukan item yang dicari? '));
+                    hint.appendChild(document.createTextNode('Item belum terdaftar. '));
                     const link = document.createElement('a');
                     link.href = '#';
                     link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
@@ -447,51 +470,42 @@
                 }
             };
 
-            let timer = null, seq = 0, serverIds = null;
-            const apply = () => {
-                const q = box.value.trim().toLowerCase();
-                shownCount = 0;
-                Array.from(sel.options).forEach(o => {
-                    if (!o.value) { o.hidden = false; return; }
-                    const match = !q || o.textContent.toLowerCase().includes(q) || (serverIds !== null && serverIds.has(String(o.value)));
-                    o.hidden = !match && o.value !== sel.value;
-                    if (match) shownCount++;
-                });
-                box.title = q ? shownCount + ' produk cocok' : '';
-                box.classList.toggle('border-rose-300', !!q && shownCount === 0);
+            sel.addEventListener('change', refreshHint);
+            // K31: pencarian di server (>= 2 huruf, nama/alias/barcode/SKU); <select> hanya berisi hasil + pilihan aktif.
+            let timer = null, seq = 0;
+            const showList = (list) => {
+                const keep = sel.value;
+                const rows = list.slice();
+                const cur = keep ? products.find(p => p.id == keep) : null;
+                if (cur && !rows.some(p => p.id == cur.id)) rows.unshift(cur);
+                populateSelect(sel.id, rows, 'Cari produk di kotak di atas', prodLabel);
+                if (keep) sel.value = keep;
+                shownCount = list.length;
+                box.title = list.length + ' produk cocok';
+                box.classList.toggle('border-rose-300', box.value.trim().length >= 2 && list.length === 0);
                 refreshHint();
             };
-            box.addEventListener('input', () => {
-                serverIds = null;
-                apply();
-                clearTimeout(timer);
+            const run = async () => {
                 const q = box.value.trim();
-                if (q.length < 3) return;
                 const my = ++seq;
-                timer = setTimeout(async () => {
-                    try {
-                        const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
-                        if (!res.ok) return;
-                        const data = await res.json();
-                        if (my !== seq || box.value.trim() !== q) return;
-                        const list = Array.isArray(data) ? data : (data.data || []);
-                        serverIds = new Set(list.map(p => String(p.id)));
-                        apply();
-                    } catch (e) { /* local filter still applies */ }
-                }, 300);
-            });
-            box.addEventListener('keydown', e => {
+                if (q.length < 2) { showList([]); return; }
+                try {
+                    const list = await fetchProducts(new URLSearchParams({ q }));
+                    if (my === seq) showList(list);
+                } catch (e) { console.error('cari produk:', e); }
+            };
+            box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+            box.addEventListener('keydown', async e => {
                 if (e.key !== 'Enter') return;
                 e.preventDefault();
-                const first = Array.from(sel.options).find(o => o.value && !o.hidden);
+                clearTimeout(timer);
+                await run();
+                const first = Array.from(sel.options).find(o => o.value);
                 if (first && sel.value !== first.value) {
                     sel.value = first.value;
                     sel.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             });
-            // Options may be rebuilt (e.g. after quick edit): re-apply the filter before opening.
-            sel.addEventListener('mousedown', apply);
-            sel.addEventListener('focus', apply);
             return box;
         }
 
@@ -1409,6 +1423,14 @@
                         String(now.getMonth() + 1).padStart(2, '0') +
                         String(now.getDate()).padStart(2, '0');
 
+                    // K31: produk tidak dimuat penuh -> cari semua kode baris ini di server (per 100 kode)
+                    const kodes = [...new Set(rows.map(r => String(r['Kode Item'] || r['Kode'] || r['SKU'] || r['sku'] || '').trim()).filter(Boolean))];
+                    for (let i = 0; i < kodes.length; i += 100) {
+                        const prm = new URLSearchParams();
+                        kodes.slice(i, i + 100).forEach(k => prm.append('skus[]', k));
+                        await fetchProducts(prm);
+                    }
+
                     let addedCount = 0;
                     const errors = [];
                     const unknownRows = [];
@@ -1496,7 +1518,7 @@
                 const lowerKode = kode.toLowerCase();
                 prod = products.find(p =>
                     (p.sku && p.sku.toLowerCase() === lowerKode) ||
-                    (p.barcodes && p.barcodes.some(b => (b.barcode || '').toLowerCase() === lowerKode))
+                    (p.barcodes && p.barcodes.some(b => String(typeof b === 'string' ? b : (b.barcode || '')).toLowerCase() === lowerKode))
                 );
             }
             if (!prod) {

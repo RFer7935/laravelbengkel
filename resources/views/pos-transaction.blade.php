@@ -643,6 +643,21 @@
         </div>
     </div>
 
+    <!-- SALE PREVIEW MODAL (read-only nota) -->
+    <div id="sale-preview-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
+        <div class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+            <div class="px-6 pt-5 pb-3 flex justify-between items-center border-b border-slate-100">
+                <span id="sale-preview-title" class="text-xs font-bold text-slate-800 uppercase tracking-wider">Preview Nota</span>
+                <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeSalePreview()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
+                <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
+            </div>
+        </div>
+    </div>
+
     <!-- VOID TRANSACTION MODAL -->
     <div id="void-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
@@ -700,7 +715,6 @@
     <script>
         let products = [];
         let customers = [];
-        let stockMap = {}; // product_id → total_stock
         let cart = [];
         let todaySalesData = {};
         let selectedCustomer = null;
@@ -739,23 +753,21 @@
         // ── API Data Loader ──
         async function loadPosData(silent) {
             try {
-                const [prodRes, custRes, stockRes, taxRes] = await Promise.all([
-                    fetch('/api/products'),
+                // K31: katalog = satu halaman dari server (bukan seluruh produk); kategori ikut dimuat sekali.
+                if (catalogAbort) catalogAbort.abort();
+                const [prodRes, custRes, taxRes, catRes] = await Promise.all([
+                    fetch(catalogUrl(catalogPage)),
                     fetch('/api/customers'),
-                    fetch('/api/stock-batches/available'),
-                    fetch('/api/tax-settings')
+                    fetch('/api/tax-settings'),
+                    fetch('/api/products/categories')
                 ]);
-                const apiProducts = await prodRes.json();
+                const prodJson = await prodRes.json();
                 const rawCustomers = await custRes.json();
-                const stockData = await stockRes.json();
                 const taxData = await taxRes.json();
+                posCategoryNames = catRes.ok ? await catRes.json() : [];
 
                 // Global tax rate from settings (default 11%)
                 taxRate = parseFloat(taxData.tax_rate) || 11;
-
-                // Build stock map
-                stockMap = {};
-                (stockData || []).forEach(s => { stockMap[s.product_id] = s.total_stock; });
 
                 // Transform API customers → POS format (price_tier → tier)
                 customers = (rawCustomers || []).map(c => ({
@@ -768,8 +780,19 @@
                     created_at: c.created_at,
                 }));
 
-                // Transform API products → POS format
-                products = (apiProducts || []).map(p => ({
+                productById.clear();
+                barcodeIndex.clear();
+                applyCatalogPage(prodJson);
+                initUI();
+            } catch (e) {
+                console.error('Gagal muat data POS:', e);
+                if (silent !== true) showToast('Gagal memuat data dari server');
+            }
+        }
+
+        // K31: produk dari server -> format POS
+        function mapPosProduct(p) {
+            return {
                     id: p.id,
                     name: p.name,
                     sku: p.sku || '',
@@ -786,7 +809,7 @@
                     // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
                     stock: (p.saleable_stock !== undefined && p.saleable_stock !== null)
                         ? (parseFloat(p.saleable_stock) || 0)
-                        : (stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0)),
+                        : (p.stock || p.total_stock || 0),
                     hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
                     stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
                     unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
@@ -806,23 +829,46 @@
                     t2: parseFloat(p.price_tier_2) || 0,
                     t3: parseFloat(p.price_tier_3) || 0,
                     t4: parseFloat(p.price_tier_4) || 0,
-                }));
+            };
+        }
 
-                // Build barcode → product lookup for fast scan
-                function buildBarcodeIndex() {
-                    barcodeIndex.clear();
-                    products.forEach(p => {
-                        (p.barcodesList || []).forEach(code => {
-                            barcodeIndex.set(code.trim().toLowerCase(), p);
-                        });
-                    });
-                }
-                buildBarcodeIndex();
+        // K31: katalog dipaginasi + dicari di server; setiap produk yang pernah diterima disimpan di productById
+        const productById = new Map();
+        let catalogMeta = { total: 0, last: 1, from: 0, to: 0 };
+        let catalogAbort = null;
+        let catalogTimer = null;
+        let posCategoryNames = [];
 
-                initUI();
+        function catalogUrl(page) {
+            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1 });
+            if (searchQuery) u.set('q', searchQuery);
+            if (selectedCategory === 'Paket Bundling') u.set('bundle', 1);
+            else if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
+            return '/api/products?' + u;
+        }
+        function registerProduct(p) {
+            productById.set(p.id, p);
+            (p.barcodesList || []).forEach(code => barcodeIndex.set(normScanCode(code), p));
+        }
+        function applyCatalogPage(json) {
+            products = ((json && json.data) || []).map(mapPosProduct);
+            products.forEach(registerProduct);
+            catalogPage = (json && json.current_page) || 1;
+            catalogMeta = { total: (json && json.total) || 0, last: (json && json.last_page) || 1, from: (json && json.from) || 0, to: (json && json.to) || 0 };
+        }
+        // Ambil halaman katalog aktif (catalogPage) sesuai pencarian/kategori; permintaan lama dibatalkan.
+        async function reloadCatalog() {
+            if (catalogAbort) catalogAbort.abort();
+            const ctl = catalogAbort = new AbortController();
+            try {
+                const res = await fetch(catalogUrl(catalogPage), { signal: ctl.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                applyCatalogPage(await res.json());
+                renderCatalog();
             } catch (e) {
-                console.error('Gagal muat data POS:', e);
-                if (silent !== true) showToast('Gagal memuat data dari server');
+                if (e.name === 'AbortError') return;
+                console.error('Gagal muat katalog:', e);
+                showToast('Gagal memuat katalog dari server', 'error');
             }
         }
 
@@ -925,6 +971,9 @@
                                   </span>
                              </td>
                              <td class="py-3 text-right flex gap-1 justify-end">
+                                 <button onclick="previewSaleHistory(${s.id})" class="text-[10px] font-bold text-sky-600 hover:text-sky-800" title="Preview Nota">
+                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                                 </button>
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
@@ -1281,26 +1330,75 @@
         // ── Cetak Ulang Existing Sale ──
         // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
         // supaya pemblokir popup tidak menahannya setelah fetch async.
+        function buildSaleReceiptHtml(sale) {
+            const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
+            const itemsHtml = (sale.items || []).map(item => `
+                <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
+                <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
+            `).join('');
+            const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
+            return `
+                <div style="text-align:center;margin-bottom:10px">
+                    <h2 style="margin:0">Bengkel Pro</h2>
+                    <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
+                    <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
+                    <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
+                </div>
+                <table style="width:100%;border-collapse:collapse"><tbody>
+                    <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
+                    ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
+                    <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
+                    ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
+                </tbody></table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table style="width:100%;border-collapse:collapse"><tbody>
+                    <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
+                    ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td style="text-align:right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
+                    <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount || 0)}</td></tr>
+                    <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
+                    ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
+                    <tr><td>Metode</td><td style="text-align:right">${sale.payment_method || '-'}</td></tr>
+                    <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                    ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td style="text-align:right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td style="text-align:right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
+                </tbody></table>
+                ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
+                <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>`;
+        }
+
+        let previewSaleId = null;
+        function previewSaleHistory(saleId) {
+            previewSaleId = saleId;
+            fetch(`/api/sales/${saleId}`)
+                .then(r => r.json())
+                .then(sale => {
+                    const body = document.getElementById('sale-preview-body');
+                    if (!body) return;
+                    body.innerHTML = `<div style="font-family:'Courier New',monospace;font-size:12px;width:100%;max-width:360px;margin:0 auto">${buildSaleReceiptHtml(sale)}</div>`;
+                    document.getElementById('sale-preview-title').textContent = `Preview Nota - ${sale.invoice_number || sale.id}`;
+                    document.getElementById('sale-preview-modal').classList.remove('hidden');
+                })
+                .catch(() => showToast('Gagal memuat data transaksi'));
+        }
+        function closeSalePreview() {
+            const m = document.getElementById('sale-preview-modal');
+            if (m) m.classList.add('hidden');
+            previewSaleId = null;
+        }
+        function printPreviewSale() {
+            if (previewSaleId) printExistingSale(previewSaleId);
+        }
+
         function printExistingSale(saleId, preOpenedWin) {
             fetch(`/api/sales/${saleId}`)
                 .then(r => r.json())
                 .then(sale => {
-                    const formatRp = val => new Intl.NumberFormat('id-ID', {
-                        style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-                    }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-
                     const printWin = preOpenedWin || window.open('', '_blank', 'width=400,height=600');
                     if (!printWin) {
                         showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini.');
                         return;
                     }
-                    const itemsHtml = (sale.items || []).map(item => `
-                        <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
-                        <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
-                    `).join('');
-
-                    const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
-
                     printWin.document.write(`
                         <html><head><title>Cetak Ulang - ${sale.invoice_number || sale.id}</title>
                         <style>
@@ -1308,37 +1406,8 @@
                             table { width: 100%; border-collapse: collapse; }
                             td { padding: 2px 0; }
                             .text-right { text-align: right; }
-                            .font-bold { font-weight: bold; }
                             hr { border-top: 1px dashed #000; margin: 8px 0; }
-                        </style></head><body>
-                        <div style="text-align:center;margin-bottom:10px">
-                            <h2 style="margin:0">Bengkel Pro</h2>
-                            <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
-                            <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
-                            <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
-                        </div>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
-                            <tr><td colspan="2"><b>Pelanggan:</b> ${sale.customer_name || 'Umum'}</td></tr>
-                            ${sale.customer_phone ? `<tr><td colspan="2"><b>Telp:</b> ${sale.customer_phone}</td></tr>` : ''}
-                            <tr><td colspan="2"><b>Plat:</b> ${sale.plate_number || '-'}</td></tr>
-                            ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
-                        </table>
-                        <hr>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">${itemsHtml}</table>
-                        <hr>
-                        <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
-                            <tr><td>Subtotal</td><td class="text-right">${formatRp(sale.subtotal || 0)}</td></tr>
-                            ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td class="text-right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
-                            <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td class="text-right">${formatRp(sale.tax_amount || 0)}</td></tr>
-                            <tr class="font-bold"><td>TOTAL</td><td class="text-right">${formatRp(sale.grand_total || 0)}</td></tr>
-                            ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td class="text-right">${formatRp(sale.service_fee)}</td></tr>` : ''}
-                            <tr><td>Metode</td><td class="text-right">${sale.payment_method || '-'}</td></tr>
-                            <tr><td>Status Bon</td><td class="text-right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
-                            ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
-                        </table>
-                        ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
-                        <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
-                    </body></html>`);
+                        </style></head><body>${buildSaleReceiptHtml(sale)}</body></html>`);
                     printWin.document.close();
                     printWin.focus();
                     printWin.print();
@@ -1430,8 +1499,7 @@
             activeTier = newTier;
             updateTabVisuals();
             recalculateCartPrices();
-            // Harga kartu katalog ikut tier aktif -> render ulang dari halaman 1
-            catalogPage = 1;
+            // Harga kartu katalog ikut tier aktif -> render ulang halaman yang sama (semua tier sudah ada di data)
             renderCatalog();
             togglePlateRequired();
             updateReceiptCustomerDisplay();
@@ -1667,15 +1735,9 @@
             const container = document.getElementById("category-pills");
             container.innerHTML = "";
             
-            // Build unique categories from actual products (category is string from transform)
-            const hasBundles = products.some(p => p.isBundle);
-            const categorySet = new Set(["Semua"]);
-            products.forEach(p => {
-                if (p.category) categorySet.add(p.category);
-            });
-            const categories = ["Semua", ...Array.from(categorySet).filter(c => c !== "Semua" && c !== "Paket Bundling")];
-            if (hasBundles) categories.push("Paket Bundling");
-            
+            // K31: daftar kategori dari server (bukan dari produk yang termuat)
+            const categories = ["Semua", ...posCategoryNames.filter(c => c !== "Paket Bundling"), "Paket Bundling"];
+
             categories.forEach(c => {
                 const btn = document.createElement("button");
                 const isActive = selectedCategory === c;
@@ -1688,16 +1750,18 @@
                     selectedCategory = c;
                     catalogPage = 1;
                     renderCategoryPills();
-                    renderCatalog();
+                    reloadCatalog();
                 };
                 container.appendChild(btn);
             });
         }
 
         function onSearchCatalog() {
-            searchQuery = document.getElementById("catalog-search").value.toLowerCase();
+            searchQuery = document.getElementById("catalog-search").value.trim();
             catalogPage = 1;
-            renderCatalog();
+            // K31: cari di server, ditunda 250 ms; permintaan lama dibatalkan di reloadCatalog
+            clearTimeout(catalogTimer);
+            catalogTimer = setTimeout(reloadCatalog, 250);
         }
 
         // ── Barcode Scanner Support (Gun Scanner) ──
@@ -1726,17 +1790,31 @@
         }
 
         // Cari produk by exact barcode match (case-insensitive, trimmed)
+        // K35: kode pemasok boleh berisi spasi/strip/titik -> bandingkan utuh, spasi ganda dilipat
+        function normScanCode(code) {
+            return String(code || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
         function findProductByBarcode(code) {
             if (!code) return null;
-            return barcodeIndex.get(code.trim().toLowerCase()) || null;
+            return barcodeIndex.get(normScanCode(code)) || null;
         }
 
         // Proses hasil scan: tambah ke keranjang via addToCart yang sudah ada
-        function processScanResult(code) {
-            const product = findProductByBarcode(code);
+        async function processScanResult(code, quietMiss = false) {
+            let product = findProductByBarcode(code);
+            if (!product) {
+                // K31: tidak ada di halaman termuat -> cari persis (barcode/SKU) di server
+                try {
+                    const res = await fetch('/api/products?per_page=20&q=' + encodeURIComponent(code.trim()));
+                    const found = res.ok ? ((await res.json()).data || []).map(mapPosProduct) : [];
+                    const lc = normScanCode(code);
+                    product = found.find(p => (p.barcodesList || []).some(b => normScanCode(b) === lc) || normScanCode(p.sku) === lc) || null;
+                    if (product) registerProduct(product);
+                } catch (e) { console.error('Cari barcode gagal:', e); }
+            }
             if (!product) {
                 // Input tidak dikosongkan supaya bisa dikoreksi manual
-                showToast('Barcode tidak dikenali: ' + code, 'error');
+                if (!quietMiss) showToast('Barcode tidak dikenali: ' + code, 'error');
                 return false;
             }
             // P2: produk jasa tidak pernah masuk keranjang -> ke Biaya Jasa
@@ -1751,7 +1829,7 @@
         }
 
         // Handler Enter pada #catalog-search (mode scan aktif)
-        function handleCatalogKeyDown(e) {
+        async function handleCatalogKeyDown(e) {
         if (e.key === 'ArrowDown' && catalogView === 'list') {
             const first = document.querySelector('#catalog-list tbody tr');
             if (first) { e.preventDefault(); first.focus(); }
@@ -1762,31 +1840,16 @@
             const val = document.getElementById("catalog-search").value.trim();
             if (!val) return;
 
-            // E2-15: check if input looks like a barcode (digits/letters, no spaces, length >= 6)
+            // K35: selalu coba cocok persis (barcode/SKU apa adanya). Gagal -> cari biasa;
+            // toast "tidak dikenali" hanya untuk satu token alfanumerik >= 6 (maksud E2-15), selain itu mungkin nama.
             const looksLikeBarcode = /^[A-Za-z0-9]+$/.test(val) && val.length >= 6;
-
-            if (looksLikeBarcode) {
-                // Try barcode first
-                if (processScanResult(val)) {
-                    document.getElementById("catalog-search").value = "";
-                    onSearchCatalog();
-                    document.getElementById("catalog-search").focus();
-                    return;
-                }
-                // Not a barcode match - check if catalog name matches
-                const testQuery = val.toLowerCase();
-                const catalogMatch = products.some(p =>
-                    (p.name && p.name.toLowerCase().includes(testQuery)) ||
-                    (p.sku && p.sku.toLowerCase().includes(testQuery)) ||
-                    (p.alias && p.alias.toLowerCase().includes(testQuery))
-                );
-                if (!catalogMatch) {
-                    showToast('Barcode tidak dikenali: ' + val, 'error');
-                }
-            } else {
-                // Not barcode-like: filter catalog
+            if (await processScanResult(val, !looksLikeBarcode)) {
+                document.getElementById("catalog-search").value = "";
                 onSearchCatalog();
+                document.getElementById("catalog-search").focus();
+                return;
             }
+            onSearchCatalog();
         }
     }
 
@@ -1893,7 +1956,7 @@
         // ── Catalog pager (P1) ──
         function goCatalogPage(page) {
             catalogPage = page;
-            renderCatalog();
+            reloadCatalog();
             const search = document.getElementById("catalog-search");
             if (search) search.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
@@ -2026,28 +2089,9 @@
             grid.classList.toggle('hidden', showList);
             listBox.classList.toggle('hidden', !showList);
             
-            const filtered = products.filter(p => {
-                if (selectedCategory !== "Semua") {
-                    if (selectedCategory === "Paket Bundling") {
-                        return p.isBundle === true;
-                    }
-                    if ((p.category || 'Umum') !== selectedCategory) return false;
-                }
-                
-                if (searchQuery) {
-                    const nameMatch = p.name ? p.name.toLowerCase().includes(searchQuery) : false;
-                    const skuMatch = p.sku ? p.sku.toLowerCase().includes(searchQuery) : false;
-                    const barcodeMatch = p.barcode ? p.barcode.toLowerCase().includes(searchQuery) : false;
-                    const barcodesListMatch = (p.barcodesList || []).some(b => b.toLowerCase().includes(searchQuery));
-                    const aliasMatch = p.alias ? p.alias.toLowerCase().includes(searchQuery) : false;
-                    const motorMatch = p.motor ? p.motor.toLowerCase().includes(searchQuery) : false;
-                    const brandMatch = p.brand ? p.brand.toLowerCase().includes(searchQuery) : false;
-                    
-                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch || brandMatch;
-                }
-                return true;
-            });
-            
+            // K31: server sudah menyaring + memaginasi; `products` = halaman aktif
+            const filtered = products;
+
             if (filtered.length === 0) {
                 let emptyMsg = searchQuery 
                     ? "Produk tidak ditemukan"
@@ -2064,13 +2108,8 @@
                 return;
             }
 
-            // P1: tampilkan hanya potongan halaman aktif (halaman dijaga, tapi dijepit bila sudah tidak ada)
-            const totalPages = Math.max(1, Math.ceil(filtered.length / CATALOG_PAGE_SIZE));
-            if (catalogPage > totalPages) catalogPage = totalPages;
-            if (catalogPage < 1) catalogPage = 1;
-            const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
-            const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
-            renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
+            const pageItems = products;
+            renderCatalogPager(catalogMeta.total, catalogMeta.last, catalogMeta.from, catalogMeta.to);
 
             if (showList) {
                 renderCatalogList(pageItems);

@@ -142,9 +142,9 @@ class MasterImportTest extends TestCase
     }
 
     /**
-     * (c) A row whose barcode is blank is still reported as fatal.
+     * (c) Barcode boleh kosong (poin 3): preview tidak fatal, import berhasil.
      */
-    public function test_blank_barcode_is_fatal()
+    public function test_blank_barcode_is_allowed()
     {
         $this->actingAs($this->user);
 
@@ -154,7 +154,6 @@ class MasterImportTest extends TestCase
         $file = File::createWithContent('products.csv', $csvContent)
             ->mimeType('text/csv');
 
-        // Preview should report the blank barcode as a fatal problem
         $response = $this->postJson('/api/warehouse/import-excel-preview', [
             'file' => $file,
         ]);
@@ -162,18 +161,9 @@ class MasterImportTest extends TestCase
         $response->assertStatus(200);
         $data = $response->json();
 
-        $barcodeProblems = array_filter($data['masalah'], fn($m) => $m['kolom'] === 'barcode');
-        $this->assertNotEmpty($barcodeProblems, 'Blank barcode should produce a problem');
-        $hasFatal = false;
-        foreach ($barcodeProblems as $p) {
-            if ($p['fatal'] ?? false) {
-                $hasFatal = true;
-                break;
-            }
-        }
-        $this->assertTrue($hasFatal, 'Blank barcode must be reported as fatal');
+        $barcodeProblems = array_filter($data['masalah'], fn($m) => ($m['kolom'] ?? '') === 'barcode' && ($m['fatal'] ?? false));
+        $this->assertEmpty($barcodeProblems, 'Blank barcode should not be fatal');
 
-        // Import should be blocked (422)
         $file2 = File::createWithContent('products_apply.csv', $csvContent)
             ->mimeType('text/csv');
 
@@ -181,9 +171,11 @@ class MasterImportTest extends TestCase
             'file' => $file2,
         ]);
 
-        $applyResponse->assertStatus(422);
+        $applyResponse->assertStatus(200);
         $applyData = $applyResponse->json();
-        $this->assertFalse($applyData['success'], 'Import with blank barcode should be rejected');
+        $this->assertTrue($applyData['success'], 'Import with blank barcode should be allowed');
+        $this->assertNotNull(\App\Models\Product::where('sku', 'PROD-BLANK')->first());
+        $this->assertEquals(0, \App\Models\ProductBarcode::whereHas('product', fn($q) => $q->where('sku', 'PROD-BLANK'))->count());
     }
 
     /**
