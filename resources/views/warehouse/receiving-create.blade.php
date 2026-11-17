@@ -1,4 +1,4 @@
-@include('partials.head', ['title' => 'Penerimaan Barang - Bengkel Pro'])
+@include('partials.head', ['title' => 'Tambah Bon Masuk - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -7,30 +7,34 @@
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
-        @include('partials.header-warehouse', ['title' => 'Penerimaan Barang (Bon Beli)'])
+        @include('partials.header-warehouse', ['title' => 'Tambah Bon Masuk'])
 
         <!-- Content Body -->
         <div class="p-8 space-y-6">
-            
-            <!-- Main Form Card (Bon Info & Entity Owner) -->
+
+            <!-- Header Bon -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
-                <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                    </svg>
-                    <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Informasi Dokumen Bon Pembelian</h2>
+                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                        </svg>
+                        <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Informasi Dokumen Bon Pembelian</h2>
+                    </div>
+                    <a href="{{ route('warehouse.receiving') }}" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-600 transition-all">Kembali ke Daftar</a>
                 </div>
 
-                <!-- Form Fields Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- 1. Nomor Bon -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nomor Bon Pembelian</label>
                         <input type="text" id="no_bon" readonly
                             class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-500 tracking-wider focus:outline-none">
                     </div>
-
-                    <!-- 2. Supplier -->
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal</label>
+                        <input type="date" id="tgl_bon"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Supplier</label>
                         <div class="relative">
@@ -43,55 +47,34 @@
                             </span>
                         </div>
                     </div>
+                </div>
 
-                    <!-- 3. Gudang Pemilik (Gudang A / Gudang B / Gudang C) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Pemilik</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Masuk ke Gudang</label>
                         <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
                         </div>
                         <input type="hidden" id="warehouse_pemilik" value="">
                     </div>
-                </div>
-
-                <!-- Footer Fields (No Faktur, Potongan, Biaya Lain, PPN, Total) -->
-                <div class="grid grid-cols-1 md:grid-cols-6 gap-4 pt-4 border-t border-slate-100">
-                    <!-- No Faktur -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Faktur</label>
                         <input type="text" id="no_faktur" placeholder="Opsional"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                     </div>
-                    <!-- Potongan Faktur -->
                     <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Potongan Faktur (Rp)</label>
-                        <input type="number" id="pot_faktur" value="0" min="0" step="0.01"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN</label>
+                        <select id="tax_mode" onchange="onTaxModeChange(true)" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 cursor-pointer">
+                            <option value="non">Non PPN</option>
+                            <option value="include">Include (harga sudah termasuk PPN)</option>
+                            <option value="exclude" selected>Exclude (PPN ditambahkan)</option>
+                        </select>
                     </div>
-                    <!-- Biaya Lain -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Biaya Lain (Rp)</label>
-                        <input type="number" id="biaya_lain" value="0" min="0" step="0.01"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
-                    </div>
-                    <!-- PPN Persen -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (%)</label>
-                        <input type="number" id="pajak_persen" value="0" min="0" max="100" step="0.01"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
-                            oninput="syncPajakFromPersen()">
-                    </div>
-                    <!-- PPN Nominal -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (Rp)</label>
-                        <input type="number" id="pajak_nominal" value="0" min="0" step="0.01"
-                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600" onchange="calculateTotalAkhir()">
-                    </div>
-                    <!-- Total Akhir (readonly, calculated) -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Total Akhir</label>
-                        <input type="text" id="total_akhir" value="0" readonly
-                            class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-bold text-emerald-800">
-                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Keterangan</label>
+                    <input type="text" id="keterangan" maxlength="500" placeholder="Opsional"
+                        class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                 </div>
             </div>
 
@@ -162,28 +145,34 @@
                     </div>
                 </div>
 
-                <!-- Input Row 2 (Discount fields, Batch Code & Add Button) -->
-                <div class="grid grid-cols-1 sm:grid-cols-6 gap-4 pt-2 items-end">
-                    <!-- Discount 1 -->
+                <!-- Input Row 2 (Pot 1-4, Batch Code & Add Button) -->
+                <div class="grid grid-cols-2 sm:grid-cols-8 gap-4 pt-2 items-end">
                     <div class="sm:col-span-1">
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Diskon 1 (%)</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pot 1 (%)</label>
                         <input type="number" id="disc1" value="0" min="0" max="100" step="0.01"
                             class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
-                    <!-- Discount 2 -->
                     <div class="sm:col-span-1">
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Diskon 2 (%)</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pot 2 (%)</label>
                         <input type="number" id="disc2" value="0" min="0" max="100" step="0.01"
                             class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
-                    <!-- Batch Code (Auto generated - M1-2) -->
-                    <div class="sm:col-span-3">
+                    <div class="sm:col-span-1">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pot 3 (%)</label>
+                        <input type="number" id="disc3" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div class="sm:col-span-1">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pot 4 (%)</label>
+                        <input type="number" id="disc4" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div class="col-span-2 sm:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Kode Batch Penerimaan (Auto)</label>
                         <input type="text" id="kode_batch" value="" readonly
                             class="w-full bg-slate-100 border-0 rounded-xl px-4 py-2.5 text-xs font-extrabold text-slate-600 tracking-wider">
                     </div>
-                    <!-- Add Button -->
-                    <div class="sm:col-span-1">
+                    <div class="col-span-2 sm:col-span-2">
                         <button type="button" onclick="addItemToTable()"
                             class="w-full bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -206,7 +195,6 @@
                     <a href="#" onclick="downloadTemplate()" class="text-[11px] font-bold text-emerald-700 hover:underline">Download Template</a>
                 </div>
             </div>
-        </div>
 
             <!-- Table Card: Items List -->
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
@@ -222,154 +210,78 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
-                           data-readonly-table="Draft batch sebelum submit; item yang sudah tersimpan (StockBatch) tidak punya endpoint update sama sekali. Edit aman butuh endpoint delta-based baru + guard FIFO -- lihat usulan desain di laporan, jangan diimplementasikan sebagai wiring biasa.">
+                           data-readonly-table="Draft bon sebelum disimpan; item yang sudah tersimpan dikoreksi lewat jalur koreksi per item (delta), bukan dari tabel ini.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-6 py-4">No.</th>
-                                <th class="px-6 py-4">Nama Produk / SKU</th>
-                                <th class="px-6 py-4">Qty Masuk</th>
-                                <th class="px-6 py-4">Hasil Konversi</th>
-                                <th class="px-6 py-4">Kode Batch</th>
-                                <th class="px-6 py-4">Lokasi Rak</th>
-                                <th class="px-6 py-4 text-center">Diskon</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
+                                <th class="px-3 py-4">No.</th>
+                                <th class="px-3 py-4">Kode</th>
+                                <th class="px-3 py-4">Nama</th>
+                                <th class="px-3 py-4">Merek</th>
+                                <th class="px-3 py-4">Jenis</th>
+                                <th class="px-3 py-4 text-right">Jumlah</th>
+                                <th class="px-3 py-4">Satuan</th>
+                                <th class="px-3 py-4 text-right">Harga</th>
+                                <th class="px-3 py-4 text-right">Pot 1 %</th>
+                                <th class="px-3 py-4 text-right">Pot 2 %</th>
+                                <th class="px-3 py-4 text-right">Pot 3 %</th>
+                                <th class="px-3 py-4 text-right">Pot 4 %</th>
+                                <th class="px-3 py-4 text-right">Total</th>
+                                <th class="px-3 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="items_tbody">
-                            <tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
+                            <tr><td colspan="14" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- Retur Pembelian Section -->
-            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
-                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penerimaan & Retur</h3>
-                    <button type="button" onclick="loadReceivingHistory()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 transition-all cursor-pointer">
-                        Refresh Riwayat
-                    </button>
-                </div>
-                <div class="px-6 py-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
+            <!-- Footer Totals -->
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] shrink-0">
+                <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
                     <div>
-                        <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
-                        <select id="hf_supplier" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                            <option value="">Semua Supplier</option>
-                        </select>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Subtotal (Rp)</label>
+                        <input type="text" id="subtotal_items" value="0" readonly
+                            class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
                     </div>
                     <div>
-                        <label for="hf_date_from" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dari tanggal</label>
-                        <input type="date" id="hf_date_from" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Potongan Nota (Rp)</label>
+                        <input type="number" id="pot_faktur" value="0" min="0" step="0.01" oninput="calculateTotalAkhir()"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
-                        <label for="hf_date_to" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sampai tanggal</label>
-                        <input type="date" id="hf_date_to" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (%)</label>
+                        <input type="number" id="pajak_persen" value="0" min="0" max="100" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600 disabled:bg-slate-100 disabled:text-slate-400"
+                            oninput="syncPajakFromPersen()">
                     </div>
                     <div>
-                        <label for="hf_warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
-                        <select id="hf_warehouse" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                            <option value="">Semua Gudang</option>
-                        </select>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">PPN (Rp)</label>
+                        <input type="number" id="pajak_nominal" value="0" min="0" step="0.01"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600 disabled:bg-slate-100 disabled:text-slate-400 read-only:bg-slate-100"
+                            oninput="pajakManual = true; calculateTotalAkhir()">
                     </div>
                     <div>
-                        <button type="button" onclick="resetHistoryFilters()" class="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">Reset</button>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Biaya Lain (Rp)</label>
+                        <input type="number" id="biaya_lain" value="0" min="0" step="0.01" oninput="calculateTotalAkhir()"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
-                </div>
-                 <div class="overflow-x-auto">
-                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody" data-paginate>
-                         <thead>
-                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                 <th class="px-6 py-4">No. Bon</th>
-                                 <th class="px-6 py-4">Supplier</th>
-                                 <th class="px-6 py-4">Tgl Terima</th>
-                                 <th class="px-6 py-4">Tgl Penerimaan</th>
-                                 <th class="px-6 py-4 text-right">Sisa Utang</th>
-                                 <th class="px-6 py-4 text-center">Aksi</th>
-                             </tr>
-                         </thead>
-                         <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                             <tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
-                         </tbody>
-                     </table>
-                 </div>
-             </div>
-
-            <!-- Modal: Pilih Item untuk Retur -->
-            <div id="return_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
-                <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
-                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
-                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="return_modal_title">Retur Barang</h4>
-                        <button type="button" onclick="closeReturnModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
-                    </div>
-                    <div class="p-6">
-                        <div id="return_items_container">
-                            <!-- Items will be loaded here -->
-                        </div>
-                        <div class="mt-4">
-                            <button type="button" onclick="submitReturn()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
-                                Simpan Retur
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Modal: Bayar Hutang Supplier -->
-            <div id="payment_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
-                <div class="bg-white rounded-3xl max-w-xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
-                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
-                        <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="payment_modal_title">Bayar Hutang Supplier</h4>
-                        <button type="button" onclick="closePayModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
-                    </div>
-                    <div class="p-6 space-y-4">
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nilai Bayar (Rp)</label>
-                            <input type="number" id="pay_amount" value="0" min="0" step="0.01"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal</label>
-                                <input type="date" id="pay_date"
-                                    class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Akun Kas/Bank</label>
-                                <select id="pay_account_code" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                                    <option value="1-1110">Kas Kecil</option>
-                                    <option value="1-1120">BANK BCA</option>
-                                    <option value="1-1121">BANK Mandiri</option>
-                                    <option value="1-1122">BANK BRI</option>
-                                    <option value="1-1130">BANK BNI</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Catatan</label>
-                            <input type="text" id="pay_notes" placeholder="Opsional"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <div class="flex items-center gap-2 text-[11px] text-slate-500">
-                            <span>Sisa Utang:</span>
-                            <span id="pay_outstanding_display" class="font-bold text-slate-800">Rp 0</span>
-                        </div>
-                        <div class="pt-2">
-                            <button type="button" onclick="submitPayment()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-2.5 px-6 rounded-xl text-sm shadow-md transition-all cursor-pointer w-full">
-                                Simpan Pembayaran
-                            </button>
-                        </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Total Akhir</label>
+                        <input type="text" id="total_akhir" value="0" readonly
+                            class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-bold text-emerald-800">
                     </div>
                 </div>
             </div>
 
             <!-- Submit Panel -->
             <div class="flex justify-end gap-3">
-                <a href="{{ route('dashboard.warehouse') }}" class="px-6 py-3 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-650 transition-all">
-                    Batal
+                <a href="{{ route('warehouse.receiving') }}" class="px-6 py-3 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-650 transition-all">
+                    Kembali ke Daftar
                 </a>
                 <button type="button" onclick="submitPenerimaan()"
                     class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-3 px-8 rounded-xl text-xs shadow-md shadow-emerald-950/10 hover:shadow-lg transition-all cursor-pointer">
-                    Simpan & Daftarkan Stok
+                    Simpan
                 </button>
             </div>
         </div>
@@ -460,7 +372,8 @@
 
                 // ── Generate receipt number ──
                 generateReceiptNumber();
-                populateHistoryFilters();
+                const tgl = document.getElementById('tgl_bon');
+                if (tgl && !tgl.value) tgl.value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
 
                 // ── Init product details ──
                 await updateProductDetails();
@@ -753,28 +666,61 @@
             hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
         }
 
-function renderTable() {
+        // Merek/jenis tidak ada di /api/warehouse/products: ambil sekali dari detail produk lalu cache.
+        const prodMetaCache = {};
+        function prodMeta(id) {
+            if (prodMetaCache[id]) return prodMetaCache[id];
+            prodMetaCache[id] = { brand: '-', category: '-' };
+            fetch('/api/products/' + id).then(r => r.json()).then(d => {
+                const p = d.data || d;
+                prodMetaCache[id] = { brand: p.brand?.name || '-', category: p.category?.name || '-' };
+                renderTable();
+            }).catch(() => {});
+            return prodMetaCache[id];
+        }
+
+        function itemTotal(item) {
+            const sub = item.qty * item.buyPrice;
+            const t = sub * (1 - (item.discountPercent || 0) / 100) * (1 - (item.secondDiscountPercent || 0) / 100)
+                          * (1 - (item.thirdDiscountPercent || 0) / 100) * (1 - (item.fourthDiscountPercent || 0) / 100);
+            return Math.round(t * 100) / 100;
+        }
+
+        function fmtNum(n) {
+            return (parseFloat(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function renderTable() {
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
             if (addedItems.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="14" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
                 document.getElementById('item_count').innerText = '0 Item';
             } else {
                 addedItems.forEach((item, index) => {
+                    const meta = prodMeta(item.productId);
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/40 transition-colors';
+                    const converted = String(item.qty) !== String(item.conversionQty)
+                        ? `<div class="text-[10px] text-emerald-700 font-bold">= ${item.conversionQty} ${item.baseUnit}</div>` : '';
                     tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-400 font-normal">${index + 1}</td>
-                    <td class="px-6 py-4">
+                    <td class="px-3 py-3 text-slate-400 font-normal">${index + 1}</td>
+                    <td class="px-3 py-3 font-mono text-slate-500">${item.sku}</td>
+                    <td class="px-3 py-3">
                         <div class="font-bold text-slate-800">${item.prodName}</div>
-                        <div class="text-[10px] text-slate-400 mt-0.5">${item.sku}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">Rak: ${item.rakCode}</div>
                     </td>
-                    <td class="px-6 py-4">${item.qty} ${item.unitName}</td>
-                    <td class="px-6 py-4 font-bold text-emerald-800">${item.conversionQty} ${item.baseUnit}</td>
-                    <td class="px-6 py-4 text-slate-500 font-mono">${item.batchCode}</td>
-                    <td class="px-6 py-4 text-slate-800">${item.rakCode}</td>
-                    <td class="px-6 py-4 text-center text-xs font-semibold text-slate-700">${item.discountPercent ?? 0}% + ${item.secondDiscountPercent ?? 0}%</td>
-                    <td class="px-6 py-4 text-center">
+                    <td class="px-3 py-3">${meta.brand}</td>
+                    <td class="px-3 py-3">${meta.category}</td>
+                    <td class="px-3 py-3 text-right font-bold text-slate-800">${item.qty}${converted}</td>
+                    <td class="px-3 py-3">${item.unitName}</td>
+                    <td class="px-3 py-3 text-right">${fmtNum(item.buyPrice)}</td>
+                    <td class="px-3 py-3 text-right">${item.discountPercent ?? 0}</td>
+                    <td class="px-3 py-3 text-right">${item.secondDiscountPercent ?? 0}</td>
+                    <td class="px-3 py-3 text-right">${item.thirdDiscountPercent ?? 0}</td>
+                    <td class="px-3 py-3 text-right">${item.fourthDiscountPercent ?? 0}</td>
+                    <td class="px-3 py-3 text-right font-bold text-emerald-800">${fmtNum(itemTotal(item))}</td>
+                    <td class="px-3 py-3 text-center">
                         <div class="flex items-center justify-center gap-1.5">
                             <button type="button" onclick="moveItemUp(${index})" title="Pindah Atas" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▲</button>
                             <button type="button" onclick="moveItemDown(${index})" title="Pindah Bawah" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▼</button>
@@ -862,6 +808,8 @@ function renderTable() {
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
             const discountPercent = parseFloat(document.getElementById('disc1').value) || 0;
             const secondDiscountPercent = parseFloat(document.getElementById('disc2').value) || 0;
+            const thirdDiscountPercent = parseFloat(document.getElementById('disc3').value) || 0;
+            const fourthDiscountPercent = parseFloat(document.getElementById('disc4').value) || 0;
 
             addedItems.push({
                 productId: p.id,
@@ -879,6 +827,8 @@ function renderTable() {
                 warehouseId: warehouseId,
                 discountPercent: discountPercent,
                 secondDiscountPercent: secondDiscountPercent,
+                thirdDiscountPercent: thirdDiscountPercent,
+                fourthDiscountPercent: fourthDiscountPercent,
             });
 
             renderTable();
@@ -889,53 +839,66 @@ function renderTable() {
             document.getElementById('harga_beli').value = p.last_unit_cost ?? 0;
             document.getElementById('disc1').value = 0;
             document.getElementById('disc2').value = 0;
+            document.getElementById('disc3').value = 0;
+            document.getElementById('disc4').value = 0;
             document.getElementById('prod_select').value = '';
             document.getElementById('hasil_konversi').value = '';
             document.getElementById('kode_batch').value = '';
             selectedProduct = null;
         }
 
-        // Sync PPN (Rp) from PPN (%) — only fires when the percent field is edited,
-        // so editing the nominal directly still works without being overwritten.
-        function syncPajakFromPersen() {
-            const persen = parseFloat(document.getElementById('pajak_persen')?.value) || 0;
-            if (persen <= 0) return;
+        // Rumus sama dengan WarehouseController::storeReceiving (K29).
+        //  non     : pajak 0,                         total = taxable
+        //  include : pajak = taxable*p/(100+p),       total = taxable (PPN sudah ada di harga)
+        //  exclude : pajak = nominal (dari % atau manual), total = taxable + pajak
+        let pajakManual = false;
 
-            // Recompute taxable base: subtotal of items (after per-item discount)
-            // minus invoice deduction, plus other costs
-            const subtotal = addedItems.reduce((sum, item) => {
-                const total = item.qty * item.buyPrice;
-                const afterDisc1 = total * (1 - (item.discountPercent || 0) / 100);
-                const afterDisc2 = afterDisc1 * (1 - (item.secondDiscountPercent || 0) / 100);
-                return sum + afterDisc2;
-            }, 0);
+        function round2(n) { return Math.round(n * 100) / 100; }
 
+        function computeTotals() {
+            const mode = document.getElementById('tax_mode').value;
+            const subtotal = round2(addedItems.reduce((sum, item) => sum + itemTotal(item), 0));
             const potFaktur = parseFloat(document.getElementById('pot_faktur')?.value) || 0;
             const biayaLain = parseFloat(document.getElementById('biaya_lain')?.value) || 0;
+            const persen = parseFloat(document.getElementById('pajak_persen')?.value) || 0;
             const taxable = subtotal - potFaktur + biayaLain;
+            let pajak = 0, total = taxable;
+            if (mode === 'include') {
+                pajak = round2(taxable * persen / (100 + persen));
+            } else if (mode === 'exclude') {
+                pajak = (persen > 0 && !pajakManual) ? round2(taxable * persen / 100) : (parseFloat(document.getElementById('pajak_nominal')?.value) || 0);
+                total = taxable + pajak;
+            }
+            return { mode, subtotal, potFaktur, biayaLain, persen, pajak, total: round2(total) };
+        }
 
-            const nominal = Math.round(taxable * persen / 100 * 100) / 100;
-            document.getElementById('pajak_nominal').value = nominal;
-
+        function onTaxModeChange(fromUser) {
+            const mode = document.getElementById('tax_mode').value;
+            const persen = document.getElementById('pajak_persen');
+            const nominal = document.getElementById('pajak_nominal');
+            pajakManual = false;
+            persen.disabled = mode === 'non';
+            nominal.disabled = mode === 'non';
+            nominal.readOnly = mode === 'include';
+            if (mode === 'non') {
+                persen.value = 0;
+            } else if (fromUser && (parseFloat(persen.value) || 0) <= 0) {
+                persen.value = 11; // tarif PPN efektif
+            }
             calculateTotalAkhir();
         }
 
-        // ── Calculate Total Akhir ──
-        // total_akhir = Σ total_price item (after per-item discount) - pot_faktur + biaya_lain + pajak_nominal
+        function syncPajakFromPersen() {
+            pajakManual = false;
+            calculateTotalAkhir();
+        }
+
         function calculateTotalAkhir() {
-            const subtotal = addedItems.reduce((sum, item) => {
-                const total = item.qty * item.buyPrice;
-                const afterDisc1 = total * (1 - (item.discountPercent || 0) / 100);
-                const afterDisc2 = afterDisc1 * (1 - (item.secondDiscountPercent || 0) / 100);
-                return sum + afterDisc2;
-            }, 0);
-
-            const potFaktur = parseFloat(document.getElementById('pot_faktur')?.value) || 0;
-            const biayaLain = parseFloat(document.getElementById('biaya_lain')?.value) || 0;
-            const pajakNominal = parseFloat(document.getElementById('pajak_nominal')?.value) || 0;
-
-            const totalAkhir = subtotal - potFaktur + biayaLain + pajakNominal;
-            document.getElementById('total_akhir').value = totalAkhir.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const t = computeTotals();
+            if (t.mode === 'non') document.getElementById('pajak_nominal').value = 0;
+            else if (!(t.mode === 'exclude' && pajakManual)) document.getElementById('pajak_nominal').value = t.pajak;
+            document.getElementById('subtotal_items').value = fmtNum(t.subtotal);
+            document.getElementById('total_akhir').value = fmtNum(t.total);
         }
 
         async function submitPenerimaan() {
@@ -951,6 +914,9 @@ function renderTable() {
             if (!warehouseId) { SwalError('Kesalahan', 'Pilih gudang!'); return; }
 
             const receiptNumber = document.getElementById('no_bon').value;
+            const tgl = document.getElementById('tgl_bon').value;
+            if (!tgl) { SwalError('Kesalahan', 'Isi tanggal bon!'); return; }
+            const tot = computeTotals();
 
             const confirmed = await SwalConfirm('Simpan Penerimaan?', `Simpan penerimaan barang dengan ${addedItems.length} item?`, 'question', 'Simpan');
             if (!confirmed) return;
@@ -970,13 +936,14 @@ function renderTable() {
                         receipt_number: receiptNumber,
                         supplier_id: parseInt(supplierId),
                         warehouse_id: parseInt(warehouseId),
-                        received_date: new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0],
-                        notes: '',
+                        received_date: tgl,
+                        notes: document.getElementById('keterangan')?.value || '',
+                        tax_mode: tot.mode,
                         no_faktur: document.getElementById('no_faktur')?.value || null,
-                        pot_faktur: parseFloat(document.getElementById('pot_faktur')?.value) || 0,
-                        pajak_persen: parseFloat(document.getElementById('pajak_persen')?.value) || 0,
-                        pajak_nominal: parseFloat(document.getElementById('pajak_nominal')?.value) || 0,
-                        biaya_lain: parseFloat(document.getElementById('biaya_lain')?.value) || 0,
+                        pot_faktur: tot.potFaktur,
+                        pajak_persen: tot.mode === 'non' ? 0 : tot.persen,
+                        pajak_nominal: tot.pajak,
+                        biaya_lain: tot.biayaLain,
                         items: addedItems.map((item, idx) => ({
                             product_id: parseInt(item.productId),
                             quantity: item.qty,
@@ -984,6 +951,8 @@ function renderTable() {
                             purchase_price: item.buyPrice,
                             discount_percent: item.discountPercent ?? 0,
                             second_discount_percent: item.secondDiscountPercent ?? 0,
+                            third_discount_percent: item.thirdDiscountPercent ?? 0,
+                            fourth_discount_percent: item.fourthDiscountPercent ?? 0,
                             rack_location_id: item.rakId ? parseInt(item.rakId) : null,
                             sort_order: idx,
                         }))
@@ -1002,7 +971,7 @@ function renderTable() {
                         timerProgressBar: true,
                     });
                     setTimeout(() => {
-                        window.location.href = '{{ route("dashboard.warehouse") }}';
+                        window.location.href = '{{ route("warehouse.receiving") }}';
                     }, 1200);
                 } else {
                     SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
@@ -1012,7 +981,7 @@ function renderTable() {
                 SwalError('Kesalahan', e.message);
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Simpan & Daftarkan Stok';
+                btn.textContent = 'Simpan';
             }
         }
 
@@ -1561,6 +1530,9 @@ function renderTable() {
             const disc2Num = parseIndonesianNumber(disc2Raw);
             const secondDiscountPercent = disc2Num === null ? 0 : disc2Num;
 
+            const d3 = parseIndonesianNumber(row['Pot 3 (%)'] || row['Disc 3'] || row['discount3']);
+            const d4 = parseIndonesianNumber(row['Pot 4 (%)'] || row['Disc 4'] || row['discount4']);
+
             // Batch code (same logic as updateProductDetails)
             const batchCode = 'BCH-' + (prod.sku || 'XXX') + '-' + whCode + '-' + dateStr;
 
@@ -1589,6 +1561,8 @@ function renderTable() {
                 warehouseId: warehouseId,
                 discountPercent: discountPercent,
                 secondDiscountPercent: secondDiscountPercent,
+                thirdDiscountPercent: d3 === null ? 0 : d3,
+                fourthDiscountPercent: d4 === null ? 0 : d4,
             });
 
             return true;
@@ -1601,358 +1575,11 @@ function renderTable() {
             }
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.json_to_sheet([
-                { 'Kode Item': '', 'Keterangan': '', 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0, 'Pot 2 (%)': 0 }
+                { 'Kode Item': '', 'Keterangan': '', 'Jumlah': 1, 'Satuan': '', 'Harga': 0, 'Pot (%)': 0, 'Pot 2 (%)': 0, 'Pot 3 (%)': 0, 'Pot 4 (%)': 0 }
             ]);
             XLSX.utils.book_append_sheet(wb, ws, 'Template');
             XLSX.writeFile(wb, 'template_penerimaan.xlsx');
         };
-
-        // ── Receiving History + Return (Retur Pembelian) ──
-        let receivingHistory = [];
-        let selectedReceiving = null;
-        let returnItems = [];
-        let selectedPaymentReceiving = null;
-
-        // Local YYYY-MM-DD (toISOString would give yesterday before 07:00 WIB).
-        function localYmd(d) {
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        }
-
-        function populateHistoryFilters() {
-            const fill = (id, list, allLabel, labelFn) => {
-                const sel = document.getElementById(id);
-                if (!sel) return;
-                const keep = sel.value;
-                sel.innerHTML = '<option value="">' + allLabel + '</option>' +
-                    (list || []).map(x => `<option value="${x.id}">${labelFn(x)}</option>`).join('');
-                sel.value = keep;
-            };
-            fill('hf_supplier', suppliers, 'Semua Supplier', x => x.name);
-            fill('hf_warehouse', warehouses, 'Semua Gudang', x => x.name + (x.code ? ' (' + x.code + ')' : ''));
-            const to = document.getElementById('hf_date_to');
-            if (to && !to.max) to.max = localYmd(new Date());
-        }
-
-        window.resetHistoryFilters = function() {
-            ['hf_supplier', 'hf_date_from', 'hf_date_to', 'hf_warehouse'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = '';
-            });
-            loadReceivingHistory();
-        };
-
-        function historyQueryString() {
-            const params = new URLSearchParams();
-            const val = id => (document.getElementById(id)?.value || '').trim();
-            const supplierId = val('hf_supplier');
-            let dateFrom = val('hf_date_from');
-            let dateTo = val('hf_date_to');
-            const warehouseId = val('hf_warehouse');
-            if (dateFrom && dateTo && dateFrom > dateTo) { const t = dateFrom; dateFrom = dateTo; dateTo = t; }
-            if (supplierId) params.set('supplier_id', supplierId);
-            if (dateFrom) params.set('date_from', dateFrom);
-            if (dateTo) params.set('date_to', dateTo);
-            if (warehouseId) params.set('warehouse_id', warehouseId);
-            // Filtered queries may return more than the default 50 rows (server caps at 500).
-            if (params.toString()) params.set('limit', '200');
-            return params.toString();
-        }
-
-        async function loadReceivingHistory() {
-            try {
-                const qs = historyQueryString();
-                const res = await fetch('/api/warehouse/receiving-history' + (qs ? '?' + qs : ''), { headers: { 'Accept': 'application/json' } });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const data = await res.json();
-                receivingHistory = Array.isArray(data) ? data : [];
-                renderHistoryTable();
-            } catch (e) {
-                console.error('loadReceivingHistory:', e);
-                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat riwayat penerimaan' });
-            }
-        }
-
-        function formatRupiah(n) {
-            n = parseFloat(n) || 0;
-            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
-        }
-
-        async function renderHistoryTable() {
-            const tbody = document.getElementById('history_table');
-            if (!receivingHistory.length) {
-                const filtered = historyQueryString() !== '';
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-6 py-8 text-center text-slate-400">' + (filtered ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada riwayat penerimaan') + '</td></tr>';
-                return;
-            }
-            tbody.innerHTML = receivingHistory.map(r => `
-                <tr class="hover:bg-slate-50/40 transition-colors" data-receiving-id="${r.id}">
-                    <td class="px-6 py-4 text-slate-800 font-bold" id="h_receipt_${r.id}">${r.receipt_number ?? '-'}</td>
-                    <td class="px-6 py-4">${r.supplier || '-'}</td>
-                    <td class="px-6 py-4">${r.received_date ?? '-'}</td>
-                    <td class="px-6 py-4">${r.created_at?.split(' ')[0] ?? '-'}</td>
-                    <td class="px-6 py-4 text-right text-slate-500 font-bold" id="h_outstanding_${r.id}">-</td>
-                    <td class="px-6 py-4 text-center">
-                        <button type="button" onclick="openReturnModal(${r.id})"
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
-                            Retur
-                        </button>
-                        <button type="button" onclick="openPayModal(${r.id})"
-                            class="pay_btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all cursor-pointer hidden">
-                            Bayar
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-            await refreshOutstandingColumn();
-        }
-
-        async function refreshOutstandingColumn() {
-            const rows = receivingHistory;
-            const results = await Promise.allSettled(rows.map(r =>
-                fetch(`/api/warehouse/receivings/${r.id}/outstanding`).then(res => res.json())
-            ));
-            rows.forEach((r, idx) => {
-                const cell = document.getElementById(`h_outstanding_${r.id}`);
-                if (!cell) return;
-                const res = results[idx];
-                if (res.status === 'fulfilled' && res.value?.success && res.value?.data) {
-                    const os = res.value.data;
-                    const outstanding = parseFloat(os.outstanding) || 0;
-                    cell.innerHTML = formatRupiah(outstanding);
-                    cell.classList.toggle('text-emerald-700', outstanding > 0);
-                    cell.classList.toggle('text-slate-500', outstanding <= 0);
-                    const payBtn = cell.closest('tr').querySelector('.pay_btn');
-                    if (payBtn) {
-                        payBtn.classList.toggle('hidden', outstanding <= 0);
-                    }
-                    // store outstanding on the row element for openPayModal
-                    cell.closest('tr').dataset.outstanding = outstanding;
-                }
-            });
-        }
-
-        async function openReturnModal(receivingId) {
-            selectedReceiving = null;
-            returnItems = [];
-
-            try {
-                const res = await fetch(`/api/warehouse/receiving-detail/${receivingId}`);
-                const data = await res.json();
-                selectedReceiving = data.receiving;
-                document.getElementById('return_modal_title').innerText = 'Retur Barang - Bon #' + (selectedReceiving.receipt_number ?? '');
-
-                // Build item rows with return qty input (max = quantity_remaining)
-                const container = document.getElementById('return_items_container');
-                container.innerHTML = `
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase">
-                                <th class="px-4 py-3">Produk</th>
-                                <th class="px-4 py-3">SKU</th>
-                                <th class="px-4 py-3 text-center">Tersedia</th>
-                                <th class="px-4 py-3 text-center">Qty Retur</th>
-                                <th class="px-4 py-3">Alasan</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-50">
-                            ${data.items.map(item => `
-                                <tr>
-                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}</td>
-                                    <td class="px-4 py-3 text-slate-500 font-mono">${item.sku ?? '-'}</td>
-                                    <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
-                                    <td class="px-4 py-3 text-center">
-                                        <input type="number" min="0" max="${item.quantity_remaining ?? 0}" value="0"
-                                            data-batch-id="${item.batch_id}"
-                                            data-stock-batch-id="${item.batch_id}"
-                                            class="retur_qty_input w-20 mx-auto bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center focus:outline-none focus:border-emerald-600">
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <input type="text" placeholder="Alasan retur"
-                                            data-batch-id="${item.batch_id}"
-                                            class="retur_reason_input w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-emerald-600">
-                                    </td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
-
-                document.getElementById('return_modal').classList.remove('hidden');
-            } catch (e) {
-                console.error('openReturnModal:', e);
-                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka detail penerimaan' });
-            }
-        }
-
-        function closeReturnModal() {
-            document.getElementById('return_modal').classList.add('hidden');
-            selectedReceiving = null;
-            returnItems = [];
-        }
-
-        async function submitReturn() {
-            if (!selectedReceiving) return;
-
-            const qtyInputs = document.querySelectorAll('.retur_qty_input');
-            const reasonInputs = document.querySelectorAll('.retur_reason_input');
-
-            // Collect items where qty > 0
-            const items = [];
-            qtyInputs.forEach(inp => {
-                const qty = parseFloat(inp.value) || 0;
-                const batchId = inp.getAttribute('data-stock-batch-id');
-                const reason = inp.closest('tr').querySelector('.retur_reason_input').value || '';
-                if (qty > 0 && batchId) {
-                    items.push({
-                        stock_batch_id: parseInt(batchId),
-                        quantity: qty,
-                        reason: reason,
-                    });
-                }
-            });
-
-            if (!items.length) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Isi jumlah retur minimal 1 item.' });
-                return;
-            }
-
-            const result = await Swal.fire({
-                title: 'Simpan Retur?',
-                text: `Simpan ${items.length} item retur untuk bon ${selectedReceiving.receipt_number}?`,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#10b981',
-                cancelButtonColor: '#6b7280',
-                confirmButtonText: 'Simpan',
-                cancelButtonText: 'Batal'
-            });
-            if (!result.isConfirmed) return;
-
-            try {
-                const res = await fetch('/api/warehouse/retur', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    },
-                    body: JSON.stringify({
-                        receipt_number: 'RET-' + Date.now(),
-                        receiving_id: selectedReceiving.id,
-                        items: items,
-                    })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Retur pembelian berhasil disimpan.' });
-                    closeReturnModal();
-                    await loadReceivingHistory();
-                } else {
-                    await Swal.fire({ icon: 'error', title: 'Gagal', text: data.message || 'Gagal menyimpan retur.' });
-                }
-            } catch (e) {
-                console.error('submitReturn:', e);
-                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
-            }
-        }
-
-        async function openPayModal(receivingId) {
-            selectedPaymentReceiving = receivingHistory.find(r => r.id == receivingId);
-            if (!selectedPaymentReceiving) return;
-
-            try {
-                const res = await fetch(`/api/warehouse/receivings/${receivingId}/outstanding`);
-                const data = await res.json();
-                if (!data.success) {
-                    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat data utang.' });
-                    return;
-                }
-                const os = data.data;
-                const outstanding = parseFloat(os.outstanding) || 0;
-
-                // Set defaults
-                document.getElementById('pay_amount').value = outstanding;
-                document.getElementById('pay_date').value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
-                document.getElementById('pay_account_code').value = '1-1110';
-                document.getElementById('pay_notes').value = '';
-                document.getElementById('pay_outstanding_display').textContent = formatRupiah(outstanding);
-
-                document.getElementById('payment_modal').classList.remove('hidden');
-            } catch (e) {
-                console.error('openPayModal:', e);
-                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka modal pembayaran.' });
-            }
-        }
-
-        function closePayModal() {
-            document.getElementById('payment_modal').classList.add('hidden');
-            selectedPaymentReceiving = null;
-        }
-
-        async function submitPayment() {
-            if (!selectedPaymentReceiving) return;
-
-            const amount = parseFloat(document.getElementById('pay_amount').value) || 0;
-            const paidAt = document.getElementById('pay_date').value;
-            const accountCode = document.getElementById('pay_account_code').value;
-            const notes = document.getElementById('pay_notes').value || null;
-
-            if (amount <= 0) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Jumlah pembayaran harus lebih dari 0.' });
-                return;
-            }
-
-            const row = document.querySelector(`[data-receiving-id="${selectedPaymentReceiving.id}"]`);
-            const currentOs = row?.dataset?.outstanding;
-
-            if (amount > parseFloat(currentOs || 0) + 0.01) {
-                Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (${formatRupiah(currentOs || 0)}).` });
-                return;
-            }
-
-            const confirmResult = await Swal.fire({
-                title: 'Konfirmasi Pembayaran',
-                text: `Bayar ${formatRupiah(amount)} kepada supplier untuk bon ${selectedPaymentReceiving.receipt_number}?`,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#10b981',
-                cancelButtonColor: '#6b7280',
-                confirmButtonText: 'Bayar',
-                cancelButtonText: 'Batal'
-            });
-
-            if (!confirmResult.isConfirmed) return;
-
-            try {
-                const res = await fetch('/api/warehouse/supplier-payments', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    },
-                    body: JSON.stringify({
-                        goods_receiving_id: selectedPaymentReceiving.id,
-                        amount: amount,
-                        paid_at: paidAt,
-                        account_code: accountCode,
-                        notes: notes,
-                    })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Pembayaran berhasil disimpan.' });
-                    closePayModal();
-                    await loadReceivingHistory();
-                } else {
-                    const msg = data.message || (data.outstanding ? `Sisa utang: ${formatRupiah(data.outstanding)}` : 'Gagal menyimpan pembayaran.');
-                    await Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
-                }
-            } catch (e) {
-                console.error('submitPayment:', e);
-                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
-            }
-        }
 
         async function showToast(msg, type) {
             const Toast = Swal.mixin({
@@ -1982,8 +1609,8 @@ function renderTable() {
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
             loadMasterData();
+            onTaxModeChange(false);
             renderTable();
-            loadReceivingHistory();
         });
     </script>
     @include('partials.footer-scripts')
