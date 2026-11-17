@@ -3318,11 +3318,20 @@
                     document.getElementById('btn-apply-master').classList.remove('disabled:cursor-not-allowed');
                 }
 
-                container.innerHTML = problemsHtml || '<div class="p-4 text-xs text-slate-400">Tidak ada masalah.</div>';
+                // K32: kolom "Cocok" per baris (kode / barcode / nama / baru), maks 200 baris ditampilkan
+                const cocokLabel = { kode: 'Kode', barcode: 'Barcode', nama: 'Nama', baru: 'Baru', dilewati: 'Dilewati' };
+                const cocokRows = (data.rows || []).slice(0, 200).map(r =>
+                    '<tr><td class="px-2 py-1 border border-slate-100">' + (r.row_number ?? '') + '</td><td class="px-2 py-1 border border-slate-100">' +
+                    String(r.nama_item || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) +
+                    '</td><td class="px-2 py-1 border border-slate-100 font-semibold">' + (cocokLabel[r.cocok] || '-') + '</td></tr>').join('');
+                const cocokHtml = cocokRows ? '<div class="p-4"><div class="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Pencocokan Produk' +
+                    ((data.rows || []).length > 200 ? ' (200 baris pertama)' : '') + '</div><table class="w-full text-left text-xs text-slate-600 border-collapse"><thead><tr class="bg-slate-100"><th class="px-2 py-1 border border-slate-200">Baris</th><th class="px-2 py-1 border border-slate-200">Nama</th><th class="px-2 py-1 border border-slate-200">Cocok</th></tr></thead><tbody>' + cocokRows + '</tbody></table></div>' : '';
+                container.innerHTML = (problemsHtml || '<div class="p-4 text-xs text-slate-400">Tidak ada masalah.</div>') + cocokHtml;
                 statsRow.classList.remove('hidden');
                 statsRow.querySelector('#master-stats').innerHTML = 
-                    'Baris: ' + data.row_count + ' | Produk Baru: ' + data.produk_baru + 
-                    ' | Produk Diperbarui: ' + data.produk_diperbarui + 
+                    'Baris: ' + data.row_count + ' | Akan dibuat: ' + data.akan_dibuat + 
+                    ' | Akan diperbarui: ' + data.akan_diperbarui + 
+                    (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
@@ -3390,6 +3399,7 @@
             const chunkSize = 50;
             let offset = 0;
             const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
+            agg.summary.dilewati = masterImportData.dilewati_baris || 0; // baris yang dilewati sejak pratinjau (nama ambigu)
 
             try {
                 setImportProgress(0, totalGroups || 1, 'Memulai impor...');
@@ -3420,7 +3430,9 @@
                     }
                     if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
                     if (Array.isArray(data.clashes)) agg.clashes.push(...data.clashes);
-                    agg.message = data.message || agg.message;
+                    agg.message = 'Impor selesai: ' + agg.summary.produk_baru + ' produk baru, ' + agg.summary.produk_diperbarui + ' diperbarui, ' +
+                        agg.summary.berhasil + ' baris berhasil, ' + agg.summary.gagal + ' baris gagal' +
+                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '');
                     offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
                     setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);
                     if (data.done) {

@@ -2776,6 +2776,9 @@ class WarehouseController extends Controller
             'produk_baru'       => $analysis['produk_baru'],
             'varian_baru'       => $analysis['varian_baru'],
             'produk_diperbarui' => $analysis['produk_diperbarui'],
+            'akan_dibuat'       => $analysis['produk_baru'],
+            'akan_diperbarui'   => $analysis['produk_diperbarui'],
+            'dilewati_baris'    => $analysis['dilewati_baris'],
             'kode_otomatis'     => count(array_unique(array_column(array_filter($rows, fn($r) => $r['kode_otomatis']), 'kode_item'))),
             'masalah'           => $analysis['masalah'],
             'rows'              => $analysis['rows'],
@@ -2930,6 +2933,11 @@ class WarehouseController extends Controller
                 \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
 
                 $isDefault = true;
+                // K32: varian dikenali lewat judul+kemasan agar impor ulang memperbarui, bukan menggandakan
+                $detailByKey = [];
+                foreach (\App\Models\ProductDetail::where('product_id', $product->id)->orderBy('id')->get() as $d) {
+                    $detailByKey[mb_strtolower(trim((string) $d->title)) . '|' . mb_strtolower(trim((string) $d->kemasan))] ??= $d;
+                }
 
                 // Process each variant row
                 foreach ($itemRows as $vRow) {
@@ -2946,7 +2954,7 @@ class WarehouseController extends Controller
                     $t3 = ($langganan !== null && $langganan !== '') ? (float) $langganan : $t2;
                     $t4 = ($dealer !== null && $dealer !== '') ? (float) $dealer : $t3;
 
-                    $detail = \App\Models\ProductDetail::create([
+                    $detailData = [
                         'product_id'    => $product->id,
                         'is_default'    => $isDefault,
                         'title'         => $vRow['judul_item'] ?: $first['nama_item'],
@@ -2955,7 +2963,15 @@ class WarehouseController extends Controller
                         'price_tier_3'  => $t3,
                         'price_tier_4'  => $t4,
                         'kemasan'       => ($vRow['kemasan'] ?? '') ?: null,
-                    ]);
+                    ];
+                    $dKey = mb_strtolower(trim((string) $detailData['title'])) . '|' . mb_strtolower(trim((string) $detailData['kemasan']));
+                    if (isset($detailByKey[$dKey])) {
+                        $detail = $detailByKey[$dKey];
+                        // varian yang sama muncul lagi di file: is_default hanya dari baris pertama
+                        $detail->update($isDefault ? $detailData : array_diff_key($detailData, ['is_default' => 1]));
+                    } else {
+                        $detail = $detailByKey[$dKey] = \App\Models\ProductDetail::create($detailData);
+                    }
 
                     // Barcodes (opsional)
                     foreach (($vRow['barcodes'] ?? []) as $bc) {
@@ -3389,6 +3405,95 @@ class WarehouseController extends Controller
     }
 
     /**
+     * K32: group rows by kode_item and resolve the auto-code groups (kode_otomatis) to existing
+     * products: barcode first, then exact name (case/space-insensitive), else new. Matched groups
+     * take the existing product's sku so apply follows the normal update path. Batched lookups only.
+     * Returns ['groups' => sku => rows, 'map' => origSku => ['sku','cocok'], 'masalah' => non-fatal problems].
+     */
+    private function resolveAutoCodeGroups(array $rows): array
+    {
+        $groups = [];
+        foreach ($rows as $r) {
+            if ($r['kode_item'] !== '') {
+                $groups[$r['kode_item']][] = $r;
+            }
+        }
+        $norm = fn(string $n) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $n)));
+
+        $auto = array_filter($groups, fn($g) => !empty($g[0]['kode_otomatis']));
+        if (!$auto) {
+            return ['groups' => $groups, 'map' => [], 'masalah' => []];
+        }
+
+        $bcs = [];
+        foreach ($auto as $g) {
+            foreach ($g as $r) {
+                foreach (($r['barcodes'] ?? []) as $bc) {
+                    $bcs[$bc] = true;
+                }
+            }
+        }
+        $bcOwner = []; // barcode => existing product sku
+        foreach (array_chunk(array_keys($bcs), 1000) as $chunk) {
+            $bcOwner += \App\Models\ProductBarcode::whereIn('barcode', $chunk)
+                ->join('products', 'products.id', '=', 'product_barcodes.product_id')
+                ->whereNull('products.deleted_at')
+                ->pluck('products.sku', 'product_barcodes.barcode')->all();
+        }
+        $nameSkus = []; // normalised name => [existing skus]
+        foreach (\App\Models\Product::pluck('name', 'sku') as $sku => $name) {
+            $nameSkus[$norm((string) $name)][] = (string) $sku;
+        }
+
+        $map = [];
+        $masalah = [];
+        $newByBc = [];
+        $newByName = [];
+        $final = [];
+        foreach ($groups as $sku => $g) {
+            if (empty($g[0]['kode_otomatis'])) {
+                $final[$sku] = array_merge($final[$sku] ?? [], $g);
+                continue;
+            }
+            $target = null;
+            $cocok = 'baru';
+            foreach ($g as $r) {
+                foreach (($r['barcodes'] ?? []) as $bc) {
+                    $t = $bcOwner[$bc] ?? $newByBc[$bc] ?? null;
+                    if ($t !== null) { $target = (string) $t; $cocok = 'barcode'; break 2; }
+                }
+            }
+            $nm = $norm((string) $g[0]['nama_item']);
+            if ($target === null && $nm !== '') {
+                $cands = $nameSkus[$nm] ?? [];
+                if (count($cands) > 1) {
+                    $map[$sku] = ['sku' => $sku, 'cocok' => 'dilewati'];
+                    $masalah[] = [
+                        'baris' => $g[0]['row_number'], 'kolom' => 'nama_item', 'fatal' => false,
+                        'pesan' => 'Nama cocok dengan ' . count($cands) . ' produk, isi KODE ITEM. Baris dilewati.',
+                    ];
+                    continue;
+                }
+                if ($cands) { $target = $cands[0]; $cocok = 'nama'; }
+                elseif (isset($newByName[$nm])) { $target = $newByName[$nm]; $cocok = 'nama'; }
+            }
+            $target ??= $sku;
+            $map[$sku] = ['sku' => $target, 'cocok' => $cocok];
+            $final[$target] = array_merge($final[$target] ?? [], $g);
+            foreach ($g as $r) {
+                foreach (($r['barcodes'] ?? []) as $bc) {
+                    $newByBc[$bc] ??= $target;
+                }
+            }
+            if ($nm !== '') {
+                $newByName[$nm] ??= $target;
+            }
+        }
+
+        return ['groups' => $final, 'map' => $map, 'masalah' => $masalah];
+    }
+
+    /**
      * Group, validate and enrich parsed MASTER_BARU rows before preview or import.
      * Returns problems (with `fatal` flag), aggregate stats, per-row flags and
      * product-level grouping. Shared by previewExcel() and importExcel() so the
@@ -3396,7 +3501,12 @@ class WarehouseController extends Controller
      */
     private function analyzeMasterRows(array $rows): array
     {
-        $skus     = array_values(array_unique(array_filter(array_map(fn($r) => $r['kode_item'], $rows))));
+        // K32: KODE ITEM kosong -> cocokkan dulu dengan produk yang sudah ada (barcode, lalu nama persis)
+        $resolved = $this->resolveAutoCodeGroups($rows);
+        $groups   = $resolved['groups'];
+        $matchMap = $resolved['map'];
+        $masalah  = $resolved['masalah'];
+        $skus     = array_keys($groups);
         // D13: collect all barcodes from the parsed barcodes array (semicolon-separated)
         $barcodeList = [];
         foreach ($rows as $r) {
@@ -3417,14 +3527,6 @@ class WarehouseController extends Controller
         $existingMerk       = \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all();
         $existingRaks       = $raks ? \App\Models\RackLocation::whereIn('code', $raks)->pluck('id', 'code')->all() : [];
 
-        $groups = [];
-        foreach ($rows as $r) {
-            if ($r['kode_item'] !== '') {
-                $groups[$r['kode_item']][] = $r;
-            }
-        }
-
-        $masalah       = [];
         $produkBaru    = 0;
         $produkDiperb  = 0;
         $varianBaru    = 0;
@@ -3494,10 +3596,17 @@ class WarehouseController extends Controller
         // Variant-level validation (barcode, harga_jual) per row
         // D13: barcodes array can hold multiple barcodes from semicolon split
         $rowsOut = [];
+        $rowSkuMap = [];
         foreach ($rows as $r) {
-            $sku = $r['kode_item'];
+            $origSku = $r['kode_item'];
+            $sku = $matchMap[$origSku]['sku'] ?? $origSku;
+            $cocok = $origSku === '' ? 'baru' : ($matchMap[$origSku]['cocok'] ?? 'kode');
+            $rowSkuMap[$r['row_number']] = $sku;
             $rowBarcodes = $r['barcodes'] ?? [];
-            $isProductNew = ($sku !== '' && !in_array($sku, $existingSkus));
+            $isProductNew = ($sku !== '' && $cocok !== 'dilewati' && !in_array($sku, $existingSkus));
+            if ($cocok === 'kode') {
+                $cocok = $isProductNew ? 'baru' : 'kode';
+            }
             $isVarianNew  = false;
 
             if ($sku === '') {
@@ -3605,6 +3714,8 @@ class WarehouseController extends Controller
 
             $rowsOut[] = array_merge($r, [
                 'produk_baru'   => $isProductNew,
+                'cocok'         => $cocok,
+                'kode_final'    => $sku,
                 'varian_baru'   => $isVarianNew,
                 'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
                 'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
@@ -3621,6 +3732,10 @@ class WarehouseController extends Controller
         foreach ($rows as $r) {
             foreach (($r['barcodes'] ?? []) as $bc) {
                 if (isset($seen[$bc])) {
+                    // K32: baris yang berujung ke produk yang sama (kode otomatis) bukan duplikat
+                    if (($rowSkuMap[$seen[$bc]] ?? null) === ($rowSkuMap[$r['row_number']] ?? '')) {
+                        continue;
+                    }
                     $masalah[] = [
                         'baris'  => $r['row_number'],
                         'kolom'  => 'barcode',
@@ -3638,6 +3753,7 @@ class WarehouseController extends Controller
             'produk_baru'       => $produkBaru,
             'produk_diperbarui' => $produkDiperb,
             'varian_baru'       => $varianBaru,
+            'dilewati_baris'    => count(array_filter($rowsOut, fn($r) => $r['cocok'] === 'dilewati')),
             'rows'              => $rowsOut,
             'new_categories'    => $newCategories,
             'new_brands'        => $newBrands,
