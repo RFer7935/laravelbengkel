@@ -37,6 +37,14 @@ class ProductController extends Controller
             $query->where('category_id', $request->input('category_id'));
         }
 
+        if ($request->filled('category')) {
+            $query->whereHas('category', fn ($c) => $c->where('name', $request->input('category')));
+        }
+
+        if ($request->boolean('bundle')) {
+            $query->whereHas('bundle');
+        }
+
         if ($request->filled('q')) {
             $query->search((string) $request->input('q'));
         }
@@ -52,6 +60,12 @@ class ProductController extends Controller
         }
 
         return response()->json($page);
+    }
+
+    /** Category names for the POS filter pills (kasir cannot read /api/categories). */
+    public function categoryNames(): JsonResponse
+    {
+        return response()->json(\App\Models\Category::orderBy('name')->pluck('name'));
     }
 
     public function search(Request $request): JsonResponse

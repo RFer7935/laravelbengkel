@@ -715,7 +715,6 @@
     <script>
         let products = [];
         let customers = [];
-        let stockMap = {}; // product_id → total_stock
         let cart = [];
         let todaySalesData = {};
         let selectedCustomer = null;
@@ -754,23 +753,21 @@
         // ── API Data Loader ──
         async function loadPosData(silent) {
             try {
-                const [prodRes, custRes, stockRes, taxRes] = await Promise.all([
-                    fetch('/api/products'),
+                // K31: katalog = satu halaman dari server (bukan seluruh produk); kategori ikut dimuat sekali.
+                if (catalogAbort) catalogAbort.abort();
+                const [prodRes, custRes, taxRes, catRes] = await Promise.all([
+                    fetch(catalogUrl(catalogPage)),
                     fetch('/api/customers'),
-                    fetch('/api/stock-batches/available'),
-                    fetch('/api/tax-settings')
+                    fetch('/api/tax-settings'),
+                    fetch('/api/products/categories')
                 ]);
-                const apiProducts = await prodRes.json();
+                const prodJson = await prodRes.json();
                 const rawCustomers = await custRes.json();
-                const stockData = await stockRes.json();
                 const taxData = await taxRes.json();
+                posCategoryNames = catRes.ok ? await catRes.json() : [];
 
                 // Global tax rate from settings (default 11%)
                 taxRate = parseFloat(taxData.tax_rate) || 11;
-
-                // Build stock map
-                stockMap = {};
-                (stockData || []).forEach(s => { stockMap[s.product_id] = s.total_stock; });
 
                 // Transform API customers → POS format (price_tier → tier)
                 customers = (rawCustomers || []).map(c => ({
@@ -783,8 +780,19 @@
                     created_at: c.created_at,
                 }));
 
-                // Transform API products → POS format
-                products = (apiProducts || []).map(p => ({
+                productById.clear();
+                barcodeIndex.clear();
+                applyCatalogPage(prodJson);
+                initUI();
+            } catch (e) {
+                console.error('Gagal muat data POS:', e);
+                if (silent !== true) showToast('Gagal memuat data dari server');
+            }
+        }
+
+        // K31: produk dari server -> format POS
+        function mapPosProduct(p) {
+            return {
                     id: p.id,
                     name: p.name,
                     sku: p.sku || '',
@@ -801,7 +809,7 @@
                     // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
                     stock: (p.saleable_stock !== undefined && p.saleable_stock !== null)
                         ? (parseFloat(p.saleable_stock) || 0)
-                        : (stockMap[p.id] !== undefined ? stockMap[p.id] : (p.stock || p.total_stock || 0)),
+                        : (p.stock || p.total_stock || 0),
                     hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
                     stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
                     unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
@@ -821,23 +829,46 @@
                     t2: parseFloat(p.price_tier_2) || 0,
                     t3: parseFloat(p.price_tier_3) || 0,
                     t4: parseFloat(p.price_tier_4) || 0,
-                }));
+            };
+        }
 
-                // Build barcode → product lookup for fast scan
-                function buildBarcodeIndex() {
-                    barcodeIndex.clear();
-                    products.forEach(p => {
-                        (p.barcodesList || []).forEach(code => {
-                            barcodeIndex.set(code.trim().toLowerCase(), p);
-                        });
-                    });
-                }
-                buildBarcodeIndex();
+        // K31: katalog dipaginasi + dicari di server; setiap produk yang pernah diterima disimpan di productById
+        const productById = new Map();
+        let catalogMeta = { total: 0, last: 1, from: 0, to: 0 };
+        let catalogAbort = null;
+        let catalogTimer = null;
+        let posCategoryNames = [];
 
-                initUI();
+        function catalogUrl(page) {
+            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1 });
+            if (searchQuery) u.set('q', searchQuery);
+            if (selectedCategory === 'Paket Bundling') u.set('bundle', 1);
+            else if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
+            return '/api/products?' + u;
+        }
+        function registerProduct(p) {
+            productById.set(p.id, p);
+            (p.barcodesList || []).forEach(code => barcodeIndex.set(code.trim().toLowerCase(), p));
+        }
+        function applyCatalogPage(json) {
+            products = ((json && json.data) || []).map(mapPosProduct);
+            products.forEach(registerProduct);
+            catalogPage = (json && json.current_page) || 1;
+            catalogMeta = { total: (json && json.total) || 0, last: (json && json.last_page) || 1, from: (json && json.from) || 0, to: (json && json.to) || 0 };
+        }
+        // Ambil halaman katalog aktif (catalogPage) sesuai pencarian/kategori; permintaan lama dibatalkan.
+        async function reloadCatalog() {
+            if (catalogAbort) catalogAbort.abort();
+            const ctl = catalogAbort = new AbortController();
+            try {
+                const res = await fetch(catalogUrl(catalogPage), { signal: ctl.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                applyCatalogPage(await res.json());
+                renderCatalog();
             } catch (e) {
-                console.error('Gagal muat data POS:', e);
-                if (silent !== true) showToast('Gagal memuat data dari server');
+                if (e.name === 'AbortError') return;
+                console.error('Gagal muat katalog:', e);
+                showToast('Gagal memuat katalog dari server', 'error');
             }
         }
 
@@ -1468,8 +1499,7 @@
             activeTier = newTier;
             updateTabVisuals();
             recalculateCartPrices();
-            // Harga kartu katalog ikut tier aktif -> render ulang dari halaman 1
-            catalogPage = 1;
+            // Harga kartu katalog ikut tier aktif -> render ulang halaman yang sama (semua tier sudah ada di data)
             renderCatalog();
             togglePlateRequired();
             updateReceiptCustomerDisplay();
@@ -1705,15 +1735,9 @@
             const container = document.getElementById("category-pills");
             container.innerHTML = "";
             
-            // Build unique categories from actual products (category is string from transform)
-            const hasBundles = products.some(p => p.isBundle);
-            const categorySet = new Set(["Semua"]);
-            products.forEach(p => {
-                if (p.category) categorySet.add(p.category);
-            });
-            const categories = ["Semua", ...Array.from(categorySet).filter(c => c !== "Semua" && c !== "Paket Bundling")];
-            if (hasBundles) categories.push("Paket Bundling");
-            
+            // K31: daftar kategori dari server (bukan dari produk yang termuat)
+            const categories = ["Semua", ...posCategoryNames.filter(c => c !== "Paket Bundling"), "Paket Bundling"];
+
             categories.forEach(c => {
                 const btn = document.createElement("button");
                 const isActive = selectedCategory === c;
@@ -1726,16 +1750,18 @@
                     selectedCategory = c;
                     catalogPage = 1;
                     renderCategoryPills();
-                    renderCatalog();
+                    reloadCatalog();
                 };
                 container.appendChild(btn);
             });
         }
 
         function onSearchCatalog() {
-            searchQuery = document.getElementById("catalog-search").value.toLowerCase();
+            searchQuery = document.getElementById("catalog-search").value.trim();
             catalogPage = 1;
-            renderCatalog();
+            // K31: cari di server, ditunda 250 ms; permintaan lama dibatalkan di reloadCatalog
+            clearTimeout(catalogTimer);
+            catalogTimer = setTimeout(reloadCatalog, 250);
         }
 
         // ── Barcode Scanner Support (Gun Scanner) ──
@@ -1770,8 +1796,18 @@
         }
 
         // Proses hasil scan: tambah ke keranjang via addToCart yang sudah ada
-        function processScanResult(code) {
-            const product = findProductByBarcode(code);
+        async function processScanResult(code) {
+            let product = findProductByBarcode(code);
+            if (!product) {
+                // K31: tidak ada di halaman termuat -> cari persis (barcode/SKU) di server
+                try {
+                    const res = await fetch('/api/products?per_page=20&q=' + encodeURIComponent(code.trim()));
+                    const found = res.ok ? ((await res.json()).data || []).map(mapPosProduct) : [];
+                    const lc = code.trim().toLowerCase();
+                    product = found.find(p => (p.barcodesList || []).some(b => b.trim().toLowerCase() === lc) || (p.sku || '').toLowerCase() === lc) || null;
+                    if (product) registerProduct(product);
+                } catch (e) { console.error('Cari barcode gagal:', e); }
+            }
             if (!product) {
                 // Input tidak dikosongkan supaya bisa dikoreksi manual
                 showToast('Barcode tidak dikenali: ' + code, 'error');
@@ -1789,7 +1825,7 @@
         }
 
         // Handler Enter pada #catalog-search (mode scan aktif)
-        function handleCatalogKeyDown(e) {
+        async function handleCatalogKeyDown(e) {
         if (e.key === 'ArrowDown' && catalogView === 'list') {
             const first = document.querySelector('#catalog-list tbody tr');
             if (first) { e.preventDefault(); first.focus(); }
@@ -1805,22 +1841,14 @@
 
             if (looksLikeBarcode) {
                 // Try barcode first
-                if (processScanResult(val)) {
+                if (await processScanResult(val)) {
                     document.getElementById("catalog-search").value = "";
                     onSearchCatalog();
                     document.getElementById("catalog-search").focus();
                     return;
                 }
-                // Not a barcode match - check if catalog name matches
-                const testQuery = val.toLowerCase();
-                const catalogMatch = products.some(p =>
-                    (p.name && p.name.toLowerCase().includes(testQuery)) ||
-                    (p.sku && p.sku.toLowerCase().includes(testQuery)) ||
-                    (p.alias && p.alias.toLowerCase().includes(testQuery))
-                );
-                if (!catalogMatch) {
-                    showToast('Barcode tidak dikenali: ' + val, 'error');
-                }
+                // Bukan barcode/SKU persis: hasil pencarian server tetap ditampilkan
+                onSearchCatalog();
             } else {
                 // Not barcode-like: filter catalog
                 onSearchCatalog();
@@ -1931,7 +1959,7 @@
         // ── Catalog pager (P1) ──
         function goCatalogPage(page) {
             catalogPage = page;
-            renderCatalog();
+            reloadCatalog();
             const search = document.getElementById("catalog-search");
             if (search) search.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
@@ -2064,28 +2092,9 @@
             grid.classList.toggle('hidden', showList);
             listBox.classList.toggle('hidden', !showList);
             
-            const filtered = products.filter(p => {
-                if (selectedCategory !== "Semua") {
-                    if (selectedCategory === "Paket Bundling") {
-                        return p.isBundle === true;
-                    }
-                    if ((p.category || 'Umum') !== selectedCategory) return false;
-                }
-                
-                if (searchQuery) {
-                    const nameMatch = p.name ? p.name.toLowerCase().includes(searchQuery) : false;
-                    const skuMatch = p.sku ? p.sku.toLowerCase().includes(searchQuery) : false;
-                    const barcodeMatch = p.barcode ? p.barcode.toLowerCase().includes(searchQuery) : false;
-                    const barcodesListMatch = (p.barcodesList || []).some(b => b.toLowerCase().includes(searchQuery));
-                    const aliasMatch = p.alias ? p.alias.toLowerCase().includes(searchQuery) : false;
-                    const motorMatch = p.motor ? p.motor.toLowerCase().includes(searchQuery) : false;
-                    const brandMatch = p.brand ? p.brand.toLowerCase().includes(searchQuery) : false;
-                    
-                    return nameMatch || skuMatch || barcodeMatch || barcodesListMatch || aliasMatch || motorMatch || brandMatch;
-                }
-                return true;
-            });
-            
+            // K31: server sudah menyaring + memaginasi; `products` = halaman aktif
+            const filtered = products;
+
             if (filtered.length === 0) {
                 let emptyMsg = searchQuery 
                     ? "Produk tidak ditemukan"
@@ -2102,13 +2111,8 @@
                 return;
             }
 
-            // P1: tampilkan hanya potongan halaman aktif (halaman dijaga, tapi dijepit bila sudah tidak ada)
-            const totalPages = Math.max(1, Math.ceil(filtered.length / CATALOG_PAGE_SIZE));
-            if (catalogPage > totalPages) catalogPage = totalPages;
-            if (catalogPage < 1) catalogPage = 1;
-            const pageStart = (catalogPage - 1) * CATALOG_PAGE_SIZE;
-            const pageItems = filtered.slice(pageStart, pageStart + CATALOG_PAGE_SIZE);
-            renderCatalogPager(filtered.length, totalPages, pageStart + 1, pageStart + pageItems.length);
+            const pageItems = products;
+            renderCatalogPager(catalogMeta.total, catalogMeta.last, catalogMeta.from, catalogMeta.to);
 
             if (showList) {
                 renderCatalogList(pageItems);
