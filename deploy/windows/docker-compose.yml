@@ -2,10 +2,8 @@ name: bengkel-pro
 
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: bengkel-pro-app:latest
+    # image jadi dari GitHub Actions (GHCR, privat); versi diatur APP_IMAGE_TAG di .env (latest / tag rilis)
+    image: ghcr.io/rfer7935/bengkel-pro:${APP_IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:

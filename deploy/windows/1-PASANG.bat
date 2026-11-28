@@ -35,9 +35,19 @@ if errorlevel 1 (
   netsh advfirewall firewall add rule name="Bengkel Pro HTTP" dir=in action=allow protocol=TCP localport=80 profile=private
 )
 echo.
-echo Membangun aplikasi (pertama kali butuh internet dan beberapa menit)...
-docker compose build
-if errorlevel 1 ( echo [GAGAL] Build gagal. Cek internet lalu coba lagi. & pause & exit /b 1 )
+echo Mengunduh aplikasi dari GitHub Container Registry (butuh internet)...
+docker compose pull
+if not errorlevel 1 goto sudahunduh
+echo.
+echo Unduh gagal. Kemungkinan belum login ke ghcr.io. Login sekarang.
+echo Username = akun GitHub yang diberi akses. Password = TOKEN PAT dengan izin read:packages saja, bukan sandi GitHub.
+echo Cara membuat token ada di PANDUAN-GHCR.md bagian Operator.
+set /p GHUSER=Username GitHub: 
+docker login ghcr.io -u %GHUSER%
+if errorlevel 1 ( echo [GAGAL] Login ditolak. Periksa username dan token. & pause & exit /b 1 )
+docker compose pull
+if errorlevel 1 ( echo [GAGAL] Unduh gagal. Cek internet, token, dan akses paket bengkel-pro. & pause & exit /b 1 )
+:sudahunduh
 docker compose up -d
 if errorlevel 1 ( echo [GAGAL] Tidak bisa menyalakan. & pause & exit /b 1 )
 echo.
