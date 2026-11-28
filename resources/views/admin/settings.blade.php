@@ -47,6 +47,9 @@
                         <button type="button" onclick="switchTab('pajak')" data-tab="pajak"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Pajak (PPN)</button>
+                        <button type="button" onclick="switchTab('tier-harga')" data-tab="tier-harga"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Tier Harga</button>
                         <button type="button" onclick="switchTab('pengumuman')" data-tab="pengumuman"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Pengumuman</button>
@@ -249,6 +252,29 @@
                             </span>
                         </div>
                     </div>
+                </div>
+            </section>
+            <!-- Pengaturan Tier Harga (K39) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="tier-harga">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Tier Harga</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Ubah nama tier dan nonaktifkan tier 2-4 yang tidak dipakai. Tier 1 selalu aktif (harga jual dasar).</p>
+                    </div>
+                    <button type="button" onclick="savePriceTiers()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs transition-all cursor-pointer">Simpan Tier</button>
+                </div>
+                <div class="p-6 space-y-3 max-w-xl">
+                    @foreach(\App\Support\PriceTiers::all() as $t)
+                    <div class="flex items-center gap-3">
+                        <span class="w-14 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tier {{ $t['tier'] }}</span>
+                        <input type="text" id="tier-label-{{ $t['tier'] }}" maxlength="30" value="{{ $t['label'] }}"
+                            class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                            <input type="checkbox" id="tier-active-{{ $t['tier'] }}" @checked($t['active']) @disabled($t['tier'] === 1)> Aktif
+                        </label>
+                    </div>
+                    @endforeach
+                    <p class="text-[11px] text-slate-400 font-medium">Pelanggan yang tier-nya nonaktif dihargai memakai Tier 1 di kasir. Harga tier nonaktif tetap tersimpan di produk, hanya disembunyikan.</p>
                 </div>
             </section>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
@@ -1833,6 +1859,24 @@
                     const status = document.getElementById("tax-rate-status");
                     if (status) status.innerText = 'Gagal dimuat';
                 });
+        }
+
+        function savePriceTiers() {
+            const tiers = [1, 2, 3, 4].map(n => ({
+                tier: n,
+                label: document.getElementById('tier-label-' + n).value.trim(),
+                active: n === 1 ? true : document.getElementById('tier-active-' + n).checked,
+            }));
+            if (tiers.some(t => !t.label)) { showToast('Nama tier tidak boleh kosong.'); return; }
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            fetch('/api/price-tiers', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ tiers })
+            })
+            .then(res => res.ok ? res.json() : res.json().then(err => { throw err; }))
+            .then(() => showToast('Tier harga berhasil disimpan.'))
+            .catch(err => showToast(err.message || 'Gagal menyimpan tier harga.'));
         }
 
         function saveTaxSetting() {

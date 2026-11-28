@@ -507,6 +507,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
     });
 
+    // ===== Tier harga (K39): baca semua peran login, tulis admin =====
+    Route::get('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'index']);
+    Route::put('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'update'])->middleware('role:super_admin');
+
     // ===== Tax Settings (global PPN rate) =====
     // READ is permission-protected; WRITE is super_admin-only.
     // module_pajak_baca granted to kasir, gudang, pegawai via migration.

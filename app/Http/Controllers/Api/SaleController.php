@@ -348,6 +348,7 @@ class SaleController extends Controller
                     if ($customerTier !== null) {
                         $tier = $customerTier;
                     }
+                    $tier = \App\Support\PriceTiers::effective((int) $tier); // K39: tier nonaktif -> tier 1
                     $unitPrice = (float) $product->{'price_tier_' . $tier};
 
                     $itemLineTotal = $item['quantity'] * $unitPrice;

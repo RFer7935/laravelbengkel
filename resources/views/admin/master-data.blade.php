@@ -1,5 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -378,20 +379,20 @@
                             <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-4">Matriks Harga Jual 4-Tingkat (Price Engine)</h5>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tier 1: Eceran (Rp)</label>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
                                     <input type="number" id="prod-t1" placeholder="Contoh: 165000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tier 2: Grosir (Rp)</label>
-                                    <input type="number" id="prod-t2" placeholder="Contoh: 155000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                <div @unless($PT[2]['active']) class="hidden" @endunless>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
+                                    <input type="number" id="prod-t2" placeholder="Contoh: 155000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tier 3: Agen (Rp)</label>
-                                    <input type="number" id="prod-t3" placeholder="Contoh: 145000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                <div @unless($PT[3]['active']) class="hidden" @endunless>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
+                                    <input type="number" id="prod-t3" placeholder="Contoh: 145000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tier 4: Dealer Resmi (Rp)</label>
-                                    <input type="number" id="prod-t4" placeholder="Contoh: 135000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                <div @unless($PT[4]['active']) class="hidden" @endunless>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
+                                    <input type="number" id="prod-t4" placeholder="Contoh: 135000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
@@ -519,9 +520,9 @@
                                     <!-- 7 Merk: brand -->
                                     <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
                                     <!-- 8 Harga Umum: price_tier_1 (konsumen umum = HARGA JUAL impor) & price_tier_2 (Bengkel) -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">Harga Umum / Bengkel</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">{{ collect([1,2])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
                                     <!-- 9 Langganan / Dealer: price_tier_3 & price_tier_4 -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">Langganan / Dealer</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">{{ collect([3,4])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
                                     <!-- 10 Tipe Item -->
                                     <th class="px-4 py-3" data-field="product_type" data-type="text">Tipe Item</th>
                                     <!-- 11 Sistem HPP -->
@@ -1083,6 +1084,7 @@
 
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
         // CSRF token for all AJAX calls
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const apiHeaders = {
@@ -2360,9 +2362,10 @@
                 const skuVal = p.sku || '';
 
                 // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
-                const hargaProdukHtml = `${formatRp(p.price_tier_1)}<div class="text-slate-400" data-field="price_tier_2" data-value="${p.price_tier_2 != null ? Math.round(parseFloat(p.price_tier_2)) : ''}">Bengkel ${formatRp(p.price_tier_2)}</div>`;
+                const tierSub = (n, p) => PRICE_TIERS[n].active ? `<div class="text-slate-400" data-field="price_tier_${n}" data-value="${p['price_tier_' + n] != null ? Math.round(parseFloat(p['price_tier_' + n])) : ''}">${PRICE_TIERS[n].label} ${formatRp(p['price_tier_' + n])}</div>` : '';
+                const hargaProdukHtml = `${formatRp(p.price_tier_1)}${tierSub(2, p)}`;
                 // Harga Jual: price_tier_3 (Langganan) & price_tier_4 (Dealer)
-                const hargaJualHtml = `${formatRp(p.price_tier_3)}<div class="text-slate-400" data-field="price_tier_4" data-value="${p.price_tier_4 != null ? Math.round(parseFloat(p.price_tier_4)) : ''}">Dealer ${formatRp(p.price_tier_4)}</div>`;
+                const hargaJualHtml = `${PRICE_TIERS[3].active ? formatRp(p.price_tier_3) : ''}${tierSub(4, p)}`;
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
@@ -2858,9 +2861,9 @@
                 rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
                 price_tier_1: parseFloat(t1),
-                price_tier_2: parseFloat(t2),
-                price_tier_3: parseFloat(t3),
-                price_tier_4: parseFloat(t4),
+                price_tier_2: parseFloat(t2) || 0, // K39: tier nonaktif boleh kosong
+                price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong
+                price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                 het_price: document.getElementById('prod-het').value === '' ? null : parseFloat(document.getElementById('prod-het').value),
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: isAlertFlagged ? '1' : '0',
