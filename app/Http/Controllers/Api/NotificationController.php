@@ -33,6 +33,7 @@ class NotificationController extends Controller
 
         $alerts = \App\Models\Product::withSum('stockBatches as total_stock', 'quantity_remaining')
             ->where('is_flagged_for_alert', true)
+            ->where('product_type', '!=', 'service') // K51: jasa tanpa stok
             ->get()
             ->filter(function ($product) {
                 $stock = $product->total_stock ?? 0;

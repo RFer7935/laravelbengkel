@@ -2638,6 +2638,7 @@
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, price: p.price_tier_1,
+                    isService: p.product_type === 'service',
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
                 }) + `
