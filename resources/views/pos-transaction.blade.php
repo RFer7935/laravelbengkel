@@ -633,6 +633,7 @@
                         Pratinjau (belum tersimpan)
                     </button>
                 </div>
+                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="submitReceiptCheckout()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -653,6 +654,7 @@
             <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
                 <button onclick="closeSalePreview()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
+                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
             </div>
         </div>
@@ -1261,6 +1263,23 @@
             }
         }
 
+        // K38: lebar kertas struk 58/80 mm, diingat per perangkat; @page agar browser tidak mencetak A4.
+        function receiptPaper() {
+            try { return localStorage.getItem('pos_receipt_paper') === '58' ? '58' : '80'; } catch (e) { return '80'; }
+        }
+        function setReceiptPaper(v) {
+            try { localStorage.setItem('pos_receipt_paper', v === '58' ? '58' : '80'); } catch (e) {}
+            document.querySelectorAll('.receipt-paper-select').forEach(el => { el.value = receiptPaper(); });
+        }
+        function receiptPrintCss() {
+            const w = receiptPaper() === '58' ? 58 : 80;
+            const fs = w === 58 ? 10 : 12;
+            return `@page { size: ${w}mm auto; margin: 0 }
+                    body { font-family: 'Courier New', monospace; font-size: ${fs}px; width: ${w}mm; margin: 0; padding: ${w === 58 ? 4 : 8}px; box-sizing: border-box; }
+                    td { word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }`;
+        }
+        document.addEventListener('DOMContentLoaded', () => setReceiptPaper(receiptPaper()));
+
         // ── Reprint Receipt ──
         function reprintReceipt() {
             // Trigger browser print
@@ -1280,7 +1299,7 @@
             printWin.document.write(`
                 <html><head><title>Pratinjau Struk (belum tersimpan)</title>
                 <style>
-                    body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                    ${receiptPrintCss()}
                     table { width: 100%; border-collapse: collapse; }
                     td { padding: 2px 0; }
                     .text-right { text-align: right; }
@@ -1402,7 +1421,7 @@
                     printWin.document.write(`
                         <html><head><title>Cetak Ulang - ${sale.invoice_number || sale.id}</title>
                         <style>
-                            body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                            ${receiptPrintCss()}
                             table { width: 100%; border-collapse: collapse; }
                             td { padding: 2px 0; }
                             .text-right { text-align: right; }
