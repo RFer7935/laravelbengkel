@@ -10,6 +10,11 @@ class RackLocationSeeder extends Seeder
 {
     public function run(): void
     {
+        // rak demo hanya untuk lokal/tes; klien mengisi rak sendiri lewat impor
+        if (!app()->environment('local', 'testing')) {
+            return;
+        }
+
         $entities = Entity::all();
         $gudangAId = $entities->firstWhere('name', 'Gudang A')?->id ?? $entities->firstWhere('name', 'Andi')?->id ?? $entities->first()?->id;
         $gudangBId = $entities->firstWhere('name', 'Gudang B')?->id ?? $entities->firstWhere('name', 'Budi')?->id ?? $entities->skip(1)->first()?->id;
