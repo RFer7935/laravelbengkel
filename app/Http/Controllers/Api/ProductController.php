@@ -296,6 +296,7 @@ class ProductController extends Controller
             'category_id' => 'sometimes|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'base_unit_id' => 'sometimes|exists:units,id',
+            'active_rack_location_id' => 'nullable|exists:rack_locations,id', // K40: laporan stok, rak di gudang aktif
             'rack_location_id' => 'nullable|exists:rack_locations,id',
             'racks' => 'nullable|array',
             'racks.*.warehouse_id' => 'required|exists:warehouses,id',
@@ -344,6 +345,15 @@ class ProductController extends Controller
         $hasTitle = array_key_exists('title', $validated);
 
         $racks = $validated['racks'] ?? null;
+        $activeRackSet = array_key_exists('active_rack_location_id', $validated);
+        if ($activeRackSet) {
+            $activeWh = session('warehouse_active_warehouse_id');
+            if (!$activeWh) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['racks' => 'Pilih gudang aktif dulu untuk mengubah rak.']);
+            }
+            $racks = [['warehouse_id' => (int) $activeWh, 'rack_location_id' => $validated['active_rack_location_id']]];
+        }
+        unset($validated['active_rack_location_id']);
         unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
 
         if ($unitConversions !== null) {
@@ -364,6 +374,11 @@ class ProductController extends Controller
         }
 
         $this->syncRacks($product, $racks);
+        if ($activeRackSet) {
+            // Kolom lama products.rack_location_id mengikuti rak pertama (gudang berkode terkecil), seperti form produk.
+            $first = \App\Models\ProductRack::where('product_id', $product->id)->orderBy('warehouse_id')->value('rack_location_id');
+            $product->update(['rack_location_id' => $first]);
+        }
 
         if ($barcodes !== null) {
             $product->barcodes()->delete();

@@ -149,7 +149,7 @@
                                 <th class="px-5 py-4 text-right" data-field="min_stock_threshold" data-type="number">Min. Stok</th>
                                 <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga (Rp)</th>
                                 <th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>
-                                <th class="px-5 py-4" data-field="rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
+                                <th class="px-5 py-4" data-field="active_rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
                                 <th class="px-5 py-3 text-center" data-readonly>Status</th>
                                 <th class="px-5 py-4 text-center" data-readonly>Aksi</th>
                             </tr>
@@ -259,7 +259,7 @@
                     fetch('/api/warehouse/stock-report'),
                     fetch('/api/categories'),
                     fetch('/api/brands'),
-                    fetch('/api/rack-locations'),
+                    fetch('/api/warehouse/rack-locations'),
                     fetch('/api/warehouse/active-entity'),
                 ]);
                 const json = await res.json();
@@ -314,7 +314,7 @@
                     <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock_threshold" data-value="${minStok}">${minStok}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-field="price_tier_1" data-value="${p.price}">${fmtRp(p.price)}</td>
                     <td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>
-                    <td class="px-5 py-3 text-slate-500" data-field="rack_location_id" data-value="${p.rack_location_id ?? ''}">${escHtml(p.rack)}</td>
+                    <td class="px-5 py-3 text-slate-500" ${srActiveWarehouseId ? `data-field="active_rack_location_id" data-value="${p.rack_location_id ?? ''}"` : 'data-readonly'}>${escHtml(p.rack)}</td>
                     <td class="px-5 py-3 text-center" data-status-badge>${statusBadge(stok, minStok)}</td>
                     <td class="px-5 py-3 text-center">
                         <button type="button" onclick="viewProductStockCard(${p.id})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-bold transition-all cursor-pointer">
@@ -367,7 +367,7 @@
         function registerStockReportOptions() {
             TableRowTools.setOptions('srCategoryOptions', srCategories.map(c => ({ value: c.id, label: c.name })));
             TableRowTools.setOptions('srBrandOptions', srBrands.map(b => ({ value: b.id, label: b.name })));
-            TableRowTools.setOptions('srRackOptions', [{ value: '', label: '(Tanpa Rak)' }].concat(srRacks.map(r => ({ value: r.id, label: r.code }))));
+            TableRowTools.setOptions('srRackOptions', [{ value: '', label: '(Tanpa Rak)' }].concat(srRacks.filter(r => String(r.warehouse_id) === String(srActiveWarehouseId)).map(r => ({ value: r.id, label: r.code }))));
         }
 
         document.getElementById('report-tbody').closest('table').addEventListener('trt:saved', (e) => {
@@ -385,7 +385,7 @@
             } else if (field === 'brand_id') {
                 p.brand_id = Number(value);
                 p.brand = (srBrands.find(b => String(b.id) === String(value)) || {}).name || '-';
-            } else if (field === 'rack_location_id') {
+            } else if (field === 'active_rack_location_id') {
                 p.rack_location_id = value ? Number(value) : null;
                 p.rack = value ? ((srRacks.find(r => String(r.id) === String(value)) || {}).code || '-') : '-';
             } else if (field === 'min_stock_threshold') {
