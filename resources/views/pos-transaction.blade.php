@@ -1849,11 +1849,6 @@
                 if (!quietMiss) showToast('Barcode tidak dikenali: ' + code, 'error');
                 return false;
             }
-            // P2: produk jasa tidak pernah masuk keranjang -> ke Biaya Jasa
-            if (product.isService) {
-                addServiceToFee(product);
-                return true;
-            }
             // addToCart sudah menangani: stok habis, stok tidak cukup,
             // dan qty bertambah bila produk sama (bukan duplikat baris)
             addToCart(product);
@@ -2055,8 +2050,7 @@
         function activateCatalogRow(idx) {
             const p = catalogListItems[idx];
             if (!p) return;
-            if (p.isService) { addServiceToFee(p); return; }
-            if (p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
+            if (!p.isService && p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
             addToCart(p);
         }
         function onCatalogRowKey(e, idx) {
@@ -2150,14 +2144,11 @@
 
             pageItems.forEach(p => {
                 const div = document.createElement("div");
-                // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = tambah ke Biaya Jasa
+                // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = baris keranjang tanpa batas stok
                 const isOutOfStock = !p.isService && p.stock <= 0;
                 div.className = `bg-white border border-slate-100 rounded-2xl p-4 shadow-sm select-none ${isOutOfStock ? 'cursor-not-allowed opacity-70' : 'hover:shadow-md transition-shadow cursor-pointer'}`;
                 if (isOutOfStock) {
                     div.title = "Stok di lokasi ini habis";
-                } else if (p.isService) {
-                    div.title = "Klik untuk menambah ke Biaya Jasa";
-                    div.onclick = () => addServiceToFee(p);
                 } else {
                     div.onclick = () => addToCart(p);
                 }
@@ -2185,54 +2176,20 @@
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
-                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, price: p.t1, stockLine, chips,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, price: p.t1, stockLine, chips, isService: p.isService,
             });
         }
 
-        // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,
-        // persis seolah kasir mengetik angkanya (event input yang sama memicu total & struk).
-        function addServiceToFee(product) {
-            const price = getProductPriceForActiveTier(product) || product.t1 || 0;
-            // Biaya Jasa hanya tampil/berlaku di mode Pasang Sekalian -> pindah lewat fungsi tombol mode
-            if (posMode !== 'install') setMode('install');
-
-            const nameInput = document.getElementById("pos-service-name");
-            const feeInput = document.getElementById("pos-service-fee");
-            if (nameInput) {
-                const current = nameInput.value.trim();
-                const names = current ? current.split(',').map(n => n.trim()) : [];
-                if (!names.includes(product.name)) {
-                    nameInput.value = current ? current + ', ' + product.name : product.name;
-                    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            }
-            if (feeInput) {
-                feeInput.value = (parseFloat(feeInput.value) || 0) + price;
-                feeInput.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-
-            const formatRp = val => new Intl.NumberFormat('id-ID', {
-                style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-            }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            // R2: jangan dobel "Jasa Jasa ..." bila nama produk sudah diawali "Jasa"
-            const label = /^jasa\b/i.test(product.name.trim()) ? product.name : 'Jasa ' + product.name;
-            showToast(`${label} ditambahkan ke Biaya Jasa (${formatRp(price)})`);
-        }
-
         function addToCart(product) {
-            // P2: produk jasa tidak boleh masuk keranjang
-            if (product.isService) {
-                addServiceToFee(product);
-                return;
-            }
-            if (product.stock <= 0) {
+            // K51: jasa = baris keranjang biasa tanpa batas stok
+            if (!product.isService && product.stock <= 0) {
                 showToast("Stok produk habis!");
                 return;
             }
             
             const existing = cart.find(item => item.product.id === product.id);
             if (existing) {
-                if (existing.qty + 1 > product.stock) {
+                if (!product.isService && existing.qty + 1 > product.stock) {
                     showToast("Stok tidak mencukupi!");
                     return;
                 }
@@ -2391,7 +2348,7 @@
                 removeFromCart(index);
                 return;
             }
-            if (item.qty + amount > item.product.stock) {
+            if (!item.product.isService && item.qty + amount > item.product.stock) {
                 showToast("Stok tidak mencukupi!");
                 return;
             }
@@ -2491,8 +2448,13 @@
         }
 
         // Per-item tax: exempt products or "none" mode = 0
+        // K51: baris jasa mengikuti saklar PPN jasa (sama seperti Biaya Jasa)
+        function lineTaxable(item) {
+            if (taxMode === 'none' || item.product.is_tax_exempt) return false;
+            return !item.product.isService || window.posServiceTaxable !== false;
+        }
         function itemTaxAmount(item) {
-            if (taxMode === 'none' || item.product.is_tax_exempt) return 0;
+            if (!lineTaxable(item)) return 0;
             return Math.round(itemTaxable(item) * (taxRate / 100));
         }
 
@@ -2520,7 +2482,7 @@
             cart.forEach(item => {
                 const line = itemTaxable(item);
                 subtotal += line;
-                if (taxMode !== 'none' && !item.product.is_tax_exempt) taxableBase += line;
+                if (lineTaxable(item)) taxableBase += line;
             });
 
             const discInput = parseFloat(document.getElementById("cart-global-discount").value) || 0;
@@ -2577,6 +2539,9 @@
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
+            // K51: saklar PPN jasa juga tampil bila keranjang berisi baris jasa
+            const txRow = document.getElementById("pos-service-taxable-row");
+            if (txRow) txRow.style.display = (posMode === 'install' || cart.some(i => i.product.isService)) ? 'flex' : 'none';
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
             document.getElementById("cart-tax").innerText = formatRp(taxAmt + serviceTax);
             if (window.posServiceFee && window.posServiceFee > 0) {
