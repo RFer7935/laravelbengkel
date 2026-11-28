@@ -2,13 +2,17 @@
 # Alpine dipilih karena paling kecil (~250 MB); satu container = satu layanan "app" saja di compose.
 FROM php:8.4-fpm-alpine
 
-ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/download/2.7.20/install-php-extensions /usr/local/bin/
-# mariadb-client dipakai fitur backup/restore di aplikasi (exec mysqldump/mysql)
-RUN apk add --no-cache nginx supervisor mariadb-client tzdata \
+ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/download/2.13.4/install-php-extensions /usr/local/bin/
+# mariadb-client dipakai fitur backup/restore di aplikasi (exec mysqldump/mysql);
+# mariadb-connector-c = plugin caching_sha2_password (login MySQL 8.4); wrapper membungkam pesan "Deprecated program name"
+RUN apk add --no-cache nginx supervisor mariadb-client mariadb-connector-c tzdata \
  && install-php-extensions pdo_mysql gd zip bcmath intl exif opcache \
  && ln -sf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime && echo "Asia/Jakarta" > /etc/timezone \
  && rm -rf /var/cache/apk/* /tmp/*
 
+RUN printf '#!/bin/sh\nexec /usr/bin/mariadb-dump --skip-ssl "$@"\n' > /usr/local/bin/mysqldump \
+ && printf '#!/bin/sh\nexec /usr/bin/mariadb --skip-ssl "$@"\n' > /usr/local/bin/mysql \
+ && chmod +x /usr/local/bin/mysqldump /usr/local/bin/mysql
 COPY docker/ /tmp/docker/
 RUN mv /tmp/docker/nginx.conf /etc/nginx/http.d/default.conf \
  && mv /tmp/docker/php.ini /usr/local/etc/php/conf.d/zz-bengkel.ini \
