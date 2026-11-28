@@ -974,7 +974,6 @@
                             second_discount_percent: item.secondDiscountPercent ?? 0,
                             third_discount_percent: item.thirdDiscountPercent ?? 0,
                             fourth_discount_percent: item.fourthDiscountPercent ?? 0,
-                            rack_location_id: item.rakId ? parseInt(item.rakId) : null,
                             sort_order: idx,
                         }))
                     })

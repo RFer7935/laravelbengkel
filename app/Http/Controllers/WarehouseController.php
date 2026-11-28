@@ -1983,7 +1983,7 @@ class WarehouseController extends Controller
         }
         $costBatches = $costQuery->groupBy('product_id')->get()->keyBy('product_id');
 
-        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes'])
+        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes', 'racks.rack:id,code', 'racks.warehouse:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
@@ -2010,8 +2010,11 @@ class WarehouseController extends Controller
                     'stock'            => $stock,
                     'min_stock'        => $p->min_stock_threshold ?? 0,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
-                    'rack'             => $p->rackLocation?->code ?? '-',
-                    'rack_location_id' => $p->rack_location_id,
+                    // K40: rak per gudang (product_racks). Gudang aktif -> rak gudang itu; semua gudang -> daftar "WH-A: RE-1 · WH-B: RU-4".
+                    'rack'             => $activeWarehouseId
+                        ? ($p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack?->code ?? '-')
+                        : ($p->racks->sortBy(fn($r) => $r->warehouse?->code)->map(fn($r) => ($r->warehouse?->code ?? '?') . ': ' . ($r->rack?->code ?? '-'))->join(' · ') ?: '-'),
+                    'rack_location_id' => $activeWarehouseId ? $p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack_location_id : null,
                     // C31/D8: both cost and selling value
                     'cost_value'       => round($costTotal, 2),
                     'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),

@@ -16,14 +16,14 @@ class K36RackPerWarehouseTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function wh(string $name, string $code): array
+    protected function wh(string $name, string $code): array
     {
         $e = Entity::create(['name' => $name, 'is_active' => true]);
         $w = Warehouse::create(['entity_id' => $e->id, 'name' => $name, 'code' => $code, 'is_active' => true]);
         return [$e, $w];
     }
 
-    private function product(array $extra = []): Product
+    protected function product(array $extra = []): Product
     {
         $cat = \App\Models\Category::firstOrCreate(['name' => 'Sparepart']);
         $unit = \App\Models\Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'Pcs']);
@@ -94,7 +94,7 @@ class K36RackPerWarehouseTest extends TestCase
         $this->assertSame($r->id, $p->fresh()->rack_location_id); // kolom lama utuh
     }
 
-    private function admin(): void
+    protected function admin(): void
     {
         $this->seed(\Database\Seeders\RoleSeeder::class);
         $role = \App\Models\Role::where('name', 'super_admin')->first();

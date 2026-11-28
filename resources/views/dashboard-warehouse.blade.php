@@ -104,7 +104,6 @@
                         <button onclick="selectMovement('out')" id="mv-out" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Item Keluar</button>
                         <button onclick="selectMovement('transfer')" id="mv-transfer" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Pindah Gudang</button>
                         <button onclick="selectMovement('opname')" id="mv-opname" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Stock Opname</button>
-                        <button onclick="selectMovement('move_rack')" id="mv-move_rack" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Pindah Rak</button>
                     </div>
 
                     <!-- Form Fields -->
@@ -132,11 +131,6 @@
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
                             <select id="mv-to-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
-                        <!-- From Rack -->
-                        <div id="mv-from-rack-wrap" class="hidden">
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dari Rak</label>
-                            <select id="mv-from-rack" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        </div>
                         <!-- To Rack -->
                         <div id="mv-to-rack-wrap">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Rak</label>
@@ -156,30 +150,6 @@
                         <div class="flex items-end">
                             <button onclick="submitStockMove()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all">Proses</button>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Movement History Table -->
-                <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
-                    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
-                        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Riwayat Perpindahan</h3>
-                        <div class="flex items-center gap-3">
-                            <span class="text-[10px] text-slate-400 font-semibold" id="mv-count">0</span>
-                            <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('mv-history-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
-                                Salin Tabel
-                            </button>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-[11px] text-slate-600" data-paginate data-page-size="10" data-readonly-table="Riwayat Perpindahan Rak diambil dari AuditLog (log), sama seperti warehouse/rack.blade.php -- mengedit histori mengalahkan tujuannya sebagai jejak audit.">
-                            <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                <th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Aktor</th>
-                            </tr></thead>
-                            <tbody id="mv-history-body" class="divide-y divide-slate-50">
-                                <tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>
@@ -565,7 +535,6 @@
             attachSelectSearch(document.getElementById('mv-product'), null, document.getElementById('mv-product-search'));
             populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
-            populateSelect('mv-from-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
             populateSelect('mv-to-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
 
 populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
@@ -591,7 +560,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             addTrRow();
 
             // ── Load history & render initial products ──
-            loadMovementHistory();
+            try { activeEntityId = (await (await fetch('/api/warehouse/active-entity')).json()).entity_id ?? null; } catch (e) {}
             loadReceivingHistory();
             performSearch();
 
@@ -676,6 +645,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     let lastSearchData = [];
     let productView = 'grid';
     try { if (localStorage.getItem('wh_product_view') === 'list') productView = 'list'; } catch (e) {}
+
+    // K40: rak yang ditampilkan = rak di gudang aktif (header), dari stock_breakdown; '-' bila tak ada.
+    let activeEntityId = null;
+    function activeRack(p) {
+        const b = (p.stock_breakdown || []).find(x => activeEntityId != null && String(x.entity_id) === String(activeEntityId));
+        return { code: (b && b.rack_code) || '-', img: (b && b.image_url) || p.rack_image || p.image_url };
+    }
 
     const fmtRp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
 
@@ -776,9 +752,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     function renderProductCard(p) {
         const imgHtml = renderCardThumb(p);
-        const rackImgSrc = p.rack_image || p.image_url;
+        const rk = activeRack(p);
+        const rackImgSrc = rk.img;
         const rackImgHtml = rackImgSrc
-            ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || '-'})', event)" title="Lihat gambar rak">`
+            ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${rk.code})', event)" title="Lihat gambar rak">`
             : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const barcodes = p.barcodes || [];
         const stockHtml = stockChipsHtml(p);
@@ -802,7 +779,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     <div class="flex items-center gap-2 mt-2 text-[11px]">
                         <span class="font-bold text-slate-800">Stok: ${p.total_stock} ${p.base_unit}</span>
                         <span class="text-slate-300">|</span>
-                        <span class="text-slate-500">Rak: <strong>${p.rack_code}</strong></span>
+                        <span class="text-slate-500">Rak: <strong>${rk.code}</strong></span>
                         ${rackImgHtml}
                     </div>
                     <div class="flex flex-wrap gap-1 mt-1.5">${stockHtml}</div>
@@ -839,20 +816,20 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             if (breakdown.length > 0) {
                 breakdown.forEach(s => {
                     const entityName = s.entity_name || '-';
-                    const rackLabel  = s.rack_code || p.rack_code || '-';
-                    const rackImgSrc = s.image_url || p.rack_image || p.image_url;
+                    const rackLabel  = s.rack_code || '-';
+                    const rackImgSrc = s.image_url || p.rack_image || p.image_url; // gambar rak gudang itu bila ada
                     const imgLink = rackImgSrc
                         ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
                         : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
                     breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${fmtStockWithConversions(s.base_qty || 0, baseUnit, s.conversions || [])} (${rackLabel}) ${imgLink}</div>`;
                 });
             } else {
-                const rackImgSrc = p.rack_image || p.image_url;
+                const rackImgSrc = activeRack(p).img;
                 const entityFromList = (p.stock_per_entity && p.stock_per_entity[0]) ? p.stock_per_entity[0].entity : '-';
                 const imgLink = rackImgSrc
-                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityFromList} - ${p.rack_code || '-'})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
+                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityFromList} - ${activeRack(p).code})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
                     : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
-                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityFromList.toUpperCase()}</span> : ${totalPcs} ${baseUnit} (${p.rack_code || '-'}) ${imgLink}</div>`;
+                breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityFromList.toUpperCase()}</span> : ${totalPcs} ${baseUnit} (${activeRack(p).code}) ${imgLink}</div>`;
             }
 
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
@@ -917,17 +894,15 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     //  TAB 2: PERPINDAHAN STOK
     // ══════════════════════════════════════════════
     window.selectMovement = function(type) {
-        ['in','out','transfer','opname','move_rack'].forEach(t => {
+        ['in','out','transfer','opname'].forEach(t => {
             document.getElementById('mv-' + t).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500';
         });
         document.getElementById('mv-' + type).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-emerald-600 bg-emerald-50 text-emerald-800';
 
         // Show/hide fields
         document.getElementById('mv-from-entity-wrap').classList.toggle('hidden', type !== 'transfer');
-        document.getElementById('mv-from-rack-wrap').classList.toggle('hidden', type !== 'move_rack');
         document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
-        document.getElementById('mv-to-entity-wrap').classList.toggle('hidden', type === 'move_rack');
-        document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'move_rack' && type !== 'in');
+        document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;
     };
 
@@ -939,7 +914,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             quantity: document.getElementById('mv-qty').value,
             from_warehouse_id: document.getElementById('mv-from-warehouse')?.value || null,
             to_warehouse_id: document.getElementById('mv-to-warehouse')?.value || null,
-            from_rack_id: document.getElementById('mv-from-rack')?.value || null,
             to_rack_id: document.getElementById('mv-to-rack')?.value || null,
             purchase_price: document.getElementById('mv-price')?.value || 0,
             notes: document.getElementById('mv-notes').value,
@@ -951,21 +925,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
-            if (data.success) { loadMovementHistory(); document.getElementById('mv-notes').value = ''; }
+            if (data.success) { document.getElementById('mv-notes').value = ''; }
             showToast(data.message || (data.success ? 'Stok berhasil diperbarui' : 'Gagal memproses pergerakan stok'), data.success ? 'success' : 'error');
         } catch(e) { showToast('Error: ' + e.message, 'error'); }
     };
-
-    async function loadMovementHistory() {
-        try {
-            const res = await fetch('/api/warehouse/rack-history');
-            const data = await res.json();
-            const tbody = document.getElementById('mv-history-body');
-            document.getElementById('mv-count').textContent = data.length;
-            if (!data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada perpindahan</td></tr>'; return; }
-            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.old_rack} → ${r.new_rack}</td><td class="px-4 py-2.5">${r.product_name}</td><td class="px-4 py-2.5 text-slate-500">${r.actor}</td></tr>`).join('');
-        } catch(e) { document.getElementById('mv-history-body').innerHTML = '<tr data-tp-ignore><td colspan="4" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat perpindahan</td></tr>'; }
-    }
 
     // ══════════════════════════════════════════════
     //  TAB 3: PENERIMAAN BARANG (BATCH)
@@ -1447,7 +1410,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <div class="flex items-center gap-2 text-[10px] text-slate-500">
                             <span class="font-mono font-semibold">${p.sku}</span>
                             <span>${p.category}</span>
-                            <span>Rak: ${p.rack_code}</span>
+                            <span>Rak: ${activeRack(p).code}</span>
                         </div>
                     </div>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p)}</span>
