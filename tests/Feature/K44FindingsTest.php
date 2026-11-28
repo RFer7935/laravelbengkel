@@ -56,4 +56,22 @@ class K44FindingsTest extends K19StockMoveTest
         $this->assertStringContainsString('function shownStock(p)', $html);
         $this->assertStringContainsString('Stok: ${shownStock(p)}', $html);
     }
+
+    public function test_import_opening_stock_card_label_and_customer_tier_hint(): void
+    {
+        $this->actingAs($this->gudang)->postJson('/api/warehouse/stock-move', [
+            'type' => 'in', 'product_id' => $this->product->id, 'quantity' => 3, 'purchase_price' => 500,
+            'to_warehouse_id' => $this->destWarehouse->id, 'batch_code' => 'STOK-AWAL',
+        ])->assertJson(['success' => true]);
+        $rows = collect(app(\App\Services\StockCardService::class)->getStockCard($this->product->id, $this->destWarehouse->id)['ledger']);
+        $row = $rows->firstWhere('type', 'Stok Awal (Impor)');
+        $this->assertNotNull($row, 'label stok awal impor');
+        $this->assertStringNotContainsString('Batch #', $row['description']);
+
+        $html = file_get_contents(resource_path('views/admin/customer.blade.php'));
+        $this->assertStringContainsString('(tier nonaktif)', $html);
+        $this->assertStringContainsString('PRICE_TIERS[tier] && !PRICE_TIERS[tier].active', $html);
+        $sr = file_get_contents(resource_path('views/warehouse/stock-report.blade.php'));
+        $this->assertStringContainsString('filterTable(); // D7', $sr);
+    }
 }

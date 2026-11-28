@@ -99,8 +99,8 @@ class StockCardService
                 DB::raw('COALESCE(sb.unit_cost, sb.purchase_price) as hpp'),
                 'gr.receipt_number',
                 'sup.name as party_name',
-                DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' ELSE 'Opname Surplus / Stock In' END as type"),
-                DB::raw("CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, 'Batch #', sb.id), ' | Supplier: ', COALESCE(sup.name, '-')) as description")
+                DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok Awal (Impor)' ELSE 'Opname Surplus / Stock In' END as type"),
+                DB::raw("CASE WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok awal dari impor master data' ELSE CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, CONCAT('Batch #', sb.id)), ' | Supplier: ', COALESCE(sup.name, '-')) END as description")
             )
             ->where('sb.product_id', $productId)
             ->where(fn ($q) => $q->whereNull('sb.batch_code')->orWhere('sb.batch_code', 'not like', self::TRF));

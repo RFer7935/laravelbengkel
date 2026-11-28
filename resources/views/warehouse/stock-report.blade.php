@@ -277,7 +277,7 @@
                 document.getElementById('sum-total-value-sell').textContent = 'Rp ' + Math.round(json.summary.total_value_sell).toLocaleString('id-ID');
                 document.getElementById('sum-low-stock').textContent = json.summary.low_stock;
 
-                renderTable(reportData);
+                filterTable(); // D7: terapkan ketikan/filter yang sudah ada saat data tiba, jangan timpa
             } catch (e) {
                 document.getElementById('report-tbody').innerHTML =
                     '<tr data-tp-ignore><td colspan="12" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';

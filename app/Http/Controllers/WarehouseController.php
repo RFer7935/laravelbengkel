@@ -1988,9 +1988,8 @@ class WarehouseController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function ($p) use ($activeWarehouseId, $costBatches) {
-                $stock = $activeWarehouseId
-                    ? (float) $p->stockBatches()->where('warehouse_id', $activeWarehouseId)->sum('quantity_remaining')
-                    : (float) $p->total_stock;
+                // D7: stok dari agregat $costBatches (sudah per gudang aktif) -> tanpa query per produk.
+                $stock = (float) ($costBatches[$p->id]->qty_total ?? 0);
 
                 $costTotal = 0.0;
                 if (isset($costBatches[$p->id])) {
@@ -2583,6 +2582,7 @@ class WarehouseController extends Controller
             'entity_id'          => $entityId,
             'warehouse_id'       => $warehouseId,
             'supplier_id'        => null, // direct stock-in: no associated supplier record
+            'batch_code'         => $request->input('batch_code') === 'STOK-AWAL' ? 'STOK-AWAL' : null, // penanda stok awal impor (kartu stok)
             'purchase_price'     => $unitCost,
             'unit_cost'          => $unitCost,
             'quantity_received'  => $qty,
@@ -3161,7 +3161,7 @@ class WarehouseController extends Controller
                     $cost = (float) ($first['harga_modal'] ?? 0);
                     $resp = $this->storeStockMove(Request::create('/', 'POST', [
                         'type' => 'in', 'product_id' => $product->id, 'quantity' => $qty,
-                        'to_warehouse_id' => $whs[$code]->id, 'purchase_price' => $cost, 'notes' => 'Stok awal impor master',
+                        'to_warehouse_id' => $whs[$code]->id, 'purchase_price' => $cost, 'notes' => 'Stok awal impor master', 'batch_code' => 'STOK-AWAL',
                     ]));
                     if ($resp->getStatusCode() >= 400) {
                         throw new \DomainException('Stok awal gagal: ' . ($resp->getData()->message ?? 'tidak diketahui'));

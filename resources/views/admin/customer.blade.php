@@ -345,9 +345,11 @@
 
         function tierBadgeHtml(tier) {
             tier = parseInt(tier) || 1;
-            const tierName = (PRICE_TIERS[tier] || PRICE_TIERS[1]).label;
+            const inactive = PRICE_TIERS[tier] && !PRICE_TIERS[tier].active; // D4: tier nonaktif tampil sebagai tier efektif (Tier 1)
+            const tierName = inactive ? PRICE_TIERS[1].label : (PRICE_TIERS[tier] || PRICE_TIERS[1]).label;
+            if (inactive) tier = 1;
             const tierColor = tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
-            return `<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">${tierName}</span>`;
+            return `<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">${tierName}</span>${inactive ? '<span class="block text-[9px] text-slate-400 mt-0.5">(tier nonaktif)</span>' : ''}`;
         }
 
         function renderCustomerTable() {
