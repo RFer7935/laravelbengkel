@@ -2071,17 +2071,15 @@ class WarehouseController extends Controller
             });
         }
         $rackTotal = $rackQuery->count();
-        // Rak terisi = rak berbeda yang menampung produk ber-stok (satu query agregat, tanpa muat katalog).
-        $rackFilled = (int) DB::table('products')
-            ->join('stock_batches', 'stock_batches.product_id', '=', 'products.id')
-            ->where('products.product_type', 'product')
-            ->where('products.rack_location_id', '>', 0)
-            ->when($activeWarehouseId, fn ($q) => $q->where('stock_batches.warehouse_id', $activeWarehouseId))
-            ->groupBy('products.id', 'products.rack_location_id')
-            ->havingRaw('SUM(stock_batches.quantity_remaining) > 0')
-            ->pluck('products.rack_location_id')
-            ->unique()
-            ->count();
+        // Rak terisi = rak (dalam cakupan gudang yang sama dengan $rackTotal) yang dipakai di product_racks oleh produk ber-stok di gudang itu.
+        $rackFilled = (int) DB::table('product_racks')
+            ->whereIn('rack_location_id', (clone $rackQuery)->select('id'))
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('stock_batches')
+                ->whereColumn('stock_batches.product_id', 'product_racks.product_id')
+                ->whereColumn('stock_batches.warehouse_id', 'product_racks.warehouse_id')
+                ->where('stock_batches.quantity_remaining', '>', 0))
+            ->distinct()
+            ->count('rack_location_id');
 
         $recentReceivings = GoodsReceiving::with('supplier:id,name', 'items')
             ->when($activeWarehouseId, fn($q) => $q->where('warehouse_id', $activeWarehouseId))
@@ -2594,8 +2592,14 @@ class WarehouseController extends Controller
         ]);
 
         if ($request->to_rack_id) {
-            $product->rack_location_id = $request->to_rack_id;
+            $product->rack_location_id = $request->to_rack_id; // legacy
             $product->save();
+            if ($warehouseId) {
+                \App\Models\ProductRack::updateOrCreate(
+                    ['product_id' => $product->id, 'warehouse_id' => $warehouseId],
+                    ['rack_location_id' => $request->to_rack_id]
+                );
+            }
         }
 
         AuditLog::create([

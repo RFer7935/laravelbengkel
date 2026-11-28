@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use App\Models\ProductRack;
+use App\Models\RackLocation;
 
-class K44FindingsTest extends TestCase
+class K44FindingsTest extends K19StockMoveTest
 {
     public function test_receipt_amounts_never_wrap_and_qty_is_formatted(): void
     {
@@ -23,5 +24,36 @@ class K44FindingsTest extends TestCase
         $this->assertStringContainsString("getElementById('receipt-sim-ticket')", $html);
         $this->assertStringContainsString("receiptPaper() === '58' ? '58mm' : '80mm'", $html);
         $this->assertStringContainsString('bg-slate-50 flex flex-wrap justify-between gap-2', $html);
+    }
+
+    public function test_item_masuk_with_rack_writes_product_racks_for_warehouse(): void
+    {
+        $rack = RackLocation::create(['code' => 'RK-D1', 'entity_id' => $this->destWarehouse->entity_id, 'warehouse_id' => $this->destWarehouse->id]);
+        $this->actingAs($this->gudang)->postJson('/api/warehouse/stock-move', [
+            'type' => 'in', 'product_id' => $this->product->id, 'quantity' => 2, 'purchase_price' => 1000,
+            'to_warehouse_id' => $this->destWarehouse->id, 'to_rack_id' => $rack->id,
+        ])->assertJson(['success' => true]);
+        $this->assertSame($rack->id, ProductRack::where(['product_id' => $this->product->id, 'warehouse_id' => $this->destWarehouse->id])->value('rack_location_id'));
+    }
+
+    public function test_rack_counter_is_scoped_to_active_warehouse(): void
+    {
+        $rA = RackLocation::create(['code' => 'RA', 'entity_id' => $this->sourceWarehouse->entity_id, 'warehouse_id' => $this->sourceWarehouse->id]);
+        $rB = RackLocation::create(['code' => 'RB', 'entity_id' => $this->destWarehouse->entity_id, 'warehouse_id' => $this->destWarehouse->id]);
+        ProductRack::create(['product_id' => $this->product->id, 'warehouse_id' => $this->sourceWarehouse->id, 'rack_location_id' => $rA->id]);
+        $this->actingAs($this->gudang);
+        $all = $this->getJson('/api/warehouse/dashboard-stats')->json();
+        $this->assertSame([1, 2], [$all['rack_filled'], $all['rack_total']]);
+        $b = $this->withSession(['warehouse_active_warehouse_id' => $this->destWarehouse->id])->getJson('/api/warehouse/dashboard-stats')->json();
+        $this->assertSame([0, 1], [$b['rack_filled'], $b['rack_total']]);
+    }
+
+    public function test_dashboard_filters_rack_options_and_uses_active_warehouse_stock(): void
+    {
+        $html = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
+        $this->assertStringContainsString('function refreshToRackOptions()', $html);
+        $this->assertStringContainsString("getElementById('mv-to-warehouse').addEventListener('change', refreshToRackOptions)", $html);
+        $this->assertStringContainsString('function shownStock(p)', $html);
+        $this->assertStringContainsString('Stok: ${shownStock(p)}', $html);
     }
 }

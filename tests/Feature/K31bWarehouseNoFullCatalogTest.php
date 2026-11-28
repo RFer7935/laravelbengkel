@@ -42,9 +42,9 @@ class K31bWarehouseNoFullCatalogTest extends K26SellFromLocationTest
         RackLocation::create(['code' => 'R3', 'warehouse_id' => $this->w1->id]);
         $a = $this->product([$this->w1->id => 5]); $b = $this->product([$this->w1->id => 5]);
         $c = $this->product([$this->w1->id => 0]);
-        $a->update(['rack_location_id' => $r1->id]);
-        $b->update(['rack_location_id' => $r1->id]);
-        $c->update(['rack_location_id' => $r2->id]);
+        foreach ([[$a, $r1], [$b, $r1], [$c, $r2]] as [$p, $r]) {
+            \App\Models\ProductRack::create(['product_id' => $p->id, 'warehouse_id' => $this->w1->id, 'rack_location_id' => $r->id]);
+        }
 
         $s = $this->actingAs($this->user('super_admin', null))->getJson('/api/warehouse/dashboard-stats')->assertOk()->json();
         $this->assertSame(3, $s['rack_total']);
