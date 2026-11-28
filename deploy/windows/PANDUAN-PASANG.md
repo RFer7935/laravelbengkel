@@ -1,6 +1,6 @@
 # Panduan Pasang Bengkel Pro (PC Windows, Docker Desktop)
 
-Aplikasi berjalan di PC ini. Staf membukanya lewat browser dari PC/HP lain di jaringan toko (Wi-Fi/LAN yang sama). Tidak perlu internet untuk dipakai sehari-hari; internet hanya dibutuhkan saat pemasangan pertama (mengunduh bahan) dan saat update.
+Aplikasi berjalan di PC ini. Staf membukanya lewat browser dari PC/HP lain di jaringan toko (Wi-Fi/LAN yang sama). Tidak perlu internet untuk dipakai sehari-hari; internet hanya dibutuhkan saat pemasangan pertama (mengunduh aplikasi) dan saat update.
 
 ## 1. Persiapan (sekali saja)
 1. Pasang **Docker Desktop** (mode WSL2). Buka Docker Desktop sampai statusnya "running".
@@ -26,8 +26,9 @@ Buka browser, ketik `http://<IP-PC-ini>` (contoh `http://192.168.1.20`). Agar al
 - **5-PULIHKAN-DB.bat** mengembalikan data dari satu file backup (akan meminta Anda mengetik YA; data setelah backup itu hilang).
 
 ## 6. Update dari pembuat aplikasi
-1. Ekstrak paket baru ke folder yang sama, pilih timpa. **Jangan hapus `.env` dan folder `backup`.**
-2. Jalankan **6-UPDATE.bat**. Data aman: otomatis di-backup dulu, lalu aplikasi dibangun ulang.
+Aplikasi diunduh dari GitHub Container Registry (lihat **PANDUAN-GHCR.md**, bagian Operator, untuk membuat token dan login pertama).
+1. Jalankan **6-UPDATE.bat**. Data di-backup otomatis, versi terbaru diunduh, lalu aplikasi dinyalakan ulang. **Jangan hapus `.env` dan folder `backup`.**
+2. Kembali ke versi lama atau mengunci versi: **7-GANTI-VERSI.bat**.
 
 ## 7. Masalah umum
 | Gejala | Penyebab / solusi |

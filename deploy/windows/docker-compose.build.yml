@@ -1,0 +1,7 @@
+# Opsional, hanya untuk build lokal/offline dari checkout repo (bukan bagian paket klien):
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/windows/Dockerfile
