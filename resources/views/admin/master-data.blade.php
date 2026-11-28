@@ -324,10 +324,8 @@
 
                             <!-- Rak -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak Gudang</label>
-                                <select id="prod-rak" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                    <option value="">Memuat...</option>
-                                </select>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak per Gudang</label>
+                                <div id="prod-racks" class="space-y-2"><span class="text-xs text-slate-400">Memuat...</span></div>
                             </div>
                             <!-- Satuan / Unit -->
                             <div>
@@ -1096,6 +1094,7 @@
         let products = [];
         let categories = [];
         let rackLocations = [];
+        let warehouseList = [];
         let suppliers = [];
         let brands = [];
         let units = [];
@@ -1124,6 +1123,7 @@
             await Promise.all([
                 loadCategories(),
                 loadRackLocations(),
+                loadWarehouseList(),
                 loadSuppliers(),
                 loadBrands(),
                 loadUnits(),
@@ -1137,7 +1137,7 @@
             // the native <select> already rendered above; degrades gracefully if
             // this script fails to load, since it just never wraps the <select>).
             if (window.SearchableSelect) {
-                ['prod-category', 'prod-brand', 'prod-rak', 'prod-unit', 'bundle-category'].forEach(function (id) {
+                ['prod-category', 'prod-brand', 'prod-unit', 'bundle-category'].forEach(function (id) {
                     const el = document.getElementById(id);
                     if (el) SearchableSelect.enhance(el);
                 });
@@ -1164,6 +1164,12 @@
         async function loadRackLocations() {
             const res = await fetch('/api/rack-locations', { headers: apiHeaders });
             rackLocations = await res.json();
+        }
+
+        async function loadWarehouseList() {
+            const res = await fetch('/api/warehouses', { headers: apiHeaders });
+            warehouseList = (await res.json()).filter(w => w.is_active !== false && w.is_active !== 0)
+                .sort((a, b) => String(a.code).localeCompare(String(b.code)));
         }
 
         async function loadSuppliers() {
@@ -1396,9 +1402,15 @@
                 categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
             // Rack dropdown
-            const rakSelect = document.getElementById('prod-rak');
-            rakSelect.innerHTML = '<option value="">Pilih Rak...</option>' +
-                rackLocations.map(r => `<option value="${r.id}">${r.code} (${r.description || ''})</option>`).join('');
+            // K36: satu pilihan rak per gudang (opsi = rak milik gudang itu saja)
+            document.getElementById('prod-racks').innerHTML = warehouseList.map(w => `
+                <div class="flex items-center gap-2">
+                    <span class="w-40 shrink-0 text-xs font-semibold text-slate-600 truncate" title="${w.name}">${w.name} <span class="text-slate-400">(${w.code})</span></span>
+                    <select data-rack-wh="${w.id}" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">- Tanpa rak -</option>
+                        ${rackLocations.filter(r => String(r.warehouse_id) === String(w.id)).map(r => `<option value="${r.id}">${r.code}${r.description ? ' (' + r.description + ')' : ''}</option>`).join('')}
+                    </select>
+                </div>`).join('') || '<span class="text-xs text-slate-400">Belum ada gudang.</span>';
 
             // Brand dropdown
             const brandSelect = document.getElementById('prod-brand');
@@ -2732,7 +2744,10 @@
 
             document.getElementById('prod-category').value = p.category_id || (p.category ? p.category.id : '');
             document.getElementById('prod-brand').value = p.brand_id || (p.brand ? p.brand.id : '');
-            document.getElementById('prod-rak').value = p.rack_location_id || (p.rack_location ? p.rack_location.id : '');
+            document.querySelectorAll('#prod-racks select[data-rack-wh]').forEach(sel => {
+                const pr = (p.racks || []).find(x => String(x.warehouse_id) === sel.dataset.rackWh);
+                sel.value = pr && pr.rack_location_id ? String(pr.rack_location_id) : '';
+            });
             document.getElementById('prod-unit').value = p.base_unit_id || (p.base_unit ? p.base_unit.id : '');
             if (p.aliases && p.aliases.length > 0) {
                 document.getElementById('prod-alias').value = p.aliases.map(a => a.alias).join(', ');
@@ -2800,7 +2815,8 @@
                 }
             });
             const categoryId = document.getElementById('prod-category').value;
-            const rakId = document.getElementById('prod-rak').value || null;
+            const racksPayload = Array.from(document.querySelectorAll('#prod-racks select[data-rack-wh]'))
+                .map(sel => ({ warehouse_id: parseInt(sel.dataset.rackWh), rack_location_id: sel.value ? parseInt(sel.value) : null }));
             const brandId = document.getElementById('prod-brand').value || null;
             const unitId = document.getElementById('prod-unit').value;
             const alias = document.getElementById('prod-alias').value;
@@ -2837,7 +2853,9 @@
                 category_id: parseInt(categoryId),
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
-                rack_location_id: rakId ? parseInt(rakId) : null,
+                racks: racksPayload,
+                // kolom rak lama (satu per produk) tetap diisi dari rak pertama agar layar lain tidak kosong
+                rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2),
@@ -3423,6 +3441,8 @@
                     (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
+                    (data.rak_diatur ? ' | Rak Diatur: ' + data.rak_diatur + (data.rak_baru ? ' (' + data.rak_baru + ' rak baru)' : '') : '') +
+                    (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, dilewati)' : '') : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
                     (data.new_brands?.length ? ' | Brand Baru: ' + data.new_brands.length : '');
                 
@@ -3487,7 +3507,7 @@
             const totalGroups = masterImportData.group_count || 0;
             const chunkSize = 50;
             let offset = 0;
-            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
+            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, rak_diatur: 0, stok_awal_dibuat: 0, stok_awal_dilewati: 0, stok_awal_tanpa_modal: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
             agg.summary.dilewati = masterImportData.dilewati_baris || 0; // baris yang dilewati sejak pratinjau (nama ambigu)
 
             try {
@@ -3515,13 +3535,18 @@
                         agg.summary.produk_diperbarui += (data.summary.produk_diperbarui || 0);
                         agg.summary.varian_baru += (data.summary.varian_baru || 0);
                         agg.summary.varian_diperbarui += (data.summary.varian_diperbarui || 0);
+                        ['rak_diatur', 'stok_awal_dibuat', 'stok_awal_dilewati', 'stok_awal_tanpa_modal'].forEach(k => { agg.summary[k] += (data.summary[k] || 0); });
                         agg.summary.total_baris = data.summary.total_baris || agg.summary.total_baris;
                     }
                     if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
                     if (Array.isArray(data.clashes)) agg.clashes.push(...data.clashes);
                     agg.message = 'Impor selesai: ' + agg.summary.produk_baru + ' produk baru, ' + agg.summary.produk_diperbarui + ' diperbarui, ' +
                         agg.summary.berhasil + ' baris berhasil, ' + agg.summary.gagal + ' baris gagal' +
-                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '');
+                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '') +
+                        (agg.summary.rak_diatur ? ', ' + agg.summary.rak_diatur + ' rak diatur' : '') +
+                        (agg.summary.stok_awal_dibuat ? ', ' + agg.summary.stok_awal_dibuat + ' stok awal dibuat' : '') +
+                        (agg.summary.stok_awal_dilewati ? ', ' + agg.summary.stok_awal_dilewati + ' stok awal dilewati (sudah ada)' : '') +
+                        (agg.summary.stok_awal_tanpa_modal ? ' (peringatan: ' + agg.summary.stok_awal_tanpa_modal + ' stok awal tanpa harga modal)' : '');
                     offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
                     setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);
                     if (data.done) {
@@ -3541,18 +3566,8 @@
         }
 
         function downloadMasterTemplate() {
-            const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
-                'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'RAK', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
-            
-            const csvContent = headers.join(';') + '\n';
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'template_master_produk.csv';
-            a.click();
-            URL.revokeObjectURL(url);
+            // K36: kolom RAK/STOK AWAL per gudang aktif dibuat server
+            window.location.href = "{{ route('warehouse.import-template') }}";
         }
 
         // ========== D14: Barcode Clash Resolution UI ==========

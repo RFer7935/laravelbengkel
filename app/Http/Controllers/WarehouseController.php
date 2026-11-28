@@ -2820,6 +2820,11 @@ class WarehouseController extends Controller
             'akan_dibuat'       => $analysis['produk_baru'],
             'akan_diperbarui'   => $analysis['produk_diperbarui'],
             'dilewati_baris'    => $analysis['dilewati_baris'],
+            'rak_diatur'        => $analysis['rak_diatur'],
+            'rak_baru'          => $analysis['rak_baru'],
+            'stok_awal_baris'   => $analysis['stok_awal_baris'],
+            'stok_awal_sudah_ada' => $analysis['stok_awal_sudah_ada'],
+            'stok_awal_tanpa_modal' => $analysis['stok_awal_tanpa_modal'],
             'kode_otomatis'     => count(array_unique(array_column(array_filter($rows, fn($r) => $r['kode_otomatis']), 'kode_item'))),
             'masalah'           => $analysis['masalah'],
             'rows'              => $analysis['rows'],
@@ -2896,7 +2901,8 @@ class WarehouseController extends Controller
             $offset = 0;
         }
 
-        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0];
+        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0,
+            'rak_diatur' => 0, 'stok_awal_dibuat' => 0, 'stok_awal_dilewati' => 0, 'stok_awal_tanpa_modal' => 0];
         $clashes = [];
         $errors = [];
         $processedRows = 0;
@@ -2930,7 +2936,8 @@ class WarehouseController extends Controller
 
                 // Resolve RAK (product-level, from first row)
                 $rakCode = trim((string) ($first['rak'] ?? ''));
-                $rackLocationId = $rakCode !== '' ? \App\Models\RackLocation::where('code', $rakCode)->value('id') : null;
+                $legacyRack = $rakCode !== '' ? \App\Models\RackLocation::where('code', $rakCode)->first(['id', 'warehouse_id']) : null;
+                $rackLocationId = $legacyRack?->id;
 
                 // Existing product?
                 $product = \App\Models\Product::where('sku', $sku)->lockForUpdate()->first();
@@ -3064,6 +3071,46 @@ class WarehouseController extends Controller
                     $product->save();
                 }
 
+                // K36: rak per gudang (kolom RAK <KODE>; kolom RAK lama masuk ke gudang pemilik raknya)
+                $whs = $this->importWarehouses();
+                $rackRows = [];
+                foreach (($first['rak_wh'] ?? []) as $code => $rackCode) {
+                    if (isset($whs[$code])) {
+                        $rackRows[$whs[$code]->id] = $this->resolveImportRack($rackCode, $whs[$code]);
+                    }
+                }
+                if ($legacyRack?->warehouse_id && !isset($rackRows[$legacyRack->warehouse_id])) {
+                    $rackRows[$legacyRack->warehouse_id] = $legacyRack->id;
+                }
+                if ($rackRows) {
+                    $now = now();
+                    \App\Models\ProductRack::upsert(
+                        array_map(fn($wid, $rid) => ['product_id' => $product->id, 'warehouse_id' => $wid, 'rack_location_id' => $rid, 'created_at' => $now, 'updated_at' => $now], array_keys($rackRows), $rackRows),
+                        ['product_id', 'warehouse_id'], ['rack_location_id', 'updated_at']
+                    );
+                    \App\Models\Product::where('id', $product->id)->whereNull('rack_location_id')->update(['rack_location_id' => reset($rackRows)]);
+                    $stats['rak_diatur'] += count($rackRows);
+                }
+
+                // K36: stok awal per gudang lewat jalur "Item Masuk" yang sama; sekali saja (gudang yang sudah punya batch dilewati)
+                foreach (($first['stok_awal'] ?? []) as $code => $qty) {
+                    if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
+                    if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
+                        $stats['stok_awal_dilewati']++;
+                        continue;
+                    }
+                    $cost = (float) ($first['harga_modal'] ?? 0);
+                    $resp = $this->storeStockMove(Request::create('/', 'POST', [
+                        'type' => 'in', 'product_id' => $product->id, 'quantity' => $qty,
+                        'to_warehouse_id' => $whs[$code]->id, 'purchase_price' => $cost, 'notes' => 'Stok awal impor master',
+                    ]));
+                    if ($resp->getStatusCode() >= 400) {
+                        throw new \DomainException('Stok awal gagal: ' . ($resp->getData()->message ?? 'tidak diketahui'));
+                    }
+                    $stats['stok_awal_dibuat']++;
+                    if ($cost <= 0) $stats['stok_awal_tanpa_modal']++;
+                }
+
                 // Sync aliases (persamaan) from first row - split comma/;/newline, tiap alias sendiri
                 $aliasParsed = $this->parseAliases($first['persamaan'] ?? '');
                 foreach (($aliasParsed['aliases'] ?? []) as $aliasName) {
@@ -3098,7 +3145,7 @@ class WarehouseController extends Controller
                         'baris' => $er['row_number'] ?? null,
                         'kode_item' => $sku,
                         'nama' => $er['nama_item'] ?? ($first['nama_item'] ?? ''),
-                        'alasan' => 'Gagal memproses baris ini. Periksa data lalu coba lagi.',
+                        'alasan' => $e instanceof \DomainException ? $e->getMessage() : 'Gagal memproses baris ini. Periksa data lalu coba lagi.',
                     ];
                 }
             }
@@ -3119,6 +3166,10 @@ class WarehouseController extends Controller
             'produk_diperbarui'=> $stats['updated'],
             'varian_baru'    => $stats['varian_baru'],
             'varian_diperbarui'=> $stats['varian_diperbarui'],
+            'rak_diatur'     => $stats['rak_diatur'],
+            'stok_awal_dibuat' => $stats['stok_awal_dibuat'],
+            'stok_awal_dilewati' => $stats['stok_awal_dilewati'],
+            'stok_awal_tanpa_modal' => $stats['stok_awal_tanpa_modal'],
         ];
 
         if ($done) {
@@ -3135,6 +3186,9 @@ class WarehouseController extends Controller
         $message = $done
             ? "Impor selesai: {$summary['produk_baru']} produk baru, {$summary['produk_diperbarui']} diperbarui, {$summary['berhasil']} baris berhasil, {$summary['gagal']} baris gagal"
               . ($clashes ? ", " . count($clashes) . " barcode bertindih" : "")
+              . ($stats['rak_diatur'] ? ", {$stats['rak_diatur']} rak diatur" : "")
+              . ($stats['stok_awal_dibuat'] ? ", {$stats['stok_awal_dibuat']} stok awal dibuat" : "")
+              . ($stats['stok_awal_tanpa_modal'] ? " (peringatan: {$stats['stok_awal_tanpa_modal']} stok awal tanpa harga modal)" : "")
             : "Memproses... {$processedGroups}/{$totalGroups} grup";
 
         return response()->json([
@@ -3318,6 +3372,17 @@ class WarehouseController extends Controller
             }
         }
 
+        // K36: kolom "RAK <KODE>" / "STOK AWAL <KODE>" per gudang aktif (kode gudang tak peka huruf besar/kecil)
+        $whCols = ['rak' => [], 'stok' => []];
+        $whKnown = $this->importWarehouses();
+        foreach ($header as $pos => $h) {
+            if (preg_match('/^RAK (.+)$/u', $h, $m) && isset($whKnown[trim($m[1])])) {
+                $whCols['rak'][trim($m[1])] = $pos;
+            } elseif (preg_match('/^STOK AWAL (.+)$/u', $h, $m) && isset($whKnown[trim($m[1])])) {
+                $whCols['stok'][trim($m[1])] = $pos;
+            }
+        }
+
         $parsed = [];
         $rowNumber = 2; // sheet row 1 = header → data starts at row 2
         foreach ($rows as $row) {
@@ -3345,7 +3410,25 @@ class WarehouseController extends Controller
                 $hargaJualParsed = 0.0;
             }
 
+            $rakWh = [];
+            foreach ($whCols['rak'] as $code => $pos) {
+                $v = trim((string) ($row[$pos] ?? ''));
+                if ($v !== '') $rakWh[$code] = $v;
+            }
+            $stokAwal = [];
+            $stokAwalRaw = [];
+            foreach ($whCols['stok'] as $code => $pos) {
+                $v = trim((string) ($row[$pos] ?? ''));
+                if ($v !== '' && $v !== '-') {
+                    $stokAwalRaw[$code] = $v;
+                    $stokAwal[$code] = $this->parseFloatLocalized($v);
+                }
+            }
+
             $parsed[] = [
+                'rak_wh'            => $rakWh,
+                'stok_awal'         => $stokAwal,
+                'stok_awal_raw'     => $stokAwalRaw,
                 'row_number'        => $rowNumber,
                 'kode_otomatis'     => false,
                 'kode_item'         => trim((string) $this->val($row, $idx, 'kode_item')),
@@ -3405,6 +3488,46 @@ class WarehouseController extends Controller
         unset($p);
 
         return $parsed;
+    }
+
+    /** K36: gudang aktif untuk impor, kunci = kode huruf besar. */
+    private ?array $importWhCache = null;
+
+    private function importWarehouses(): array
+    {
+        return $this->importWhCache ??= Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'entity_id', 'code'])
+            ->keyBy(fn($w) => strtoupper(trim($w->code)))->all();
+    }
+
+    /** K36: CSV kosong dengan kolom RAK/STOK AWAL per gudang aktif (urut kode gudang). */
+    public function importTemplate()
+    {
+        $codes = array_keys($this->importWarehouses());
+        $headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP',
+            'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
+            'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
+            'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
+            ...array_map(fn($c) => "STOK AWAL {$c}", $codes)];
+        return response(implode(';', $headers) . "\n", 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="template_master_produk.csv"',
+        ]);
+    }
+
+    /** K36: rak per gudang untuk impor; kode baru dibuat di gudang itu, kode milik gudang lain ditolak. */
+    private function resolveImportRack(string $code, $wh): int
+    {
+        $rack = \App\Models\RackLocation::where('code', $code)->first();
+        if (!$rack) {
+            return \App\Models\RackLocation::create(['code' => $code, 'entity_id' => $wh->entity_id, 'warehouse_id' => $wh->id])->id;
+        }
+        if ($rack->warehouse_id && (int) $rack->warehouse_id !== (int) $wh->id) {
+            throw new \DomainException("Rak '{$code}' sudah dipakai gudang lain ({$wh->code} tidak boleh memakainya).");
+        }
+        if (!$rack->warehouse_id) {
+            $rack->update(['warehouse_id' => $wh->id, 'entity_id' => $rack->entity_id ?? $wh->entity_id]);
+        }
+        return $rack->id;
     }
 
     /** Canonical header aliases matching Indonesian Excel column names (#25). */
@@ -3759,6 +3882,19 @@ class WarehouseController extends Controller
                 ];
             }
 
+            // K36: STOK AWAL <KODE> opsional: tidak terbaca / negatif -> fatal
+            foreach (($r['stok_awal_raw'] ?? []) as $whCode => $rawQty) {
+                $q = $r['stok_awal'][$whCode] ?? null;
+                if ($q === null || $q < 0) {
+                    $masalah[] = [
+                        'baris'  => $r['row_number'],
+                        'kolom'  => "stok_awal_{$whCode}",
+                        'pesan'  => "STOK AWAL {$whCode} baris {$r['row_number']}: '{$rawQty}' " . ($q === null ? 'tidak terbaca sebagai angka.' : 'tidak boleh negatif.'),
+                        'fatal'  => true,
+                    ];
+                }
+            }
+
             $rowsOut[] = array_merge($r, [
                 'produk_baru'   => $isProductNew,
                 'cocok'         => $cocok,
@@ -3795,7 +3931,52 @@ class WarehouseController extends Controller
             }
         }
 
+        // K36: hitung penugasan rak & stok awal (per produk, dari baris pertama; sama seperti saat impor)
+        $whs = $this->importWarehouses();
+        $rakDiatur = 0; $stokBaris = 0; $stokTanpaModal = 0; $stokSudahAda = 0; $rakBaru = [];
+        $stokWanted = [];
+        $rakCodes = [];
+        foreach ($groups as $sku => $itemRows) {
+            $f = $itemRows[0];
+            foreach (($f['rak_wh'] ?? []) as $c => $rc) { $rakCodes[$rc] = true; }
+        }
+        $rakKnown = $rakCodes ? \App\Models\RackLocation::whereIn('code', array_keys($rakCodes))->pluck('warehouse_id', 'code')->all() : [];
+        foreach ($groups as $sku => $itemRows) {
+            $f = $itemRows[0];
+            foreach (($f['rak_wh'] ?? []) as $c => $rc) {
+                $rakDiatur++;
+                if (!array_key_exists($rc, $rakKnown)) $rakBaru[$c . '|' . $rc] = true;
+                elseif ($rakKnown[$rc] && isset($whs[$c]) && (int) $rakKnown[$rc] !== (int) $whs[$c]->id) {
+                    $masalah[] = ['baris' => $f['row_number'], 'kolom' => 'rak_' . $c,
+                        'pesan' => "Rak '{$rc}' sudah dipakai gudang lain; baris ini akan gagal.", 'fatal' => false];
+                }
+            }
+            foreach (($f['stok_awal'] ?? []) as $c => $q) {
+                if ($q !== null && $q > 0 && isset($whs[$c])) {
+                    $stokBaris++;
+                    $stokWanted[$sku][] = $whs[$c]->id;
+                    if (($f['harga_modal'] ?? 0) <= 0) $stokTanpaModal++;
+                }
+            }
+        }
+        if ($stokWanted) {
+            $have = \App\Models\StockBatch::join('products', 'products.id', '=', 'stock_batches.product_id')
+                ->whereIn('products.sku', array_keys($stokWanted))->select('products.sku', 'stock_batches.warehouse_id')->distinct()->get();
+            foreach ($have as $h) {
+                if (in_array((int) $h->warehouse_id, $stokWanted[$h->sku] ?? [])) $stokSudahAda++;
+            }
+        }
+        if ($stokTanpaModal) {
+            $masalah[] = ['baris' => '-', 'kolom' => 'harga_modal',
+                'pesan' => "{$stokTanpaModal} stok awal tanpa harga modal (nilai persediaan Rp 0).", 'fatal' => false];
+        }
+
         return [
+            'rak_diatur'        => $rakDiatur,
+            'rak_baru'          => count($rakBaru),
+            'stok_awal_baris'   => $stokBaris,
+            'stok_awal_sudah_ada' => $stokSudahAda,
+            'stok_awal_tanpa_modal' => $stokTanpaModal,
             'masalah'           => $masalah,
             'produk_baru'       => $produkBaru,
             'produk_diperbarui' => $produkDiperb,

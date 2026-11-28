@@ -15,6 +15,7 @@ class ProductController extends Controller
         'brand',
         'baseUnit',
         'rackLocation.entity',
+        'racks.rack',
         'barcodes',
         'aliases',
         'motorcycleTypes',
@@ -97,6 +98,9 @@ class ProductController extends Controller
             'brand_id' => 'nullable|exists:brands,id',
             'base_unit_id' => 'required|exists:units,id',
             'rack_location_id' => 'nullable|exists:rack_locations,id',
+            'racks' => 'nullable|array',
+            'racks.*.warehouse_id' => 'required|exists:warehouses,id',
+            'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
             'product_type' => 'required|in:product,service',
             'price_tier_1' => 'required|numeric|min:0',
             'price_tier_2' => 'required|numeric|min:0',
@@ -137,7 +141,8 @@ class ProductController extends Controller
         $hpp = $validated['hpp'] ?? null;
         $isOriginal = $validated['is_original'] ?? false;
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
+        $racks = $validated['racks'] ?? null;
+        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
         $validated['hpp_method'] = $validated['hpp_method'] ?? 'fifo';
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
@@ -152,7 +157,9 @@ class ProductController extends Controller
 
         $this->assertNoConversionDuplicatesOrCycles($unitConversions);
 
+        $this->assertRacksValid($racks);
         $product = Product::create($validated);
+        $this->syncRacks($product, $racks);
 
         foreach ($barcodes as $barcode) {
             $product->barcodes()->create(['barcode' => $barcode]);
@@ -290,6 +297,9 @@ class ProductController extends Controller
             'brand_id' => 'nullable|exists:brands,id',
             'base_unit_id' => 'sometimes|exists:units,id',
             'rack_location_id' => 'nullable|exists:rack_locations,id',
+            'racks' => 'nullable|array',
+            'racks.*.warehouse_id' => 'required|exists:warehouses,id',
+            'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
             'product_type' => 'sometimes|in:product,service',
             'price_tier_1' => 'sometimes|numeric|min:0',
             'price_tier_2' => 'sometimes|numeric|min:0',
@@ -333,7 +343,8 @@ class ProductController extends Controller
         $title = array_key_exists('title', $validated) ? $validated['title'] : null;
         $hasTitle = array_key_exists('title', $validated);
 
-        unset($validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
+        $racks = $validated['racks'] ?? null;
+        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
 
         if ($unitConversions !== null) {
             $this->assertNoConversionDuplicatesOrCycles($unitConversions);
@@ -347,9 +358,12 @@ class ProductController extends Controller
             $validated['is_original'] = $isOriginal;
         }
 
+        $this->assertRacksValid($racks);
         if (!empty($validated)) {
             $product->update($validated);
         }
+
+        $this->syncRacks($product, $racks);
 
         if ($barcodes !== null) {
             $product->barcodes()->delete();
@@ -501,6 +515,32 @@ class ProductController extends Controller
         return response()->json(['message' => 'Barcode berhasil dihapus']);
     }
 
+    /** K36: satu rak per gudang; rak harus milik gudang itu, kosong = hapus baris. */
+    private function assertRacksValid(?array $racks): void
+    {
+        foreach ($racks ?? [] as $r) {
+            $rackId = $r['rack_location_id'] ?? null;
+            if ($rackId && !\App\Models\RackLocation::where('id', $rackId)->where('warehouse_id', $r['warehouse_id'])->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['racks' => 'Rak tidak termasuk gudang yang dipilih.']);
+            }
+        }
+    }
+
+    private function syncRacks(Product $product, ?array $racks): void
+    {
+        foreach ($racks ?? [] as $r) {
+            $rackId = $r['rack_location_id'] ?? null;
+            if ($rackId) {
+                \App\Models\ProductRack::updateOrCreate(
+                    ['product_id' => $product->id, 'warehouse_id' => $r['warehouse_id']],
+                    ['rack_location_id' => $rackId]
+                );
+            } else {
+                \App\Models\ProductRack::where('product_id', $product->id)->where('warehouse_id', $r['warehouse_id'])->delete();
+            }
+        }
+    }
+
     private function safeProduct(Product $product, ?Request $request = null): array
     {
         $data = $product->toArray();
@@ -527,9 +567,11 @@ class ProductController extends Controller
             $data = $this->safeProduct($product, $request);
             $rows = $qtyMap->get($product->id, collect());
             $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;
+            $rackByWh = $product->relationLoaded('racks') ? $product->racks->keyBy('warehouse_id') : collect();
             $data['stock_by_warehouse'] = $warehouses->map(fn ($w) => [
                 'warehouse_id' => $w->id,
                 'name' => $w->name,
+                'rack_code' => $rackByWh->get($w->id)?->rack?->code,
                 'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
             ])->values()->all();
             $data['saleable_stock'] = (float) ($myWarehouse

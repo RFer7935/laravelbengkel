@@ -2146,7 +2146,7 @@
             const myWh = window.POS_USER_WAREHOUSE_ID;
             const whChips = (p.stockByWh || []).map(w => {
                 const mine = myWh && String(w.warehouse_id) === String(myWh);
-                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}</span>`;
+                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}${w.rack_code ? ` <span class="font-mono text-slate-500">&middot; ${escHtml(w.rack_code)}</span>` : ''}</span>`;
             }).join('');
             const stockLine = p.isService
                 ? `<span class="font-bold text-indigo-600">Jasa</span>`
@@ -2170,8 +2170,6 @@
                         </div>
                         <div class="flex items-center gap-2 mt-2 text-[11px]">
                             ${stockLine}
-                            <span class="text-slate-300">|</span>
-                            <span class="text-slate-500">Rak: <strong>${escHtml(p.rak || '-')}</strong></span>
                         </div>
                         ${whChips ? `<div class="flex flex-wrap gap-1 mt-1.5">${whChips}</div>` : ''}
                     </div>
