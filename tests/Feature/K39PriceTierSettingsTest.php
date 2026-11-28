@@ -113,4 +113,30 @@ class K39PriceTierSettingsTest extends TestCase
         }
         $this->assertSame(2, SaleItem::count());
     }
+
+    public function test_views_use_custom_labels_and_hide_inactive_tier(): void
+    {
+        $admin = $this->user('super_admin');
+        PriceTiers::save([
+            ['tier' => 1, 'label' => 'LabelSatu', 'active' => true],
+            ['tier' => 2, 'label' => 'LabelDua', 'active' => false],
+            ['tier' => 3, 'label' => 'LabelTiga', 'active' => true],
+            ['tier' => 4, 'label' => 'LabelEmpat', 'active' => true],
+        ]);
+        $this->actingAs($admin);
+        foreach (['/pos-transaction', '/admin/customer', '/admin/catalog', '/admin/master-data'] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertStringContainsString('LabelSatu', $html, $url);
+            $this->assertStringContainsString('LabelTiga', $html, $url);
+            $this->assertStringNotContainsString('Tier 3 - Agen', $html, $url);
+        }
+        $pos = $this->get('/pos-transaction')->getContent();
+        $this->assertStringNotContainsString('id="tab-bengkel"', $pos);
+        $this->assertStringContainsString('id="tab-langganan"', $pos);
+        $cust = $this->get('/admin/customer')->getContent();
+        $this->assertStringNotContainsString('<option value="2">LabelDua', $cust);
+        $this->assertStringContainsString('<option value="3">LabelTiga', $cust);
+        $settings = $this->get('/admin/settings')->assertOk()->getContent();
+        $this->assertStringContainsString('id="tier-label-2"', $settings);
+    }
 }

@@ -98,7 +98,7 @@ class AutoExportCommand extends Command
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Produk');
 
-        $headers = ['No', 'SKU', 'Nama Produk', 'Kategori', 'Brand', 'Satuan', 'Lokasi Rak', 'Tipe', 'Harga Tier 1', 'Harga Tier 2', 'Harga Tier 3', 'Harga Tier 4', 'Stok Total', 'Min Stok'];
+        $headers = ['No', 'SKU', 'Nama Produk', 'Kategori', 'Brand', 'Satuan', 'Lokasi Rak', 'Tipe', ...array_map(fn ($n) => 'Harga ' . \App\Support\PriceTiers::label($n), [1, 2, 3, 4]), 'Stok Total', 'Min Stok'];
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:N1');
 
@@ -190,7 +190,7 @@ class AutoExportCommand extends Command
                 $c->phone ?? '-',
                 $c->address ?? '-',
                 $c->business_type ?? '-',
-                'Tier ' . ($c->price_tier ?? 1),
+                \App\Support\PriceTiers::label((int) ($c->price_tier ?? 1)),
                 $c->sales_count,
             ], null, "A{$row}");
             $row++;

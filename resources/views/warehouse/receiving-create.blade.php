@@ -1,4 +1,5 @@
 @include('partials.head', ['title' => 'Tambah Bon Masuk - Bengkel Pro'])
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -290,6 +291,7 @@
     <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
         // ── Global state ──
         let products = [];
         let suppliers = [];
@@ -1221,21 +1223,21 @@
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Umum (Tier 1)</label>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[1].label} (Harga Jual Umum)</label>
                                 <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 2 (Bengkel)</label>
+                            <div class="${PRICE_TIERS[2].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[2].label}</label>
                                 <input id="swal-new-t2" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 155000">
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 3 (Jual)</label>
+                            <div class="${PRICE_TIERS[3].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[3].label}</label>
                                 <input id="swal-new-t3" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 145000">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 4 (Langganan)</label>
+                            <div class="${PRICE_TIERS[4].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[4].label}</label>
                                 <input id="swal-new-t4" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 135000">
                             </div>
                         </div>
@@ -1263,7 +1265,7 @@
                     if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }
                     if (!categoryId) { Swal.showValidationMessage('Kategori wajib dipilih'); return false; }
                     if (!unitId) { Swal.showValidationMessage('Satuan dasar wajib dipilih'); return false; }
-                    for (const [label, val] of [['Tier 1', t1], ['Tier 2', t2], ['Tier 3', t3], ['Tier 4', t4]]) {
+                    for (const [label, val] of [[1, t1], [2, t2], [3, t3], [4, t4]].filter(([n]) => PRICE_TIERS[n].active).map(([n, v]) => [PRICE_TIERS[n].label, v])) {
                         if (val === '' || isNaN(Number(val)) || Number(val) < 0) {
                             Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
                         }
@@ -1283,9 +1285,9 @@
                         base_unit_id: parseInt(unitId),
                         product_type: 'product',
                         price_tier_1: parseFloat(t1),
-                        price_tier_2: parseFloat(t2),
-                        price_tier_3: parseFloat(t3),
-                        price_tier_4: parseFloat(t4),
+                        price_tier_2: parseFloat(t2) || 0, // K39: tier nonaktif boleh kosong
+                        price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong
+                        price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                     };
                     if (brandId) payload.brand_id = parseInt(brandId);
                     if (rackId) payload.rack_location_id = parseInt(rackId);

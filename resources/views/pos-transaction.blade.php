@@ -1,4 +1,5 @@
 @include('partials.head', ['title' => 'Point of Sale - Bengkel Pro'])
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- SIDEBAR WRAPPERS -->
@@ -224,10 +225,10 @@
 
                     <!-- Tabs -->
                     <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400 whitespace-nowrap -mx-6 px-6 overflow-x-auto">
-                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">Umum</button>
-                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Bengkel</button>
-                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Langganan</button>
-                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Dealer</button>
+                        @if($PT[1]['active'])<button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">{{ $PT[1]['label'] }}</button>@endif
+                        @if($PT[2]['active'])<button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[2]['label'] }}</button>@endif
+                        @if($PT[3]['active'])<button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[3]['label'] }}</button>@endif
+                        @if($PT[4]['active'])<button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[4]['label'] }}</button>@endif
                     </div>
 
                     <!-- Inputs -->
@@ -739,7 +740,10 @@
         // ASUMSI orchestrator — bukan keputusan final pemilik.
         // Satu baris di bawah ini bisa diubah untuk memetakan tab ke tier lain.
         const TAB_TIER = { umum: 1, bengkel: 2, langganan: 3, dealer: 4 };
-        const TIER_LABEL = { 1: 'Umum (Eceran)', 2: 'Bengkel (Grosir)', 3: 'Langganan (Agen)', 4: 'Dealer (Resmi)' };
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
+        const TIER_LABEL = Object.fromEntries(Object.values(PRICE_TIERS).map(t => [t.tier, t.label]));
+        // K39: tier nonaktif dipakai sebagai tier 1 (server juga memaksa begitu)
+        const effTier = (n) => (PRICE_TIERS[n] && PRICE_TIERS[n].active) ? n : 1;
         let activeTier = TAB_TIER.umum; // default: Umum = Tier 1 Eceran
 
         // ── Barcode Scanner Support ──
@@ -776,7 +780,7 @@
                     phone: c.phone || '',
                     address: c.address || '',
                     business_type: c.business_type || 'retail',
-                    tier: parseInt(c.price_tier) || 1,
+                    tier: effTier(parseInt(c.price_tier) || 1),
                     created_at: c.created_at,
                 }));
 
@@ -3031,7 +3035,7 @@
 
             function _syncGlobals(t) {
                 _applyService(t);
-                window.activeTier = t.activeTier || TAB_TIER.umum;
+                window.activeTier = effTier(t.activeTier || TAB_TIER.umum);
                 activeTier = window.activeTier;
                 _applyCustomer(t);
                 selectedMechanic = t.selectedMechanic || null;
