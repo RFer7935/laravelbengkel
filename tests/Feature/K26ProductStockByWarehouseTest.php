@@ -14,8 +14,8 @@ class K26ProductStockByWarehouseTest extends K26SellFromLocationTest
         $this->assertEquals(12500, $row['het_price']);
         $this->assertEquals(5, $row['saleable_stock']);
         $this->assertEquals([
-            ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0],
-            ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0],
+            ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null],
+            ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null],
         ], $row['stock_by_warehouse']);
         $this->assertArrayNotHasKey('hpp', $row);
 
