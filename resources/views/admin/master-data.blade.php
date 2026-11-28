@@ -2913,7 +2913,23 @@
                 }
                 fd.append('image', imageFile);
                 fd.append('_method', method);
-                fetchOpts = { method: 'POST', body: fd };
+                // tanpa header ini server menolak dengan 419 (FormData tidak membawa token otomatis)
+                const uploadHeaders = { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' };
+                if (imageFile.size > 1.5 * 1024 * 1024) {
+                    // foto HP besar: kecilkan di klien agar lolos batas 2 MB
+                    try {
+                        const bmp = await createImageBitmap(imageFile);
+                        const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+                        const cv = document.createElement('canvas');
+                        cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+                        const cx = cv.getContext('2d');
+                        cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); // PNG transparan jangan jadi hitam
+                        cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+                        const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+                        if (blob) fd.set('image', blob, imageFile.name.replace(/\.\w+$/, '') + '.jpg');
+                    } catch (_) { /* biarkan file asli; server yang menilai */ }
+                }
+                fetchOpts = { method: 'POST', headers: uploadHeaders, body: fd };
             } else {
                 fetchOpts = { method: method, headers: apiHeaders, body: JSON.stringify(body) };
             }
@@ -2929,8 +2945,11 @@
                 editId = null;
                 originalBarcodes = [];
             } else {
-                const err = await res.json();
-                showToast(err.message || 'Gagal menyimpan produk.');
+                const err = await res.json().catch(() => ({}));
+                if (res.status === 419) showToast('Sesi berakhir, muat ulang halaman (F5) lalu simpan lagi.');
+                else if (res.status === 413) showToast('Foto terlalu besar. Maksimal 2 MB.');
+                else if (err.errors && err.errors.image) showToast('Foto maksimal 2 MB, format JPG/PNG/WEBP.');
+                else showToast(err.message || 'Gagal menyimpan produk.');
             }
         }
 
