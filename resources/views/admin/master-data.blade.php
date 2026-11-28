@@ -308,6 +308,14 @@
                                 <button type="button" onclick="addBarcodeField()" class="mt-2 text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">+ Tambah Barcode</button>
                             </div>
 
+                            <!-- K51: Tipe Item -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Item</label>
+                                <select id="prod-type" required onchange="toggleProdType()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <option value="product">Barang</option>
+                                    <option value="service">Jasa</option>
+                                </select>
+                            </div>
                             <!-- Kategori -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori</label>
@@ -324,7 +332,7 @@
                             </div>
 
                             <!-- Rak -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak per Gudang</label>
                                 <div id="prod-racks" class="space-y-2"><span class="text-xs text-slate-400">Memuat...</span></div>
                             </div>
@@ -342,12 +350,12 @@
                             </div>
 
                             <!-- Min Stok Alert -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
                                 <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
                             <!-- Pantau Stok Minimum -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="flex items-center gap-2 cursor-pointer">
                                     <input type="checkbox" id="prod-alert-flag" class="w-4 h-4 text-emerald-600 border-slate-300 rounded" checked>
                                     <span class="text-sm text-slate-700">Pantau stok minimum</span>
@@ -1450,6 +1458,7 @@
             if (card.classList.contains('hidden')) {
                 const form = card.querySelector('form');
                 if (form) form.reset();
+                toggleProdType();
                 resetUnitConversionRows();
             }
         }
@@ -2407,7 +2416,7 @@
                     <!-- 9. Harga Jual (price_tier_3 Langganan & price_tier_4 Dealer) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
                     <!-- 10. Tipe Item -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : 'Barang'}</td>
                     <!-- 11. Sistem HPP -->
                     <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>FIFO</td>
                     <!-- 12. Stok Minimum -->
@@ -2629,6 +2638,7 @@
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, price: p.price_tier_1,
+                    isService: p.product_type === 'service',
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
                 }) + `
@@ -2713,6 +2723,12 @@
         let editId = null;
         let originalBarcodes = [];
 
+        // K51: jasa tidak punya stok -> sembunyikan rak/stok minimum
+        function toggleProdType() {
+            const jasa = document.getElementById('prod-type').value === 'service';
+            document.querySelectorAll('.prod-stock-only').forEach(el => el.classList.toggle('hidden', jasa));
+        }
+
         function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
@@ -2761,6 +2777,8 @@
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
+            document.getElementById('prod-type').value = p.product_type === 'service' ? 'service' : 'product';
+            toggleProdType();
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -2847,10 +2865,8 @@
                 return;
             }
 
-            // G5a: the form has no type field — keep the loaded product's type on edit
-            // (sending a hard-coded 'product' turned service items into goods).
-            const editingProduct = editId ? products.find(prod => prod.id == editId) : null;
-            const productType = (editingProduct && editingProduct.product_type) ? editingProduct.product_type : 'product';
+            const productType = document.getElementById('prod-type').value;
+            const isJasa = productType === 'service';
 
             const body = {
                 name,
@@ -2858,7 +2874,7 @@
                 category_id: parseInt(categoryId),
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
-                racks: racksPayload,
+                racks: isJasa ? [] : racksPayload,
                 // kolom rak lama (satu per produk) tetap diisi dari rak pertama agar layar lain tidak kosong
                 rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
@@ -2868,7 +2884,7 @@
                 price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                 het_price: document.getElementById('prod-het').value === '' ? null : parseFloat(document.getElementById('prod-het').value),
                 min_stock_threshold: parseInt(minStock) || 0,
-                is_flagged_for_alert: isAlertFlagged ? '1' : '0',
+                is_flagged_for_alert: (isAlertFlagged && !isJasa) ? '1' : '0',
                 specification: specification || null,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
@@ -3464,6 +3480,7 @@
                     ' | Akan diperbarui: ' + data.akan_diperbarui + 
                     (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
+                    ' | Barang: ' + (data.jumlah_barang || 0) + ' | Jasa: ' + (data.jumlah_jasa || 0) +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.rak_diatur ? ' | Rak Diatur: ' + data.rak_diatur + (data.rak_baru ? ' (' + data.rak_baru + ' rak baru)' : '') : '') +
                     (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, dilewati)' : '') : '') +
