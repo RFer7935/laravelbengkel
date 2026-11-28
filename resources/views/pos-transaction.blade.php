@@ -714,6 +714,7 @@
     </div>
 
     <!-- JS POS Dynamic engine -->
+    <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let products = [];
@@ -2175,36 +2176,17 @@
             const hasImg = !!(p.image_url || (p.image_path && p.image_path.startsWith('http')));
             const imgUrl = p.image_url || (hasImg ? p.image_path : placeholderImg);
             const myWh = window.POS_USER_WAREHOUSE_ID;
-            const whChips = (p.stockByWh || []).map(w => {
-                const mine = myWh && String(w.warehouse_id) === String(myWh);
-                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}${w.rack_code ? ` <span class="font-mono text-slate-500">&middot; ${escHtml(w.rack_code)}</span>` : ''}</span>`;
-            }).join('');
+            const chips = (p.stockByWh || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: myWh && String(w.warehouse_id) === String(myWh) }));
             const stockLine = p.isService
                 ? `<span class="font-bold text-indigo-600">Jasa</span>`
                 : (isOutOfStock
                     ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>`
                     : `<span class="font-bold text-slate-800">Stok: ${escHtml(p.stock)} pcs</span>`);
-            return `
-                <div class="flex gap-3">
-                    <img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">
-                    <div class="flex-1 min-w-0">
-                        <h4 class="text-sm font-bold text-slate-800 truncate">${escHtml(p.name)}</h4>
-                        <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
-                            <span class="font-mono font-bold text-slate-700">${escHtml(p.sku || '-')}</span>
-                            <span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.category || 'Umum')}</span>
-                            ${p.brand ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${escHtml(p.brand)}</span>` : ''}
-                        </div>
-                        <div class="mt-1.5 text-[11px] text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${escHtml(p.barcode || '-')}</strong>${(p.barcodesList || []).length > 1 ? ` <span class="text-slate-400">+${p.barcodesList.length - 1}</span>` : ''}</div>
-                        <div class="flex flex-wrap items-center gap-x-3 mt-1 text-[11px]">
-                            <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${p.hetPrice !== null && p.hetPrice !== undefined ? rpPlain(p.hetPrice) : '-'}</strong></span>
-                            <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${rpPlain(p.t1)}</strong></span>
-                        </div>
-                        <div class="flex items-center gap-2 mt-2 text-[11px]">
-                            ${stockLine}
-                        </div>
-                        ${whChips ? `<div class="flex flex-wrap gap-1 mt-1.5">${whChips}</div>` : ''}
-                    </div>
-                </div>`;
+            return renderProductSummary({
+                imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
+                name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, price: p.t1, stockLine, chips,
+            });
         }
 
         // P2: klik kartu jasa -> tambahkan harga (tier aktif, cadangan tier 1) ke input Biaya Jasa,

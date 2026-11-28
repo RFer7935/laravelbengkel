@@ -461,6 +461,7 @@
         </div>
     </div>
 
+    <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
     // ══════════════════════════════════════════════
@@ -662,15 +663,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     const fmtRp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
 
-    // Chip stok per gudang; kode rak (bila API memberinya lewat stock_breakdown) ditulis setelah qty.
+    // K46: chip semua gudang + rak dari stock_breakdown (gudang aktif disorot) lewat product-card.js.
     function stockChipsHtml(p) {
-        const racks = {};
-        (p.stock_breakdown || []).forEach(b => { if (b.rack_code && b.rack_code !== '-') racks[b.entity_name] = b.rack_code; });
-        return (p.stock_per_entity || []).map(s => {
-            const entName = s.entity_name || s.entity || '-';
-            const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
-            const rack = racks[entName] ? ` <span class="text-slate-400">(${racks[entName]})</span>` : '';
-            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${entName}:</span> ${stPcs}${rack}</span>`;
+        return productChipsFromBreakdown(p.stock_breakdown, activeEntityId).map(c => {
+            const rack = c.rack && c.rack !== '-' ? c.rack : '&ndash;';
+            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; Rak ${rack}</span></span>`;
         }).join('');
     }
 
@@ -765,33 +762,16 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${rk.code})', event)" title="Lihat gambar rak">`
             : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const barcodes = p.barcodes || [];
-        const stockHtml = stockChipsHtml(p);
+        const shown = shownStock(p);
+        const stockLine = (activeEntityId != null && !(shown > 0))
+            ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>${rackImgHtml}`
+            : `<span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>${rackImgHtml}`;
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
-            <div class="flex gap-3">
-                ${imgHtml}
-                <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-slate-800 truncate">${p.name}</h4>
-                    <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
-                        <span class="font-mono font-bold text-slate-700">${p.sku}</span>
-                        <span class="px-1.5 py-0.5 bg-slate-100 rounded">${p.category}</span>
-                        <span class="px-1.5 py-0.5 bg-slate-100 rounded">${p.brand}</span>
-                    </div>
-                    <div class="flex items-center gap-2 mt-1.5 text-[11px]">
-                        <span class="text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${barcodes.length ? barcodes[0] : '-'}</strong>${barcodes.length > 1 ? ' <span class="text-slate-400">+' + (barcodes.length - 1) + '</span>' : ''}</span>
-                        <span class="text-slate-300">|</span>
-                        <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${fmtRp(p.het_price)}</strong></span>
-                        <span class="text-slate-300">|</span>
-                        <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${fmtRp(p.price)}</strong></span>
-                    </div>
-                    <div class="flex items-center gap-2 mt-2 text-[11px]">
-                        <span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>
-                        <span class="text-slate-300">|</span>
-                        <span class="text-slate-500">Rak: <strong>${rk.code}</strong></span>
-                        ${rackImgHtml}
-                    </div>
-                    <div class="flex flex-wrap gap-1 mt-1.5">${stockHtml}</div>
-                </div>
-            </div>
+            ${renderProductSummary({
+                imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand,
+                barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, price: p.price, stockLine,
+                chips: productChipsFromBreakdown(p.stock_breakdown, activeEntityId),
+            })}
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
                 <button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>
@@ -1429,8 +1409,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <div class="flex items-center gap-2 text-[10px] text-slate-500">
                             <span class="font-mono font-semibold">${p.sku}</span>
                             <span>${p.category}</span>
-                            <span>Rak: ${activeRack(p).code}</span>
+                            <span>HET ${fmtRp(p.het_price)}</span>
+                            <span class="font-bold text-emerald-700">Harga Jual ${fmtRp(p.price)}</span>
                         </div>
+                        <div class="flex flex-wrap gap-1 mt-1">${stockChipsHtml(p)}</div>
                     </div>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p)}</span>
                 </div>`;

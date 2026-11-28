@@ -2138,10 +2138,11 @@ class WarehouseController extends Controller
             $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
         }
 
-        $products = $products->orderBy('name')
-            ->limit(50)
-            ->get()
-            ->map(fn($p) => [
+        $products = $products->orderBy('name')->limit(50)->get();
+        // K46: stok+rak semua gudang tanpa query per produk.
+        Product::preloadPageContext($products->pluck('id')->all());
+        try {
+            $products = $products->map(fn($p) => [
                 'id'               => $p->id,
                 'name'             => $p->name,
                 'sku'              => $p->sku,
@@ -2166,7 +2167,10 @@ class WarehouseController extends Controller
                 'stock_breakdown'  => $p->stock_breakdown,
                 'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
-            ]);
+            ])->all();
+        } finally {
+            Product::$pageCtx = null;
+        }
 
         return response()->json($products);
     }
