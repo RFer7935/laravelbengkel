@@ -60,7 +60,9 @@ class DataResetService
         $filename = 'sebelum-kosongkan_' . now()->format('Y-m-d_H-i-s') . '.sql';
         $code = Artisan::call('app:backup-database', ['--filename' => $filename]);
         $backup = $filename . '.gz';
-        if ($code !== 0 || !is_file(storage_path('app/backups/' . $backup))) {
+        $path = storage_path('app/backups/' . $backup);
+        if ($code !== 0 || !\App\Console\Commands\BackupDatabaseCommand::isValidBackup($path)) {
+            @unlink($path); // jangan tinggalkan berkas rusak/1 byte
             throw new \RuntimeException('Backup gagal, data tidak dihapus.');
         }
 
