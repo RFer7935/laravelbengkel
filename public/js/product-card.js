@@ -5,6 +5,8 @@
     const rp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
 
     window.renderProductSummary = function (o) {
+        // K51: jasa = lencana JASA, tanpa stok/rak per gudang
+        if (o.isService) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">JASA</span>' }); }
         const chips = (o.chips || []).map(c => {
             const rack = c.rack && c.rack !== '-' ? esc(c.rack) : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${c.active ? 'text-emerald-800' : 'text-emerald-700'}">${esc(c.name)}:</span> ${esc(c.qty)} <span class="font-mono text-slate-500">&middot; Rak ${rack}</span></span>`;

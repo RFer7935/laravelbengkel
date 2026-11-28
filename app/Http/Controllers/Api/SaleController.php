@@ -372,6 +372,10 @@ class SaleController extends Controller
 
                     // Per-item tax (PPN): exempt products & "none" mode = 0
                     $isExempt = $product && $product->is_tax_exempt;
+                    // K51: baris jasa mengikuti saklar PPN jasa transaksi (sama seperti Biaya Jasa)
+                    if ($product->product_type === 'service' && !($validated['service_taxable'] ?? false)) {
+                        $isExempt = true;
+                    }
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
                     if ($taxMode === 'include') {
                         $itemTaxAmount = $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate));

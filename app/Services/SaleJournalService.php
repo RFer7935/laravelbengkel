@@ -169,6 +169,12 @@ class SaleJournalService
         // - include: subtotal - (tax - service_tax_amount) (remove only goods VAT)
         $revenueGoods = ($taxMode === 'include') ? $subtotal - ($tax - $serviceTaxAmount) : $subtotal;
 
+        // K51: baris jasa (product_type=service) -> Pendapatan Jasa, bukan Pendapatan Jual
+        $svcLines = $sale->items->filter(fn ($it) => $it->product && $it->product->product_type === 'service');
+        $svcSubtotal = (float) $svcLines->sum('subtotal');
+        $svcRevenue = ($taxMode === 'include') ? $svcSubtotal - (float) $svcLines->sum('tax_amount') : $svcSubtotal;
+        $revenueGoods -= $svcRevenue;
+
         $lines = [];
         $i = 1;
 
@@ -271,8 +277,14 @@ class SaleJournalService
         }
 
         // Cr Pendapatan Jual
-        $lines[] = $this->cLine('4-1100', $revenueGoods,
-            'Pendapatan jual ' . $sale->invoice_number, $i++);
+        if ($revenueGoods > 0.004 || $svcRevenue <= 0) {
+            $lines[] = $this->cLine('4-1100', $revenueGoods,
+                'Pendapatan jual ' . $sale->invoice_number, $i++);
+        }
+        if ($svcRevenue > 0) {
+            $lines[] = $this->cLine('4-2000', $svcRevenue,
+                'Pendapatan jasa (item) ' . $sale->invoice_number, $i++);
+        }
 
         // Cr Pendapatan Jasa
         if ($serviceFee > 0) {

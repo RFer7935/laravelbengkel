@@ -402,6 +402,7 @@ class ReportController extends Controller
             ->groupBy('product_id');
 
         $products = Product::select('id', 'sku', 'name', 'min_stock_threshold')
+            ->where('product_type', '!=', 'service') // K51
             ->orderBy('name')
             ->get();
 
