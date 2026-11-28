@@ -82,7 +82,7 @@ class K36RackPerWarehouseTest extends TestCase
     {
         [$e, $w] = $this->wh('Satu', 'WH-1');
         $r = RackLocation::create(['code' => 'R-9', 'entity_id' => $e->id, 'warehouse_id' => $w->id]);
-        $orphan = RackLocation::create(['code' => 'R-0', 'entity_id' => $e->id]);
+        $orphan = RackLocation::create(['code' => 'R-0']); // K42: tanpa entitas/gudang sama sekali
         $p = $this->product(['rack_location_id' => $r->id]);
         $q = $this->product(['rack_location_id' => $orphan->id]);
         DB::table('product_racks')->delete();
