@@ -2138,10 +2138,11 @@ class WarehouseController extends Controller
             $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
         }
 
-        $products = $products->orderBy('name')
-            ->limit(50)
-            ->get()
-            ->map(fn($p) => [
+        $products = $products->orderBy('name')->limit(50)->get();
+        // K46: stok+rak semua gudang tanpa query per produk.
+        Product::preloadPageContext($products->pluck('id')->all());
+        try {
+            $products = $products->map(fn($p) => [
                 'id'               => $p->id,
                 'name'             => $p->name,
                 'sku'              => $p->sku,
@@ -2166,7 +2167,10 @@ class WarehouseController extends Controller
                 'stock_breakdown'  => $p->stock_breakdown,
                 'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
-            ]);
+            ])->all();
+        } finally {
+            Product::$pageCtx = null;
+        }
 
         return response()->json($products);
     }
@@ -2885,6 +2889,8 @@ class WarehouseController extends Controller
             'stok_awal_sudah_ada' => $analysis['stok_awal_sudah_ada'],
             'stok_awal_tanpa_modal' => $analysis['stok_awal_tanpa_modal'],
             'kode_otomatis'     => count(array_unique(array_column(array_filter($rows, fn($r) => $r['kode_otomatis']), 'kode_item'))),
+            'jumlah_barang'     => count(array_filter($ordered, fn($g) => ($g['rows'][0]['tipe_item'] ?? 'product') !== 'service')),
+            'jumlah_jasa'       => count(array_filter($ordered, fn($g) => ($g['rows'][0]['tipe_item'] ?? '') === 'service')),
             'masalah'           => $analysis['masalah'],
             'rows'              => $analysis['rows'],
             'new_categories'    => $analysis['new_categories'],
@@ -3153,6 +3159,7 @@ class WarehouseController extends Controller
 
                 // K36: stok awal per gudang lewat jalur "Item Masuk" yang sama; sekali saja (gudang yang sudah punya batch dilewati)
                 foreach (($first['stok_awal'] ?? []) as $code => $qty) {
+                    if ($first['tipe_item'] === 'service') break; // K51: jasa tidak punya stok
                     if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
                     if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
                         $stats['stok_awal_dilewati']++;
@@ -3451,11 +3458,8 @@ class WarehouseController extends Controller
             }
 
             $tipeItem = strtolower(trim((string) $this->val($row, $idx, 'tipe_item')));
-            if ($tipeItem === 'jasa' || $tipeItem === 'service') {
-                $tipeItem = 'service';
-            } else {
-                $tipeItem = 'product';
-            }
+            // K51: iPOS SRV = jasa; INV/BARANG/PRODUK/kosong/lainnya = barang
+            $tipeItem = in_array($tipeItem, ['srv', 'jasa', 'service'], true) ? 'service' : 'product';
 
             $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
             if ($sistemHpp === '') {
@@ -4011,6 +4015,7 @@ class WarehouseController extends Controller
                 }
             }
             foreach (($f['stok_awal'] ?? []) as $c => $q) {
+                if ($f['tipe_item'] === 'service') break; // K51: jasa tanpa stok
                 if ($q !== null && $q > 0 && isset($whs[$c])) {
                     $stokBaris++;
                     $stokWanted[$sku][] = $whs[$c]->id;

@@ -31,22 +31,21 @@ class NotificationController extends Controller
             ]);
         }
 
-        $alerts = \App\Models\Product::withSum('stockBatches as total_stock', 'quantity_remaining')
+        // D5: satu query agregat (dulu get() semua produk + accessor total_stock per produk = N+1, timeout di 15 rb produk).
+        $alerts = \App\Models\Product::query()
+            ->select('id', 'name', 'sku', 'min_stock_threshold')
+            ->withSum('stockBatches as stock_sum', 'quantity_remaining')
             ->where('is_flagged_for_alert', true)
-            ->get()
-            ->filter(function ($product) {
-                $stock = $product->total_stock ?? 0;
-                return $stock <= $product->min_stock_threshold;
-            })
-            ->map(function ($product) {
-                return [
-                    'id' => $product->id,
-                    'name' => $product->name,
-                    'sku' => $product->sku,
-                    'stock' => (float) ($product->total_stock ?? 0),
-                    'min_stock_threshold' => $product->min_stock_threshold,
-                ];
-            })
+            ->where('product_type', '!=', 'service') // K51: jasa tanpa stok
+            ->havingRaw('COALESCE(stock_sum, 0) <= min_stock_threshold')
+            ->toBase()->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'sku' => $p->sku,
+                'stock' => (float) ($p->stock_sum ?? 0),
+                'min_stock_threshold' => $p->min_stock_threshold,
+            ])
             ->values();
 
         return response()->json([

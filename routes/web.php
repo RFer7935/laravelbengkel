@@ -241,6 +241,8 @@ Route::get('/cashier/receivables', function () {
     // GET+PUT only super_admin — any authenticated user could previously
     // read/overwrite the entire permission matrix.
     Route::middleware(['auth', 'role:super_admin'])->group(function () {
+        Route::get('/admin/data-reset/preview', [\App\Http\Controllers\Admin\DataResetController::class, 'preview']);
+        Route::post('/admin/data-reset', [\App\Http\Controllers\Admin\DataResetController::class, 'reset']);
         Route::get('/api/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
         Route::get('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'getRolePermissions']);
         Route::put('/api/roles/{role}/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'updateRolePermissions']);

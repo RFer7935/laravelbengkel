@@ -47,7 +47,7 @@
             <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
             <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Kolom RAK diisi kode rak. KODE ITEM boleh kosong (dibuat otomatis).</p>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Rak diisi lewat kolom RAK &lt;KODE GUDANG&gt; (contoh: RAK WH-A); kode rak yang belum ada dibuat otomatis. KODE ITEM boleh kosong (dibuat otomatis).</p>
 
                 <!-- File selection row -->
                 <div class="flex items-center gap-3">
@@ -308,6 +308,14 @@
                                 <button type="button" onclick="addBarcodeField()" class="mt-2 text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">+ Tambah Barcode</button>
                             </div>
 
+                            <!-- K51: Tipe Item -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Item</label>
+                                <select id="prod-type" required onchange="toggleProdType()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <option value="product">Barang</option>
+                                    <option value="service">Jasa</option>
+                                </select>
+                            </div>
                             <!-- Kategori -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori</label>
@@ -324,7 +332,7 @@
                             </div>
 
                             <!-- Rak -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak per Gudang</label>
                                 <div id="prod-racks" class="space-y-2"><span class="text-xs text-slate-400">Memuat...</span></div>
                             </div>
@@ -342,12 +350,12 @@
                             </div>
 
                             <!-- Min Stok Alert -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
                                 <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
                             <!-- Pantau Stok Minimum -->
-                            <div>
+                            <div class="prod-stock-only">
                                 <label class="flex items-center gap-2 cursor-pointer">
                                     <input type="checkbox" id="prod-alert-flag" class="w-4 h-4 text-emerald-600 border-slate-300 rounded" checked>
                                     <span class="text-sm text-slate-700">Pantau stok minimum</span>
@@ -549,7 +557,7 @@
                 </div>
 
                 <!-- Product Catalog Grid (mode: gambar) -->
-                <div id="product-view-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                <div id="product-view-grid" class="hidden grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))"><!-- D1: lebar minimum kartu agar chip rak/harga muat -->
                     <!-- Loaded dynamically via JS -->
                 </div>
 
@@ -974,6 +982,7 @@
 </div>
 
     <!-- Reusable UI helpers: searchable selectors (item 2) + row copy/inline-edit (item 1) -->
+    <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/searchable-select.js') }}?v={{ filemtime(public_path('js/searchable-select.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
 
@@ -1301,6 +1310,7 @@
                         '    <div class="font-medium text-slate-800 leading-tight">' + highlightProductMatch(p.name, term) + '</div>' +
                         '    <div class="text-xs text-slate-400 font-mono">' + escapeHtmlProduct(p.sku || '') + '</div>' +
                         '    <div class="text-xs text-slate-400">' + escapeHtmlProduct(cat) + ' \u00b7 ' + escapeHtmlProduct(br) + '</div>' +
+                        '    <div class="flex flex-wrap gap-1 mt-1">' + (p.stock_by_warehouse || []).map(w => '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-600"><span class="text-emerald-700">' + escapeHtmlProduct(w.name) + ':</span> ' + escapeHtmlProduct(w.qty) + ' <span class="font-mono text-slate-500">&middot; Rak ' + escapeHtmlProduct(w.rack_code || '\u2013') + '</span></span>').join('') + '</div>' +
                         '  </div>' +
                         '  <div class="text-right shrink-0">' +
                         '    <div class="text-sm font-semibold text-slate-800">' + fmt(price) + '</div>' +
@@ -1448,6 +1458,7 @@
             if (card.classList.contains('hidden')) {
                 const form = card.querySelector('form');
                 if (form) form.reset();
+                toggleProdType();
                 resetUnitConversionRows();
             }
         }
@@ -2405,7 +2416,7 @@
                     <!-- 9. Harga Jual (price_tier_3 Langganan & price_tier_4 Dealer) -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
                     <!-- 10. Tipe Item -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : 'Barang'}</td>
                     <!-- 11. Sistem HPP -->
                     <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>FIFO</td>
                     <!-- 12. Stok Minimum -->
@@ -2620,20 +2631,21 @@
                 const imgSrc = p.image_url || PLACEHOLDER_IMAGE;
                 const card = document.createElement('div');
                 card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all';
-                card.innerHTML = `
-                    <div class="aspect-square bg-slate-50 cursor-pointer" data-img-preview>
-                        <img src="${imgSrc}" alt="${p.name}" class="w-full h-full object-cover ${p.image_url ? '' : 'opacity-70'}">
-                    </div>
-                    <div class="p-3 space-y-1">
-                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${p.name}</p>
-                        <p class="text-[10px] font-mono text-slate-400">${p.sku || '-'}</p>
-                        <p class="text-xs font-mono font-bold text-emerald-700">${formatRp(p.price_tier_1)}</p>
-                        <div class="flex gap-2 pt-1">
-                            <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
-                            <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
-                        </div>
-                    </div>
-                `;
+                card.className = 'min-w-0 bg-white border border-slate-100 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all';
+                const bcs = (p.barcodes || []).map(b => b.barcode || b);
+                const totalStock = p.total_stock != null ? p.total_stock : 0;
+                card.innerHTML = renderProductSummary({
+                    imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
+                    name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
+                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, price: p.price_tier_1,
+                    isService: p.product_type === 'service',
+                    stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
+                    chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
+                }) + `
+                    <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
+                        <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
+                        <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
+                    </div>`;
                 card.querySelector('[data-img-preview]').addEventListener('click', function () {
                     openImagePreviewModal(imgSrc, p.name);
                 });
@@ -2711,6 +2723,12 @@
         let editId = null;
         let originalBarcodes = [];
 
+        // K51: jasa tidak punya stok -> sembunyikan rak/stok minimum
+        function toggleProdType() {
+            const jasa = document.getElementById('prod-type').value === 'service';
+            document.querySelectorAll('.prod-stock-only').forEach(el => el.classList.toggle('hidden', jasa));
+        }
+
         function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
@@ -2759,6 +2777,8 @@
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
+            document.getElementById('prod-type').value = p.product_type === 'service' ? 'service' : 'product';
+            toggleProdType();
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -2845,10 +2865,8 @@
                 return;
             }
 
-            // G5a: the form has no type field — keep the loaded product's type on edit
-            // (sending a hard-coded 'product' turned service items into goods).
-            const editingProduct = editId ? products.find(prod => prod.id == editId) : null;
-            const productType = (editingProduct && editingProduct.product_type) ? editingProduct.product_type : 'product';
+            const productType = document.getElementById('prod-type').value;
+            const isJasa = productType === 'service';
 
             const body = {
                 name,
@@ -2856,7 +2874,7 @@
                 category_id: parseInt(categoryId),
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
-                racks: racksPayload,
+                racks: isJasa ? [] : racksPayload,
                 // kolom rak lama (satu per produk) tetap diisi dari rak pertama agar layar lain tidak kosong
                 rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
@@ -2866,7 +2884,7 @@
                 price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                 het_price: document.getElementById('prod-het').value === '' ? null : parseFloat(document.getElementById('prod-het').value),
                 min_stock_threshold: parseInt(minStock) || 0,
-                is_flagged_for_alert: isAlertFlagged ? '1' : '0',
+                is_flagged_for_alert: (isAlertFlagged && !isJasa) ? '1' : '0',
                 specification: specification || null,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: unitConversions,
@@ -2899,7 +2917,7 @@
                         if (Array.isArray(v)) {
                             v.forEach((item, i) => {
                                 if (item && typeof item === 'object') {
-                                    Object.entries(item).forEach(([ik, iv]) => fd.append(`${k}[${i}][${ik}]`, iv));
+                                    Object.entries(item).forEach(([ik, iv]) => { if (iv !== null && iv !== undefined) fd.append(`${k}[${i}][${ik}]`, iv); }); // null jadi teks "null" di FormData (D2)
                                 } else {
                                     fd.append(`${k}[${i}]`, item);
                                 }
@@ -2911,7 +2929,23 @@
                 }
                 fd.append('image', imageFile);
                 fd.append('_method', method);
-                fetchOpts = { method: 'POST', body: fd };
+                // tanpa header ini server menolak dengan 419 (FormData tidak membawa token otomatis)
+                const uploadHeaders = { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' };
+                if (imageFile.size > 1.5 * 1024 * 1024) {
+                    // foto HP besar: kecilkan di klien agar lolos batas 2 MB
+                    try {
+                        const bmp = await createImageBitmap(imageFile);
+                        const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+                        const cv = document.createElement('canvas');
+                        cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+                        const cx = cv.getContext('2d');
+                        cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); // PNG transparan jangan jadi hitam
+                        cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+                        const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+                        if (blob) fd.set('image', blob, imageFile.name.replace(/\.\w+$/, '') + '.jpg');
+                    } catch (_) { /* biarkan file asli; server yang menilai */ }
+                }
+                fetchOpts = { method: 'POST', headers: uploadHeaders, body: fd };
             } else {
                 fetchOpts = { method: method, headers: apiHeaders, body: JSON.stringify(body) };
             }
@@ -2927,8 +2961,11 @@
                 editId = null;
                 originalBarcodes = [];
             } else {
-                const err = await res.json();
-                showToast(err.message || 'Gagal menyimpan produk.');
+                const err = await res.json().catch(() => ({}));
+                if (res.status === 419) showToast('Sesi berakhir, muat ulang halaman (F5) lalu simpan lagi.');
+                else if (res.status === 413) showToast('Foto terlalu besar. Maksimal 2 MB.');
+                else if (err.errors && err.errors.image) showToast('Foto maksimal 2 MB, format JPG/PNG/WEBP.');
+                else showToast(err.message || 'Gagal menyimpan produk.');
             }
         }
 
@@ -3443,6 +3480,7 @@
                     ' | Akan diperbarui: ' + data.akan_diperbarui + 
                     (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
+                    ' | Barang: ' + (data.jumlah_barang || 0) + ' | Jasa: ' + (data.jumlah_jasa || 0) +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.rak_diatur ? ' | Rak Diatur: ' + data.rak_diatur + (data.rak_baru ? ' (' + data.rak_baru + ' rak baru)' : '') : '') +
                     (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, dilewati)' : '') : '') +

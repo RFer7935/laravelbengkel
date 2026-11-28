@@ -78,7 +78,13 @@ class ProductController extends Controller
             $query->search($term);
         }
 
-        return response()->json($this->safeProducts($query->limit(50)->get(), $request));
+        $products = $query->limit(50)->get();
+        Product::preloadPageContext($products->pluck('id')->all()); // K46: rak+stok semua gudang tanpa N+1
+        try {
+            return response()->json($this->safeProducts($products, $request));
+        } finally {
+            Product::$pageCtx = null;
+        }
     }
 
     public function show(Request $request, Product $product): JsonResponse
@@ -570,7 +576,7 @@ class ProductController extends Controller
     private function safeProducts($products, ?Request $request = null): array
     {
         // K26: satu query grup untuk seluruh halaman -> stok per gudang (tanpa N+1).
-        $warehouses = \App\Models\Warehouse::orderBy('id')->get(['id', 'name']);
+        $warehouses = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name']);
         $qtyMap = \App\Models\StockBatch::whereIn('product_id', $products->pluck('id'))
             ->where('quantity_remaining', '>', 0)
             ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
