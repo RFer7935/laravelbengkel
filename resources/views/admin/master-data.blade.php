@@ -2920,7 +2920,9 @@
                         const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
                         const cv = document.createElement('canvas');
                         cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
-                        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+                        const cx = cv.getContext('2d');
+                        cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); // PNG transparan jangan jadi hitam
+                        cx.drawImage(bmp, 0, 0, cv.width, cv.height);
                         const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
                         if (blob) fd.set('image', blob, imageFile.name.replace(/\.\w+$/, '') + '.jpg');
                     } catch (_) { /* biarkan file asli; server yang menilai */ }
