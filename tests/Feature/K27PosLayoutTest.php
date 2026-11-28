@@ -42,13 +42,17 @@ class K27PosLayoutTest extends TestCase
     {
         $html = $this->html();
         foreach ([
-            'het_price', 'stock_by_warehouse', 'saleable_stock', 'HET: ', 'Harga Jual: ', 'Habis di lokasi ini',
+            'het_price', 'stock_by_warehouse', 'saleable_stock', 'Habis di lokasi ini',
             'id="catalog-view-grid"', 'id="catalog-view-list"', 'id="catalog-list"', 'pos_catalog_view',
             "case 'F9'", "case 'End'", 'Alt+H', 'id="pos-hint-bar"',
         ] as $hook) {
             $this->assertStringContainsString($hook, $html, "missing hook: $hook");
         }
         $this->assertStringNotContainsString("case 'F5'", $html);
+        // K46: label HET/Harga Jual pindah ke renderer bersama
+        $js = file_get_contents(public_path('js/product-card.js'));
+        $this->assertStringContainsString('HET: ', $js);
+        $this->assertStringContainsString('Harga Jual: ', $js);
     }
 
     public function test_list_table_markup_never_shows_cost(): void

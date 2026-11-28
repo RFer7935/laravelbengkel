@@ -570,7 +570,7 @@ class ProductController extends Controller
     private function safeProducts($products, ?Request $request = null): array
     {
         // K26: satu query grup untuk seluruh halaman -> stok per gudang (tanpa N+1).
-        $warehouses = \App\Models\Warehouse::orderBy('id')->get(['id', 'name']);
+        $warehouses = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name']);
         $qtyMap = \App\Models\StockBatch::whereIn('product_id', $products->pluck('id'))
             ->where('quantity_remaining', '>', 0)
             ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
