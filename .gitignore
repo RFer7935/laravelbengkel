@@ -41,3 +41,4 @@ docs/
 DOKUMENTASI_SISTEM.md
 AGENT-GUIDE.md
 plan
+deploy/windows/init/*.sql.gz

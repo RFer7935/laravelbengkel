@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
     {
         date_default_timezone_set('Asia/Jakarta');
 
-        if (config('app.env') !== 'local' || (request()->getHost() && str_contains(request()->getHost(), 'ngrok'))) {
+        if ((config('app.env') !== 'local' && config('app.force_https')) || (request()->getHost() && str_contains(request()->getHost(), 'ngrok'))) {
             URL::forceScheme('https');
         }
     }

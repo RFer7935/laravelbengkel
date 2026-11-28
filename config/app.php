@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'Asia/Jakarta',
 
+    // false untuk instalasi LAN lewat http (paket Windows); default true = perilaku lama
+    'force_https' => env('APP_FORCE_HTTPS', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
