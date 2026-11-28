@@ -47,7 +47,7 @@
             <!-- E1: Master Import Excel UI Block (always visible, not hidden behind tab) -->
             <div id="master-import-card" class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 space-y-4 hidden">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Impor Master Produk (Excel)</h4>
-                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Kolom RAK diisi kode rak. KODE ITEM boleh kosong (dibuat otomatis).</p>
+                <p class="text-xs text-slate-500">Unggah file Excel/CSV untuk membuat atau perbarui produk massal. Barcode boleh kosong dan bisa dipisah titik koma (;). Kolom PERSAMAAN bisa dipisah koma/titik koma/baris baru (tiap alias disimpan terpisah). Rak diisi lewat kolom RAK &lt;KODE GUDANG&gt; (contoh: RAK WH-A); kode rak yang belum ada dibuat otomatis. KODE ITEM boleh kosong (dibuat otomatis).</p>
 
                 <!-- File selection row -->
                 <div class="flex items-center gap-3">
