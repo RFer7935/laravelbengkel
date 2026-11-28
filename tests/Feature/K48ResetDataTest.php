@@ -23,6 +23,12 @@ class K48ResetDataTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        array_map('unlink', glob(storage_path('app/backups/sebelum-kosongkan_*')) ?: []); // K52: tes tak boleh meninggalkan berkas di backups
+        parent::tearDown();
+    }
+
     private function user(string $role): User
     {
         $this->seed(RoleSeeder::class);
@@ -37,7 +43,7 @@ class K48ResetDataTest extends TestCase
                 return 1;
             }
             @mkdir(storage_path('app/backups'), 0755, true);
-            file_put_contents(storage_path('app/backups/' . $this->option('filename') . '.gz'), 'x');
+            file_put_contents(storage_path('app/backups/' . $this->option('filename') . '.gz'), gzencode('CREATE TABLE t (id int);'));
             return 0;
         });
     }

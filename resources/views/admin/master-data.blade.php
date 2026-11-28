@@ -2901,7 +2901,7 @@
                         if (Array.isArray(v)) {
                             v.forEach((item, i) => {
                                 if (item && typeof item === 'object') {
-                                    Object.entries(item).forEach(([ik, iv]) => fd.append(`${k}[${i}][${ik}]`, iv));
+                                    Object.entries(item).forEach(([ik, iv]) => { if (iv !== null && iv !== undefined) fd.append(`${k}[${i}][${ik}]`, iv); }); // null jadi teks "null" di FormData (D2)
                                 } else {
                                     fd.append(`${k}[${i}]`, item);
                                 }

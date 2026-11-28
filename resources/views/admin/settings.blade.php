@@ -1924,7 +1924,11 @@
                 document.getElementById('reset-password').value = '';
                 document.getElementById('reset-confirm').value = '';
             })
-            .catch(err => { out.textContent = ''; showToast((err.errors && Object.values(err.errors)[0][0]) || err.message || 'Gagal mengosongkan data.'); })
+            .catch(err => {
+                const msg = (err.errors && Object.values(err.errors)[0][0]) || err.message || 'Gagal mengosongkan data.';
+                out.innerHTML = '<p class="font-bold text-rose-600"></p>'; out.firstChild.textContent = msg; // pesan tetap di bawah form
+                showToast(msg);
+            })
             .finally(() => { btn.disabled = false; });
         }
 

@@ -76,6 +76,15 @@ class BackupDatabaseCommand extends Command
         // Remove uncompressed SQL file
         @unlink($sqlPath);
 
+        // D4: file harus gzip sah berisi dump; kalau tidak, hapus dan gagal (jangan tinggalkan berkas 1 byte).
+        if (!self::isValidBackup($gzPath)) {
+            @unlink($gzPath);
+            $this->error('Backup tidak valid (bukan gzip berisi CREATE TABLE), dihapus.');
+            Log::error('Database backup invalid', ['file' => $gzPath]);
+            $this->logAudit('backup_failed', 'File backup tidak valid');
+            return Command::FAILURE;
+        }
+
         $sizeBytes = filesize($gzPath);
         $sizeMb = round($sizeBytes / 1048576, 2);
 
@@ -92,6 +101,22 @@ class BackupDatabaseCommand extends Command
         $this->call('app:cleanup-backups');
 
         return Command::SUCCESS;
+    }
+
+    /** gzip sah yang isinya memuat "CREATE TABLE" (dibaca bertahap, tidak memuat seluruh file). */
+    public static function isValidBackup(string $gzPath): bool
+    {
+        if (!is_file($gzPath) || filesize($gzPath) < 20 || !($h = @gzopen($gzPath, 'rb'))) {
+            return false;
+        }
+        $found = false;
+        $tail = '';
+        while (!gzeof($h) && ($chunk = gzread($h, 262144)) !== false && $chunk !== '') {
+            if (str_contains($tail . $chunk, 'CREATE TABLE')) { $found = true; break; }
+            $tail = substr($chunk, -12);
+        }
+        gzclose($h);
+        return $found;
     }
 
     private function logAudit(string $action, string $details): void
