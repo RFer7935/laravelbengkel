@@ -191,7 +191,7 @@ class K15bServerDataTest extends TestCase
         $this->assertIsArray($breakdown);
 
         foreach ($breakdown as $entry) {
-            $rackCode = $entry['rack_code'];
+            $rackCode = $entry['rack_code'] ?? '-'; // K36: tanpa rak = null
             $this->assertStringNotContainsString('RAK ', $rackCode,
                 "Rack code should not be invented 'RAK X' pattern, got: $rackCode");
             $this->assertTrue(
