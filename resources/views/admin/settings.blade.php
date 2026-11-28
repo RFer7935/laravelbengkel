@@ -59,6 +59,9 @@
                         <button type="button" onclick="switchTab('log-audit')" data-tab="log-audit"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Log Audit</button>
+                        <button type="button" onclick="switchTab('reset-data')" data-tab="reset-data"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-rose-600 hover:bg-rose-50 border border-rose-200">Reset Data</button>
                         <button type="button" onclick="switchTab('pin-void')" data-tab="pin-void"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">PIN Void</button>
@@ -390,6 +393,23 @@
              </section>
 
              <!-- Full Width Section: PIN Otorisasi Void (D10) -->
+             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="reset-data">
+                 <div class="p-6 border-b border-slate-100">
+                     <h3 class="text-sm font-bold text-rose-700 uppercase tracking-wider">Reset Data</h3>
+                     <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Menghapus data permanen. Cadangan database dibuat otomatis lebih dulu; jika gagal, tidak ada yang dihapus. Pengguna, hak akses, akun, pengaturan, dan log audit tetap.</p>
+                 </div>
+                 <div class="p-6 space-y-4 max-w-xl">
+                     <label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" id="reset-people"> Termasuk pelanggan &amp; supplier</label>
+                     <label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" id="reset-products"> Kosongkan produk juga (produk, barcode, bundel, dan data turunannya)</label>
+                     <p class="text-[11px] text-slate-400 font-medium">Selalu dikosongkan: penjualan, retur, penerimaan barang, stok, jurnal, biaya, hutang/piutang, pembayaran, gaji, absensi, pengumuman.</p>
+                     <input type="text" id="reset-confirm" autocomplete="off" placeholder="Ketik KOSONGKAN"
+                         class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-rose-600">
+                     <input type="password" id="reset-password" autocomplete="current-password" placeholder="Password Anda"
+                         class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-rose-600">
+                     <button type="button" id="reset-btn" onclick="runDataReset()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all cursor-pointer">Kosongkan Data</button>
+                     <div id="reset-result" class="text-xs text-slate-700 space-y-2"></div>
+                 </div>
+             </section>
              <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pin-void">
                  <div class="p-6 border-b border-slate-100">
                      <div class="flex justify-between items-center">
@@ -1877,6 +1897,35 @@
             .then(res => res.ok ? res.json() : res.json().then(err => { throw err; }))
             .then(() => showToast('Tier harga berhasil disimpan.'))
             .catch(err => showToast(err.message || 'Gagal menyimpan tier harga.'));
+        }
+
+        function runDataReset() {
+            const products = document.getElementById('reset-products').checked;
+            const people = document.getElementById('reset-people').checked;
+            const confirmation = document.getElementById('reset-confirm').value.trim();
+            const password = document.getElementById('reset-password').value;
+            const out = document.getElementById('reset-result');
+            if (confirmation !== 'KOSONGKAN' || !password) { showToast('Isi KOSONGKAN dan password Anda.'); return; }
+            if (!confirm('Data akan dihapus permanen' + (products ? ' TERMASUK PRODUK' : '') + '. Lanjutkan?')) return;
+            const btn = document.getElementById('reset-btn');
+            btn.disabled = true; out.textContent = 'Membuat cadangan dan mengosongkan data...';
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            fetch('/admin/data-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ products, people, confirmation, password })
+            })
+            .then(res => res.json().then(d => { if (!res.ok) throw d; return d; }))
+            .then(d => {
+                const rows = Object.keys(d.before).map(t => `<tr><td class="pr-4">${t}</td><td class="pr-4 text-right">${d.before[t]}</td><td class="text-right">${d.after[t]}</td></tr>`).join('');
+                out.innerHTML = `<p class="font-bold text-emerald-700">Selesai. Cadangan: storage/app/backups/${d.backup}</p>`
+                    + (d.orphans.length ? `<p class="font-bold text-rose-600">Data yatim: ${d.orphans.join('; ')}</p>` : '')
+                    + `<table class="text-[11px]"><tr><th class="pr-4 text-left">Tabel</th><th class="pr-4">Sebelum</th><th>Sesudah</th></tr>${rows}</table>`;
+                document.getElementById('reset-password').value = '';
+                document.getElementById('reset-confirm').value = '';
+            })
+            .catch(err => { out.textContent = ''; showToast((err.errors && Object.values(err.errors)[0][0]) || err.message || 'Gagal mengosongkan data.'); })
+            .finally(() => { btn.disabled = false; });
         }
 
         function saveTaxSetting() {
