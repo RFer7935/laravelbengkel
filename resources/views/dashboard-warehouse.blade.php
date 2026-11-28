@@ -535,7 +535,8 @@
             attachSelectSearch(document.getElementById('mv-product'), null, document.getElementById('mv-product-search'));
             populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
-            populateSelect('mv-to-rack', rackLocations, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
+            refreshToRackOptions();
+            document.getElementById('mv-to-warehouse').addEventListener('change', refreshToRackOptions);
 
 populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             populateSelect('tr-hf-supplier', suppliers, 'Semua Supplier');
@@ -575,6 +576,12 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         } catch(e) { console.error('Init error:', e); }
     });
 
+    // D1: "Ke Rak" hanya berisi rak milik gudang tujuan (rak tanpa gudang tetap tampil).
+    function refreshToRackOptions() {
+        const wh = document.getElementById('mv-to-warehouse')?.value;
+        const list = wh ? rackLocations.filter(r => r.warehouse_id == null || String(r.warehouse_id) === String(wh)) : rackLocations;
+        populateSelect('mv-to-rack', list, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
+    }
     function populateSelect(id, data, placeholder, labelFn) {
         const sel = document.getElementById(id); if (!sel) return;
         sel.innerHTML = '<option value="">-- ' + placeholder + ' --</option>';
@@ -777,7 +784,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${fmtRp(p.price)}</strong></span>
                     </div>
                     <div class="flex items-center gap-2 mt-2 text-[11px]">
-                        <span class="font-bold text-slate-800">Stok: ${p.total_stock} ${p.base_unit}</span>
+                        <span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>
                         <span class="text-slate-300">|</span>
                         <span class="text-slate-500">Rak: <strong>${rk.code}</strong></span>
                         ${rackImgHtml}
@@ -1360,12 +1367,24 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return `${qty} ${unit}` + (parts ? ` (${parts})` : '');
     }
 
+    // D3: stok yang ditampilkan = stok gudang aktif; agregat hanya bila tak ada gudang aktif.
+    function activeBreakdown(p) {
+        return (p.stock_breakdown || []).find(x => activeEntityId != null && String(x.entity_id) === String(activeEntityId)) || null;
+    }
+    function shownStock(p) {
+        const b = activeBreakdown(p);
+        return b ? (parseFloat(b.base_qty) || 0) : p.total_stock;
+    }
     function formatConvertedStock(p) {
         const breakdown = (p && p.stock_breakdown) || [];
         const first = breakdown[0] || {};
-        const qty = (p && typeof p.total_stock !== 'undefined') ? parseFloat(p.total_stock) || 0 : 0;
+        const qty = p ? (parseFloat(shownStock(p)) || 0) : 0;
         const baseUnit = first.base_unit || (p && p.base_unit_name) || (p && p.base_unit) || 'Pcs';
-        return fmtStockWithConversions(qty, baseUnit, first.conversions || []);
+        // Dus+Pcs dihitung dari angka yang tampil (faktor dari aturan konversi), bukan dari gudang pertama.
+        const conv = (first.conversions || []).map(c => ({
+            ...c, qty: qty >= c.factor ? Math.floor(qty / c.factor) : 0, remainder: Math.round((qty % c.factor) * 1e6) / 1e6,
+        }));
+        return fmtStockWithConversions(qty, baseUnit, conv);
     }
 
     // ══════════════════════════════════════════════
@@ -1402,7 +1421,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             dropdown.innerHTML = headerHtml + autocompleteData.slice(0, 6).map((p, i) => {
                 const imgHtml = renderAutocompleteThumb(p);
-                const stockClass = p.total_stock > 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
+                const stockClass = shownStock(p) > 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
                 return `<div class="ac-item flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer transition-colors ${i === autocompleteData.slice(0,6).length-1 ? 'rounded-b-xl' : ''}" data-index="${i}" onclick="selectAutocompleteItem(${i})">
                     ${imgHtml}
                     <div class="flex-1 min-w-0">

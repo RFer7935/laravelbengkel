@@ -553,7 +553,7 @@
             </div>
             <!-- Thermal Ticket content -->
             <div class="p-6 overflow-y-auto max-h-[450px]" id="receipt-print-area">
-                <div class="border border-slate-200 bg-amber-50/10 p-5 rounded-2xl font-mono text-[11px] text-slate-700 space-y-4 shadow-inner">
+                <div id="receipt-sim-ticket" class="mx-auto max-w-full border border-slate-200 bg-amber-50/10 p-5 rounded-2xl font-mono text-[11px] text-slate-700 space-y-4 shadow-inner">
                     <div class="text-center border-b border-dashed border-slate-300 pb-3">
                         <h2 class="text-sm font-black text-slate-800">BENGKEL PRO V2.0</h2>
                         <p class="text-[9px] text-slate-500">Jl. Raya Bengkel Kustom No. 88, Tangerang</p>
@@ -624,8 +624,8 @@
                 </div>
             </div>
             <!-- Modal Actions -->
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-between gap-2">
-                <div class="flex gap-2">
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap justify-between gap-2">
+                <div class="flex flex-wrap gap-2">
                     <button onclick="closeReceiptModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer">
                         Batal
                     </button>
@@ -1274,13 +1274,18 @@
         function setReceiptPaper(v) {
             try { localStorage.setItem('pos_receipt_paper', v === '58' ? '58' : '80'); } catch (e) {}
             document.querySelectorAll('.receipt-paper-select').forEach(el => { el.value = receiptPaper(); });
+            const sim = document.getElementById('receipt-sim-ticket');
+            if (sim) sim.style.width = receiptPaper() === '58' ? '58mm' : '80mm'; // D5: simulasi mengikuti lebar kertas
         }
+        // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
+        function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
         function receiptPrintCss() {
             const w = receiptPaper() === '58' ? 58 : 80;
             const fs = w === 58 ? 10 : 12;
             return `@page { size: ${w}mm auto; margin: 0 }
                     body { font-family: 'Courier New', monospace; font-size: ${fs}px; width: ${w}mm; margin: 0; padding: ${w === 58 ? 4 : 8}px; box-sizing: border-box; }
-                    td { word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }`;
+                    td { word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }
+                    td + td, .rec-nw { white-space: nowrap; word-break: normal; overflow-wrap: normal; }`;
         }
         document.addEventListener('DOMContentLoaded', () => setReceiptPaper(receiptPaper()));
 
@@ -1328,7 +1333,10 @@
                 </table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
-                    ${document.getElementById('rec-items-list').innerHTML.replace(/<div class="space-y-0\.5">/g, '<tr><td colspan="2">').replace(/<\/div>/g, '</td></tr>').replace(/<div class="flex justify-between font-bold text-slate-800">/g, '').replace(/<div class="flex justify-between text-\[9px\] text-slate-500">/g, '<tr><td style="font-size:10px;color:#666" colspan="2">').replace(/<span>/g, '<td>').replace(/<\/span>/g, '</td>')}
+                    ${Array.from(document.getElementById('rec-items-list').children).map(row => {
+                        const top = row.children[0].children, sub = row.children[1].children;
+                        return `<tr><td colspan="2">${top[0].innerText}</td></tr><tr><td class="rec-nw" style="font-size:10px;color:#666">${sub[0].innerText}</td><td class="text-right">${top[1].innerText}</td></tr>` + (sub[1] ? `<tr><td colspan="2" style="font-size:10px;color:#666">${sub[1].innerText}</td></tr>` : '');
+                    }).join('')}
                 </table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
@@ -1356,8 +1364,8 @@
         function buildSaleReceiptHtml(sale) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             const itemsHtml = (sale.items || []).map(item => `
-                <tr><td>${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
-                <tr><td style="font-size:10px;color:#666">${item.quantity} Pcs x ${formatRp(item.unit_price)}</td><td class="text-right"></td></tr>
+                <tr><td colspan="2">${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
+                <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(item.quantity)} x ${formatRp(item.unit_price)}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
             `).join('');
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             return `
@@ -2679,7 +2687,7 @@
                         <span>${formatRp(itemSub)}</span>
                     </div>
                     <div class="flex justify-between text-[9px] text-slate-500">
-                        <span>${item.qty} Pcs x ${formatRp(item.price)}</span>
+                        <span>${fmtQty(item.qty)} x ${formatRp(item.price)}</span>
                         ${itemDiscountRp(item) > 0 ? `<span>Disc: -${formatRp(itemDiscountRp(item))}</span>` : ''}
                     </div>
                 `;
