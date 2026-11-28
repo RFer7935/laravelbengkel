@@ -1,4 +1,5 @@
 @include('partials.head', ['title' => 'Point of Sale - Bengkel Pro'])
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- SIDEBAR WRAPPERS -->
@@ -224,10 +225,10 @@
 
                     <!-- Tabs -->
                     <div class="flex border-b border-slate-100 mb-5 text-xs font-bold text-slate-400 whitespace-nowrap -mx-6 px-6 overflow-x-auto">
-                        <button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">Umum</button>
-                        <button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Bengkel</button>
-                        <button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Langganan</button>
-                        <button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">Dealer</button>
+                        @if($PT[1]['active'])<button id="tab-umum" onclick="switchPriceTier('umum')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none transition-colors">{{ $PT[1]['label'] }}</button>@endif
+                        @if($PT[2]['active'])<button id="tab-bengkel" onclick="switchPriceTier('bengkel')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[2]['label'] }}</button>@endif
+                        @if($PT[3]['active'])<button id="tab-langganan" onclick="switchPriceTier('langganan')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[3]['label'] }}</button>@endif
+                        @if($PT[4]['active'])<button id="tab-dealer" onclick="switchPriceTier('dealer')" class="flex-1 shrink-0 pb-2.5 pl-4 pr-4 border-b-2 border-transparent text-slate-500 focus:outline-none hover:text-slate-600 transition-colors">{{ $PT[4]['label'] }}</button>@endif
                     </div>
 
                     <!-- Inputs -->
@@ -633,6 +634,7 @@
                         Pratinjau (belum tersimpan)
                     </button>
                 </div>
+                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="submitReceiptCheckout()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -653,6 +655,7 @@
             <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
                 <button onclick="closeSalePreview()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
+                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
             </div>
         </div>
@@ -739,7 +742,10 @@
         // ASUMSI orchestrator — bukan keputusan final pemilik.
         // Satu baris di bawah ini bisa diubah untuk memetakan tab ke tier lain.
         const TAB_TIER = { umum: 1, bengkel: 2, langganan: 3, dealer: 4 };
-        const TIER_LABEL = { 1: 'Umum (Eceran)', 2: 'Bengkel (Grosir)', 3: 'Langganan (Agen)', 4: 'Dealer (Resmi)' };
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
+        const TIER_LABEL = Object.fromEntries(Object.values(PRICE_TIERS).map(t => [t.tier, t.label]));
+        // K39: tier nonaktif dipakai sebagai tier 1 (server juga memaksa begitu)
+        const effTier = (n) => (PRICE_TIERS[n] && PRICE_TIERS[n].active) ? n : 1;
         let activeTier = TAB_TIER.umum; // default: Umum = Tier 1 Eceran
 
         // ── Barcode Scanner Support ──
@@ -776,7 +782,7 @@
                     phone: c.phone || '',
                     address: c.address || '',
                     business_type: c.business_type || 'retail',
-                    tier: parseInt(c.price_tier) || 1,
+                    tier: effTier(parseInt(c.price_tier) || 1),
                     created_at: c.created_at,
                 }));
 
@@ -1261,6 +1267,23 @@
             }
         }
 
+        // K38: lebar kertas struk 58/80 mm, diingat per perangkat; @page agar browser tidak mencetak A4.
+        function receiptPaper() {
+            try { return localStorage.getItem('pos_receipt_paper') === '58' ? '58' : '80'; } catch (e) { return '80'; }
+        }
+        function setReceiptPaper(v) {
+            try { localStorage.setItem('pos_receipt_paper', v === '58' ? '58' : '80'); } catch (e) {}
+            document.querySelectorAll('.receipt-paper-select').forEach(el => { el.value = receiptPaper(); });
+        }
+        function receiptPrintCss() {
+            const w = receiptPaper() === '58' ? 58 : 80;
+            const fs = w === 58 ? 10 : 12;
+            return `@page { size: ${w}mm auto; margin: 0 }
+                    body { font-family: 'Courier New', monospace; font-size: ${fs}px; width: ${w}mm; margin: 0; padding: ${w === 58 ? 4 : 8}px; box-sizing: border-box; }
+                    td { word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }`;
+        }
+        document.addEventListener('DOMContentLoaded', () => setReceiptPaper(receiptPaper()));
+
         // ── Reprint Receipt ──
         function reprintReceipt() {
             // Trigger browser print
@@ -1280,7 +1303,7 @@
             printWin.document.write(`
                 <html><head><title>Pratinjau Struk (belum tersimpan)</title>
                 <style>
-                    body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                    ${receiptPrintCss()}
                     table { width: 100%; border-collapse: collapse; }
                     td { padding: 2px 0; }
                     .text-right { text-align: right; }
@@ -1402,7 +1425,7 @@
                     printWin.document.write(`
                         <html><head><title>Cetak Ulang - ${sale.invoice_number || sale.id}</title>
                         <style>
-                            body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 10px; }
+                            ${receiptPrintCss()}
                             table { width: 100%; border-collapse: collapse; }
                             td { padding: 2px 0; }
                             .text-right { text-align: right; }
@@ -2146,7 +2169,7 @@
             const myWh = window.POS_USER_WAREHOUSE_ID;
             const whChips = (p.stockByWh || []).map(w => {
                 const mine = myWh && String(w.warehouse_id) === String(myWh);
-                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}</span>`;
+                return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${mine ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${mine ? 'text-emerald-800' : 'text-emerald-700'}">${escHtml(w.name)}:</span> ${escHtml(w.qty)}${w.rack_code ? ` <span class="font-mono text-slate-500">&middot; ${escHtml(w.rack_code)}</span>` : ''}</span>`;
             }).join('');
             const stockLine = p.isService
                 ? `<span class="font-bold text-indigo-600">Jasa</span>`
@@ -2170,8 +2193,6 @@
                         </div>
                         <div class="flex items-center gap-2 mt-2 text-[11px]">
                             ${stockLine}
-                            <span class="text-slate-300">|</span>
-                            <span class="text-slate-500">Rak: <strong>${escHtml(p.rak || '-')}</strong></span>
                         </div>
                         ${whChips ? `<div class="flex flex-wrap gap-1 mt-1.5">${whChips}</div>` : ''}
                     </div>
@@ -3031,7 +3052,7 @@
 
             function _syncGlobals(t) {
                 _applyService(t);
-                window.activeTier = t.activeTier || TAB_TIER.umum;
+                window.activeTier = effTier(t.activeTier || TAB_TIER.umum);
                 activeTier = window.activeTier;
                 _applyCustomer(t);
                 selectedMechanic = t.selectedMechanic || null;

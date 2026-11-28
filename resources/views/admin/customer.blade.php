@@ -1,4 +1,5 @@
 @include('partials.head', ['title' => 'Data Pelanggan - Bengkel Pro'])
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -64,10 +65,9 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tingkat Matriks Harga (Price Tier)</label>
                                 <select id="cust-tier" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                    <option value="1">Tier 1: Eceran (Umum)</option>
-                                    <option value="2">Tier 2: Grosir (Semi-Grosir)</option>
-                                    <option value="3">Tier 3: Agen (Bengkel Rekanan)</option>
-                                    <option value="4">Tier 4: Dealer Resmi (Korporat)</option>
+                                    @foreach($PT as $t)
+                                        @if($t['active'])<option value="{{ $t['tier'] }}">{{ $t['label'] }}</option>@endif
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="sm:col-span-2">
@@ -145,6 +145,7 @@
     <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
         const API_BASE = '/api/customers';
         let customers = [];
         let selectedCustomerId = null;
@@ -251,7 +252,7 @@
             document.getElementById('cust-phone').value = customer.phone || '';
             document.getElementById('cust-address').value = customer.address || '';
             document.getElementById('cust-business-type').value = customer.business_type || 'retail';
-            document.getElementById('cust-tier').value = customer.price_tier || 1;
+            document.getElementById('cust-tier').value = (PRICE_TIERS[customer.price_tier]?.active ? customer.price_tier : 1);
 
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -344,7 +345,7 @@
 
         function tierBadgeHtml(tier) {
             tier = parseInt(tier) || 1;
-            const tierName = tier === 4 ? 'Tier 4 - Dealer' : (tier === 3 ? 'Tier 3 - Agen' : (tier === 2 ? 'Tier 2 - Grosir' : 'Tier 1 - Eceran'));
+            const tierName = (PRICE_TIERS[tier] || PRICE_TIERS[1]).label;
             const tierColor = tier === 4 ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : (tier === 3 ? 'bg-sky-50 text-sky-700 border-sky-100' : (tier === 2 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-50 text-slate-600 border-slate-200'));
             return `<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${tierColor}">${tierName}</span>`;
         }
@@ -405,12 +406,7 @@
             { value: 'langganan', label: 'Langganan' },
             { value: 'dealer', label: 'Dealer' },
         ]);
-        TableRowTools.setOptions('customerPriceTiers', [
-            { value: '1', label: 'Tier 1: Eceran' },
-            { value: '2', label: 'Tier 2: Grosir' },
-            { value: '3', label: 'Tier 3: Agen' },
-            { value: '4', label: 'Tier 4: Dealer' },
-        ]);
+        TableRowTools.setOptions('customerPriceTiers', Object.values(PRICE_TIERS).filter(t => t.active).map(t => ({ value: String(t.tier), label: t.label })));
 
         document.getElementById('customer-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const idx = customers.findIndex(c => c.id == e.detail.recordId);

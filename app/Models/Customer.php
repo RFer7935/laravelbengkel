@@ -55,7 +55,7 @@ class Customer extends Model
 
     public function getTierLabelAttribute(): string
     {
-        return self::PRICE_TIERS[$this->price_tier] ?? 'Unknown';
+        return \App\Support\PriceTiers::label((int) $this->price_tier);
     }
 
     public function getBusinessTypeLabelAttribute(): string

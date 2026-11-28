@@ -15,6 +15,18 @@ class RackLocation extends Model
 
     protected $appends = ['image_url'];
 
+    // K42: entity_id dan warehouse_id selalu sinkron; isi yang kosong dari pasangannya.
+    protected static function booted(): void
+    {
+        static::saving(function (self $rack) {
+            if ($rack->entity_id && !$rack->warehouse_id) {
+                $rack->warehouse_id = Warehouse::where('entity_id', $rack->entity_id)->orderBy('id')->value('id');
+            } elseif ($rack->warehouse_id && !$rack->entity_id) {
+                $rack->entity_id = Warehouse::where('id', $rack->warehouse_id)->value('entity_id');
+            }
+        });
+    }
+
     public function getImageUrlAttribute(): ?string
     {
         if (!$this->image_path) {

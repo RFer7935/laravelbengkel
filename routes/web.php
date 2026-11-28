@@ -67,9 +67,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('role:permission:module_rak')->group(function () {
-        Route::get('/warehouse/rack', function () {
-            return view('warehouse.rack');
-        })->name('warehouse.rack');
+        Route::get('/warehouse/transfer', function () {
+            return view('warehouse.transfer');
+        })->name('warehouse.transfer');
+        Route::redirect('/warehouse/rack', '/warehouse/transfer')->name('warehouse.rack');
     });
 
     Route::middleware('role:permission:module_stok_opname')->group(function () {
@@ -102,6 +103,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
             Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
+            Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
             Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
@@ -122,6 +124,7 @@ Route::middleware(['auth'])->group(function () {
             // Roles that pass: super_admin, gudang (both have module_master_data permission)
             // pegawai has module_gudang but NOT module_master_data, so cannot access import routes
             Route::middleware('role:permission:module_master_data')->post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
+            Route::middleware('role:permission:module_master_data')->get('/import-template', [\App\Http\Controllers\WarehouseController::class, 'importTemplate'])->name('warehouse.import-template');
             Route::middleware('role:permission:module_master_data')->post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
             // D14: Resolve barcode clashes from import
             Route::middleware('role:permission:module_master_data')->post('/import-excel-clashes', [\App\Http\Controllers\WarehouseController::class, 'resolveBarcodeClashes']);
@@ -503,6 +506,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::put('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'updateAccount']);
         Route::delete('accounting/accounts/{id}', [\App\Http\Controllers\Api\AccountingController::class, 'destroyAccount']);
     });
+
+    // ===== Tier harga (K39): baca semua peran login, tulis admin =====
+    Route::get('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'index']);
+    Route::put('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'update'])->middleware('role:super_admin');
 
     // ===== Tax Settings (global PPN rate) =====
     // READ is permission-protected; WRITE is super_admin-only.

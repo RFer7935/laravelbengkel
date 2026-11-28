@@ -1,4 +1,5 @@
 @include('partials.head', ['title' => 'Tambah Bon Masuk - Bengkel Pro'])
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -135,13 +136,6 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Hasil Konversi</label>
                         <input type="text" id="hasil_konversi" value="" readonly
                             class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-500">
-                    </div>
-
-                    <!-- 5. Lokasi Simpan / Rak -->
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Lokasi Rak</label>
-                        <select id="rak_select" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                        </select>
                     </div>
                 </div>
 
@@ -290,6 +284,7 @@
     <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+        const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
         // ── Global state ──
         let products = [];
         let suppliers = [];
@@ -367,7 +362,6 @@
                 populateSelect('prod_select', products, 'Cari produk di kotak di atas', prodLabel);
                 attachSelectSearch(document.getElementById('prod_select'), 'w-full mb-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600');
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
-                populateSelect('rak_select', rackLocations, 'Pilih Rak', (r) => r.code + (r.description ? ' - ' + r.description : ''));
 
                 // ── Warehouse buttons ──
                 const warehousesDiv = document.getElementById('entitas_tabs');
@@ -642,9 +636,9 @@
             calculateConversion();
         }
 
-        // Harga beli terakhir per satuan terpilih = harga per satuan dasar x faktor satuan.
+        // Harga beli awal per satuan terpilih = HET per satuan dasar x faktor satuan (lalu dipotong POT 1-4).
         function prefillHargaBeli(p) {
-            const base = parseFloat(p?.last_purchase_price_base) || 0;
+            const base = parseFloat(p?.het_price) || 0;
             const unitId = document.getElementById('satuan_masuk').value;
             const f = p && unitId ? getConversionFactor(p, unitId) : 1;
             document.getElementById('harga_beli').value = Math.round(base * (f ?? 1) * 100) / 100;
@@ -736,7 +730,6 @@
                     <td class="px-3 py-3 font-mono text-slate-500">${item.sku}</td>
                     <td class="px-3 py-3">
                         <div class="font-bold text-slate-800">${item.prodName}</div>
-                        <div class="text-[10px] text-slate-400 mt-0.5">Rak: ${item.rakCode}</div>
                     </td>
                     <td class="px-3 py-3">${meta.brand}</td>
                     <td class="px-3 py-3">${meta.category}</td>
@@ -829,8 +822,8 @@
                 convQty = qty * factor;
             }
 
-            const rackId = document.getElementById('rak_select').value;
-            const rack = rackLocations.find(r => r.id == rackId);
+            const rackId = '';
+            const rack = null;
             const batchCode = document.getElementById('kode_batch').value;
             const warehouseId = document.getElementById('warehouse_pemilik').value;
             const hargaBeli = parseFloat(document.getElementById('harga_beli').value) || 0;
@@ -981,7 +974,6 @@
                             second_discount_percent: item.secondDiscountPercent ?? 0,
                             third_discount_percent: item.thirdDiscountPercent ?? 0,
                             fourth_discount_percent: item.fourthDiscountPercent ?? 0,
-                            rack_location_id: item.rakId ? parseInt(item.rakId) : null,
                             sort_order: idx,
                         }))
                     })
@@ -1167,7 +1159,6 @@
             const categoryOptions = categoriesCache.map(c => '<option value="' + escHtml(c.id) + '">' + escHtml(c.name) + '</option>').join('');
             const brandOptions = brandsCache.map(b => '<option value="' + escHtml(b.id) + '">' + escHtml(b.name) + '</option>').join('');
             const unitOptions = units.map(u => '<option value="' + escHtml(u.id) + '">' + escHtml(u.abbreviation) + '</option>').join('');
-            const rackOptions = (rackLocations || []).map(r => '<option value="' + escHtml(r.id) + '">' + escHtml(r.code) + '</option>').join('');
 
             const { isConfirmed, value: result } = await Swal.fire({
                 title: 'Item Baru',
@@ -1211,31 +1202,24 @@
                                     ${brandOptions}
                                 </select>
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Rak (opsional)</label>
-                                <select id="swal-new-rak" class="swal2-select !m-0 !w-full">
-                                    <option value="">Tanpa Rak</option>
-                                    ${rackOptions}
-                                </select>
-                            </div>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Umum (Tier 1)</label>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[1].label} (Harga Jual Umum)</label>
                                 <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 2 (Bengkel)</label>
+                            <div class="${PRICE_TIERS[2].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[2].label}</label>
                                 <input id="swal-new-t2" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 155000">
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 3 (Jual)</label>
+                            <div class="${PRICE_TIERS[3].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[3].label}</label>
                                 <input id="swal-new-t3" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 145000">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Tier 4 (Langganan)</label>
+                            <div class="${PRICE_TIERS[4].active ? '' : 'hidden'}">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[4].label}</label>
                                 <input id="swal-new-t4" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 135000">
                             </div>
                         </div>
@@ -1253,7 +1237,6 @@
                     const categoryId = document.getElementById('swal-new-category').value;
                     const brandId = document.getElementById('swal-new-brand').value;
                     const unitId = document.getElementById('swal-new-unit').value;
-                    const rackId = document.getElementById('swal-new-rak').value;
                     const t1 = document.getElementById('swal-new-t1').value;
                     const t2 = document.getElementById('swal-new-t2').value;
                     const t3 = document.getElementById('swal-new-t3').value;
@@ -1263,7 +1246,7 @@
                     if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }
                     if (!categoryId) { Swal.showValidationMessage('Kategori wajib dipilih'); return false; }
                     if (!unitId) { Swal.showValidationMessage('Satuan dasar wajib dipilih'); return false; }
-                    for (const [label, val] of [['Tier 1', t1], ['Tier 2', t2], ['Tier 3', t3], ['Tier 4', t4]]) {
+                    for (const [label, val] of [[1, t1], [2, t2], [3, t3], [4, t4]].filter(([n]) => PRICE_TIERS[n].active).map(([n, v]) => [PRICE_TIERS[n].label, v])) {
                         if (val === '' || isNaN(Number(val)) || Number(val) < 0) {
                             Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
                         }
@@ -1283,12 +1266,11 @@
                         base_unit_id: parseInt(unitId),
                         product_type: 'product',
                         price_tier_1: parseFloat(t1),
-                        price_tier_2: parseFloat(t2),
-                        price_tier_3: parseFloat(t3),
-                        price_tier_4: parseFloat(t4),
+                        price_tier_2: parseFloat(t2) || 0, // K39: tier nonaktif boleh kosong
+                        price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong
+                        price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                     };
                     if (brandId) payload.brand_id = parseInt(brandId);
-                    if (rackId) payload.rack_location_id = parseInt(rackId);
                     if (barcodesFinal.length > 0) payload.barcodes = barcodesFinal;
 
                     // POST to API
@@ -1573,9 +1555,8 @@
             const batchCode = 'BCH-' + (prod.sku || 'XXX') + '-' + whCode + '-' + dateStr;
 
             // Rack: use currently selected rack from form
-            const rakSelect = document.getElementById('rak_select');
-            const rackId = rakSelect ? rakSelect.value : '';
-            const rack = rackId ? rackLocations.find(r => r.id == rackId) : null;
+            const rackId = '';
+            const rack = null;
 
             // Compute TRUE converted quantity (qty in base unit) using same factor helper
             const convFactor = getConversionFactor(prod, unitId);

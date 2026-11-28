@@ -344,7 +344,7 @@ class ExportController extends Controller
         foreach ($customers as $i => $c) {
             $sheet->fromArray([
                 $i + 1, $c->name, $c->phone ?? '-', $c->address ?? '-',
-                $c->business_type ?? '-', 'Tier ' . ($c->price_tier ?? 1), $c->sales_count,
+                $c->business_type ?? '-', \App\Support\PriceTiers::label((int) ($c->price_tier ?? 1)), $c->sales_count,
             ], null, "A{$row}");
             $row++;
         }

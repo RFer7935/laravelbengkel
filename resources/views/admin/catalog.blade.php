@@ -1,5 +1,6 @@
 @include('partials.head', ['title' => 'Katalog Produk - Bengkel Pro'])
 
+@php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     @include('partials.sidebar-admin', ['active' => 'katalog'])
@@ -63,10 +64,9 @@
                         <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Tier Harga Tampil</label>
                             <select id="filter-tier" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
-                                <option value="1">Tier 1 — Umum / Retail</option>
-                                <option value="2">Tier 2 — Bengkel</option>
-                                <option value="3">Tier 3 — Langganan</option>
-                                <option value="4">Tier 4 — Dealer</option>
+                                @foreach($PT as $t)
+                                    @if($t['active'])<option value="{{ $t['tier'] }}">{{ $t['label'] }}</option>@endif
+                                @endforeach
                             </select>
                         </div>
 

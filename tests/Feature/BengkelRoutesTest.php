@@ -68,8 +68,11 @@ class BengkelRoutesTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('product-table-body', false);
         $response->assertSee('data-resource="/api/products"', false);
-        $response->assertSee('data-field="price_tier_2"', false);
+        // Sub-sel tier 2/4 kini dirender template JS (hanya tier aktif); header tier 1 & 3 statis.
+        $response->assertSee('data-field="price_tier_1"', false);
         $response->assertSee('data-field="price_tier_3"', false);
+        $response->assertSee('const tierSub', false);
+        $response->assertSee('data-field="price_tier_${n}"', false);
     }
 
     public function test_pelanggan_page_returns_successful_response(): void

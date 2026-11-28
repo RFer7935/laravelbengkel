@@ -58,7 +58,8 @@ class Product extends Model
             $sums[$r->product_id][$r->entity_id] = (float) $r->qty;
         }
         static::$pageCtx = [
-            'entities' => Entity::orderBy('name')->get(),
+            'entities' => static::orderedEntities(),
+            'racks' => static::rackMap($productIds),
             'rules' => UnitConversion::query()->get(),
             'units' => Unit::all()->keyBy('id'),
             'sums' => $sums,
@@ -66,9 +67,39 @@ class Product extends Model
         ];
     }
 
+    /** K36: urut menurut kode gudang (bukan nama) agar urutan tidak berubah saat gudang diganti nama. */
+    public static function orderedEntities()
+    {
+        return Entity::query()
+            ->selectRaw('entities.*, (select min(w.code) from warehouses w where w.entity_id = entities.id) as wh_code')
+            ->orderByRaw('wh_code is null')->orderBy('wh_code')->orderBy('entities.id')
+            ->get();
+    }
+
+    /** K36: [product_id][entity_id] => RackLocation, satu query untuk sekumpulan produk. */
+    public static function rackMap(iterable $productIds): array
+    {
+        $ids = is_array($productIds) ? $productIds : iterator_to_array($productIds);
+        $map = [];
+        $rows = ProductRack::with('rack')->whereIn('product_id', $ids)->whereNotNull('rack_location_id')
+            ->join('warehouses', 'warehouses.id', '=', 'product_racks.warehouse_id')
+            ->select('product_racks.*', 'warehouses.entity_id as wh_entity_id')->get();
+        foreach ($rows as $r) {
+            if ($r->rack) {
+                $map[$r->product_id][$r->wh_entity_id] = $r->rack;
+            }
+        }
+        return $map;
+    }
+
+    public function racks(): HasMany
+    {
+        return $this->hasMany(ProductRack::class);
+    }
+
     public function getStockBreakdownAttribute(): array
     {
-        $entities = static::$pageCtx['entities'] ?? Entity::orderBy('name')->get();
+        $entities = static::$pageCtx['entities'] ?? static::orderedEntities();
         if ($entities->isEmpty()) {
             return [];
         }
@@ -80,6 +111,11 @@ class Product extends Model
         $ctxSums = $this->ctxSums();
         $batches = $ctxSums !== null ? null
             : ($this->relationLoaded('stockBatches') ? $this->stockBatches : $this->stockBatches()->get());
+
+        $ctx = static::$pageCtx;
+        $racks = ($ctx !== null && isset($ctx['ids'][$this->id]) && isset($ctx['racks']))
+            ? ($ctx['racks'][$this->id] ?? [])
+            : (static::rackMap([$this->id])[$this->id] ?? []);
 
         $result = [];
         $totalPcs = (float) $this->total_stock;
@@ -104,7 +140,7 @@ class Product extends Model
                 ];
             }
 
-            $rackCode = $this->rackLocation?->code ?? '-';
+            $rack = $racks[$entity->id] ?? null;
             $result[] = [
                 'entity_id'   => $entity->id,
                 'entity_name' => $entity->name,
@@ -112,8 +148,8 @@ class Product extends Model
                 'base_qty'    => $pcs,
                 'base_unit'   => $baseUnitName,
                 'conversions' => $conversionEntries,
-                'rack_code'   => $rackCode,
-                'image_url'   => $this->rackLocation?->image_url,
+                'rack_code'   => $rack?->code,
+                'image_url'   => $rack?->image_url,
             ];
         }
         return $result;
