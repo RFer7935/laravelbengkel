@@ -152,4 +152,12 @@ class K52FindingsTest extends TestCase
             ->assertStatus(422)->assertJsonPath('errors.password.0', 'Password salah.');
         $this->assertSame([], glob(storage_path('app/backups/sebelum-kosongkan_*')));
     }
+
+    public function test_admin_grid_uses_min_card_width_and_suggestions_use_chips(): void
+    {
+        $src = file_get_contents(resource_path('views/admin/master-data.blade.php'));
+        $this->assertStringContainsString('id="product-view-grid" class="hidden grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(', $src);
+        $this->assertStringNotContainsString('xl:grid-cols-5 gap-4">', substr($src, strpos($src, 'id="product-view-grid"') - 20, 200));
+        $this->assertStringNotContainsString("join(' | ')", $src); // saran pencarian: chip bersama, bukan teks polos
+    }
 }

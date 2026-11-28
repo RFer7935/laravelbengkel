@@ -549,7 +549,7 @@
                 </div>
 
                 <!-- Product Catalog Grid (mode: gambar) -->
-                <div id="product-view-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                <div id="product-view-grid" class="hidden grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))"><!-- D1: lebar minimum kartu agar chip rak/harga muat -->
                     <!-- Loaded dynamically via JS -->
                 </div>
 
@@ -1302,7 +1302,7 @@
                         '    <div class="font-medium text-slate-800 leading-tight">' + highlightProductMatch(p.name, term) + '</div>' +
                         '    <div class="text-xs text-slate-400 font-mono">' + escapeHtmlProduct(p.sku || '') + '</div>' +
                         '    <div class="text-xs text-slate-400">' + escapeHtmlProduct(cat) + ' \u00b7 ' + escapeHtmlProduct(br) + '</div>' +
-                        '    <div class="text-[10px] text-slate-500 mt-0.5">' + (p.stock_by_warehouse || []).map(w => escapeHtmlProduct(w.name) + ': ' + w.qty + ' \u00b7 Rak ' + escapeHtmlProduct(w.rack_code || '\u2013')).join(' | ') + '</div>' +
+                        '    <div class="flex flex-wrap gap-1 mt-1">' + (p.stock_by_warehouse || []).map(w => '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-600"><span class="text-emerald-700">' + escapeHtmlProduct(w.name) + ':</span> ' + escapeHtmlProduct(w.qty) + ' <span class="font-mono text-slate-500">&middot; Rak ' + escapeHtmlProduct(w.rack_code || '\u2013') + '</span></span>').join('') + '</div>' +
                         '  </div>' +
                         '  <div class="text-right shrink-0">' +
                         '    <div class="text-sm font-semibold text-slate-800">' + fmt(price) + '</div>' +
@@ -2622,7 +2622,7 @@
                 const imgSrc = p.image_url || PLACEHOLDER_IMAGE;
                 const card = document.createElement('div');
                 card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all';
-                card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all';
+                card.className = 'min-w-0 bg-white border border-slate-100 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all';
                 const bcs = (p.barcodes || []).map(b => b.barcode || b);
                 const totalStock = p.total_stock != null ? p.total_stock : 0;
                 card.innerHTML = renderProductSummary({
