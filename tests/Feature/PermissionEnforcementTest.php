@@ -86,7 +86,7 @@ class PermissionEnforcementTest extends TestCase
         $this->actingAs($this->gudang)
             ->get('/warehouse/receiving')->assertStatus(200);
         $this->actingAs($this->gudang)
-            ->get('/warehouse/rack')->assertStatus(200);
+            ->get('/warehouse/transfer')->assertStatus(200);
         $this->actingAs($this->gudang)
             ->get('/warehouse/stock-opname')->assertStatus(200);
         $this->actingAs($this->gudang)

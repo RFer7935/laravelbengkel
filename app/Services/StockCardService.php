@@ -23,11 +23,14 @@ class StockCardService
     //
     // CATTION: 'rack_transfer' HANYA ada di LOG_EVENTS, TIDAK di list awal, karena
     // perpindahan rak tidak mengubah jumlah stok. JANGAN pindahkan ke list awal.
-    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale', 'sale_return', 'purchase_return'];
+    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale', 'sale_return', 'purchase_return', 'transfer_out', 'transfer_in'];
 
     // Event types yang melibatkan perubahan stok fisik (untuk saldo awal sebelum date_from).
     // Kami pisahkan dari LOG_EVENTS karena rack_transfer tidak mengubah kuantitas.
-    private const AwalEvents = ['opname_shortage', 'void_sale', 'bundle_assembly', 'sale_return', 'purchase_return'];
+    private const AwalEvents = ['opname_shortage', 'void_sale', 'bundle_assembly', 'sale_return', 'purchase_return', 'transfer_out', 'transfer_in'];
+
+    // Batch hasil transfer gudang (batch_code TRF-%) tidak dihitung sebagai penerimaan: transfer dibaca dari log.
+    private const TRF = 'TRF-%';
 
     /**
      * Get stock card ledger entries for a product.
@@ -51,7 +54,8 @@ class StockCardService
             // Incoming before $dateFrom
             $inBefore = DB::table('stock_batches')
                 ->where('product_id', $productId)
-                ->where('received_at', '<', $dateFrom);
+                ->where('received_at', '<', $dateFrom)
+                ->where(fn ($q) => $q->whereNull('batch_code')->orWhere('batch_code', 'not like', self::TRF));
             if ($warehouseId) $inBefore->where('warehouse_id', $warehouseId);
             $totalInBefore = (float) $inBefore->sum('quantity_received');
 
@@ -98,7 +102,8 @@ class StockCardService
                 DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' ELSE 'Opname Surplus / Stock In' END as type"),
                 DB::raw("CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, 'Batch #', sb.id), ' | Supplier: ', COALESCE(sup.name, '-')) as description")
             )
-            ->where('sb.product_id', $productId);
+            ->where('sb.product_id', $productId)
+            ->where(fn ($q) => $q->whereNull('sb.batch_code')->orWhere('sb.batch_code', 'not like', self::TRF));
 
         if ($warehouseId) $batchQuery->where('sb.warehouse_id', $warehouseId);
         if ($dateFrom)  $batchQuery->where('sb.received_at', '>=', $dateFrom);
@@ -192,6 +197,8 @@ class StockCardService
                 'void_sale'       => 'Void Transaksi (Stok Kembali)',
                 'sale_return'     => 'Retur Konsumen (Stok Kembali)',
                 'purchase_return' => 'Retur ke Supplier',
+                'transfer_out'    => 'Transfer Keluar',
+                'transfer_in'     => 'Transfer Masuk',
                 default           => 'Penyesuaian Fisik',
             };
 

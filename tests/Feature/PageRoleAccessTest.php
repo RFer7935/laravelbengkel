@@ -47,7 +47,7 @@ class PageRoleAccessTest extends TestCase
             '/audit-logs' => ['/audit-logs', ['superAdmin'], ['kasir', 'gudang', 'pegawai']],
             '/dashboard-warehouse' => ['/dashboard-warehouse', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/warehouse/receiving' => ['/warehouse/receiving', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
-            '/warehouse/rack' => ['/warehouse/rack', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
+            '/warehouse/transfer' => ['/warehouse/transfer', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/warehouse/stock-opname' => ['/warehouse/stock-opname', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/warehouse/stock-report' => ['/warehouse/stock-report', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],
             '/admin/master-data' => ['/admin/master-data', ['superAdmin', 'gudang'], ['kasir', 'pegawai']],

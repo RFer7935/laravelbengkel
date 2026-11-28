@@ -2250,6 +2250,33 @@ class WarehouseController extends Controller
         return response()->json($batches);
     }
 
+    // ── GET: riwayat Transfer Item Antar Gudang (K37), paginasi server ──
+    public function getTransferHistory(Request $request)
+    {
+        $perPage = max(1, min(100, (int) $request->input('per_page', 10)));
+        $page = DB::table('physical_stock_logs as o')
+            ->join('physical_stock_logs as i', function ($j) {
+                $j->on('i.reference_id', '=', 'o.id')->where('i.event_type', 'transfer_in');
+            })
+            ->join('products as p', 'p.id', '=', 'o.product_id')
+            ->leftJoin('warehouses as wf', 'wf.id', '=', 'o.warehouse_id')
+            ->leftJoin('warehouses as wt', 'wt.id', '=', 'i.warehouse_id')
+            ->leftJoin('users as u', 'u.id', '=', 'o.user_id')
+            ->where('o.event_type', 'transfer_out')
+            ->orderByDesc('o.id')
+            ->select('o.created_at', 'p.name as product_name', 'p.sku', 'wf.name as from_name', 'wt.name as to_name',
+                'i.qty_change as quantity', 'o.notes', 'u.name as actor')
+            ->paginate($perPage);
+
+        $page->getCollection()->transform(function ($r) {
+            $r->notes = explode(' | ', (string) $r->notes, 2)[1] ?? '-';
+            $r->quantity = (float) $r->quantity;
+            return $r;
+        });
+
+        return response()->json($page);
+    }
+
     // ── POST: unified stock movement ──
     // type: 'in' (item masuk), 'out' (item keluar), 'transfer' (pindah gudang),
     //       'opname' (stock opname), 'move_rack' (pindah rak)
@@ -2631,6 +2658,8 @@ class WarehouseController extends Controller
         if (!$fromWarehouseId || !$toWarehouseId) {
             throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan wajib diisi']);
         }
+        $fromWarehouseId = (int) $fromWarehouseId;
+        $toWarehouseId = (int) $toWarehouseId;
         if ($fromWarehouseId === $toWarehouseId) {
             throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan tidak boleh sama']);
         }
@@ -2643,6 +2672,8 @@ class WarehouseController extends Controller
             ->where('warehouse_id', $fromWarehouseId)
             ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
@@ -2664,6 +2695,7 @@ class WarehouseController extends Controller
                 'purchase_price'     => $batch->purchase_price,
                 'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
                 'discount_amount'    => $batch->discount_amount ?? 0,
+                'batch_code'         => 'TRF-' . $batch->id, // penanda: kartu stok membaca transfer dari log, bukan dari batch ini
                 'quantity_received'  => $deduct,
                 'quantity_remaining' => $deduct,
                 'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
@@ -2673,6 +2705,24 @@ class WarehouseController extends Controller
 
         if ($remaining > 0) {
             throw ValidationException::withMessages(['stock' => "Stok di gudang asal tidak mencukupi. Kurang {$remaining}"]);
+        }
+
+        // Kartu stok: OUT di gudang asal, IN di gudang tujuan (tanpa jurnal: satu buku, satu akun persediaan).
+        $fromName = Warehouse::where('id', $fromWarehouseId)->value('name');
+        $toName = Warehouse::where('id', $toWarehouseId)->value('name');
+        $extra = $request->notes ? ' | ' . $request->notes : '';
+        $outLog = null;
+        foreach ([
+            ['transfer_out', $fromWarehouseId, -$moved, "Transfer ke {$toName}"],
+            ['transfer_in', $toWarehouseId, $moved, "Transfer dari {$fromName}"],
+        ] as [$event, $wid, $chg, $note]) {
+            $log = PhysicalStockLog::record([
+                'product_id' => $product->id, 'entity_id' => Warehouse::where('id', $wid)->value('entity_id'),
+                'warehouse_id' => $wid, 'reference_type' => 'StockTransfer', 'reference_id' => $outLog?->id,
+                'event_type' => $event, 'qty_change' => $chg, 'notes' => $note . $extra, 'user_id' => $user?->id,
+            ]);
+            // Log IN menunjuk ke id log OUT: pasangan itu dibaca riwayat transfer.
+            $outLog ??= $log;
         }
 
         AuditLog::create([
