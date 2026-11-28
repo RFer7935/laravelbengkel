@@ -79,6 +79,10 @@
                             <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
                             </div>
                         </div>
+                        <div class="flex rounded-xl bg-slate-50 p-1 shrink-0" id="view-toggle">
+                            <button type="button" id="view-grid-btn" onclick="setProductView('grid')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">Grid</button>
+                            <button type="button" id="view-list-btn" onclick="setProductView('list')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">List</button>
+                        </div>
                         <button onclick="clearSearch()" class="px-4 py-3 text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Reset</button>
                     </div>
                 </div>
@@ -663,8 +667,67 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             if (!data.length) { container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Tidak ada produk ditemukan</div>'; return; }
-            container.innerHTML = data.map(p => renderProductCard(p)).join('');
+            lastSearchData = data;
+            renderProductResults();
         } catch(e) { container.innerHTML = '<div class="col-span-full text-center py-12 text-rose-500">Gagal memuat: ' + e.message + '</div>'; }
+    };
+
+    // K38: tampilan Grid/List (pilihan diingat per perangkat).
+    let lastSearchData = [];
+    let productView = 'grid';
+    try { if (localStorage.getItem('wh_product_view') === 'list') productView = 'list'; } catch (e) {}
+
+    const fmtRp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
+
+    // Chip stok per gudang; kode rak (bila API memberinya lewat stock_breakdown) ditulis setelah qty.
+    function stockChipsHtml(p) {
+        const racks = {};
+        (p.stock_breakdown || []).forEach(b => { if (b.rack_code && b.rack_code !== '-') racks[b.entity_name] = b.rack_code; });
+        return (p.stock_per_entity || []).map(s => {
+            const entName = s.entity_name || s.entity || '-';
+            const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
+            const rack = racks[entName] ? ` <span class="text-slate-400">(${racks[entName]})</span>` : '';
+            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${entName}:</span> ${stPcs}${rack}</span>`;
+        }).join('');
+    }
+
+    function renderProductListRows(data) {
+        const rows = data.map(p => {
+            const bc = (p.barcodes || [])[0] || '-';
+            return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="showProductDetail(${p.id})">
+                <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
+                <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
+                <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
+                <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}</div></td>
+                <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
+                <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
+            </tr>`;
+        }).join('');
+        return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
+            <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
+                <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
+                    <th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
+                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-50">${rows}</tbody>
+            </table></div>`;
+    }
+
+    function renderProductResults() {
+        const container = document.getElementById('search-results');
+        const list = productView === 'list';
+        container.className = list ? 'block' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';
+        container.innerHTML = list ? renderProductListRows(lastSearchData) : lastSearchData.map(p => renderProductCard(p)).join('');
+        const on = 'px-3 py-2 text-xs font-bold rounded-lg cursor-pointer bg-white text-slate-800 shadow-sm';
+        const off = 'px-3 py-2 text-xs font-bold rounded-lg cursor-pointer text-slate-500';
+        document.getElementById('view-grid-btn').className = list ? off : on;
+        document.getElementById('view-list-btn').className = list ? on : off;
+    }
+
+    window.setProductView = function(v) {
+        productView = v === 'list' ? 'list' : 'grid';
+        try { localStorage.setItem('wh_product_view', productView); } catch (e) {}
+        renderProductResults();
     };
 
     window.clearSearch = function() {
@@ -717,13 +780,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const rackImgHtml = rackImgSrc
             ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${p.rack_code || '-'})', event)" title="Lihat gambar rak">`
             : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
-        const stockList = p.stock_per_entity || [];
         const barcodes = p.barcodes || [];
-        const stockHtml = stockList.map(s => {
-            const entName = s.entity_name || s.entity || '-';
-            const stPcs = s.pcs != null ? s.pcs : (s.stock || 0);
-            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded"><span class="text-emerald-700">${entName}:</span> ${stPcs}</span>`;
-        }).join('');
+        const stockHtml = stockChipsHtml(p);
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             <div class="flex gap-3">
                 ${imgHtml}
@@ -737,7 +795,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     <div class="flex items-center gap-2 mt-1.5 text-[11px]">
                         <span class="text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${barcodes.length ? barcodes[0] : '-'}</strong>${barcodes.length > 1 ? ' <span class="text-slate-400">+' + (barcodes.length - 1) + '</span>' : ''}</span>
                         <span class="text-slate-300">|</span>
-                        <span class="text-slate-500 whitespace-nowrap">Harga: <strong class="text-emerald-700">Rp ${new Intl.NumberFormat('id-ID').format(Math.round(p.price || 0))}</strong></span>
+                        <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${fmtRp(p.het_price)}</strong></span>
+                        <span class="text-slate-300">|</span>
+                        <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${fmtRp(p.price)}</strong></span>
                     </div>
                     <div class="flex items-center gap-2 mt-2 text-[11px]">
                         <span class="font-bold text-slate-800">Stok: ${p.total_stock} ${p.base_unit}</span>

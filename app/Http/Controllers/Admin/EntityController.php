@@ -21,7 +21,7 @@ class EntityController extends Controller
             return redirect('/admin/settings#gudang');
         }
 
-        $entities = Entity::orderBy('name')->get();
+        $entities = Entity::byWarehouseCode()->get();
 
         return response()->json($entities);
     }

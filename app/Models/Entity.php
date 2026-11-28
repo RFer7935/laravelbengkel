@@ -28,6 +28,14 @@ class Entity extends Model
         return $query->where('is_active', true);
     }
 
+    /** K38: urutan tetap menurut kode gudang (WH-A, WH-B, ...), bukan nama yang bisa diganti. */
+    public function scopeByWarehouseCode($query)
+    {
+        return $query->orderByRaw('(SELECT MIN(w.code) FROM warehouses w WHERE w.entity_id = entities.id) IS NULL')
+            ->orderByRaw('(SELECT MIN(w.code) FROM warehouses w WHERE w.entity_id = entities.id)')
+            ->orderBy('name');
+    }
+
     public function stockBatches(): HasMany
     {
         return $this->hasMany(StockBatch::class);

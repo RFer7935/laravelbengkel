@@ -89,8 +89,8 @@ class WarehouseController extends Controller
             'warehouse'    => $warehouse,
             'entity_id'    => $warehouse?->entity_id,
             'entity'       => $warehouse?->entity,
-            'entities'     => Entity::active()->orderBy('name')->get(['id', 'name']),
-            'warehouses'   => Warehouse::with('entity:id,name')->orderBy('name')->get(['id', 'name', 'code', 'is_active']),
+            'entities'     => Entity::active()->byWarehouseCode()->get(['id', 'name']),
+            'warehouses'   => Warehouse::with('entity:id,name')->orderBy('code')->get(['id', 'name', 'code', 'is_active']),
         ]);
     }
 
@@ -100,7 +100,7 @@ class WarehouseController extends Controller
         return response()->json(
             Warehouse::select('id', 'name', 'code', 'entity_id', 'is_active')
                 ->with('entity:id,name')
-                ->orderBy('name')
+                ->orderBy('code')
                 ->get()
         );
     }
@@ -152,7 +152,7 @@ class WarehouseController extends Controller
         $globalRules = null; // dimuat sekali bila ada produk tanpa aturan sendiri (fallback seperti UnitConversionService)
 
         $products = Product::select([
-            'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1',
+            'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1', 'het_price',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
             DB::raw('(SELECT purchase_price FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_price'),
             DB::raw('(SELECT unit_id FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_unit_id'),
@@ -228,6 +228,7 @@ class WarehouseController extends Controller
                     'rack_location_id' => $p->rack_location_id,
                     'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
                     'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'het_price'        => (float) ($p->het_price ?? 0),
                     'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
                     'last_purchase_price_base' => $lastPriceBase,
                     'unit_conversions' => $p->unitConversions->map(fn ($uc) => [
@@ -254,7 +255,7 @@ class WarehouseController extends Controller
     // ── GET: entities ──
     public function getEntities()
     {
-        return response()->json(Entity::select('id', 'name')->orderBy('name')->get());
+        return response()->json(Entity::select('id', 'name')->byWarehouseCode()->get());
     }
 
     // ── GET: rack locations ──
@@ -2153,6 +2154,7 @@ class WarehouseController extends Controller
                 'rack_image'       => $p->rackLocation?->image_url,
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
+                'het_price'        => (float) ($p->het_price ?? 0),
                 'total_stock'      => (float) $p->total_stock,
                 'stock_per_entity' => $p->stockBatches
                     ->groupBy(fn($sb) => $sb->entity?->name ?? 'Umum')

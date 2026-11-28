@@ -12,7 +12,7 @@ class WarehouseCrudController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Warehouse::with(['entity:id,name', 'rackLocations:id,code,warehouse_id'])->orderBy('name')->get()
+            Warehouse::with(['entity:id,name', 'rackLocations:id,code,warehouse_id'])->orderBy('code')->get()
         );
     }
 
