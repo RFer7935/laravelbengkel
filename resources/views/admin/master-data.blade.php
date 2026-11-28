@@ -3441,6 +3441,8 @@
                     (data.dilewati_baris ? ' | Dilewati: ' + data.dilewati_baris : '') + 
                     ' | Varian Baru: ' + data.varian_baru +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
+                    (data.rak_diatur ? ' | Rak Diatur: ' + data.rak_diatur + (data.rak_baru ? ' (' + data.rak_baru + ' rak baru)' : '') : '') +
+                    (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, dilewati)' : '') : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
                     (data.new_brands?.length ? ' | Brand Baru: ' + data.new_brands.length : '');
                 
@@ -3505,7 +3507,7 @@
             const totalGroups = masterImportData.group_count || 0;
             const chunkSize = 50;
             let offset = 0;
-            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
+            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, rak_diatur: 0, stok_awal_dibuat: 0, stok_awal_dilewati: 0, stok_awal_tanpa_modal: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
             agg.summary.dilewati = masterImportData.dilewati_baris || 0; // baris yang dilewati sejak pratinjau (nama ambigu)
 
             try {
@@ -3533,13 +3535,18 @@
                         agg.summary.produk_diperbarui += (data.summary.produk_diperbarui || 0);
                         agg.summary.varian_baru += (data.summary.varian_baru || 0);
                         agg.summary.varian_diperbarui += (data.summary.varian_diperbarui || 0);
+                        ['rak_diatur', 'stok_awal_dibuat', 'stok_awal_dilewati', 'stok_awal_tanpa_modal'].forEach(k => { agg.summary[k] += (data.summary[k] || 0); });
                         agg.summary.total_baris = data.summary.total_baris || agg.summary.total_baris;
                     }
                     if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
                     if (Array.isArray(data.clashes)) agg.clashes.push(...data.clashes);
                     agg.message = 'Impor selesai: ' + agg.summary.produk_baru + ' produk baru, ' + agg.summary.produk_diperbarui + ' diperbarui, ' +
                         agg.summary.berhasil + ' baris berhasil, ' + agg.summary.gagal + ' baris gagal' +
-                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '');
+                        (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '') +
+                        (agg.summary.rak_diatur ? ', ' + agg.summary.rak_diatur + ' rak diatur' : '') +
+                        (agg.summary.stok_awal_dibuat ? ', ' + agg.summary.stok_awal_dibuat + ' stok awal dibuat' : '') +
+                        (agg.summary.stok_awal_dilewati ? ', ' + agg.summary.stok_awal_dilewati + ' stok awal dilewati (sudah ada)' : '') +
+                        (agg.summary.stok_awal_tanpa_modal ? ' (peringatan: ' + agg.summary.stok_awal_tanpa_modal + ' stok awal tanpa harga modal)' : '');
                     offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
                     setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);
                     if (data.done) {
@@ -3559,18 +3566,8 @@
         }
 
         function downloadMasterTemplate() {
-            const headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP', 
-                'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM', 
-                'BARCODE', 'KEMASAN', 'RAK', 'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
-            
-            const csvContent = headers.join(';') + '\n';
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'template_master_produk.csv';
-            a.click();
-            URL.revokeObjectURL(url);
+            // K36: kolom RAK/STOK AWAL per gudang aktif dibuat server
+            window.location.href = "{{ route('warehouse.import-template') }}";
         }
 
         // ========== D14: Barcode Clash Resolution UI ==========
