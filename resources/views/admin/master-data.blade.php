@@ -324,10 +324,8 @@
 
                             <!-- Rak -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak Gudang</label>
-                                <select id="prod-rak" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                    <option value="">Memuat...</option>
-                                </select>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi Rak per Gudang</label>
+                                <div id="prod-racks" class="space-y-2"><span class="text-xs text-slate-400">Memuat...</span></div>
                             </div>
                             <!-- Satuan / Unit -->
                             <div>
@@ -1096,6 +1094,7 @@
         let products = [];
         let categories = [];
         let rackLocations = [];
+        let warehouseList = [];
         let suppliers = [];
         let brands = [];
         let units = [];
@@ -1124,6 +1123,7 @@
             await Promise.all([
                 loadCategories(),
                 loadRackLocations(),
+                loadWarehouseList(),
                 loadSuppliers(),
                 loadBrands(),
                 loadUnits(),
@@ -1137,7 +1137,7 @@
             // the native <select> already rendered above; degrades gracefully if
             // this script fails to load, since it just never wraps the <select>).
             if (window.SearchableSelect) {
-                ['prod-category', 'prod-brand', 'prod-rak', 'prod-unit', 'bundle-category'].forEach(function (id) {
+                ['prod-category', 'prod-brand', 'prod-unit', 'bundle-category'].forEach(function (id) {
                     const el = document.getElementById(id);
                     if (el) SearchableSelect.enhance(el);
                 });
@@ -1164,6 +1164,12 @@
         async function loadRackLocations() {
             const res = await fetch('/api/rack-locations', { headers: apiHeaders });
             rackLocations = await res.json();
+        }
+
+        async function loadWarehouseList() {
+            const res = await fetch('/api/warehouses', { headers: apiHeaders });
+            warehouseList = (await res.json()).filter(w => w.is_active !== false && w.is_active !== 0)
+                .sort((a, b) => String(a.code).localeCompare(String(b.code)));
         }
 
         async function loadSuppliers() {
@@ -1396,9 +1402,15 @@
                 categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
             // Rack dropdown
-            const rakSelect = document.getElementById('prod-rak');
-            rakSelect.innerHTML = '<option value="">Pilih Rak...</option>' +
-                rackLocations.map(r => `<option value="${r.id}">${r.code} (${r.description || ''})</option>`).join('');
+            // K36: satu pilihan rak per gudang (opsi = rak milik gudang itu saja)
+            document.getElementById('prod-racks').innerHTML = warehouseList.map(w => `
+                <div class="flex items-center gap-2">
+                    <span class="w-40 shrink-0 text-xs font-semibold text-slate-600 truncate" title="${w.name}">${w.name} <span class="text-slate-400">(${w.code})</span></span>
+                    <select data-rack-wh="${w.id}" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">- Tanpa rak -</option>
+                        ${rackLocations.filter(r => String(r.warehouse_id) === String(w.id)).map(r => `<option value="${r.id}">${r.code}${r.description ? ' (' + r.description + ')' : ''}</option>`).join('')}
+                    </select>
+                </div>`).join('') || '<span class="text-xs text-slate-400">Belum ada gudang.</span>';
 
             // Brand dropdown
             const brandSelect = document.getElementById('prod-brand');
@@ -2732,7 +2744,10 @@
 
             document.getElementById('prod-category').value = p.category_id || (p.category ? p.category.id : '');
             document.getElementById('prod-brand').value = p.brand_id || (p.brand ? p.brand.id : '');
-            document.getElementById('prod-rak').value = p.rack_location_id || (p.rack_location ? p.rack_location.id : '');
+            document.querySelectorAll('#prod-racks select[data-rack-wh]').forEach(sel => {
+                const pr = (p.racks || []).find(x => String(x.warehouse_id) === sel.dataset.rackWh);
+                sel.value = pr && pr.rack_location_id ? String(pr.rack_location_id) : '';
+            });
             document.getElementById('prod-unit').value = p.base_unit_id || (p.base_unit ? p.base_unit.id : '');
             if (p.aliases && p.aliases.length > 0) {
                 document.getElementById('prod-alias').value = p.aliases.map(a => a.alias).join(', ');
@@ -2800,7 +2815,8 @@
                 }
             });
             const categoryId = document.getElementById('prod-category').value;
-            const rakId = document.getElementById('prod-rak').value || null;
+            const racksPayload = Array.from(document.querySelectorAll('#prod-racks select[data-rack-wh]'))
+                .map(sel => ({ warehouse_id: parseInt(sel.dataset.rackWh), rack_location_id: sel.value ? parseInt(sel.value) : null }));
             const brandId = document.getElementById('prod-brand').value || null;
             const unitId = document.getElementById('prod-unit').value;
             const alias = document.getElementById('prod-alias').value;
@@ -2837,7 +2853,9 @@
                 category_id: parseInt(categoryId),
                 brand_id: brandId ? parseInt(brandId) : null,
                 base_unit_id: parseInt(unitId),
-                rack_location_id: rakId ? parseInt(rakId) : null,
+                racks: racksPayload,
+                // kolom rak lama (satu per produk) tetap diisi dari rak pertama agar layar lain tidak kosong
+                rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2),

@@ -93,4 +93,50 @@ class K36RackPerWarehouseTest extends TestCase
         $this->assertSame(0, ProductRack::where('product_id', $q->id)->count());
         $this->assertSame($r->id, $p->fresh()->rack_location_id); // kolom lama utuh
     }
+
+    private function admin(): void
+    {
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $role = \App\Models\Role::where('name', 'super_admin')->first();
+        $this->actingAs(\App\Models\User::create([
+            'name' => 'Admin', 'username' => 'adm36', 'email' => 'a36@test.local',
+            'password' => bcrypt('password123'), 'role_id' => $role->id, 'is_active' => true,
+        ]));
+    }
+
+    public function test_api_saves_racks_per_warehouse_and_rejects_foreign_rack(): void
+    {
+        $this->admin();
+        [$eA, $wA] = $this->wh('A', 'WH-A');
+        [$eB, $wB] = $this->wh('B', 'WH-B');
+        $rA = RackLocation::create(['code' => 'RE-1', 'entity_id' => $eA->id, 'warehouse_id' => $wA->id]);
+        $rB = RackLocation::create(['code' => 'RU-4', 'entity_id' => $eB->id, 'warehouse_id' => $wB->id]);
+        $p = $this->product();
+
+        $this->putJson("/api/products/{$p->id}", ['racks' => [
+            ['warehouse_id' => $wA->id, 'rack_location_id' => $rB->id],
+        ]])->assertStatus(422);
+        $this->assertSame(0, ProductRack::count());
+
+        $this->putJson("/api/products/{$p->id}", ['racks' => [
+            ['warehouse_id' => $wA->id, 'rack_location_id' => $rA->id],
+            ['warehouse_id' => $wB->id, 'rack_location_id' => $rB->id],
+        ]])->assertOk();
+        $this->assertSame(2, ProductRack::where('product_id', $p->id)->count());
+
+        $this->putJson("/api/products/{$p->id}", ['racks' => [['warehouse_id' => $wA->id, 'rack_location_id' => null]]])->assertOk();
+        $this->assertSame(1, ProductRack::where('product_id', $p->id)->count());
+
+        $row = collect($this->getJson('/api/products?per_page=50')->assertOk()->json('data'))->firstWhere('id', $p->id);
+        $by = collect($row['stock_by_warehouse'])->pluck('rack_code', 'warehouse_id');
+        $this->assertNull($by[$wA->id]);
+        $this->assertSame('RU-4', $by[$wB->id]);
+    }
+
+    public function test_blades_render_per_warehouse_rack_ui(): void
+    {
+        $this->admin();
+        $this->get('/admin/master-data')->assertOk()->assertSee('prod-racks', false);
+        $this->get('/pos-transaction')->assertOk()->assertSee('w.rack_code', false)->assertDontSee('Rak: <strong>${escHtml(p.rak', false);
+    }
 }
