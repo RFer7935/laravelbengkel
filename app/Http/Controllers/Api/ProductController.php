@@ -78,7 +78,13 @@ class ProductController extends Controller
             $query->search($term);
         }
 
-        return response()->json($this->safeProducts($query->limit(50)->get(), $request));
+        $products = $query->limit(50)->get();
+        Product::preloadPageContext($products->pluck('id')->all()); // K46: rak+stok semua gudang tanpa N+1
+        try {
+            return response()->json($this->safeProducts($products, $request));
+        } finally {
+            Product::$pageCtx = null;
+        }
     }
 
     public function show(Request $request, Product $product): JsonResponse

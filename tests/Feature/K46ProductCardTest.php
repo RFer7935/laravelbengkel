@@ -43,4 +43,17 @@ class K46ProductCardTest extends K26SellFromLocationTest
         $this->assertStringNotContainsString('Rak: <strong>${rk.code}</strong>', $wh);
         $this->assertStringContainsString('Habis di lokasi ini', $wh);
     }
+
+    public function test_admin_master_data_uses_shared_card_and_search_has_racks_per_warehouse(): void
+    {
+        $html = file_get_contents(resource_path('views/admin/master-data.blade.php'));
+        $this->assertStringContainsString('js/product-card.js', $html);
+        $this->assertStringContainsString('renderProductSummary(', $html);
+
+        $p = $this->product([$this->w1->id => 2]);
+        $r = RackLocation::create(['code' => 'RK-7', 'warehouse_id' => $this->w2->id]);
+        ProductRack::create(['product_id' => $p->id, 'warehouse_id' => $this->w2->id, 'rack_location_id' => $r->id]);
+        $row = $this->actingAs($this->user('super_admin', null))->getJson('/api/products/search?q=' . urlencode($p->name))->assertOk()->json()[0];
+        $this->assertSame([null, 'RK-7'], array_column($row['stock_by_warehouse'], 'rack_code'));
+    }
 }

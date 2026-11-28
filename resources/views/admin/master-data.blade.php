@@ -974,6 +974,7 @@
 </div>
 
     <!-- Reusable UI helpers: searchable selectors (item 2) + row copy/inline-edit (item 1) -->
+    <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/searchable-select.js') }}?v={{ filemtime(public_path('js/searchable-select.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
 
@@ -1301,6 +1302,7 @@
                         '    <div class="font-medium text-slate-800 leading-tight">' + highlightProductMatch(p.name, term) + '</div>' +
                         '    <div class="text-xs text-slate-400 font-mono">' + escapeHtmlProduct(p.sku || '') + '</div>' +
                         '    <div class="text-xs text-slate-400">' + escapeHtmlProduct(cat) + ' \u00b7 ' + escapeHtmlProduct(br) + '</div>' +
+                        '    <div class="text-[10px] text-slate-500 mt-0.5">' + (p.stock_by_warehouse || []).map(w => escapeHtmlProduct(w.name) + ': ' + w.qty + ' \u00b7 Rak ' + escapeHtmlProduct(w.rack_code || '\u2013')).join(' | ') + '</div>' +
                         '  </div>' +
                         '  <div class="text-right shrink-0">' +
                         '    <div class="text-sm font-semibold text-slate-800">' + fmt(price) + '</div>' +
@@ -2620,20 +2622,20 @@
                 const imgSrc = p.image_url || PLACEHOLDER_IMAGE;
                 const card = document.createElement('div');
                 card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all';
-                card.innerHTML = `
-                    <div class="aspect-square bg-slate-50 cursor-pointer" data-img-preview>
-                        <img src="${imgSrc}" alt="${p.name}" class="w-full h-full object-cover ${p.image_url ? '' : 'opacity-70'}">
-                    </div>
-                    <div class="p-3 space-y-1">
-                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${p.name}</p>
-                        <p class="text-[10px] font-mono text-slate-400">${p.sku || '-'}</p>
-                        <p class="text-xs font-mono font-bold text-emerald-700">${formatRp(p.price_tier_1)}</p>
-                        <div class="flex gap-2 pt-1">
-                            <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
-                            <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
-                        </div>
-                    </div>
-                `;
+                card.className = 'bg-white border border-slate-100 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all';
+                const bcs = (p.barcodes || []).map(b => b.barcode || b);
+                const totalStock = p.total_stock != null ? p.total_stock : 0;
+                card.innerHTML = renderProductSummary({
+                    imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
+                    name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
+                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, price: p.price_tier_1,
+                    stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
+                    chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
+                }) + `
+                    <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
+                        <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
+                        <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
+                    </div>`;
                 card.querySelector('[data-img-preview]').addEventListener('click', function () {
                     openImagePreviewModal(imgSrc, p.name);
                 });
