@@ -46,12 +46,12 @@
                 <span class="text-sm font-medium">Penerimaan Barang</span>
             </a>
 
-            <!-- 3. Perpindahan Rak -->
-            <a href="{{ route('warehouse.rack') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'rak' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
+            <!-- 3. Transfer Item Antar Gudang -->
+            <a href="{{ route('warehouse.transfer') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'rak' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                 </svg>
-                <span class="text-sm font-medium">Perpindahan Rak</span>
+                <span class="text-sm font-medium">Transfer Item Antar Gudang</span>
             </a>
 
             <!-- 4. Stock Opname -->

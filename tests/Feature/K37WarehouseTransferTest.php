@@ -112,4 +112,24 @@ class K37WarehouseTransferTest extends TestCase
         $this->assertStringContainsString('Transfer dari Gudang A', $in['description']);
         $this->assertEquals(0, $b['variance']);
     }
+
+    public function test_transfer_page_roles_redirect_sidebar_and_history(): void
+    {
+        $admin = User::factory()->create(['role_id' => Role::where('name', 'super_admin')->first()->id]);
+        $kasir = User::factory()->create(['role_id' => Role::where('name', 'kasir')->first()->id]);
+
+        $this->actingAs($this->gudang)->get('/warehouse/transfer')->assertOk()
+            ->assertSee('Transfer Item Antar Gudang')->assertDontSee('Perpindahan Rak');
+        $this->actingAs($admin)->get('/warehouse/transfer')->assertOk()->assertSee('Transfer Item Antar Gudang');
+        $this->actingAs($this->gudang)->get('/warehouse/rack')->assertRedirect('/warehouse/transfer');
+        $this->actingAs($kasir)->get('/warehouse/transfer')->assertForbidden();
+
+        $this->move()->assertOk();
+        $this->actingAs($this->gudang)->getJson('/api/warehouse/transfer-history?per_page=5')->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.from_name', 'Gudang A')
+            ->assertJsonPath('data.0.to_name', 'Gudang B')
+            ->assertJsonPath('data.0.quantity', 15)
+            ->assertJsonPath('data.0.notes', 'uji');
+    }
 }
