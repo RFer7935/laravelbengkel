@@ -331,7 +331,7 @@ function renderTable() {
             '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + '</div></td>' +
             '<td class="px-6 py-3 text-slate-500">' + (p.rack_location || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
-            '<td class="px-6 py-3"><input type="number" id="fisik_' + p.id + '" value="' + fisik + '" min="0" step="1" inputmode="numeric" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
+            '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
                 (p.needs_cost ? '<div id="costbox_' + p.id + '" class="hidden mt-1"><input type="number" id="cost_' + p.id + '" min="0" step="any" placeholder="HPP satuan" title="Produk belum punya HPP. Wajib diisi untuk stok lebih." oninput="costRow(' + p.id + ')" class="w-24 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"></div>' : '') +
                 '<div id="err_' + p.id + '" class="hidden mt-1 text-[10px] font-semibold text-red-600 max-w-[220px] whitespace-normal"></div></td>' +
             '<td class="px-6 py-3 text-center font-semibold" id="diff_' + p.id + '">0</td>' +
@@ -368,7 +368,7 @@ function noteRow(productId) {
 // ── Calculate row diff on input change ──
 function calcRow(productId) {
     const fisikInput = document.getElementById('fisik_' + productId);
-    const fisikVal = Math.max(0, Math.round(parseFloat(fisikInput.value) || 0)); // K65: bilangan bulat
+    const fisikVal = Math.max(0, Math.round(parseFloat(String(fisikInput.value).replace(',', '.')) || 0)); // K65: bilangan bulat
     if (fisikInput.value !== '' && String(fisikVal) !== fisikInput.value) fisikInput.value = fisikVal;
     const sysVal = products.find(p => p.id == productId)?.stock || 0;
     const diff = fisikVal - sysVal;
@@ -504,7 +504,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
                 <input type="text" class="od-note w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}" placeholder="Catatan...">
             </td>
             <td class="px-3 py-2.5 text-center">
-                <input type="number" step="1" min="0" inputmode="numeric" class="od-physical w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Stok baru">
+                <input type="text" inputmode="decimal" class="od-physical w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Stok baru">
             </td>
             <td class="px-3 py-2.5 text-center">
                 <button onclick="saveOpnameItemCorrection(${item.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
@@ -558,7 +558,7 @@ window.saveOpnameItemCorrection = async function(itemId, btn) {
 
     const payload = {};
     if (notes) payload.notes = notes;
-    if (physicalRaw !== '') payload.physical_stock = Math.round(parseFloat(physicalRaw));
+    if (physicalRaw !== '') payload.physical_stock = Math.round(parseFloat(String(physicalRaw).replace(',', '.')));
 
     if (Object.keys(payload).length === 0) {
         Swal.fire({ icon: 'info', title: 'Info', text: 'Tidak ada perubahan untuk disimpan', confirmButtonColor: '#13B077' });
@@ -685,7 +685,7 @@ function applyImportedOpname() {
         if (!it.valid || !it.product_id) return;
 
         // K31b: tabel hanya memuat satu halaman, jadi hasil impor masuk ke `counted` (semua halaman).
-        const sys = parseFloat(it.system_stock) || 0, actual = Math.round(parseFloat(it.actual_stock) || 0);
+        const sys = parseFloat(it.system_stock) || 0, actual = Math.round(parseFloat(String(it.actual_stock).replace(',', '.')) || 0);
         if (Math.abs(actual - sys) < 0.001) counted.delete(it.product_id);
         else counted.set(it.product_id, { actual, sys, note: it.notes || '' });
         appliedCount++;

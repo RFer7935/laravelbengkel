@@ -2092,9 +2092,12 @@ class WarehouseController extends Controller
             ->groupBy('product_id')
             ->pluck('qty', 'product_id');
 
-        $lowStockCount = Product::where('product_type', 'product')
+        // K65: aturan sama dengan Laporan Stok / notifikasi stok rendah (dipantau, min > 0, bukan jasa)
+        $lowStockCount = Product::where('product_type', '!=', 'service')
+            ->where('is_flagged_for_alert', true)
+            ->where('min_stock_threshold', '>', 0)
             ->get(['id', 'min_stock_threshold'])
-            ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= ($p->min_stock_threshold ?: 5))
+            ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= $p->min_stock_threshold)
             ->count();
 
         // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,

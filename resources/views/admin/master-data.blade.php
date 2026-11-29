@@ -550,11 +550,11 @@
                                     <!-- 14 Status Jual -->
                                     <th class="px-4 py-3 text-center" data-field="is_sellable" data-sort="is_sellable" data-type="select" data-options="sellableOptions">Status Jual</th>
                                     <!-- 15 Persamaan: aliases[].alias -->
-                                    <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
+                                    <th class="px-4 py-3" data-readonly>Persamaan</th>
                                     <!-- 16 Kata Kunci -->
                                     <th class="px-4 py-3" data-field="keywords" data-type="text">Kata Kunci</th>
                                     <!-- K65: Keterangan (= Spesifikasi di form) -->
-                                    <th class="px-4 py-3" data-field="specification" data-type="text">Keterangan</th>
+                                    <th class="px-4 py-3" data-readonly>Keterangan</th>
                                     <!-- 17 Aksi -->
                                     <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
@@ -2326,7 +2326,7 @@
                 const keywordsStr = p.keywords || '-';
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
-                // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias), baca-saja
+                // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias); kolom baca-saja (ubah lewat form Ubah)
                 const ketText = p.specification || aliasVal;
 
                 // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
@@ -2383,11 +2383,11 @@
                     <!-- 14. Status Jual (is_sellable) -->
                     <td class="px-4 py-3 text-center font-mono text-xs font-semibold ${statusSellColor}" data-field="is_sellable" data-value="${isSellable ? 1 : 0}">${statusSellStr}</td>
                     <!-- 15. Persamaan (aliases[].alias) -->
-                    <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases" data-value="${aliasVal}">${aliasStr}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${aliasStr}</td>
                     <!-- 16. Kata Kunci -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
                     <!-- K65. Keterangan (specification), dipotong -->
-                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[16rem] truncate" title="${escapeHtmlProduct(ketText)}" data-field="specification" ${p.specification ? `data-value="${escapeHtmlProduct(p.specification)}"` : 'data-readonly'}>${escapeHtmlProduct(ketText || '-')}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[16rem] truncate" title="${escapeHtmlProduct(ketText)}">${escapeHtmlProduct(ketText || '-')}</td>
                     <!-- 17. Aksi -->
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">

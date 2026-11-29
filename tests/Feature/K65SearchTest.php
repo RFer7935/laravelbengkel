@@ -60,4 +60,13 @@ class K65SearchTest extends K26SellFromLocationTest
         $this->admin()->postJson('/api/warehouse/stock-opname', $row(0.81))->assertStatus(422)->assertJsonValidationErrors('adjustments.0.actual_stock');
         $this->admin()->postJson('/api/warehouse/stock-opname', $row(4))->assertOk();
     }
+
+    public function test_warehouse_dashboard_low_stock_uses_same_rule_as_report(): void
+    {
+        $a = $this->product([$this->w1->id => 1]); $a->update(['min_stock_threshold' => 5, 'is_flagged_for_alert' => true]); // menipis
+        $b = $this->product([$this->w1->id => 1]); $b->update(['min_stock_threshold' => 0, 'is_flagged_for_alert' => true]); // min 0: bukan
+        $c = $this->product([$this->w1->id => 1]); $c->update(['min_stock_threshold' => 5, 'is_flagged_for_alert' => false]); // tak dipantau
+
+        $this->assertSame(1, $this->admin()->getJson('/api/warehouse/dashboard-stats')->assertOk()->json('low_stock_count'));
+    }
 }
