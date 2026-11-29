@@ -2326,6 +2326,8 @@
                 const keywordsStr = p.keywords || '-';
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
+                // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias), baca-saja
+                const ketText = p.specification || aliasVal;
 
                 // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
                 const tierSub = (n, p) => PRICE_TIERS[n].active ? `<div class="text-slate-400" data-field="price_tier_${n}" data-value="${p['price_tier_' + n] != null ? Math.round(parseFloat(p['price_tier_' + n])) : ''}">${PRICE_TIERS[n].label} ${formatRp(p['price_tier_' + n])}</div>` : '';
@@ -2385,7 +2387,7 @@
                     <!-- 16. Kata Kunci -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
                     <!-- K65. Keterangan (specification), dipotong -->
-                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[16rem] truncate" title="${escapeHtmlProduct(p.specification || '')}" data-field="specification" data-value="${escapeHtmlProduct(p.specification || '')}">${escapeHtmlProduct(p.specification || '-')}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[16rem] truncate" title="${escapeHtmlProduct(ketText)}" data-field="specification" ${p.specification ? `data-value="${escapeHtmlProduct(p.specification)}"` : 'data-readonly'}>${escapeHtmlProduct(ketText || '-')}</td>
                     <!-- 17. Aksi -->
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">

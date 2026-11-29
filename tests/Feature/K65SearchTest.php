@@ -31,6 +31,9 @@ class K65SearchTest extends K26SellFromLocationTest
         $this->assertSame(['Kampas Rem Depan'], $this->names('q=adv'));            // keterangan
         $this->assertSame(['Busi Standar'], $this->names('q=iridium'));             // kata kunci
         $this->assertSame(['Oli Mesin'], $this->names('q=pelumas'));                // alias
+        $row = $this->admin()->getJson('/api/products?q=pelumas')->assertOk()->json('data.0'); // Keterangan kosong -> tabel pakai alias
+        $this->assertEmpty($row['specification']);
+        $this->assertSame(['pelumas'], array_column($row['aliases'], 'alias'));
         $this->assertSame(['Kampas Rem Depan'], $this->names('q=rasio+honda'));     // multi kata, keduanya di keterangan
         $this->assertSame(['Kampas Rem Depan'], $this->names('q=KAMPAS+adv'));      // nama + keterangan, tak peka huruf besar
         $this->assertSame([], $this->names('q=kampas+iridium'));                    // satu kata tak cocok = tidak muncul
