@@ -103,8 +103,8 @@ class K52FindingsTest extends TestCase
         \DB::enableQueryLog();
         $res = $this->getJson('/api/notifications/low-stock')->assertOk();
         $this->assertLessThanOrEqual(8, count(\DB::getQueryLog())); // tidak per produk
-        $this->assertEqualsCanonicalizing(['RENDAH', 'KOSONG'], array_column($res->json('data'), 'sku'));
-        $this->assertSame(2, $res->json('total'));
+        $this->assertEqualsCanonicalizing(['RENDAH'] /* K59: min 0 = tak dipantau */, array_column($res->json('data'), 'sku'));
+        $this->assertSame(1, $res->json('total'));
         $this->assertSame(3.0, (float) collect($res->json('data'))->firstWhere('sku', 'RENDAH')['stock']);
     }
 

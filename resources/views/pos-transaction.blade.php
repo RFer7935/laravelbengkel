@@ -1033,10 +1033,10 @@
                                     <span class="text-xs font-semibold text-slate-700">${item.product_name || item.product?.name || 'Produk'}</span>
                                     <span class="text-[10px] text-slate-400">x${item.quantity}</span>
                                 </div>
-                                <label class="flex items-center gap-1.5 text-[10px] text-slate-500 cursor-pointer select-none">
+                                ${item.product?.product_type === 'service' ? '' : `<label class="flex items-center gap-1.5 text-[10px] text-slate-500 cursor-pointer select-none">
                                     <input type="checkbox" class="damaged-checkbox rounded border-slate-300 text-rose-600 focus:ring-rose-600" data-item-id="${item.id}">
                                     <span>Rusak</span>
-                                </label>
+                                </label>`}
                             `;
                             container.appendChild(div);
                         });
@@ -1689,7 +1689,7 @@
             }
             sel.innerHTML = '';
             const none = document.createElement('option');
-            none.value = ''; none.textContent = '— Tanpa montir —';
+            none.value = ''; none.textContent = list.length ? '— Tanpa montir —' : '— Belum ada montir terdaftar (Karyawan) —';
             sel.appendChild(none);
             list.forEach(m => {
                 const o = document.createElement('option');
@@ -1699,22 +1699,7 @@
             sel.value = selectedMechanic ? String(selectedMechanic.id) : '';
         }
 
-        function renderMechanics() {
-            fetch('/api/attendances?date=' + localToday())
-                .then(r => r.json())
-                .then(attendance => {
-                    // Montir: posisi mengandung 'mekanik'/'montir' ATAU komisi > 0, status Hadir
-                    mechanicOptions = (attendance || []).filter(a => {
-                        if (a.status !== 'present' && a.status !== 'Hadir') return false;
-                        const emp = a.employee;
-                        if (!emp) return false;
-                        const pos = (emp.position || '').toLowerCase();
-                        return pos.includes('mekanik') || pos.includes('montir') || pos.includes('mechanic') || parseFloat(emp.commission_percent || 0) > 0;
-                    }).map(a => ({ id: a.employee?.id || a.employee_id || a.id, name: a.employee?.name || a.name || 'Mekanik' }));
-                    renderMechanicSelect();
-                })
-                .catch(() => { mechanicOptions = []; renderMechanicSelect(); });
-        }
+        function renderMechanics() { renderMechanicSelect(); } // data montir datang dari loadPosContext
 
         function onMechanicChange() {
             const sel = document.getElementById("pos-mechanic-select");
@@ -1755,6 +1740,8 @@
                 .then(ctx => {
                     const list = Array.isArray(ctx.cashiers) ? ctx.cashiers : [];
                     if (list.length) cashierOptions = list;
+                    mechanicOptions = Array.isArray(ctx.mechanics) ? ctx.mechanics : [];
+                    renderMechanicSelect();
                     if (ctx.user && ctx.user.id && !selectedCashierId) selectedCashierId = ctx.user.id;
                     renderCashierSelect();
                     const loc = document.getElementById("pos-location-name");
