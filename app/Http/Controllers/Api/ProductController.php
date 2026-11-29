@@ -94,6 +94,9 @@ class ProductController extends Controller
         if (!empty(trim($term))) {
             $query->search($term);
         }
+        // K63: saran mengikuti filter Jenis/Merk tabel
+        $query->when($request->filled('category_id'), fn ($q) => $q->where('products.category_id', $request->input('category_id')))
+            ->when($request->filled('brand_id'), fn ($q) => $q->where('products.brand_id', $request->input('brand_id')));
 
         $products = $query->limit(50)->get();
         Product::preloadPageContext($products->pluck('id')->all()); // K46: rak+stok semua gudang tanpa N+1
