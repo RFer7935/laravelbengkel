@@ -727,7 +727,7 @@ class RepairPosJournalTest extends TestCase
     // C19: QRIS payment rejected with 422
     // =================================================================
 
-    public function test_c19_qris_payment_returns_422(): void
+    public function test_c19_qris_payment_is_accepted_and_journaled_to_bank(): void
     {
         Auth::login($this->admin);
         $product = $this->createProduct(100000, 10);
@@ -747,9 +747,15 @@ class RepairPosJournalTest extends TestCase
             'bon_status' => 'lunas',
         ]);
 
-        $res->assertStatus(422);
-        $res->assertJson(['message' => 'Pembayaran QRIS belum didukung.']);
-        $this->assertEquals(0, Sale::count(), 'No sale saved');
+        // K56: QRIS aktif, dicatat seperti Debit ke Bank (1-1120)
+        $res->assertCreated();
+        $this->assertEquals(1, Sale::count());
+        $journal = JournalEntry::where('reference_type', Sale::class)->latest()->first();
+        $this->assertNotNull($journal);
+        $this->assertJournalBalanced($journal);
+        $bank = $journal->lines->first(fn ($l) => $l->account?->code === '1-1120');
+        $this->assertNotNull($bank, 'QRIS dijurnal ke bank 1-1120');
+        $this->assertEqualsWithDelta(111000, $bank->debit, 0.01);
     }
 
     // =================================================================

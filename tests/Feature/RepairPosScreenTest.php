@@ -232,7 +232,7 @@ class RepairPosScreenTest extends TestCase
      * Test POS page does not render QRIS button as clickable by default.
      * QRIS is not supported yet.
      */
-    public function test_pos_page_does_not_have_active_qris_button(): void
+    public function test_pos_page_has_active_qris_button(): void
     {
         // This test checks the HTML structure - QRIS button should be disabled/hidden
         // or have title indicating it's not supported
@@ -245,23 +245,10 @@ class RepairPosScreenTest extends TestCase
         // or has disabled styles
         $html = $response->getContent();
 
-        // QRIS button should NOT have onclick handler (user must not trigger QRIS payment)
-        $this->assertStringNotContainsString("onclick=\"setPaymentMethod('QRIS')\"", $html,
-            'QRIS button must not have onclick handler');
-
-        // If QRIS button exists, it should have aria-disabled="true" and disabled styling
-        if (strpos($html, 'id="pay-qris"') !== false) {
-            // Verify aria-disabled is present
-            $this->assertStringContainsString('aria-disabled="true"', $html,
-                'QRIS button must have aria-disabled="true"');
-            // QRIS button exists - verify it's not in active/emerald state
-            // The active button has class "cursor-pointer" and emerald styling
-            $this->assertStringNotContainsString(
-                'id="pay-qris" class="border-2 border-emerald-600 bg-emerald-50/20',
-                $html,
-                'QRIS button should not be in active (emeralded) state'
-            );
-        }
+        // K56: QRIS aktif (dicatat seperti Debit), tombol harus bisa diklik dan tidak disabled
+        $this->assertStringContainsString("onclick=\"setPaymentMethod('QRIS')\"", $html,
+            'QRIS button must be clickable');
+        $this->assertStringNotContainsString('QRIS belum didukung', $html);
     }
 
     // ==========================================
@@ -281,15 +268,16 @@ class RepairPosScreenTest extends TestCase
         $this->assertStringNotContainsString('unsplash.com', $html,
             'POS should not contain Unsplash image URLs');
 
-        // Verify the JS contains the mechanic filter logic:
-        // - position filtering (mekanik/montir/mechanic)
-        // - commission_percent filtering
-        $this->assertStringContainsString("pos.includes('mekanik')", $html,
-            'Mechanic filter should check position includes mekanik');
-        $this->assertStringContainsString("pos.includes('montir')", $html,
-            'Mechanic filter should check position includes montir');
-        $this->assertStringContainsString("commission_percent", $html,
-            'Mechanic filter should check commission_percent > 0');
+        // K59: daftar montir datang dari /api/pos/context (difilter di server), bukan filter JS
+        $this->assertStringContainsString('ctx.mechanics', $html,
+            'Mechanic list must come from posContext mechanics');
+        $this->assertStringNotContainsString("pos.includes('mekanik')", $html);
+
+        Employee::create(['name' => 'Budi Montir', 'position' => 'Montir', 'is_active' => true, 'base_salary' => 0]);
+        Employee::create(['name' => 'Sari Admin', 'position' => 'Admin', 'is_active' => true, 'base_salary' => 0]);
+        $names = collect($this->actingAs($this->kasir)->getJson('/api/pos/context')->json('mechanics'))->pluck('name');
+        $this->assertTrue($names->contains('Budi Montir'));
+        $this->assertFalse($names->contains('Sari Admin'));
 
         // K27: kartu montir diganti select (tanpa avatar/Unsplash)
         $this->assertStringContainsString('id="pos-mechanic-select"', $html,

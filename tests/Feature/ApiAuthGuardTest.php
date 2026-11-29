@@ -126,7 +126,7 @@ class ApiAuthGuardTest extends TestCase
                     ],
                 ],
                 'payment_method' => 'cash',
-                'cash_received' => 100000,
+                'cash_received' => 111000, // 100000 + PPN 11% (K56: lunas wajib >= total)
                 'bon_status' => 'lunas',
             ]);
 
