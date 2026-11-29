@@ -67,7 +67,7 @@ class U2CreditSaleCustomerTest extends TestCase
             'bon_status' => 'dp', 'down_payment' => 50000,
         ]);
         $response->assertStatus(422)
-            ->assertJsonPath('message', 'Status DP/Hutang wajib memilih atau mengisi nama pelanggan.')
+            ->assertJsonPath('message', 'Status DP/Hutang/Pending wajib memilih atau mengisi nama pelanggan.')
             ->assertJsonPath('error_code', 'credit_bon_requires_customer');
     }
 
@@ -80,7 +80,7 @@ class U2CreditSaleCustomerTest extends TestCase
             'payment_method' => 'cash', 'bon_status' => 'hutang',
         ]);
         $response->assertStatus(422)
-            ->assertJsonPath('message', 'Status DP/Hutang wajib memilih atau mengisi nama pelanggan.')
+            ->assertJsonPath('message', 'Status DP/Hutang/Pending wajib memilih atau mengisi nama pelanggan.')
             ->assertJsonPath('error_code', 'credit_bon_requires_customer');
     }
 
@@ -105,7 +105,7 @@ class U2CreditSaleCustomerTest extends TestCase
             'mode' => 'purchase', 'tax_mode' => 'exclude',
             'customer_name' => 'Umum',
             'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'price_tier_used' => 1]],
-            'payment_method' => 'cash', 'cash_received' => 100000,
+            'payment_method' => 'cash', 'cash_received' => 111000,
             'bon_status' => 'lunas',
         ]);
         $response->assertCreated();

@@ -39,8 +39,13 @@
                     </div>
                 </div>
 
+                <div class="flex items-center gap-2 mb-4">
+                    <button type="button" id="hist-tab-all" onclick="setHistTab('all')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-emerald-700 text-white">Semua Transaksi</button>
+                    <button type="button" id="hist-tab-pending" onclick="setHistTab('pending')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-slate-100 text-slate-600">Bon Pending</button>
+                </div>
+
                 <!-- Filter: Periode + Kata kunci -->
-                <div class="flex flex-wrap items-end gap-3 mb-5">
+                <div id="hist-filter-bar" class="flex flex-wrap items-end gap-3 mb-5">
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Periode</label>
                         <div class="flex items-center gap-2">
@@ -55,6 +60,23 @@
                     </div>
                     <button type="button" onclick="loadTodaySales()" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-4 py-2 rounded-xl cursor-pointer">Cari</button>
                     <button type="button" onclick="resetHistoryFilter()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl cursor-pointer">Reset</button>
+                </div>
+
+                <div id="pending-bon-section" class="hidden overflow-x-auto">
+                    <table class="w-full text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-3">No Bon</th>
+                                <th class="text-left pb-3 pr-3">Tanggal</th>
+                                <th class="text-left pb-3 pr-3">Pelanggan</th>
+                                <th class="text-right pb-3 pr-3">Total</th>
+                                <th class="text-right pb-3 pr-3">Dibayar</th>
+                                <th class="text-right pb-3 pr-3">Sisa</th>
+                                <th class="text-right pb-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pending-bon-body"></tbody>
+                    </table>
                 </div>
 
                 <div id="sales-history-table" class="overflow-x-auto">
@@ -291,9 +313,9 @@
                         <div class="flex justify-between items-center">
                             <span>Pajak</span>
                             <select id="cart-tax-mode" onchange="setTaxMode(this.value)" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                                <option value="none" selected>Tanpa Pajak</option>
                                 <option value="exclude">Exclude (tambah)</option>
                                 <option value="include">Include (sudah termasuk)</option>
-                                <option value="none">Tanpa Pajak</option>
                             </select>
                         </div>
                         <div class="flex justify-between">
@@ -321,11 +343,11 @@
                             </svg>
                             <span class="text-xs font-bold text-slate-800">Tunai</span>
                         </div>
-                        <div id="pay-qris" class="border border-slate-200 bg-slate-100 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-not-allowed transition-all" title="QRIS belum tersedia" aria-disabled="true" onclick="showToast('QRIS belum tersedia', 'info'); return false;">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 mb-1.5">
+                        <div id="pay-qris" onclick="setPaymentMethod('QRIS')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all" title="Dibayar lewat mesin EDC toko, aplikasi hanya mencatat">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
                             </svg>
-                            <span class="text-xs font-bold text-slate-400">QRIS</span>
+                            <span class="text-xs font-bold text-slate-600">QRIS</span>
                         </div>
                         <div id="pay-debit" onclick="setPaymentMethod('Debit')" class="border border-slate-200 bg-white hover:border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center select-none cursor-pointer transition-all">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-500 mb-1.5">
@@ -380,21 +402,9 @@
 
                     <!-- Bon Status & Catatan -->
                     <div class="mt-4 space-y-3 border-t border-slate-100 pt-4">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Status Bon</label>
-                                <select id="pos-bon-status" onchange="onBonStatusChange()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                                    <option value="lunas">Lunas</option>
-                                    <option value="dp">DP / Kurang Bayar</option>
-                                    <option value="hutang">Hutang</option>
-                                    <option value="pending">Pending</option>
-                                </select>
-                            </div>
-                            <div id="pos-dp-group" class="hidden">
-                                <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Uang Muka (Rp)</label>
-                                <input type="number" id="pos-down-payment" value="0" min="0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                            </div>
-                        </div>
+                        {{-- K56: Lunas/Pending dipilih di jendela Proses Pembayaran --}}
+                        <input type="hidden" id="pos-bon-status" value="lunas">
+                        <input type="hidden" id="pos-down-payment" value="0">
                         <div>
                             <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Catatan Bon</label>
                             <textarea id="pos-notes" rows="2" placeholder="Catatan tambahan..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"></textarea>
@@ -591,15 +601,19 @@
                         <div id="rec-split-detail" class="hidden text-[9px] text-slate-500 space-y-0.5"></div>
                         <div class="flex justify-between items-center">
                             <span>Status Bon:</span>
-                            <span id="rec-bon-status" class="font-bold text-slate-800">Lunas</span>
+                            <span class="flex items-center gap-1">
+                                <button type="button" id="rec-btn-lunas" onclick="setReceiptBon('lunas')" class="px-3 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-700 text-white cursor-pointer">Lunas</button>
+                                <button type="button" id="rec-btn-pending" onclick="setReceiptBon('pending')" class="px-3 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 text-slate-600 cursor-pointer">Pending</button>
+                                <span id="rec-bon-status" class="hidden">Lunas</span>
+                            </span>
                         </div>
                         <div class="flex justify-between items-center" id="rec-dp-row">
                             <span>Uang Muka:</span>
                             <span id="rec-down-payment" class="font-bold text-slate-800">Rp0</span>
                         </div>
                         <div class="flex justify-between items-center" id="rec-balance-row">
-                            <span>Sisa Tagihan:</span>
-                            <span id="rec-balance-due" class="font-bold text-emerald-700">Rp0</span>
+                            <span>Kurang:</span>
+                            <span id="rec-balance-due" class="font-bold text-rose-600">Rp0</span>
                         </div>
                         <div class="flex justify-between items-center" id="rec-cash-paid-row">
                             <span>Bayar (Rp):</span>
@@ -658,6 +672,27 @@
     </div>
 
     <!-- VOID TRANSACTION MODAL -->
+    <div id="pending-pay-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4">
+            <h3 class="text-sm font-extrabold text-slate-800" id="pending-pay-title">Lunasi Bon</h3>
+            <div>
+                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah Bayar (Rp)</label>
+                <input type="number" id="pending-pay-amount" min="1" step="1" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+            </div>
+            <div>
+                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Diterima di</label>
+                <select id="pending-pay-account" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    <option value="1-1110">Kas Kecil (tunai)</option>
+                    <option value="1-1120">Bank BCA (debit/QRIS/transfer)</option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="document.getElementById('pending-pay-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl cursor-pointer">Batal</button>
+                <button type="button" onclick="submitPendingPayment()" class="px-4 py-2 bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold rounded-xl cursor-pointer">Bayar</button>
+            </div>
+        </div>
+    </div>
+
     <div id="void-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
             <!-- Modal Header -->
@@ -725,7 +760,7 @@
         const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
-        let taxMode = "exclude"; // include | exclude | none
+        let taxMode = "none"; // include | exclude | none
         let posMode = "purchase"; // purchase | install
         window.posServiceFee = 0;
         window.posServiceName = "";
@@ -920,6 +955,77 @@
             loadTodaySales();
         }
 
+        // ── K56: tab Bon Pending (bon belum lunas; data dari API piutang yang sama dengan halaman Piutang) ──
+        let pendingPaySaleId = null;
+        function setHistTab(t) {
+            const pending = t === 'pending';
+            const on = "px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-emerald-700 text-white";
+            const off = "px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-slate-100 text-slate-600";
+            document.getElementById('hist-tab-all').className = pending ? off : on;
+            document.getElementById('hist-tab-pending').className = pending ? on : off;
+            document.getElementById('hist-filter-bar').classList.toggle('hidden', pending);
+            document.getElementById('sales-history-table').classList.toggle('hidden', pending);
+            document.getElementById('pending-bon-section').classList.toggle('hidden', !pending);
+            if (pending) loadPendingBons();
+        }
+        function loadPendingBons() {
+            const tbody = document.getElementById('pending-bon-body');
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            fetch('/api/customer-payments?_=' + Date.now())
+                .then(r => r.json())
+                .then(res => {
+                    const rows = ((res && res.data) || []).filter(r => ['pending', 'dp', 'hutang'].includes(r.bon_status) && r.ar_outstanding > 0.01);
+                    if (!rows.length) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Tidak ada bon pending</td></tr>';
+                        return;
+                    }
+                    const rp = v => 'Rp' + Math.round(v).toLocaleString('id-ID');
+                    const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+                    tbody.innerHTML = rows.map(r => `
+                        <tr class="border-b border-slate-50 hover:bg-slate-50/50">
+                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(r.invoice_number)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(r.created_at)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(r.customer_name)}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
+                            <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-rose-600">${rp(r.ar_outstanding)}</td>
+                            <td class="py-3 text-right"><button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
+                        </tr>`).join('');
+                })
+                .catch(() => { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
+        }
+        function openPendingPay(saleId, invoice, outstanding) {
+            pendingPaySaleId = saleId;
+            document.getElementById('pending-pay-title').innerText = 'Lunasi Bon ' + invoice;
+            const el = document.getElementById('pending-pay-amount');
+            el.value = Math.round(outstanding);
+            el.max = Math.round(outstanding);
+            document.getElementById('pending-pay-modal').classList.remove('hidden');
+        }
+        function submitPendingPayment() {
+            const amount = parseFloat(document.getElementById('pending-pay-amount').value);
+            if (!amount || amount <= 0) { showToast('Masukkan jumlah pembayaran'); return; }
+            fetch('/api/customer-payments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify({
+                    sale_id: pendingPaySaleId,
+                    amount: amount,
+                    paid_at: localToday(),
+                    account_code: document.getElementById('pending-pay-account').value,
+                }),
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) { showToast(data.message || 'Gagal menyimpan pembayaran'); return; }
+                    showToast(data.message || 'Pembayaran berhasil');
+                    document.getElementById('pending-pay-modal').classList.add('hidden');
+                    loadPendingBons();
+                    loadTodaySales();
+                })
+                .catch(() => showToast('Gagal menyimpan pembayaran'));
+        }
+
         // ── Load Riwayat Penjualan (periode + kata kunci; default hari ini) ──
         function loadTodaySales() {
             const fromEl = document.getElementById('hist-date-from');
@@ -972,6 +1078,7 @@
                                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
                                       ${s.status === 'in_progress' ? 'Dikerjakan' : s.status === 'completed' ? 'Selesai' : 'Void'}
                                   </span>
+                                  ${['pending', 'dp', 'hutang'].includes(s.bon_status) ? '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700">Belum lunas</span>' : ''}
                              </td>
                              <td class="py-3 text-right flex gap-1 justify-end">
                                  <button onclick="previewSaleHistory(${s.id})" class="text-[10px] font-bold text-sky-600 hover:text-sky-800" title="Preview Nota">
@@ -1253,15 +1360,24 @@
         }
 
         // ── Bon Status Change ──
-        function onBonStatusChange() {
-            const val = document.getElementById("pos-bon-status").value;
-            const dpGroup = document.getElementById("pos-dp-group");
-            if (val === 'dp') {
-                dpGroup.classList.remove("hidden");
-            } else {
-                dpGroup.classList.add("hidden");
-                document.getElementById("pos-down-payment").value = 0;
-            }
+        // K56: pilihan Lunas / Pending di jendela pembayaran.
+        function setReceiptBon(v) {
+            v = v === 'pending' ? 'pending' : 'lunas';
+            document.getElementById("pos-bon-status").value = v;
+            const on = "px-3 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-700 text-white cursor-pointer";
+            const off = "px-3 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 text-slate-600 cursor-pointer";
+            document.getElementById("rec-btn-lunas").className = v === 'lunas' ? on : off;
+            document.getElementById("rec-btn-pending").className = v === 'pending' ? on : off;
+            document.getElementById("rec-bon-status").innerText = v === 'pending' ? 'Pending' : 'Lunas';
+            const total = parseInt(document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '')) || 0;
+            const isTunai = paymentMethod === "Tunai" && splitPaymentAmounts.length === 0;
+            const showPaid = splitPaymentAmounts.length === 0 && (isTunai || v === 'pending');
+            document.getElementById("rec-cash-paid-row").classList.toggle("hidden", !showPaid);
+            document.getElementById("rec-change-row").classList.toggle("hidden", !(isTunai && v === 'lunas'));
+            document.getElementById("rec-dp-row").classList.add("hidden");
+            document.getElementById("rec-balance-row").classList.toggle("hidden", v !== 'pending');
+            document.getElementById("receipt-cash-paid").value = v === 'pending' ? 0 : total;
+            calculateReceiptChange();
         }
 
         // K57: pengaturan struk global (Pengaturan > Struk); lebar isi = area cetak printer, bukan lebar kertas.
@@ -2551,7 +2667,6 @@
             paymentMethod = method;
             const methods = ['Tunai', 'QRIS', 'Debit', 'Kredit'];
             methods.forEach(m => {
-                if (m === 'QRIS') return; // QRIS is permanently disabled
                 const el = document.getElementById('pay-' + m.toLowerCase());
                 if (!el) return;
                 if (m === method) {
@@ -2656,25 +2771,6 @@
             
             document.getElementById("rec-payment-method").innerText = paymentMethod;
             
-            // Bon status display
-            const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
-            document.getElementById("rec-bon-status").innerText = bonLabels[bonStatus] || 'Lunas';
-
-            // D15: Show Uang Muka and Sisa Tagihan for dp/hutang sales
-            const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
-            const balanceDue = recTotal - dpVal;
-            const dpRow = document.getElementById("rec-dp-row");
-            const balanceRow = document.getElementById("rec-balance-row");
-            if (bonStatus === 'dp' || bonStatus === 'hutang') {
-                document.getElementById("rec-down-payment").innerText = formatRp(dpVal);
-                document.getElementById("rec-balance-due").innerText = formatRp(balanceDue);
-                dpRow.classList.remove("hidden");
-                balanceRow.classList.remove("hidden");
-            } else {
-                dpRow.classList.add("hidden");
-                balanceRow.classList.add("hidden");
-            }
-
             // Split payment summary
             const splitSummary = document.getElementById("rec-split-detail");
             if (splitPaymentAmounts.length > 0) {
@@ -2697,36 +2793,20 @@
                 notesRow.classList.add("hidden");
             }
             
-            const cashRow = document.getElementById("rec-cash-paid-row");
-            const changeRow = document.getElementById("rec-change-row");
-            
-            if (paymentMethod === "Tunai" && splitPaymentAmounts.length === 0) {
-                cashRow.classList.remove("hidden");
-                changeRow.classList.remove("hidden");
-                // D15: For dp/hutang, pre-fill cash-paid with down_payment (dp) or 0 (hutang),
-                // not grand_total. The browser must send cash_received = what cashier actually received.
-                const dpVal = parseInt(document.getElementById("pos-down-payment").value) || 0;
-                document.getElementById("receipt-cash-paid").value = bonStatus === 'dp' ? dpVal : (bonStatus === 'hutang' ? 0 : recTotal);
-                document.getElementById("receipt-change").innerText = "Rp0";
-            } else {
-                cashRow.classList.add("hidden");
-                changeRow.classList.add("hidden");
-            }
+            setReceiptBon('lunas'); // K56: modal selalu dibuka sebagai Lunas
             
             document.getElementById("receipt-modal").classList.remove("hidden");
         }
 
         function calculateReceiptChange() {
-            const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
-            const total = parseInt(totalStr) || 0;
+            const total = parseInt(document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '')) || 0;
             const paid = parseInt(document.getElementById("receipt-cash-paid").value) || 0;
-            
-            const change = paid - total;
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            
-            document.getElementById("receipt-change").innerText = change >= 0 ? formatRp(change) : "-";
+
+            document.getElementById("receipt-change").innerText = paid >= total ? formatRp(paid - total) : "-";
+            document.getElementById("rec-balance-due").innerText = formatRp(Math.max(0, total - paid)); // K56: kurang bayar (Pending)
         }
 
         function closeReceiptModal() {
@@ -2742,13 +2822,11 @@
             const totalStr = document.getElementById("rec-total").innerText.replace(/[^0-9]/g, '');
             const grandTotal = parseInt(totalStr) || 0;
 
-            const bonStatus = document.getElementById("pos-bon-status").value;
-            const downPayment = parseInt(document.getElementById("pos-down-payment").value) || 0;
+            const bonStatus = document.getElementById("pos-bon-status").value === 'pending' ? 'pending' : 'lunas';
+            const isPending = bonStatus === 'pending';
             const notes = document.getElementById("pos-notes").value.trim();
-
-            // Determine required payment based on bon status
-            // DP: required = down payment amount; Hutang: required = 0; Lunas: required = grand total
-            const required = bonStatus === 'dp' ? downPayment : (bonStatus === 'hutang' ? 0 : grandTotal);
+            // K56: Lunas wajib >= total; Pending boleh kurang dari total (sisa jadi piutang).
+            const required = isPending ? 0 : grandTotal;
 
             // Block checkout when total is zero or negative (can happen with 100% discount)
             if (grandTotal <= 0) {
@@ -2764,15 +2842,24 @@
                     showToast("Total pembayaran kurang!");
                     return;
                 }
-            } else if (paymentMethod === "Tunai") {
+            } else if (paymentMethod === "Tunai" || isPending) {
                 paid = parseInt(document.getElementById("receipt-cash-paid").value) || 0;
                 if (paid < required) {
-                    showToast("Uang yang dibayarkan kurang!");
+                    showToast("Uang yang dibayarkan kurang! Pilih Pending bila belum lunas.");
                     return;
                 }
             } else {
                 paid = grandTotal;
             }
+            if (isPending && paid >= grandTotal) {
+                showToast("Pembayaran sudah mencukupi, pilih Lunas.");
+                return;
+            }
+            if (isPending && paymentMethod === "Kredit") {
+                showToast("Bon Pending tidak bisa dibayar dengan Kredit.");
+                return;
+            }
+            const downPayment = isPending ? paid : 0;
 
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value.trim();
@@ -2783,10 +2870,10 @@
             const customerName = document.getElementById("pos-customer-name").value.trim() || "Umum";
             const phone = document.getElementById("pos-phone").value.trim();
 
-            // E-04 / E2-02: DP / Hutang (not pending) require a named customer
-            if (bonStatus === 'dp' || bonStatus === 'hutang') {
+            // E-04 / E2-02 / K56: Pending wajib pelanggan bernama
+            if (isPending) {
                 if (!selectedCustomer && (customerName === '' || customerName === 'Umum')) {
-                    showToast('Status DP/Hutang wajib memilih atau mengisi nama pelanggan.');
+                    showToast('Bon Pending wajib memilih atau mengisi nama pelanggan.');
                     return;
                 }
             }
@@ -2877,7 +2964,6 @@
                 document.getElementById("cart-global-discount-type").value = 'percentage';
                 updateTotals();
                 document.getElementById("pos-bon-status").value = 'lunas';
-                onBonStatusChange();
                 document.getElementById("pos-down-payment").value = 0;
                 document.getElementById("pos-service-name").value = '';
                 document.getElementById("pos-service-fee").value = 0;
@@ -3024,7 +3110,7 @@
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
                 t.mode = posMode || "purchase";
                 t.activeTier = activeTier;
-                t.taxMode = (window.POS && window.POS.taxMode) || "exclude";
+                t.taxMode = (window.POS && window.POS.taxMode) || "none";
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
                 t.serviceTaxable = window.posServiceTaxable !== false;
@@ -3049,7 +3135,7 @@
                 selectedMechanic = null; selectedCashierId = CURRENT_USER_ID;
                 renderMechanicSelect(); renderCashierSelect();
                 cart = [];
-                window.POS = { cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
+                window.POS = { cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
             }
             function _counter() { return tabs.length + 1; }
@@ -3060,7 +3146,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
                     selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
@@ -3099,7 +3185,7 @@
             function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "exclude"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = "none"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
@@ -3211,7 +3297,7 @@
             }
 
             _load();
-            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "exclude", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
 

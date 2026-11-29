@@ -85,7 +85,7 @@ class Stage2PosTest extends TestCase
             ],
             'mechanic_id' => $this->mechanic, 'plate_number' => 'B1234', 'motorcycle_type' => 'Honda',
             'service_fee' => 50000, 'service_name' => 'Pasang',
-            'payment_method' => 'cash', 'cash_received' => 150000,
+            'payment_method' => 'cash', 'cash_received' => 200000,
         ]);
         $res->assertCreated();
         $sale = Sale::first();
