@@ -233,29 +233,14 @@ class RepairPosUiTest extends TestCase
 
         $html = $response->getContent();
 
-        // The fixed code should calculate required payment based on bon status:
-        // const required = bonStatus === 'dp' ? downPayment : (bonStatus === 'hutang' ? 0 : grandTotal);
-        // Then validate: if (paid < required) instead of if (paid < grandTotal)
-
-        // Check that required amount is computed from bon_status
-        $this->assertStringContainsString(
-            "bonStatus === 'dp' ? downPayment",
-            $html,
-            'U3 FAIL: Checkout should calculate required from DP amount when bon_status is dp'
-        );
-
-        $this->assertStringContainsString(
-            "bonStatus === 'hutang' ? 0",
-            $html,
-            'U3: For hutang status, required payment should be 0'
-        );
-
-        // Check that the validation uses 'required' not 'grandTotal'
-        $this->assertStringNotContainsString(
-            'paid < grandTotal',
-            $html,
-            'U3 FAIL: Should not validate paid < grandTotal (should use required amount based on bon_status)'
-        );
+        // K56: bon_status hanya lunas/pending. Lunas wajib >= total, Pending boleh kurang
+        // (jumlah dibayar dikirim sebagai down_payment).
+        $this->assertStringContainsString("const required = isPending ? 0 : grandTotal;", $html,
+            'Pending: required payment is 0; Lunas: grand total');
+        $this->assertStringContainsString("const downPayment = isPending ? paid : 0;", $html,
+            'Pending payment amount is sent as down_payment');
+        $this->assertStringNotContainsString('paid < grandTotal', $html,
+            'Validation must use required, not paid < grandTotal');
     }
 
     // ==========================================

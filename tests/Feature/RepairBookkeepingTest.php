@@ -383,8 +383,9 @@ class RepairBookkeepingTest extends TestCase
 
         $response->assertStatus(422);
         $response->assertJsonStructure(['message']);
-        $this->assertStringContainsString('biaya', strtolower($response->json('message')),
-            'Error message should mention cost/valuation issue');
+        // K58: pesan kini meminta hpp satuan pada baris
+        $this->assertStringContainsString('hpp', strtolower($response->json('message')),
+            'Error message should mention cost (hpp) issue');
 
         // No journal should be created for this product
         $journal = JournalEntry::where('reference_type', StockOpname::class)->latest()->first();
