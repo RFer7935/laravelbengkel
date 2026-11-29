@@ -183,6 +183,10 @@ class SaleController extends Controller
                 'warehouse_name' => $user->warehouse?->name,
             ],
             'cashiers' => $cashiers,
+            // T1: montir dari data pegawai aktif (bukan absensi hari ini, yang kosong di DB baru)
+            'mechanics' => \App\Models\Employee::where('is_active', true)
+                ->where(fn ($q) => $q->where('position', 'like', '%mekanik%')->orWhere('position', 'like', '%montir%')->orWhere('position', 'like', '%mechanic%'))
+                ->orderBy('name')->get(['id', 'name']),
             'warehouses' => \App\Models\Warehouse::orderBy('id')->get(['id', 'name']),
         ]);
     }
@@ -841,7 +845,9 @@ class SaleController extends Controller
         DB::transaction(function () use ($sale, $validated) {
             // Mark items as damaged if specified
             if (!empty($validated['damaged_items'])) {
+                // T4: jasa tanpa stok, tidak pernah ditandai rusak
                 SaleItem::whereIn('id', $validated['damaged_items'])
+                    ->whereHas('product', fn ($q) => $q->where('product_type', '!=', 'service'))
                     ->update(['is_damaged' => true]);
             }
 
