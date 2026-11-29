@@ -74,10 +74,7 @@
                     <div class="flex items-center gap-3">
                         <div class="relative flex-1">
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
-                            <input type="text" id="search-input" oninput="debouncedSearch();debouncedAutocomplete()" onkeydown="handleAutocompleteKey(event)" onfocus="showAutocompleteDropdown()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
-                            <!-- Autocomplete Dropdown (Revisi #12) -->
-                            <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
-                            </div>
+                            <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
                         </div>
                         <div class="flex rounded-xl bg-slate-50 p-1 shrink-0" id="view-toggle">
                             <button type="button" id="view-grid-btn" onclick="setProductView('grid')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">Grid</button>
@@ -565,15 +562,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             try { activeEntityId = (await (await fetch('/api/warehouse/active-entity')).json()).entity_id ?? null; } catch (e) {}
             loadReceivingHistory();
             performSearch();
-
-            // ── Close autocomplete when clicking outside ──
-            document.addEventListener('click', (e) => {
-                const dropdown = document.getElementById('autocomplete-dropdown');
-                const input = document.getElementById('search-input');
-                if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
-                    dropdown.classList.add('hidden');
-                }
-            });
         } catch(e) { console.error('Init error:', e); }
     });
 
@@ -619,18 +607,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <img src="${p.image_url}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-16 h-16 object-cover rounded-xl border border-slate-100">
             <div class="hidden w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">
                 <svg class="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg>
-            </div>
-        </div>`;
-    }
-
-    function renderAutocompleteThumb(p) {
-        if (!p.image_url) {
-            return `<div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
-        }
-        return `<div class="relative w-10 h-10 shrink-0">
-            <img src="${p.image_url}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-10 h-10 object-cover rounded-lg border border-slate-100">
-            <div class="hidden w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400">
-                <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg>
             </div>
         </div>`;
     }
@@ -1366,97 +1342,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         }));
         return fmtStockWithConversions(qty, baseUnit, conv);
     }
-
-    // ══════════════════════════════════════════════
-    //  AUTOCOMPLETE SEARCH (Revisi #12)
-    // ══════════════════════════════════════════════
-    let autocompleteTimer, autocompleteData = [], autocompleteIndex = -1;
-
-    window.debouncedAutocomplete = function() {
-        clearTimeout(autocompleteTimer);
-        autocompleteTimer = setTimeout(performAutocomplete, 200);
-    };
-
-    async function performAutocomplete() {
-        const q = document.getElementById('search-input').value.trim();
-        const dropdown = document.getElementById('autocomplete-dropdown');
-        if (q.length < 2) { dropdown.classList.add('hidden'); return; }
-
-        try {
-            const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q));
-            autocompleteData = await res.json();
-            autocompleteIndex = -1;
-
-            if (!autocompleteData || !autocompleteData.length) {
-                dropdown.innerHTML = '<div class="px-4 py-3 text-xs text-slate-400">Tidak ditemukan</div>';
-                dropdown.classList.remove('hidden');
-                return;
-            }
-
-            const headerHtml = `
-                <div class="px-4 py-2 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 rounded-t-xl sticky top-0 backdrop-blur-sm z-10">
-                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Pilihan Cepat (${autocompleteData.length})</span>
-                    <button onclick="document.getElementById('autocomplete-dropdown').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-xs font-bold px-1 cursor-pointer">&times;</button>
-                </div>`;
-
-            dropdown.innerHTML = headerHtml + autocompleteData.slice(0, 6).map((p, i) => {
-                const imgHtml = renderAutocompleteThumb(p);
-                const stockClass = shownStock(p) > 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
-                return `<div class="ac-item flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer transition-colors ${i === autocompleteData.slice(0,6).length-1 ? 'rounded-b-xl' : ''}" data-index="${i}" onclick="selectAutocompleteItem(${i})">
-                    ${imgHtml}
-                    <div class="flex-1 min-w-0">
-                        <div class="text-xs font-bold text-slate-800 truncate">${p.name}</div>
-                        <div class="flex items-center gap-2 text-[10px] text-slate-500">
-                            <span class="font-mono font-semibold">${p.sku}</span>
-                            <span>${p.category}</span>
-                            <span>HET ${fmtRp(p.het_price)}</span>
-                            <span class="font-bold text-emerald-700">Harga Jual ${fmtRp(p.price)}</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1 mt-1">${stockChipsHtml(p)}</div>
-                    </div>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded ${stockClass}">${formatConvertedStock(p)}</span>
-                </div>`;
-            }).join('');
-            dropdown.classList.remove('hidden');
-        } catch(e) { dropdown.classList.add('hidden'); }
-    }
-
-    window.selectAutocompleteItem = function(index) {
-        const p = autocompleteData[index];
-        if (p) {
-            document.getElementById('autocomplete-dropdown').classList.add('hidden');
-            showProductDetail(p.id);
-        }
-    };
-
-    window.showAutocompleteDropdown = function() {
-        const q = document.getElementById('search-input').value.trim();
-        if (q.length >= 2 && autocompleteData.length) {
-            document.getElementById('autocomplete-dropdown').classList.remove('hidden');
-        }
-    };
-
-    window.handleAutocompleteKey = function(e) {
-        const dropdown = document.getElementById('autocomplete-dropdown');
-        if (dropdown.classList.contains('hidden')) return;
-        const items = dropdown.querySelectorAll('.ac-item');
-        if (!items.length) return;
-
-        if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            autocompleteIndex = Math.min(autocompleteIndex + 1, items.length - 1);
-            items.forEach((el, i) => el.classList.toggle('bg-emerald-50', i === autocompleteIndex));
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            autocompleteIndex = Math.max(autocompleteIndex - 1, 0);
-            items.forEach((el, i) => el.classList.toggle('bg-emerald-50', i === autocompleteIndex));
-        } else if (e.key === 'Enter' && autocompleteIndex >= 0) {
-            e.preventDefault();
-            selectAutocompleteItem(autocompleteIndex);
-        } else if (e.key === 'Escape') {
-            dropdown.classList.add('hidden');
-        }
-    };
 
     // ══════════════════════════════════════════════
     //  TAB 4: BUNDLING (Revisi #10)
