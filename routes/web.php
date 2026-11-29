@@ -273,6 +273,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Master Data (admin/master-data = super_admin, gudang)
     Route::middleware('role:permission:module_master_data')->group(function () {
         Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
+        Route::delete('lookups/{type}', [\App\Http\Controllers\Api\LookupBulkController::class, 'destroyAll'])->whereIn('type', ['categories', 'brands', 'units']);
         Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
         Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
         Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
