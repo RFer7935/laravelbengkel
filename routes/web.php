@@ -103,6 +103,8 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
             Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
+            Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
+            Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);

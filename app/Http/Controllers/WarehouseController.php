@@ -153,7 +153,9 @@ class WarehouseController extends Controller
 
         $products = Product::select([
             'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1', 'het_price',
+            'hpp_encrypted',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
+            DB::raw('(SELECT purchase_price FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_batch_price'),
             DB::raw('(SELECT purchase_price FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_price'),
             DB::raw('(SELECT unit_id FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_unit_id'),
         ])
@@ -182,14 +184,37 @@ class WarehouseController extends Controller
             $products->with('barcodes:id,product_id,barcode');
         }
 
+        // K58: filter jenis/merk (tidak mematikan paging) dan urutan whitelist.
+        if ($request->filled('category_id')) {
+            $products->where('category_id', (int) $request->input('category_id'));
+        }
+        if ($request->filled('brand_id')) {
+            $products->where('brand_id', (int) $request->input('brand_id'));
+        }
+
         // K31b: tanpa filter pun dipaging (page, per_page default 50, maks 200); body tetap array,
         // total ada di header X-Total / X-Last-Page agar pemanggil lama tidak rusak.
+        // K58: pencarian `q` + `page` eksplisit juga dipaging (daftar hasil transfer / opname).
+        $paged = !$filtered || ($request->filled('q') && !$request->filled('ids') && !$request->filled('skus') && $request->filled('page'));
         $perPage = max(1, min(200, (int) $request->input('per_page', 50)));
-        $limit = $filtered ? ($request->filled('skus') || $request->filled('ids') ? 200 : 50) : $perPage;
+        $limit = !$paged ? ($request->filled('skus') || $request->filled('ids') ? 200 : 50) : $perPage;
+        $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
+        $sortSql = match ($request->input('sort')) {
+            'name' => 'products.name',
+            'sku' => 'products.sku',
+            'rack' => '(SELECT code FROM rack_locations WHERE rack_locations.id = products.rack_location_id)',
+            'stock' => '(SELECT COALESCE(SUM(quantity_remaining), 0) FROM stock_batches WHERE product_id = products.id'
+                . ($warehouseId ? ' AND warehouse_id = ' . (int) $warehouseId : '') . ')',
+            default => null,
+        };
+        if ($sortSql) {
+            $products->getQuery()->orders = null; // urutan relevansi pencarian diganti pilihan pengguna
+            $products->orderByRaw("$sortSql $dir");
+        }
         $products->orderBy('name');
-        $total = $filtered ? null : (clone $products)->toBase()->getCountForPagination();
+        $total = !$paged ? null : (clone $products)->toBase()->getCountForPagination();
         $products = $products
-            ->when(!$filtered, fn ($q) => $q->offset((max(1, (int) $request->input('page', 1)) - 1) * $perPage))
+            ->when($paged, fn ($q) => $q->offset((max(1, (int) $request->input('page', 1)) - 1) * $perPage))
             ->limit($limit)
             ->get()
             ->map(function ($p) use ($stockByProduct, &$globalRules) {
@@ -227,6 +252,8 @@ class WarehouseController extends Controller
                     'rack_location'    => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
                     'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
+                    // K58: surplus opname butuh HPP satuan hanya bila belum ada biaya sama sekali (nilai HPP tidak dikirim).
+                    'needs_cost'       => (float) $p->last_unit_cost <= 0 && (float) $p->last_batch_price <= 0 && (float) ($p->hpp ?? 0) <= 0,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
                     'het_price'        => (float) ($p->het_price ?? 0),
                     'last_unit_cost'   => $p->last_unit_cost !== null ? (float) $p->last_unit_cost : null,
@@ -1528,6 +1555,7 @@ class WarehouseController extends Controller
             'adjustments.*.actual_stock'  => 'required|numeric|min:0',
             'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
             'adjustments.*.notes'         => 'nullable|string|max:500',
+            'adjustments.*.unit_cost'     => 'nullable|numeric|min:0',
         ]);
 
         try {
@@ -1565,7 +1593,7 @@ class WarehouseController extends Controller
                 if (abs($diff) < 0.0001) continue;
 
                 // capture value from applyOpnameStockDelta for journaling
-                $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId);
+                $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId, null, isset($adj['unit_cost']) ? (float) $adj['unit_cost'] : null);
                 $totalValueIn += $result['in'];
                 $totalValueOut += $result['out'];
 
@@ -1658,6 +1686,7 @@ class WarehouseController extends Controller
             return response()->json([
                 'success'    => false,
                 'message'    => $e->getMessage(),
+                'product_id' => $e->getCode() ?: null,
             ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1668,7 +1697,7 @@ class WarehouseController extends Controller
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
     // Returns ['in' => float, 'out' => float] value moved for journal creation.
-    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null): array
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null, ?float $givenCost = null): array
     {
         $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
         $valueIn = 0.0;
@@ -1694,12 +1723,19 @@ class WarehouseController extends Controller
 
             // C28: bila tidak ada biaya dari batch maupun harga referensi produk,
             // tidak dapat menilai surplus → tolak (caller menampilkan 422).
+            // K58: HPP satuan yang diisi pengguna di baris opname dipakai, dan jadi hpp produk.
             if ($unitCost <= 0 && $referenceCost <= 0) {
-                throw new \InvalidArgumentException(
-                    "Produk '{$product->name}' (SKU {$product->sku}) tidak memiliki biaya "
-                    . "pengganti (belum pernah diterima dan hpp tidak diatur). "
-                    . "Baris surplus tidak dapat diharga — tetapkan hpp atau terima dulu."
-                );
+                if ($givenCost === null || $givenCost <= 0) {
+                    // code = product id, dipakai caller untuk menandai baris yang bermasalah
+                    throw new \InvalidArgumentException(
+                        "Produk '{$product->name}' (SKU {$product->sku}) belum punya HPP. "
+                        . "Isi kolom HPP satuan pada baris ini untuk stok lebih.",
+                        (int) $product->id
+                    );
+                }
+                $unitCost = $purchasePrice = $givenCost;
+                $product->hpp = $givenCost;
+                $product->save();
             }
 
             $valueIn = round($diff * $unitCost, 2);
@@ -2254,6 +2290,26 @@ class WarehouseController extends Controller
             ]);
 
         return response()->json($batches);
+    }
+
+    // ── GET: K58 stok satu produk di tiap gudang (halaman Transfer) ──
+    public function getProductWarehouseStock(Request $request)
+    {
+        $request->validate(['product_id' => 'required|integer']);
+        $qty = StockBatch::where('product_id', $request->product_id)
+            ->groupBy('warehouse_id')->selectRaw('warehouse_id, SUM(quantity_remaining) AS qty')->pluck('qty', 'warehouse_id');
+
+        return response()->json(Warehouse::orderBy('code')->get(['id', 'name', 'code'])
+            ->map(fn ($w) => ['warehouse_id' => $w->id, 'name' => $w->name, 'code' => $w->code, 'stock' => (float) ($qty[$w->id] ?? 0)])->values());
+    }
+
+    // ── GET: K58 daftar jenis & merk untuk filter opname ──
+    public function getProductFilters()
+    {
+        return response()->json([
+            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'brands' => \App\Models\Brand::orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
     // ── GET: riwayat Transfer Item Antar Gudang (K37), paginasi server ──
