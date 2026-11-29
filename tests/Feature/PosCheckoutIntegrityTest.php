@@ -138,7 +138,7 @@ class PosCheckoutIntegrityTest extends TestCase
                 ],
             ],
             'payment_method' => 'cash',
-            'cash_received' => 18000,
+            'cash_received' => 19980, // K56: lunas wajib >= grand total (18000 + PPN 11%)
             'bon_status' => 'lunas',
         ]);
 

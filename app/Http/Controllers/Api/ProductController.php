@@ -26,6 +26,9 @@ class ProductController extends Controller
         'bundle.components.componentProduct.stockBatches',
     ];
 
+    private const SORTABLE = ['sku', 'name', 'price_tier_1', 'price_tier_3', 'product_type', 'hpp_method',
+        'min_stock_threshold', 'is_flagged_for_alert', 'is_sellable'];
+
     public function index(Request $request): JsonResponse
     {
         $query = Product::with(self::MASTER_RELATIONS);
@@ -36,6 +39,10 @@ class ProductController extends Controller
 
         if ($request->has('category_id')) {
             $query->where('category_id', $request->input('category_id'));
+        }
+
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', $request->input('brand_id'));
         }
 
         if ($request->filled('category')) {
@@ -52,6 +59,16 @@ class ProductController extends Controller
 
         // K31: never return the whole catalog (15k+ rows); always one page.
         $perPage = max(1, min(200, (int) $request->input('per_page', 50)));
+        // K55: urutan dari header kolom; hanya kolom whitelist, selain itu nama.
+        $sort = (string) $request->input('sort', 'name');
+        $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
+        if ($sort === 'category') {
+            $query->orderBy(\App\Models\Category::select('name')->whereColumn('categories.id', 'products.category_id'), $dir);
+        } elseif ($sort === 'brand') {
+            $query->orderBy(\App\Models\Brand::select('name')->whereColumn('brands.id', 'products.brand_id'), $dir);
+        } elseif (in_array($sort, self::SORTABLE, true)) {
+            $query->orderBy($sort, $dir);
+        }
         $page = $query->orderBy('name')->orderBy('id')->paginate($perPage);
         Product::preloadPageContext($page->getCollection()->pluck('id')->all());
         try {
@@ -77,6 +94,9 @@ class ProductController extends Controller
         if (!empty(trim($term))) {
             $query->search($term);
         }
+        // K63: saran mengikuti filter Jenis/Merk tabel
+        $query->when($request->filled('category_id'), fn ($q) => $q->where('products.category_id', $request->input('category_id')))
+            ->when($request->filled('brand_id'), fn ($q) => $q->where('products.brand_id', $request->input('brand_id')));
 
         $products = $query->limit(50)->get();
         Product::preloadPageContext($products->pluck('id')->all()); // K46: rak+stok semua gudang tanpa N+1

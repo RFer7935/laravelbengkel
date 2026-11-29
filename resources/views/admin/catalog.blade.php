@@ -62,6 +62,20 @@
                         </div>
 
                         <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Gudang</label>
+                            <select id="filter-warehouse" onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="">Semua Gudang</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-slate-500 block mb-1.5">Supplier</label>
+                            <select id="filter-supplier" onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                                <option value="">Semua Supplier</option>
+                            </select>
+                        </div>
+
+                        <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Tier Harga Tampil</label>
                             <select id="filter-tier" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
                                 @foreach($PT as $t)
@@ -212,6 +226,10 @@
 
             if (cat) params.append('category_id', cat);
             if (brand) params.append('brand_id', brand);
+            const wh = document.getElementById('filter-warehouse').value;
+            const sup = document.getElementById('filter-supplier').value;
+            if (wh) params.append('warehouse_id', wh);
+            if (sup) params.append('supplier_id', sup);
             params.append('price_tier', tier);
              if (inStock === '1') params.append('in_stock', '1');
              if (q) params.append('q', q);
@@ -339,6 +357,11 @@
                         catSelect.appendChild(opt);
                     });
                 }
+
+                [['filter-warehouse', data.warehouses], ['filter-supplier', data.suppliers]].forEach(([id, rows]) => {
+                    const sel = document.getElementById(id);
+                    if (sel.options.length <= 1) (rows || []).forEach(r => sel.appendChild(new Option(r.name, r.id)));
+                });
 
                 const brandSelect = document.getElementById('filter-brand');
                 if (brandSelect.options.length <= 1) {
@@ -591,6 +614,13 @@
 
         // ── Init: auto-preview ──
         document.addEventListener('DOMContentLoaded', () => {
+            // K63: pilihan filter dari endpoint ringan, tak menunggu pratinjau 15 rb produk
+            fetch('/api/catalog/preview?options_only=1').then(r => r.json()).then(d => {
+                [['filter-category', d.categories], ['filter-brand', d.brands], ['filter-warehouse', d.warehouses], ['filter-supplier', d.suppliers]].forEach(([id, rows]) => {
+                    const sel = document.getElementById(id);
+                    if (sel && sel.options.length <= 1) (rows || []).forEach(r => sel.appendChild(new Option(r.name, r.id)));
+                });
+            }).catch(() => {});
             previewCatalog();
         });
     </script>

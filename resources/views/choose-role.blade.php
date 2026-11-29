@@ -162,12 +162,12 @@
         <!-- Footer Section -->
         <div class="border-t border-slate-100 bg-slate-50/70 py-4 px-8 flex items-center justify-between text-xs text-slate-500">
             <!-- Keluar Sesi Button -->
-            <a href="{{ route('login') }}" class="flex items-center gap-2 hover:text-slate-700 transition-colors duration-200">
+            <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="flex items-center gap-2 hover:text-slate-700 transition-colors duration-200">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
                 </svg>
                 <span class="font-medium">Keluar Sesi</span>
-            </a>
+            </button></form>
             
             <!-- Server Status -->
             <div class="flex items-center gap-1.5 font-semibold text-slate-400 tracking-wider">

@@ -183,6 +183,10 @@ class SaleController extends Controller
                 'warehouse_name' => $user->warehouse?->name,
             ],
             'cashiers' => $cashiers,
+            // T1: montir dari data pegawai aktif (bukan absensi hari ini, yang kosong di DB baru)
+            'mechanics' => \App\Models\Employee::where('is_active', true)
+                ->where(fn ($q) => $q->where('position', 'like', '%mekanik%')->orWhere('position', 'like', '%montir%')->orWhere('position', 'like', '%mechanic%'))
+                ->orderBy('name')->get(['id', 'name']),
             'warehouses' => \App\Models\Warehouse::orderBy('id')->get(['id', 'name']),
         ]);
     }
@@ -195,6 +199,11 @@ class SaleController extends Controller
         $sale->load(['customer', 'cashier', 'voidedBy', 'items.product', 'items.itemBatches.stockBatch.entity']);
 
         $data = $sale->toArray();
+
+        // K60: sisa tagihan terkini (sudah memperhitungkan pelunasan) untuk struk bon belum lunas.
+        if ($sale->bon_status !== 'lunas') {
+            $data['outstanding'] = (float) $this->paymentJournalService->outstandingFor($sale)['outstanding'];
+        }
 
         if (!($request->user() && $request->user()->hasRole('super_admin'))) {
             $data = $this->stripCostFields($data);
@@ -290,14 +299,6 @@ class SaleController extends Controller
             $cashierId = $picked->id;
         }
 
-        // C19: QRIS payment rejected up front with 422
-        if ($validated['payment_method'] === 'qris') {
-            return response()->json([
-                'message' => 'Pembayaran QRIS belum didukung.',
-                'error_code' => 'qris_not_supported',
-            ], 422);
-        }
-
         // D14: DP validation - down_payment must be > 0 when bon_status is 'dp'
         $bonStatus = $validated['bon_status'] ?? 'lunas';
         if ($bonStatus === 'dp') {
@@ -309,13 +310,21 @@ class SaleController extends Controller
             }
         }
 
-        // E-04 / E2-02: DP / Hutang (but NOT pending) require a named customer
-        if (in_array($bonStatus, ['dp', 'hutang'])) {
+        // K56: Pending tidak boleh lewat kartu kredit (piutangnya sudah milik perusahaan kartu).
+        if ($bonStatus === 'pending' && $validated['payment_method'] === 'kredit') {
+            return response()->json([
+                'message' => 'Bon Pending tidak bisa dibayar dengan Kredit.',
+                'error_code' => 'pending_kredit_not_allowed',
+            ], 422);
+        }
+
+        // E-04 / E2-02 / K56: DP / Hutang / Pending wajib pelanggan bernama (ada yang berutang).
+        if (in_array($bonStatus, ['dp', 'hutang', 'pending'])) {
             $customerId = $validated['customer_id'] ?? null;
             $customerName = trim($validated['customer_name'] ?? '');
             if (empty($customerId) && ($customerName === '' || $customerName === 'Umum')) {
                 return response()->json([
-                    'message' => 'Status DP/Hutang wajib memilih atau mengisi nama pelanggan.',
+                    'message' => 'Status DP/Hutang/Pending wajib memilih atau mengisi nama pelanggan.',
                     'error_code' => 'credit_bon_requires_customer',
                 ], 422);
             }
@@ -489,9 +498,19 @@ class SaleController extends Controller
                     $changeAmount = max(0, $cashReceived - $grandTotal);
                 }
 
+                // K56: Lunas tunai wajib bayar >= total (kalau uang diterima dikirim).
+                if (($validated['bon_status'] ?? 'lunas') === 'lunas' && $validated['payment_method'] === 'cash'
+                    && empty($validated['split_payments']) && isset($validated['cash_received'])
+                    && $validated['cash_received'] + 0.01 < $grandTotal) {
+                    return response()->json([
+                        'message' => 'Uang yang dibayarkan kurang dari total. Pilih Pending bila belum lunas.',
+                        'error_code' => 'lunas_underpaid',
+                    ], 422);
+                }
+
                 // D14: DP validation - down_payment must be < grand_total
                 $statusForDpCheck = $validated['bon_status'] ?? 'lunas';
-                if ($statusForDpCheck === 'dp') {
+                if (in_array($statusForDpCheck, ['dp', 'pending'])) {
                     $downPayment = (float) ($validated['down_payment'] ?? 0);
                     if ($downPayment >= $grandTotal) {
                         throw ValidationException::withMessages([
@@ -841,7 +860,9 @@ class SaleController extends Controller
         DB::transaction(function () use ($sale, $validated) {
             // Mark items as damaged if specified
             if (!empty($validated['damaged_items'])) {
+                // T4: jasa tanpa stok, tidak pernah ditandai rusak
                 SaleItem::whereIn('id', $validated['damaged_items'])
+                    ->whereHas('product', fn ($q) => $q->where('product_type', '!=', 'service'))
                     ->update(['is_damaged' => true]);
             }
 

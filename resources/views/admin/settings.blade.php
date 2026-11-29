@@ -50,6 +50,9 @@
                         <button type="button" onclick="switchTab('tier-harga')" data-tab="tier-harga"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Tier Harga</button>
+                        <button type="button" onclick="switchTab('struk')" data-tab="struk"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Struk</button>
                         <button type="button" onclick="switchTab('pengumuman')" data-tab="pengumuman"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Pengumuman</button>
@@ -278,6 +281,49 @@
                     </div>
                     @endforeach
                     <p class="text-[11px] text-slate-400 font-medium">Pelanggan yang tier-nya nonaktif dihargai memakai Tier 1 di kasir. Harga tier nonaktif tetap tersimpan di produk, hanya disembunyikan.</p>
+                </div>
+            </section>
+            <!-- Pengaturan Struk (K57) -->
+            @php($rc = \App\Support\ReceiptSettings::all())
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="struk">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-2 justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Struk</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Ukuran kertas printer thermal dan teks kepala/kaki struk. Printer HPRT TP806 58 mm: lebar isi 48 mm.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="printReceiptTest()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-3.5 rounded-xl text-xs transition-all cursor-pointer">Cetak Uji</button>
+                        <button type="button" onclick="saveReceiptSettings()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs transition-all cursor-pointer">Simpan Struk</button>
+                    </div>
+                </div>
+                <div class="p-6 grid grid-cols-2 md:grid-cols-3 gap-4 max-w-3xl">
+                    <label class="block"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kertas</span>
+                        <select id="rc-preset" onchange="receiptPreset(this.value)" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                            <option value="58">58 mm</option><option value="80">80 mm</option><option value="custom">Manual</option>
+                        </select></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lebar kertas (mm)</span>
+                        <input type="number" id="rc-paper_width" min="40" max="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lebar isi cetak (mm)</span>
+                        <input type="number" id="rc-content_width" min="30" max="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Margin kiri (mm)</span>
+                        <input type="number" id="rc-margin_left" min="0" max="20" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Margin kanan (mm)</span>
+                        <input type="number" id="rc-margin_right" min="0" max="20" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ukuran huruf (px)</span>
+                        <input type="number" id="rc-font_size" min="8" max="18" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nama toko</span>
+                        <input type="text" id="rc-shop_name" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Alamat</span>
+                        <input type="text" id="rc-address" maxlength="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Telepon</span>
+                        <input type="text" id="rc-phone" maxlength="40" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baris bebas 1</span>
+                        <input type="text" id="rc-line1" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baris bebas 2</span>
+                        <input type="text" id="rc-line2" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Teks kaki struk</span>
+                        <input type="text" id="rc-footer" maxlength="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                    <p class="col-span-2 md:col-span-3 text-[11px] text-slate-400 font-medium">Lebar isi tidak boleh melebihi lebar kertas. Atur kertas di driver printer Windows ke 58 mm, margin browser "None", skala 100%. Lihat docs/PRINTER-HPRT-TP806.md.</p>
                 </div>
             </section>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
@@ -542,6 +588,10 @@
                             <option value="gudang">Staf Gudang</option>
                             <option value="pegawai">Pegawai</option>
                         </select>
+                </div>
+
+                <div id="usr-active-wrap" class="hidden">
+                    <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="usr-active" checked> Akun aktif (boleh login)</label>
                 </div>
 
                 <div>
@@ -899,19 +949,11 @@
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
                 const roleVal = roleName === 'super_admin' ? 'admin' : roleName;
 
-                const isProtected = u.username === 'admin_bengkel';
-                // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
-                const actionsHtml = isProtected
-                    ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
-                    : `<div class="flex justify-center gap-3 user-row-actions">
+                const f = 'data-field';
+                const actionsHtml = `<div class="flex justify-center gap-3 user-row-actions">
                         <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
-
-                // The protected admin_bengkel row uses data-locked-field instead of
-                // data-field so the delegated click handler ignores it -- prevents
-                // editing the account this system relies on to avoid a total lockout.
-                const f = isProtected ? 'data-locked-field' : 'data-field';
 
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
@@ -1065,6 +1107,7 @@
             document.getElementById("usr-warehouse").value = "";
             
             document.getElementById("usr-username").removeAttribute("disabled");
+            document.getElementById("usr-active-wrap").classList.add("hidden");
             document.getElementById("user-modal").classList.remove("hidden");
         }
 
@@ -1099,10 +1142,11 @@
                     payload.username = username;
                     payload.password = password;
                 } else {
+                    payload.username = username;
                     // EDIT EXISTING USER
                     const userObj = users[parseInt(idxVal)];
                     if (password) payload.password = password;
-                    payload.is_active = userObj.is_active;
+                    payload.is_active = document.getElementById('usr-active').checked;
                 }
                 payload.role = roleVal;
                 payload.warehouse_id = document.getElementById('usr-warehouse').value || null;
@@ -1184,13 +1228,15 @@
             document.getElementById("usr-role").value = u.role && typeof u.role === 'object' ? (u.role.name === 'super_admin' ? 'admin' : u.role.name) : u.role;
 
             document.getElementById("usr-warehouse").value = u.warehouse_id || "";
-            document.getElementById("usr-username").setAttribute("disabled", "true");
+            document.getElementById("usr-active").checked = !!u.is_active;
+            document.getElementById("usr-active-wrap").classList.remove("hidden");
+            document.getElementById("usr-username").removeAttribute("disabled");
             document.getElementById("user-modal").classList.remove("hidden");
         }
 
         async function deleteUserAccount(idx) {
             const u = users[idx];
-            const confirmed = await SwalConfirm('Nonaktifkan Akun?', `Akun "${u.username}" akan dinonaktifkan.`, 'warning', 'Nonaktifkan', true);
+            const confirmed = await SwalConfirm('Hapus Akun Permanen?', `Akun "${u.username}" akan dihapus permanen dan tidak bisa dikembalikan.`, 'warning', 'Hapus Permanen', true);
             if (!confirmed) return;
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
@@ -1207,12 +1253,12 @@
                 return res.json();
             })
             .then(data => {
-                showToast("Akun berhasil dinonaktifkan.");
+                showToast("Akun berhasil dihapus permanen.");
                 loadUsersData();
                 loadAuditData();
             })
             .catch(err => {
-                showToast(err.message || "Gagal menonaktifkan pengguna.");
+                showToast(err.message || "Gagal menghapus pengguna.", 'error');
             });
         }
 
@@ -1786,7 +1832,7 @@
                 return res.json();
             })
             .then(() => {
-                showToast("Akun berhasil dinonaktifkan.");
+                showToast("Akun berhasil dihapus permanen.");
                 loadCoaData();
             })
             .catch(err => {
@@ -2120,6 +2166,62 @@
                 showToast('Pengumuman dihapus.');
 }
          }
+
+        // ===== Pengaturan Struk (K57) =====
+        const RC_FIELDS = ['paper_width', 'content_width', 'margin_left', 'margin_right', 'font_size', 'shop_name', 'address', 'phone', 'line1', 'line2', 'footer'];
+        const RC_NUM = ['paper_width', 'content_width', 'margin_left', 'margin_right', 'font_size'];
+        (function () {
+            const saved = @json($rc);
+            RC_FIELDS.forEach(k => { document.getElementById('rc-' + k).value = saved[k]; });
+            document.getElementById('rc-preset').value = [58, 80].includes(+saved.paper_width) ? String(saved.paper_width) : 'custom';
+        })();
+        function receiptPreset(v) {
+            if (v === 'custom') return;
+            document.getElementById('rc-paper_width').value = v;
+            document.getElementById('rc-content_width').value = v === '58' ? 48 : 72;
+        }
+        function receiptFormData() {
+            const d = {};
+            RC_FIELDS.forEach(k => { const v = document.getElementById('rc-' + k).value; d[k] = RC_NUM.includes(k) ? parseInt(v, 10) : v.trim(); });
+            return d;
+        }
+        function saveReceiptSettings() {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            fetch('/api/receipt-settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify(receiptFormData())
+            })
+            .then(res => res.ok ? res.json() : res.json().then(err => { throw err; }))
+            .then(() => showToast('Pengaturan struk berhasil disimpan.'))
+            .catch(err => showToast((err.errors && Object.values(err.errors)[0][0]) || err.message || 'Gagal menyimpan pengaturan struk.'));
+        }
+        function printReceiptTest() {
+            const c = receiptFormData();
+            const e = t => String(t || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+            const head = [c.shop_name, c.address, c.phone ? 'Telp: ' + c.phone : '', c.line1, c.line2].filter(Boolean).map((t, i) => i === 0 ? `<h2 style="margin:0">${e(t)}</h2>` : `<p style="margin:2px 0">${e(t)}</p>`).join('');
+            const w = window.open('', '_blank', 'width=400,height=600');
+            if (!w) { showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini.'); return; }
+            w.document.write(`<html><head><title>Cetak Uji Struk</title><style>
+                @page { size: ${c.paper_width}mm auto; margin: 0 }
+                * { box-sizing: border-box; max-width: 100% }
+                body { font-family: 'Courier New', monospace; font-size: ${c.font_size}px; width: ${c.content_width}mm; margin: 0; padding: 0 ${c.margin_right}mm 0 ${c.margin_left}mm; }
+                table { width: 100%; border-collapse: collapse } td { padding: 2px 0; vertical-align: top; overflow-wrap: anywhere }
+                td + td { text-align: right; white-space: nowrap }
+                </style></head><body>
+                <div style="text-align:center;margin-bottom:8px">${head}<p style="margin:4px 0;font-weight:bold;border:1px dashed #000">CETAK UJI</p></div>
+                <div style="border:1px solid #000;text-align:center">|&lt;-- ${c.content_width} mm --&gt;|</div>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table><tr><td colspan="2">Oli Mesin Yamalube Sport 800ml Botol Besar</td></tr>
+                <tr><td>2 x Rp45.000</td><td>Rp90.000</td></tr>
+                <tr><td colspan="2">Jasa Servis Ringan</td></tr>
+                <tr><td>1 x Rp35.000</td><td>Rp35.000</td></tr></table>
+                <hr style="border-top:1px dashed #000;margin:8px 0">
+                <table><tr><td>TOTAL</td><td><b>Rp125.000</b></td></tr></table>
+                <div style="text-align:center;margin-top:10px">${e(c.footer)}</div>
+                </body></html>`);
+            w.document.close(); w.focus(); w.print();
+        }
 
          // ===== Tab Navigation (B2-6c) =====
          function switchTab(tabName) {

@@ -332,8 +332,8 @@ class SaleJournalServiceTest extends TestCase
         $this->assertEquals($sale->grand_total, $kasLine->debit);
     }
 
-    // === Test 8: QRIS lunas → ditolak ===
-    public function test_qris_payment_throws_exception(): void
+    // === Test 8: QRIS lunas -> masuk Bank BCA (EDC), bukan Kas ===
+    public function test_qris_payment_booked_to_bank(): void
     {
         $product = $this->createProduct(100000, 10);
         $sale = $this->makeSale($product, [
@@ -341,10 +341,10 @@ class SaleJournalServiceTest extends TestCase
             'cash_received' => 111000,
         ]);
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('qris');
-
-        $this->journalService->createForCompletedSale($sale);
+        $journal = $this->journalService->createForCompletedSale($sale);
+        $codes = $journal->lines->map(fn ($l) => $l->account->code)->all();
+        $this->assertContains('1-1120', $codes);
+        $this->assertNotContains('1-1110', $codes);
     }
 
     // === Test 9: Metode tidak dikenal → ditolak dengan pesan jelas ===

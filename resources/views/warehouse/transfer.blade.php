@@ -23,18 +23,25 @@
                     <div class="md:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Suku Cadang</label>
                         <input type="search" id="prod_search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode..." class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-2">
-                        <select id="prod_select" onchange="onProductChange()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                            <option value="">-- Pilih Produk --</option>
-                        </select>
+                        <p id="prod_selected" class="mt-2 text-xs font-extrabold text-emerald-700">Belum ada produk dipilih</p>
+                        <div id="prod_list" class="mt-2 border border-slate-100 rounded-xl divide-y divide-slate-50 max-h-64 overflow-y-auto text-xs"><div class="px-4 py-3 text-slate-400">Ketik minimal 2 huruf untuk mencari.</div></div>
+                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                            <span id="prod_page_info"></span>
+                            <span class="flex gap-2">
+                                <button type="button" id="prod_prev" onclick="searchProducts(prodPage - 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40" disabled>Sebelumnya</button>
+                                <button type="button" id="prod_next" onclick="searchProducts(prodPage + 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40" disabled>Berikutnya</button>
+                            </span>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Asal</label>
-                        <select id="from_wh" onchange="refreshSourceStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                        <select id="from_wh" onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         <p id="info_stok_asal" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Tujuan</label>
-                        <select id="to_wh" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                        <select id="to_wh" onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                        <p id="info_stok_tujuan" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jumlah</label>
@@ -113,56 +120,75 @@
         const esc = v => String(v ?? '-').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-        // ── Cari produk lewat server (K31b: katalog tidak dimuat) ──
-        let prodSearchTimer = null, prodSearchSeq = 0;
+        // ── Cari produk lewat server: daftar hasil berhalaman, bukan dropdown ──
+        let prodSearchTimer = null, prodSearchSeq = 0, prodPage = 1;
         function bindProductSearch() {
-            const sel = document.getElementById('prod_select');
-            const box = document.getElementById('prod_search');
-            box.addEventListener('input', () => {
+            document.getElementById('prod_search').addEventListener('input', () => {
                 clearTimeout(prodSearchTimer);
-                const q = box.value.trim();
-                if (q.length < 2) return;
-                const my = ++prodSearchSeq;
-                prodSearchTimer = setTimeout(async () => {
-                    try {
-                        const res = await fetch('/api/warehouse/products?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
-                        if (!res.ok) return;
-                        const list = await res.json();
-                        if (my !== prodSearchSeq) return;
-                        const keep = selectedProduct && sel.value ? selectedProduct : null;
-                        products = keep ? [keep] : [];
-                        list.forEach(p => { if (!keep || p.id !== keep.id) products.push(p); });
-                        sel.innerHTML = '<option value="">-- Pilih Produk --</option>' +
-                            products.map(p => `<option value="${p.id}">${esc(p.name)}${p.sku ? ' (' + esc(p.sku) + ')' : ''}</option>`).join('');
-                        if (keep) sel.value = keep.id;
-                        box.title = list.length + ' produk cocok';
-                    } catch (e) { console.error('cariProduk:', e); }
-                }, 250);
+                prodSearchTimer = setTimeout(() => searchProducts(1), 250);
             });
         }
 
-        function onProductChange() {
-            selectedProduct = products.find(p => p.id == document.getElementById('prod_select').value) || null;
-            refreshSourceStock();
+        async function searchProducts(page) {
+            const q = document.getElementById('prod_search').value.trim();
+            const list = document.getElementById('prod_list');
+            if (q.length < 2) { list.innerHTML = '<div class="px-4 py-3 text-slate-400">Ketik minimal 2 huruf untuk mencari.</div>'; document.getElementById('prod_page_info').textContent = ''; return; }
+            const my = ++prodSearchSeq;
+            try {
+                const res = await fetch('/api/warehouse/products?per_page=10&page=' + page + '&q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                if (!res.ok || my !== prodSearchSeq) return;
+                products = await res.json();
+                prodPage = page;
+                const last = parseInt(res.headers.get('X-Last-Page') || '1');
+                list.innerHTML = products.length ? products.map(p => `<button type="button" onclick="pickProduct(${p.id})" class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 cursor-pointer ${selectedProduct && selectedProduct.id === p.id ? 'bg-emerald-50' : ''}">
+                        <span class="font-bold text-slate-800">${esc(p.name)}</span>
+                        <span class="block text-[10px] text-slate-400 font-mono">${esc(p.sku)} &middot; Rak ${esc(p.rack_location)}</span></button>`).join('')
+                    : '<div class="px-4 py-3 text-slate-400">Tidak ada produk cocok.</div>';
+                document.getElementById('prod_page_info').textContent = (res.headers.get('X-Total') || 0) + ' produk - halaman ' + page + ' dari ' + last;
+                document.getElementById('prod_prev').disabled = page <= 1;
+                document.getElementById('prod_next').disabled = page >= last;
+            } catch (e) { console.error('cariProduk:', e); }
         }
 
-        // Stok produk di gudang asal (per gudang, dari server)
-        let stockSeq = 0;
-        async function refreshSourceStock() {
-            const info = document.getElementById('info_stok_asal');
-            const wh = document.getElementById('from_wh').value;
-            if (!selectedProduct || !wh) { info.textContent = 'Pilih produk terlebih dahulu'; selectedProduct && (selectedProduct.src_stock = null); return; }
+        function pickProduct(id) {
+            selectedProduct = products.find(p => p.id == id) || null;
+            document.getElementById('prod_selected').textContent = selectedProduct ? 'Dipilih: ' + selectedProduct.name + ' (' + (selectedProduct.sku || '-') + ')' : 'Belum ada produk dipilih';
+            searchProducts(prodPage); // sorot baris terpilih
+            refreshWhStock();
+        }
+
+        // Stok produk di tiap gudang (realtime dari server), ditampilkan di bawah Gudang Asal dan Tujuan
+        let stockSeq = 0, whStock = {};
+        async function refreshWhStock() {
+            if (!selectedProduct) { whStock = {}; return renderWhStock(); }
             const my = ++stockSeq;
-            info.textContent = 'Memuat stok...';
+            document.getElementById('info_stok_asal').textContent = document.getElementById('info_stok_tujuan').textContent = 'Memuat stok...';
             try {
-                const res = await fetch('/api/warehouse/products?ids[]=' + selectedProduct.id + '&warehouse_id=' + wh, { headers: { 'Accept': 'application/json' } });
-                const list = await res.json();
+                const res = await fetch('/api/warehouse/product-warehouse-stock?product_id=' + selectedProduct.id, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const rows = await res.json();
                 if (my !== stockSeq) return;
-                const p = list[0];
-                selectedProduct.src_stock = p ? Number(p.stock) : 0;
-                selectedProduct.unit_label = p?.base_unit || 'Pcs';
-                info.textContent = 'Stok di gudang ini: ' + selectedProduct.src_stock + ' ' + selectedProduct.unit_label;
-            } catch (e) { info.textContent = 'Gagal memuat stok'; }
+                whStock = {};
+                rows.forEach(r => { whStock[r.warehouse_id] = r.stock; });
+                selectedProduct.unit_label = selectedProduct.base_unit || 'Pcs';
+                renderWhStock();
+            } catch (e) {
+                document.getElementById('info_stok_asal').textContent = document.getElementById('info_stok_tujuan').textContent = 'Gagal memuat stok';
+            }
+        }
+
+        function renderWhStock() {
+            const set = (infoId, selId) => {
+                const el = document.getElementById(infoId), wh = document.getElementById(selId).value;
+                if (!selectedProduct) { el.textContent = 'Pilih produk terlebih dahulu'; return null; }
+                if (!wh) { el.textContent = 'Pilih gudang untuk melihat stok'; return null; }
+                const v = whStock[wh] ?? 0;
+                el.textContent = 'Stok di gudang ini: ' + v + ' ' + (selectedProduct.unit_label || 'Pcs');
+                return v;
+            };
+            const src = set('info_stok_asal', 'from_wh');
+            set('info_stok_tujuan', 'to_wh');
+            if (selectedProduct) selectedProduct.src_stock = src;
         }
 
         async function loadWarehouses() {
@@ -228,7 +254,7 @@
                     SwalSuccess('Berhasil', 'Transfer item berhasil. Stok sudah berpindah.');
                     document.getElementById('qty').value = '';
                     document.getElementById('alasan').value = '';
-                    refreshSourceStock();
+                    refreshWhStock();
                     loadHistory(1);
                 } else {
                     SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');

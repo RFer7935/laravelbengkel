@@ -103,6 +103,8 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
             Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
+            Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
+            Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
@@ -273,6 +275,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Master Data (admin/master-data = super_admin, gudang)
     Route::middleware('role:permission:module_master_data')->group(function () {
         Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
+        Route::delete('lookups/{type}', [\App\Http\Controllers\Api\LookupBulkController::class, 'destroyAll'])->whereIn('type', ['categories', 'brands', 'units']);
         Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
         Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
         Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
@@ -512,6 +515,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // ===== Tier harga (K39): baca semua peran login, tulis admin =====
     Route::get('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'index']);
     Route::put('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'update'])->middleware('role:super_admin');
+
+    // ===== Pengaturan struk (K57): baca semua peran login, tulis admin =====
+    Route::get('receipt-settings', [\App\Http\Controllers\Api\ReceiptSettingController::class, 'index']);
+    Route::put('receipt-settings', [\App\Http\Controllers\Api\ReceiptSettingController::class, 'update'])->middleware('role:super_admin');
 
     // ===== Tax Settings (global PPN rate) =====
     // READ is permission-protected; WRITE is super_admin-only.

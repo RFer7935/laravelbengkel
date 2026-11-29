@@ -131,6 +131,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
+                                <button type="button" onclick="deleteAllLookup('categories', 'Kategori')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -156,6 +157,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
+                                <button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <ul id="list-brand" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
@@ -170,6 +172,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
+                                <button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <ul id="list-unit" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
@@ -498,19 +501,27 @@
                           class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring katalog. Pilih saran untuk menampilkan baris itu, lalu klik sel untuk inline-edit.</span>
                 </div>
 
+                <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="product-filter-category" onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
+                    <select id="product-filter-brand" onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
+                    <button type="button" onclick="resetProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Reset filter &amp; urutan</button>
+                </div>
+
                 <!-- Product Catalog Table (mode: teks/tabel) -->
                 <div id="product-view-table" class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
+                        <style>#product-view-table th[data-sort]{cursor:pointer}#product-view-table th[data-sort]:hover{color:#047857}#product-view-table th[data-sort].sort-asc::after{content:" \25B2"}#product-view-table th[data-sort].sort-desc::after{content:" \25BC"}</style>
                         <table class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/products">
                             <thead>
                                 <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 tracking-wider uppercase select-none">
                                     <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="product-select-all" onchange="toggleSelectAllProductRows(this)" class="w-3.5 h-3.5 cursor-pointer"></th>
                                     <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
-                                    <th class="px-4 py-3 font-mono" data-field="sku" data-type="text">Kode Item</th>
+                                    <th class="px-4 py-3 font-mono" data-field="sku" data-sort="sku" data-type="text">Kode Item</th>
                                     <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
                                     <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
                                     <!-- 3. Nama Item -->
-                                    <th class="px-4 py-3 min-w-[180px]" data-field="name" data-type="text">Nama Item</th>
+                                    <th class="px-4 py-3 min-w-[180px]" data-field="name" data-sort="name" data-type="text">Nama Item</th>
                                      <!-- 4. Judul Item: dari varian (product_details.title).
                                            API /api/products menerima field title di update(),
                                            menulis ke ProductDetail varian utama (is_default). -->
@@ -524,23 +535,23 @@
                                            (mengirim srActiveWarehouseId agar cocok). -->
                       <th class="px-4 py-3 text-center" data-readonly>Stok</th>
                                     <!-- 6 Jenis: kategori -->
-                                    <th class="px-4 py-3" data-field="category_id" data-type="select" data-options="categories">Jenis</th>
+                                    <th class="px-4 py-3" data-field="category_id" data-sort="category" data-type="select" data-options="categories">Jenis</th>
                                     <!-- 7 Merk: brand -->
-                                    <th class="px-4 py-3" data-field="brand_id" data-type="select" data-options="brands">Merk</th>
+                                    <th class="px-4 py-3" data-field="brand_id" data-sort="brand" data-type="select" data-options="brands">Merk</th>
                                     <!-- 8 Harga Umum: price_tier_1 (konsumen umum = HARGA JUAL impor) & price_tier_2 (Bengkel) -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-type="number">{{ collect([1,2])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number">{{ collect([1,2])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
                                     <!-- 9 Langganan / Dealer: price_tier_3 & price_tier_4 -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-type="number">{{ collect([3,4])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-sort="price_tier_3" data-type="number">{{ collect([3,4])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
                                     <!-- 10 Tipe Item -->
-                                    <th class="px-4 py-3" data-field="product_type" data-type="text">Tipe Item</th>
+                                    <th class="px-4 py-3" data-field="product_type" data-sort="product_type" data-type="text">Tipe Item</th>
                                     <!-- 11 Sistem HPP -->
-                                    <th class="px-4 py-3" data-field="hpp_method" data-type="text">Sistem HPP</th>
+                                    <th class="px-4 py-3" data-field="hpp_method" data-sort="hpp_method" data-type="text">Sistem HPP</th>
                                     <!-- 12 Stok Minimum -->
-                                    <th class="px-4 py-3 text-center" data-field="min_stock_threshold" data-type="number">Stok Min</th>
+                                    <th class="px-4 py-3 text-center" data-field="min_stock_threshold" data-sort="min_stock_threshold" data-type="number">Stok Min</th>
                                     <!-- 13 Pantau Stok Minimum (is_flagged_for_alert) -->
-                                    <th class="px-4 py-3 text-center" data-field="is_flagged_for_alert" data-type="select" data-options="alertOptions">Pantau Stok</th>
+                                    <th class="px-4 py-3 text-center" data-field="is_flagged_for_alert" data-sort="is_flagged_for_alert" data-type="select" data-options="alertOptions">Pantau Stok</th>
                                     <!-- 14 Status Jual -->
-                                    <th class="px-4 py-3 text-center" data-field="is_sellable" data-type="select" data-options="sellableOptions">Status Jual</th>
+                                    <th class="px-4 py-3 text-center" data-field="is_sellable" data-sort="is_sellable" data-type="select" data-options="sellableOptions">Status Jual</th>
                                     <!-- 15 Persamaan: aliases[].alias -->
                                     <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
                                     <!-- 16 Kata Kunci -->
@@ -1143,6 +1154,7 @@
             ]);
             populateDropdowns();
             renderLookupLists();
+            fillProductFilters();
 
             // Item 2 — searchable/typeahead selectors (progressive enhancement over
             // the native <select> already rendered above; degrades gracefully if
@@ -1207,6 +1219,48 @@
         // K31: katalog dipaginasi di server (15 rb+ produk); hanya satu halaman dimuat.
         let productPage = 1;
         const PRODUCT_PAGE_SIZE = 50;
+        let productSort = { sort: '', dir: 'asc' };
+        function productQuery() {
+            const p = new URLSearchParams({ per_page: PRODUCT_PAGE_SIZE, page: productPage });
+            const c = document.getElementById('product-filter-category').value;
+            const b = document.getElementById('product-filter-brand').value;
+            if (c) p.set('category_id', c);
+            if (b) p.set('brand_id', b);
+            if (productSearchQ) p.set('q', productSearchQ);
+            if (productSort.sort) { p.set('sort', productSort.sort); p.set('dir', productSort.dir); }
+            return p.toString();
+        }
+        function paintProductSort() {
+            document.querySelectorAll('#product-view-table th[data-sort]').forEach(th => {
+                th.classList.toggle('sort-asc', th.dataset.sort === productSort.sort && productSort.dir === 'asc');
+                th.classList.toggle('sort-desc', th.dataset.sort === productSort.sort && productSort.dir === 'desc');
+            });
+        }
+        function applyProductFilter() { productPage = 1; loadProducts(); }
+        function resetProductFilter() {
+            document.getElementById('product-filter-category').value = '';
+            document.getElementById('product-filter-brand').value = '';
+            productSearchQ = '';
+            const si = document.getElementById('product-search'); if (si) si.value = '';
+            productSort = { sort: '', dir: 'asc' };
+            paintProductSort();
+            applyProductFilter();
+        }
+        function fillProductFilters() {
+            [['product-filter-category', categories], ['product-filter-brand', brands]].forEach(([id, rows]) => {
+                const el = document.getElementById(id), cur = el.value;
+                el.innerHTML = el.options[0].outerHTML + rows.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+                el.value = cur;
+            });
+        }
+        document.addEventListener('click', e => {
+            const th = e.target.closest('#product-view-table th[data-sort]');
+            if (!th) return;
+            productSort = { sort: th.dataset.sort, dir: productSort.sort === th.dataset.sort && productSort.dir === 'asc' ? 'desc' : 'asc' };
+            paintProductSort();
+            productPage = 1;
+            loadProducts();
+        });
         async function loadProducts() {
             // K34: saat pencarian aktif (pilihan saran), muat ulang baris itu saja, jangan lompat ke halaman 1 tanpa filter
             if (productSearchActive && productSearchPickId) {
@@ -1218,7 +1272,7 @@
                     return;
                 }
             }
-            const res = await fetch('/api/products?per_page=' + PRODUCT_PAGE_SIZE + '&page=' + productPage, { headers: apiHeaders });
+            const res = await fetch('/api/products?' + productQuery(), { headers: apiHeaders });
             const json = await res.json();
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
             products = json.data || [];
@@ -1259,6 +1313,7 @@
         let productLastSuggestions = [];
         let productDropdownHighlight = -1;
         let productSearchPickId = null;
+        let productSearchQ = ''; // K63: kata kunci yang menyaring TABEL (Enter), bersama filter Jenis/Merk
         let productSearchActive = false; // guards trt:saved re-render when search is filtering
 
         function escapeHtmlProduct(s) {
@@ -1343,7 +1398,9 @@
             closeProductSearchDropdown();
         }
         async function fetchProductSuggestions(term) {
-            const res = await fetch('/api/products/search?q=' + encodeURIComponent(term), { headers: apiHeaders });
+            const f = new URLSearchParams({ q: term });
+            ['category', 'brand'].forEach(k => { const v = document.getElementById('product-filter-' + k).value; if (v) f.set(k + '_id', v); });
+            const res = await fetch('/api/products/search?' + f, { headers: apiHeaders });
             if (!res.ok) return [];
             return await res.json();
         }
@@ -1352,6 +1409,7 @@
             input.value = '';
             productSearchActive = false;
             productSearchPickId = null;
+            productSearchQ = '';
             productPage = 1;
             loadProducts(); // restore full product list
             closeProductSearchDropdown();
@@ -1369,7 +1427,7 @@
                     productSearchActive = false;
                     productSearchPickId = null;
                     closeProductSearchDropdown();
-                    if (products.length === 0 || !products.__wasFullList) loadProducts();
+                    if (productSearchQ || products.length === 0 || !products.__wasFullList) { productSearchQ = ''; productPage = 1; loadProducts(); }
                 }
                 productSearchDebounce = setTimeout(async function () {
                     if (term.trim().length === 0) return;
@@ -1397,6 +1455,15 @@
                     if (isOpen && productDropdownHighlight >= 0 && productLastSuggestions[productDropdownHighlight]) {
                         e.preventDefault();
                         chooseProductSuggestionFromDropdown(productLastSuggestions[productDropdownHighlight]);
+                    } else {
+                        e.preventDefault();
+                        clearTimeout(productSearchDebounce);
+                        closeProductSearchDropdown();
+                        productSearchActive = false;
+                        productSearchPickId = null;
+                        productSearchQ = this.value.trim();
+                        productPage = 1;
+                        loadProducts();
                     }
                 } else if (e.key === 'Escape') {
                     closeProductSearchDropdown();
@@ -1408,21 +1475,13 @@
 
         // ========== Populate Dropdowns ==========
         function populateDropdowns() {
+            fillProductFilters();
             // Category dropdown
             const catSelect = document.getElementById('prod-category');
             catSelect.innerHTML = '<option value="">Pilih Kategori...</option>' +
                 categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
-            // Rack dropdown
-            // K36: satu pilihan rak per gudang (opsi = rak milik gudang itu saja)
-            document.getElementById('prod-racks').innerHTML = warehouseList.map(w => `
-                <div class="flex items-center gap-2">
-                    <span class="w-40 shrink-0 text-xs font-semibold text-slate-600 truncate" title="${w.name}">${w.name} <span class="text-slate-400">(${w.code})</span></span>
-                    <select data-rack-wh="${w.id}" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                        <option value="">- Tanpa rak -</option>
-                        ${rackLocations.filter(r => String(r.warehouse_id) === String(w.id)).map(r => `<option value="${r.id}">${r.code}${r.description ? ' (' + r.description + ')' : ''}</option>`).join('')}
-                    </select>
-                </div>`).join('') || '<span class="text-xs text-slate-400">Belum ada gudang.</span>';
+            renderRackSelects();
 
             // Brand dropdown
             const brandSelect = document.getElementById('prod-brand');
@@ -1432,6 +1491,24 @@
             // Unit dropdown
             const unitSelect = document.getElementById('prod-unit');
             unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
+        }
+
+        // T3 (K55): rak & gudang dimuat ulang tiap form produk dibuka, jadi rak yang baru dibuat langsung tampil.
+        async function refreshRackOptions() {
+            await Promise.all([loadRackLocations(), loadWarehouseList()]);
+            renderRackSelects();
+        }
+
+        function renderRackSelects() {
+            // K36: satu pilihan rak per gudang (opsi = rak milik gudang itu saja)
+            document.getElementById('prod-racks').innerHTML = warehouseList.map(w => `
+                <div class="flex items-center gap-2">
+                    <span class="w-40 shrink-0 text-xs font-semibold text-slate-600 truncate" title="${w.name}">${w.name} <span class="text-slate-400">(${w.code})</span></span>
+                    <select data-rack-wh="${w.id}" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">- Tanpa rak -</option>
+                        ${rackLocations.filter(r => String(r.warehouse_id) === String(w.id)).map(r => `<option value="${r.id}">${r.code}${r.description ? ' (' + r.description + ')' : ''}</option>`).join('')}
+                    </select>
+                </div>`).join('') || '<span class="text-xs text-slate-400">Belum ada gudang.</span>';
         }
 
         // ========== Tab Switching ==========
@@ -1455,6 +1532,7 @@
             originalBarcodes = [];
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
+            if (!card.classList.contains('hidden')) refreshRackOptions();
             if (card.classList.contains('hidden')) {
                 const form = card.querySelector('form');
                 if (form) form.reset();
@@ -2222,6 +2300,21 @@
             }
         }
 
+        // K55: "Hapus semua" per daftar; server melewati baris yang dipakai produk.
+        async function deleteAllLookup(type, label) {
+            const n = ({ categories: categories, brands: brands, units: units })[type].length;
+            if (!n) { showToast('Daftar ' + label + ' sudah kosong.', 'error'); return; }
+            const ok = await SwalConfirm('Hapus semua ' + label + '?', n + ' data ' + label + ' akan dihapus. Yang masih dipakai produk dilewati.', 'warning', 'Hapus semua', true);
+            if (!ok) return;
+            const res = await fetch('/api/lookups/' + type, { method: 'DELETE', headers: apiHeaders });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) { showToast(json.message || 'Gagal menghapus data.', 'error'); return; }
+            await Promise.all([loadCategories(), loadBrands(), loadUnits()]);
+            renderLookupLists();
+            populateDropdowns();
+            showToast(json.message);
+        }
+
         async function deleteLookup(listId, id) {
             const typeMap = {
                 'list-kategori': '/api/categories/',
@@ -2729,9 +2822,10 @@
             document.querySelectorAll('.prod-stock-only').forEach(el => el.classList.toggle('hidden', jasa));
         }
 
-        function editProduct(id) {
+        async function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
+            await refreshRackOptions();
 
             editId = id;
             originalBarcodes = [];

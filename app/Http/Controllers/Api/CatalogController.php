@@ -27,13 +27,16 @@ class CatalogController extends Controller
      */
     public function preview(Request $request): JsonResponse
     {
-        $products = $this->getFilteredProducts($request);
+        // K63: hanya daftar pilihan filter, tanpa memuat 15 rb+ produk
+        $products = $request->boolean('options_only') ? collect() : $this->getFilteredProducts($request);
 
         return response()->json([
             'products'   => $products,
             'total'      => $products->count(),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands'     => Brand::orderBy('name')->get(['id', 'name']),
+            'warehouses' => \App\Models\Warehouse::orderBy('code')->get(['id', 'name']),
+            'suppliers'  => \App\Models\Supplier::orderBy('name')->get(['id', 'name']),
             'filters'    => [
                 'category_id' => $request->category_id,
                 'brand_id'    => $request->brand_id,
@@ -187,6 +190,19 @@ class CatalogController extends Controller
             $query->where('brand_id', $request->brand_id);
         }
 
+        // K55: Gudang = hanya produk yang punya stok di gudang itu; Supplier = pernah dipasok
+        // (tabel product_suppliers atau batch stok bersupplier itu).
+        $warehouseId = $request->filled('warehouse_id') ? (int) $request->input('warehouse_id') : null;
+        if ($warehouseId) {
+            $query->whereHas('stockBatches', fn ($b) => $b->where('warehouse_id', $warehouseId)->where('quantity_remaining', '>', 0));
+        }
+        if ($request->filled('supplier_id')) {
+            $sid = (int) $request->input('supplier_id');
+            $query->where(fn ($w) => $w
+                ->whereHas('suppliers', fn ($s) => $s->where('suppliers.id', $sid))
+                ->orWhereHas('stockBatches', fn ($b) => $b->where('supplier_id', $sid)));
+        }
+
         // Search term (nama / SKU / alias / barcode). Uses Product::scopeSearch
         // (FULLTEXT on mysql, LIKE fallback elsewhere). AND-combined with the
         // category/brand filters above — search narrows, it does not replace them.
@@ -194,8 +210,9 @@ class CatalogController extends Controller
             $query->search($request->input('q'));
         }
 
-        $products = $query->get()->map(function ($p) use ($priceField, $priceTier) {
+        $products = $query->get()->map(function ($p) use ($priceField, $priceTier, $warehouseId) {
             $totalStock = StockBatch::where('product_id', $p->id)
+                ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
                 ->where('quantity_remaining', '>', 0)
                 ->sum('quantity_remaining');
 
