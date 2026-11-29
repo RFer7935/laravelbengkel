@@ -200,6 +200,11 @@ class SaleController extends Controller
 
         $data = $sale->toArray();
 
+        // K60: sisa tagihan terkini (sudah memperhitungkan pelunasan) untuk struk bon belum lunas.
+        if ($sale->bon_status !== 'lunas') {
+            $data['outstanding'] = (float) $this->paymentJournalService->outstandingFor($sale)['outstanding'];
+        }
+
         if (!($request->user() && $request->user()->hasRole('super_admin'))) {
             $data = $this->stripCostFields($data);
         }

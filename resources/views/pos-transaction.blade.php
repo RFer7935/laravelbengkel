@@ -1466,7 +1466,7 @@
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
-                    ${(['dp', 'hutang'].includes(bonStatus)) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(parseInt(document.getElementById('pos-down-payment').value) || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp(recTotal - (parseInt(document.getElementById('pos-down-payment').value) || 0))}</b></td></tr>` : ''}
+                    ${bonStatus !== 'lunas' ? (() => { const pd = parseInt(document.getElementById('receipt-cash-paid').value) || parseInt(document.getElementById('pos-down-payment').value) || 0; return `<tr><td>Dibayar</td><td class="text-right">${formatRp(pd)}</td></tr><tr><td>Kurang</td><td class="text-right"><b>${formatRp(Math.max(0, recTotal - pd))}</b></td></tr>`; })() : ''}
                 </table>
                 ${receiptFooterHtml()}
             </body></html>`);
@@ -1511,7 +1511,7 @@
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     <tr><td>Metode</td><td style="text-align:right">${sale.payment_method || '-'}</td></tr>
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
-                    ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td style="text-align:right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td style="text-align:right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
+                    ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
                 ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
                 ${receiptFooterHtml()}`;

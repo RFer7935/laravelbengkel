@@ -102,6 +102,7 @@ class K56PendingPaymentTest extends TestCase
         $row = collect($list)->firstWhere('sale_id', $sale->id);
         $this->assertNotNull($row);
         $this->assertEquals(70000, $row['ar_outstanding']);
+        $this->assertEquals(70000, $this->getJson('/api/sales/'.$sale->id)->assertOk()->json('outstanding')); // K60
 
         // Lunasi -> hilang dari daftar, bon_status lunas
         $this->postJson('/api/customer-payments', [
