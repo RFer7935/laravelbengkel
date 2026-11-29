@@ -162,7 +162,7 @@ class RepairSaleReturnJournalCommand extends Command
             'cash' => '1-1110',    // Kas Kecil
             'debit' => '1-1120',   // Bank BCA
             'kredit' => '1-1220',  // Piutang Kartu Kredit
-            'qris' => '1-1110',    // Default ke Kas
+            'qris' => '1-1120',    // K56: QRIS lewat EDC -> Bank
             default => '1-1110',
         };
     }

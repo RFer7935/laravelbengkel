@@ -162,7 +162,7 @@ class CreditBonCustomerLinkTest extends TestCase
                 ['product_id' => $this->product->id, 'quantity' => 1, 'price_tier_used' => 1],
             ],
             'payment_method' => 'cash',
-            'cash_received' => 100000,
+            'cash_received' => 111000,
             'bon_status' => 'lunas',
         ]);
 

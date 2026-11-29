@@ -23,9 +23,8 @@ class SaleJournalService
         'cash'   => '1-1110', // Kas Kecil
         'debit'  => '1-1120', // Bank BCA
         'kredit' => '1-1220', // Piutang Kartu Kredit
-        // NOTE: 'qris' deliberately NOT in map.
-        // Setiap QRIS payment needs explicit bank account mapping.
-        // Tanpa pemilik yang tentukan, uang QRIS tidak dapat dipastikan ke rekening mana.
+        // K56: QRIS dibayar lewat mesin EDC toko -> masuk rekening bank yang sama dengan Debit.
+        'qris'   => '1-1120', // Bank BCA
     ];
 
     public function __construct(JournalService $journalService)
@@ -57,7 +56,7 @@ class SaleJournalService
         // D15: Case B — DP advance for install mode (work not finished yet).
         // Dr cash = down_payment, Cr 2-3100 (DP net of VAT), Cr 2-4110 (VAT on DP).
         // Revenue NOT recognised yet.
-        if (in_array($bonStatus, ['dp', 'hutang']) && $downPayment > 0) {
+        if (in_array($bonStatus, ['dp', 'hutang', 'pending']) && $downPayment > 0) {
             $method = $sale->payment_method;
             if (!isset($this->receiveAccountMap[$method])) {
                 throw new JournalException(
