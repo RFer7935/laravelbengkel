@@ -513,6 +513,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::get('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'index']);
     Route::put('price-tiers', [\App\Http\Controllers\Api\PriceTierController::class, 'update'])->middleware('role:super_admin');
 
+    // ===== Pengaturan struk (K57): baca semua peran login, tulis admin =====
+    Route::get('receipt-settings', [\App\Http\Controllers\Api\ReceiptSettingController::class, 'index']);
+    Route::put('receipt-settings', [\App\Http\Controllers\Api\ReceiptSettingController::class, 'update'])->middleware('role:super_admin');
+
     // ===== Tax Settings (global PPN rate) =====
     // READ is permission-protected; WRITE is super_admin-only.
     // module_pajak_baca granted to kasir, gudang, pegawai via migration.
