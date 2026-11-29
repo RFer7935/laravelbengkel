@@ -555,9 +555,7 @@
             <div class="p-6 overflow-y-auto max-h-[450px]" id="receipt-print-area">
                 <div id="receipt-sim-ticket" class="mx-auto max-w-full border border-slate-200 bg-amber-50/10 p-5 rounded-2xl font-mono text-[11px] text-slate-700 space-y-4 shadow-inner">
                     <div class="text-center border-b border-dashed border-slate-300 pb-3">
-                        <h2 class="text-sm font-black text-slate-800">BENGKEL PRO V2.0</h2>
-                        <p class="text-[9px] text-slate-500">Jl. Raya Bengkel Kustom No. 88, Tangerang</p>
-                        <p class="text-[9px] text-slate-500 mt-1">Telp: 021-99887766</p>
+                        <div id="receipt-sim-head"></div>
                     </div>
                     
                     <div class="space-y-1 text-[10px]">
@@ -634,7 +632,6 @@
                         Pratinjau (belum tersimpan)
                     </button>
                 </div>
-                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="submitReceiptCheckout()" class="bg-[#005D3F] hover:bg-[#004A32] text-white px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-1 transition-all shadow-md cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -655,7 +652,6 @@
             <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
                 <button onclick="closeSalePreview()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
-                <select class="receipt-paper-select px-2 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer" onchange="setReceiptPaper(this.value)" title="Lebar kertas struk (per perangkat)"><option value="58">58 mm</option><option value="80">80 mm</option></select>
                 <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
             </div>
         </div>
@@ -1268,27 +1264,33 @@
             }
         }
 
-        // K38: lebar kertas struk 58/80 mm, diingat per perangkat; @page agar browser tidak mencetak A4.
-        function receiptPaper() {
-            try { return localStorage.getItem('pos_receipt_paper') === '58' ? '58' : '80'; } catch (e) { return '80'; }
+        // K57: pengaturan struk global (Pengaturan > Struk); lebar isi = area cetak printer, bukan lebar kertas.
+        const RECEIPT_CFG = @json(\App\Support\ReceiptSettings::all());
+        function rcpEsc(t) { return String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
+        function receiptHeadHtml() {
+            const c = RECEIPT_CFG;
+            return [c.shop_name, c.address, c.phone ? 'Telp: ' + c.phone : '', c.line1, c.line2].filter(Boolean)
+                .map((t, i) => i === 0 ? `<h2 style="margin:0">${rcpEsc(t)}</h2>` : `<p style="margin:2px 0">${rcpEsc(t)}</p>`).join('');
         }
-        function setReceiptPaper(v) {
-            try { localStorage.setItem('pos_receipt_paper', v === '58' ? '58' : '80'); } catch (e) {}
-            document.querySelectorAll('.receipt-paper-select').forEach(el => { el.value = receiptPaper(); });
+        function receiptFooterHtml() { return RECEIPT_CFG.footer ? `<div style="text-align:center;margin-top:12px;font-size:10px">${rcpEsc(RECEIPT_CFG.footer)}</div>` : ''; }
+        function applyReceiptSim() {
             const sim = document.getElementById('receipt-sim-ticket');
-            if (sim) sim.style.width = receiptPaper() === '58' ? '58mm' : '80mm'; // D5: simulasi mengikuti lebar kertas
+            if (!sim) return;
+            sim.style.width = RECEIPT_CFG.content_width + 'mm';
+            sim.style.fontSize = RECEIPT_CFG.font_size + 'px';
+            document.getElementById('receipt-sim-head').innerHTML = receiptHeadHtml();
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
         function receiptPrintCss() {
-            const w = receiptPaper() === '58' ? 58 : 80;
-            const fs = w === 58 ? 10 : 12;
-            return `@page { size: ${w}mm auto; margin: 0 }
-                    body { font-family: 'Courier New', monospace; font-size: ${fs}px; width: ${w}mm; margin: 0; padding: ${w === 58 ? 4 : 8}px; box-sizing: border-box; }
+            const c = RECEIPT_CFG;
+            return `@page { size: ${c.paper_width}mm auto; margin: 0 }
+                    * { box-sizing: border-box; max-width: 100%; }
+                    body { font-family: 'Courier New', monospace; font-size: ${c.font_size}px; width: ${c.content_width}mm; margin: 0; padding: 0 ${c.margin_right}mm 0 ${c.margin_left}mm; }
                     td { word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }
                     td + td, .rec-nw { white-space: nowrap; word-break: normal; overflow-wrap: normal; }`;
         }
-        document.addEventListener('DOMContentLoaded', () => setReceiptPaper(receiptPaper()));
+        document.addEventListener('DOMContentLoaded', applyReceiptSim);
 
         // ── Reprint Receipt ──
         function reprintReceipt() {
@@ -1319,7 +1321,7 @@
                     .pt-2 { padding-top: 8px; }
                 </style></head><body>
                 <div style="text-align:center;margin-bottom:10px">
-                    <h2 style="margin:0">Bengkel Pro</h2>
+                    ${receiptHeadHtml()}
                     <p style="margin:4px 0;font-weight:bold;border:1px dashed #000;padding:2px">PRATINJAU (BELUM TERSIMPAN)</p>
                     <p style="margin:2px 0">No. Invoice: ${document.getElementById('rec-invoice').innerText}</p>
                     <p style="margin:2px 0">${document.getElementById('rec-date').innerText}</p>
@@ -1350,7 +1352,7 @@
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
                     ${(['dp', 'hutang'].includes(bonStatus)) ? `<tr><td>Uang Muka</td><td class="text-right">${formatRp(parseInt(document.getElementById('pos-down-payment').value) || 0)}</td></tr><tr><td>Sisa Tagihan</td><td class="text-right"><b>${formatRp(recTotal - (parseInt(document.getElementById('pos-down-payment').value) || 0))}</b></td></tr>` : ''}
                 </table>
-                <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>
+                ${receiptFooterHtml()}
             </body></html>`);
             printWin.document.close();
             printWin.focus();
@@ -1371,7 +1373,7 @@
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             return `
                 <div style="text-align:center;margin-bottom:10px">
-                    <h2 style="margin:0">Bengkel Pro</h2>
+                    ${receiptHeadHtml()}
                     <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
                     <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
                     <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
@@ -1396,7 +1398,7 @@
                     ${['dp', 'hutang'].includes(sale.bon_status) ? `<tr><td>Uang Muka</td><td style="text-align:right">${formatRp(sale.down_payment || 0)}</td></tr><tr><td>Sisa Tagihan</td><td style="text-align:right"><b>${formatRp((sale.grand_total || 0) - (sale.down_payment || 0))}</b></td></tr>` : ''}
                 </tbody></table>
                 ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
-                <div style="text-align:center;margin-top:12px;font-size:10px">Terima kasih telah berbelanja di Bengkel Pro</div>`;
+                ${receiptFooterHtml()}`;
         }
 
         let previewSaleId = null;

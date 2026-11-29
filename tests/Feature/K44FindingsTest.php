@@ -22,7 +22,7 @@ class K44FindingsTest extends K19StockMoveTest
         $html = file_get_contents(resource_path('views/pos-transaction.blade.php'));
         $this->assertStringContainsString('id="receipt-sim-ticket"', $html);
         $this->assertStringContainsString("getElementById('receipt-sim-ticket')", $html);
-        $this->assertStringContainsString("receiptPaper() === '58' ? '58mm' : '80mm'", $html);
+        $this->assertStringContainsString("sim.style.width = RECEIPT_CFG.content_width", $html);
         $this->assertStringContainsString('bg-slate-50 flex flex-wrap justify-between gap-2', $html);
     }
 

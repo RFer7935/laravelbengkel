@@ -68,11 +68,9 @@ class K38UiTest extends K26SellFromLocationTest
     public function test_receipt_print_has_page_size_for_58_and_80mm(): void
     {
         $html = file_get_contents(resource_path('views/pos-transaction.blade.php'));
-        $this->assertStringContainsString('@page { size: ${w}mm auto; margin: 0 }', $html);
-        $this->assertStringContainsString("const w = receiptPaper() === '58' ? 58 : 80;", $html);
-        $this->assertStringContainsString('pos_receipt_paper', $html);
+        $this->assertStringContainsString('@page { size: ${c.paper_width}mm auto; margin: 0 }', $html);
+        $this->assertStringContainsString('width: ${c.content_width}mm', $html);
         $this->assertStringNotContainsString('width: 80mm', $html); // tak ada lebar kaku lagi
         $this->assertSame(2, substr_count($html, '${receiptPrintCss()}')); // pratinjau + cetak ulang riwayat
-        $this->assertSame(2, substr_count($html, 'class="receipt-paper-select'));
     }
 }
