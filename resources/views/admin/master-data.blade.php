@@ -476,7 +476,7 @@
                      so the existing data-editable inline-edit cells stay wired. -->
                 <div class="relative" id="product-search-wrap">
                     <input type="text" id="product-search"
-                           placeholder="Cari nama, SKU, atau barcode..."
+                           placeholder="Cari nama, SKU, barcode, keterangan, kata kunci..."
                            class="w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white"
                            autocomplete="off" spellcheck="false">
                     <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
@@ -494,11 +494,8 @@
                                   d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
-                    <ul id="product-search-dropdown"
-                        class="hidden absolute z-40 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg text-sm py-1 divide-y divide-slate-100">
-                    </ul>
                     <span id="product-search-info"
-                          class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring katalog. Pilih saran untuk menampilkan baris itu, lalu klik sel untuk inline-edit.</span>
+                          class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring tabel langsung: nama, SKU, barcode, keterangan, kata kunci, atau persamaan.</span>
                 </div>
 
                 <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
@@ -556,6 +553,8 @@
                                     <th class="px-4 py-3" data-field="aliases" data-type="text">Persamaan</th>
                                     <!-- 16 Kata Kunci -->
                                     <th class="px-4 py-3" data-field="keywords" data-type="text">Kata Kunci</th>
+                                    <!-- K65: Keterangan (= Spesifikasi di form) -->
+                                    <th class="px-4 py-3" data-field="specification" data-type="text">Keterangan</th>
                                     <!-- 17 Aksi -->
                                     <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                 </tr>
@@ -1262,16 +1261,6 @@
             loadProducts();
         });
         async function loadProducts() {
-            // K34: saat pencarian aktif (pilihan saran), muat ulang baris itu saja, jangan lompat ke halaman 1 tanpa filter
-            if (productSearchActive && productSearchPickId) {
-                const r = await fetch('/api/products/' + productSearchPickId, { headers: apiHeaders });
-                if (r.ok) {
-                    products = [await r.json()];
-                    renderProductTable();
-                    renderProductPager(null);
-                    return;
-                }
-            }
             const res = await fetch('/api/products?' + productQuery(), { headers: apiHeaders });
             const json = await res.json();
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
@@ -1283,7 +1272,7 @@
         function renderProductPager(json) {
             const el = document.getElementById('product-server-pager');
             if (!el) return;
-            if (!json || !json.total || productSearchActive) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            if (!json || !json.total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
             const btn = 'min-w-[2rem] h-8 px-2.5 rounded-lg border text-xs font-bold ';
             const idle = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
             const off = 'border-slate-200 bg-white text-slate-300 cursor-not-allowed';
@@ -1303,174 +1292,47 @@
             loadProducts();
         }
 
-        // ========== Tab 2 product search autocomplete ==========
-        // Mirrors catalog.blade.php combobox: debounced fetch to /api/products/search
-        // (scopeSearch), render suggestion dropdown, and on select replace the in-memory
-        // `products` set + re-render product-table-body. Re-render reuses the SAME
-        // tbody element, so the delegated data-editable listeners (and the trt:saved
-        // listener on the table) stay intact — inline-edit keeps working post-filter.
+        // ========== Tab 2 pencarian produk (K65) ==========
+        // Mengetik langsung menyaring TABEL (server, tertunda 300 ms) bersama filter Jenis/Merk, urutan, halaman.
+        // Server mencari di nama, SKU, barcode, Keterangan, Kata Kunci, alias (Product::scopeSearch). Tanpa dropdown saran.
         let productSearchDebounce = null;
-        let productLastSuggestions = [];
-        let productDropdownHighlight = -1;
-        let productSearchPickId = null;
-        let productSearchQ = ''; // K63: kata kunci yang menyaring TABEL (Enter), bersama filter Jenis/Merk
-        let productSearchActive = false; // guards trt:saved re-render when search is filtering
+        let productSearchQ = '';
 
         function escapeHtmlProduct(s) {
             return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
                 ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
-        function highlightProductMatch(text, term) {
-            const t = escapeHtmlProduct(text);
-            const q = (term || '').trim();
-            if (!q) return t;
-            const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            try {
-                return t.replace(new RegExp('(' + esc + ')', 'gi'),
-                    '<mark class="bg-emerald-200 text-emerald-900 rounded px-0.5">$1</mark>');
-            } catch (e) { return t; }
-        }
-        function closeProductSearchDropdown() {
-            const ul = document.getElementById('product-search-dropdown');
-            if (ul) ul.classList.add('hidden');
-            productLastSuggestions = [];
-            productDropdownHighlight = -1;
-        }
-        function renderProductSearchDropdown(list, term) {
-            const ul = document.getElementById('product-search-dropdown');
-            if (!ul) return;
-            productLastSuggestions = (list || []).slice(0, 10);
-            productDropdownHighlight = -1;
-            ul.innerHTML = '';
-            if (!productLastSuggestions.length) {
-                const li = document.createElement('li');
-                li.className = 'px-3 py-3 text-xs text-slate-400';
-                li.innerHTML = 'Tidak ada hasil untuk <span class="font-semibold">"' + escapeHtmlProduct(term) + '"</span>.';
-                ul.appendChild(li);
-            } else {
-                const fmt = v => formatRp(v);
-                productLastSuggestions.forEach((p, idx) => {
-                    const cat = (p.category && p.category.name) || '-';
-                    const br = (p.brand && p.brand.name) || '-';
-                    const price = (p.formatted_price_tiers && p.formatted_price_tiers.tier_1) || p.price_tier_1;
-                    const stock = p.total_stock != null ? p.total_stock : (p.stock != null ? p.stock : '-');
-                    const stockCls = (stock > 10) ? 'bg-emerald-100 text-emerald-700'
-                        : (stock > 0 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700');
-                    const li = document.createElement('li');
-                    li.className = 'px-3 py-2 cursor-pointer hover:bg-emerald-50 last:border-0';
-                    li.dataset.idx = String(idx);
-                    li.innerHTML =
-                        '<div class="flex items-center justify-between gap-2">' +
-                        '  <div class="min-w-0 flex-1">' +
-                        '    <div class="font-medium text-slate-800 leading-tight">' + highlightProductMatch(p.name, term) + '</div>' +
-                        '    <div class="text-xs text-slate-400 font-mono">' + escapeHtmlProduct(p.sku || '') + '</div>' +
-                        '    <div class="text-xs text-slate-400">' + escapeHtmlProduct(cat) + ' \u00b7 ' + escapeHtmlProduct(br) + '</div>' +
-                        '    <div class="flex flex-wrap gap-1 mt-1">' + (p.stock_by_warehouse || []).map(w => '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-600"><span class="text-emerald-700">' + escapeHtmlProduct(w.name) + ':</span> ' + escapeHtmlProduct(w.qty) + ' <span class="font-mono text-slate-500">&middot; Rak ' + escapeHtmlProduct(w.rack_code || '\u2013') + '</span></span>').join('') + '</div>' +
-                        '  </div>' +
-                        '  <div class="text-right shrink-0">' +
-                        '    <div class="text-sm font-semibold text-slate-800">' + fmt(price) + '</div>' +
-                        '    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ' + stockCls + '">' + (stock > 0 ? stock : 'Habis') + '</span>' +
-                        '  </div>' +
-                        '</div>';
-                    li.addEventListener('mousedown', function (e) {
-                        e.preventDefault(); // keep input focus
-                        chooseProductSuggestionFromDropdown(p);
-                    });
-                    ul.appendChild(li);
-                });
-            }
-            ul.classList.remove('hidden');
-            const clearBtn = document.getElementById('btn-product-search-clear');
-            if (clearBtn) clearBtn.classList.toggle('hidden', productLastSuggestions.length === 0);
-        }
-        function updateProductDropdownHighlight(items) {
-            items.forEach((li, i) => li.classList.toggle('bg-emerald-100', i === productDropdownHighlight));
-            if (items[productDropdownHighlight]) items[productDropdownHighlight].scrollIntoView({ block: 'nearest' });
-        }
-        function chooseProductSuggestionFromDropdown(p) {
-            const input = document.getElementById('product-search');
-            input.value = p.name;
-            productSearchActive = true;
-            productSearchPickId = p.id;
-            products = [p]; // filter the master `products` set to this single row
-            renderProductTable();
-            renderProductPager(null);
-            closeProductSearchDropdown();
-        }
-        async function fetchProductSuggestions(term) {
+        async function fetchProductSuggestions(term) { // dipakai pemilih komponen bundling
             const f = new URLSearchParams({ q: term });
-            ['category', 'brand'].forEach(k => { const v = document.getElementById('product-filter-' + k).value; if (v) f.set(k + '_id', v); });
             const res = await fetch('/api/products/search?' + f, { headers: apiHeaders });
             if (!res.ok) return [];
             return await res.json();
         }
         function clearProductSearch() {
-            const input = document.getElementById('product-search');
-            input.value = '';
-            productSearchActive = false;
-            productSearchPickId = null;
+            document.getElementById('product-search').value = '';
+            clearTimeout(productSearchDebounce);
             productSearchQ = '';
             productPage = 1;
-            loadProducts(); // restore full product list
-            closeProductSearchDropdown();
-            const clearBtn = document.getElementById('btn-product-search-clear');
-            if (clearBtn) clearBtn.classList.add('hidden');
+            loadProducts();
+            document.getElementById('btn-product-search-clear').classList.add('hidden');
         }
         function wireProductSearch() {
             const input = document.getElementById('product-search');
             if (!input || input.__productSearchWired) return;
             input.__productSearchWired = true;
+            const run = () => {
+                productSearchQ = input.value.trim();
+                productPage = 1;
+                document.getElementById('btn-product-search-clear').classList.toggle('hidden', !productSearchQ);
+                loadProducts();
+            };
             input.addEventListener('input', function () {
                 clearTimeout(productSearchDebounce);
-                const term = this.value;
-                if (term.trim() === '') {
-                    productSearchActive = false;
-                    productSearchPickId = null;
-                    closeProductSearchDropdown();
-                    if (productSearchQ || products.length === 0 || !products.__wasFullList) { productSearchQ = ''; productPage = 1; loadProducts(); }
-                }
-                productSearchDebounce = setTimeout(async function () {
-                    if (term.trim().length === 0) return;
-                    const results = await fetchProductSuggestions(term);
-                    renderProductSearchDropdown(results, term);
-                }, 300);
+                productSearchDebounce = setTimeout(run, 300);
             });
             input.addEventListener('keydown', function (e) {
-                const ul = document.getElementById('product-search-dropdown');
-                const isOpen = ul && !ul.classList.contains('hidden');
-                const items = isOpen ? ul.querySelectorAll('li[data-idx]') : [];
-                if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && productLastSuggestions.length) {
-                    renderProductSearchDropdown(productLastSuggestions, this.value.trim());
-                    return;
-                }
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    productDropdownHighlight = Math.min(productDropdownHighlight + 1, items.length - 1);
-                    updateProductDropdownHighlight(items);
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    productDropdownHighlight = Math.max(productDropdownHighlight - 1, 0);
-                    updateProductDropdownHighlight(items);
-                } else if (e.key === 'Enter') {
-                    if (isOpen && productDropdownHighlight >= 0 && productLastSuggestions[productDropdownHighlight]) {
-                        e.preventDefault();
-                        chooseProductSuggestionFromDropdown(productLastSuggestions[productDropdownHighlight]);
-                    } else {
-                        e.preventDefault();
-                        clearTimeout(productSearchDebounce);
-                        closeProductSearchDropdown();
-                        productSearchActive = false;
-                        productSearchPickId = null;
-                        productSearchQ = this.value.trim();
-                        productPage = 1;
-                        loadProducts();
-                    }
-                } else if (e.key === 'Escape') {
-                    closeProductSearchDropdown();
-                }
+                if (e.key === 'Enter') { e.preventDefault(); clearTimeout(productSearchDebounce); run(); }
             });
-            const wrap = document.getElementById('product-search-wrap');
-            if (wrap) wrap.addEventListener('click', function (e) { e.stopPropagation(); });
         }
 
         // ========== Populate Dropdowns ==========
@@ -2464,6 +2326,8 @@
                 const keywordsStr = p.keywords || '-';
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
+                // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias), baca-saja
+                const ketText = p.specification || aliasVal;
 
                 // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
                 const tierSub = (n, p) => PRICE_TIERS[n].active ? `<div class="text-slate-400" data-field="price_tier_${n}" data-value="${p['price_tier_' + n] != null ? Math.round(parseFloat(p['price_tier_' + n])) : ''}">${PRICE_TIERS[n].label} ${formatRp(p['price_tier_' + n])}</div>` : '';
@@ -2522,6 +2386,8 @@
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="aliases" data-value="${aliasVal}">${aliasStr}</td>
                     <!-- 16. Kata Kunci -->
                     <td class="px-4 py-3 text-xs text-slate-500" data-field="keywords" data-value="${kwVal}">${keywordsStr}</td>
+                    <!-- K65. Keterangan (specification), dipotong -->
+                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[16rem] truncate" title="${escapeHtmlProduct(ketText)}" data-field="specification" ${p.specification ? `data-value="${escapeHtmlProduct(p.specification)}"` : 'data-readonly'}>${escapeHtmlProduct(ketText || '-')}</td>
                     <!-- 17. Aksi -->
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
@@ -2574,7 +2440,7 @@
                                 newChild.className = 'variant-child-row bg-slate-25';
                                 newChild.dataset.parentId = p.id;
                                 newChild.setAttribute('data-tp-follow', ''); // pages together with its product row
-                                newChild.innerHTML = '<td colspan="18" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
+                                newChild.innerHTML = '<td colspan="19" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
                                         return '<div class="flex gap-4 py-0.5 font-mono">' +

@@ -1552,7 +1552,7 @@ class WarehouseController extends Controller
             'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
-            'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+            'adjustments.*.actual_stock'  => 'required|integer|min:0',
             'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
             'adjustments.*.notes'         => 'nullable|string|max:500',
             'adjustments.*.unit_cost'     => 'nullable|numeric|min:0',
@@ -1844,7 +1844,7 @@ class WarehouseController extends Controller
     {
         $request->validate([
             'notes'          => 'nullable|string|max:500',
-            'physical_stock' => 'nullable|numeric|min:0',
+            'physical_stock' => 'nullable|integer|min:0',
         ]);
 
         if (!$request->filled('notes') && !$request->filled('physical_stock')) {
