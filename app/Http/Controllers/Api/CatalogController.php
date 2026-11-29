@@ -27,7 +27,8 @@ class CatalogController extends Controller
      */
     public function preview(Request $request): JsonResponse
     {
-        $products = $this->getFilteredProducts($request);
+        // K63: hanya daftar pilihan filter, tanpa memuat 15 rb+ produk
+        $products = $request->boolean('options_only') ? collect() : $this->getFilteredProducts($request);
 
         return response()->json([
             'products'   => $products,

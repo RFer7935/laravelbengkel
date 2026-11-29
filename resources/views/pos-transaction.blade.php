@@ -629,10 +629,7 @@
                         </div>
                     </div>
 
-                    <div class="text-center text-[9px] text-slate-400 pt-2 border-t border-dashed border-slate-200">
-                        * Terima Kasih Atas Kunjungan Anda *<br>
-                        Barang yang sudah dibeli tidak dapat ditukar/dikembalikan
-                    </div>
+                    <div id="receipt-sim-foot" class="text-center text-[9px] text-slate-400 pt-2 border-t border-dashed border-slate-200"></div>
                 </div>
             </div>
             <!-- Modal Actions -->
@@ -1395,6 +1392,7 @@
             sim.style.width = RECEIPT_CFG.content_width + 'mm';
             sim.style.fontSize = RECEIPT_CFG.font_size + 'px';
             document.getElementById('receipt-sim-head').innerHTML = receiptHeadHtml();
+            document.getElementById('receipt-sim-foot').innerHTML = receiptFooterHtml();
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
@@ -2344,12 +2342,12 @@
                 div.className = "flex flex-col py-3 border-b border-slate-50 space-y-2";
                 
                 div.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 bg-slate-50 rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center p-1.5 shrink-0">
                                 <img src="${imgUrl}" alt="${item.product.name}" class="h-full object-contain rounded">
                             </div>
-                            <div class="text-left">
+                            <div class="text-left min-w-0">
                                 <input type="text" value="${customName}" oninput="updateCustomPrintName(${index}, this.value)"
                                     class="text-xs font-bold text-slate-800 leading-tight max-w-[130px] bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">
                                  <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
@@ -2358,7 +2356,7 @@
                             </div>
                         </div>
                         
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 shrink-0 ml-auto">
                             <div class="flex items-center border border-slate-200 rounded-full p-0.5 bg-white select-none shadow-sm">
                                 <button onclick="changeQty(${index}, -1)" class="w-5 h-5 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">-</button>
                                 <span class="w-5 text-center text-[10px] font-bold text-slate-800">${item.qty}</span>

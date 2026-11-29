@@ -614,6 +614,13 @@
 
         // ── Init: auto-preview ──
         document.addEventListener('DOMContentLoaded', () => {
+            // K63: pilihan filter dari endpoint ringan, tak menunggu pratinjau 15 rb produk
+            fetch('/api/catalog/preview?options_only=1').then(r => r.json()).then(d => {
+                [['filter-category', d.categories], ['filter-brand', d.brands], ['filter-warehouse', d.warehouses], ['filter-supplier', d.suppliers]].forEach(([id, rows]) => {
+                    const sel = document.getElementById(id);
+                    if (sel && sel.options.length <= 1) (rows || []).forEach(r => sel.appendChild(new Option(r.name, r.id)));
+                });
+            }).catch(() => {});
             previewCatalog();
         });
     </script>

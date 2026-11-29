@@ -1226,6 +1226,7 @@
             const b = document.getElementById('product-filter-brand').value;
             if (c) p.set('category_id', c);
             if (b) p.set('brand_id', b);
+            if (productSearchQ) p.set('q', productSearchQ);
             if (productSort.sort) { p.set('sort', productSort.sort); p.set('dir', productSort.dir); }
             return p.toString();
         }
@@ -1239,6 +1240,8 @@
         function resetProductFilter() {
             document.getElementById('product-filter-category').value = '';
             document.getElementById('product-filter-brand').value = '';
+            productSearchQ = '';
+            const si = document.getElementById('product-search'); if (si) si.value = '';
             productSort = { sort: '', dir: 'asc' };
             paintProductSort();
             applyProductFilter();
@@ -1310,6 +1313,7 @@
         let productLastSuggestions = [];
         let productDropdownHighlight = -1;
         let productSearchPickId = null;
+        let productSearchQ = ''; // K63: kata kunci yang menyaring TABEL (Enter), bersama filter Jenis/Merk
         let productSearchActive = false; // guards trt:saved re-render when search is filtering
 
         function escapeHtmlProduct(s) {
@@ -1394,7 +1398,9 @@
             closeProductSearchDropdown();
         }
         async function fetchProductSuggestions(term) {
-            const res = await fetch('/api/products/search?q=' + encodeURIComponent(term), { headers: apiHeaders });
+            const f = new URLSearchParams({ q: term });
+            ['category', 'brand'].forEach(k => { const v = document.getElementById('product-filter-' + k).value; if (v) f.set(k + '_id', v); });
+            const res = await fetch('/api/products/search?' + f, { headers: apiHeaders });
             if (!res.ok) return [];
             return await res.json();
         }
@@ -1403,6 +1409,7 @@
             input.value = '';
             productSearchActive = false;
             productSearchPickId = null;
+            productSearchQ = '';
             productPage = 1;
             loadProducts(); // restore full product list
             closeProductSearchDropdown();
@@ -1420,7 +1427,7 @@
                     productSearchActive = false;
                     productSearchPickId = null;
                     closeProductSearchDropdown();
-                    if (products.length === 0 || !products.__wasFullList) loadProducts();
+                    if (productSearchQ || products.length === 0 || !products.__wasFullList) { productSearchQ = ''; productPage = 1; loadProducts(); }
                 }
                 productSearchDebounce = setTimeout(async function () {
                     if (term.trim().length === 0) return;
@@ -1448,6 +1455,15 @@
                     if (isOpen && productDropdownHighlight >= 0 && productLastSuggestions[productDropdownHighlight]) {
                         e.preventDefault();
                         chooseProductSuggestionFromDropdown(productLastSuggestions[productDropdownHighlight]);
+                    } else {
+                        e.preventDefault();
+                        clearTimeout(productSearchDebounce);
+                        closeProductSearchDropdown();
+                        productSearchActive = false;
+                        productSearchPickId = null;
+                        productSearchQ = this.value.trim();
+                        productPage = 1;
+                        loadProducts();
                     }
                 } else if (e.key === 'Escape') {
                     closeProductSearchDropdown();
