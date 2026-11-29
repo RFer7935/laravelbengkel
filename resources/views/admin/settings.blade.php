@@ -544,6 +544,10 @@
                         </select>
                 </div>
 
+                <div id="usr-active-wrap" class="hidden">
+                    <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="usr-active" checked> Akun aktif (boleh login)</label>
+                </div>
+
                 <div>
                     <label for="usr-warehouse" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi</label>
                     <select id="usr-warehouse"
@@ -899,19 +903,11 @@
                 const roleName = u.role && typeof u.role === 'object' ? u.role.name : u.role;
                 const roleVal = roleName === 'super_admin' ? 'admin' : roleName;
 
-                const isProtected = u.username === 'admin_bengkel';
-                // Don't allow deactivation of the seed admin_bengkel to prevent lock-out
-                const actionsHtml = isProtected
-                    ? '<span class="text-slate-400 italic text-xs">Sistem</span>'
-                    : `<div class="flex justify-center gap-3 user-row-actions">
+                const f = 'data-field';
+                const actionsHtml = `<div class="flex justify-center gap-3 user-row-actions">
                         <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
                         <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
                        </div>`;
-
-                // The protected admin_bengkel row uses data-locked-field instead of
-                // data-field so the delegated click handler ignores it -- prevents
-                // editing the account this system relies on to avoid a total lockout.
-                const f = isProtected ? 'data-locked-field' : 'data-field';
 
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="user-row-check" onchange="updateCopySelectedUserState()"></td>
@@ -1065,6 +1061,7 @@
             document.getElementById("usr-warehouse").value = "";
             
             document.getElementById("usr-username").removeAttribute("disabled");
+            document.getElementById("usr-active-wrap").classList.add("hidden");
             document.getElementById("user-modal").classList.remove("hidden");
         }
 
@@ -1099,10 +1096,11 @@
                     payload.username = username;
                     payload.password = password;
                 } else {
+                    payload.username = username;
                     // EDIT EXISTING USER
                     const userObj = users[parseInt(idxVal)];
                     if (password) payload.password = password;
-                    payload.is_active = userObj.is_active;
+                    payload.is_active = document.getElementById('usr-active').checked;
                 }
                 payload.role = roleVal;
                 payload.warehouse_id = document.getElementById('usr-warehouse').value || null;
@@ -1184,13 +1182,15 @@
             document.getElementById("usr-role").value = u.role && typeof u.role === 'object' ? (u.role.name === 'super_admin' ? 'admin' : u.role.name) : u.role;
 
             document.getElementById("usr-warehouse").value = u.warehouse_id || "";
-            document.getElementById("usr-username").setAttribute("disabled", "true");
+            document.getElementById("usr-active").checked = !!u.is_active;
+            document.getElementById("usr-active-wrap").classList.remove("hidden");
+            document.getElementById("usr-username").removeAttribute("disabled");
             document.getElementById("user-modal").classList.remove("hidden");
         }
 
         async function deleteUserAccount(idx) {
             const u = users[idx];
-            const confirmed = await SwalConfirm('Nonaktifkan Akun?', `Akun "${u.username}" akan dinonaktifkan.`, 'warning', 'Nonaktifkan', true);
+            const confirmed = await SwalConfirm('Hapus Akun Permanen?', `Akun "${u.username}" akan dihapus permanen dan tidak bisa dikembalikan.`, 'warning', 'Hapus Permanen', true);
             if (!confirmed) return;
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
@@ -1207,12 +1207,12 @@
                 return res.json();
             })
             .then(data => {
-                showToast("Akun berhasil dinonaktifkan.");
+                showToast("Akun berhasil dihapus permanen.");
                 loadUsersData();
                 loadAuditData();
             })
             .catch(err => {
-                showToast(err.message || "Gagal menonaktifkan pengguna.");
+                showToast(err.message || "Gagal menghapus pengguna.", 'error');
             });
         }
 
@@ -1786,7 +1786,7 @@
                 return res.json();
             })
             .then(() => {
-                showToast("Akun berhasil dinonaktifkan.");
+                showToast("Akun berhasil dihapus permanen.");
                 loadCoaData();
             })
             .catch(err => {

@@ -64,6 +64,7 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'username' => 'sometimes|required|string|max:255|unique:users,username,' . $user->id,
             'password' => 'nullable|string|min:6',
             'role' => 'required|string|exists:roles,name',
             'is_active' => 'boolean',
@@ -122,6 +123,10 @@ class UserController extends Controller
         }
 
         $user->name = $validated['name'];
+        if (isset($validated['username'])) {
+            $user->username = $validated['username'];
+            $user->email = $validated['username'] . '@bengkelpro.local';
+        }
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
         }
@@ -138,29 +143,27 @@ class UserController extends Controller
         return response()->json($this->withLocation($user->load(['role', 'warehouse'])));
     }
 
+    // Hapus permanen. Akun yang sudah punya riwayat (penjualan, jurnal, dll) ditolak oleh FK.
     public function destroy(User $user)
     {
-        $currentUser = auth()->user();
-
-        // Guard: cannot delete/deactivate yourself
-        if ($currentUser && $currentUser->id === $user->id) {
-            return response()->json(['message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'], 422);
+        if (auth()->id() === $user->id) {
+            return response()->json(['message' => 'Anda tidak dapat menghapus akun Anda sendiri.'], 422);
         }
 
-        // Prevent deleting/deactivating the last active super admin
-        if ($user->isSuperAdmin()) {
-            $superAdminCount = User::whereHas('role', function ($q) {
-                $q->where('name', 'super_admin');
-            })->where('is_active', true)->count();
+        if ($user->isSuperAdmin() && User::whereHas('role', fn ($q) => $q->where('name', 'super_admin'))->count() <= 1) {
+            return response()->json(['message' => 'Tidak dapat menghapus satu-satunya akun Super Admin.'], 422);
+        }
 
-            if ($superAdminCount <= 1) {
-                return response()->json(['message' => 'Tidak dapat menonaktifkan satu-satunya akun Super Admin yang aktif.'], 422);
+        try {
+            $user->delete();
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
             }
+
+            return response()->json(['message' => 'Akun ini sudah memiliki riwayat transaksi (penjualan, jurnal, absensi, dll) sehingga tidak bisa dihapus permanen. Nonaktifkan lewat menu Ubah.'], 422);
         }
 
-        $user->is_active = false;
-        $user->save();
-
-        return response()->json(['message' => 'User deactivated successfully.']);
+        return response()->json(['message' => 'Akun berhasil dihapus permanen.']);
     }
 }
