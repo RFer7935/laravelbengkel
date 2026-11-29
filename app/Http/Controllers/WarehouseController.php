@@ -1552,7 +1552,7 @@ class WarehouseController extends Controller
             'notes'                       => 'nullable|string|max:1000',
             'adjustments'                 => 'required|array|min:1',
             'adjustments.*.product_id'    => 'required|exists:products,id',
-            'adjustments.*.actual_stock'  => 'required|numeric|min:0',
+            'adjustments.*.actual_stock'  => 'required|integer|min:0',
             'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
             'adjustments.*.notes'         => 'nullable|string|max:500',
             'adjustments.*.unit_cost'     => 'nullable|numeric|min:0',
@@ -1844,7 +1844,7 @@ class WarehouseController extends Controller
     {
         $request->validate([
             'notes'          => 'nullable|string|max:500',
-            'physical_stock' => 'nullable|numeric|min:0',
+            'physical_stock' => 'nullable|integer|min:0',
         ]);
 
         if (!$request->filled('notes') && !$request->filled('physical_stock')) {
@@ -2092,9 +2092,12 @@ class WarehouseController extends Controller
             ->groupBy('product_id')
             ->pluck('qty', 'product_id');
 
-        $lowStockCount = Product::where('product_type', 'product')
+        // K65: aturan sama dengan Laporan Stok / notifikasi stok rendah (dipantau, min > 0, bukan jasa)
+        $lowStockCount = Product::where('product_type', '!=', 'service')
+            ->where('is_flagged_for_alert', true)
+            ->where('min_stock_threshold', '>', 0)
             ->get(['id', 'min_stock_threshold'])
-            ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= ($p->min_stock_threshold ?: 5))
+            ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= $p->min_stock_threshold)
             ->count();
 
         // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,

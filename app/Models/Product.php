@@ -499,7 +499,7 @@ class Product extends Model
     // ========== Scopes ==========
 
     /**
-     * K34: every whitespace-separated word must match name/sku/search_text/alias/barcode (AND),
+     * K34/K65: every whitespace-separated word must match name/sku/search_text/keterangan(specification)/kata kunci/alias/barcode (AND),
      * ordered by relevance (exact code, exact name/alias, name prefix, name contains phrase) before
      * any existing ordering. LIKE per word because FULLTEXT is unreliable for 1-2 char words.
      */
@@ -517,6 +517,8 @@ class Product extends Model
                 $q->where('products.name', 'like', $like)
                     ->orWhere('products.sku', 'like', $like)
                     ->orWhere('products.search_text', 'like', $like)
+                    ->orWhere('products.specification', 'like', $like) // K65: Keterangan
+                    ->orWhere('products.keywords', 'like', $like)      // K65: Kata Kunci
                     ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('product_aliases')
                         ->whereColumn('product_aliases.product_id', 'products.id')->where('alias', 'like', $like))
                     ->orWhereExists(fn ($b) => $b->selectRaw('1')->from('product_barcodes')
