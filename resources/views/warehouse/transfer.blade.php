@@ -7,7 +7,7 @@
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-warehouse', ['title' => 'Transfer Item Antar Gudang'])
 
-        <div class="p-8 space-y-6 shrink-0">
+        <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
             <!-- Form transfer antar gudang (K37): stok milik gudang, bukan rak -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
@@ -25,7 +25,7 @@
                         <input type="search" id="prod_search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode..." class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-2">
                         <p id="prod_selected" class="mt-2 text-xs font-extrabold text-emerald-700">Belum ada produk dipilih</p>
                         <div id="prod_list" class="mt-2 border border-slate-100 rounded-xl divide-y divide-slate-50 max-h-64 overflow-y-auto text-xs"><div class="px-4 py-3 text-slate-400">Ketik minimal 2 huruf untuk mencari.</div></div>
-                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                        <div class="mt-2 flex flex-wrap gap-2 items-center justify-between text-[11px] text-slate-500">
                             <span id="prod_page_info"></span>
                             <span class="flex gap-2">
                                 <button type="button" id="prod_prev" onclick="searchProducts(prodPage - 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40" disabled>Sebelumnya</button>
@@ -82,7 +82,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <div class="p-4 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs text-slate-500">
                     <span id="hist_info"></span>
                     <div class="flex gap-2">
                         <button type="button" id="hist_prev" onclick="loadHistory(histPage - 1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40">Sebelumnya</button>
@@ -93,7 +93,7 @@
 
             <!-- Card: Daftar & Galeri Foto Lokasi Rak (Revisi #8 & #9) -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex flex-wrap gap-2 items-center justify-between border-b border-slate-100 pb-4">
                     <div class="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />

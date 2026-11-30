@@ -89,7 +89,7 @@
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
                 <!-- Header -->
                 <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-4">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-4 min-w-0">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6h16.5M3.75 12h16.5m-16.5 6h16.5" />
@@ -103,11 +103,11 @@
                             <button type="button" onclick="switchView('card')" id="tab_btn_card" class="px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Kartu Stok (iPOS)</button>
                         </div>
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
                         <!-- Search -->
-                        <div class="relative">
+                        <div class="relative max-w-full">
                             <input type="text" id="search-input" placeholder="Cari produk atau SKU..." oninput="filterTable()"
-                                class="w-56 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all">
+                                class="w-56 max-w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                             </svg>
