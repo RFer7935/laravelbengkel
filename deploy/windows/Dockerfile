@@ -42,6 +42,10 @@ RUN mv /tmp/docker/nginx.conf /etc/nginx/http.d/default.conf \
  && sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh \
  && rm -rf /tmp/docker
 
+# versi rilis (tag git) ditampilkan di aplikasi; dibaca config('app.version')
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 WORKDIR /var/www/html
 # kode aplikasi dari konteks (dibersihkan Dockerfile.dockerignore), vendor dari stage composer, aset dari stage node
 COPY --chown=www-data:www-data . .
