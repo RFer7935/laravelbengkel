@@ -655,6 +655,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
                 <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}</div></td>
+                <td class="px-3 py-2 text-right whitespace-nowrap text-slate-400">-</td><!-- K74: Harga Modal tidak ditampilkan ke gudang -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
             </tr>`;
@@ -663,7 +664,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
                     <th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
-                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th>
+                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;

@@ -147,7 +147,10 @@
                                 <th class="px-5 py-4" data-field="brand_id" data-type="select" data-options="srBrandOptions">Merek</th>
                                 <th class="px-5 py-4 text-right" data-readonly>Stok</th>
                                 <th class="px-5 py-4 text-right" data-field="min_stock_threshold" data-type="number">Min. Stok</th>
-                                <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga (Rp)</th>
+                                <!-- K74: Harga Modal, HET, Harga Jual berdampingan. Gudang tidak boleh melihat HPP asli -> modal "-" -->
+                                <th class="px-5 py-4 text-right" data-readonly>Harga Modal</th>
+                                <th class="px-5 py-4 text-right" data-readonly>HET</th>
+                                <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga Jual</th>
                                 <th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>
                                 <th class="px-5 py-4" data-field="active_rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
                                 <th class="px-5 py-3 text-center" data-readonly>Status</th>
@@ -155,7 +158,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="report-tbody">
-                            <tr><td colspan="13" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
+                            <tr><td colspan="15" class="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -280,7 +283,7 @@
                 filterTable(); // D7: terapkan ketikan/filter yang sudah ada saat data tiba, jangan timpa
             } catch (e) {
                 document.getElementById('report-tbody').innerHTML =
-                    '<tr data-tp-ignore><td colspan="12" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
+                    '<tr data-tp-ignore><td colspan="14" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';
             }
         }
 
@@ -288,7 +291,7 @@
         function renderTable(data) {
             const tbody = document.getElementById('report-tbody');
             if (!data.length) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="12" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="14" class="px-5 py-10 text-center text-slate-400">Tidak ada data</td></tr>';
                 document.getElementById('filter-count').textContent = '';
                 return;
             }
@@ -312,6 +315,8 @@
                     <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
                     <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}" data-manual-field="stock">${Math.round(stok)}</td>
                     <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock_threshold" data-value="${minStok}">${minStok}</td>
+                    <td class="px-5 py-3 text-right text-slate-400" data-readonly>-</td>
+                    <td class="px-5 py-3 text-right text-slate-600" data-readonly>${p.het_price != null ? fmtRp(p.het_price) : '-'}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-field="price_tier_1" data-value="${p.price}">${fmtRp(p.price)}</td>
                     <td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>
                     <td class="px-5 py-3 text-slate-500" ${srActiveWarehouseId ? `data-field="active_rack_location_id" data-value="${p.rack_location_id ?? ''}"` : 'data-readonly'}>${escHtml(p.rack)}</td>
@@ -485,7 +490,7 @@
 
         // ── Export CSV ──
         function exportCsv() {
-            const rows = [['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga', 'Nilai Stok', 'Lokasi Rak', 'Status']];
+            const rows = [['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']];
             reportData.forEach(p => {
                 const stok = p.stock ?? 0;
                 const minStok = p.min_stock ?? 0;
@@ -501,6 +506,8 @@
                     p.brand,
                     Math.round(stok),
                     minStok,
+                    '-',
+                    p.het_price ?? '',
                     p.price,
                     Math.round(stok * p.price),
                     p.rack,

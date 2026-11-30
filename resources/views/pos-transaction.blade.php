@@ -2194,6 +2194,7 @@
                     <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
                     <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
                     <td class="px-2 py-2">${escHtml(p.brand || '-')}</td>
+                    <td class="px-2 py-2 text-right text-slate-400">-</td><!-- K74: Harga Modal tidak ditampilkan ke kasir -->
                     <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
                     <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
                     ${whCells}
@@ -2204,7 +2205,7 @@
             }).join('');
             box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
+                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('Harga Modal', true)}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
                 </tr></thead>
                 <tbody>${rows}</tbody></table>`;
         }

@@ -2045,6 +2045,7 @@ class WarehouseController extends Controller
                     'stock'            => $stock,
                     'min_stock'        => $p->min_stock_threshold ?? 0,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
+                    'het_price'        => $p->het_price !== null ? (float) $p->het_price : null, // K74
                     // K40: rak per gudang (product_racks). Gudang aktif -> rak gudang itu; semua gudang -> daftar "WH-A: RE-1 · WH-B: RU-4".
                     'rack'             => $activeWarehouseId
                         ? ($p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack?->code ?? '-')
