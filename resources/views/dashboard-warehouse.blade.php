@@ -634,7 +634,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     let activeEntityId = null;
     function activeRack(p) {
         const b = (p.stock_breakdown || []).find(x => activeEntityId != null && String(x.entity_id) === String(activeEntityId));
-        return { code: (b && b.rack_code) || '-', img: (b && b.image_url) || p.rack_image || p.image_url };
+        return { code: (b && b.rack_code) || '-', img: (b && b.image_url) || null }; // K81: foto rak gudang itu saja, jangan pakai foto produk
     }
 
     const fmtRp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
@@ -647,6 +647,16 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         }).join('');
     }
 
+    // K81: foto rak per gudang (bukan foto produk); klik membuka pratinjau. Tanpa foto di gudang mana pun -> satu ikon kosong.
+    function rackThumbsHtml(p) {
+        const q = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const th = (p.stock_breakdown || []).filter(b => b.image_url).map(b => {
+            const act = activeEntityId != null && String(b.entity_id) === String(activeEntityId);
+            return `<img src="${q(b.image_url)}" data-src="${q(b.image_url)}" data-t="${q('Foto Rak (' + b.entity_name + ' - ' + (b.rack_code || '-') + ')')}" class="w-8 h-8 shrink-0 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity ${act ? 'ring-2 ring-emerald-500' : ''}" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal(this.dataset.src, this.dataset.t, event)" title="${q(b.entity_name + ' - Rak ' + (b.rack_code || '-'))}">`;
+        });
+        return th.length ? `<span class="flex flex-wrap gap-1 min-w-0">${th.join('')}</span>` : null;
+    }
+
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
@@ -654,7 +664,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
-                <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}</div></td>
+                <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}${rackThumbsHtml(p) || ''}</div></td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
@@ -733,11 +743,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     function renderProductCard(p) {
         const imgHtml = renderCardThumb(p);
-        const rk = activeRack(p);
-        const rackImgSrc = rk.img;
-        const rackImgHtml = rackImgSrc
-            ? `<img src="${rackImgSrc}" class="w-8 h-8 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${rk.code})', event)" title="Lihat gambar rak">`
-            : `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
+        const rackImgHtml = rackThumbsHtml(p)
+            || `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const barcodes = p.barcodes || [];
         const shown = shownStock(p);
         const stockLine = (activeEntityId != null && !(shown > 0))
@@ -781,7 +788,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 breakdown.forEach(s => {
                     const entityName = s.entity_name || '-';
                     const rackLabel  = s.rack_code || '-';
-                    const rackImgSrc = s.image_url || p.rack_image || p.image_url; // gambar rak gudang itu bila ada
+                    const rackImgSrc = s.image_url; // K81: foto rak gudang itu saja; tanpa rak/foto -> "Tidak ada foto"
                     const imgLink = rackImgSrc
                         ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
                         : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;

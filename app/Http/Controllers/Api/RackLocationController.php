@@ -10,11 +10,27 @@ use Illuminate\Http\Request;
 
 class RackLocationController extends Controller
 {
-    public function index(): JsonResponse
+    // Tanpa page/per_page: semua rak (dipakai pemilih rak di banyak layar). K81: dengan page => paginasi + q + filter gudang.
+    public function index(Request $request): JsonResponse
     {
-        return response()->json(
-            RackLocation::with('entity')->orderBy('code')->get()
-        );
+        $query = RackLocation::with('entity')->orderBy('code')->orderBy('id');
+
+        if ($q = trim((string) $request->query('q'))) {
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+            $query->where(fn ($w) => $w->where('code', 'like', $like)->orWhere('description', 'like', $like));
+        }
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->query('warehouse_id'));
+        }
+        if ($request->filled('entity_id')) {
+            $query->where('entity_id', $request->query('entity_id'));
+        }
+
+        if ($request->has('page') || $request->has('per_page')) {
+            return response()->json($query->paginate(min(max((int) $request->query('per_page', 25), 1), 100)));
+        }
+
+        return response()->json($query->get());
     }
 
     public function show(RackLocation $rackLocation): JsonResponse
