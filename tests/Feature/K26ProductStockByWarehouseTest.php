@@ -17,7 +17,8 @@ class K26ProductStockByWarehouseTest extends K26SellFromLocationTest
             ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null],
             ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null],
         ], $row['stock_by_warehouse']);
-        $this->assertArrayNotHasKey('hpp', $row);
+        // K74: kasir kini berhak melihat modal asli (null bila produk belum punya HPP)
+        $this->assertArrayHasKey('hpp', $row);
 
         $r = $this->actingAs($this->user('super_admin', null))->getJson('/api/products/search?q=Oli')->assertOk();
         $this->assertEquals(15, collect($r->json())->firstWhere('id', $p->id)["saleable_stock"]);

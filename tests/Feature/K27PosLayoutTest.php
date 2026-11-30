@@ -51,8 +51,10 @@ class K27PosLayoutTest extends TestCase
         $this->assertStringNotContainsString("case 'F5'", $html);
         // K46: label HET/Harga Jual pindah ke renderer bersama
         $js = file_get_contents(public_path('js/product-card.js'));
-        $this->assertStringContainsString('HET: ', $js);
-        $this->assertStringContainsString('Harga Jual: ', $js);
+        // K74: tiga harga berdampingan, tiap label di kolomnya sendiri
+        foreach (['Harga Modal', 'HET', 'Harga Jual'] as $label) {
+            $this->assertStringContainsString('>' . $label . '</span>', $js);
+        }
     }
 
     public function test_list_table_markup_never_shows_cost(): void

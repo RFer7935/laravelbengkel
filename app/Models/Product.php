@@ -488,12 +488,17 @@ class Product extends Model
         return $value ? Crypt::decryptString($value) : null;
     }
 
+    /** Keputusan pemilik 30 Nov: modal asli boleh dilihat super_admin, kasir, dan gudang; pegawai dll tidak. */
+    public const HPP_ROLES = ['super_admin', 'kasir', 'gudang'];
+
+    public static function hppVisibleTo(?User $user): bool
+    {
+        return $user !== null && $user->hasRole(self::HPP_ROLES);
+    }
+
     public function getHppForRole(?string $roleName): ?string
     {
-        if ($roleName === 'super_admin') {
-            return $this->hpp;
-        }
-        return null;
+        return in_array($roleName, self::HPP_ROLES, true) ? $this->hpp : null;
     }
 
     // ========== Scopes ==========

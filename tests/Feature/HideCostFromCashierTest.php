@@ -168,6 +168,8 @@ class HideCostFromCashierTest extends TestCase
      */
     public function test_kasir_product_show_hides_all_cost_fields(): void
     {
+        $this->product->hpp = 80000; // hpp tak fillable; set lewat accessor
+        $this->product->save();
         $response = $this->actingAs($this->kasir)
             ->getJson('/api/products/' . $this->product->id);
 
@@ -175,10 +177,12 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // Recursive check: kasir must NOT see ANY cost key anywhere in JSON
+        // K74: modal asli (hpp tingkat atas) boleh untuk kasir; biaya batch/pembelian tetap tersembunyi
+        $this->assertEquals(80000, $data['hpp']);
+        unset($data['hpp']);
         $costKeys = ['hpp', 'hpp_at_sale', 'purchase_price', 'unit_cost', 'last_purchase_price'];
         $found = $this->hasKeysRecursive($data, $costKeys);
-        $this->assertFalse($found, 'kasir should NOT see any cost key in product show response');
+        $this->assertFalse($found, 'kasir should NOT see any other cost key in product show response');
     }
 
     /**

@@ -20,6 +20,7 @@ chown -R www-data:www-data storage bootstrap/cache
 run() { su -s /bin/sh www-data -c "$*"; }
 
 run "php artisan migrate --force"
+run "php artisan app:catat-versi" || true
 run "php artisan storage:link --force"
 run "php artisan config:cache && php artisan route:cache && php artisan view:cache"
 

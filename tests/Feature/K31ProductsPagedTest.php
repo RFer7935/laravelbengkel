@@ -121,7 +121,7 @@ class K31ProductsPagedTest extends TestCase
             ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null],
             ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null],
         ], $row['stock_by_warehouse']);
-        $this->assertArrayNotHasKey('hpp', $row);
+        $this->assertArrayHasKey('hpp', $row); // K74: kasir berhak melihat modal asli
         $this->assertArrayNotHasKey('hpp_encrypted', $row);
         $this->assertStringNotContainsString('unit_cost', json_encode($r->json('data')));
     }

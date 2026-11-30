@@ -1,6 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
-@php $PT = \App\Support\PriceTiers::all(); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -446,10 +446,10 @@
                 </div>
 
                 <!-- View mode toggle + copy toolbar (Revisi item 1 & 5) -->
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-3 max-lg:pl-12">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected" onclick="copySelectedProductRows()" disabled
-                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer">
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 disabled:cursor-not-allowed flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" /></svg>
                             <span id="copy-selected-label">Salin Baris Terpilih</span>
                         </button>
@@ -535,10 +535,15 @@
                                     <th class="px-4 py-3" data-field="category_id" data-sort="category" data-type="select" data-options="categories">Jenis</th>
                                     <!-- 7 Merk: brand -->
                                     <th class="px-4 py-3" data-field="brand_id" data-sort="brand" data-type="select" data-options="brands">Merk</th>
-                                    <!-- 8 Harga Umum: price_tier_1 (konsumen umum = HARGA JUAL impor) & price_tier_2 (Bengkel) -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number">{{ collect([1,2])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
-                                    <!-- 9 Langganan / Dealer: price_tier_3 & price_tier_4 -->
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_3" data-sort="price_tier_3" data-type="number">{{ collect([3,4])->filter(fn($n) => $PT[$n]['active'])->map(fn($n) => $PT[$n]['label'])->implode(' / ') }}</th>
+                                    <!-- K74: Harga Modal, HET, Harga Jual (tier 1) dan tier lain aktif masing-masing satu kolom, tidak digabung -->
+                                    <th class="px-4 py-3 text-right" data-readonly>Harga Modal</th>
+                                    <th class="px-4 py-3 text-right" data-field="het_price" data-type="number">HET</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number">Harga Jual</th>
+                                    @foreach([2,3,4] as $n)
+                                    @if($PT[$n]['active'])
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_{{ $n }}" @if($n === 3) data-sort="price_tier_3" @endif data-type="number">{{ $PT[$n]['label'] }}</th>
+                                    @endif
+                                    @endforeach
                                     <!-- 10 Tipe Item -->
                                     <th class="px-4 py-3" data-field="product_type" data-sort="product_type" data-type="text">Tipe Item</th>
                                     <!-- 11 Sistem HPP -->
@@ -1104,6 +1109,7 @@
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
         const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
+        const CAN_SEE_HPP = @json($canSeeHpp); // K74: kolom Harga Modal
         // CSRF token for all AJAX calls
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const apiHeaders = {
@@ -1279,11 +1285,11 @@
             const cur = json.current_page, last = json.last_page;
             el.classList.remove('hidden');
             el.innerHTML = '<span>Menampilkan <b class="text-slate-700">' + json.from + '\u2013' + json.to + '</b> dari <b class="text-slate-700">' + json.total + '</b> produk</span>' +
-                '<div class="flex items-center gap-1.5">' +
-                '<button type="button" ' + (cur <= 1 ? 'disabled' : 'onclick="goProductPage(' + (cur - 1) + ')"') + ' class="' + btn + (cur <= 1 ? off : idle) + '">Sebelumnya</button>' +
-                '<label class="flex items-center gap-1 px-1">ke halaman <input type="number" min="1" max="' + last + '" value="' + cur + '" onkeydown="if(event.key===\'Enter\')goProductPage(Math.min(' + last + ',this.value))" class="w-16 h-8 px-1.5 rounded-lg border border-slate-200 text-xs text-center"></label>' +
-                '<span class="px-2">Halaman <b class="text-slate-700">' + cur + '</b> / ' + last + '</span>' +
-                '<button type="button" ' + (cur >= last ? 'disabled' : 'onclick="goProductPage(' + (cur + 1) + ')"') + ' class="' + btn + (cur >= last ? off : idle) + '">Berikutnya</button></div>';
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" ' + (cur <= 1 ? 'disabled' : 'onclick="goProductPage(' + (cur - 1) + ')"') + ' class="' + btn + (cur <= 1 ? off : idle) + 'whitespace-nowrap">Sebelumnya</button>' +
+                '<label class="flex items-center gap-1 px-1 whitespace-nowrap">ke halaman <input type="number" min="1" max="' + last + '" value="' + cur + '" onkeydown="if(event.key===\'Enter\')goProductPage(Math.min(' + last + ',this.value))" class="w-16 h-8 px-1.5 rounded-lg border border-slate-200 text-xs text-center"></label>' +
+                '<span class="px-2 whitespace-nowrap">Halaman <b class="text-slate-700">' + cur + '</b> / ' + last + '</span>' +
+                '<button type="button" ' + (cur >= last ? 'disabled' : 'onclick="goProductPage(' + (cur + 1) + ')"') + ' class="' + btn + (cur >= last ? off : idle) + 'whitespace-nowrap">Berikutnya</button></div>';
         }
         function goProductPage(n) {
             n = parseInt(n, 10);
@@ -2329,11 +2335,13 @@
                 // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias); kolom baca-saja (ubah lewat form Ubah)
                 const ketText = p.specification || aliasVal;
 
-                // Harga Umum: price_tier_1 (konsumen umum) & price_tier_2 (Bengkel)
-                const tierSub = (n, p) => PRICE_TIERS[n].active ? `<div class="text-slate-400" data-field="price_tier_${n}" data-value="${p['price_tier_' + n] != null ? Math.round(parseFloat(p['price_tier_' + n])) : ''}">${PRICE_TIERS[n].label} ${formatRp(p['price_tier_' + n])}</div>` : '';
-                const hargaProdukHtml = `${formatRp(p.price_tier_1)}${tierSub(2, p)}`;
-                // Harga Jual: price_tier_3 (Langganan) & price_tier_4 (Dealer)
-                const hargaJualHtml = `${PRICE_TIERS[3].active ? formatRp(p.price_tier_3) : ''}${tierSub(4, p)}`;
+                // K74: Harga Modal | HET | Harga Jual (tier 1) | tier aktif lain, masing-masing satu sel.
+                // Harga Modal: nilai asli hanya untuk super_admin (API membuang hpp untuk peran lain) -> selain itu "-".
+                const rpCell = v => v != null && v !== '' ? formatRp(v) : '-';
+                const rpVal = v => v != null && v !== '' ? Math.round(parseFloat(v)) : '';
+                const hppText = CAN_SEE_HPP && p.hpp ? formatRp(p.hpp) : '-';
+                const tierTd = n => `<td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_${n}" data-value="${rpVal(p['price_tier_' + n])}">${rpCell(p['price_tier_' + n])}</td>`;
+                const tierCells = [2, 3, 4].filter(n => PRICE_TIERS[n].active).map(tierTd).join('');
 
                 const imgHtml = p.image_url
                     ? `<div class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50 cursor-pointer shadow-sm hover:opacity-90 transition-all img-preview-btn">
@@ -2368,10 +2376,11 @@
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
-                    <!-- 8. Harga Umum (price_tier_1 konsumen umum & price_tier_2 Bengkel) -->
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${p.price_tier_1 != null ? Math.round(parseFloat(p.price_tier_1)) : ''}">${hargaProdukHtml}</td>
-                    <!-- 9. Harga Jual (price_tier_3 Langganan & price_tier_4 Dealer) -->
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="price_tier_3" data-value="${p.price_tier_3 != null ? Math.round(parseFloat(p.price_tier_3)) : ''}">${hargaJualHtml}</td>
+                    <!-- K74. Harga Modal (baca-saja), HET, Harga Jual (tier 1), tier lain -->
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-600">${hppText}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="het_price" data-value="${rpVal(p.het_price)}">${rpCell(p.het_price)}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${rpVal(p.price_tier_1)}">${rpCell(p.price_tier_1)}</td>
+                    ${tierCells}
                     <!-- 10. Tipe Item -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : 'Barang'}</td>
                     <!-- 11. Sistem HPP -->
@@ -2440,7 +2449,7 @@
                                 newChild.className = 'variant-child-row bg-slate-25';
                                 newChild.dataset.parentId = p.id;
                                 newChild.setAttribute('data-tp-follow', ''); // pages together with its product row
-                                newChild.innerHTML = '<td colspan="19" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
+                                newChild.innerHTML = '<td colspan="' + tr.children.length + '" class="px-4 py-2 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/50">' +
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
                                         return '<div class="flex gap-4 py-0.5 font-mono">' +
@@ -2492,7 +2501,7 @@
                 .map(function (c) { return c.closest('tr'); });
             if (!rows.length) return;
 
-            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Umum / Bengkel', 'Langganan / Dealer', 'Tipe Item', 'Sistem HPP', 'Stok Min', 'Pantau Stok', 'Status Jual', 'Persamaan', 'Kata Kunci'];
+            const headers = ['Kode Item', 'Barcode', 'Nama Item', 'Judul Item', 'Stok', 'Jenis', 'Merk', 'Harga Modal', 'HET', 'Harga Jual'].concat([2, 3, 4].filter(n => PRICE_TIERS[n].active).map(n => PRICE_TIERS[n].label), ['Tipe Item', 'Sistem HPP', 'Stok Min', 'Pantau Stok', 'Status Jual', 'Persamaan', 'Kata Kunci']);
 
             const data = rows.map(function (tr) {
                 const productId = Number(tr.dataset.productId);
@@ -2508,8 +2517,10 @@
                     stockVal,
                     p.category?.name || '',
                     p.brand?.name || '',
-                    Math.round(parseFloat(p.price_tier_1) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_2) || 0),
-                    Math.round(parseFloat(p.price_tier_3) || 0) + ' / ' + Math.round(parseFloat(p.price_tier_4) || 0),
+                    CAN_SEE_HPP && p.hpp ? Math.round(parseFloat(p.hpp)) : '',
+                    p.het_price != null ? Math.round(parseFloat(p.het_price)) : '',
+                    Math.round(parseFloat(p.price_tier_1) || 0),
+                    ...[2, 3, 4].filter(n => PRICE_TIERS[n].active).map(n => Math.round(parseFloat(p['price_tier_' + n]) || 0)),
                     p.product_type || '',
                     'FIFO',
                     p.min_stock_threshold || 0,
@@ -2596,7 +2607,7 @@
                 card.innerHTML = renderProductSummary({
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
-                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, price: p.price_tier_1,
+                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, price: p.price_tier_1,
                     isService: p.product_type === 'service',
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),

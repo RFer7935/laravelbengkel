@@ -1,0 +1,58 @@
+<?php
+
+// Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
+return [
+    [
+        'version' => 'v2026.11.30.2',
+        'date' => '2026-11-30',
+        'items' => [
+            'Versi terpasang dan riwayat update kini tampil di aplikasi (Pengaturan > Riwayat Update, dan versi di bawah menu samping).',
+            'Tampilan halaman pilih peran dan login dirapikan untuk HP posisi miring.',
+            'Harga Modal, HET, dan Harga Jual ditampilkan berderet (kolom terpisah) di Master Data, kasir, dan gudang; kasir dan gudang kini melihat harga modal.',
+            'Nama produk ditampilkan utuh (tidak terpotong) di kartu dan daftar produk.',
+        ],
+    ],
+    [
+        'version' => 'v2026.11.30.1',
+        'date' => '2026-11-30',
+        'items' => [
+            'Perbaikan error saat menyimpan data pegawai (Tambah Pegawai tidak lagi gagal karena akun login lama).',
+            'Aplikasi di PC kasir kini memperbarui diri otomatis setiap hari; data dicadangkan dulu sebelum update.',
+        ],
+    ],
+    [
+        'version' => 'v2026.11.30',
+        'date' => '2026-11-30',
+        'items' => [
+            'Akun login kini bisa dihubungkan ke data pegawai (di form Pegawai dan Akun Pengguna).',
+            'Dasbor pegawai tidak lagi menggantung saat dibuka.',
+            'Tabel akun pengguna dibuat selebar halaman.',
+        ],
+    ],
+    [
+        'version' => 'v2026.11.29.1',
+        'date' => '2026-11-29',
+        'items' => [
+            'Perbaikan paket pemasangan: aplikasi kini diunduh dari GitHub (GHCR), tanpa perlu menyalin berkas besar.',
+        ],
+    ],
+    [
+        'version' => 'v2026.11.29',
+        'date' => '2026-11-29',
+        'items' => [
+            'Pemasangan berpindah ke GitHub (GHCR); update cukup mengunduh versi baru.',
+            'Pencarian langsung menyaring tabel (nama, keterangan, kata kunci, persamaan kata).',
+            'Pengaturan struk untuk printer 58 mm; pembayaran QRIS dicatat melalui mesin EDC.',
+            'Status Lunas/Pending dan daftar Bon Pending di kasir.',
+            'Opname stok memakai bilangan bulat dan tanpa tampilan HPP; transfer gudang punya daftar dan stok real-time.',
+        ],
+    ],
+    [
+        'version' => 'v2026.11.28',
+        'date' => '2026-11-28',
+        'items' => [
+            'Pemasangan pertama di PC bengkel.',
+            'Kartu produk seragam (stok dan rak per gudang), jasa bisa dijual sebagai item di kasir, fitur Reset Data.',
+        ],
+    ],
+];

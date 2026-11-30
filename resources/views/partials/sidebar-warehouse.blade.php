@@ -108,6 +108,7 @@
             </svg>
         </a>
     </div>
+    <p class="text-[10px] text-emerald-100/50 mt-3 shrink-0">Versi {{ config('app.version') }}</p>
 </aside>
 
 <style>
