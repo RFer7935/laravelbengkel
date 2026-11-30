@@ -201,10 +201,14 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
-                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
+                                <span id="rak-total" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <input type="search" id="rak-search" oninput="onRakSearch()" placeholder="Cari kode / deskripsi rak..." class="flex-1 min-w-[10rem] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                <select id="rak-filter-wh" onchange="onRakFilter()" class="min-w-0 max-w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Gudang</option></select>
                             </div>
                             <div class="overflow-x-auto">
-<table id="table-rak" class="w-full border-collapse text-xs text-slate-600 min-w-[440px] sm:min-w-0" data-paginate data-editable data-resource="/api/rack-locations">
+<table id="table-rak" class="w-full border-collapse text-xs text-slate-600 min-w-[440px] sm:min-w-0" data-editable data-resource="/api/rack-locations">
                                 <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
@@ -218,6 +222,7 @@
                                 </tbody>
                             </table>
                             </div>
+                            <div id="rak-pager" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
                         </div>
                         <button onclick="openRackAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Rak Gudang Baru</button>
                     </div>
@@ -1194,6 +1199,38 @@
             rackLocations = await res.json();
         }
 
+        // K81: tabel Lokasi Rak dimuat per halaman dari server (1241 rak), dengan pencarian + filter gudang.
+        let rakPage = 1, rakQ = '', rakDebounce = null;
+        async function loadRackTable() {
+            const sel = document.getElementById('rak-filter-wh');
+            if (sel && sel.options.length === 1 && warehouseList.length) {
+                sel.innerHTML += warehouseList.map(w => `<option value="${w.id}">${escapeHtml(w.name || w.code)}</option>`).join('');
+            }
+            const p = new URLSearchParams({ per_page: 25, page: rakPage });
+            if (rakQ) p.set('q', rakQ);
+            if (sel && sel.value) p.set('warehouse_id', sel.value);
+            const res = await fetch('/api/rack-locations?' + p, { headers: apiHeaders });
+            const json = await res.json();
+            if (json.last_page && rakPage > json.last_page) { rakPage = json.last_page; return loadRackTable(); }
+            renderLookupTable('table-rak', json.data || []);
+            document.getElementById('rak-total').innerText = `Total: ${json.total || 0}`;
+            const el = document.getElementById('rak-pager');
+            if (!json.total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            const b = 'h-8 px-2.5 rounded-lg border text-xs font-bold whitespace-nowrap ';
+            const cur = json.current_page, last = json.last_page;
+            el.classList.remove('hidden');
+            el.innerHTML = `<span>${json.from}\u2013${json.to} dari <b class="text-slate-700">${json.total}</b></span><div class="flex flex-wrap items-center gap-1.5">` +
+                `<button type="button" ${cur <= 1 ? 'disabled' : `onclick="goRakPage(${cur - 1})"`} class="${b}${cur <= 1 ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer'}">Sebelumnya</button>` +
+                `<span class="px-1 whitespace-nowrap">Hal. <b class="text-slate-700">${cur}</b> / ${last}</span>` +
+                `<button type="button" ${cur >= last ? 'disabled' : `onclick="goRakPage(${cur + 1})"`} class="${b}${cur >= last ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer'}">Berikutnya</button></div>`;
+        }
+        function goRakPage(n) { rakPage = n; loadRackTable(); }
+        function onRakFilter() { rakPage = 1; loadRackTable(); }
+        function onRakSearch() {
+            clearTimeout(rakDebounce);
+            rakDebounce = setTimeout(() => { rakQ = document.getElementById('rak-search').value.trim(); rakPage = 1; loadRackTable(); }, 300);
+        }
+
         async function loadWarehouseList() {
             const res = await fetch('/api/warehouses', { headers: apiHeaders });
             warehouseList = (await res.json()).filter(w => w.is_active !== false && w.is_active !== 0)
@@ -1438,7 +1475,7 @@
 
         function renderLookupLists() {
             renderLookupTable('table-kategori', categories);
-            renderLookupTable('table-rak', rackLocations);
+            loadRackTable();
             renderLookupTable('table-supplier', suppliers);
             renderList('list-brand', brands, 'name');
             renderList('list-unit', units, 'name');
