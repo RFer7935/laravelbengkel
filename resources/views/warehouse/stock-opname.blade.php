@@ -10,16 +10,16 @@
         @include('partials.header-warehouse', ['title' => 'Stock Opname'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6 shrink-0">
+        <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
             <!-- Products Table Card -->
             <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
-                <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
+                <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.03 0 1.9.693 2.166 1.638m-7.377 12.408-.077.077c-.3.3-.777.285-1.07-.034l-2.25-2.25a.75.75 0 1 1 1.06-1.06l1.72 1.72 8.28-8.28a.75.75 0 1 1 1.06 1.06l-9.13 9.13Z" />
                     </svg>
                     <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Perbandingan Stok Sistem vs Fisik</h2>
-                    <div class="ml-auto flex items-center gap-3">
+                    <div class="ml-auto flex flex-wrap items-center gap-3">
                         <span class="text-xs text-slate-400" id="products_count">Memuat...</span>
                         <button type="button" onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-colors cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -28,19 +28,19 @@
                             Import Excel Opname
                         </button>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('products_tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-lg:min-h-8 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang</label>
                         <select id="opname-warehouse-id" onchange="counted.clear(); opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Memuat...</option>
                         </select>
 </div>
                     </div>
-                <div class="px-6 py-3 flex items-center gap-3 border-b border-slate-100">
-                    <input type="search" id="opname-search" autocomplete="off" placeholder="Cari nama / SKU / barcode..." oninput="onOpnameSearch()" class="w-72 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                <div class="px-6 py-3 flex flex-wrap items-center gap-3 border-b border-slate-100">
+                    <input type="search" id="opname-search" autocomplete="off" placeholder="Cari nama / SKU / barcode..." oninput="onOpnameSearch()" class="w-72 max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                     <select id="opname-category" onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Jenis</option></select>
                     <select id="opname-brand" onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Merk</option></select>
                     <button type="button" onclick="resetOpnameFilters()" class="px-3 py-2 rounded-xl text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Reset</button>
@@ -66,17 +66,17 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="px-6 py-3 flex items-center justify-between border-t border-slate-100 text-xs text-slate-500">
+                <div class="px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 text-xs text-slate-500">
                     <span id="opname-page-info"></span>
                     <div class="flex gap-2">
-                        <button type="button" id="opname-prev" onclick="goOpnamePage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer">Sebelumnya</button>
-                        <button type="button" id="opname-next" onclick="goOpnamePage(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                        <button type="button" id="opname-prev" onclick="goOpnamePage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer max-lg:min-h-8">Sebelumnya</button>
+                        <button type="button" id="opname-next" onclick="goOpnamePage(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer max-lg:min-h-8">Berikutnya</button>
                     </div>
                 </div>
             </div>
 
             <!-- Submit Panel -->
-            <div class="flex justify-end gap-3">
+            <div class="flex flex-wrap justify-end gap-3">
                 <a href="{{ route('dashboard.warehouse') }}" class="px-6 py-3 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-650 transition-all">
                     Batal
                 </a>
@@ -113,21 +113,36 @@
         </div>
     </main>
 
+    <style>
+        /* HP: baris detail opname jadi kartu bertumpuk agar Catatan, Stok baru, dan Simpan terjangkau */
+        @media (max-width: 640px) {
+            .od-table thead { display: none; }
+            .od-table tr[data-item-id] { display: block; padding: .5rem .75rem; }
+            .od-table tr[data-item-id] > td { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem 0; text-align: right; }
+            .od-table tr[data-item-id] > td::before { content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; color: #94a3b8; flex-shrink: 0; }
+            .od-table tr[data-item-id] > td:first-child { display: block; text-align: left; }
+            .od-table tr[data-item-id] > td:first-child::before { content: none; }
+            .od-table tr[data-item-id] > td:last-child { justify-content: flex-end; }
+            .od-table tr[data-item-id] > td:last-child::before { content: none; }
+            .od-table .od-note { min-width: 0; flex: 1; }
+        }
+    </style>
+
     <!-- Opname Detail / Koreksi Modal -->
     <div id="opname-detail-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeOpnameDetailModal()">
-        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
             <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
                 <div>
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Detail Stock Opname</h3>
                     <p class="text-xs text-slate-500 font-medium mt-0.5" id="od-subtitle">-</p>
                 </div>
-                <button onclick="closeOpnameDetailModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
+                <button onclick="closeOpnameDetailModal()" class="p-1.5 max-lg:min-h-8 max-lg:min-w-8 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
             </div>
             <div class="px-6 py-3 text-[11px] text-slate-500 bg-amber-50 border-b border-amber-100">
                 Baris riwayat bersifat permanen. Mengubah Stok Fisik tidak menimpa data lama — sistem membuat penyesuaian susulan baru berdasarkan selisih dari stok saat ini.
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-[11px] text-slate-600"
+                <table class="od-table w-full text-left text-[11px] text-slate-600"
                        data-readonly-table="Baris riwayat bersifat immutable dengan sengaja (lihat banner peringatan di atas tabel ini): setiap baris sudah punya jalur koreksi sendiri yang benar via input Catatan/Koreksi Fisik + tombol Simpan (saveOpnameItemCorrection), yang mengirim PATCH /api/warehouse/stock-opname-item/{id} dan membuat baris koreksi susulan baru (parent_item_id), BUKAN menimpa physical_stock lama. Memakai mekanisme click-to-edit generik di sini (PUT langsung ke field) akan menimpa nilai historis dan menabrak desain immutability ini secara langsung.">
                     <thead class="bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                         <th class="px-3 py-3">Produk</th>
@@ -146,7 +161,7 @@
 
     <!-- Modal Import Excel Opname (Revisi #37) -->
     <div id="modal_import_opname" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-6 space-y-5 flex flex-col max-h-[90vh]">
+        <div class="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-5 flex flex-col max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-2">
                     <div class="p-2 bg-emerald-50 rounded-xl text-emerald-700">
@@ -159,13 +174,13 @@
                         <p class="text-xs text-slate-400">Unggah file spreadsheet hasil perhitungan fisik stok</p>
                     </div>
                 </div>
-                <button type="button" onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 text-lg p-1 font-bold">&times;</button>
+                <button type="button" onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 text-lg p-1 max-lg:p-2.5 max-lg:-m-2.5 font-bold">&times;</button>
             </div>
 
             <!-- Upload Area -->
             <div class="space-y-3">
                 <label class="block text-xs font-semibold text-slate-700">Pilih File Spreadsheet (.xlsx, .xls, .csv)</label>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <input type="file" id="import_file_input" accept=".xlsx,.xls,.csv" class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl">
                     <button type="button" onclick="previewImportExcel()" id="btn_preview_import" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors">
                         Pratinjau File
@@ -175,7 +190,7 @@
             </div>
 
             <!-- Pratinjau Table Result -->
-            <div class="flex-1 overflow-y-auto border border-slate-100 rounded-2xl min-h-[160px] p-2 bg-slate-50/50">
+            <div class="flex-1 overflow-auto border border-slate-100 rounded-2xl min-h-[160px] p-2 bg-slate-50/50">
                 <div id="import_preview_placeholder" class="h-full flex flex-col items-center justify-center text-slate-400 text-xs py-8">
                     <span>Pilih file lalu klik "Pratinjau File" untuk melihat hasil pembacaan.</span>
                 </div>
@@ -477,7 +492,7 @@ async function loadOpnameHistory() {
                 <td class="px-4 py-3">${o.petugas}</td>
                 <td class="px-4 py-3">${o.items_count}</td>
                 <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold uppercase">${o.status}</span></td>
-                <td class="px-4 py-3"><button onclick="openOpnameDetailModal(${o.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Lihat / Koreksi</button></td>
+                <td class="px-4 py-3"><button onclick="openOpnameDetailModal(${o.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Lihat / Koreksi</button></td>
             </tr>
         `).join('');
     } catch (e) {
@@ -497,17 +512,17 @@ function renderOpnameItemRow(item, isCorrection = false) {
                 <div class="font-bold text-slate-800">${indent}${item.product_name}</div>
                 <div class="text-slate-400">${item.sku}</div>
             </td>
-            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
-            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.physical_stock}</td>
-            <td class="px-3 py-2.5 text-center font-semibold ${diffClass}">${item.difference > 0 ? '+' : ''}${item.difference}</td>
-            <td class="px-3 py-2.5">
-                <input type="text" class="od-note w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}" placeholder="Catatan...">
+            <td data-label="Stok Sistem" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
+            <td data-label="Stok Fisik" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.physical_stock}</td>
+            <td data-label="Selisih" class="px-3 py-2.5 text-center font-semibold ${diffClass}">${item.difference > 0 ? '+' : ''}${item.difference}</td>
+            <td data-label="Catatan" class="px-3 py-2.5">
+                <input type="text" class="od-note w-full max-lg:min-h-8 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}" placeholder="Catatan...">
+            </td>
+            <td data-label="Koreksi Fisik" class="px-3 py-2.5 text-center">
+                <input type="text" inputmode="decimal" class="od-physical w-24 max-lg:min-h-8 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Stok baru">
             </td>
             <td class="px-3 py-2.5 text-center">
-                <input type="text" inputmode="decimal" class="od-physical w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Stok baru">
-            </td>
-            <td class="px-3 py-2.5 text-center">
-                <button onclick="saveOpnameItemCorrection(${item.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
+                <button onclick="saveOpnameItemCorrection(${item.id}, this)" class="px-3 py-1.5 max-lg:min-h-8 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
             </td>
         </tr>
     `;

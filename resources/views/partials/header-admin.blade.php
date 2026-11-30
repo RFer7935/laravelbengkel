@@ -1,6 +1,5 @@
-{{-- pl-16 di bawah lg: tombol menu (fixed top-3 left-3 w-10, sidebar-*) menimpa judul di layar HP. Desktop tetap px-8. --}}
-<header class="bg-white border-b border-slate-100 pl-16 pr-4 sm:pr-8 lg:px-8 py-5 flex items-center justify-between gap-3 shrink-0">
-    <div class="min-w-0 truncate text-slate-600 font-semibold text-sm header-date-text">
+<header class="bg-white border-b border-slate-100 px-4 sm:px-8 py-5 flex items-center justify-between gap-3 shrink-0">
+    <div class="min-w-0 text-slate-600 font-semibold text-sm max-sm:text-xs leading-tight header-date-text">
         {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d F Y') }}
     </div>
     <div>

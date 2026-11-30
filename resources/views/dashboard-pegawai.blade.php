@@ -60,11 +60,11 @@
                         <p class="text-sm text-slate-500 mt-1">Ringkasan kehadiran bulan ini</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button id="pegawai-cal-prev" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                        <button id="pegawai-cal-prev" class="p-1.5 min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                         </button>
                         <span id="pegawai-cal-month-year" class="text-sm font-semibold text-slate-700 min-w-[120px] text-center"></span>
-                        <button id="pegawai-cal-next" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                        <button id="pegawai-cal-next" class="p-1.5 min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                         </button>
                     </div>

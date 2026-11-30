@@ -27,7 +27,7 @@
             </div>
 
             <!-- Period Filter -->
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Periode:</span>
                 <div class="flex gap-1 bg-slate-100 rounded-xl p-1">
                     <button onclick="loadSummary('weekly')" id="per-weekly" class="px-4 py-2 rounded-lg text-xs font-bold transition-all bg-white text-slate-800 shadow-sm">Mingguan</button>
@@ -41,9 +41,9 @@
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
                 
                 <!-- Left Section: Employee Table (Col Span 2) -->
-                <div class="xl:col-span-2 space-y-6">
+                <div class="xl:col-span-2 space-y-6 min-w-0">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                        <div class="flex justify-between items-center mb-6">
+                        <div class="flex flex-wrap gap-3 justify-between items-center mb-6">
                             <h3 class="text-lg font-bold text-slate-800">Daftar Staf Bengkel</h3>
                             <button onclick="toggleEmployeeForm()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -87,8 +87,8 @@
                                     <p class="text-[10px] text-slate-400 mt-1">Hubungkan agar pegawai bisa melihat absensi &amp; kasbon dari akunnya sendiri.</p>
                                 </div>
                                 <div class="sm:col-span-2 flex justify-end gap-2 mt-2">
-                                    <button type="button" onclick="toggleEmployeeForm()" class="px-4 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-500">Batal</button>
-                                    <button type="submit" class="bg-[#12A26A] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow">Simpan</button>
+                                    <button type="button" onclick="toggleEmployeeForm()" class="px-4 py-1.5 max-sm:py-2.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-500">Batal</button>
+                                    <button type="submit" class="bg-[#12A26A] text-white px-4 py-1.5 max-sm:py-2.5 rounded-lg text-xs font-bold shadow">Simpan</button>
                                 </div>
                             </form>
                         </div>
@@ -125,7 +125,7 @@
                 </div>
 
                 <!-- Right Section: Payroll Calculator -->
-                <div class="space-y-6">
+                <div class="space-y-6 min-w-0">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                         <h3 class="text-lg font-bold text-slate-800 mb-2">Kalkulator Gaji Bulanan</h3>
                         <p class="text-slate-400 text-xs mb-6">Hitung gaji bersih bulanan dengan komisi servis dan potongan kasbon otomatis.</p>
@@ -212,12 +212,12 @@
 
                      <!-- Utang Pegawai (Cicilan) -->
                      <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                         <div class="flex justify-between items-center mb-3">
+                         <div class="flex flex-wrap gap-3 justify-between items-center mb-3">
                              <div>
                                  <h3 class="text-lg font-bold text-slate-800">Utang Pegawai (Cicilan)</h3>
                                  <p class="text-slate-400 text-xs mt-0.5">Utang jangka panjang yang terbayar per cicilan.</p>
                              </div>
-                             <button onclick="openCreateDebtModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                             <button onclick="openCreateDebtModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-1.5 max-lg:min-h-8 px-3 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
                                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
                                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                  </svg>
@@ -234,13 +234,13 @@
                       <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
 <div class="flex items-center justify-between mb-4 flex-wrap">
                                 <h3 class="text-lg font-bold text-slate-800">Kalender Absensi</h3>
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <select id="attendance-emp-select" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 min-w-[100px] md:min-w-auto"></select>
-                                    <button id="calendar-prev" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                    <button id="calendar-prev" class="p-2 rounded-lg hover:bg-slate-100 transition-colors">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                                     </button>
                                     <span id="calendar-month-year" class="text-sm font-semibold text-slate-700"></span>
-                                    <button id="calendar-next" class="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                                    <button id="calendar-next" class="p-2 rounded-lg hover:bg-slate-100 transition-colors">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                     </button>
                                 </div>
@@ -285,7 +285,7 @@
 
     <!-- ===== TIMELINE MODAL ===== -->
     <div id="timeline-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-2xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+        <div class="bg-white w-full max-w-2xl max-h-[calc(100dvh-2rem)] rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
             <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
                 <div>
                     <h3 class="text-lg font-bold text-slate-800" id="timeline-emp-name">Detail Pegawai</h3>
@@ -297,7 +297,7 @@
                     </svg>
                 </button>
             </div>
-            <div class="p-8 overflow-y-auto space-y-4" id="timeline-content">
+            <div class="p-8 overflow-y-auto min-h-0 space-y-4" id="timeline-content">
                 <div class="text-center text-slate-400 text-sm py-8">Memuat...</div>
             </div>
         </div>
@@ -305,7 +305,7 @@
 
     <!-- ===== SLIP GAJI MODAL ===== -->
     <div id="slip-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden max-h-[calc(100dvh-2rem)] border border-slate-100 flex flex-col scale-95 transition-all duration-300">
             <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
                 <div>
                     <h3 class="text-lg font-bold text-slate-800">Slip Gaji Digital</h3>
@@ -317,7 +317,7 @@
                     </svg>
                 </button>
             </div>
-            <div class="p-8 space-y-6 font-sans text-slate-700 flex-1 overflow-y-auto">
+            <div class="p-8 space-y-6 font-sans text-slate-700 flex-1 min-h-0 overflow-y-auto">
                 <div class="border border-slate-200/80 rounded-2xl p-6 bg-slate-50/50 space-y-6">
                     <div class="flex justify-between items-start border-b border-dashed border-slate-300 pb-4">
                         <div>
@@ -402,7 +402,7 @@
 
      <!-- ===== CREATE DEBT MODAL ===== -->
      <div id="create-debt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-         <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+         <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden max-h-[calc(100dvh-2rem)] border border-slate-100 flex flex-col">
              <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
                  <div>
                      <h3 class="text-lg font-bold text-slate-800">Buat Utang Pegawai</h3>
@@ -414,7 +414,7 @@
                      </svg>
                  </button>
              </div>
-             <div class="p-8 space-y-4 font-sans text-slate-700 flex-1 overflow-y-auto">
+             <div class="p-8 space-y-4 font-sans text-slate-700 flex-1 min-h-0 overflow-y-auto">
                  <div>
                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pegawai</label>
                      <select id="debt-employee-select" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
@@ -449,7 +449,7 @@
 
      <!-- ===== INSTALLMENT SCHEDULE MODAL ===== -->
      <div id="installment-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-         <div class="bg-white w-full max-w-2xl rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+         <div class="bg-white w-full max-w-2xl rounded-[2rem] shadow-2xl overflow-hidden max-h-[calc(100dvh-2rem)] border border-slate-100 flex flex-col">
              <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
                  <div>
                      <h3 class="text-lg font-bold text-slate-800" id="installment-emp-name">Jadwal Cicilan</h3>
@@ -461,7 +461,7 @@
                      </svg>
                  </button>
              </div>
-             <div class="p-8 overflow-y-auto">
+             <div class="p-8 min-h-0 overflow-y-auto">
                  <div class="space-y-2 text-xs" id="installment-list">
                      <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
                  </div>
@@ -569,7 +569,7 @@
                     <td class="px-2 py-3 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-2 py-3 text-right text-xs">${lastPay}</td>
                     <td class="px-2 py-3 text-center text-xs whitespace-nowrap min-w-[80px] employee-row-actions">
-                        <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline">Hapus</button>
+                        <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -1144,8 +1144,8 @@ window.openSlipModal = async function() {
                         <div class="text-[10px] text-slate-500">${k.reason || 'Tanpa alasan'}</div>
                     </div>
                     <div class="flex gap-2">
-                        <button onclick="approveKasbon(${k.id})" class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-200">Setujui</button>
-                        <button onclick="rejectKasbon(${k.id})" class="px-3 py-1 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200">Tolak</button>
+                        <button onclick="approveKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-200">Setujui</button>
+                        <button onclick="rejectKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200">Tolak</button>
                     </div>
                 </div>
             `).join('');

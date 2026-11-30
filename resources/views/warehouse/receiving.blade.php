@@ -10,10 +10,10 @@
         @include('partials.header-warehouse', ['title' => 'Daftar Bon Masuk'])
 
         <!-- Content Body -->
-        <div class="p-8 space-y-6">
+        <div class="p-4 sm:p-8 space-y-6">
 
             <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden shrink-0">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
+                <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-wrap gap-2 justify-between items-center bg-slate-50/30">
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Daftar Bon Masuk</h3>
                     <a href="{{ route('warehouse.receiving.create') }}" id="btn_tambah_bon"
                        class="px-4 py-2 rounded-xl text-xs font-bold bg-[#005D3F] hover:bg-[#004A32] text-white shadow-md transition-all cursor-pointer">
@@ -94,7 +94,7 @@
 
             <!-- Modal: Pilih Item untuk Retur -->
             <div id="return_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
-                <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
+                <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="return_modal_title">Retur Barang</h4>
                         <button type="button" onclick="closeReturnModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
@@ -114,7 +114,7 @@
 
             <!-- Modal: Bayar Hutang Supplier -->
             <div id="payment_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
-                <div class="bg-white rounded-3xl max-w-xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)]">
+                <div class="bg-white rounded-3xl max-w-xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="payment_modal_title">Bayar Hutang Supplier</h4>
                         <button type="button" onclick="closePayModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
@@ -162,7 +162,7 @@
 
             <!-- Modal: Detail Bon -->
             <div id="detail_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
-                <div class="bg-white rounded-3xl max-w-5xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] max-h-[90vh] overflow-y-auto">
+                <div class="bg-white rounded-3xl max-w-5xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail_modal_title">Detail Bon</h4>
                         <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
@@ -404,7 +404,7 @@
                 // Build item rows with return qty input (max = quantity_remaining)
                 const container = document.getElementById('return_items_container');
                 container.innerHTML = `
-                    <table class="w-full border-collapse text-left text-xs text-slate-600">
+                    <div class="overflow-x-auto"><table class="w-full border-collapse text-left text-xs text-slate-600">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase">
                                 <th class="px-4 py-3">Produk</th>
@@ -434,7 +434,7 @@
                                 </tr>
                             `).join('')}
                         </tbody>
-                    </table>
+                    </table></div>
                 `;
 
                 document.getElementById('return_modal').classList.remove('hidden');

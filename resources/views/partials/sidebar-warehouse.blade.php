@@ -2,7 +2,7 @@
     data-sidebar-toggle
     aria-label="Buka menu"
     aria-expanded="false"
-    class="lg:hidden fixed top-3 left-3 z-50 w-10 h-10 flex items-center justify-center rounded-full bg-white text-[#13B077] shadow-lg ring-2 ring-white/50">
+    class="lg:hidden fixed top-1 left-3 land:w-9 land:h-9 z-40 w-10 h-10 flex items-center justify-center rounded-full bg-white text-[#13B077] shadow-lg ring-2 ring-white/50">
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
     </svg>
@@ -12,12 +12,12 @@
     class="lg:hidden fixed inset-0 bg-black/40 z-30 hidden"></div>
 
 <aside data-sidebar
-    class="bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-screen
+    class="bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-dvh land:p-3
            fixed inset-y-0 left-0 -translate-x-full z-40 w-64 transition-transform duration-300 ease-in-out
            lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
     <!-- Sidebar Brand Header -->
     <div class="flex flex-col flex-1 min-h-0">
-        <div class="mb-10 px-2">
+        <div class="mb-10 land:mb-2 px-2">
             <h1 class="text-2xl font-extrabold tracking-tight">BengkelPro</h1>
             <p class="text-[10px] text-emerald-100/70 font-semibold uppercase tracking-wider mt-0.5">v2.0 Professional</p>
         </div>
@@ -29,7 +29,7 @@
                 : [];
             $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
         @endphp
-        <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
+        <nav class="sidebar-nav space-y-1.5 flex-1 min-h-0 overflow-y-auto">
             <!-- 1. Beranda -->
             <a href="{{ route('dashboard.warehouse') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -83,7 +83,7 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="border-t border-emerald-400/30 pt-5 flex items-center justify-between shrink-0">
+    <div class="border-t border-emerald-400/30 pt-5 land:pt-2 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-3">
             @php
                 $userName = auth()->user()->name ?? 'User';
@@ -108,12 +108,16 @@
             </svg>
         </a>
     </div>
-    <p class="text-[10px] text-emerald-100/50 mt-3 shrink-0">Versi {{ config('app.version') }}</p>
+    <p class="text-[10px] text-emerald-100/50 mt-3 land:mt-1 shrink-0">Versi {{ config('app.version') }}</p>
 </aside>
 
 <style>
+/* margin (bukan padding): area scroll main mulai di bawah tombol menu, isi tak pernah lewat di bawahnya */
 @media (max-width: 1023px) {
-    main { padding-top: 3.5rem; }
+    main { margin-top: 3rem; }
+}
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 500px) {
+    main { margin-top: 2.5rem; }
 }
 </style>
 
@@ -131,6 +135,8 @@
         btn.setAttribute('aria-label', 'Tutup menu');
         btn.setAttribute('aria-expanded', 'true');
         if (backdrop) backdrop.classList.remove('hidden');
+        var act = sidebar.querySelector('.sidebar-nav .bg-white\\/15'); // menu aktif harus terlihat di HP landscape
+        if (act) act.scrollIntoView({ block: 'nearest' });
     }
     function close() {
         sidebar.classList.add('-translate-x-full');
