@@ -1546,7 +1546,7 @@
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
                     const photoBtn = item.image_url || (item.image_path && item.image_path.startsWith('http'))
-                        ? `<button onclick="openImagePreviewModal('${item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '')}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer" title="Lihat Foto Rak">Foto</button>`
+                        ? `<button onclick="openImagePreviewModal('${item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '')}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`
                         : '<span class="text-slate-400 text-xs">–</span>';
                     const descText = item.description || '-';
                     return `<tr data-id="${id}">
@@ -3730,11 +3730,11 @@
                 list.innerHTML = barcodes.map(b => {
                     const isDeletable = barcodes.length > 1;
                     const deleteBtn = isDeletable
-                        ? `<button type="button" onclick="deleteBarcodeFromProduct(${b.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>`
-                        : `<button type="button" disabled class="text-slate-300 text-xs font-semibold cursor-not-allowed" title="Barcode terakhir tidak bisa dihapus">Hapus</button>`;
+                        ? `<button type="button" onclick="deleteBarcodeFromProduct(${b.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Hapus</button>`
+                        : `<button type="button" disabled class="text-slate-300 text-xs font-semibold cursor-not-allowed max-lg:min-h-8 max-lg:px-2" title="Barcode terakhir tidak bisa dihapus">Hapus</button>`;
                     return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" data-bm-row="${b.id}">
                         <input type="text" value="${escapeHtml(b.barcode || '')}" data-bm-barcode-id="${b.id}" data-bm-barcode-value="${escapeHtml(b.barcode || '')}" class="bm-barcode-input flex-1 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 focus:outline-none focus:border-emerald-600">
-                        <button type="button" onclick="saveBarcodeEdit(${b.id})" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer">Simpan</button>
+                        <button type="button" onclick="saveBarcodeEdit(${b.id})" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Simpan</button>
                         ${deleteBtn}
                     </div>`;
                 }).join('');
