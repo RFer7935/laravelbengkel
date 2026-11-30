@@ -49,6 +49,9 @@ class K27PosLayoutTest extends TestCase
             $this->assertStringContainsString($hook, $html, "missing hook: $hook");
         }
         $this->assertStringNotContainsString("case 'F5'", $html);
+        // K86: bilah petunjuk jadi baris footer di luar <main> (tidak menimpa input), bukan sticky
+        $this->assertStringNotContainsString('lg:sticky lg:bottom-0', $html);
+        $this->assertGreaterThan(strpos($html, '</main>'), strpos($html, 'id="pos-hint-bar"'));
         // K46: label HET/Harga Jual pindah ke renderer bersama
         $js = file_get_contents(public_path('js/product-card.js'));
         // K74: tiga harga berdampingan, tiap label di kolomnya sendiri

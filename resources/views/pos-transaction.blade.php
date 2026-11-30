@@ -11,7 +11,8 @@
     </div>
 
     <!-- MAIN CONTENT AREA -->
-    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto lg:scroll-pb-12">
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+    <main class="flex-1 min-h-0 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
         @include('partials.header-cashier', ['is_pos' => true])
 
@@ -428,20 +429,24 @@
 
         </div>
 
+        </div> <!-- End of #view-transaksi -->
+    </main>
+
         <!-- Bilah petunjuk pintasan (seperti footer iPos) -->
-        <div id="pos-hint-bar" class="max-lg:hidden land:hidden lg:sticky lg:bottom-0 z-10 bg-white border-t border-slate-100 px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-wrap gap-4">
+        <div id="pos-hint-wrap" class="hidden shrink-0">
+        <div id="pos-hint-bar" class="max-lg:hidden land:hidden shrink-0 bg-white border-t border-slate-100 px-4 xl:px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-nowrap overflow-hidden whitespace-nowrap gap-3 xl:gap-4">
             <span><b class="text-slate-700">F2</b> Cari barang</span>
             <span><b class="text-slate-700">F3</b> Pelanggan</span>
             <span><b class="text-slate-700">F4</b> Montir</span>
-            <span><b class="text-slate-700">F6</b> Grid/Daftar</span>
+            <span class="max-xl:hidden"><b class="text-slate-700">F6</b> Grid/Daftar</span>
             <span><b class="text-slate-700">F7</b> Ganti nama order</span>
             <span><b class="text-slate-700">F8</b> Order baru</span>
             <span><b class="text-slate-700">F9</b> / <b class="text-slate-700">End</b> Bayar</span>
-            <span><b class="text-slate-700">Esc</b> Tutup</span>
-            <span><b class="text-slate-700">Alt+H</b> Riwayat</span>
+            <span class="max-xl:hidden"><b class="text-slate-700">Esc</b> Tutup</span>
+            <span class="max-xl:hidden"><b class="text-slate-700">Alt+H</b> Riwayat</span>
         </div>
-        </div> <!-- End of #view-transaksi -->
-    </main>
+        </div>
+    </div>
 
     <!-- SPLIT PAYMENT MODAL -->
     <div id="split-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -940,6 +945,7 @@
             const tx = currentView === 'transaksi';
             document.getElementById('view-history').classList.toggle('hidden', tx);
             document.getElementById('view-transaksi').classList.toggle('hidden', !tx);
+            document.getElementById('pos-hint-wrap').classList.toggle('hidden', !tx);
             try {
                 history.replaceState(null, '', tx ? '#transaksi' : location.pathname + location.search);
             } catch (e) { /* abaikan */ }

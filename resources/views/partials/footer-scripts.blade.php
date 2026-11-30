@@ -23,10 +23,11 @@
         }).then((result) => result.isConfirmed);
     };
 
-    // HP portrait: bawah (tidak menutup header). Desktop & HP landscape: atas-tengah, jauh dari pencarian/kategori/Riwayat Terakhir.
+    // HP portrait: bawah (tidak menutup header). HP landscape: atas-tengah. Desktop: kanan-bawah (atas-tengah menutup tab order).
     window.toastPosition = function() {
         const landscapePhone = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
-        return window.innerWidth < 1024 && !landscapePhone ? 'bottom' : 'top';
+        if (landscapePhone) return 'top';
+        return window.innerWidth < 1024 ? 'bottom' : 'bottom-end';
     };
 
     window.SwalToast = function(param1, param2) {
