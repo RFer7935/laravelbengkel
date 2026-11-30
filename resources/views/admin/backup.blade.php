@@ -281,7 +281,7 @@
                                 <h4 class="text-sm font-semibold text-slate-700">Backup Database</h4>
                                 <p class="text-xs text-slate-400">Atur jadwal backup otomatis</p>
                             </div>
-                            <button onclick="toggleScheduleBtn(this, 'backup_enabled')" id="btn-backup-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
+                            <button onclick="toggleScheduleBtn(this, 'backup_enabled')" id="btn-backup-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
@@ -302,7 +302,7 @@
                                 <h4 class="text-xs font-semibold text-slate-500">Hapus Backup Kedaluwarsa</h4>
                                 <p class="text-[10px] text-slate-400">Otomatis hapus file backup lebih tua dari retensi</p>
                             </div>
-                            <button onclick="toggleScheduleBtn(this, 'cleanup_enabled')" id="btn-cleanup-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
+                            <button onclick="toggleScheduleBtn(this, 'cleanup_enabled')" id="btn-cleanup-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
                         </div>
                     </div>
 
@@ -313,7 +313,7 @@
                                 <h4 class="text-sm font-semibold text-slate-700">Export Excel</h4>
                                 <p class="text-xs text-slate-400">Atur jadwal export otomatis</p>
                             </div>
-                            <button onclick="toggleScheduleBtn(this, 'export_enabled')" id="btn-export-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
+                            <button onclick="toggleScheduleBtn(this, 'export_enabled')" id="btn-export-toggle" data-state="true" class="px-4 py-1.5 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white">Aktif</button>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -569,8 +569,8 @@
             btn.dataset.state = active ? 'true' : 'false';
             btn.textContent = active ? 'Aktif' : 'Nonaktif';
             btn.className = active
-                ? 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white'
-                : 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-200 text-slate-500';
+                ? 'px-4 py-1.5 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center rounded-lg text-xs font-semibold transition-all bg-[#13B077] text-white'
+                : 'px-4 py-1.5 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center rounded-lg text-xs font-semibold transition-all bg-slate-200 text-slate-500';
         };
 
         window.toggleScheduleBtn = function(btn, key) {
