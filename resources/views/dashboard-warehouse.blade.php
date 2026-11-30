@@ -331,7 +331,7 @@
 
     <!-- 1. Product Detail Modal -->
     <div id="product-detail-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeProductDetail()">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
             <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
                 <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail-title">Detail Produk</h3>
                 <button onclick="closeProductDetail()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
@@ -342,7 +342,7 @@
 
     <!-- 2. Image Preview Modal (Popup Foto Rak / Gudang) -->
     <div id="image-preview-modal" class="fixed inset-0 z-[9999] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeImagePreviewModal()">
-        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
+        <div class="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
                 <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide" id="image-preview-title">Gambar Rak / Gudang</h4>
                 <button onclick="closeImagePreviewModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
@@ -358,7 +358,7 @@
 
     <!-- 3. Bundling Edit Modal -->
     <div id="bundling-edit-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeBundlingEditModal()">
-        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
             <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
                 <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Edit Paket Bundling</h3>
                 <button onclick="closeBundlingEditModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
@@ -384,7 +384,7 @@
 
     <!-- 4. Product Log Modal for Warehouse (Revisi #18) -->
     <div id="wh-product-log-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeWhLogModal()">
-        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
             <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
                 <div>
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Aktivitas Produk</h3>
@@ -400,7 +400,7 @@
 
     <!-- 5. Quick Edit Product Master Modal (Revisi #24) -->
     <div id="quick-edit-product-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeQuickEditProductModal()">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Edit Master Data dari Pesanan</h4>
                 <button onclick="closeQuickEditProductModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-xl font-bold">&times;</button>
@@ -429,7 +429,7 @@
 
     <!-- 6. Koreksi Penerimaan Barang Modal -->
     <div id="receiving-correction-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeReceivingCorrectionModal()">
-        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
             <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
                 <div>
                     <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Koreksi Penerimaan Barang</h3>
