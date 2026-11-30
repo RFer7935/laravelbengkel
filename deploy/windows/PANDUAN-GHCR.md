@@ -63,6 +63,7 @@ Setiap hari (default jam **05:30**) PC memeriksa versi baru lewat Windows Task S
 - **Dilewati** bila `APP_IMAGE_TAG` di `.env` dikunci ke tag tertentu (lihat B4), atau bila aplikasi sedang dimatikan lewat `3-MATIKAN.bat`.
 - **Log**: `logs\auto-update.log` di folder instalasi. Bila tertulis gagal unduh, login ulang: `docker login ghcr.io -u RFer7935` (password = token B1).
 - **Syarat**: PC menyala, pengguna Windows yang mengaktifkan sudah login, dan Docker Desktop jalan (disarankan "Start Docker Desktop when you sign in"). Bila PC mati pada jam itu, pemeriksaan jalan begitu PC menyala.
+- Jika seseorang menjalankan `docker compose pull` sendiri tanpa `up -d`, pemeriksaan otomatis tidak akan menyalakan ulang untuk versi itu (image sudah terunduh, jadi dianggap tidak berubah); gunakan `6-UPDATE.bat`.
 - Pemeriksaan sekarang juga bisa dilakukan tangan: klik `8-AUTO-UPDATE.bat`.
 
 ---

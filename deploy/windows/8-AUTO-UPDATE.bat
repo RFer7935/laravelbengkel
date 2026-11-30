@@ -31,21 +31,24 @@ rem Aplikasi sengaja dimatikan lewat 3-MATIKAN.bat: jangan dinyalakan sendiri.
 set "CID="
 for /f "delims=" %%i in ('docker compose ps -q app 2^>nul') do set "CID=%%i"
 if "%CID%"=="" ( call :log "Aplikasi sedang tidak menyala, dilewati. Nyalakan dengan 2-NYALAKAN.bat." & goto akhir )
+rem Nama image sama dengan docker-compose.yml.
+set "REF=ghcr.io/rfer7935/bengkel-pro:%TAG%"
+rem Versi baru = id image tag itu berubah setelah pull (SEBELUM boleh kosong bila belum ada di PC). Perintah yang sama dipakai dua kali.
 set "OLD="
-for /f "delims=" %%i in ('docker inspect -f "{{.Image}}" %CID%') do set "OLD=%%i"
+for /f "delims=" %%i in ('docker image inspect -f "{{.Id}}" %REF% 2^>nul') do set "OLD=%%i"
+set "OLDS=belum-ada"
+if defined OLD set "OLDS=%OLD:~7,12%"
 
 rem Hanya app yang diunduh; db (MySQL) sengaja tidak pernah diperbarui otomatis.
 docker compose pull --quiet app >>"%LOG%" 2>&1
 if errorlevel 1 ( call :log "[GAGAL] Unduh gagal. Cek internet, atau login ulang: docker login ghcr.io -u RFer7935. Aplikasi lama tetap jalan." & set "RC=1" & goto akhir )
 
-rem Nama image sama dengan docker-compose.yml.
-set "REF=ghcr.io/rfer7935/bengkel-pro:%TAG%"
 set "NEW="
-for /f "delims=" %%i in ('docker image inspect -f "{{.Id}}" %REF%') do set "NEW=%%i"
+for /f "delims=" %%i in ('docker image inspect -f "{{.Id}}" %REF% 2^>nul') do set "NEW=%%i"
 if "%NEW%"=="" ( call :log "[GAGAL] Image %REF% tidak terbaca setelah diunduh. Aplikasi lama tetap jalan." & set "RC=1" & goto akhir )
 if "%OLD%"=="%NEW%" ( call :log "Sudah versi terbaru: %NEW:~7,12%." & goto akhir )
 
-call :log "Ada versi baru: %OLD:~7,12% menjadi %NEW:~7,12%. Backup data dulu."
+call :log "Ada versi baru: %OLDS% menjadi %NEW:~7,12%. Backup data dulu."
 call 4-BACKUP-DB.bat auto >>"%LOG%" 2>&1
 if errorlevel 1 ( call :log "[GAGAL] Backup gagal, update dibatalkan. Aplikasi lama tetap jalan." & set "RC=1" & goto akhir )
 
