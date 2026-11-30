@@ -23,10 +23,10 @@
                     ${o.brand && o.brand !== '-' ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.brand)}</span>` : ''}
                 </div>
                 <div class="mt-1.5 text-[11px] text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
-                <div class="grid grid-cols-3 gap-2 mt-1 text-[11px]">
-                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 break-words">${modal}</strong></span>
-                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
-                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Jual</span><strong class="text-emerald-700 whitespace-nowrap">${rp(o.price)}</strong></span>
+                <div class="grid grid-cols-3 gap-1 mt-1 text-[11px]">
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${modal}</strong></span>
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Jual</span><strong class="text-emerald-700 whitespace-nowrap text-[10px]">${rp(o.price)}</strong></span>
                 </div>
                 <div class="flex items-center gap-2 mt-2 text-[11px]">${o.stockLine || ''}</div>
                 ${chips ? `<div class="flex flex-wrap gap-1 mt-1.5">${chips}</div>` : ''}

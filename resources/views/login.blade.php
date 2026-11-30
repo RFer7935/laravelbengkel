@@ -52,9 +52,9 @@
     </div>
 
     <!-- Mobile Header (Visible on small screens only) -->
-    <div class="flex md:hidden land:hidden! bg-[#005F3F] items-center p-5 justify-between relative overflow-hidden shrink-0">
+    <div class="flex md:hidden land:hidden! bg-[#005F3F] items-center px-4 py-5 gap-3 justify-between relative overflow-hidden shrink-0">
         <div class="absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
-        <div class="flex items-center gap-3 relative z-10">
+        <div class="flex items-center gap-3 relative z-10 shrink-0">
             <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-emerald-400">
                 <rect x="35" y="45" width="30" height="10" rx="5" transform="rotate(-45 50 50)" fill="currentColor" />
                 <circle cx="36" cy="36" r="10" fill="currentColor" />
@@ -62,7 +62,7 @@
             </svg>
             <span class="text-lg font-bold text-white tracking-tight">BengkelPro</span>
         </div>
-        <span class="text-xs text-emerald-200/90 relative z-10">Sistem Manajemen</span>
+        <span class="text-xs text-emerald-200/90 relative z-10 min-w-0 text-right leading-tight">Sistem Manajemen</span>
     </div>
 
     <!-- Right Pane: Login Form Panel -->

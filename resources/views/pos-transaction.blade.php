@@ -2351,7 +2351,7 @@
                             </div>
                             <div class="text-left min-w-0">
                                 <!-- K74: nama penuh terlihat (membungkus ke bawah), bukan input satu baris yang terpotong -->
-                                <textarea rows="${Math.max(1, Math.ceil(String(customName).length / 20))}" oninput="updateCustomPrintName(${index}, this.value); this.style.height='auto'; this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()"
+                                <textarea data-cart-name rows="${Math.max(1, Math.ceil(String(customName).length / 20))}" oninput="updateCustomPrintName(${index}, this.value); this.style.height='auto'; this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()"
                                     style="width:130px;resize:none;overflow:hidden"
                                     class="block text-xs font-bold text-slate-800 leading-tight bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">${String(customName).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
                                  <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
@@ -2398,6 +2398,8 @@
                 container.appendChild(div);
             });
             
+            // K77: nama penuh selalu terlihat, tinggi mengikuti isi
+            container.querySelectorAll('textarea[data-cart-name]').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
             updateTotals();
         }
 
