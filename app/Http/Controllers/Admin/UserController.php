@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Models\User;
 use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -16,14 +19,33 @@ class UserController extends Controller
             return redirect('/admin/settings#akun');
         }
 
-        return response()->json(User::with(['role', 'warehouse'])->get()->map(fn ($u) => $this->withLocation($u)));
+        return response()->json(User::with(['role', 'warehouse', 'employee:id,name,user_id'])->get()->map(fn ($u) => $this->withLocation($u)));
     }
 
     private function withLocation(User $user): User
     {
         $user->setAttribute('warehouse_name', $user->warehouse?->name);
+        $user->loadMissing('employee:id,name,user_id');
+        $user->setAttribute('employee_id', $user->employee?->id);
+        $user->setAttribute('employee_name', $user->employee?->name);
 
         return $user;
+    }
+
+    // Pindahkan tautan akun ini ke pegawai $employeeId (null = lepas). Pegawai itu tak boleh dipakai akun lain.
+    private function linkEmployee(User $user, ?int $employeeId): void
+    {
+        if ($employeeId) {
+            $taken = Employee::whereKey($employeeId)->whereNotNull('user_id')->where('user_id', '!=', $user->id)->exists();
+            if ($taken) {
+                throw ValidationException::withMessages(['employee_id' => 'Pegawai ini sudah terhubung ke akun lain.']);
+            }
+        }
+        Employee::where('user_id', $user->id)->when($employeeId, fn ($q) => $q->where('id', '!=', $employeeId))
+            ->get()->each->update(['user_id' => null]);
+        if ($employeeId) {
+            Employee::whereKey($employeeId)->update(['user_id' => $user->id]);
+        }
     }
 
     public function store(Request $request)
@@ -35,6 +57,7 @@ class UserController extends Controller
             'role' => 'required|string|exists:roles,name',
             'current_password' => 'nullable|string|max:255',
             'warehouse_id' => 'nullable|exists:warehouses,id',
+            'employee_id' => 'nullable|exists:employees,id',
         ]);
 
         $role = Role::where('name', $validated['role'])->firstOrFail();
@@ -47,15 +70,20 @@ class UserController extends Controller
             }
         }
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'username' => $validated['username'],
-            'email' => $validated['username'] . '@bengkelpro.local',
-            'password' => Hash::make($validated['password']),
-            'role_id' => $role->id,
-            'is_active' => true,
-            'warehouse_id' => $validated['warehouse_id'] ?? null,
-        ]);
+        $user = DB::transaction(function () use ($validated, $role) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'email' => $validated['username'] . '@bengkelpro.local',
+                'password' => Hash::make($validated['password']),
+                'role_id' => $role->id,
+                'is_active' => true,
+                'warehouse_id' => $validated['warehouse_id'] ?? null,
+            ]);
+            $this->linkEmployee($user, $validated['employee_id'] ?? null);
+
+            return $user;
+        });
 
         return response()->json($this->withLocation($user->load(['role', 'warehouse'])), 201);
     }
@@ -70,6 +98,7 @@ class UserController extends Controller
             'is_active' => 'boolean',
             'current_password' => 'nullable|string|max:255',
             'warehouse_id' => 'nullable|exists:warehouses,id',
+            'employee_id' => 'nullable|exists:employees,id',
         ]);
 
         $currentUser = $request->user();
@@ -138,7 +167,13 @@ class UserController extends Controller
         if ($request->exists('warehouse_id')) {
             $user->warehouse_id = $validated['warehouse_id'] ?? null;
         }
-        $user->save();
+        DB::transaction(function () use ($user, $request, $validated) {
+            $user->save();
+            // Edit sebaris tidak mengirim employee_id: tautan pegawai jangan terhapus.
+            if ($request->exists('employee_id')) {
+                $this->linkEmployee($user, $validated['employee_id'] ?? null);
+            }
+        });
 
         return response()->json($this->withLocation($user->load(['role', 'warehouse'])));
     }

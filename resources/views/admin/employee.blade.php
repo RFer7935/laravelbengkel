@@ -79,6 +79,13 @@
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Komisi Jasa (%)</label>
                                     <input type="number" id="emp-commission" placeholder="Contoh: 10" min="0" max="50" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Akun Login</label>
+                                    <select id="emp-user" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                        <option value="">— Tidak ada —</option>
+                                    </select>
+                                    <p class="text-[10px] text-slate-400 mt-1">Hubungkan agar pegawai bisa melihat absensi &amp; kasbon dari akunnya sendiri.</p>
+                                </div>
                                 <div class="sm:col-span-2 flex justify-end gap-2 mt-2">
                                     <button type="button" onclick="toggleEmployeeForm()" class="px-4 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-500">Batal</button>
                                     <button type="submit" class="bg-[#12A26A] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow">Simpan</button>
@@ -100,6 +107,7 @@
                                         <th class="px-2 py-1.5 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama Staf</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="user_id" data-type="select" data-options="employeeUserOptions">Akun Login</th>
                                         <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
                                         <th class="px-2 py-1.5 text-center" data-field="commission_percent" data-type="number">Komisi</th>
                                         <th class="px-2 py-1.5 text-center" data-readonly>Absensi</th>
@@ -469,6 +477,10 @@
         let currentPeriod = 'monthly';
 
         // ========== Format Rupiah ==========
+        function escapeHtml(v) {
+            return String(v).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        }
+
         function formatRp(val) {
             if (!val || isNaN(val)) return 'Rp 0';
             return new Intl.NumberFormat('id-ID', {
@@ -550,6 +562,7 @@
                     </td>
                     <td class="px-2 py-3 text-slate-800 font-semibold text-sm min-w-0 truncate" data-field="name">${emp.name}</td>
                     <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="position">${emp.position}</td>
+                    <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="user_id" data-value="${emp.user_id ?? ''}">${emp.username ? escapeHtml(emp.username) : '<span class="text-slate-300">-</span>'}</td>
                     <td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
                     <td class="px-2 py-3 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
                     <td class="px-2 py-3 text-center text-xs font-bold whitespace-nowrap min-w-[160px]">${attendansCompact}</td>
@@ -617,9 +630,36 @@
         ];
         TableRowTools.setOptions('employeePositionOptions', employeePositionOptions);
 
+        // Akun login: hanya akun yang belum terhubung + akun milik baris yang sedang diubah.
+        let usersList = [];
+        async function loadUsersForLink() {
+            try {
+                const res = await fetch('/admin/users', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                usersList = await res.json();
+            } catch (err) {
+                console.error('Gagal memuat akun pengguna:', err);
+            }
+            const sel = document.getElementById('emp-user');
+            sel.innerHTML = '<option value="">— Tidak ada —</option>' + usersList.filter(u => !u.employee_id)
+                .map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(u.username)})</option>`).join('');
+        }
+        function userOptionsFor(empId) {
+            return [{ value: '', label: '— Tidak ada —' }].concat(usersList
+                .filter(u => !u.employee_id || u.employee_id == empId)
+                .map(u => ({ value: u.id, label: u.username })));
+        }
+        TableRowTools.setOptions('employeeUserOptions', userOptionsFor(null));
+        // Capture phase: jalan sebelum penyunting sel membuka dropdown, jadi pilihan sesuai baris.
+        document.getElementById('employee-table-body').closest('table').addEventListener('click', (e) => {
+            const td = e.target.closest('td[data-field="user_id"]');
+            if (td) TableRowTools.setOptions('employeeUserOptions', userOptionsFor(td.closest('tr').dataset.id));
+        }, true);
+
         document.getElementById('employee-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { td, field, value, record, recordId } = e.detail;
             if (record && employeesData[recordId]) Object.assign(employeesData[recordId], record);
+            if (field === 'user_id') { loadUsersForLink(); loadSummary(currentPeriod); }
             if (field === 'base_salary') {
                 td.dataset.value = String(value);
                 td.textContent = formatRp(value);
@@ -641,12 +681,13 @@
             const position = document.getElementById('emp-role').value;
             const base_salary = parseInt(document.getElementById('emp-salary').value);
             const commission_percent = parseInt(document.getElementById('emp-commission').value);
+            const user_id = document.getElementById('emp-user').value || null;
             if (!name || isNaN(base_salary) || isNaN(commission_percent)) return;
             try {
                 const res = await fetch('/api/employees', {
                     method: 'POST',
                     headers: csrfHeaders(),
-                    body: JSON.stringify({ name, position, base_salary, commission_percent, is_active: true })
+                    body: JSON.stringify({ name, position, base_salary, commission_percent, user_id, is_active: true })
                 });
                 if (!res.ok) {
                     const errData = await res.json();
@@ -657,6 +698,7 @@
                 document.getElementById('emp-salary').value = '';
                 document.getElementById('emp-commission').value = '';
                 toggleEmployeeForm();
+                loadUsersForLink();
                 loadSummary(currentPeriod);
             } catch (err) {
                 showToast('Gagal: ' + err.message);
@@ -674,6 +716,7 @@
                     throw new Error(data.message || 'Gagal menghapus pegawai');
                 }
                 showToast('Pegawai berhasil dihapus.');
+                loadUsersForLink();
                 loadSummary(currentPeriod);
             } catch (err) {
                 showToast('Gagal: ' + err.message);
@@ -1401,6 +1444,7 @@ window.openSlipModal = async function() {
         // ========== Init ==========
         document.addEventListener('DOMContentLoaded', () => {
             loadSummary('monthly');
+            loadUsersForLink();
             loadPendingKasbons();
             loadDebts();
             loadAttendanceEmployees();

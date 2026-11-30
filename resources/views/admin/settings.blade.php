@@ -103,6 +103,7 @@
                                         <th class="px-4 py-3" data-readonly>Nama Pengguna</th>
                                         <th class="px-4 py-3" data-field="role" data-type="select" data-options="userRoleOptions">Peran Akses (Role)</th>
                                         <th class="px-4 py-3" data-readonly>Lokasi</th>
+                                        <th class="px-4 py-3" data-readonly>Data Pegawai</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
@@ -581,7 +582,7 @@
                 </div>
                 <div>
                     <label for="usr-role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Peran Akses (Role)</label>
-                        <select id="usr-role" required
+                        <select id="usr-role" required onchange="updateEmployeeHint()"
                             class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             <option value="admin">Super Admin / Owner</option>
                             <option value="kasir">Kasir / Frontdesk</option>
@@ -603,6 +604,15 @@
                             <option value="{{ $wh->id }}">{{ $wh->name }}</option>
                         @endforeach
                     </select>
+                </div>
+
+                <div>
+                    <label for="usr-employee" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Data Pegawai</label>
+                    <select id="usr-employee" onchange="updateEmployeeHint()"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                        <option value="">— Tidak ada —</option>
+                    </select>
+                    <p id="usr-employee-hint" class="hidden mt-2 text-xs text-amber-600">Akun pegawai perlu dihubungkan ke data pegawai agar absensi &amp; kasbon tampil.</p>
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
@@ -961,6 +971,7 @@
                     <td class="px-4 py-4 text-slate-500 font-mono text-xs font-semibold">${u.username}</td>
                     <td class="px-4 py-4" ${f}="role" data-value="${roleVal}">${userRoleBadgeHtml(roleName)}</td>
                     <td class="px-4 py-4 text-slate-500 text-xs">${u.warehouse_name ? String(u.warehouse_name).replace(/</g, '&lt;') : 'Semua lokasi'}</td>
+                    <td class="px-4 py-4 text-slate-500 text-xs">${u.employee_name ? String(u.employee_name).replace(/</g, '&lt;') : '<span class="text-slate-300">-</span>'}</td>
                     <td class="px-4 py-4 text-center">${actionsHtml}</td>
                 `;
                 tr.dataset.id = u.id;
@@ -1097,6 +1108,31 @@
             // Table is read-only, copy disabled
         }
 
+        // Isi pilihan "Data Pegawai": pegawai yang belum terhubung + yang sedang terhubung ke akun ini.
+        async function fillEmployeeSelect(currentId) {
+            const sel = document.getElementById('usr-employee');
+            sel.innerHTML = '<option value="">— Tidak ada —</option>';
+            try {
+                const res = await fetch('/api/employees', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                (await res.json()).filter(e => !e.user_id || e.id == currentId).forEach(e => {
+                    const o = document.createElement('option');
+                    o.value = e.id;
+                    o.textContent = `${e.name} (${e.position})`;
+                    sel.appendChild(o);
+                });
+            } catch (err) {
+                console.error('Gagal memuat data pegawai:', err);
+            }
+            sel.value = currentId || '';
+            updateEmployeeHint();
+        }
+
+        function updateEmployeeHint() {
+            const show = document.getElementById('usr-role').value === 'pegawai' && !document.getElementById('usr-employee').value;
+            document.getElementById('usr-employee-hint').classList.toggle('hidden', !show);
+        }
+
         function openUserModal() {
             document.getElementById("modal-title").innerText = "Tambah Pengguna Baru";
             document.getElementById("edit-user-idx").value = "";
@@ -1105,6 +1141,7 @@
             document.getElementById("usr-password").value = "";
             document.getElementById("usr-role").value = "kasir";
             document.getElementById("usr-warehouse").value = "";
+            fillEmployeeSelect(null);
             
             document.getElementById("usr-username").removeAttribute("disabled");
             document.getElementById("usr-active-wrap").classList.add("hidden");
@@ -1150,6 +1187,7 @@
                 }
                 payload.role = roleVal;
                 payload.warehouse_id = document.getElementById('usr-warehouse').value || null;
+                payload.employee_id = document.getElementById('usr-employee').value || null;
                 if (currentPassword) payload.current_password = currentPassword;
 
                 const url = idxVal === ""
@@ -1228,6 +1266,7 @@
             document.getElementById("usr-role").value = u.role && typeof u.role === 'object' ? (u.role.name === 'super_admin' ? 'admin' : u.role.name) : u.role;
 
             document.getElementById("usr-warehouse").value = u.warehouse_id || "";
+            fillEmployeeSelect(u.employee_id);
             document.getElementById("usr-active").checked = !!u.is_active;
             document.getElementById("usr-active-wrap").classList.remove("hidden");
             document.getElementById("usr-username").removeAttribute("disabled");
