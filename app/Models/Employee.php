@@ -21,6 +21,14 @@ class Employee extends Model
         'user_id',
     ];
 
+    // Indeks unik user_id ikut menghitung baris terhapus; lepas akun dari pegawai terhapus sebelum dipakai lagi.
+    public static function releaseTrashedUser(?int $userId): void
+    {
+        if ($userId) {
+            static::onlyTrashed()->where('user_id', $userId)->update(['user_id' => null]);
+        }
+    }
+
     protected $casts = [
         'base_salary' => 'decimal:2',
         'commission_percent' => 'decimal:2',
