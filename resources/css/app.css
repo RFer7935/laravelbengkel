@@ -27,3 +27,7 @@
 }
 .sidebar-nav::-webkit-scrollbar { width: 6px; }
 .sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.55); border-radius: 9999px; }
+/* HP landscape: scrollbar menu lebih tebal supaya jelas masih bisa digulir */
+@media (orientation: landscape) and (max-height: 500px) {
+    .sidebar-nav::-webkit-scrollbar { width: 8px; }
+}

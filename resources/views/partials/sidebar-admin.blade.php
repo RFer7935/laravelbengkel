@@ -2,7 +2,7 @@
     data-sidebar-toggle
     aria-label="Buka menu"
     aria-expanded="false"
-    class="lg:hidden fixed top-3 left-3 z-40 w-10 h-10 flex items-center justify-center rounded-full bg-white text-[#13B077] shadow-lg ring-2 ring-white/50">
+    class="lg:hidden fixed top-1 left-3 land:w-9 land:h-9 z-40 w-10 h-10 flex items-center justify-center rounded-full bg-white text-[#13B077] shadow-lg ring-2 ring-white/50">
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
     </svg>
@@ -198,8 +198,12 @@
 </aside>
 
 <style>
+/* margin (bukan padding): area scroll main mulai di bawah tombol menu, isi tak pernah lewat di bawahnya */
 @media (max-width: 1023px) {
-    main { padding-top: 3.5rem; }
+    main { margin-top: 3rem; }
+}
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 500px) {
+    main { margin-top: 2.5rem; }
 }
 </style>
 
@@ -217,6 +221,8 @@
         btn.setAttribute('aria-label', 'Tutup menu');
         btn.setAttribute('aria-expanded', 'true');
         if (backdrop) backdrop.classList.remove('hidden');
+        var act = sidebar.querySelector('.sidebar-nav .bg-white\\/15'); // menu aktif harus terlihat di HP landscape
+        if (act) act.scrollIntoView({ block: 'nearest' });
     }
     function close() {
         sidebar.classList.add('-translate-x-full');

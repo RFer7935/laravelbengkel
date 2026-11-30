@@ -96,11 +96,11 @@
 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-2">
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider whitespace-nowrap">Nama Sparepart</label>
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <button type="button" onclick="openQuickEditModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
+                                <button type="button" onclick="openQuickEditModal()" class="inline-flex items-center gap-1 max-lg:min-h-8 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
                                     <span>Edit Master Data Produk</span>
                                 </button>
-                                <button type="button" onclick="openNewItemModal()" class="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
+                                <button type="button" onclick="openNewItemModal()" class="inline-flex items-center gap-1 max-lg:min-h-8 text-[10px] text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer whitespace-nowrap">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                                     <span>Item Baru</span>
                                 </button>
@@ -1229,6 +1229,7 @@
                 confirmButtonText: 'Simpan',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#10b981',
+                customClass: { popup: 'swal-newitem' },
                 preConfirm: async () => {
                     // Read ALL fields from the form
                     const name = document.getElementById('swal-new-name').value.trim();
@@ -1630,6 +1631,17 @@
             renderTable();
         });
     </script>
+    <style>
+    /* M3: dialog "Item Baru" di HP landscape: ringkas, isi digulir, tombol Simpan tetap terlihat */
+    @media (orientation: landscape) and (max-height: 500px) {
+        .swal-newitem { padding: .5rem .75rem; max-height: 100dvh; }
+        .swal-newitem .swal2-title { font-size: 1rem; padding: 0; margin: 0; }
+        .swal-newitem .swal2-html-container { max-height: calc(100dvh - 7.5rem); overflow-y: auto; margin: .5rem 0 0; padding: 0 .25rem; }
+        .swal-newitem .swal2-input, .swal-newitem .swal2-select { height: 2.25rem; font-size: .8rem; padding: 0 .5rem; }
+        .swal-newitem .swal2-actions { margin: .5rem 0 0; }
+        .swal-newitem .swal2-validation-message { margin: .25rem 0 0; padding: .25rem .5rem; }
+    }
+    </style>
     @include('partials.footer-scripts')
 </body>
 </html>

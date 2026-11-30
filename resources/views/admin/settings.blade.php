@@ -275,10 +275,10 @@
                 </div>
                 <div class="p-6 space-y-3 max-w-xl">
                     @foreach(\App\Support\PriceTiers::all() as $t)
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="w-14 shrink-0 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tier {{ $t['tier'] }}</span>
                         <input type="text" id="tier-label-{{ $t['tier'] }}" maxlength="30" value="{{ $t['label'] }}"
-                            class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
+                            class="flex-1 min-w-[11rem] bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
                         <label class="flex shrink-0 items-center gap-2 text-xs font-bold text-slate-600">
                             <input type="checkbox" id="tier-active-{{ $t['tier'] }}" @checked($t['active']) @disabled($t['tier'] === 1)> Aktif
                         </label>
@@ -999,8 +999,8 @@
 
                 const f = 'data-field';
                 const actionsHtml = `<div class="flex justify-center gap-3 user-row-actions">
-                        <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
-                        <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Hapus</button>
+                        <button onclick="editUserAccount(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Ubah</button>
+                        <button onclick="deleteUserAccount(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Hapus</button>
                        </div>`;
 
                 tr.innerHTML = `
@@ -1378,8 +1378,8 @@
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">
-                            <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
-                            <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
+                            <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Ubah</button>
+                            <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Nonaktifkan</button>
                         </div>
                     </td>
                 `;
@@ -1637,7 +1637,7 @@
                     ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">H</span>'
                     : '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100 text-[10px] font-bold">D</span>';
                 const cashBankBadge = a.is_cash_bank
-                    ? ' <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold align-middle">Kas/Bank</span>'
+                    ? ' <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-bold align-middle">Kas/Bank</span>'
                     : '';
 
                 const normalBadge = a.normal_balance === 'debit'
@@ -1653,8 +1653,8 @@
 
                 const actionsHtml = isActive
                     ? `<div class="flex justify-center gap-3 coa-row-actions">
-                        <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer">Ubah</button>
-                        <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">Nonaktifkan</button>
+                        <button onclick="editCoa(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Ubah</button>
+                        <button onclick="deactivateCoa(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Nonaktifkan</button>
                        </div>`
                     : '<span class="text-slate-400 italic text-xs">Nonaktif</span>';
 
@@ -2126,8 +2126,8 @@
                             <td class="px-6 py-3 text-xs text-slate-500 font-semibold">${rolesStr}</td>
                             <td class="px-6 py-3 text-center" data-field="is_active" data-value="${a.is_active ? '1' : '0'}">${statusBadge}</td>
                             <td class="px-6 py-3 text-center text-xs whitespace-nowrap announcement-row-actions">
-                                <button onclick="editAnnouncement(${a.id})" class="text-emerald-600 hover:underline font-semibold">Ubah</button>
-                                <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold">Hapus</button>
+                                <button onclick="editAnnouncement(${a.id})" class="text-emerald-600 hover:underline font-semibold max-lg:min-h-8 max-lg:px-2">Ubah</button>
+                                <button onclick="deleteAnnouncement(${a.id})" class="text-rose-600 hover:underline font-semibold max-lg:min-h-8 max-lg:px-2">Hapus</button>
                             </td>
                         </tr>`;
                 }).join('');

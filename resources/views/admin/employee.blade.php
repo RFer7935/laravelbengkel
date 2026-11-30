@@ -217,7 +217,7 @@
                                  <h3 class="text-lg font-bold text-slate-800">Utang Pegawai (Cicilan)</h3>
                                  <p class="text-slate-400 text-xs mt-0.5">Utang jangka panjang yang terbayar per cicilan.</p>
                              </div>
-                             <button onclick="openCreateDebtModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                             <button onclick="openCreateDebtModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-1.5 max-lg:min-h-8 px-3 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
                                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
                                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                  </svg>
@@ -569,7 +569,7 @@
                     <td class="px-2 py-3 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-2 py-3 text-right text-xs">${lastPay}</td>
                     <td class="px-2 py-3 text-center text-xs whitespace-nowrap min-w-[80px] employee-row-actions">
-                        <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline max-sm:min-h-[32px] max-sm:px-2">Hapus</button>
+                        <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
