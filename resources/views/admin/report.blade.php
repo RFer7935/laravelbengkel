@@ -300,10 +300,10 @@
 
                 <!-- Sub-tab navigation -->
                 <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400 flex-wrap gap-y-1 whitespace-nowrap">
-                    <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 max-sm:pt-2 max-lg:min-h-8 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
-                    <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 max-sm:pt-2 max-lg:min-h-8 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
-                    <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 max-sm:pt-2 max-lg:min-h-8 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
-                    <button onclick="switchSubTab('saldo-awal')" id="subtab-btn-saldo-awal" class="pb-2 max-sm:pt-2 max-lg:min-h-8 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Saldo & Modal Awal</button>
+                    <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
+                    <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
+                    <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
+                    <button onclick="switchSubTab('saldo-awal')" id="subtab-btn-saldo-awal" class="pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Saldo & Modal Awal</button>
                 </div>
 
                 <!-- Sub-tab: BUKU BESAR -->
@@ -959,12 +959,12 @@
                 const content = document.getElementById(`subtab-content-${t}`);
                 const btn = document.getElementById(`subtab-btn-${t}`);
                 if (content) content.classList.add('hidden');
-                if (btn) btn.className = 'pb-2 max-sm:pt-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
+                if (btn) btn.className = 'pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
             });
             const showContent = document.getElementById(`subtab-content-${tab}`);
             const showBtn = document.getElementById(`subtab-btn-${tab}`);
             if (showContent) showContent.classList.remove('hidden');
-            if (showBtn) showBtn.className = 'pb-2 max-sm:pt-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
+            if (showBtn) showBtn.className = 'pb-2 max-sm:pt-2 max-lg:min-h-8 max-lg:inline-flex max-lg:items-end border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
 
             if (tab === 'buku-besar') loadAkunSelect();
             if (tab === 'neraca-saldo') loadNeracaSaldo();

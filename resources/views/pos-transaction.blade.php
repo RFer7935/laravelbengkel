@@ -145,10 +145,10 @@
         </div>
 
         <!-- Content Body (2-Column Layout) -->
-        <div class="p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-12 gap-6 items-start">
             
             <!-- LEFT COLUMN: Product Catalog (8/12 width) -->
-            <div class="lg:col-span-8 space-y-6">
+            <div class="xl:col-span-8 min-w-0 space-y-6">
                 
 
                 <!-- BOTTOM ROW: Product Catalog -->
@@ -191,7 +191,7 @@
                     </div>
 
                     <!-- Product Grid (2 columns matching layout) -->
-                    <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div id="catalog-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
                         <!-- Loaded dynamically -->
                     </div>
 
@@ -205,7 +205,7 @@
             </div> <!-- End of LEFT COLUMN -->
 
             <!-- RIGHT COLUMN: Shopping Cart & Totals (4/12 width) -->
-            <div class="lg:col-span-4 space-y-6">
+            <div class="xl:col-span-4 min-w-0 space-y-6">
                 
                 <!-- Shopping Cart Card -->
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
@@ -217,13 +217,13 @@
                             <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Keranjang Belanja</h2>
                         </div>
                         <div class="flex gap-2">
-                            <button onclick="triggerVoid()" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors focus:outline-none">
+                            <button onclick="triggerVoid()" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors focus:outline-none max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
                                 </svg>
                                 <span>Void</span>
                             </button>
-                            <button onclick="clearCart()" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-600 transition-colors focus:outline-none">
+                            <button onclick="clearCart()" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-600 transition-colors focus:outline-none max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
                                 </svg>
@@ -267,7 +267,7 @@
                                 oninput="onCustomerSearch()"
                                 class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-all">
                             <button type="button" id="pos-customer-clear" onclick="clearCustomer()"
-                                class="absolute right-3 top-1/2 -translate-y-1/2 hidden text-slate-400 hover:text-slate-600 focus:outline-none">
+                                class="absolute right-3 max-lg:right-0 top-1/2 -translate-y-1/2 hidden text-slate-400 hover:text-slate-600 focus:outline-none max-lg:p-2.5">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
@@ -2325,8 +2325,17 @@
                 });
             }
             renderCart();
-            // L5: toast singkat (1,2 dtk) dan posisi tidak menutup kontrol (lihat toastPosition di footer-scripts)
-            Swal.fire({ toast: true, position: window.toastPosition(), icon: 'success', title: `"${product.name}" masuk keranjang.`, showConfirmButton: false, timer: 1200, customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' } });
+            // K88: >=1024 px keranjang terlihat di samping katalog -> cukup kedip hijau pada barisnya (toast menutup kartu keranjang).
+            // <1024 px keranjang di bawah layar -> toast singkat di bawah (tidak menutup tab order di HP landscape).
+            if (window.innerWidth >= 1024) {
+                const row = document.getElementById('cart-items-container').children[cart.indexOf(existing || cart[cart.length - 1])];
+                if (row) {
+                    row.style.transition = 'none'; row.style.backgroundColor = '#d1fae5';
+                    requestAnimationFrame(() => requestAnimationFrame(() => { row.style.transition = 'background-color .8s ease-out'; row.style.backgroundColor = ''; }));
+                }
+            } else {
+                Swal.fire({ toast: true, position: 'bottom', icon: 'success', title: `"${product.name}" masuk keranjang.`, showConfirmButton: false, timer: 1200, customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' } });
+            }
         }
 
         function renderCart() {
@@ -2378,9 +2387,9 @@
                         
                         <div class="flex items-center gap-2 shrink-0 ml-auto">
                             <div class="flex items-center border border-slate-200 rounded-full p-0.5 bg-white select-none shadow-sm">
-                                <button onclick="changeQty(${index}, -1)" class="w-5 h-5 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">-</button>
+                                <button onclick="changeQty(${index}, -1)" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">-</button>
                                 <span class="w-5 text-center text-[10px] font-bold text-slate-800">${item.qty}</span>
-                                <button onclick="changeQty(${index}, 1)" class="w-5 h-5 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">+</button>
+                                <button onclick="changeQty(${index}, 1)" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">+</button>
                             </div>
                             <span class="text-xs font-extrabold text-slate-800 tracking-tight shrink-0 min-w-[70px] text-right">${formatRp(itemSubtotal)}</span>
                         </div>
@@ -2390,7 +2399,7 @@
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
                              <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
-                                 class="w-16 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
+                                 class="w-16 max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
                                  class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                  <option value="fixed" ${item.discountType === 'fixed' ? 'selected' : ''}>Rp</option>
@@ -2399,12 +2408,12 @@
                          </div>
                         <div class="flex items-center gap-1 flex-1">
                             <input type="text" value="${item.note || ''}" oninput="updateItemNote(${index}, this.value)" placeholder="Catatan item..."
-                                class="w-full max-w-[150px] px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                class="w-full max-w-[150px] max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] focus:outline-none focus:border-emerald-600 focus:bg-white">
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="moveCartItemUp(${index})" title="Pindah Atas" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1">▲</button>
-                            <button onclick="moveCartItemDown(${index})" title="Pindah Bawah" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1">▼</button>
-                            <button onclick="removeFromCart(${index})" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px]">
+                            <button onclick="moveCartItemUp(${index})" title="Pindah Atas" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▲</button>
+                            <button onclick="moveCartItemDown(${index})" title="Pindah Bawah" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▼</button>
+                            <button onclick="removeFromCart(${index})" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px] max-lg:min-h-8 max-lg:px-2">
                                 Hapus
                             </button>
                         </div>

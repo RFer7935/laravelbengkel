@@ -1634,9 +1634,9 @@
     <style>
     /* M3: dialog "Item Baru" di HP landscape: ringkas, isi digulir, tombol Simpan tetap terlihat */
     @media (orientation: landscape) and (max-height: 500px) {
-        .swal-newitem { padding: .5rem .75rem; max-height: 100dvh; }
-        .swal-newitem .swal2-title { font-size: 1rem; padding: 0; margin: 0; }
-        .swal-newitem .swal2-html-container { max-height: calc(100dvh - 7.5rem); overflow-y: auto; margin: .5rem 0 0; padding: 0 .25rem; }
+        .swal-newitem { padding: .5rem .75rem; max-height: calc(100dvh - 1rem); margin: .5rem auto; }
+        .swal-newitem .swal2-title { font-size: 1rem; line-height: 1.4; padding: 0; margin: .25rem 0 0; }
+        .swal-newitem .swal2-html-container { max-height: calc(100dvh - 9rem); overflow-y: auto; margin: .5rem 0 0; padding: 0 .25rem; }
         .swal-newitem .swal2-input, .swal-newitem .swal2-select { height: 2.25rem; font-size: .8rem; padding: 0 .5rem; }
         .swal-newitem .swal2-actions { margin: .5rem 0 0; }
         .swal-newitem .swal2-validation-message { margin: .25rem 0 0; padding: .25rem .5rem; }

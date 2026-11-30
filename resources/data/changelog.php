@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.11.30.4',
+        'date' => '2026-11-30',
+        'items' => [
+            'Kasir: tampilan di layar laptop 1024 px dirapikan (keranjang tidak lagi terpotong).',
+            'Kasir: tambah barang ke keranjang di PC kini ditandai kedipan hijau pada baris keranjang, tanpa notifikasi yang menutupi layar.',
+            'Tombol-tombol kecil di HP (tab, sakelar, tautan Foto, tombol keranjang) diperbesar agar mudah disentuh.',
+            'Jendela Item Baru di penerimaan barang lebih rapi di HP posisi miring.',
+        ],
+    ],
+    [
         'version' => 'v2026.11.30.3',
         'date' => '2026-11-30',
         'items' => [

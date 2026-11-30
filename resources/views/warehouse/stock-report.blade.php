@@ -99,8 +99,8 @@
                         </div>
                         <!-- View Toggle: Daftar Stok vs Kartu Stok -->
                         <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
-                            <button type="button" onclick="switchView('list')" id="tab_btn_list" class="px-3 py-1 max-lg:min-h-8 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all">Daftar Stok</button>
-                            <button type="button" onclick="switchView('card')" id="tab_btn_card" class="px-3 py-1 max-lg:min-h-8 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Kartu Stok (iPOS)</button>
+                            <button type="button" onclick="switchView('list')" id="tab_btn_list" class="px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all">Daftar Stok</button>
+                            <button type="button" onclick="switchView('card')" id="tab_btn_card" class="px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Kartu Stok (iPOS)</button>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
@@ -542,15 +542,15 @@
             if (view === 'card') {
                 listSec.classList.add('hidden');
                 cardSec.classList.remove('hidden');
-                btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
-                btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
+                btnCard.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
+                btnList.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
                 populateProductSelect();
                 populateWarehouseSelect();
             } else {
                 cardSec.classList.add('hidden');
                 listSec.classList.remove('hidden');
-                btnList.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
-                btnCard.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
+                btnList.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
+                btnCard.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
             }
         }
 
