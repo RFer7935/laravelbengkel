@@ -38,7 +38,7 @@
                     <div class="flex items-baseline gap-1.5 mt-2">
                         <span id="stat-stok-rendah" class="text-3xl font-extrabold text-slate-800 tracking-tight">--</span>
                         <span class="text-[10px] font-semibold text-slate-400">item</span>
-                        <span id="low-stock-warning" class="text-[9px] font-extrabold text-amber-700 bg-amber-50/50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider ml-1.5 hidden">Peringatan</span>
+                        <span id="low-stock-warning" class="text-[10px] font-extrabold text-amber-700 bg-amber-50/50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wider ml-1.5 hidden">Peringatan</span>
                     </div>
                 </div>
 
