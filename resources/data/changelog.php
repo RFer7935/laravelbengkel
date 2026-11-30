@@ -3,12 +3,20 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.11.30.2',
+        'date' => '2026-11-30',
+        'items' => [
+            'Versi terpasang dan riwayat update kini tampil di aplikasi (Pengaturan > Riwayat Update, dan versi di bawah menu samping).',
+            'Tampilan halaman pilih peran dan login dirapikan untuk HP posisi miring.',
+            'Harga Modal, HET, dan Harga Jual ditampilkan berderet (kolom terpisah) di Master Data, kasir, dan gudang.',
+        ],
+    ],
+    [
         'version' => 'v2026.11.30.1',
         'date' => '2026-11-30',
         'items' => [
             'Perbaikan error saat menyimpan data pegawai (Tambah Pegawai tidak lagi gagal karena akun login lama).',
             'Aplikasi di PC kasir kini memperbarui diri otomatis setiap hari; data dicadangkan dulu sebelum update.',
-            'Menampilkan versi terpasang dan riwayat update di aplikasi.',
         ],
     ],
     [
