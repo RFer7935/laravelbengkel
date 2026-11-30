@@ -16,7 +16,7 @@
         @include('partials.header-cashier', ['is_pos' => true])
 
         <!-- ═══════════ VIEW 1: Riwayat Penjualan (landing) ═══════════ -->
-        <div id="view-history" class="p-8">
+        <div id="view-history" class="p-4 sm:p-8">
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]" id="sales-history-section">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                     <div class="flex items-center gap-2">
@@ -25,12 +25,12 @@
                         </svg>
                         <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Penjualan</h2>
                     </div>
-                    <div class="flex items-center gap-3">
-                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                             Retur
                         </button>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1">
+                            class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1 max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                             Salin Tabel
                         </button>
                         <button type="button" onclick="showView('transaksi')" id="btn-new-transaction" class="bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer">
@@ -48,10 +48,10 @@
                 <div id="hist-filter-bar" class="flex flex-wrap items-end gap-3 mb-5">
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Periode</label>
-                        <div class="flex items-center gap-2">
-                            <input type="date" id="hist-date-from" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" id="hist-date-from" onchange="loadTodaySales()" class="min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                             <span class="text-xs text-slate-400 font-semibold">s/d</span>
-                            <input type="date" id="hist-date-to" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <input type="date" id="hist-date-to" onchange="loadTodaySales()" class="min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                         </div>
                     </div>
                     <div class="flex-1 min-w-[12rem]">
@@ -107,9 +107,9 @@
         <!-- ═══════════ VIEW 2: Transaksi Baru ═══════════ -->
         <div id="view-transaksi" class="hidden">
         <!-- TOP BAR: order tab, kasir, montir, grand total -->
-        <div id="pos-topbar" class="px-8 pt-6">
+        <div id="pos-topbar" class="px-4 sm:px-8 pt-4 sm:pt-6">
             <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-wrap items-center gap-4">
-                <div class="flex-1 min-w-0 space-y-3">
+                <div class="flex-1 min-w-0 max-sm:basis-full space-y-3">
                     <div class="flex items-center gap-2 min-w-0">
                         <button type="button" id="btn-back-history" onclick="showView('riwayat')" title="Kembali ke riwayat (Alt+H)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
@@ -120,13 +120,13 @@
                     <div class="flex flex-wrap items-end gap-4">
                         <div>
                             <label for="pos-cashier-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kasir</label>
-                            <select id="pos-cashier-select" onchange="onCashierChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <select id="pos-cashier-select" onchange="onCashierChange()" class="max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                                 <option value="">Memuat...</option>
                             </select>
                         </div>
                         <div>
                             <label for="pos-mechanic-select" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Montir <span class="text-slate-300 font-normal normal-case">(F4)</span></label>
-                            <select id="pos-mechanic-select" onchange="onMechanicChange()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <select id="pos-mechanic-select" onchange="onMechanicChange()" class="max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                                 <option value="">— Tanpa montir —</option>
                             </select>
                         </div>
@@ -136,15 +136,15 @@
                         </div>
                     </div>
                 </div>
-                <div class="text-right shrink-0 ml-auto">
+                <div class="text-right shrink-0 ml-auto max-sm:w-full max-sm:text-left">
                     <span class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Grand Total</span>
-                    <span id="pos-topbar-total" class="block text-5xl font-black text-emerald-800 font-sans">Rp0</span>
+                    <span id="pos-topbar-total" class="block text-3xl sm:text-5xl font-black text-emerald-800 font-sans break-all">Rp0</span>
                 </div>
             </div>
         </div>
 
         <!-- Content Body (2-Column Layout) -->
-        <div class="p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             <!-- LEFT COLUMN: Product Catalog (8/12 width) -->
             <div class="lg:col-span-8 space-y-6">
@@ -164,10 +164,10 @@
                             </svg>
                         </span>
                         
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama sparepart, merek, SKU, alias, atau kompatibilitas motor..."
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama, merek, SKU, alias..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
-                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-4 text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
+                        <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-2 sm:right-4 max-lg:min-h-8 max-lg:min-w-8 max-lg:flex max-lg:items-center max-lg:justify-center text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
                             <!-- Barcode/Scanner Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
@@ -304,7 +304,7 @@
                              <div class="flex items-center gap-1.5">
                                  <span class="text-slate-400 font-medium">-</span>
                                  <input type="number" id="cart-global-discount" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
-                                 <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                 <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                      <option value="percentage">%</option>
                                      <option value="fixed">Rp</option>
                                  </select>
@@ -374,7 +374,7 @@
 
                     <!-- Mode Beli / Pasang Sekalian -->
                     <div class="mt-4">
-                        <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Mode Transaksi</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Mode Transaksi</label>
                         <div class="grid grid-cols-2 gap-2">
                             <button type="button" onclick="setMode('purchase')" id="btn-mode-purchase" class="mode-btn bg-white border-2 border-slate-200 hover:border-emerald-600 text-slate-700 py-3 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600 transition-all">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 inline mb-1 mr-1"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2z"/></svg>
@@ -389,7 +389,7 @@
 
                      <!-- Service Fee (hanya muncul mode Pasang Sekalian) -->
                      <div id="pos-service-group" class="hidden mt-3">
-                         <label class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
+                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
                          <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 6.5rem;">
                              <input type="text" id="pos-service-name" placeholder="Nama jasa" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                              <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
@@ -406,7 +406,7 @@
                         <input type="hidden" id="pos-bon-status" value="lunas">
                         <input type="hidden" id="pos-down-payment" value="0">
                         <div>
-                            <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Catatan Bon</label>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Catatan Bon</label>
                             <textarea id="pos-notes" rows="2" placeholder="Catatan tambahan..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"></textarea>
                         </div>
                     </div>
@@ -429,7 +429,7 @@
         </div>
 
         <!-- Bilah petunjuk pintasan (seperti footer iPos) -->
-        <div id="pos-hint-bar" class="sticky bottom-0 bg-white border-t border-slate-100 px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-wrap gap-4">
+        <div id="pos-hint-bar" class="max-lg:hidden land:hidden bg-white border-t border-slate-100 px-8 py-2 text-[11px] font-semibold text-slate-500 flex flex-wrap gap-4">
             <span><b class="text-slate-700">F2</b> Cari barang</span>
             <span><b class="text-slate-700">F3</b> Pelanggan</span>
             <span><b class="text-slate-700">F4</b> Montir</span>
@@ -445,10 +445,10 @@
 
     <!-- SPLIT PAYMENT MODAL -->
     <div id="split-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 scale-95 transition-all duration-300">
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
                 <h3 class="text-sm font-extrabold text-slate-800">Split Pembayaran</h3>
-                <button onclick="closeSplitPayment()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeSplitPayment()" class="text-slate-400 hover:text-slate-600 max-lg:min-h-8 max-lg:min-w-8">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -482,7 +482,7 @@
 
     <!-- RETUR PRODUK DARI KONSUMEN (B2) MODAL -->
     <div id="return-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-amber-50/30">
                 <div class="flex items-center gap-2">
@@ -551,7 +551,7 @@
 
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
     <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 pt-6 pb-3 flex justify-between items-center border-b border-slate-100">
                 <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Simulasi Struk Cetak</span>
@@ -598,7 +598,7 @@
                             <span>Metode:</span>
                             <span class="font-bold animate-pulse text-emerald-800" id="rec-payment-method">Tunai</span>
                         </div>
-                        <div id="rec-split-detail" class="hidden text-[9px] text-slate-500 space-y-0.5"></div>
+                        <div id="rec-split-detail" class="hidden text-[10px] text-slate-500 space-y-0.5"></div>
                         <div class="flex justify-between items-center">
                             <span>Status Bon:</span>
                             <span class="flex items-center gap-1">
@@ -624,12 +624,12 @@
                             <span id="receipt-change" class="text-emerald-700">Rp0</span>
                         </div>
                         <div id="rec-notes-row" class="hidden border-t border-dashed border-slate-200 pt-2">
-                            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Catatan</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Catatan</span>
                             <p id="rec-notes" class="text-[10px] text-slate-600 mt-1 italic"></p>
                         </div>
                     </div>
 
-                    <div id="receipt-sim-foot" class="text-center text-[9px] text-slate-400 pt-2 border-t border-dashed border-slate-200"></div>
+                    <div id="receipt-sim-foot" class="text-center text-[10px] text-slate-400 pt-2 border-t border-dashed border-slate-200"></div>
                 </div>
             </div>
             <!-- Modal Actions -->
@@ -655,10 +655,10 @@
 
     <!-- SALE PREVIEW MODAL (read-only nota) -->
     <div id="sale-preview-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
-        <div class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
+        <div class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col">
             <div class="px-6 pt-5 pb-3 flex justify-between items-center border-b border-slate-100">
                 <span id="sale-preview-title" class="text-xs font-bold text-slate-800 uppercase tracking-wider">Preview Nota</span>
-                <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600">✕</button>
+                <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600 max-lg:min-h-8 max-lg:min-w-8">✕</button>
             </div>
             <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
@@ -670,7 +670,7 @@
 
     <!-- VOID TRANSACTION MODAL -->
     <div id="pending-pay-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <h3 class="text-sm font-extrabold text-slate-800" id="pending-pay-title">Lunasi Bon</h3>
             <div>
                 <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah Bayar (Rp)</label>
@@ -691,7 +691,7 @@
     </div>
 
     <div id="void-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100 scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-rose-50/30">
                 <div class="flex items-center gap-2">
@@ -1073,10 +1073,10 @@
                             <td class="py-3 pr-3 text-slate-600">${esc(s.created_by_name || '-')}</td>
                             <td class="py-3 pr-3 text-slate-600">${ppn}</td>
                             <td class="py-3 pr-3 text-center">
-                                 <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
+                                 <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : s.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">
                                       ${s.status === 'in_progress' ? 'Dikerjakan' : s.status === 'completed' ? 'Selesai' : 'Void'}
                                   </span>
-                                  ${['pending', 'dp', 'hutang'].includes(s.bon_status) ? '<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700">Belum lunas</span>' : ''}
+                                  ${['pending', 'dp', 'hutang'].includes(s.bon_status) ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Belum lunas</span>' : ''}
                              </td>
                              <td class="py-3 text-right flex gap-1 justify-end">
                                  <button onclick="previewSaleHistory(${s.id})" class="text-[10px] font-bold text-sky-600 hover:text-sky-800" title="Preview Nota">
@@ -2201,7 +2201,7 @@
                     ${whCells}
                     <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
                     <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
-                    <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${status[1]}">${status[0]}</span></td>
+                    <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status[1]}">${status[0]}</span></td>
                 </tr>`;
             }).join('');
             box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
@@ -2310,7 +2310,9 @@
                 });
             }
             renderCart();
-            showToast(`"${product.name}" masuk keranjang.`);
+            // L5: di layar kecil toast di bawah agar tidak menutup hamburger / Riwayat Terakhir
+            if (window.innerWidth < 1024 && window.Swal) Swal.fire({ toast: true, position: 'bottom', icon: 'success', title: `"${product.name}" masuk keranjang.`, showConfirmButton: false, timer: 2000, customClass: { popup: 'rounded-2xl shadow-xl font-sans text-xs' } });
+            else showToast(`"${product.name}" masuk keranjang.`);
         }
 
         function renderCart() {
@@ -2354,8 +2356,8 @@
                                 <textarea data-cart-name rows="${Math.max(1, Math.ceil(String(customName).length / 20))}" oninput="updateCustomPrintName(${index}, this.value); this.style.height='auto'; this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()"
                                     style="width:130px;resize:none;overflow:hidden"
                                     class="block text-xs font-bold text-slate-800 leading-tight bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">${String(customName).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
-                                 <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
-                                     @ <span class="text-[9px] font-semibold text-slate-400">${formatRp(item.price)}</span>
+                                 <span class="text-[10px] text-slate-400 font-semibold block mt-0.5">
+                                     @ <span class="text-[10px] font-semibold text-slate-400">${formatRp(item.price)}</span>
                                  </span>
                             </div>
                         </div>
@@ -2376,7 +2378,7 @@
                              <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
                                  class="w-16 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
-                                 class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[9px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                 class="w-12 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                  <option value="fixed" ${item.discountType === 'fixed' ? 'selected' : ''}>Rp</option>
                                  <option value="percentage" ${item.discountType === 'percentage' ? 'selected' : ''}>%</option>
                              </select>
@@ -2741,7 +2743,7 @@
                         <span>${item.customPrintName || item.product.name}</span>
                         <span>${formatRp(itemSub)}</span>
                     </div>
-                    <div class="flex justify-between text-[9px] text-slate-500">
+                    <div class="flex justify-between text-[10px] text-slate-500">
                         <span>${fmtQty(item.qty)} x ${formatRp(item.price)}</span>
                         ${itemDiscountRp(item) > 0 ? `<span>Disc: -${formatRp(itemDiscountRp(item))}</span>` : ''}
                     </div>
@@ -3262,7 +3264,7 @@
                     editBtn.title = "Ganti nama order (F7)";
                     editBtn.setAttribute("aria-label", "Ganti nama order");
                     editBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>`;
-                    editBtn.className = isActive ? "text-white/80 hover:text-white cursor-pointer" : "text-slate-400 hover:text-slate-700 cursor-pointer";
+                    editBtn.className = isActive ? "text-white/80 hover:text-white cursor-pointer max-lg:min-h-8 max-lg:min-w-8 max-lg:flex max-lg:items-center max-lg:justify-center" : "text-slate-400 hover:text-slate-700 cursor-pointer max-lg:min-h-8 max-lg:min-w-8 max-lg:flex max-lg:items-center max-lg:justify-center";
                     editBtn.onclick = (e) => { e.stopPropagation(); if (t.id !== activeTabId) switchTab(t.id); startRename(t.id); };
                     tabDiv.appendChild(editBtn);
 
@@ -3271,8 +3273,8 @@
                     closeBtn.title = "Tutup order ini";
                     closeBtn.innerHTML = "&times;";
                     closeBtn.className = isActive
-                        ? "w-5 h-5 rounded-full hover:bg-white/20 flex items-center justify-center text-sm font-bold text-white transition-colors cursor-pointer ml-1"
-                        : "w-5 h-5 rounded-full hover:bg-slate-300 flex items-center justify-center text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer ml-1";
+                        ? "w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full hover:bg-white/20 flex items-center justify-center text-sm font-bold text-white transition-colors cursor-pointer ml-1"
+                        : "w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full hover:bg-slate-300 flex items-center justify-center text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer ml-1";
                     closeBtn.onclick = (e) => {
                         e.stopPropagation();
                         closeTab(t.id);
@@ -3285,7 +3287,7 @@
                 if (tabs.length < MAX_TABS) {
                     const addBtn = document.createElement("button");
                     addBtn.type = "button";
-                    addBtn.className = "flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer shrink-0";
+                    addBtn.className = "flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer shrink-0 max-lg:min-h-8";
                     addBtn.innerHTML = `
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                         <span>Order Baru</span>
