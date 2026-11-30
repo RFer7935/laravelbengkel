@@ -41,6 +41,7 @@ class UserController extends Controller
                 throw ValidationException::withMessages(['employee_id' => 'Pegawai ini sudah terhubung ke akun lain.']);
             }
         }
+        Employee::releaseTrashedUser($user->id);
         Employee::where('user_id', $user->id)->when($employeeId, fn ($q) => $q->where('id', '!=', $employeeId))
             ->get()->each->update(['user_id' => null]);
         if ($employeeId) {

@@ -74,8 +74,9 @@ class EmployeeController extends Controller
             'commission_percent'=> 'required|numeric|min:0|max:100',
             'is_active'         => 'boolean',
             'user_id'           => $this->userIdRule(),
-        ]);
+        ], $this->messages());
 
+        Employee::releaseTrashedUser($validated['user_id'] ?? null);
         $employee = Employee::create($validated);
 
         return response()->json($employee, 201);
@@ -85,6 +86,11 @@ class EmployeeController extends Controller
     private function userIdRule(?int $ignoreId = null): array
     {
         return ['nullable', 'exists:users,id', \Illuminate\Validation\Rule::unique('employees', 'user_id')->whereNull('deleted_at')->ignore($ignoreId)];
+    }
+
+    private function messages(): array
+    {
+        return ['user_id.unique' => 'Akun login ini sudah terhubung ke pegawai lain.'];
     }
 
     public function show(Employee $employee): JsonResponse
@@ -105,8 +111,9 @@ class EmployeeController extends Controller
             'commission_percent'=> 'numeric|min:0|max:100',
             'is_active'         => 'boolean',
             'user_id'           => $this->userIdRule($employee->id),
-        ]);
+        ], $this->messages());
 
+        Employee::releaseTrashedUser($validated['user_id'] ?? null);
         $employee->update($validated);
 
         return response()->json($employee);

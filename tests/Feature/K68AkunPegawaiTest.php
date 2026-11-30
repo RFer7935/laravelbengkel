@@ -144,4 +144,73 @@ class K68AkunPegawaiTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/employee')->assertOk()->assertSee('employeeUserOptions', false);
         $this->actingAs($this->admin)->get('/admin/settings')->assertOk()->assertSee('usr-employee', false);
     }
+
+    private function trashedHolder(User $user): Employee
+    {
+        $old = $this->makeEmployee('Lama', $user->id);
+        $old->delete();
+
+        return $old;
+    }
+
+    public function test_trashed_employee_releases_account_on_store(): void
+    {
+        $entong = $this->makeUser('pegawai', 'entong');
+        $old = $this->trashedHolder($entong);
+
+        $this->actingAs($this->admin)->postJson('/api/employees', [
+            'name' => 'Baru', 'position' => 'Kasir', 'base_salary' => 1000000,
+            'commission_percent' => 5, 'user_id' => $entong->id,
+        ])->assertCreated();
+        $this->assertNull(Employee::withTrashed()->find($old->id)->user_id);
+        $this->assertSame('Baru', $entong->employee()->first()->name);
+    }
+
+    public function test_trashed_employee_releases_account_on_update(): void
+    {
+        $entong = $this->makeUser('pegawai', 'entong');
+        $old = $this->trashedHolder($entong);
+        $jay = $this->makeEmployee('Jay');
+
+        $this->actingAs($this->admin)->putJson("/api/employees/{$jay->id}", ['user_id' => $entong->id])->assertOk();
+        $this->assertNull(Employee::withTrashed()->find($old->id)->user_id);
+        $this->assertSame($entong->id, $jay->fresh()->user_id);
+    }
+
+    public function test_trashed_employee_releases_account_on_user_update(): void
+    {
+        $entong = $this->makeUser('pegawai', 'entong');
+        $old = $this->trashedHolder($entong);
+        $jay = $this->makeEmployee('Jay');
+
+        $this->actingAs($this->admin)->putJson("/admin/users/{$entong->id}", [
+            'name' => 'Entong', 'role' => 'pegawai', 'employee_id' => $jay->id,
+        ])->assertOk();
+        $this->assertNull(Employee::withTrashed()->find($old->id)->user_id);
+        $this->assertSame($entong->id, $jay->fresh()->user_id);
+    }
+
+    public function test_active_holder_still_rejected_with_indonesian_message(): void
+    {
+        $entong = $this->makeUser('pegawai', 'entong');
+        $this->makeEmployee('Anen', $entong->id);
+
+        $this->actingAs($this->admin)->postJson('/api/employees', [
+            'name' => 'Jay', 'position' => 'Kasir', 'base_salary' => 1000000,
+            'commission_percent' => 5, 'user_id' => $entong->id,
+        ])->assertStatus(422)->assertJsonPath('errors.user_id.0', 'Akun login ini sudah terhubung ke pegawai lain.');
+    }
+
+    public function test_migration_releases_user_from_trashed_employees(): void
+    {
+        $entong = $this->makeUser('pegawai', 'entong');
+        $old = $this->trashedHolder($entong);
+        \Illuminate\Support\Facades\DB::table('employees')->where('id', $old->id)->update(['user_id' => $entong->id]);
+        $active = $this->makeEmployee('Aktif', $this->makeUser('pegawai', 'tia')->id);
+
+        (require database_path('migrations/2026_11_30_000000_release_user_from_deleted_employees.php'))->up();
+
+        $this->assertNull(Employee::withTrashed()->find($old->id)->user_id);
+        $this->assertNotNull($active->fresh()->user_id);
+    }
 }
