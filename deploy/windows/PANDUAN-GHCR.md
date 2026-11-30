@@ -43,6 +43,7 @@ Bila build gagal: buka log job. Penyebab lazim: font Bunny (internet) atau `npm 
 
 ### B3. Update ke versi terbaru
 Jalankan `6-UPDATE.bat`: backup otomatis, unduh image terbaru, nyalakan ulang, tampilkan versi yang berjalan. Migrasi database berjalan otomatis saat aplikasi menyala.
+Update juga bisa berjalan otomatis tiap hari tanpa operator, lihat B6.
 
 ### B4. Kembali ke versi lama (rollback) / kunci versi
 Jalankan `7-GANTI-VERSI.bat`, ketik tag (mis. `v2026.11.28`, atau `latest`). Skrip backup dulu, menulis `APP_IMAGE_TAG` di `.env` (salinan lama: `.env.bak`), lalu unduh dan nyalakan ulang.
@@ -55,6 +56,14 @@ Selama `APP_IMAGE_TAG` berisi tag tetap, `6-UPDATE.bat` tidak akan pindah versi;
 | `denied` / `unauthorized` saat pull | Token salah/kedaluwarsa atau akun belum diberi akses paket. Jalankan `docker login ghcr.io` ulang; minta pemilik repo cek langkah A5. |
 | `manifest unknown` | Tag tidak ada. Cek daftar tag di halaman paket GitHub. |
 | Gagal unduh, internet putus | Aplikasi lama tetap jalan; ulangi saat internet ada. |
+
+### B6. Update otomatis
+Setiap hari (default jam **05:30**) PC memeriksa versi baru lewat Windows Task Scheduler. Bila ada, skrip membuat backup, lalu mengunduh dan menyalakan ulang **hanya aplikasi** (database MySQL tidak pernah diperbarui otomatis). Bila backup gagal atau unduh gagal, aplikasi lama dibiarkan jalan.
+- **Aktifkan / ubah jam / matikan / lihat status**: klik biasa (bukan Run as administrator) `9-ATUR-AUTO-UPDATE.bat`, pilih menu 1, 2, atau 3. Status menampilkan jadwal berikutnya, hasil terakhir, dan 15 baris terakhir log.
+- **Dilewati** bila `APP_IMAGE_TAG` di `.env` dikunci ke tag tertentu (lihat B4), atau bila aplikasi sedang dimatikan lewat `3-MATIKAN.bat`.
+- **Log**: `logs\auto-update.log` di folder instalasi. Bila tertulis gagal unduh, login ulang: `docker login ghcr.io -u RFer7935` (password = token B1).
+- **Syarat**: PC menyala, pengguna Windows yang mengaktifkan sudah login, dan Docker Desktop jalan (disarankan "Start Docker Desktop when you sign in"). Bila PC mati pada jam itu, pemeriksaan jalan begitu PC menyala.
+- Pemeriksaan sekarang juga bisa dilakukan tangan: klik `8-AUTO-UPDATE.bat`.
 
 ---
 
