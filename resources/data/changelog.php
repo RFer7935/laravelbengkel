@@ -8,7 +8,8 @@ return [
         'items' => [
             'Versi terpasang dan riwayat update kini tampil di aplikasi (Pengaturan > Riwayat Update, dan versi di bawah menu samping).',
             'Tampilan halaman pilih peran dan login dirapikan untuk HP posisi miring.',
-            'Harga Modal, HET, dan Harga Jual ditampilkan berderet (kolom terpisah) di Master Data, kasir, dan gudang.',
+            'Harga Modal, HET, dan Harga Jual ditampilkan berderet (kolom terpisah) di Master Data, kasir, dan gudang; kasir dan gudang kini melihat harga modal.',
+            'Nama produk ditampilkan utuh (tidak terpotong) di kartu dan daftar produk.',
         ],
     ],
     [
