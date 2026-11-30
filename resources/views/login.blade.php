@@ -20,7 +20,7 @@
 <body class="h-full bg-slate-50 overflow-hidden flex flex-col md:flex-row relative">
 
     <!-- Left Pane: Brand Panel (Visible on md and larger) -->
-    <div class="hidden md:flex md:w-[42%] lg:w-[40%] xl:w-[35%] bg-[#005F3F] relative items-center justify-center text-center p-8 z-10 overflow-hidden">
+    <div class="hidden md:flex land:hidden! md:w-[42%] lg:w-[40%] xl:w-[35%] bg-[#005F3F] relative items-center justify-center text-center p-8 z-10 overflow-hidden">
         <!-- Blur Glow Effect in background -->
         <div class="absolute -top-20 -left-20 w-96 h-96 rounded-full bg-emerald-400/10 blur-3xl pointer-events-none"></div>
         <div class="absolute -bottom-25 -right-25 w-96 h-96 rounded-full bg-emerald-300/5 blur-3xl pointer-events-none"></div>
@@ -52,7 +52,7 @@
     </div>
 
     <!-- Mobile Header (Visible on small screens only) -->
-    <div class="flex md:hidden bg-[#005F3F] items-center p-5 justify-between relative overflow-hidden shrink-0">
+    <div class="flex md:hidden land:hidden! bg-[#005F3F] items-center p-5 justify-between relative overflow-hidden shrink-0">
         <div class="absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
         <div class="flex items-center gap-3 relative z-10">
             <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-emerald-400">
@@ -66,10 +66,10 @@
     </div>
 
     <!-- Right Pane: Login Form Panel -->
-    <div class="flex-1 bg-[#F8FAFC] flex items-center justify-center p-6 relative overflow-y-auto min-h-0">
+    <div class="flex-1 bg-[#F8FAFC] flex justify-center p-6 land:p-3 relative overflow-y-auto min-h-0">
         
         <!-- Login Card -->
-        <div class="w-full max-w-md bg-white rounded-2xl border border-slate-100 shadow-[0_15px_40px_rgba(15,23,42,0.04)] p-8 md:p-10 relative z-10 my-auto">
+        <div class="w-full max-w-md land:max-w-xl bg-white rounded-2xl border border-slate-100 shadow-[0_15px_40px_rgba(15,23,42,0.04)] p-8 md:p-10 land:p-4! relative z-10 my-auto">
             
             @php
                 $peran = request()->get('peran', 'admin');
@@ -90,7 +90,7 @@
             @endphp
 
             <!-- Back to Role Selection link -->
-            <a href="{{ route('choose-role') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-600 mb-4 transition-colors">
+            <a href="{{ route('choose-role') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-600 mb-4 land:mb-2 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
                 </svg>
@@ -98,22 +98,22 @@
             </a>
 
             <!-- Card Header -->
-            <div class="mb-8">
-                <h2 class="text-2xl font-bold text-slate-800 tracking-tight">Masuk ke Sistem</h2>
+            <div class="mb-8 land:mb-3">
+                <h2 class="text-2xl land:text-lg font-bold text-slate-800 tracking-tight">Masuk ke Sistem</h2>
                 <div class="flex items-center gap-2 mt-1">
                     <span class="text-xs font-bold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md border border-emerald-100/60">{{ $peranTitle }}</span>
                 </div>
-                <p class="mt-2 text-sm text-slate-500">{{ $peranSubtitle }}</p>
+                <p class="mt-2 text-sm text-slate-500 land:hidden">{{ $peranSubtitle }}</p>
             </div>
 
             <!-- Login Form -->
-            <form method="POST" action="{{ route('login') }}" class="space-y-5">
+            <form method="POST" action="{{ route('login') }}" class="space-y-5 land:grid land:grid-cols-2 land:gap-x-3 land:gap-y-2 land:space-y-0">
                 @csrf
                 <input type="hidden" name="peran" value="{{ $peran }}">
                 
                 <!-- Username Field -->
                 <div>
-                    <label for="username" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pengguna</label>
+                    <label for="username" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 land:mb-1">Nama Pengguna</label>
                     <div class="relative flex items-center">
                         <span class="absolute left-4 text-slate-400 z-10 pointer-events-none">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -121,7 +121,7 @@
                             </svg>
                         </span>
                         <select id="username" name="username" required
-                            class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all appearance-none">
+                            class="w-full pl-11 pr-4 py-3 land:py-2 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all appearance-none">
                             @forelse ($users as $user)
                                 <option value="{{ $user->username }}" {{ old('username') == $user->username ? 'selected' : ($loop->first && !old('username') ? 'selected' : '') }}>
                                     {{ $user->name }} ({{ $user->username }})
@@ -143,7 +143,7 @@
 
                 <!-- Password Field -->
                 <div>
-                    <label for="password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Sandi</label>
+                    <label for="password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 land:mb-1">Kata Sandi</label>
                     <div class="relative flex items-center">
                         <span class="absolute left-4 text-slate-400">
                             <!-- Lock icon -->
@@ -152,7 +152,7 @@
                             </svg>
                         </span>
                         <input type="password" id="password" name="password" placeholder="Masukkan password" required
-                            class="w-full pl-11 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all">
+                            class="w-full pl-11 pr-12 py-3 land:py-2 bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm transition-all">
                         
                         <!-- Toggle Password Button (Eye) -->
                         <button type="button" id="togglePassword" class="absolute right-4 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none">
@@ -169,7 +169,7 @@
                 </div>
 
                 <!-- Remember Me & Forgot Password -->
-                <div class="flex items-center justify-between pt-1">
+                <div class="flex items-center justify-between pt-1 land:col-span-2 land:pt-0">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox" name="remember" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4 accent-emerald-600">
                         <span class="text-xs text-slate-500 font-medium">Ingat saya</span>
@@ -178,8 +178,8 @@
                 </div>
 
                 <!-- Submit Button -->
-                <div class="pt-2">
-                    <button type="submit" class="w-full bg-[#006341] hover:bg-[#005034] text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/15 hover:shadow-xl hover:shadow-emerald-950/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer">
+                <div class="pt-2 land:col-span-2 land:pt-0">
+                    <button type="submit" class="w-full bg-[#006341] hover:bg-[#005034] text-white font-semibold py-3 land:py-2 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/15 hover:shadow-xl hover:shadow-emerald-950/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer">
                         <span>Masuk</span>
                         <!-- Sign-in Icon -->
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -190,10 +190,10 @@
             </form>
 
             <!-- Divider -->
-            <div class="w-full h-px bg-slate-100 my-6"></div>
+            <div class="w-full h-px bg-slate-100 my-6 land:hidden"></div>
 
             <!-- IT Support Help Section -->
-            <div class="text-center">
+            <div class="text-center land:hidden">
                 <span class="text-xs text-slate-400 font-medium block mb-3">Butuh bantuan akses?</span>
                 <a href="#" class="inline-flex items-center gap-2 px-5 py-2 border border-emerald-600/30 hover:border-emerald-600 text-emerald-700 hover:bg-emerald-50/40 rounded-full font-semibold text-xs transition-all duration-300">
                     <!-- Help Circle Icon -->
@@ -207,7 +207,7 @@
         </div>
 
         <!-- Version Label bottom right -->
-        <span class="absolute bottom-4 right-6 text-slate-400 text-xs font-semibold select-none">v2.0 Professional</span>
+        <span class="absolute bottom-4 right-6 land:hidden text-slate-400 text-xs font-semibold select-none">v2.0 Professional</span>
     </div>
 
     <!-- Simple JS logic for Toggle Password visibility -->
