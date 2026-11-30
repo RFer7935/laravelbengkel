@@ -68,6 +68,9 @@
                         <button type="button" onclick="switchTab('pin-void')" data-tab="pin-void"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">PIN Void</button>
+                        <button type="button" onclick="switchTab('riwayat-update')" data-tab="riwayat-update"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Riwayat Update</button>
                     </div>
                 </div>
             </nav>
@@ -455,6 +458,41 @@
                          class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-rose-600">
                      <button type="button" id="reset-btn" onclick="runDataReset()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all cursor-pointer">Kosongkan Data</button>
                      <div id="reset-result" class="text-xs text-slate-700 space-y-2"></div>
+                 </div>
+             </section>
+             <!-- Riwayat Update: versi terpasang, waktu pemasangan, dan daftar perubahan -->
+             @php($riwayatPasang = \Illuminate\Support\Facades\DB::table('app_versions')->orderByDesc('id')->limit(50)->get())
+             @php($changelog = require resource_path('data/changelog.php'))
+             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="riwayat-update">
+                 <div class="p-6 border-b border-slate-100">
+                     <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Riwayat Update</h3>
+                     <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Versi terpasang: <span class="font-bold text-slate-700">{{ config('app.version') }}</span></p>
+                 </div>
+                 <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                     <div>
+                         <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Waktu Dipasang</h4>
+                         <table class="w-full text-left text-sm text-slate-600">
+                             <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 tracking-wider uppercase"><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Waktu Dipasang</th></tr></thead>
+                             <tbody class="divide-y divide-slate-100 font-medium">
+                                 @forelse($riwayatPasang as $r)
+                                     <tr><td class="px-4 py-3 font-bold text-slate-800">{{ $r->version }}</td><td class="px-4 py-3">{{ \Illuminate\Support\Carbon::parse($r->installed_at)->format('d/m/Y H:i') }}</td></tr>
+                                 @empty
+                                     <tr><td colspan="2" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pemasangan.</td></tr>
+                                 @endforelse
+                             </tbody>
+                         </table>
+                     </div>
+                     <div class="space-y-5">
+                         <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Apa yang Berubah</h4>
+                         @foreach($changelog as $rilis)
+                             <div>
+                                 <p class="text-sm font-bold text-slate-800">{{ $rilis['version'] }} <span class="text-[11px] font-medium text-slate-400">{{ \Illuminate\Support\Carbon::parse($rilis['date'])->format('d/m/Y') }}</span></p>
+                                 <ul class="list-disc pl-5 mt-1 text-xs text-slate-600 space-y-0.5">
+                                     @foreach($rilis['items'] as $item)<li>{{ $item }}</li>@endforeach
+                                 </ul>
+                             </div>
+                         @endforeach
+                     </div>
                  </div>
              </section>
              <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pin-void">

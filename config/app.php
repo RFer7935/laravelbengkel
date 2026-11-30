@@ -121,6 +121,9 @@ return [
     |
     */
 
+    // Diisi saat build image (tag rilis); 'dev' di lingkungan pengembangan.
+    'version' => env('APP_VERSION', 'dev'),
+
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
