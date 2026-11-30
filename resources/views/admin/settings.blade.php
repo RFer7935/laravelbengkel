@@ -95,7 +95,7 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table data-paginate class="w-full min-w-[640px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
+                            <table data-paginate class="w-full min-w-[640px] lg:min-w-0 whitespace-nowrap text-left text-sm text-slate-600" data-editable data-resource="/admin/users" data-full-record>
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                         <th class="px-3 py-3 w-8" data-readonly><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUserRows(this)"></th>

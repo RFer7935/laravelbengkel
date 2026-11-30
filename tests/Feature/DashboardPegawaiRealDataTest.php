@@ -57,6 +57,9 @@ class DashboardPegawaiRealDataTest extends TestCase
      */
     public function test_attendance_summary_counts_present_type_only_current_period()
     {
+        // Freeze mid-month (Wed) so week/month boundaries never depend on the real date.
+        $this->travelTo(Carbon::parse('2026-11-18 10:00:00'));
+
         $month = Carbon::now()->copy()->startOfMonth();
         $now = Carbon::now();
 
