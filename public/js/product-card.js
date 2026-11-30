@@ -1,5 +1,5 @@
 // K46: satu tampilan ringkas produk untuk semua halaman (kasir, gudang, admin).
-// o = { imgHtml, name, sku, category, brand, barcode, barcodeExtra, het, price, stockLine, chips:[{name,qty,rack,active}] }
+// o = { imgHtml, name, sku, category, brand, barcode, barcodeExtra, het, modal, price, stockLine, chips:[{name,qty,rack,active}] }
 (function () {
     const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const rp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
@@ -7,6 +7,8 @@
     window.renderProductSummary = function (o) {
         // K51: jasa = lencana JASA, tanpa stok/rak per gudang
         if (o.isService) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">JASA</span>' }); }
+        // K74: modal = angka (Rp) atau teks sandi; kosong -> '-'. Pemanggil hanya mengisi sesuai peran (kasir/gudang: kosong).
+        const modal = o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal));
         const chips = (o.chips || []).map(c => {
             const rack = c.rack && c.rack !== '-' ? esc(c.rack) : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${c.active ? 'text-emerald-800' : 'text-emerald-700'}">${esc(c.name)}:</span> ${esc(c.qty)} <span class="font-mono text-slate-500">&middot; Rak ${rack}</span></span>`;
@@ -14,16 +16,17 @@
         return `<div class="flex gap-3">
             ${o.imgHtml || ''}
             <div class="flex-1 min-w-0">
-                <h4 class="text-sm font-bold text-slate-800 truncate">${esc(o.name)}</h4>
+                <h4 class="text-sm font-bold text-slate-800 break-words">${esc(o.name)}</h4>
                 <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
                     <span class="font-mono font-bold text-slate-700">${esc(o.sku || '-')}</span>
                     <span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.category || 'Umum')}</span>
                     ${o.brand && o.brand !== '-' ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.brand)}</span>` : ''}
                 </div>
                 <div class="mt-1.5 text-[11px] text-slate-500 truncate">Barcode: <strong class="font-mono text-slate-700">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
-                <div class="flex flex-wrap items-center gap-x-3 mt-1 text-[11px]">
-                    <span class="text-slate-500 whitespace-nowrap">HET: <strong class="text-slate-700">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
-                    <span class="text-slate-500 whitespace-nowrap">Harga Jual: <strong class="text-emerald-700">${rp(o.price)}</strong></span>
+                <div class="grid grid-cols-3 gap-2 mt-1 text-[11px]">
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 break-words">${modal}</strong></span>
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
+                    <span class="text-slate-500 min-w-0"><span class="block text-[9px] uppercase tracking-wider text-slate-400">Harga Jual</span><strong class="text-emerald-700 whitespace-nowrap">${rp(o.price)}</strong></span>
                 </div>
                 <div class="flex items-center gap-2 mt-2 text-[11px]">${o.stockLine || ''}</div>
                 ${chips ? `<div class="flex flex-wrap gap-1 mt-1.5">${chips}</div>` : ''}

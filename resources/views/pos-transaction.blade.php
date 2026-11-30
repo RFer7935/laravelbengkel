@@ -859,7 +859,8 @@
                     // R6: accessor Product::image_url (ikut $appends) -> gambar katalog & keranjang
                     image_url: p.image_url || '',
                     image_path: p.image_path || '',
-                    buyPrice: 0, // HPP hidden for kasir
+                    buyPrice: 0, // dipakai hitungan lain; modal tampilan ada di `modal`
+                    modal: (p.hpp !== undefined && p.hpp !== null && p.hpp !== '') ? (parseFloat(p.hpp) || 0) : null, // K74: Harga Modal asli (kasir berhak)
                     t1: parseFloat(p.price_tier_1) || 0,
                     t2: parseFloat(p.price_tier_2) || 0,
                     t3: parseFloat(p.price_tier_3) || 0,
@@ -2194,6 +2195,7 @@
                     <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
                     <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
                     <td class="px-2 py-2">${escHtml(p.brand || '-')}</td>
+                    <td class="px-2 py-2 text-right">${p.modal !== null && p.modal !== undefined ? num(p.modal) : '-'}</td><!-- K74: Harga Modal asli -->
                     <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
                     <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
                     ${whCells}
@@ -2204,7 +2206,7 @@
             }).join('');
             box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
+                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('Harga Modal', true)}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
                 </tr></thead>
                 <tbody>${rows}</tbody></table>`;
         }
@@ -2279,7 +2281,7 @@
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
-                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, price: p.t1, stockLine, chips, isService: p.isService,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService,
             });
         }
 
@@ -2348,8 +2350,10 @@
                                 <img src="${imgUrl}" alt="${item.product.name}" class="h-full object-contain rounded">
                             </div>
                             <div class="text-left min-w-0">
-                                <input type="text" value="${customName}" oninput="updateCustomPrintName(${index}, this.value)"
-                                    class="text-xs font-bold text-slate-800 leading-tight max-w-[130px] bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">
+                                <!-- K74: nama penuh terlihat (membungkus ke bawah), bukan input satu baris yang terpotong -->
+                                <textarea rows="${Math.max(1, Math.ceil(String(customName).length / 20))}" oninput="updateCustomPrintName(${index}, this.value); this.style.height='auto'; this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()"
+                                    style="width:130px;resize:none;overflow:hidden"
+                                    class="block text-xs font-bold text-slate-800 leading-tight bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">${String(customName).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
                                  <span class="text-[9px] text-slate-400 font-semibold block mt-0.5">
                                      @ <span class="text-[9px] font-semibold text-slate-400">${formatRp(item.price)}</span>
                                  </span>
