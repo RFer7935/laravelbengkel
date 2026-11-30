@@ -28,13 +28,13 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <span>Dari:</span>
-                        <input type="date" id="fs-from" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        <input type="date" id="fs-from" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
                     </label>
                     <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <span>Sampai:</span>
-                        <input type="date" id="fs-to" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        <input type="date" id="fs-to" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
                     </label>
-                    <button type="button" onclick="loadActiveTab()" class="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Terapkan</button>
+                    <button type="button" onclick="loadActiveTab()" class="bg-emerald-600 text-white px-4 py-1.5 max-lg:min-h-8 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Terapkan</button>
                     <span id="fs-period-text" class="text-xs text-slate-400 font-medium"></span>
                 </div>
             </div>

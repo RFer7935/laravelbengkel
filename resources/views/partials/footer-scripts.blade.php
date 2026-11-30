@@ -23,6 +23,12 @@
         }).then((result) => result.isConfirmed);
     };
 
+    // HP portrait: bawah (tidak menutup header). Desktop & HP landscape: atas-tengah, jauh dari pencarian/kategori/Riwayat Terakhir.
+    window.toastPosition = function() {
+        const landscapePhone = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+        return window.innerWidth < 1024 && !landscapePhone ? 'bottom' : 'top';
+    };
+
     window.SwalToast = function(param1, param2) {
         let icon = 'info';
         let title = '';
@@ -50,9 +56,9 @@
 
         const Toast = Swal.mixin({
             toast: true,
-            position: window.innerWidth < 1024 ? 'bottom' : 'top-end', // HP: jangan menutup tombol menu & header
+            position: window.toastPosition(),
             showConfirmButton: false,
-            timer: 3000,
+            timer: 2200,
             timerProgressBar: true,
             customClass: {
                 popup: 'rounded-2xl shadow-xl font-sans text-xs'

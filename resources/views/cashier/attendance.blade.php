@@ -190,10 +190,10 @@
             const buttons = row.querySelectorAll('.status-btn');
             buttons.forEach(btn => {
                 const bs = btn.getAttribute('data-status');
-                btn.className = 'status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+                btn.className = 'status-btn px-3 py-1.5 max-lg:min-h-8 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
                 if (bs === status) {
                     const colors = { Hadir: 'bg-[#12A26A] text-white shadow-sm', Sakit: 'bg-amber-500 text-white shadow-sm', Izin: 'bg-sky-500 text-white shadow-sm', Alfa: 'bg-rose-500 text-white shadow-sm' };
-                    btn.className = `status-btn px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${colors[status] || ''}`;
+                    btn.className = `status-btn px-3 py-1.5 max-lg:min-h-8 text-xs font-bold rounded-lg transition-all ${colors[status] || ''}`;
                 }
             });
             const label = document.getElementById(`status-label-${employeeId}`);
@@ -237,7 +237,7 @@
                 </div>
                  <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
                     ${['Hadir','Izin','Sakit','Alfa'].map(s => `
-                        <button onclick="window.setStatus(${emp.id}, '${s}')" class="status-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="${s}">${s}</button>
+                        <button onclick="window.setStatus(${emp.id}, '${s}')" class="status-btn px-3 py-1.5 max-lg:min-h-8 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="${s}">${s}</button>
                     `).join('')}
                     <span id="status-label-${emp.id}" class="text-[10px] font-semibold text-slate-400">Belum diisi</span>
                 </div>

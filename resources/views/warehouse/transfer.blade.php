@@ -28,8 +28,8 @@
                         <div class="mt-2 flex flex-wrap gap-2 items-center justify-between text-[11px] text-slate-500">
                             <span id="prod_page_info"></span>
                             <span class="flex gap-2">
-                                <button type="button" id="prod_prev" onclick="searchProducts(prodPage - 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40" disabled>Sebelumnya</button>
-                                <button type="button" id="prod_next" onclick="searchProducts(prodPage + 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40" disabled>Berikutnya</button>
+                                <button type="button" id="prod_prev" onclick="searchProducts(prodPage - 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40 max-lg:min-h-8" disabled>Sebelumnya</button>
+                                <button type="button" id="prod_next" onclick="searchProducts(prodPage + 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40 max-lg:min-h-8" disabled>Berikutnya</button>
                             </span>
                         </div>
                     </div>
