@@ -50,7 +50,7 @@
 
         const Toast = Swal.mixin({
             toast: true,
-            position: 'top-end',
+            position: window.innerWidth < 1024 ? 'bottom' : 'top-end', // HP: jangan menutup tombol menu & header
             showConfirmButton: false,
             timer: 3000,
             timerProgressBar: true,
