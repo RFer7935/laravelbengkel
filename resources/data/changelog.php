@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.11.30.3',
+        'date' => '2026-11-30',
+        'items' => [
+            'Tampilan di HP (tegak dan miring), tablet, dan PC dirapikan di semua halaman: tidak ada lagi tombol atau tulisan yang terpotong, dan jendela isian bisa digulir sampai tombol Simpan.',
+            'Kasir di HP: total belanja tidak lagi menimpa pilihan kasir/montir, kartu produk lebih lega, dan tombol lebih mudah disentuh.',
+            'Lokasi Rak Gudang di Master Data kini bisa dicari dan disaring per gudang, dengan halaman bernomor.',
+            'Foto rak di Cari Barang dan Detail produk kini sesuai rak di tiap gudang (bukan foto produk); gudang tanpa foto rak menampilkan "Tidak ada foto".',
+        ],
+    ],
+    [
         'version' => 'v2026.11.30.2',
         'date' => '2026-11-30',
         'items' => [
