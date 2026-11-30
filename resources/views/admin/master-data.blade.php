@@ -94,13 +94,13 @@
 
             <!-- Master Import Result Modal -->
             <div id="master-import-result-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMasterImportResult()">
-                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-100">
+                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100">
                     <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-800">Hasil Impor</h3>
                             <p id="import-result-summary" class="text-xs text-slate-500 mt-0.5"></p>
                         </div>
-                        <button onclick="closeMasterImportResult()" class="text-slate-400 hover:text-slate-600">✕</button>
+                        <button onclick="closeMasterImportResult()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600">✕</button>
                     </div>
                     <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
                         <div id="import-result-counts" class="grid grid-cols-3 gap-3"></div>
@@ -131,7 +131,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
-                                <button type="button" onclick="deleteAllLookup('categories', 'Kategori')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
+                                <button type="button" onclick="deleteAllLookup('categories', 'Kategori')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-sm:min-h-[32px] max-sm:px-2 cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -157,7 +157,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
-                                <button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
+                                <button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-sm:min-h-[32px] max-sm:px-2 cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <ul id="list-brand" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
@@ -172,7 +172,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
-                                <button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline cursor-pointer">Hapus semua</button>
+                                <button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-sm:min-h-[32px] max-sm:px-2 cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <ul id="list-unit" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
@@ -300,7 +300,7 @@
                             <!-- Nama -->
                             <div class="sm:col-span-2">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Produk</label>
-                                <input type="text" id="prod-name" placeholder="Misal: Oli Shell Advance Ultra 10W-40" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <textarea id="prod-name" rows="1" onkeydown="if(event.key==='Enter')event.preventDefault()" placeholder="Misal: Oli Shell Advance Ultra 10W-40" required class="w-full block resize-none [field-sizing:content] break-words px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all"></textarea>
                             </div>
                             <!-- SKU -->
                             <div>
@@ -663,13 +663,13 @@
 
     <!-- E3: Barcode Manager Modal for multi-barcode management -->
     <div id="barcode-manager-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBarcodeManager()">
-        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0">
                 <div>
                     <h4 id="bm-modal-title" class="text-sm font-bold text-slate-800">Kelola Barcode</h4>
                     <p class="text-xs text-slate-500 font-medium mt-0.5" id="bm-modal-subtitle">Produk</p>
                 </div>
-                <button onclick="closeBarcodeManager()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeBarcodeManager()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -695,13 +695,13 @@
 
     <!-- D14: Barcode Clash Resolution Modal (shown after an import with clashes) -->
     <div id="barcode-clash-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBarcodeClashModal()">
-        <div class="w-full max-w-2xl bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+        <div class="w-full max-w-2xl bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0">
                 <div>
                     <h4 id="clash-modal-title" class="text-sm font-bold text-slate-800">Barcode Bertindih</h4>
                     <p class="text-xs text-slate-500 font-medium mt-0.5">Beberapa barcode sudah dimiliki oleh produk lain. Pilih tujuan tiap barcode.</p>
                 </div>
-                <button onclick="closeBarcodeClashModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeBarcodeClashModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -733,10 +733,10 @@
 
     <!-- 3. Image Lightbox Modal (Revisi #9) -->
     <div id="image-preview-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4" onclick="closeImagePreviewModal()">
-        <div class="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 flex flex-col items-center" onclick="event.stopPropagation()">
+        <div class="relative max-w-3xl w-full bg-white rounded-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col items-center" onclick="event.stopPropagation()">
             <div class="w-full px-6 py-4 bg-white border-b border-slate-100 flex justify-between items-center">
                 <h4 id="preview-modal-title" class="text-sm font-bold text-slate-800 truncate max-w-md">Foto Produk</h4>
-                <button onclick="closeImagePreviewModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeImagePreviewModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -748,13 +748,13 @@
 
     <!-- 4. Product Notes Modal (Revisi #7) -->
     <div id="product-notes-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeNotesModal()">
-        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
                 <div>
                     <h4 class="text-sm font-bold text-slate-800">Catatan Produk</h4>
                     <p class="text-xs text-slate-500 font-medium mt-0.5" id="notes-modal-subtitle">Produk</p>
                 </div>
-                <button onclick="closeNotesModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeNotesModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -787,17 +787,17 @@
 
     <!-- 5. Product Audit Log Modal (Revisi #18) -->
     <div id="product-log-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6" onclick="if(event.target===this)closeLogModal()">
-        <div class="w-full max-w-lg sm:max-w-xl md:max-w-2xl bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden mx-auto my-auto relative transform transition-all max-h-[90vh] flex flex-col" onclick="event.stopPropagation()">
+        <div class="w-full max-w-lg sm:max-w-xl md:max-w-2xl bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden mx-auto my-auto relative transform transition-all max-h-[calc(100dvh-2rem)] flex flex-col" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100 shrink-0 bg-white">
                 <div>
                     <h4 class="text-sm font-bold text-slate-800">Riwayat Aktivitas Produk</h4>
                     <p class="text-xs text-slate-500 font-medium mt-0.5" id="log-modal-subtitle">Produk</p>
                 </div>
-                <button onclick="closeLogModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-full hover:bg-slate-100 transition-colors">
+                <button onclick="closeLogModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1.5 rounded-full hover:bg-slate-100 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
-            <div id="log-list" class="overflow-y-auto px-6 py-4 space-y-0 flex-1 min-h-[200px]">
+            <div id="log-list" class="overflow-y-auto px-6 py-4 space-y-0 flex-1 min-h-0">
                 <div class="text-center text-sm text-slate-400 py-8">Memuat riwayat...</div>
             </div>
         </div>
@@ -805,10 +805,10 @@
 
     <!-- 6. Edit Rack Modal (Revisi #8 & #9 Full Rack CRUD & Image) -->
     <div id="rack-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeRackEditModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Edit Lokasi Rak Gudang</h4>
-                <button onclick="closeRackEditModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeRackEditModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -845,10 +845,10 @@
 
     <!-- 7. Edit Category Modal -->
     <div id="category-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeCategoryEditModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Edit Kategori Barang</h4>
-                <button onclick="closeCategoryEditModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeCategoryEditModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -872,10 +872,10 @@
 
     <!-- 8. Edit Supplier Modal -->
     <div id="supplier-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSupplierEditModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Edit Supplier Produk</h4>
-                <button onclick="closeSupplierEditModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeSupplierEditModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -907,10 +907,10 @@
 
     <!-- 9. Add Category Modal -->
     <div id="category-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeCategoryAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Kategori Barang</h4>
-                <button onclick="closeCategoryAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeCategoryAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -933,10 +933,10 @@
 
     <!-- 10. Add Rack Modal -->
     <div id="rack-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeRackAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Lokasi Rak Gudang</h4>
-                <button onclick="closeRackAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeRackAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -969,10 +969,10 @@
 
     <!-- 11. Add Supplier Modal -->
     <div id="supplier-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSupplierAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Supplier Produk</h4>
-                <button onclick="closeSupplierAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeSupplierAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -1008,10 +1008,10 @@
 
     <!-- 12. Add Brand Modal -->
     <div id="brand-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBrandAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Merk / Brand Baru</h4>
-                <button onclick="closeBrandAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeBrandAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -1030,10 +1030,10 @@
 
     <!-- 13. Add Unit Modal -->
     <div id="unit-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeUnitAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Satuan Barang Baru</h4>
-                <button onclick="closeUnitAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeUnitAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -1056,10 +1056,10 @@
     
     <!-- 14. Add Motorcycle Type Modal -->
     <div id="motorcycle-type-add-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMotorcycleTypeAddModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Tipe Motor Baru</h4>
-                <button onclick="closeMotorcycleTypeAddModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeMotorcycleTypeAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 50 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -1084,10 +1084,10 @@
 
     <!-- 15. Edit Motorcycle Type Modal -->
     <div id="motorcycle-type-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeMotorcycleTypeEditModal()">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden p-6 space-y-5" onclick="event.stopPropagation()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ubah Tipe Motor</h4>
-                <button onclick="closeMotorcycleTypeEditModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeMotorcycleTypeEditModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 50 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -1510,17 +1510,17 @@
                         const imgUrl = item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '');
                         imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer" title="Lihat Foto Rak">Foto</button>`;
                     }
-                    editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
+                    editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 } else {
-                    editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline mr-1 cursor-pointer">Ubah</button>`;
+                    editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 }
                 const entityName = (listId === 'list-rak' && item.entity) ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity.name})</span>` : '';
                 return `<li class="py-2.5 flex justify-between items-center">
-                    <span class="truncate max-w-[170px]">${item[field]}${entityName}</span>
-                    <div class="flex items-center gap-1.5">
+                    <span class="break-words min-w-0 max-w-[170px]">${item[field]}${entityName}</span>
+                    <div class="flex items-center gap-1.5 max-sm:gap-3">
                         ${imgHtml}
                         ${editHtml}
-                        <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>
+                        <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2 cursor-pointer">Hapus</button>
                     </div>
                 </li>`;
             }).join('');
@@ -1541,7 +1541,7 @@
                     return `<tr data-id="${id}">
                         <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
                         <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-kategori', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5 max-sm:gap-3"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Ubah</button><button onclick="deleteLookup('list-kategori', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
@@ -1558,7 +1558,7 @@
                                 <div class="text-slate-400 mt-0.5">${photoBtn}</div>
                             </div>
                         </td>
-                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-sm:gap-3"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Hapus</button></div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
                     const nameText = item.name || '-';
@@ -1574,7 +1574,7 @@
                                 <div class="text-slate-400 text-[11px] truncate mt-0.5">${addressText}</div>
                             </div>
                         </td>
-                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-sm:gap-3"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-sm:min-h-[32px] max-sm:px-2">Hapus</button></div></td>
                     </tr>`;
                 }
                 return '';
