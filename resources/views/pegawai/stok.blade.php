@@ -1,9 +1,9 @@
 @include('partials.head', ['title' => 'Cek Stok - Bengkel Pro'])
 
-<body class="h-full bg-slate-50 flex flex-col">
-    @include('partials.header-pegawai', ['title' => 'Cek Stok'])
-    <div class="flex flex-1 overflow-hidden">
-        @include('partials.sidebar-pegawai', ['active' => 'stok'])
+<body class="h-full bg-slate-50 flex overflow-hidden">
+    @include('partials.sidebar-pegawai', ['active' => 'stok'])
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+        @include('partials.header-pegawai', ['title' => 'Cek Stok'])
         <main class="flex-1 overflow-y-auto bg-slate-50 flex items-start min-h-0 relative">
             <!-- Background Blur Decorative Elements -->
             <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -13,12 +13,12 @@
             </div>
 
             <!-- Main Card -->
-            <div class="relative z-10 w-full max-w-6xl mx-4 bg-white/95 rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_rgba(15,23,42,0.06)] backdrop-blur-md p-6">
+            <div class="relative z-10 w-full min-w-0 max-w-6xl mx-3 sm:mx-4 bg-white/95 rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_rgba(15,23,42,0.06)] backdrop-blur-md p-4 sm:p-6">
                 
                 <!-- Title and Actions -->
-                <div class="flex items-center justify-between mb-6">
-                    <div>
-                        <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-1">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight mb-1">
                             Cek Stok Produk
                         </h2>
                         <p class="text-sm text-slate-500">Stok tersedia per produk (read-only — tidak ada data HPP yang ditampilkan)</p>
@@ -28,7 +28,7 @@
                         <input type="text" id="stok-search" placeholder="Cari produk / SKU..."
                                class="hidden w-48 px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 bg-slate-50">
                         <button type="button" id="refresh-stok"
-                        class="p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
+                        class="shrink-0 p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
                         title="Refresh data">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2L20 10V6a4 4 0 00-4-4H5a4 4 0 00-4 4v4h4.416a2 2 0 011.977 1.357l1.85 4.624a3 3 0 001.496 1.857l1.388.56a2 2 0 001.94 0l.56-.23a2 2 0 011.94 0l.56.23a3 3 0 001.496-1.857l1.85-4.624A2 2 0 0015.582 9H20a4 4 0 004-4V4a4 4 0 00-4-4H9a4 4 0 00-4 4v5h4.416" />

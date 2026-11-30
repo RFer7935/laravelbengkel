@@ -2,17 +2,17 @@
 <header class="bg-white border-b border-slate-100 pl-16 pr-4 sm:pr-8 lg:px-8 py-5 flex items-center justify-between gap-3 shrink-0">
     <!-- Date Title / POS Title -->
     @if(isset($is_pos) && $is_pos)
-    <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Point of Sale</h1>
+    <h1 class="whitespace-nowrap text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">Point of Sale</h1>
     @else
-    <div class="min-w-0 truncate text-slate-600 font-semibold text-sm header-date-text">
+    <div class="min-w-0 text-slate-600 font-semibold text-sm max-sm:text-xs leading-tight header-date-text">
         {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d F Y') }}
     </div>
     @endif
 
     @if(isset($is_pos) && $is_pos)
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
         <!-- DateTime badge -->
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold select-none border border-slate-200/40">
+        <div class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold select-none border border-slate-200/40">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75" />
             </svg>
@@ -20,11 +20,11 @@
         </div>
 
         <!-- Last History Button -->
-        <button class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/15 cursor-pointer">
+        <button aria-label="Riwayat Terakhir" class="inline-flex shrink-0 items-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl bg-[#005D3F] hover:bg-[#004A32] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/15 cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
             </svg>
-            <span>Riwayat Terakhir</span>
+            <span class="max-sm:sr-only whitespace-nowrap">Riwayat Terakhir</span>
         </button>
     </div>
     @else
