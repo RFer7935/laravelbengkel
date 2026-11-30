@@ -75,8 +75,8 @@
             <!-- Split Layout -->
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
                 
-                <!-- Left: User Accounts Management (Col Span 2) -->
-                <div class="xl:col-span-2 space-y-6" data-tab-panel="akun">
+                <!-- Left: User Accounts Management (Col Span 3, full width) -->
+                <div class="xl:col-span-3 space-y-6" data-tab-panel="akun">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
                         <div class="flex justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
