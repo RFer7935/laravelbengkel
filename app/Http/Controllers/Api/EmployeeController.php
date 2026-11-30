@@ -73,11 +73,18 @@ class EmployeeController extends Controller
             'base_salary'       => 'required|numeric|min:0',
             'commission_percent'=> 'required|numeric|min:0|max:100',
             'is_active'         => 'boolean',
+            'user_id'           => $this->userIdRule(),
         ]);
 
         $employee = Employee::create($validated);
 
         return response()->json($employee, 201);
+    }
+
+    // Satu akun login hanya boleh dipakai satu pegawai (pegawai terhapus tidak dihitung).
+    private function userIdRule(?int $ignoreId = null): array
+    {
+        return ['nullable', 'exists:users,id', \Illuminate\Validation\Rule::unique('employees', 'user_id')->whereNull('deleted_at')->ignore($ignoreId)];
     }
 
     public function show(Employee $employee): JsonResponse
@@ -97,6 +104,7 @@ class EmployeeController extends Controller
             'base_salary'       => 'numeric|min:0',
             'commission_percent'=> 'numeric|min:0|max:100',
             'is_active'         => 'boolean',
+            'user_id'           => $this->userIdRule($employee->id),
         ]);
 
         $employee->update($validated);
@@ -116,6 +124,8 @@ class EmployeeController extends Controller
             ], 422);
         }
 
+        // Lepas akun login agar bisa dihubungkan ke pegawai lain.
+        $employee->update(['user_id' => null]);
         $employee->delete();
 
         return response()->json(['message' => 'Pegawai berhasil dihapus.']);
@@ -138,7 +148,7 @@ class EmployeeController extends Controller
             'yearly' => $now->copy()->startOfYear(),
         };
 
-        $employees = Employee::where('is_active', true)->orderBy('name')->get();
+        $employees = Employee::with('user:id,username')->where('is_active', true)->orderBy('name')->get();
 
         $result = $employees->map(function ($emp) use ($dateFrom, $period) {
             $attendances = $emp->attendances()
@@ -168,6 +178,8 @@ class EmployeeController extends Controller
                 'base_salary'       => (float) $emp->base_salary,
                 'commission_percent'=> (float) $emp->commission_percent,
                 'is_active'         => $emp->is_active,
+                'user_id'           => $emp->user_id,
+                'username'          => $emp->user?->username,
                 'total_kasbon'      => $emp->total_kasbon,
                 'total_debt'        => $emp->total_debt,
                 'attendance'        => [

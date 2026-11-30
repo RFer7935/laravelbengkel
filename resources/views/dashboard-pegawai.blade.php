@@ -15,7 +15,7 @@
             <div id="pegawai-not-linked" class="hidden">
                 <div class="bg-amber-50 border border-amber-200 rounded-3xl p-6 shadow-sm text-center">
                     <h3 class="text-lg font-bold text-amber-800 mb-2">Akun belum terhubung</h3>
-                    <p class="text-amber-700 text-sm">Akun ini belum terhubung ke data pegawai. Hubungi admin untuk mengaitkan pegawai ke akun Anda.</p>
+                    <p class="text-amber-700 text-sm">Akun ini belum dihubungkan ke data pegawai. Minta admin menghubungkannya di Pegawai &amp; Payroll atau Pengaturan → Akun Pengguna.</p>
                 </div>
             </div>
             <div id="pegawai-data" class="hidden space-y-8">
@@ -148,7 +148,8 @@
                 const res = await fetch('/api/me/employee', { headers: { 'Accept': 'application/json' } });
                 const employee = await res.json();
 
-                if (!employee || employee === null) {
+                // Belum terhubung: server mengirim null / {} (tanpa id).
+                if (!employee || !employee.id) {
                     notLinked.classList.remove('hidden');
                     return;
                 }
