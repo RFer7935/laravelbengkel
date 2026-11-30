@@ -1,6 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
-@php $PT = \App\Support\PriceTiers::all(); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -1109,7 +1109,7 @@
     <!-- JS Master Data — API Backed (MySQL) -->
     <script>
         const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
-        const CAN_SEE_HPP = @json((bool) auth()->user()?->hasRole('super_admin')); // K74: kolom Harga Modal
+        const CAN_SEE_HPP = @json($canSeeHpp); // K74: kolom Harga Modal
         // CSRF token for all AJAX calls
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const apiHeaders = {

@@ -2019,11 +2019,12 @@ class WarehouseController extends Controller
         }
         $costBatches = $costQuery->groupBy('product_id')->get()->keyBy('product_id');
 
+        $canHpp = Product::hppVisibleTo(auth()->user());
         $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes', 'racks.rack:id,code', 'racks.warehouse:id,code'])
             ->where('product_type', 'product')
             ->orderBy('name')
             ->get()
-            ->map(function ($p) use ($activeWarehouseId, $costBatches) {
+            ->map(function ($p) use ($activeWarehouseId, $costBatches, $canHpp) {
                 // D7: stok dari agregat $costBatches (sudah per gudang aktif) -> tanpa query per produk.
                 $stock = (float) ($costBatches[$p->id]->qty_total ?? 0);
 
@@ -2054,7 +2055,7 @@ class WarehouseController extends Controller
                     // C31/D8: both cost and selling value
                     'cost_value'       => round($costTotal, 2),
                     'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),
-                ];
+                ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []); // K74: modal asli hanya peran berhak
             });
 
         $summary = [
@@ -2181,6 +2182,7 @@ class WarehouseController extends Controller
         $products = $products->orderBy('name')->limit(50)->get();
         // K46: stok+rak semua gudang tanpa query per produk.
         Product::preloadPageContext($products->pluck('id')->all());
+        $canHpp = Product::hppVisibleTo($request->user());
         try {
             $products = $products->map(fn($p) => [
                 'id'               => $p->id,
@@ -2207,7 +2209,7 @@ class WarehouseController extends Controller
                 'stock_breakdown'  => $p->stock_breakdown,
                 'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
-            ])->all();
+            ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []))->all(); // K74: modal asli hanya peran berhak
         } finally {
             Product::$pageCtx = null;
         }

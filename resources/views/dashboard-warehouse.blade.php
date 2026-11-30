@@ -655,7 +655,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
                 <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}</div></td>
-                <td class="px-3 py-2 text-right whitespace-nowrap text-slate-400">-</td><!-- K74: Harga Modal tidak ditampilkan ke gudang -->
+                <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
             </tr>`;
@@ -746,7 +746,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             ${renderProductSummary({
                 imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand,
-                barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, price: p.price, stockLine,
+                barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, price: p.price, stockLine,
                 chips: productChipsFromBreakdown(p.stock_breakdown, activeEntityId),
             })}
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">

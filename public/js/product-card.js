@@ -16,7 +16,7 @@
         return `<div class="flex gap-3">
             ${o.imgHtml || ''}
             <div class="flex-1 min-w-0">
-                <h4 class="text-sm font-bold text-slate-800 truncate">${esc(o.name)}</h4>
+                <h4 class="text-sm font-bold text-slate-800 break-words">${esc(o.name)}</h4>
                 <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
                     <span class="font-mono font-bold text-slate-700">${esc(o.sku || '-')}</span>
                     <span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.category || 'Umum')}</span>

@@ -590,7 +590,14 @@ class ProductController extends Controller
             return $data;
         }
 
-        return $this->stripSensitive($data);
+        // Modal asli (hpp tingkat atas) boleh untuk kasir/gudang; biaya batch, pemasok, dan hpp varian tetap dibuang.
+        $hpp = $data['hpp'] ?? null;
+        $data = $this->stripSensitive($data);
+        if (Product::hppVisibleTo($request?->user())) {
+            $data['hpp'] = $hpp;
+        }
+
+        return $data;
     }
 
     private function safeProducts($products, ?Request $request = null): array
