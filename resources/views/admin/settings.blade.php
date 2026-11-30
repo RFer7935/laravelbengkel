@@ -30,8 +30,8 @@
 
             <!-- Tab Navigation (B2-6c) -->
             <nav id="settings-tabs" class="flex -mx-8 sm:-mx-6 md:mx-0 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden shrink-0">
-                <div class="px-4 py-3 overflow-x-auto">
-                    <div class="flex gap-2 min-w-max">
+                <div class="px-4 py-3 w-full">
+                    <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="switchTab('akun')" data-tab="akun"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             bg-emerald-50 text-emerald-700 border border-emerald-200">Akun Pengguna</button>
@@ -81,9 +81,9 @@
                 <!-- Left: User Accounts Management (Col Span 3, full width) -->
                 <div class="xl:col-span-3 space-y-6" data-tab-panel="akun">
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
-                        <div class="flex justify-between items-center border-b border-slate-50 pb-4">
+                        <div class="flex flex-wrap gap-3 justify-between items-center border-b border-slate-50 pb-4">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Manajemen Akun Pengguna</h3>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" id="btn-copy-selected-users" onclick="copySelectedUserRows()" disabled
                                     class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                                     Salin Baris Terpilih
@@ -132,12 +132,12 @@
 
             <!-- Full Width Section: Entity / Pemilik Management (M1-1) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
@@ -172,12 +172,12 @@
 
             <!-- Full Width Section: Chart of Accounts (M10) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="akun-akuntansi">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Akun Akuntansi (Chart of Accounts)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar akun untuk Buku Besar, Neraca Saldo, dan Laporan SPT. Mengikuti standar Daftar Akun/Perkiraan resmi (8 grup, hierarki Header/Detail).</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-coa" onclick="copySelectedCoaRows()" disabled
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
@@ -232,7 +232,7 @@
 
             <!-- Full Width Section: Pajak (PPN) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="pajak">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Pajak (PPN)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Tarif pajak global dipakai kalkulasi POS (mode Exclude/Include) dan laporan pajak akuntansi. Berlaku untuk transaksi baru; transaksi lama tetap pakai tarif saat itu.</p>
@@ -266,7 +266,7 @@
             </section>
             <!-- Pengaturan Tier Harga (K39) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="tier-harga">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pengaturan Tier Harga</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Ubah nama tier dan nonaktifkan tier 2-4 yang tidak dipakai. Tier 1 selalu aktif (harga jual dasar).</p>
@@ -276,10 +276,10 @@
                 <div class="p-6 space-y-3 max-w-xl">
                     @foreach(\App\Support\PriceTiers::all() as $t)
                     <div class="flex items-center gap-3">
-                        <span class="w-14 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tier {{ $t['tier'] }}</span>
+                        <span class="w-14 shrink-0 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tier {{ $t['tier'] }}</span>
                         <input type="text" id="tier-label-{{ $t['tier'] }}" maxlength="30" value="{{ $t['label'] }}"
-                            class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
-                        <label class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                            class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
+                        <label class="flex shrink-0 items-center gap-2 text-xs font-bold text-slate-600">
                             <input type="checkbox" id="tier-active-{{ $t['tier'] }}" @checked($t['active']) @disabled($t['tier'] === 1)> Aktif
                         </label>
                     </div>
@@ -318,26 +318,26 @@
                     <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nama toko</span>
                         <input type="text" id="rc-shop_name" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
                     <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Alamat</span>
-                        <input type="text" id="rc-address" maxlength="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
-                    <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Telepon</span>
-                        <input type="text" id="rc-phone" maxlength="40" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                        <textarea id="rc-address" rows="1" maxlength="120" onkeydown="if(event.key==='Enter')event.preventDefault()" class="resize-none [field-sizing:content] break-words mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></textarea></label>
+                    <label class="block col-span-2 md:col-span-1"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Telepon</span>
+                        <input type="text" id="rc-phone" maxlength="40" class="mt-1 w-full min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
                     <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baris bebas 1</span>
                         <input type="text" id="rc-line1" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
                     <label class="block "><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baris bebas 2</span>
                         <input type="text" id="rc-line2" maxlength="60" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
                     <label class="block col-span-2 md:col-span-3"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Teks kaki struk</span>
-                        <input type="text" id="rc-footer" maxlength="120" class="mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></label>
+                        <textarea id="rc-footer" rows="1" maxlength="120" onkeydown="if(event.key==='Enter')event.preventDefault()" class="resize-none [field-sizing:content] break-words mt-1 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"></textarea></label>
                     <p class="col-span-2 md:col-span-3 text-[11px] text-slate-400 font-medium">Lebar isi tidak boleh melebihi lebar kertas. Atur kertas di driver printer Windows ke 58 mm, margin browser "None", skala 100%. Lihat docs/PRINTER-HPRT-TP806.md.</p>
                 </div>
             </section>
             <!-- Broadcast Pengumuman System (Revisi #11) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden p-6 space-y-6" data-tab-panel="pengumuman">
-                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                <div class="flex flex-wrap gap-3 justify-between items-center border-b border-slate-100 pb-4">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Broadcast Pengumuman Sistem</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kirim pengumuman berjalan ke seluruh layar pengguna (Gudang, Kasir, Staf).</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-announcements" onclick="copySelectedAnnouncementRows()" disabled
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
@@ -372,12 +372,12 @@
 
             <!-- Full Width Section: Permission Matrix (Revisi #5) -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="hak-akses">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-permissions" onclick="copySelectedPermissionRows()" disabled
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
@@ -412,12 +412,12 @@
 
             <!-- Full Width Section: Audit Logs -->
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="log-audit">
-                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Audit Aktivitas Keamanan</h3>
                         <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Riwayat jejak aktivitas krusial pengguna di sistem. Data bersifat tidak dapat diubah.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-audit" onclick="copySelectedAuditRows()" disabled
                             class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed transition-all">
                             Salin Baris Terpilih
@@ -545,10 +545,10 @@
          </div>
      <!-- Announcement Modal (Revisi #11) -->
     <div id="announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
+        <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <div class="flex justify-between items-center px-6 py-4 border-b border-slate-100">
                 <h4 class="text-sm font-bold text-slate-800" id="announcement-modal-title">Buat Broadcast Pengumuman</h4>
-                <button onclick="closeAnnouncementModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button onclick="closeAnnouncementModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -591,10 +591,10 @@
 
     <!-- User Form Modal -->
     <div id="user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             <div class="flex justify-between items-center border-b border-slate-50 pb-3">
                 <h4 class="text-base font-bold text-slate-800" id="modal-title">Tambah Pengguna Baru</h4>
-                <button onclick="closeUserModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeUserModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                     </svg>
@@ -663,10 +663,10 @@
 
     <!-- Entity Form Modal (M1-1) -->
     <div id="entity-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             <div class="flex justify-between items-center border-b border-slate-50 pb-3">
                 <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Gudang Baru</h4>
-                <button onclick="closeEntityModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeEntityModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                     </svg>
@@ -696,10 +696,10 @@
 
     <!-- COA Form Modal (M10) -->
     <div id="coa-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             <div class="flex justify-between items-center border-b border-slate-50 pb-3">
                 <h4 class="text-base font-bold text-slate-800" id="coa-modal-title">Tambah Akun Baru</h4>
-                <button onclick="closeCoaModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeCoaModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                     </svg>

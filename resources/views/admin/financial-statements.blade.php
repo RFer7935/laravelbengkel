@@ -40,7 +40,7 @@
             </div>
 
             <!-- Tab Buttons -->
-            <div class="shrink-0 flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
+            <div class="shrink-0 flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 flex-wrap gap-y-1 whitespace-nowrap">
                 <button onclick="switchTab('balance-sheet')" id="tab-btn-balance-sheet" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Neraca</button>
                 <button onclick="switchTab('income-statement')" id="tab-btn-income-statement" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Laba Rugi</button>
                 <button onclick="switchTab('equity-changes')" id="tab-btn-equity-changes" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Perubahan Ekuitas</button>

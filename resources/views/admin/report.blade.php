@@ -20,7 +20,7 @@
             </div>
 
             <!-- Tab Buttons -->
-            <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
+            <div class="flex border-b border-slate-200 gap-6 text-sm font-bold text-slate-400 flex-wrap gap-y-1 whitespace-nowrap">
                 <button onclick="switchTab('laba-rugi')" id="tab-btn-laba-rugi" class="pb-3 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">1. Laba / Rugi (Konsolidasi)</button>
                 <button onclick="switchTab('stok')" id="tab-btn-stok" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">2. Kondisi Stok Aktual</button>
                 <button onclick="switchTab('pegawai')" id="tab-btn-pegawai" class="pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">3. Performa & Komisi Pegawai</button>
@@ -70,7 +70,7 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
                             <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('labarugi-table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                                 Salin Tabel
                             </button>
                         </div>
@@ -130,7 +130,7 @@
                             </select>
                         </div>
                         <button type="button" onclick="loadSalesRecap()"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Refresh
                         </button>
                     </div>
@@ -159,7 +159,7 @@
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Pembelian per Supplier</h3>
                         <button type="button" onclick="loadPurchaseSummary()"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Refresh
                         </button>
                     </div>
@@ -206,7 +206,7 @@
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-4 flex justify-end">
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('stok-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
                     </div>
@@ -236,7 +236,7 @@
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Performa Kerja & Komisi</h3>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('pegawai-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
                     </div>
@@ -266,7 +266,7 @@
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Log Transaksi Void (Dibatalkan)</h3>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('void-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
                     </div>
@@ -299,11 +299,11 @@
             <div id="tab-content-akuntansi" class="hidden space-y-6">
 
                 <!-- Sub-tab navigation -->
-                <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400 overflow-x-auto whitespace-nowrap">
-                    <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
-                    <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
-                    <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
-                    <button onclick="switchSubTab('saldo-awal')" id="subtab-btn-saldo-awal" class="pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Saldo & Modal Awal</button>
+                <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-400 flex-wrap gap-y-1 whitespace-nowrap">
+                    <button onclick="switchSubTab('buku-besar')" id="subtab-btn-buku-besar" class="pb-2 max-sm:pt-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all">Buku Besar</button>
+                    <button onclick="switchSubTab('neraca-saldo')" id="subtab-btn-neraca-saldo" class="pb-2 max-sm:pt-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Neraca Saldo</button>
+                    <button onclick="switchSubTab('spt')" id="subtab-btn-spt" class="pb-2 max-sm:pt-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Laporan SPT</button>
+                    <button onclick="switchSubTab('saldo-awal')" id="subtab-btn-saldo-awal" class="pb-2 max-sm:pt-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all">Saldo & Modal Awal</button>
                 </div>
 
                 <!-- Sub-tab: BUKU BESAR -->
@@ -332,7 +332,7 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="text-[10px] text-slate-400 font-semibold">Buku Besar per Akun</span>
                             <button type="button" onclick="copyContainerTables('buku-besar-container')"
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                                 Salin Tabel
                             </button>
                         </div>
@@ -357,7 +357,7 @@
                             <button onclick="loadNeracaSaldo()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
                         <button type="button" onclick="copyContainerTables('neraca-saldo-container')"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Semua Tabel
                         </button>
                     </div>
@@ -378,7 +378,7 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="text-[10px] text-slate-400 font-semibold">Data untuk SPT Tahunan PPh Final PP 55/2022</span>
                             <button type="button" onclick="copyContainerTables('spt-container')"
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                                class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                                 Salin Semua Tabel
                             </button>
                         </div>
@@ -392,13 +392,13 @@
                 <div id="subtab-content-saldo-awal" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
                         <div class="flex flex-wrap items-center gap-3">
-                            <select id="entity-saldo" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                            <select id="entity-saldo" class="max-w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
                             <button onclick="loadSaldoAwal()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
                         </div>
                         <button type="button" onclick="copyContainerTables('saldo-awal-container')"
-                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
+                            class="px-3 py-1.5 max-sm:py-2.5 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Salin Tabel
                         </button>
                     </div>
@@ -959,12 +959,12 @@
                 const content = document.getElementById(`subtab-content-${t}`);
                 const btn = document.getElementById(`subtab-btn-${t}`);
                 if (content) content.classList.add('hidden');
-                if (btn) btn.className = 'pb-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
+                if (btn) btn.className = 'pb-2 max-sm:pt-2 border-b-2 border-transparent hover:text-slate-600 focus:outline-none transition-all';
             });
             const showContent = document.getElementById(`subtab-content-${tab}`);
             const showBtn = document.getElementById(`subtab-btn-${tab}`);
             if (showContent) showContent.classList.remove('hidden');
-            if (showBtn) showBtn.className = 'pb-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
+            if (showBtn) showBtn.className = 'pb-2 max-sm:pt-2 border-b-2 border-emerald-600 text-emerald-800 focus:outline-none transition-all font-bold';
 
             if (tab === 'buku-besar') loadAkunSelect();
             if (tab === 'neraca-saldo') loadNeracaSaldo();
@@ -1417,17 +1417,17 @@
             html += `
                 <div class="bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-2xl p-5 border border-emerald-200/50">
                     <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">Nilai Persediaan</span>
-                    <div class="text-xl font-extrabold text-emerald-800 mt-2">${formatRp(data.inventory_value || 0)}</div>
+                    <div class="text-xl font-extrabold text-emerald-800 mt-2 break-words">${formatRp(data.inventory_value || 0)}</div>
                     <p class="text-[10px] text-emerald-500 mt-1">Total stok aktif</p>
                 </div>
                 <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-5 border border-blue-200/50">
                     <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Estimasi Kas</span>
-                    <div class="text-xl font-extrabold text-blue-800 mt-2">${formatRp(data.cash_bank_balance || 0)}</div>
+                    <div class="text-xl font-extrabold text-blue-800 mt-2 break-words">${formatRp(data.cash_bank_balance || 0)}</div>
                     <p class="text-[10px] text-blue-500 mt-1">Saldo kas & bank (buku besar)</p>
                 </div>
                 <div class="bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-2xl p-5 border border-indigo-200/50">
                     <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">Estimasi Modal</span>
-                    <div class="text-xl font-extrabold text-indigo-800 mt-2">${formatRp(data.estimated_net_worth || 0)}</div>
+                    <div class="text-xl font-extrabold text-indigo-800 mt-2 break-words">${formatRp(data.estimated_net_worth || 0)}</div>
                     <p class="text-[10px] text-indigo-500 mt-1">Aset dikurangi kewajiban</p>
                 </div>
             `;
@@ -1439,11 +1439,11 @@
             if (!accounts || accounts.length === 0) {
                 return '<div class="text-[10px] text-slate-400">Tidak ada akun ekuitas.</div>';
             }
-            let html = '<div class="border-t border-slate-100 p-4"><h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Akun Modal / Ekuitas</h4><div class="grid gap-2">';
+            let html = '<div class="border-t border-slate-100 p-4"><h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Akun Modal / Ekuitas</h4><div class="grid grid-cols-1 gap-2">';
             accounts.forEach(a => {
-                html += `<div class="flex justify-between items-center px-4 py-2 bg-slate-50 rounded-xl">
-                    <span class="text-xs font-semibold text-slate-700">[${a.code}] ${a.name}</span>
-                    <span class="text-xs font-bold text-indigo-600">${a.normal_balance === 'credit' ? 'Kredit' : 'Debit'}</span>
+                html += `<div class="flex justify-between items-center gap-3 px-4 py-2 bg-slate-50 rounded-xl">
+                    <span class="min-w-0 break-words text-xs font-semibold text-slate-700">[${a.code}] ${a.name}</span>
+                    <span class="shrink-0 text-xs font-bold text-indigo-600">${a.normal_balance === 'credit' ? 'Kredit' : 'Debit'}</span>
                 </div>`;
             });
             html += '</div></div>';

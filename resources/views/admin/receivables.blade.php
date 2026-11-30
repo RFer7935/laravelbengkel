@@ -94,7 +94,7 @@
 
         <!-- Payment Modal -->
         <div id="payment-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 <h3 class="text-lg font-bold text-slate-800 mb-4" id="modal-title">Bayar Piutang</h3>
                 <div id="modal-content" class="space-y-4">
                 </div>
@@ -107,7 +107,7 @@
 
         <!-- Card Settlement Modal -->
         <div id="card-settlement-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 <h3 class="text-lg font-bold text-slate-800 mb-4" id="card-modal-title">Settlement Kartu Kredit</h3>
                 <div id="card-modal-content" class="space-y-4">
                 </div>
