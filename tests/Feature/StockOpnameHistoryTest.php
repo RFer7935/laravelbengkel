@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Entity;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\StockBatch;
@@ -34,6 +35,10 @@ class StockOpnameHistoryTest extends TestCase
 
         $gudangRole = Role::firstOrCreate(['name' => 'gudang'], ['name' => 'gudang', 'label' => 'Staf Gudang']);
         $kasirRole  = Role::firstOrCreate(['name' => 'kasir'], ['name' => 'kasir', 'label' => 'Kasir']);
+
+        // K92e: koreksi opname butuh hak batal_opname
+        $batal = Permission::firstOrCreate(['name' => 'batal_opname'], ['label' => 'Batalkan / Koreksi Stok Opname', 'group' => 'Hak Ubah & Batal']);
+        $gudangRole->permissions()->syncWithoutDetaching([$batal->id]);
 
         $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
         $this->kasirUser  = User::factory()->create(['role_id' => $kasirRole->id]);

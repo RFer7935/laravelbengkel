@@ -110,7 +110,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
             Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
             Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
-            Route::patch('/stock-opname-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateStockOpnameItem']);
+            Route::patch('/stock-opname-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateStockOpnameItem'])->middleware('role:permission:batal_opname'); // K92e
             // ═════ M9 Warehouse Enhanced ═════
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
             Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
