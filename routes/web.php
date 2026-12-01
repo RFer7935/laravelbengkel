@@ -102,7 +102,11 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
-            Route::patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']);
+            Route::middleware('role:permission:ubah_bon_masuk')->patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']); // K92c: gate ubah_bon_masuk
+            // K92c: ubah bon masuk + foto bon
+            Route::middleware('role:permission:ubah_bon_masuk')->put('/receiving/{receiving}', [\App\Http\Controllers\ReceivingEditController::class, 'update']);
+            Route::post('/receiving/{receiving}/attachments', [\App\Http\Controllers\ReceivingEditController::class, 'uploadAttachments']);
+            Route::middleware('role:permission:ubah_bon_masuk')->delete('/receiving-attachment/{attachment}', [\App\Http\Controllers\ReceivingEditController::class, 'deleteAttachment']);
             Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
             Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);

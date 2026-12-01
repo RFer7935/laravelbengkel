@@ -8,10 +8,14 @@
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Bar Header -->
-        @include('partials.header-warehouse', ['title' => 'Tambah Bon Masuk'])
+        @include('partials.header-warehouse', ['title' => request('edit') ? 'Ubah Bon Masuk' : 'Tambah Bon Masuk'])
 
         <!-- Content Body -->
         <div class="p-4 sm:p-8 space-y-6">
+
+            <div id="edit_banner" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl px-4 py-3 text-xs font-semibold">
+                Mode ubah bon. Stok, hutang supplier, dan jurnal ikut disesuaikan saat disimpan. Jumlah tidak boleh kurang dari yang sudah terjual/keluar, dan item yang stoknya sudah terpakai tidak bisa dihapus.
+            </div>
 
             <!-- Header Bon -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6 shrink-0">
@@ -106,8 +110,15 @@
                                 </button>
                             </div>
                          </div>
-                        <select id="prod_select" onchange="updateProductDetails()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
-                        </select>
+                        {{-- K92c: pencarian produk gaya POS (bukan dropdown). #prod_select = id produk terpilih (hidden). --}}
+                        <div class="relative" id="prod_picker">
+                            <input type="hidden" id="prod_select" value="">
+                            <input type="search" id="prod_search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="prod_results" aria-label="Cari produk"
+                                placeholder="Ketik nama / SKU / barcode, lalu Enter..."
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600">
+                            <ul id="prod_results" role="listbox" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-50"></ul>
+                            <div id="prod_hint" class="mt-1 text-[11px] text-slate-500 hidden"></div>
+                        </div>
                     </div>
 
                     <!-- 2. Qty Masuk -->
@@ -204,7 +215,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
-                           data-readonly-table="Draft bon sebelum disimpan; item yang sudah tersimpan dikoreksi lewat jalur koreksi per item (delta), bukan dari tabel ini.">
+                           data-readonly-table="Jumlah, harga dan potongan diubah lewat kolom input di tabel ini (dihitung ulang seketika); bon yang sudah tersimpan diubah lewat tombol Ubah di Daftar Bon Masuk.">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-3 py-4">No.</th>
@@ -228,6 +239,19 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <!-- K92c: Foto bon (boleh lebih dari satu) -->
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-4 shrink-0" id="foto_card">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Foto Bon</h3>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-all">
+                        <span>+ Tambah Foto</span>
+                        <input type="file" id="foto_input" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="onFotoPicked(this)">
+                    </label>
+                </div>
+                <p class="text-[11px] text-slate-400">JPG / PNG / WebP, maksimal 5 MB per foto (foto besar dikecilkan otomatis). Foto disimpan setelah bon disimpan.</p>
+                <div id="foto_list" class="flex flex-wrap gap-3"></div>
             </div>
 
             <!-- Footer Totals -->
@@ -285,6 +309,12 @@
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
+        // K92c
+        const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
+        const EDIT_ID = new URLSearchParams(location.search).get('edit');
+        let editReceiptNumber = null;
+        let fotoPending = [];      // File[] (sudah dikecilkan) yang menunggu bon disimpan
+        let fotoSaved = [];        // {id, url, name} milik bon yang sedang diubah
         // ── Global state ──
         let products = [];
         let suppliers = [];
@@ -359,8 +389,7 @@
 
                 // ── Populate selects ──
                 populateSelect('supplier_select', suppliers, 'Pilih Supplier');
-                populateSelect('prod_select', products, 'Cari produk di kotak di atas', prodLabel);
-                attachSelectSearch(document.getElementById('prod_select'), 'w-full mb-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600');
+                attachProductSearch();
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
 
                 // ── Warehouse buttons ──
@@ -404,7 +433,6 @@
             if (selectProductId) {
                 // produk baru/hasil edit: ambil data segarnya dari server, lalu bangun ulang pilihan
                 try { await fetchProducts(new URLSearchParams({ 'ids[]': selectProductId })); } catch (e) { console.error('muat produk:', e); }
-                populateSelect('prod_select', products, 'Cari produk di kotak di atas', prodLabel);
             }
             if (savedSupplier) {
                 const s = document.getElementById('supplier_select');
@@ -416,91 +444,132 @@
             const noBon = document.getElementById('no_bon');
             if (noBon && savedReceipt) noBon.value = savedReceipt;
             if (selectProductId) {
-                const prodSel = document.getElementById('prod_select');
-                if (prodSel) prodSel.value = selectProductId;
-                await updateProductDetails();
+                const p = products.find(x => x.id == selectProductId);
+                if (p) await pickProduct(p);
             }
         }
 
-        // G4/K31: search box for the product <select>: queries the server (name/alias/barcode/SKU).
-        // The <select> keeps its id/class/onchange; Enter picks the first match.
-        function attachSelectSearch(sel, boxClass) {
-            if (!sel || sel.dataset.searchAttached === '1') return null;
-            sel.dataset.searchAttached = '1';
-            const box = document.createElement('input');
-            box.type = 'search';
-            box.autocomplete = 'off';
-            box.placeholder = 'Cari nama / SKU / barcode...';
-            box.setAttribute('aria-label', 'Cari produk');
-            box.className = boxClass;
-            sel.parentNode.insertBefore(box, sel);
+        // K92c: pencarian produk gaya POS: kotak teks + daftar hasil (server: nama/alias/barcode/SKU, >= 2 huruf).
+        // Panah atas/bawah memilih baris, Enter memilih (barcode persis selalu di urutan pertama dari server), klik memilih.
+        let prodHits = [], prodActive = -1, prodSeq = 0, prodTimer = null, prodDirty = false;
 
-            // "Item not found" hint — shown when search yields zero matches
-            const hint = document.createElement('div');
-            hint.className = 'mt-1 text-[11px] text-slate-500';
-            hint.style.display = 'none';
-            sel.parentNode.insertBefore(hint, sel);
+        function prodBox() { return document.getElementById('prod_search'); }
 
-            let shownCount = 0;
-            const refreshHint = () => {
-                const q = box.value.trim();
-                // K34: tautan hanya saat pencarian kosong dan belum ada produk terpilih
-                if (q.length >= 2 && shownCount === 0 && !sel.value) {
-                    hint.style.display = 'block';
-                    hint.innerHTML = '';
-                    hint.appendChild(document.createTextNode('Item belum terdaftar. '));
-                    const link = document.createElement('a');
-                    link.href = '#';
-                    link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
-                    link.textContent = 'Buat item baru';
-                    link.onclick = function(e) {
-                        e.preventDefault();
-                        openNewItemModal({name: q});
-                        return false;
-                    };
-                    hint.appendChild(link);
-                } else {
-                    hint.style.display = 'none';
+        function closeProdResults() {
+            document.getElementById('prod_results').classList.add('hidden');
+            prodBox().setAttribute('aria-expanded', 'false');
+            prodActive = -1;
+        }
+
+        function renderProdResults() {
+            const ul = document.getElementById('prod_results');
+            ul.innerHTML = '';
+            prodHits.forEach((p, i) => {
+                const li = document.createElement('li');
+                li.setAttribute('role', 'option');
+                li.dataset.idx = i;
+                li.className = 'px-3 py-2 cursor-pointer text-xs ' + (i === prodActive ? 'bg-emerald-50' : 'hover:bg-slate-50');
+                const name = document.createElement('div');
+                name.className = 'font-bold text-slate-800 break-words';
+                name.textContent = p.name;
+                const sub = document.createElement('div');
+                sub.className = 'text-[10px] text-slate-500 font-mono';
+                sub.textContent = (p.sku || '-') + ' · stok ' + (p.stock ?? 0) + ' ' + (p.base_unit || '');
+                li.append(name, sub);
+                li.addEventListener('mousedown', e => { e.preventDefault(); pickProduct(p); });
+                ul.appendChild(li);
+            });
+            ul.classList.toggle('hidden', prodHits.length === 0);
+            prodBox().setAttribute('aria-expanded', prodHits.length ? 'true' : 'false');
+        }
+
+        function showProdHint(q) {
+            const hint = document.getElementById('prod_hint');
+            // K34: tautan "Buat item baru" hanya saat pencarian tak menemukan apa pun dan belum ada produk terpilih
+            if (q.length >= 2 && prodHits.length === 0 && !document.getElementById('prod_select').value) {
+                hint.classList.remove('hidden');
+                hint.innerHTML = '';
+                hint.appendChild(document.createTextNode('Item belum terdaftar. '));
+                const link = document.createElement('a');
+                link.href = '#';
+                link.className = 'text-emerald-700 hover:text-emerald-900 font-bold hover:underline cursor-pointer';
+                link.textContent = 'Buat item baru';
+                link.onclick = function(e) { e.preventDefault(); openNewItemModal({name: q}); return false; };
+                hint.appendChild(link);
+            } else {
+                hint.classList.add('hidden');
+            }
+        }
+
+        async function runProdSearch() {
+            const q = prodBox().value.trim();
+            const my = ++prodSeq;
+            if (q.length < 2) { prodDirty = false; prodHits = []; renderProdResults(); showProdHint(q); return; }
+            try {
+                const list = await fetchProducts(new URLSearchParams({ q }));
+                if (my !== prodSeq) return;
+                prodDirty = false;
+                prodHits = list.slice(0, 20);
+                prodActive = prodHits.length ? 0 : -1;
+                renderProdResults();
+                showProdHint(q);
+            } catch (e) { console.error('cari produk:', e); }
+        }
+
+        async function pickProduct(p) {
+            document.getElementById('prod_select').value = p.id;
+            prodBox().value = prodLabel(p);
+            prodHits = [];
+            closeProdResults();
+            showProdHint('');
+            await updateProductDetails();
+            document.getElementById('qty_masuk').focus();
+            document.getElementById('qty_masuk').select();
+        }
+
+        function clearProductPick() {
+            document.getElementById('prod_select').value = '';
+            prodBox().value = '';
+            prodHits = [];
+            closeProdResults();
+            showProdHint('');
+        }
+
+        function attachProductSearch() {
+            const box = prodBox();
+            if (!box || box.dataset.searchAttached === '1') return;
+            box.dataset.searchAttached = '1';
+            box.addEventListener('input', () => {
+                // mengetik ulang = membatalkan pilihan sebelumnya
+                if (document.getElementById('prod_select').value) {
+                    document.getElementById('prod_select').value = '';
+                    updateProductDetails();
                 }
-            };
-
-            sel.addEventListener('change', refreshHint);
-            // K31: pencarian di server (>= 2 huruf, nama/alias/barcode/SKU); <select> hanya berisi hasil + pilihan aktif.
-            let timer = null, seq = 0;
-            const showList = (list) => {
-                const keep = sel.value;
-                const rows = list.slice();
-                const cur = keep ? products.find(p => p.id == keep) : null;
-                if (cur && !rows.some(p => p.id == cur.id)) rows.unshift(cur);
-                populateSelect(sel.id, rows, 'Cari produk di kotak di atas', prodLabel);
-                if (keep) sel.value = keep;
-                shownCount = list.length;
-                box.title = list.length + ' produk cocok';
-                box.classList.toggle('border-rose-300', box.value.trim().length >= 2 && list.length === 0);
-                refreshHint();
-            };
-            const run = async () => {
-                const q = box.value.trim();
-                const my = ++seq;
-                if (q.length < 2) { showList([]); return; }
-                try {
-                    const list = await fetchProducts(new URLSearchParams({ q }));
-                    if (my === seq) showList(list);
-                } catch (e) { console.error('cari produk:', e); }
-            };
-            box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+                prodDirty = true;
+                clearTimeout(prodTimer);
+                prodTimer = setTimeout(runProdSearch, 250);
+            });
             box.addEventListener('keydown', async e => {
-                if (e.key !== 'Enter') return;
-                e.preventDefault();
-                clearTimeout(timer);
-                await run();
-                const first = Array.from(sel.options).find(o => o.value);
-                if (first && sel.value !== first.value) {
-                    sel.value = first.value;
-                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    if (!prodHits.length) return;
+                    e.preventDefault();
+                    prodActive = (prodActive + (e.key === 'ArrowDown' ? 1 : -1) + prodHits.length) % prodHits.length;
+                    renderProdResults();
+                    document.querySelector('#prod_results li[data-idx="' + prodActive + '"]')?.scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (document.getElementById('prod_select').value) return;
+                    clearTimeout(prodTimer);
+                    // hasil bisa belum datang (scanner mengetik cepat lalu Enter): cari dulu, lalu ambil baris aktif
+                    if (prodDirty) await runProdSearch();
+                    const p = prodHits[prodActive >= 0 ? prodActive : 0];
+                    if (p) await pickProduct(p);
+                } else if (e.key === 'Escape') {
+                    closeProdResults();
                 }
             });
-            return box;
+            box.addEventListener('blur', () => setTimeout(closeProdResults, 120));
+            box.addEventListener('focus', () => { if (prodHits.length) renderProdResults(); });
         }
 
         function populateSelect(id, data, placeholder, labelFn) {
@@ -696,7 +765,8 @@
             fetch('/api/products/' + id).then(r => r.json()).then(d => {
                 const p = d.data || d;
                 prodMetaCache[id] = { brand: p.brand?.name || '-', category: p.category?.name || '-' };
-                renderTable();
+                document.querySelectorAll('[data-meta-brand="' + id + '"]').forEach(c => { c.textContent = prodMetaCache[id].brand; });
+                document.querySelectorAll('[data-meta-cat="' + id + '"]').forEach(c => { c.textContent = prodMetaCache[id].category; });
             }).catch(() => {});
             return prodMetaCache[id];
         }
@@ -712,6 +782,30 @@
             return (parseFloat(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        function convLabel(item) {
+            return String(item.qty) !== String(item.conversionQty) ? '= ' + item.conversionQty + ' ' + escHtml(item.baseUnit) : '';
+        }
+
+        // K92c: ubah Jumlah/Harga/Pot langsung di tabel. Hanya sel total baris + total akhir yang diperbarui
+        // (tabel tidak dibangun ulang, jadi fokus ketikan tidak hilang).
+        function onItemField(index, field, el) {
+            const item = addedItems[index];
+            if (!item) return;
+            let v = parseFloat(el.value);
+            if (!(v >= 0)) v = 0;
+            if (field.endsWith('iscountPercent')) v = Math.min(v, 100);
+            if (field === 'qty') {
+                // faktor satuan diturunkan dari nilai sebelum diubah, lalu dipakai untuk konversi qty baru
+                if (item.factor === undefined) item.factor = item.qty > 0 ? item.conversionQty / item.qty : 1;
+                item.conversionQty = Math.round(v * item.factor * 10000) / 10000;
+            }
+            item[field] = v;
+            document.getElementById('row_total_' + index).textContent = fmtNum(itemTotal(item));
+            const conv = document.getElementById('row_conv_' + index);
+            if (conv) conv.textContent = convLabel(item);
+            calculateTotalAkhir();
+        }
+
         function renderTable() {
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
@@ -723,24 +817,27 @@
                     const meta = prodMeta(item.productId);
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/40 transition-colors';
-                    const converted = String(item.qty) !== String(item.conversionQty)
-                        ? `<div class="text-[10px] text-emerald-700 font-bold">= ${item.conversionQty} ${item.baseUnit}</div>` : '';
+                    const converted = convLabel(item);
+                    // K92c: Jumlah, Harga, Pot 1-4 bisa diubah langsung; total baris + total akhir dihitung ulang seketika.
+                    const inp = (field, val, w, step, max) => `<input type="number" inputmode="decimal" min="0" ${max ? 'max="' + max + '"' : ''} step="${step}" value="${val}"
+                        oninput="onItemField(${index}, '${field}', this)" aria-label="${field}"
+                        class="${w} bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs font-bold text-right text-slate-800 focus:outline-none focus:border-emerald-600">`;
                     tr.innerHTML = `
                     <td class="px-3 py-3 text-slate-400 font-normal">${index + 1}</td>
-                    <td class="px-3 py-3 font-mono text-slate-500">${item.sku}</td>
+                    <td class="px-3 py-3 font-mono text-slate-500">${escHtml(item.sku)}</td>
                     <td class="px-3 py-3">
-                        <div class="font-bold text-slate-800">${item.prodName}</div>
+                        <div class="font-bold text-slate-800">${escHtml(item.prodName)}</div>
                     </td>
-                    <td class="px-3 py-3">${meta.brand}</td>
-                    <td class="px-3 py-3">${meta.category}</td>
-                    <td class="px-3 py-3 text-right font-bold text-slate-800">${item.qty}${converted}</td>
-                    <td class="px-3 py-3">${item.unitName}</td>
-                    <td class="px-3 py-3 text-right">${fmtNum(item.buyPrice)}</td>
-                    <td class="px-3 py-3 text-right">${item.discountPercent ?? 0}</td>
-                    <td class="px-3 py-3 text-right">${item.secondDiscountPercent ?? 0}</td>
-                    <td class="px-3 py-3 text-right">${item.thirdDiscountPercent ?? 0}</td>
-                    <td class="px-3 py-3 text-right">${item.fourthDiscountPercent ?? 0}</td>
-                    <td class="px-3 py-3 text-right font-bold text-emerald-800">${fmtNum(itemTotal(item))}</td>
+                    <td class="px-3 py-3" data-meta-brand="${item.productId}">${escHtml(meta.brand)}</td>
+                    <td class="px-3 py-3" data-meta-cat="${item.productId}">${escHtml(meta.category)}</td>
+                    <td class="px-3 py-3 text-right font-bold text-slate-800">${inp('qty', item.qty, 'w-20', 'any')}<div id="row_conv_${index}" class="text-[10px] text-emerald-700 font-bold">${converted}</div>${item.consumed > 0 ? `<div class="text-[10px] text-amber-700 font-bold">terpakai ${item.consumed}</div>` : ''}</td>
+                    <td class="px-3 py-3">${escHtml(item.unitName)}</td>
+                    <td class="px-3 py-3 text-right">${inp('buyPrice', item.buyPrice, 'w-28', 'any')}</td>
+                    <td class="px-3 py-3 text-right">${inp('discountPercent', item.discountPercent ?? 0, 'w-16', '0.01', 100)}</td>
+                    <td class="px-3 py-3 text-right">${inp('secondDiscountPercent', item.secondDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
+                    <td class="px-3 py-3 text-right">${inp('thirdDiscountPercent', item.thirdDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
+                    <td class="px-3 py-3 text-right">${inp('fourthDiscountPercent', item.fourthDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
+                    <td class="px-3 py-3 text-right font-bold text-emerald-800" id="row_total_${index}">${fmtNum(itemTotal(item))}</td>
                     <td class="px-3 py-3 text-center">
                         <div class="flex items-center justify-center gap-1.5">
                             <button type="button" onclick="moveItemUp(${index})" title="Pindah Atas" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▲</button>
@@ -862,7 +959,7 @@
             document.getElementById('disc2').value = 0;
             document.getElementById('disc3').value = 0;
             document.getElementById('disc4').value = 0;
-            document.getElementById('prod_select').value = '';
+            clearProductPick();
             document.getElementById('hasil_konversi').value = '';
             document.getElementById('kode_batch').value = '';
             selectedProduct = null;
@@ -922,6 +1019,150 @@
             document.getElementById('total_akhir').value = fmtNum(t.total);
         }
 
+        // ── K92c: foto bon ──
+        async function shrinkImage(file) {
+            if (file.size < 1.5 * 1024 * 1024) return file;
+            try {
+                const bmp = await createImageBitmap(file);
+                const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(bmp.width * scale);
+                c.height = Math.round(bmp.height * scale);
+                c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+                const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+                if (blob && blob.size < file.size) return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+            } catch (e) { console.error('kecilkan foto:', e); }
+            return file;
+        }
+
+        async function onFotoPicked(input) {
+            const files = Array.from(input.files || []);
+            input.value = '';
+            for (const f of files) {
+                if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { showToast('Hanya foto JPG, PNG, atau WebP: ' + f.name, 'error'); continue; }
+                const out = await shrinkImage(f);
+                if (out.size > 5 * 1024 * 1024) { showToast('Foto terlalu besar (maks 5 MB): ' + f.name, 'error'); continue; }
+                fotoPending.push(out);
+            }
+            renderFoto();
+        }
+
+        function removeFotoPending(i) { fotoPending.splice(i, 1); renderFoto(); }
+
+        async function deleteFotoSaved(id) {
+            if (!CAN_EDIT_RECEIVING) return;
+            if (!await SwalConfirm('Hapus foto?', 'Foto ini dihapus dari bon.', 'warning', 'Hapus')) return;
+            const res = await fetch('/api/warehouse/receiving-attachment/' + id, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' }
+            });
+            if (!res.ok) { SwalError('Gagal', 'Foto tidak bisa dihapus.'); return; }
+            fotoSaved = fotoSaved.filter(a => a.id !== id);
+            renderFoto();
+        }
+
+        function renderFoto() {
+            const box = document.getElementById('foto_list');
+            box.innerHTML = '';
+            const tile = (src, label, onDelete) => {
+                const w = document.createElement('div');
+                w.className = 'relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-50';
+                const a = document.createElement('a');
+                a.href = src; a.target = '_blank'; a.rel = 'noopener'; a.title = label;
+                const img = document.createElement('img');
+                img.src = src; img.alt = label; img.className = 'w-full h-full object-cover';
+                a.appendChild(img);
+                const x = document.createElement('button');
+                x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Hapus foto');
+                x.className = 'absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white text-sm leading-none font-bold cursor-pointer';
+                x.onclick = onDelete;
+                w.append(a, x);
+                box.appendChild(w);
+            };
+            fotoSaved.forEach(a => tile(a.url, a.name || 'Foto bon', () => deleteFotoSaved(a.id)));
+            fotoPending.forEach((f, i) => tile(URL.createObjectURL(f), f.name, () => removeFotoPending(i)));
+            if (!fotoSaved.length && !fotoPending.length) box.innerHTML = '<div class="text-[11px] text-slate-400">Belum ada foto.</div>';
+        }
+
+        // Unggah foto yang menunggu ke bon `id`; false bila gagal (bon sendiri sudah tersimpan).
+        async function uploadFotoPending(id) {
+            if (!fotoPending.length) return true;
+            const fd = new FormData();
+            fotoPending.forEach(f => fd.append('photos[]', f, f.name));
+            try {
+                const res = await fetch('/api/warehouse/receiving/' + id + '/attachments', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
+                    body: fd
+                });
+                if (res.ok) return true;
+                const err = await res.json().catch(() => ({}));
+                fotoUploadError = err.errors ? Object.values(err.errors).flat().join(' ') : (err.message || 'HTTP ' + res.status);
+            } catch (e) { fotoUploadError = e.message; }
+            return false;
+        }
+        let fotoUploadError = '';
+
+        // ── K92c: mode ubah bon (?edit={id}) ──
+        async function loadEditBon() {
+            if (!EDIT_ID) return;
+            if (!CAN_EDIT_RECEIVING) {
+                await Swal.fire({ icon: 'error', title: 'Tidak ada izin', text: 'Anda tidak punya hak mengubah bon masuk.' });
+                window.location.href = '{{ route("warehouse.receiving") }}';
+                return;
+            }
+            try {
+                const res = await fetch('/api/warehouse/receiving-detail/' + encodeURIComponent(EDIT_ID), { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const d = await res.json();
+                const r = d.receiving;
+                editReceiptNumber = r.receipt_number;
+                document.title = 'Ubah Bon Masuk - Bengkel Pro';
+                document.getElementById('no_bon').value = r.receipt_number;
+                document.getElementById('tgl_bon').value = r.received_date || '';
+                document.getElementById('supplier_select').value = r.supplier_id;
+                document.getElementById('no_faktur').value = r.no_faktur || '';
+                document.getElementById('keterangan').value = r.notes || '';
+                if (r.warehouse_id) await selectWarehouse(r.warehouse_id);
+                document.getElementById('tax_mode').value = r.tax_mode || 'exclude';
+                onTaxModeChange(false);
+                document.getElementById('pajak_persen').value = r.pajak_persen || 0;
+                document.getElementById('pot_faktur').value = r.pot_faktur || 0;
+                document.getElementById('biaya_lain').value = r.biaya_lain || 0;
+                addedItems = d.items.map((i, idx) => ({
+                    id: i.id,
+                    productId: i.product_id,
+                    prodName: i.product_name,
+                    sku: i.sku === '-' ? '' : i.sku,
+                    qty: i.quantity,
+                    unitId: i.unit_id,
+                    unitName: i.unit,
+                    conversionQty: i.base_qty ?? i.quantity,
+                    baseUnit: i.base_unit || '',
+                    buyPrice: i.purchase_price,
+                    discountPercent: i.discount_percent,
+                    secondDiscountPercent: i.second_discount_percent,
+                    thirdDiscountPercent: i.third_discount_percent,
+                    fourthDiscountPercent: i.fourth_discount_percent,
+                    consumed: Math.max(0, Math.round((i.quantity_received - i.quantity_remaining) * 10000) / 10000),
+                }));
+                // PPN exclude yang nominalnya diisi manual (tidak sama dengan persen x dasar) dipertahankan apa adanya
+                const t0 = computeTotals();
+                const calc = round2((t0.subtotal - t0.potFaktur + t0.biayaLain) * (parseFloat(r.pajak_persen) || 0) / 100);
+                pajakManual = r.tax_mode === 'exclude' && Math.abs(calc - (parseFloat(r.pajak_nominal) || 0)) > 0.01;
+                document.getElementById('pajak_nominal').value = r.pajak_nominal || 0;
+                renderTable();
+                fotoSaved = r.attachments || [];
+                renderFoto();
+                const note = document.getElementById('edit_banner');
+                if (note) note.classList.remove('hidden');
+            } catch (e) {
+                console.error('loadEditBon:', e);
+                await Swal.fire({ icon: 'error', title: 'Gagal', text: 'Bon tidak bisa dibuka untuk diubah.' });
+                window.location.href = '{{ route("warehouse.receiving") }}';
+            }
+        }
+
         async function submitPenerimaan() {
             if (addedItems.length === 0) {
                 SwalError('Kesalahan', 'Tidak ada item untuk disimpan!');
@@ -939,7 +1180,9 @@
             if (!tgl) { SwalError('Kesalahan', 'Isi tanggal bon!'); return; }
             const tot = computeTotals();
 
-            const confirmed = await SwalConfirm('Simpan Penerimaan?', `Simpan penerimaan barang dengan ${addedItems.length} item?`, 'question', 'Simpan');
+            if (addedItems.some(i => !(i.qty > 0))) { SwalError('Kesalahan', 'Jumlah semua item harus lebih dari 0.'); return; }
+
+            const confirmed = await SwalConfirm(EDIT_ID ? 'Simpan Perubahan?' : 'Simpan Penerimaan?', EDIT_ID ? `Simpan perubahan bon ${editReceiptNumber} (${addedItems.length} item)? Stok dan jurnal ikut disesuaikan.` : `Simpan penerimaan barang dengan ${addedItems.length} item?`, 'question', 'Simpan');
             if (!confirmed) return;
 
             const btn = document.querySelector('button[onclick="submitPenerimaan()"]');
@@ -947,10 +1190,11 @@
             btn.textContent = 'Menyimpan...';
 
             try {
-                const res = await fetch('/api/warehouse/receiving', {
-                    method: 'POST',
+                const res = await fetch(EDIT_ID ? '/api/warehouse/receiving/' + encodeURIComponent(EDIT_ID) : '/api/warehouse/receiving', {
+                    method: EDIT_ID ? 'PUT' : 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                     },
                     body: JSON.stringify({
@@ -966,6 +1210,7 @@
                         pajak_nominal: tot.pajak,
                         biaya_lain: tot.biayaLain,
                         items: addedItems.map((item, idx) => ({
+                            ...(item.id ? { id: item.id } : {}),
                             product_id: parseInt(item.productId),
                             quantity: item.qty,
                             unit_id: parseInt(item.unitId),
@@ -981,6 +1226,12 @@
 
                 const data = await res.json();
                 if (data.success) {
+                    const savedId = data.data.receiving_id ?? EDIT_ID;
+                    if (!(await uploadFotoPending(savedId))) {
+                        await Swal.fire({ icon: 'warning', title: 'Bon tersimpan, foto belum', text: 'Bon sudah disimpan, tetapi foto gagal diunggah: ' + fotoUploadError + ' Tambahkan lagi lewat tombol Ubah.' });
+                        window.location.href = '{{ route("warehouse.receiving.create") }}?edit=' + savedId;
+                        return;
+                    }
                     // E3-07: show success toast, delay redirect ~1.2s so the message is visible
                     Swal.fire({
                         icon: 'success',
@@ -1626,9 +1877,10 @@
 
         // ── Init ──
         document.addEventListener('DOMContentLoaded', function() {
-            loadMasterData();
+            loadMasterData().then(loadEditBon);
             onTaxModeChange(false);
             renderTable();
+            renderFoto();
         });
     </script>
     <style>

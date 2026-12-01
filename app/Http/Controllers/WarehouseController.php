@@ -1041,7 +1041,7 @@ class WarehouseController extends Controller
     // ── GET: detail item penerimaan (untuk modal koreksi) ──
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
-        $items = $receiving->items()->with(['product:id,name,sku', 'unit:id,name,abbreviation'])->get()
+        $items = $receiving->items()->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name', 'unit:id,name,abbreviation'])->get()
             ->map(function ($item) use ($receiving) {
                 $batch = StockBatch::where('receiving_id', $receiving->id)
                     ->where('product_id', $item->product_id)
@@ -1053,6 +1053,9 @@ class WarehouseController extends Controller
                     'product_name'            => $item->product?->name ?? '-',
                     'sku'                     => $item->product?->sku ?? '-',
                     'unit'                    => $item->unit?->abbreviation ?? $item->unit?->name ?? '-',
+                    'unit_id'                 => $item->unit_id,
+                    'base_qty'                => (float) $item->quantity_in_base_unit,
+                    'base_unit'               => $item->product?->baseUnit?->name,
                     'quantity'                => (float) $item->quantity,
                     'purchase_price'          => (float) $item->purchase_price,
                     'discount_percent'        => (float) ($item->discount_percent ?? 0),
@@ -1082,6 +1085,13 @@ class WarehouseController extends Controller
                 'total_akhir'     => (float) $receiving->total_akhir,
                 'created_by_name' => $receiving->receivedBy?->name,
                 'updated_by_name' => $receiving->updater?->name,
+                // K92c: dipakai layar ubah bon
+                'supplier_id'     => $receiving->supplier_id,
+                'warehouse_id'    => $receiving->warehouse_id,
+                'received_date'   => $receiving->received_date?->format('Y-m-d'),
+                'no_faktur'       => $receiving->no_faktur,
+                'notes'           => $receiving->notes,
+                'attachments'     => \App\Http\Controllers\ReceivingEditController::attachmentRows($receiving),
             ],
             'items' => $items,
         ]);

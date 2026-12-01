@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\GoodsReceiving;
+use App\Models\GoodsReceivingItem;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Menghubungkan penerimaan barang (GoodsReceiving) ke jurnal akuntansi.
@@ -129,6 +131,46 @@ class GoodsReceivingJournalService
         ];
 
         return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * K92c: sebelum jurnal bon diposting ulang setelah bon diubah, batalkan efek jurnal lama
+     * (jurnal penerimaan + semua jurnal koreksi item) dengan jurnal pembalik di tanggal aslinya,
+     * lalu geser referensi jurnal lama (":diganti", id = id jurnalnya) supaya referensi utama bebas untuk jurnal baru
+     * dan hitungan sisa utang (outstandingFor) hanya membaca jurnal terbaru. Buku tetap append-only.
+     */
+    public function supersedeForEdit(GoodsReceiving $receiving): void
+    {
+        $itemIds = GoodsReceivingItem::where('receiving_id', $receiving->id)->pluck('id');
+        $entries = JournalEntry::with('lines')
+            ->where(function ($q) use ($receiving, $itemIds) {
+                $q->where(fn ($w) => $w->where('reference_type', GoodsReceiving::class)->where('reference_id', $receiving->id))
+                  ->orWhere(fn ($w) => $w->where('reference_type', GoodsReceivingItem::class)->whereIn('reference_id', $itemIds));
+            })->get();
+
+        foreach ($entries as $e) {
+            $lines = [];
+            foreach ($e->lines as $i => $l) {
+                $lines[] = [
+                    'account_id' => $l->account_id,
+                    'debit'      => $l->credit,
+                    'credit'     => $l->debit,
+                    'memo'       => 'Pembalik ubah bon ' . $this->receiptNumber($receiving),
+                    'sort_order' => $i + 1,
+                ];
+            }
+            $this->journalService->createEntry([
+                'entity_id'      => $e->entity_id,
+                'reference_type' => JournalEntry::class,
+                'reference_id'   => $e->id,
+                'entry_date'     => $e->entry_date->format('Y-m-d'),
+                'posting_period' => $e->posting_period,
+                'description'    => 'Pembalik ubah bon masuk ' . $this->receiptNumber($receiving),
+                'created_by'     => Auth::id(),
+            ], $lines);
+            // reference_id ikut id jurnalnya sendiri agar unik di edit berikutnya
+            $e->update(['reference_type' => $e->reference_type . ':diganti', 'reference_id' => $e->id]);
+        }
     }
 
     protected function dLine(string $code, float $amount, string $memo, int $sort): array

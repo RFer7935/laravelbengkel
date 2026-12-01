@@ -160,15 +160,26 @@
                 </div>
             </div>
 
+            <!-- K92c: foto bon diperbesar -->
+            <div id="photo_lightbox" class="fixed inset-0 bg-black/80 flex items-center justify-center z-[60] hidden p-4" onclick="closePhoto()">
+                <img id="photo_lightbox_img" alt="Foto bon" class="max-w-full max-h-[calc(100dvh-2rem)] rounded-xl shadow-2xl">
+                <button type="button" class="absolute top-3 right-4 text-white text-3xl font-bold cursor-pointer" aria-label="Tutup">&times;</button>
+            </div>
+
             <!-- Modal: Detail Bon -->
             <div id="detail_modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
                 <div class="bg-white rounded-3xl max-w-5xl w-full mx-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail_modal_title">Detail Bon</h4>
+                        <a id="detail_edit_link" href="#" class="hidden ml-auto mr-4 px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100">Ubah Bon</a>
                         <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer text-2xl font-bold">&times;</button>
                     </div>
                     <div class="p-6 space-y-4">
                         <div id="detail_meta" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-slate-600"></div>
+                        <div id="detail_photos_wrap" class="hidden">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase mb-2">Foto Bon</div>
+                            <div id="detail_photos" class="flex flex-wrap gap-3"></div>
+                        </div>
                         <div class="overflow-x-auto">
                             <table class="w-full border-collapse text-left text-xs text-slate-600">
                                 <thead>
@@ -197,6 +208,8 @@
     <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+        // K92c
+        const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
         let suppliers = [];
         let warehouses = [];
         let receivingHistory = [];
@@ -314,6 +327,10 @@
                             class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
                             Detail
                         </button>
+                        ${CAN_EDIT_RECEIVING ? `<a href="{{ route('warehouse.receiving.create') }}?edit=${r.id}"
+                            class="inline-block px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition-all cursor-pointer">
+                            Ubah
+                        </a>` : ''}
                         <button type="button" onclick="openReturnModal(${r.id})"
                             class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
                             Retur
@@ -380,11 +397,60 @@
                         <td class="px-3 py-2 text-right">${i.fourth_discount_percent}</td>
                         <td class="px-3 py-2 text-right font-bold text-emerald-800">${n(i.total_price)}</td>
                     </tr>`).join('');
+                renderDetailPhotos(r);
+                const editLink = document.getElementById('detail_edit_link');
+                editLink.classList.toggle('hidden', !CAN_EDIT_RECEIVING);
+                editLink.href = '{{ route('warehouse.receiving.create') }}?edit=' + r.id;
                 document.getElementById('detail_modal').classList.remove('hidden');
             } catch (e) {
                 console.error('openDetailModal:', e);
                 Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka detail bon' });
             }
+        }
+
+        // K92c: foto bon: gambar kecil, klik untuk memperbesar; hapus butuh ubah_bon_masuk
+        function renderDetailPhotos(r) {
+            const list = r.attachments || [];
+            const box = document.getElementById('detail_photos');
+            box.innerHTML = '';
+            document.getElementById('detail_photos_wrap').classList.toggle('hidden', list.length === 0);
+            list.forEach(a => {
+                const w = document.createElement('div');
+                w.className = 'relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-50';
+                const img = document.createElement('img');
+                img.src = a.url; img.alt = a.name || 'Foto bon'; img.loading = 'lazy';
+                img.className = 'w-full h-full object-cover cursor-zoom-in';
+                img.onclick = () => openPhoto(a.url);
+                w.appendChild(img);
+                if (CAN_EDIT_RECEIVING) {
+                    const x = document.createElement('button');
+                    x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Hapus foto');
+                    x.className = 'absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white text-sm leading-none font-bold cursor-pointer';
+                    x.onclick = () => deletePhoto(r.id, a.id);
+                    w.appendChild(x);
+                }
+                box.appendChild(w);
+            });
+        }
+
+        function openPhoto(url) {
+            document.getElementById('photo_lightbox_img').src = url;
+            document.getElementById('photo_lightbox').classList.remove('hidden');
+        }
+
+        function closePhoto() {
+            document.getElementById('photo_lightbox').classList.add('hidden');
+        }
+
+        async function deletePhoto(receivingId, id) {
+            const ok = await Swal.fire({ title: 'Hapus foto?', text: 'Foto ini dihapus dari bon.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' });
+            if (!ok.isConfirmed) return;
+            const res = await fetch('/api/warehouse/receiving-attachment/' + id, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' }
+            });
+            if (!res.ok) { Swal.fire({ icon: 'error', title: 'Gagal', text: 'Foto tidak bisa dihapus.' }); return; }
+            openDetailModal(receivingId);
         }
 
         function closeDetailModal() {
@@ -645,6 +711,7 @@
             document.getElementById('hf_q').addEventListener('keydown', e => { if (e.key === 'Enter') loadReceivingHistory(); });
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape') {
+                    if (!document.getElementById('photo_lightbox').classList.contains('hidden')) { closePhoto(); return; }
                     closeDetailModal();
                     if (!document.getElementById('return_modal').classList.contains('hidden')) closeReturnModal();
                     if (!document.getElementById('payment_modal').classList.contains('hidden')) closePayModal();
@@ -653,6 +720,9 @@
             });
             await loadFilterData();
             loadReceivingHistory();
+            // K92c: tautan dalam /warehouse/receiving?detail={id}
+            const detailId = new URLSearchParams(location.search).get('detail');
+            if (detailId && /^\d+$/.test(detailId)) openDetailModal(parseInt(detailId, 10));
         });
     </script>
     @include('partials.footer-scripts')

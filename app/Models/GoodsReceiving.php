@@ -70,6 +70,11 @@ class GoodsReceiving extends Model
         return $this->hasMany(GoodsReceivingItem::class, 'receiving_id');
     }
 
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(ReceivingAttachment::class, 'goods_receiving_id');
+    }
+
     public function stockBatches(): HasMany
     {
         return $this->hasMany(StockBatch::class, 'receiving_id');
