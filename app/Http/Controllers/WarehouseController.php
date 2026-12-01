@@ -1115,7 +1115,9 @@ class WarehouseController extends Controller
             ->first();
 
         if (!$batch) {
-            return response()->json(['success' => false, 'message' => 'Stock batch terkait tidak ditemukan'], 404);
+            // K92c/K92d: bon dalam perjalanan belum punya batch; jelas 422, bukan 404
+            $inTransit = ($item->receiving?->arrival_status ?? 'arrived') === 'in_transit';
+            return response()->json(['success' => false, 'message' => $inTransit ? 'Bon ini masih dalam perjalanan. Koreksi setelah barang tiba.' : 'Stock batch terkait tidak ditemukan'], $inTransit ? 422 : 404);
         }
 
         $delta = (float) ($request->input('delta_quantity', 0));

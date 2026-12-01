@@ -68,6 +68,10 @@ class ReceivingEditController extends Controller
             DB::beginTransaction();
 
             $receiving = GoodsReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+            // K92d: bon CBD/COD yang masih di jalan belum punya batch stok; ubah setelah barang tiba.
+            if (($receiving->arrival_status ?? 'arrived') === 'in_transit') {
+                $this->fail('Bon ini masih dalam perjalanan. Ubah setelah barang tiba.');
+            }
             $old = $receiving->only(['supplier_id', 'warehouse_id', 'received_date', 'no_faktur', 'pot_faktur', 'biaya_lain', 'tax_mode', 'total_akhir']);
 
             $oldItems = $receiving->items()->orderBy('id')->get()->keyBy('id');
