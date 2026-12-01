@@ -43,6 +43,12 @@ class PermissionSeeder extends Seeder
             ['name' => 'module_backup',            'label' => 'Backup & Restore',         'group' => 'Sistem'],
             ['name' => 'module_pengguna',          'label' => 'Manajemen Pengguna',       'group' => 'Sistem'],
             ['name' => 'module_audit_log',         'label' => 'Log Audit',                'group' => 'Sistem'],
+
+            // K92e: hak ubah/batal, default hanya super_admin; admin yang menambahkan ke kasir/gudang
+            ['name' => 'ubah_bon_penjualan',       'label' => 'Ubah Bon Penjualan (lunas & pending)', 'group' => 'Hak Ubah & Batal'],
+            ['name' => 'ubah_bon_masuk',           'label' => 'Ubah Bon Masuk / Faktur Penerimaan',   'group' => 'Hak Ubah & Batal'],
+            ['name' => 'ubah_item_keluar',         'label' => 'Ubah Item Keluar',                     'group' => 'Hak Ubah & Batal'],
+            ['name' => 'batal_opname',             'label' => 'Batalkan / Koreksi Stok Opname',       'group' => 'Hak Ubah & Batal'],
         ];
 
         foreach ($permissions as $perm) {

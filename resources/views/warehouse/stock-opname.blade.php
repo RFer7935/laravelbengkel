@@ -150,8 +150,10 @@
                         <th class="px-3 py-3 text-center">Stok Fisik</th>
                         <th class="px-3 py-3 text-center">Selisih</th>
                         <th class="px-3 py-3">Catatan</th>
+                        @if(auth()->user()?->hasPermission('batal_opname'))
                         <th class="px-3 py-3 text-center">Koreksi Fisik</th>
                         <th class="px-3 py-3 text-center">Aksi</th>
+                        @endif
                     </tr></thead>
                     <tbody id="od-items-body"><tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
                 </table>
@@ -501,6 +503,9 @@ async function loadOpnameHistory() {
     }
 }
 
+// K92e: koreksi/catatan opname hanya untuk yang diberi hak batal_opname.
+const CAN_BATAL_OPNAME = @json(auth()->user()?->hasPermission('batal_opname') ?? false);
+
 function renderOpnameItemRow(item, isCorrection = false) {
     const rowClass = isCorrection ? 'bg-slate-50/70 border-b border-slate-50' : 'border-b border-slate-50';
     const indent = isCorrection ? '↳ ' : '';
@@ -515,7 +520,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
             <td data-label="Stok Sistem" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
             <td data-label="Stok Fisik" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.physical_stock}</td>
             <td data-label="Selisih" class="px-3 py-2.5 text-center font-semibold ${diffClass}">${item.difference > 0 ? '+' : ''}${item.difference}</td>
-            <td data-label="Catatan" class="px-3 py-2.5">
+            ${CAN_BATAL_OPNAME ? `<td data-label="Catatan" class="px-3 py-2.5">
                 <input type="text" class="od-note w-full max-lg:min-h-8 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}" placeholder="Catatan...">
             </td>
             <td data-label="Koreksi Fisik" class="px-3 py-2.5 text-center">
@@ -523,7 +528,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
             </td>
             <td class="px-3 py-2.5 text-center">
                 <button onclick="saveOpnameItemCorrection(${item.id}, this)" class="px-3 py-1.5 max-lg:min-h-8 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
-            </td>
+            </td>` : `<td data-label="Catatan" class="px-3 py-2.5 text-slate-600">${String(item.notes || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td>`}
         </tr>
     `;
 
