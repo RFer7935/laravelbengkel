@@ -565,7 +565,7 @@
     </div>
 
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
-    <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 max-sm:p-2">
         <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 pt-6 pb-3 flex justify-between items-center border-b border-slate-100">
@@ -577,8 +577,8 @@
                 </button>
             </div>
             <!-- Thermal Ticket content -->
-            <div class="p-6 overflow-y-auto max-h-[450px]" id="receipt-print-area">
-                <div id="receipt-sim-ticket" class="mx-auto max-w-full border border-slate-200 bg-amber-50/10 p-5 rounded-2xl font-mono text-[11px] text-slate-700 space-y-4 shadow-inner">
+            <div class="p-6 max-sm:p-2 overflow-y-auto max-h-[450px]" id="receipt-print-area">
+                <div id="receipt-sim-ticket" class="mx-auto max-w-full border border-slate-200 bg-amber-50/10 p-5 max-sm:p-2 rounded-2xl font-mono text-[11px] text-slate-700 space-y-4 shadow-inner">
                     <div class="text-center border-b border-dashed border-slate-300 pb-3">
                         <div id="receipt-sim-head"></div>
                     </div>
@@ -1562,7 +1562,7 @@
             const th = (t, r) => `<th style="padding:4px 6px;border-bottom:1px solid #cbd5e1;text-align:${r ? 'right' : 'left'};white-space:nowrap">${t}</th>`;
             const td = (h, r, cls) => `<td class="${cls || ''}" style="padding:4px 6px;border-bottom:1px dashed #e2e8f0;vertical-align:middle;text-align:${r ? 'right' : 'left'}">${h}</td>`;
             // K92i D2: di bawah sm (640px) kolom Gambar/Barcode disembunyikan, barcode pindah jadi teks kecil di bawah nama.
-            return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
+            return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}.bon-tbl th,.bon-tbl td{padding:4px 3px !important;font-size:10.5px}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
                 <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
                 <tbody>${rows.map((r, i) => `<tr>
                     ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`, 0, 'bon-lg')}
