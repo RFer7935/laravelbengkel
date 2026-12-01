@@ -11,6 +11,7 @@ use App\Models\ReceivingAttachment;
 use App\Models\StockBatch;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
+use App\Services\ReceivingArrivalService;
 use App\Services\SupplierPaymentJournalService;
 use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
@@ -250,9 +251,11 @@ class ReceivingEditController extends Controller
                     $b->update($batchFields);
                 } else {
                     GoodsReceivingItem::create($itemFields + ['receiving_id' => $receiving->id]);
-                    StockBatch::create($batchFields + [
-                        'receiving_id' => $receiving->id, 'quantity_remaining' => $base, 'received_at' => now(),
-                    ]);
+                    // K92i: batch item baru dibuat lewat service yang sama dengan penerimaan/kedatangan CBD.
+                    app(ReceivingArrivalService::class)->stockIn(
+                        $receiving, $r['product']->id, $base, $unitCost, $r['price'] / $r['factor'],
+                        $r['discount_amount'], $batchFields['unit_id'], null
+                    );
                 }
             }
 

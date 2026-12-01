@@ -461,6 +461,7 @@
     <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+    const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false); // K92i: PATCH receiving-item butuh ubah_bon_masuk
     // ══════════════════════════════════════════════
     //  STATE
     // ══════════════════════════════════════════════
@@ -1212,7 +1213,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
             if (!Array.isArray(data) || !data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">' + (qs ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada penerimaan') + '</td></tr>'; return; }
-            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5"><button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button></td></tr>`).join('');
+            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5">${CAN_EDIT_RECEIVING ? `<button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button>` : '-'}</td></tr>`).join('');
         } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat penerimaan</td></tr>'; }
     }
 

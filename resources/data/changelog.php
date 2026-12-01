@@ -3,6 +3,21 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.01',
+        'date' => '2026-12-01',
+        'items' => [
+            'Bon masuk kini bisa CBD atau COD: saat simpan ditanya "Barang sudah datang?". Bon CBD punya tab sendiri dan tombol "Barang sudah datang" untuk memasukkan stok.',
+            'Bon masuk bisa diubah (jumlah, harga, potongan, PPN); stok dan pembukuan ikut menyesuaikan.',
+            'Foto bon bisa lebih dari satu, produk dicari dengan mengetik (tanpa daftar panjang), dan potongan bisa diubah langsung di tabel.',
+            'Hak akses baru "Hak Ubah & Batal": admin mencentang di Pengaturan > Hak Akses siapa yang boleh mengubah bon penjualan, bon masuk, dan membatalkan opname (kasir/gudang).',
+            'Bon penjualan (lunas/pending) bisa diubah oleh pengguna yang diberi hak.',
+            'Slip gaji kini punya kolom Bonus yang ikut masuk gaji bersih.',
+            'Kartu stok punya tombol Lihat/Ubah untuk membuka bon asalnya.',
+            'Halaman pilih peran: sapaan "Selamat datang" tanpa nama.',
+            // TODO K92a (diisi setelah K92a digabung): harga satuan bisa diubah + kolom Total di keranjang kasir, tampilan bon kasir baru.
+        ],
+    ],
+    [
         'version' => 'v2026.11.30.4',
         'date' => '2026-11-30',
         'items' => [
