@@ -42,15 +42,15 @@ class ChartOfAccountsPdfTest extends TestCase
         // 1-1230 PIUTANG KARYAWAN adalah akun tambahan wave 4 (F2) — satu-satunya
         // akun di luar PDF yang ditambahkan oleh aplikasi.
         // 2-4130 HUTANG PPh 21 adalah akun tambahan kuartal-4 (K10).
-        // Dihilangkan 5-1600; 1-1230 + 2-4130 tetap termasuk sehingga total = 122 + 2 = 124.
+        // Dihilangkan 5-1600; 1-1230 + 2-4130 tetap termasuk sehingga total = 122 + 3 = 125 (+ 1-2020 K92d).
         $active = ChartOfAccount::where('is_active', true)
             ->whereNull('entity_id')
             ->where('code', '!=', '5-1600')
             ->get();
 
-        $this->assertCount(124, $active, 'Total akun harus 124 (122 PDF + 1-1230 wave 4 + 2-4130 K10).');
+        $this->assertCount(125, $active, 'Total akun harus 125 (122 PDF + 1-1230 wave 4 + 2-4130 K10 + 1-2020 K92d).');
         $this->assertCount(33, $active->where('node_type', 'header'));
-        $this->assertCount(91, $active->where('node_type', 'detail'));
+        $this->assertCount(92, $active->where('node_type', 'detail'));
     }
 
     public function test_every_detail_account_has_a_valid_header_parent_chain(): void

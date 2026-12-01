@@ -20,6 +20,7 @@ use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\JournalService;
+use App\Services\ReceivingArrivalService;
 use App\Services\UnitConversionService;
 use App\Services\GoodsReturnJournalService;
 use App\Services\StockAdjustmentJournalService;
@@ -331,10 +332,12 @@ class WarehouseController extends Controller
             'pajak_nominal'                      => 'nullable|numeric|min:0',
             'biaya_lain'                         => 'nullable|numeric|min:0',
             'tax_mode'                           => 'nullable|in:non,include,exclude',
+            'arrival_status'                     => 'nullable|in:arrived,in_transit', // K92d
         ]);
 
         try {
             DB::beginTransaction();
+            $inTransit = $request->input('arrival_status') === 'in_transit'; // K92d: CBD
 
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
@@ -435,6 +438,7 @@ class WarehouseController extends Controller
                 'biaya_lain'       => $biayaLain,
                 'total_akhir'      => $totalAkhir,
                 'tax_mode'         => $taxMode,
+                'arrival_status'   => $inTransit ? 'in_transit' : 'arrived',
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
@@ -497,27 +501,17 @@ class WarehouseController extends Controller
                     'discount_amount'            => $item['discount_amount'],
                     'total_price'                => round($totalPrice, 2),
                     'sort_order'                 => $item['sort_order'],
+                    'unit_cost'                  => $inTransit ? $unitCost : null,
+                    'rack_location_id'           => $inTransit ? ($item['rack_location_id'] ?? null) : null,
                 ]);
 
-                StockBatch::create([
-                    'product_id'         => $item['product_id'],
-                    'entity_id'          => $entityId,
-                    'warehouse_id'       => $warehouseId,
-                    'supplier_id'        => $request->supplier_id,
-                    'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'] / $factor,
-                    'unit_cost'          => $unitCost,
-                    'discount_amount'    => $item['discount_amount'],
-                    'quantity_received'  => $baseQty,
-                    'quantity_remaining' => $baseQty,
-                    'unit_id'            => $baseUnitId,
-                    'received_at'        => now(),
-                ]);
-
-                // Update rack location if provided
-                if (!empty($item['rack_location_id'])) {
-                    Product::where('id', $item['product_id'])
-                        ->update(['rack_location_id' => $item['rack_location_id']]);
+                // CBD (in_transit): stok belum masuk; biaya & rak disimpan di item untuk saat barang datang.
+                if (! $inTransit) {
+                    app(ReceivingArrivalService::class)->stockIn(
+                        $receiving, $item['product_id'], $baseQty, $unitCost,
+                        $item['purchase_price'] / $factor, $item['discount_amount'],
+                        $baseUnitId, $item['rack_location_id'] ?? null
+                    );
                 }
             }
 
@@ -599,10 +593,12 @@ class WarehouseController extends Controller
             'pajak_nominal'                => 'nullable|numeric|min:0',
             'biaya_lain'                   => 'nullable|numeric|min:0',
             'tax_mode'                     => 'nullable|in:non,include,exclude',
+            'arrival_status'               => 'nullable|in:arrived,in_transit', // K92d
         ]);
 
         try {
             DB::beginTransaction();
+            $inTransit = $request->input('arrival_status') === 'in_transit'; // K92d: CBD
 
             // Handle photo upload
             $receiptImagePath = null;
@@ -713,6 +709,7 @@ class WarehouseController extends Controller
                 'biaya_lain'      => $biayaLain,
                 'total_akhir'     => $totalAkhir,
                 'tax_mode'        => $taxMode,
+                'arrival_status'  => $inTransit ? 'in_transit' : 'arrived',
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
@@ -777,27 +774,17 @@ class WarehouseController extends Controller
                     'order_qty'             => $item['order_qty'],
                     'type'                  => $item['type'],
                     'sort_order'            => $item['sort_order'],
+                    'unit_cost'             => $inTransit ? $unitCost : null,
+                    'rack_location_id'      => $inTransit ? ($item['rack_location_id'] ?? null) : null,
                 ]);
 
-                StockBatch::create([
-                    'product_id'         => $item['product_id'],
-                    'entity_id'          => $entityId,
-                    'warehouse_id'       => $warehouseId,
-                    'supplier_id'        => $request->supplier_id,
-                    'receiving_id'       => $receiving->id,
-                    'purchase_price'     => $item['purchase_price'] / $factor,
-                    'unit_cost'          => $unitCost,
-                    'discount_amount'    => $item['discount_amount'],
-                    'quantity_received'  => $baseQty,
-                    'quantity_remaining' => $baseQty,
-                    'unit_id'            => $baseUnitId,
-                    'received_at'        => now(),
-                ]);
-
-                // Update rack location if provided
-                if (!empty($item['rack_location_id'])) {
-                    Product::where('id', $item['product_id'])
-                        ->update(['rack_location_id' => $item['rack_location_id']]);
+                // CBD (in_transit): stok belum masuk; biaya & rak disimpan di item untuk saat barang datang.
+                if (! $inTransit) {
+                    app(ReceivingArrivalService::class)->stockIn(
+                        $receiving, $item['product_id'], $baseQty, $unitCost,
+                        $item['purchase_price'] / $factor, $item['discount_amount'],
+                        $baseUnitId, $item['rack_location_id'] ?? null
+                    );
                 }
             }
 
@@ -1074,6 +1061,8 @@ class WarehouseController extends Controller
                 'id'             => $receiving->id,
                 'receipt_number' => $receiving->receipt_number,
                 'tax_mode'        => $receiving->tax_mode ?? 'exclude',
+                'arrival_status'  => $receiving->arrival_status ?? 'arrived',
+                'arrived_at'      => $receiving->arrived_at?->toIso8601String(),
                 'subtotal_items'  => round((float) $receiving->items()->sum('total_price'), 2),
                 'pot_faktur'      => (float) $receiving->pot_faktur,
                 'biaya_lain'      => (float) $receiving->biaya_lain,
@@ -1944,6 +1933,7 @@ class WarehouseController extends Controller
         if ($request->date_to)   $q->whereDate('received_date', '<=', $request->date_to);
         if ($request->supplier_id) $q->where('supplier_id', $request->supplier_id);
         if ($request->filled('warehouse_id')) $q->where('warehouse_id', (int) $request->warehouse_id);
+        if (in_array($request->arrival_status, ['arrived', 'in_transit'], true)) $q->where('arrival_status', $request->arrival_status); // K92d
         if ($request->filled('q')) {
             $kw = '%' . addcslashes(trim($request->q), '%_\\') . '%';
             $q->where(function ($w) use ($kw) {
@@ -1983,6 +1973,7 @@ class WarehouseController extends Controller
             'notes'          => $gr->notes,
             'total_akhir'    => (float) $gr->total_akhir,
             'tax_mode'       => $gr->tax_mode ?? 'exclude',
+            'arrival_status' => $gr->arrival_status ?? 'arrived',
             'warehouse'      => $gr->warehouse?->name ?? '-',
             'created_by_name' => $gr->receivedBy?->name,
             'updated_by_name' => $gr->updater?->name,

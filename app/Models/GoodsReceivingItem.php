@@ -28,6 +28,8 @@ class GoodsReceivingItem extends Model
         'order_qty',
         'type',
         'sort_order',
+        'unit_cost',
+        'rack_location_id',
     ];
 
     protected $casts = [

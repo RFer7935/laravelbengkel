@@ -29,10 +29,14 @@ class GoodsReceiving extends Model
         'import_batch_id',
         'tax_mode',
         'updated_by',
+        'arrival_status',
+        'arrived_at',
+        'arrived_by',
     ];
 
     protected $casts = [
         'received_date'   => 'date',
+        'arrived_at'      => 'datetime',
         'pot_faktur'      => 'decimal:2',
         'pajak_persen'    => 'decimal:2',
         'pajak_nominal'   => 'decimal:2',

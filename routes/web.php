@@ -119,6 +119,8 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
             Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
+            // K92d: barang bon CBD datang -> stok masuk
+            Route::middleware('role:permission:module_penerimaan')->post('/receiving/{receiving}/arrive', [\App\Http\Controllers\Api\ReceivingArrivalController::class, 'arrive']);
             // Retur mengubah utang usaha (2-1101) dan persediaan (1-2010) —
             // eksplisit role-restricted, sejalin pola rute retur penjualan.
             Route::middleware('role:permission:module_gudang')->post('/retur', [\App\Http\Controllers\WarehouseController::class, 'storeReturn']);
