@@ -76,7 +76,10 @@ class K92fStockCardSourceTest extends TestCase
         $html = file_get_contents(resource_path('views/warehouse/stock-report.blade.php'));
         $this->assertStringContainsString("hasPermission('ubah_bon_penjualan')", $html);
         $this->assertStringContainsString("hasPermission('ubah_bon_masuk')", $html);
-        $this->assertStringContainsString('/pos-transaction?view=history&sale=', $html);
+        // K92i D1: Lihat bon penjualan = pratinjau di halaman; Ubah hanya bila punya module_pos + ubah_bon_penjualan
+        $this->assertStringContainsString('/api/sales/${id}/preview', $html);
+        $this->assertStringContainsString("hasPermission('module_pos')", $html);
+        $this->assertStringContainsString('/pos-transaction?edit_sale=', $html);
         $this->assertStringContainsString('/warehouse/receiving/create?edit=', $html);
     }
 }

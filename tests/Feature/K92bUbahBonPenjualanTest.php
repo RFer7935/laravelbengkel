@@ -156,6 +156,57 @@ class K92bUbahBonPenjualanTest extends TestCase
         $this->assertAllJournalsBalanced();
     }
 
+    public function test_edit_lunas_with_typed_name_creates_customer_and_becomes_pending(): void
+    {
+        $a = $this->product(100000);
+        $sale = $this->sell([['product_id' => $a->id, 'quantity' => 1]], ['customer_id' => null, 'customer_name' => 'Pak Ketik', 'cash_received' => 111000]);
+        $this->assertNull($sale->customer_id);
+
+        $r = $this->actingAs($this->kasirOk)->putJson("/api/sales/{$sale->id}/items", ['items' => [['product_id' => $a->id, 'quantity' => 2]]]);
+        $r->assertOk();
+
+        $sale->refresh();
+        $this->assertSame('pending', $sale->bon_status);
+        $this->assertNotNull($sale->customer_id);
+        $this->assertSame('Pak Ketik', Customer::find($sale->customer_id)->name);
+        $this->assertEqualsWithDelta(111000, $this->net('1-1210'), 0.01);
+        $this->assertAllJournalsBalanced();
+    }
+
+    public function test_edit_lunas_without_any_customer_name_is_still_422(): void
+    {
+        $a = $this->product(100000);
+        $sale = $this->sell([['product_id' => $a->id, 'quantity' => 1]], ['customer_id' => null, 'cash_received' => 111000]);
+
+        $this->actingAs($this->kasirOk)->putJson("/api/sales/{$sale->id}/items", ['items' => [['product_id' => $a->id, 'quantity' => 2]]])
+            ->assertStatus(422)->assertJsonPath('error_code', 'credit_bon_requires_customer');
+        $this->assertSame('lunas', $sale->fresh()->bon_status);
+    }
+
+    /** K92i D1: pratinjau bon read-only untuk Kartu Stok; gudang (module_laporan_stok) boleh, pegawai tidak, tanpa field modal. */
+    public function test_sale_preview_is_readable_by_gudang_without_cost_fields_but_not_by_pegawai(): void
+    {
+        $a = $this->product(100000);
+        $sale = $this->sell([['product_id' => $a->id, 'quantity' => 2]], ['cash_received' => 300000]);
+
+        $lap = Permission::firstOrCreate(['name' => 'module_laporan_stok'], ['label' => 'Laporan Stok', 'group' => 'Operasional']);
+        $gudangRole = Role::where('name', 'gudang')->first();
+        $gudangRole->permissions()->syncWithoutDetaching([$lap->id]);
+        $gudang = User::factory()->create(['role_id' => $gudangRole->id]);
+        $pegawai = User::factory()->create(['role_id' => Role::where('name', 'pegawai')->first()->id]);
+
+        $r = $this->actingAs($gudang)->getJson("/api/sales/{$sale->id}/preview");
+        $r->assertOk()->assertJsonPath('invoice_number', $sale->invoice_number);
+        $this->assertEquals(100000, $r->json('items.0.unit_price'));
+        $this->assertEquals(200000, $r->json('items.0.subtotal'));
+        $json = json_encode($r->json());
+        $this->assertStringNotContainsString('hpp', $json);
+        $this->assertStringNotContainsString('unit_cost', $json);
+        $this->assertStringNotContainsString('purchase_price', $json);
+
+        $this->actingAs($pegawai)->getJson("/api/sales/{$sale->id}/preview")->assertStatus(403);
+    }
+
     public function test_edit_lunas_total_below_paid_is_rejected_and_nothing_changes(): void
     {
         $a = $this->product(100000);

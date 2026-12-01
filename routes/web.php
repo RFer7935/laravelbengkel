@@ -323,6 +323,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
+    // K92i: pratinjau bon read-only untuk Kartu Stok (gudang)
+    Route::get('sales/{sale}/preview', [\App\Http\Controllers\Api\SaleController::class, 'preview'])->middleware('role:permission:module_laporan_stok,permission:module_pos');
     // Sales store → pos-transaction only
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store'])->middleware('role:permission:module_pos');
     Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales'])->middleware('role:permission:module_pos');

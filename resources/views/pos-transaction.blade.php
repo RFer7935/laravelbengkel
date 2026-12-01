@@ -601,7 +601,7 @@
                     <div class="space-y-1 text-right">
                         <div class="flex justify-between"><span>Subtotal:</span><span id="rec-subtotal">Rp0</span></div>
                         <div class="flex justify-between text-rose-600"><span id="rec-discount-label">Diskon:</span><span id="rec-discount">Rp0</span></div>
-                        <div class="flex justify-between"><span id="rec-tax-label">Pajak (11%):</span><span id="rec-tax">Rp0</span></div>
+                        <div id="rec-tax-row" class="flex justify-between"><span id="rec-tax-label">Pajak (11%):</span><span id="rec-tax">Rp0</span></div>
                         <div id="rec-service-row" class="hidden flex justify-between"><span id="rec-service-label">Biaya Jasa:</span><span id="rec-service" class="text-emerald-600">Rp0</span></div>
                         <div class="flex justify-between text-xs font-black text-slate-800 pt-1 border-t border-slate-200">
                             <span>TOTAL:</span><span id="rec-total" class="text-emerald-800">Rp0</span>
@@ -1560,14 +1560,15 @@
             const rp = v => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(v || 0);
             const ph = "{{ asset('images/placeholder-item.svg') }}";
             const th = (t, r) => `<th style="padding:4px 6px;border-bottom:1px solid #cbd5e1;text-align:${r ? 'right' : 'left'};white-space:nowrap">${t}</th>`;
-            const td = (h, r) => `<td style="padding:4px 6px;border-bottom:1px dashed #e2e8f0;vertical-align:middle;text-align:${r ? 'right' : 'left'}">${h}</td>`;
-            return `<table style="width:100%;min-width:560px;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
-                <thead><tr>${th('Gambar')}${th('No')}${th('Barcode')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
+            const td = (h, r, cls) => `<td class="${cls || ''}" style="padding:4px 6px;border-bottom:1px dashed #e2e8f0;vertical-align:middle;text-align:${r ? 'right' : 'left'}">${h}</td>`;
+            // K92i D2: di bawah sm (640px) kolom Gambar/Barcode disembunyikan, barcode pindah jadi teks kecil di bawah nama.
+            return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
+                <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
                 <tbody>${rows.map((r, i) => `<tr>
-                    ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`)}
+                    ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`, 0, 'bon-lg')}
                     ${td(i + 1)}
-                    ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`)}
-                    ${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span>`)}
+                    ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
+                    ${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:9px;color:#64748b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
                     ${td(fmtQty(r.qty), 1)}
                     ${td(rp(r.price), 1)}
                     ${td(`<b>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
@@ -1638,7 +1639,7 @@
                 <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
-                    <tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>
+                    ${document.getElementById('rec-tax-row').classList.contains('hidden') ? '' : `<tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>`}
                     ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa (${window.posServiceName || 'Pasang'})</td><td class="text-right">${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
@@ -1687,7 +1688,7 @@
                 <table style="width:100%;border-collapse:collapse"><tbody>
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
                     ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td style="text-align:right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
-                    <tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount || 0)}</td></tr>
+                    ${Number(sale.tax_amount) > 0 ? `<tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
                     <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     <tr><td>Metode</td><td style="text-align:right">${sale.payment_method || '-'}</td></tr>
@@ -2993,6 +2994,7 @@
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
             document.getElementById("rec-tax-label").innerText = taxLabelText();
             document.getElementById("rec-tax").innerText = formatRp(taxAmt + serviceTax);
+            document.getElementById("rec-tax-row").classList.toggle('hidden', !(taxAmt + serviceTax > 0)); // K92i D4: bon tanpa PPN tidak menampilkan baris Pajak
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("rec-service-row").classList.remove("hidden");
                 document.getElementById("rec-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "") + "):";

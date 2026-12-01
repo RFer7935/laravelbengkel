@@ -248,6 +248,16 @@
 
     @include('partials.footer-scripts')
 
+    <!-- K92i: pratinjau bon penjualan read-only (gudang tidak punya akses POS) -->
+    <div id="sale-preview-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100">
+                <h3 id="sale-preview-title" class="text-sm font-extrabold text-slate-800">Bon Penjualan</h3>
+                <button type="button" onclick="closeSalePreview()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Tutup</button>
+            </div>
+            <div id="sale-preview-body" class="p-5 overflow-y-auto text-xs text-slate-700"></div>
+        </div>
+    </div>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let reportData = [];
@@ -257,6 +267,7 @@
         // Hak ubah dokumen sumber (K92e membuat izinnya; tombol Ubah disembunyikan bila tidak punya)
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
         const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
+        const CAN_POS = @json(auth()->user()?->hasPermission('module_pos') ?? false); // Ubah bon penjualan = deep link ke POS, perlu akses POS
         let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
 
         // Tombol Lihat/Ubah dokumen sumber per baris kartu stok. Hanya sale & receiving yang punya halaman detail.
@@ -264,14 +275,62 @@
             const id = parseInt(row.source_id);
             if (!id) return '';
             const btn = 'inline-block px-2 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap';
+            if (row.source_type === 'sale') {
+                // Lihat = pratinjau di halaman ini (endpoint read-only); Ubah = tautan ke POS bila punya akses POS + hak ubah
+                return `<button type="button" onclick="openSalePreview(${id})" class="${btn} border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer">Lihat</button>`
+                    + (CAN_EDIT_SALE && CAN_POS ? ` <a href="/pos-transaction?edit_sale=${id}" target="_blank" rel="noopener" class="${btn} border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ubah</a>` : '');
+            }
             const links = {
-                sale: [`/pos-transaction?view=history&sale=${id}`, CAN_EDIT_SALE ? `/pos-transaction?edit_sale=${id}` : null],
                 receiving: [`/warehouse/receiving?detail=${id}`, CAN_EDIT_RECEIVING ? `/warehouse/receiving/create?edit=${id}` : null],
             }[row.source_type];
             if (!links) return '';
             return `<a href="${links[0]}" target="_blank" rel="noopener" class="${btn} border-slate-200 text-slate-600 hover:bg-slate-100">Lihat</a>`
                 + (links[1] ? ` <a href="${links[1]}" target="_blank" rel="noopener" class="${btn} border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ubah</a>` : '');
         }
+
+        // K92i: pratinjau bon penjualan (7 kolom; di HP Gambar/Barcode disembunyikan, barcode jadi teks kecil di bawah nama)
+        async function openSalePreview(id) {
+            const rp = v => 'Rp' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+            const th = (t, cls = '') => `<th class="px-2 py-1.5 text-left font-bold border-b border-slate-200 whitespace-nowrap ${cls}">${t}</th>`;
+            try {
+                const res = await fetch(`/api/sales/${id}/preview`, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const s = await res.json();
+                const ph = "{{ asset('images/placeholder-item.svg') }}";
+                const rows = s.items.map((it, i) => `<tr class="border-b border-dashed border-slate-100 align-middle">
+                    <td class="px-2 py-1.5 hidden sm:table-cell"><img src="${escHtml(it.image_url || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" class="w-9 h-9 object-contain border border-slate-200 rounded-md bg-slate-50"></td>
+                    <td class="px-2 py-1.5">${i + 1}</td>
+                    <td class="px-2 py-1.5 hidden sm:table-cell font-mono break-all">${escHtml(it.barcode || '-')}</td>
+                    <td class="px-2 py-1.5"><span class="font-bold break-words">${escHtml(it.product_name)}</span>${it.barcode ? `<span class="sm:hidden block font-mono text-[9px] text-slate-500 break-all">${escHtml(it.barcode)}</span>` : ''}</td>
+                    <td class="px-2 py-1.5 text-right">${Number(it.quantity).toLocaleString('id-ID', { maximumFractionDigits: 4 })}</td>
+                    <td class="px-2 py-1.5 text-right">${rp(it.unit_price)}</td>
+                    <td class="px-2 py-1.5 text-right"><b>${rp(it.subtotal)}</b>${it.discount_amount > 0 ? `<div class="text-[10px] text-rose-600">Disc: -${rp(it.discount_amount)}</div>` : ''}</td>
+                </tr>`).join('');
+                const statusLabel = s.status === 'voided' ? 'Batal' : ({ lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' }[s.bon_status] || s.bon_status || s.status || '-');
+                document.getElementById('sale-preview-title').textContent = 'Bon Penjualan - ' + (s.invoice_number || s.id);
+                document.getElementById('sale-preview-body').innerHTML = `
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1 mb-3">
+                        <div><span class="text-slate-400">No Bon</span><div class="font-bold">${escHtml(s.invoice_number || String(s.id))}</div></div>
+                        <div><span class="text-slate-400">Tanggal</span><div class="font-bold">${escHtml(s.created_at || '-')}</div></div>
+                        <div><span class="text-slate-400">Pelanggan</span><div class="font-bold">${escHtml(s.customer_name || 'Umum')}</div></div>
+                        <div><span class="text-slate-400">Status</span><div class="font-bold">${escHtml(statusLabel)}</div></div>
+                    </div>
+                    <div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Pratinjau bon read-only; tidak ada aksi per baris.">
+                        <thead><tr>${th('Gambar', 'hidden sm:table-cell')}${th('No')}${th('Barcode', 'hidden sm:table-cell')}${th('Nama barang')}${th('QTY', 'text-right')}${th('Harga Satuan', 'text-right')}${th('Total', 'text-right')}</tr></thead>
+                        <tbody>${rows}</tbody></table></div>
+                    <div class="mt-3 ml-auto max-w-xs space-y-1">
+                        <div class="flex justify-between"><span>Subtotal</span><span>${rp(s.subtotal)}</span></div>
+                        ${s.discount_amount > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon</span><span>-${rp(s.discount_amount)}</span></div>` : ''}
+                        ${s.tax_amount > 0 ? `<div class="flex justify-between"><span>Pajak (${Number(s.tax_rate) || 11}%)</span><span>${rp(s.tax_amount)}</span></div>` : ''}
+                        <div class="flex justify-between font-extrabold text-sm pt-1 border-t border-slate-200"><span>TOTAL</span><span>${rp(s.grand_total)}</span></div>
+                    </div>`;
+                document.getElementById('sale-preview-modal').classList.remove('hidden');
+            } catch (e) {
+                console.error('openSalePreview:', e);
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'error', title: 'Gagal', text: 'Bon tidak bisa dimuat.' });
+            }
+        }
+        function closeSalePreview() { document.getElementById('sale-preview-modal').classList.add('hidden'); }
 
         // ── Load data ──
         async function loadReport() {

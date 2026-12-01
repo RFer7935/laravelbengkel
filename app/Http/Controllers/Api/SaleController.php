@@ -212,6 +212,38 @@ class SaleController extends Controller
         return response()->json($data);
     }
 
+    /**
+     * K92i: pratinjau bon read-only untuk Kartu Stok (gudang tidak punya akses POS).
+     * Hanya kolom tampilan; tanpa HPP/modal, batch, atau data kontak pelanggan.
+     */
+    public function preview(Sale $sale): JsonResponse
+    {
+        $sale->load(['customer', 'items.product.barcodes']);
+
+        return response()->json([
+            'id' => $sale->id,
+            'invoice_number' => $sale->invoice_number,
+            'created_at' => $sale->created_at?->format('Y-m-d H:i:s'),
+            'customer_name' => $sale->customer_name ?? $sale->customer?->name ?? 'Umum',
+            'status' => $sale->status,
+            'bon_status' => $sale->bon_status,
+            'subtotal' => (float) $sale->subtotal,
+            'discount_amount' => (float) $sale->discount_amount,
+            'tax_rate' => (float) $sale->tax_rate,
+            'tax_amount' => (float) $sale->tax_amount,
+            'grand_total' => (float) $sale->grand_total,
+            'items' => $sale->items->map(fn ($i) => [
+                'product_name' => $i->custom_print_name ?: ($i->product?->name ?? 'Produk Dihapus'),
+                'image_url' => $i->product?->image_url,
+                'barcode' => $i->product?->barcodes->first()?->barcode,
+                'quantity' => (float) $i->quantity,
+                'unit_price' => (float) $i->unit_price,
+                'discount_amount' => (float) $i->discount_amount,
+                'subtotal' => (float) $i->subtotal,
+            ])->values(),
+        ]);
+    }
+
     private function stripCostFields(array $data): array
     {
         if (isset($data['items']) && is_array($data['items'])) {
@@ -1046,7 +1078,20 @@ class SaleController extends Controller
                 $remaining = round($grandTotal - $paid, 2);
                 $becomesCredit = $creditOrigin || $remaining > 0.01;
                 if ($becomesCredit && !$creditOrigin && !$customerId) {
-                    return $fail('Bon jadi belum lunas: pilih pelanggan terdaftar dulu.', 'credit_bon_requires_customer');
+                    // K92i D3: sama dengan bon Pending baru: nama ketik di bon dibuatkan/dicarikan pelanggan; 422 hanya bila tanpa nama.
+                    $typedName = trim((string) $sale->customer_name);
+                    if ($typedName === '' || $typedName === 'Umum') {
+                        return $fail('Bon jadi belum lunas: isi nama pelanggan atau pilih pelanggan terdaftar dulu.', 'credit_bon_requires_customer');
+                    }
+                    $typedPhone = trim((string) $sale->customer_phone);
+                    $found = $typedPhone !== '' ? Customer::where('phone', $typedPhone)->first() : null;
+                    $usedTier = max(1, min(4, (int) ($validated['items'][0]['price_tier_used'] ?? 1)));
+                    $customerId = ($found ?? Customer::create([
+                        'name' => $typedName,
+                        'phone' => $typedPhone !== '' ? $typedPhone : null,
+                        'business_type' => [1 => 'retail', 2 => 'bengkel', 3 => 'langganan', 4 => 'dealer'][$usedTier],
+                        'price_tier' => $usedTier,
+                    ]))->id;
                 }
 
                 // --- Balik efek lama: jurnal + stok, hapus baris lama ---

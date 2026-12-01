@@ -131,6 +131,9 @@ class K92dCbdCodTest extends TestCase
         $id = $this->bon('COD-1');
 
         $this->assertSame('arrived', GoodsReceiving::find($id)->arrival_status);
+        // K92i D5: COD langsung = datang saat disimpan
+        $this->assertNotNull(GoodsReceiving::find($id)->arrived_at);
+        $this->assertSame($this->user->id, (int) GoodsReceiving::find($id)->arrived_by);
         $this->assertEquals(10, StockBatch::where('receiving_id', $id)->sum('quantity_remaining'));
         $this->assertEquals(100000, $this->net('1-2010'));
         $this->assertEquals(0, $this->net('1-2020'));
@@ -180,6 +183,20 @@ class K92dCbdCodTest extends TestCase
             'items' => [['product_id' => $this->product->id, 'quantity' => 2, 'unit_id' => $this->pcs->id, 'purchase_price' => 5000]],
         ])->assertOk();
         $this->assertSame(0, StockBatch::where('receiving_id', $r->json('data.receiving_id'))->count());
+        $this->assertNull(GoodsReceiving::find($r->json('data.receiving_id'))->arrived_at);
+
+        // COD via batch: arrived_at + arrived_by terisi (K92i D5)
+        $r2 = $this->postJson('/api/warehouse/receiving-batch', [
+            'receipt_number' => 'COD-B2',
+            'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
+            'warehouse_id' => $this->warehouse->id,
+            'received_date' => now()->toDateString(),
+            'items' => [['product_id' => $this->product->id, 'quantity' => 2, 'unit_id' => $this->pcs->id, 'purchase_price' => 5000]],
+        ])->assertOk();
+        $g2 = GoodsReceiving::find($r2->json('data.receiving_id'));
+        $this->assertNotNull($g2->arrived_at);
+        $this->assertSame($this->user->id, (int) $g2->arrived_by);
         $this->getJson('/api/warehouse/receiving-detail/' . $r->json('data.receiving_id'))
             ->assertOk()->assertJsonPath('receiving.arrival_status', 'in_transit');
     }

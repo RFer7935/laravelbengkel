@@ -439,6 +439,8 @@ class WarehouseController extends Controller
                 'total_akhir'      => $totalAkhir,
                 'tax_mode'         => $taxMode,
                 'arrival_status'   => $inTransit ? 'in_transit' : 'arrived',
+                'arrived_at'       => $inTransit ? null : now(), // K92i D5: COD langsung = barang datang saat disimpan
+                'arrived_by'       => $inTransit ? null : Auth::id(),
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
@@ -710,6 +712,8 @@ class WarehouseController extends Controller
                 'total_akhir'     => $totalAkhir,
                 'tax_mode'        => $taxMode,
                 'arrival_status'  => $inTransit ? 'in_transit' : 'arrived',
+                'arrived_at'      => $inTransit ? null : now(),
+                'arrived_by'      => $inTransit ? null : Auth::id(),
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
