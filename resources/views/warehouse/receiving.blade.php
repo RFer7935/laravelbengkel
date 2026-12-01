@@ -20,6 +20,13 @@
                         + Tambah Bon <span class="opacity-70 font-semibold ml-1">(F9)</span>
                     </a>
                 </div>
+                {{-- K92d: tab COD (barang sudah datang, stok sudah masuk) / CBD (barang belum datang) --}}
+                <div class="px-4 sm:px-6 pt-3 border-b border-slate-100 flex flex-wrap gap-2" role="tablist">
+                    <button type="button" role="tab" id="tab_arrived" onclick="setHistoryTab('arrived')"
+                        class="history_tab px-4 py-2 rounded-t-xl text-xs font-bold border border-b-0 cursor-pointer">COD (Sudah Datang)</button>
+                    <button type="button" role="tab" id="tab_in_transit" onclick="setHistoryTab('in_transit')"
+                        class="history_tab px-4 py-2 rounded-t-xl text-xs font-bold border border-b-0 cursor-pointer">CBD (Belum Datang)</button>
+                </div>
                 <div class="px-6 py-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-end">
                     <div class="col-span-2">
                         <label for="hf_q" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Kata Kunci</label>
@@ -203,6 +210,7 @@
         let selectedReceiving = null;
         let returnItems = [];
         let selectedPaymentReceiving = null;
+        let historyTab = 'arrived'; // K92d: 'arrived' (COD) | 'in_transit' (CBD)
 
         // Local YYYY-MM-DD (toISOString would give yesterday before 07:00 WIB).
         function localYmd(d) {
@@ -216,6 +224,12 @@
         const TAX_LABEL = { non: 'Non', include: 'Include', exclude: 'Exclude' };
 
         function setDefaultPeriod() {
+            // K92d: bon CBD yang masih terbuka tidak boleh tersembunyi oleh periode bulan ini.
+            if (historyTab === 'in_transit') {
+                document.getElementById('hf_date_from').value = '';
+                document.getElementById('hf_date_to').value = '';
+                return;
+            }
             const now = new Date();
             document.getElementById('hf_date_from').value = localYmd(new Date(now.getFullYear(), now.getMonth(), 1));
             document.getElementById('hf_date_to').value = localYmd(now);
@@ -235,6 +249,22 @@
             fill('hf_supplier', suppliers, 'Semua Supplier', x => x.name);
             fill('hf_warehouse', warehouses, 'Semua Gudang', x => x.name + (x.code ? ' (' + x.code + ')' : ''));
         }
+
+        window.setHistoryTab = function(tab) {
+            historyTab = tab;
+            document.querySelectorAll('.history_tab').forEach(b => {
+                const on = b.id === 'tab_' + tab;
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+                b.classList.toggle('bg-[#005D3F]', on);
+                b.classList.toggle('text-white', on);
+                b.classList.toggle('border-[#005D3F]', on);
+                b.classList.toggle('bg-white', !on);
+                b.classList.toggle('text-slate-600', !on);
+                b.classList.toggle('border-slate-200', !on);
+            });
+            setDefaultPeriod();
+            loadReceivingHistory();
+        };
 
         window.toggleSortDir = function() {
             const b = document.getElementById('hf_dir');
@@ -267,6 +297,7 @@
             if (dateTo) params.set('date_to', dateTo);
             params.set('sort_by', val('hf_sort') || 'received_date');
             params.set('sort_dir', document.getElementById('hf_dir').dataset.dir);
+            params.set('arrival_status', historyTab);
             params.set('limit', '500');
             return params.toString();
         }
@@ -314,10 +345,14 @@
                             class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
                             Detail
                         </button>
-                        <button type="button" onclick="openReturnModal(${r.id})"
+                        ${r.arrival_status === 'in_transit' ? `
+                        <button type="button" onclick="arriveReceiving(${r.id})"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 text-white bg-[#005D3F] hover:bg-[#004A32] transition-all cursor-pointer">
+                            Barang sudah datang
+                        </button>` : `                        <button type="button" onclick="openReturnModal(${r.id})"
                             class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer">
                             Retur
-                        </button>
+                        </button>`}
                         <button type="button" onclick="openPayModal(${r.id})"
                             class="pay_btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all cursor-pointer hidden">
                             Bayar
@@ -516,6 +551,41 @@
             }
         }
 
+        // K92d: barang bon CBD datang -> stok masuk ke master data
+        async function arriveReceiving(receivingId) {
+            const r = receivingHistory.find(x => x.id == receivingId);
+            const ok = await Swal.fire({
+                title: 'Barang sudah datang?',
+                text: `Stok bon ${r?.receipt_number ?? ''} akan langsung masuk ke master data.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Ya, sudah datang',
+                cancelButtonText: 'Batal'
+            });
+            if (!ok.isConfirmed) return;
+            try {
+                const res = await fetch(`/api/warehouse/receiving/${receivingId}/arrive`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    }
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message });
+                } else {
+                    await Swal.fire({ icon: 'error', title: 'Gagal', text: data.message || 'Gagal memproses barang datang.' });
+                }
+            } catch (e) {
+                console.error('arriveReceiving:', e);
+                await Swal.fire({ icon: 'error', title: 'Kesalahan', text: e.message });
+            }
+            await loadReceivingHistory();
+        }
+
         async function openPayModal(receivingId) {
             selectedPaymentReceiving = receivingHistory.find(r => r.id == receivingId);
             if (!selectedPaymentReceiving) return;
@@ -652,7 +722,7 @@
                 if (e.key === 'F9') { e.preventDefault(); window.location.href = document.getElementById('btn_tambah_bon').href; }
             });
             await loadFilterData();
-            loadReceivingHistory();
+            setHistoryTab('arrived'); // K92d: memuat riwayat tab COD
         });
     </script>
     @include('partials.footer-scripts')

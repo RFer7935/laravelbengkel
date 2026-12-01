@@ -939,8 +939,22 @@
             if (!tgl) { SwalError('Kesalahan', 'Isi tanggal bon!'); return; }
             const tot = computeTotals();
 
-            const confirmed = await SwalConfirm('Simpan Penerimaan?', `Simpan penerimaan barang dengan ${addedItems.length} item?`, 'question', 'Simpan');
-            if (!confirmed) return;
+            // K92d: COD = barang sudah datang (stok langsung masuk), CBD = belum datang (stok menunggu).
+            const arrival = await Swal.fire({
+                title: 'Barang sudah datang?',
+                text: `Simpan penerimaan dengan ${addedItems.length} item.`,
+                icon: 'question',
+                showCancelButton: true,
+                showDenyButton: true,
+                confirmButtonColor: '#10b981',
+                denyButtonColor: '#d97706',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Sudah datang (COD)',
+                denyButtonText: 'Belum datang (CBD)',
+                cancelButtonText: 'Batal'
+            });
+            if (!arrival.isConfirmed && !arrival.isDenied) return;
+            const arrivalStatus = arrival.isConfirmed ? 'arrived' : 'in_transit';
 
             const btn = document.querySelector('button[onclick="submitPenerimaan()"]');
             btn.disabled = true;
@@ -958,6 +972,7 @@
                         supplier_id: parseInt(supplierId),
                         warehouse_id: parseInt(warehouseId),
                         received_date: tgl,
+                        arrival_status: arrivalStatus,
                         notes: document.getElementById('keterangan')?.value || '',
                         tax_mode: tot.mode,
                         no_faktur: document.getElementById('no_faktur')?.value || null,

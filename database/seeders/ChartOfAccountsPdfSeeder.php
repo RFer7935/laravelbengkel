@@ -332,6 +332,29 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 ->update(['parent_id' => $codeToId['1-1200']]);
         }
 
+        // --- Tambahan lokal: akun 1-2020 PERSEDIAAN DALAM PERJALANAN (K92d) ---
+        // Bon masuk CBD: barang sudah dibayar/dihutang tapi belum datang. Aset, parent 1-2000.
+        $dalamPerjalanan = ChartOfAccount::updateOrCreate(
+            ['code' => '1-2020', 'entity_id' => null],
+            [
+                'name'           => 'PERSEDIAAN DALAM PERJALANAN',
+                'type'           => 'asset',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 1,
+                'normal_balance' => 'debit',
+                'description'    => 'Barang bon masuk CBD yang belum datang',
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+        if (isset($codeToId['1-2000'])) {
+            DB::table('chart_of_accounts')
+                ->where('id', $dalamPerjalanan->id)
+                ->update(['parent_id' => $codeToId['1-2000']]);
+        }
+
         // --- Tambahan lokal: akun 2-4130 HUTANG PPh 21 ---
         // AKUN BARU kuartal-4 (K10). BUKAN bagian dari PDF sumber.
         // Akun liabilitas (credit balance), parent 2-4000 HUTANG PAJAK, entity_id = NULL.

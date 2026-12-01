@@ -67,8 +67,10 @@ class GoodsReceivingJournalService
         $i = 1;
 
         // Dr: Persediaan Barang = total_akhir − pajak_nominal (faktur minus PPN).
+        // Bon CBD yang barangnya belum datang masuk ke 1-2020 (Persediaan Dalam Perjalanan).
         if ($persediaanDebit > 0) {
-            $lines[] = $this->dLine('1-2010', $persediaanDebit,
+            $inventoryCode = $receiving->arrival_status === 'in_transit' ? '1-2020' : '1-2010';
+            $lines[] = $this->dLine($inventoryCode, $persediaanDebit,
                 'Persediaan barang masuk ' . $this->receiptNumber($receiving), $i++);
         }
 
@@ -86,6 +88,29 @@ class GoodsReceivingJournalService
         }
 
         return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * Barang bon CBD datang: pindahkan nilai persediaan dari 1-2020 ke 1-2010.
+     * Referensi 'receiving_arrival' agar tidak bentrok dengan jurnal bon (idempoten per referensi).
+     */
+    public function createArrivalJournal(GoodsReceiving $receiving): JournalEntry
+    {
+        $amount = round((float) $receiving->total_akhir - (float) $receiving->pajak_nominal, 2);
+        $date = now();
+
+        return $this->journalService->createEntry([
+            'entity_id'      => $receiving->entity_id,
+            'reference_type' => 'receiving_arrival',
+            'reference_id'   => $receiving->id,
+            'entry_date'     => $date->format('Y-m-d'),
+            'posting_period' => $date->format('Y-m'),
+            'description'    => 'Barang datang ' . $this->receiptNumber($receiving),
+            'created_by'     => auth()->id(),
+        ], [
+            $this->dLine('1-2010', $amount, 'Persediaan barang datang ' . $this->receiptNumber($receiving), 1),
+            $this->cLine('1-2020', $amount, 'Persediaan dalam perjalanan ' . $this->receiptNumber($receiving), 2),
+        ]);
     }
 
     /**
