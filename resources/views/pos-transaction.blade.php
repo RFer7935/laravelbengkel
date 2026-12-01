@@ -107,6 +107,16 @@
 
         <!-- ═══════════ VIEW 2: Transaksi Baru ═══════════ -->
         <div id="view-transaksi" class="hidden">
+        <!-- K92b: banner Mode Ubah Bon -->
+        <div id="edit-sale-banner" class="hidden px-4 sm:px-8 pt-4 sm:pt-6">
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-extrabold text-amber-800 break-words">Mode Ubah Bon <span id="edit-sale-invoice"></span></p>
+                    <p class="text-[11px] text-amber-700">Ubah isi keranjang, lalu tekan Bayar / F9 untuk menyimpan. Isi bon lama akan diganti; pembayaran yang sudah masuk tetap.</p>
+                </div>
+                <button type="button" onclick="cancelEditSale()" class="shrink-0 text-xs font-bold text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 px-4 py-2 rounded-xl cursor-pointer max-lg:min-h-8">Batal</button>
+            </div>
+        </div>
         <!-- TOP BAR: order tab, kasir, montir, grand total -->
         <div id="pos-topbar" class="px-4 sm:px-8 pt-4 sm:pt-6">
             <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] flex flex-wrap items-center gap-4">
@@ -780,6 +790,8 @@
         // Logged-in cashier name (real user), rendered server-side.
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
         const CURRENT_USER_ID = {{ (int) (auth()->id() ?? 0) }} || null;
+        // K92b: hak ubah bon penjualan (Pengaturan > Hak Akses); tanpa hak, tombol Ubah tidak muncul
+        const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
         // ASUMSI orchestrator — bukan keputusan final pemilik.
@@ -1002,7 +1014,7 @@
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
                             <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-rose-600">${rp(r.ar_outstanding)}</td>
-                            <td class="py-3 text-right"><button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
+                            <td class="py-3 text-right whitespace-nowrap">${CAN_EDIT_SALE ? `<button type="button" onclick="startEditSale(${r.sale_id})" class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8">Ubah</button>` : ''}<button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
                         </tr>`).join('');
                 })
                 .catch(() => { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
@@ -1037,6 +1049,138 @@
                     loadTodaySales();
                 })
                 .catch(() => showToast('Gagal menyimpan pembayaran'));
+        }
+
+
+        // ── K92b: Ubah bon penjualan (lunas & pending), butuh hak ubah_bon_penjualan ──
+        // Bon dimuat ke tab order baru "Ubah INV-..."; Bayar/F9 di tab itu memanggil PUT /api/sales/{id}/items.
+        const EDIT_SALE_KEY = 'pos_edit_sale_u' + (CURRENT_USER_ID || 0);
+        let editSale = null; // { id, invoice, tabId }
+        try { editSale = JSON.parse(sessionStorage.getItem(EDIT_SALE_KEY) || 'null'); } catch (e) { editSale = null; }
+        function isEditingSale() {
+            return !!editSale && typeof window.getActiveTabId === 'function' && window.getActiveTabId() === editSale.tabId;
+        }
+        function setEditSale(v) {
+            editSale = v;
+            try { if (v) sessionStorage.setItem(EDIT_SALE_KEY, JSON.stringify(v)); else sessionStorage.removeItem(EDIT_SALE_KEY); } catch (e) { /* abaikan */ }
+            refreshEditBanner();
+        }
+        function refreshEditBanner() {
+            const b = document.getElementById('edit-sale-banner');
+            if (!b) return;
+            b.classList.toggle('hidden', !isEditingSale());
+            if (editSale) document.getElementById('edit-sale-invoice').textContent = editSale.invoice || '';
+        }
+
+        async function startEditSale(id) {
+            if (!CAN_EDIT_SALE) { showToast('Anda tidak punya hak untuk mengubah bon. Minta admin di Pengaturan > Hak Akses.'); return; }
+            if (isEditingSale()) { showView('transaksi'); showToast('Selesaikan atau batalkan Mode Ubah Bon yang sedang berjalan.'); return; }
+            let sale;
+            try {
+                const r = await fetch('/api/sales/' + id, { headers: { 'Accept': 'application/json' } });
+                if (!r.ok) throw new Error('http ' + r.status);
+                sale = await r.json();
+            } catch (e) { showToast('Gagal memuat bon'); return; }
+            if (sale.status !== 'completed' || sale.mode === 'install') { showToast('Hanya bon selesai (beli langsung) yang bisa diubah.'); return; }
+            if (typeof window.openTab !== 'function') return;
+            const tabId = window.openTab('Ubah ' + sale.invoice_number);
+            if (!tabId) return; // batas tab order tercapai (toast sudah tampil)
+            showView('transaksi');
+
+            // Pelanggan, tier harga, pajak, diskon, catatan dari bon
+            const c = sale.customer && sale.customer.id ? sale.customer : null;
+            selectedCustomer = c ? { id: c.id, name: c.name, phone: c.phone || '', address: c.address || '', business_type: c.business_type || 'retail', tier: effTier(parseInt(c.price_tier) || 1) } : null;
+            document.getElementById('pos-customer-name').value = sale.customer_name || (c ? c.name : '');
+            document.getElementById('pos-phone').value = sale.customer_phone || (c ? (c.phone || '') : '');
+            document.getElementById('pos-plate-number').value = sale.plate_number || '';
+            document.getElementById('pos-motor-type').value = sale.motorcycle_type || '';
+            document.getElementById('pos-notes').value = sale.notes || '';
+            document.getElementById('pos-customer-clear').classList.toggle('hidden', !selectedCustomer);
+            if (selectedCustomer) { window.activeTier = activeTier = selectedCustomer.tier; }
+            taxMode = sale.tax_mode || 'none';
+            document.getElementById('cart-tax-mode').value = taxMode;
+            if (window.POS) window.POS.taxMode = taxMode;
+            document.getElementById('cart-global-discount').value = parseFloat(sale.discount_amount) || 0;
+            document.getElementById('cart-global-discount-type').value = sale.discount_type === 'fixed' ? 'fixed' : 'percentage';
+
+            // Baris bon -> keranjang (harga bon lama dipertahankan; stok sebenarnya diperiksa server)
+            cart = (sale.items || []).map(it => ({
+                product: Object.assign(mapPosProduct(it.product || { id: it.product_id, name: 'Produk' }), { stock: 1e9 }),
+                price: parseFloat(it.unit_price) || 0,
+                fixedPrice: true,
+                qty: parseFloat(it.quantity) || 1,
+                discount: parseFloat(it.discount_amount) || 0,
+                discountType: 'fixed',
+                customPrintName: it.custom_print_name || '',
+                note: it.note || '',
+            }));
+            if (window.POS) window.POS.cart = cart;
+            renderCart();
+            setEditSale({ id: sale.id, invoice: sale.invoice_number, tabId: tabId });
+            if (typeof window.saveTab === 'function') window.saveTab();
+            if (typeof updateReceiptCustomerDisplay === 'function') updateReceiptCustomerDisplay();
+        }
+
+        function cancelEditSale() {
+            if (!editSale) return;
+            const tabId = editSale.tabId;
+            setEditSale(null);
+            if (typeof window.closeTab === 'function') window.closeTab(tabId);
+            showView('riwayat');
+            showToast('Ubah bon dibatalkan.');
+        }
+
+        async function saveEditedSale() {
+            if (!isEditingSale()) return;
+            if (cart.length === 0) { showToast('Bon harus berisi minimal satu barang. Untuk membatalkan bon pakai Void.'); return; }
+            const total = hitungTotal().recTotal;
+            const rp = 'Rp' + Math.round(total).toLocaleString('id-ID');
+            const ok = await Swal.fire({
+                title: 'Simpan perubahan bon?', icon: 'question', showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Kembali',
+                html: '<div class="text-sm">' + editSale.invoice + '<br>Total baru: <b>' + rp + '</b></div>',
+            });
+            if (!ok.isConfirmed) return;
+
+            const discVal = parseFloat(document.getElementById('cart-global-discount').value) || 0;
+            const payload = {
+                customer_id: selectedCustomer ? selectedCustomer.id : null,
+                items: cart.map(item => ({
+                    product_id: item.product.id,
+                    quantity: item.qty,
+                    unit_price: item.price,
+                    price_tier_used: activeTier,
+                    discount_amount: item.discount,
+                    discount_type: item.discountType || 'fixed',
+                    custom_print_name: item.customPrintName || item.product.name,
+                    note: item.note || null,
+                })),
+                tax_mode: taxMode,
+                discount_amount: discVal,
+                discount_type: document.getElementById('cart-global-discount-type').value || 'percentage',
+                notes: document.getElementById('pos-notes').value.trim(),
+            };
+            try {
+                const r = await fetch('/api/sales/' + editSale.id + '/items', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    body: JSON.stringify(payload),
+                });
+                const json = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    showToast(json.message || (json.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal menyimpan perubahan bon');
+                    return;
+                }
+                const tabId = editSale.tabId;
+                setEditSale(null);
+                if (typeof window.closeTab === 'function') window.closeTab(tabId);
+                resetHistoryFilter();
+                showView('riwayat');
+                if (!document.getElementById('pending-bon-section').classList.contains('hidden')) loadPendingBons();
+                loadPosData(true);
+                showToast(json.message || 'Bon berhasil diubah.');
+            } catch (e) {
+                showToast('Gagal menyimpan perubahan bon');
+            }
         }
 
         // ── Load Riwayat Penjualan (periode + kata kunci; default hari ini) ──
@@ -1100,6 +1244,7 @@
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
+                                   ${(CAN_EDIT_SALE && s.status === 'completed' && s.payment_method !== 'kredit') ? `<button onclick="startEditSale(${s.id})" class="text-[10px] font-bold text-amber-700 hover:text-amber-900 max-lg:min-h-8">Ubah</button>` : ''}
                                    ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                                   ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>
@@ -1729,6 +1874,7 @@
 
         function recalculateCartPrices() {
             cart.forEach(item => {
+                if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama
                 item.price = getProductPriceForActiveTier(item.product);
             });
             renderCart();
@@ -2707,6 +2853,7 @@
         }
 
         function processCheckout() {
+            if (isEditingSale()) { saveEditedSale(); return; } // K92b: Mode Ubah Bon menyimpan lewat PUT, bukan bon baru
             if (cart.length === 0) {
                 showToast("Keranjang belanja masih kosong!");
                 return;
@@ -3323,6 +3470,7 @@
                     };
                     box.appendChild(addBtn);
                 }
+                if (typeof refreshEditBanner === "function") refreshEditBanner(); // K92b
             }
 
             _load();
@@ -3340,6 +3488,7 @@
             window.renderTabHeaders = renderTabHeaders;
             window.renameActiveTab = renameActiveTab;
             window.getActiveTabName = getActiveTabName;
+            window.getActiveTabId = () => activeTabId; // K92b
         })();
 
         // ── Pintasan keyboard ──
@@ -3390,6 +3539,18 @@
         // Landing = Riwayat; refresh di #transaksi tetap di tampilan transaksi
         loadPosContext();
         showView(location.hash === '#transaksi' ? 'transaksi' : 'riwayat');
+        refreshEditBanner();
+
+        // K92b: tautan dalam: ?view=history&sale={id} (buka detail bon) dan ?edit_sale={id} (mode ubah bon)
+        (function () {
+            const q = new URLSearchParams(location.search);
+            const editId = parseInt(q.get('edit_sale')) || 0;
+            const viewId = q.get('view') === 'history' ? (parseInt(q.get('sale')) || 0) : 0;
+            if (!editId && !viewId) return;
+            try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* abaikan */ }
+            if (editId) startEditSale(editId);
+            else { showView('riwayat'); previewSaleHistory(viewId); }
+        })();
     </script>
 
     <!-- Retur Produk dari Konsumen (B2) -->

@@ -368,6 +368,44 @@ class SaleJournalService
     }
 
     /**
+     * K92b: bon diubah. Balik jurnal penjualan lama (tanggal bon), lalu pindahkan
+     * referensinya ke 'sale_superseded_{id}' supaya jurnal baru bisa memakai referensi Sale
+     * (unik per referensi). Jurnal lama + pembaliknya tetap tersimpan sebagai jejak audit.
+     */
+    public function supersedeForEdit(Sale $sale): void
+    {
+        $orig = JournalEntry::where('reference_type', Sale::class)
+            ->where('reference_id', $sale->id)
+            ->first();
+        if (! $orig) {
+            return;
+        }
+
+        $lines = [];
+        $i = 1;
+        foreach ($orig->lines()->get() as $l) {
+            $lines[] = [
+                'account_id' => $l->account_id,
+                'debit'      => $l->credit,
+                'credit'     => $l->debit,
+                'memo'       => 'Pembalik ubah bon ' . $sale->invoice_number,
+                'sort_order' => $i++,
+            ];
+        }
+
+        $this->journalService->createEntry([
+            'reference_type' => JournalEntry::class,
+            'reference_id'   => $orig->id,
+            'entry_date'     => $sale->created_at->format('Y-m-d'),
+            'posting_period' => $sale->created_at->format('Y-m'),
+            'description'    => 'Ubah bon (reverse) ' . $sale->invoice_number,
+            'created_by'     => auth()->id(),
+        ], $lines);
+
+        $orig->update(['reference_type' => 'sale_superseded_' . $orig->id]);
+    }
+
+    /**
      * Buat jurnal pembalik untuk WIP journal (in_progress sale yang di-void).
      * D7: Void of in_progress reverses the WIP journal and returns stock.
      * Membalikkan jurnal WIP: Cr 1-3010 / Dr 1-2010.

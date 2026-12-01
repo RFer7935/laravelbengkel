@@ -106,6 +106,26 @@ class FifoStockService
     }
 
     /**
+     * K92b: kembalikan stok semua baris bon ke batch asal TANPA menandai void,
+     * lalu hapus baris bon (sale_item_batches ikut terhapus). Dipakai saat bon diubah;
+     * kartu stok dibaca dari sale_item_batches, jadi tidak perlu log pembalik.
+     */
+    public function releaseForEdit(Sale $sale): void
+    {
+        $sale->loadMissing('items.itemBatches');
+        foreach ($sale->items as $item) {
+            foreach ($item->itemBatches as $itemBatch) {
+                $stockBatch = StockBatch::lockForUpdate()->find($itemBatch->stock_batch_id);
+                if ($stockBatch) {
+                    $stockBatch->quantity_remaining += $itemBatch->quantity_deducted;
+                    $stockBatch->save();
+                }
+            }
+        }
+        $sale->items()->delete();
+    }
+
+    /**
      * Reverse stock deductions when a sale is voided.
      * For bundle sales, creates PhysicalStockLog entries for EACH component product
      * (not just the bundle product) so the stock card shows the reversal.
