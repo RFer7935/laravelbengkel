@@ -49,6 +49,10 @@ class RepairBookkeepingTest extends TestCase
         $this->seed(\Database\Seeders\ChartOfAccountsPdfSeeder::class);
         $this->seed(\Database\Seeders\RoleSeeder::class);
 
+        // K92c: koreksi item bon masuk butuh ubah_bon_masuk
+        Role::where('name', 'gudang')->first()->permissions()->syncWithoutDetaching([
+            \App\Models\Permission::firstOrCreate(['name' => 'ubah_bon_masuk'], ['label' => 'Ubah bon masuk', 'group' => 'Hak Ubah & Batal'])->id,
+        ]);
         $this->gudangUser = User::factory()->create([
             'role_id' => Role::where('name', 'gudang')->first()->id,
         ]);

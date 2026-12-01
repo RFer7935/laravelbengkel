@@ -36,6 +36,11 @@ class ReceivingCorrectionTest extends TestCase
         $gudangRole = Role::firstOrCreate(['name' => 'gudang'], ['name' => 'gudang', 'label' => 'Staf Gudang']);
         $kasirRole  = Role::firstOrCreate(['name' => 'kasir'], ['name' => 'kasir', 'label' => 'Kasir']);
 
+        // K92c: koreksi item butuh ubah_bon_masuk
+        $gudangRole->permissions()->syncWithoutDetaching([
+            \App\Models\Permission::firstOrCreate(['name' => 'ubah_bon_masuk'], ['label' => 'Ubah bon masuk', 'group' => 'Hak Ubah & Batal'])->id,
+        ]);
+
         $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
         $this->kasirUser  = User::factory()->create(['role_id' => $kasirRole->id]);
 
