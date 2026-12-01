@@ -23,6 +23,8 @@ Alur: pemilik repo membuat tag -> GitHub membangun dan menyimpan image -> operat
    - **Manage access / Invite teams or people**: tambahkan akun **fauj1x** (peran **Read**), dan akun lain yang boleh mengunduh.
 6. **Rilis berikutnya**: cukup buat tag baru, misalnya `v2026.12.05`. Tag `latest` ikut berpindah ke versi terbaru. Gunakan nama tag unik; jangan memakai ulang tag lama.
 
+**Tes otomatis**: setiap push ke cabang `fikri`/`main` dan setiap pull request menjalankan seluruh tes PHPUnit di GitHub (tab **Actions** > **Tests**, bisa juga dijalankan manual lewat **Run workflow**). Image GHCR hanya dibangun bila tes lulus untuk tag tersebut; jika tes gagal, job "Build image GHCR" tidak berjalan.
+
 Bila build gagal: buka log job. Penyebab lazim: font Bunny (internet) atau `npm ci` / `composer install` gagal; jalankan ulang lewat "Re-run jobs".
 
 ---
