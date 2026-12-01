@@ -92,6 +92,7 @@ class PayrollController extends Controller
             'employee_id'  => 'required|exists:employees,id',
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
+            'bonus'        => 'nullable|numeric|min:0',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -111,6 +112,7 @@ class PayrollController extends Controller
                 'kasbon_deduction'   => (float) $existing->kasbon_deduction,
                 'debt_deduction'     => (float) $existing->debt_deduction,
                 'pph21_amount'       => (float) $existing->pph21_amount,
+                'bonus'              => (float) $existing->bonus,
                 'net_salary'         => (float) $existing->net_salary,
                 'already_paid'       => true,
                 'payroll_id'         => $existing->id,
@@ -122,7 +124,9 @@ class PayrollController extends Controller
 
         $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
 
-        $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction - $pph21Amount;
+        $bonus = (float) ($validated['bonus'] ?? 0);
+
+        $netSalary = $employee->base_salary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $pph21Amount;
 
         return response()->json([
             'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent']),
@@ -132,6 +136,7 @@ class PayrollController extends Controller
             'kasbon_deduction'   => (float) $kasbonTotal,
             'debt_deduction'     => (float) $debtDeduction,
             'pph21_amount'       => $pph21Amount,
+            'bonus'              => $bonus,
             'net_salary'         => max(0, (float) $netSalary),
             'already_paid'       => false,
         ]);
@@ -146,6 +151,7 @@ class PayrollController extends Controller
             'employee_id'  => 'required|exists:employees,id',
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
+            'bonus'        => 'nullable|numeric|min:0',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -167,12 +173,14 @@ class PayrollController extends Controller
 
                 $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
 
-                $netSalary = $employee->base_salary + $commissionTotal - $kasbonTotal - $debtDeduction - $pph21Amount;
+                $bonus = (float) ($validated['bonus'] ?? 0);
+
+                $netSalary = $employee->base_salary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $pph21Amount;
 
                 // Reject if deductions exceed gross — return 422 with clear message
                 if ($netSalary < 0) {
                     return response()->json([
-                        'message' => 'Total potongan (kasbon + cicilan + PPh 21) melebihi gaji bruto.',
+                        'message' => 'Total potongan (kasbon + cicilan + PPh 21) melebihi gaji bruto (termasuk bonus).',
                     ], 422);
                 }
 
@@ -182,6 +190,7 @@ class PayrollController extends Controller
                     'kasbon_deduction'  => $kasbonTotal,
                     'debt_deduction'    => $debtDeduction,
                     'pph21_amount'      => $pph21Amount,
+                    'bonus'             => $bonus,
                     'net_salary'        => $netSalary,
                     'status'            => 'paid',
                     'paid_at'           => now(),

@@ -232,10 +232,11 @@
                                     <th class="p-3 text-right">Keluar (-)</th>
                                     <th class="p-3 text-right">Saldo</th>
                                     <th class="p-3">Keterangan</th>
+                                    <th class="p-3">Dokumen</th>
                                 </tr>
                             </thead>
                             <tbody id="card_ledger_tbody" class="divide-y divide-slate-100 font-medium text-slate-700">
-                                <tr><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>
+                                <tr><td colspan="9" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -253,7 +254,24 @@
         let srCategories = [];
         let srBrands = [];
         let srRacks = [];
+        // Hak ubah dokumen sumber (K92e membuat izinnya; tombol Ubah disembunyikan bila tidak punya)
+        const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
+        const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
         let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
+
+        // Tombol Lihat/Ubah dokumen sumber per baris kartu stok. Hanya sale & receiving yang punya halaman detail.
+        function cardDocButtons(row) {
+            const id = parseInt(row.source_id);
+            if (!id) return '';
+            const btn = 'inline-block px-2 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap';
+            const links = {
+                sale: [`/pos-transaction?view=history&sale=${id}`, CAN_EDIT_SALE ? `/pos-transaction?edit_sale=${id}` : null],
+                receiving: [`/warehouse/receiving?detail=${id}`, CAN_EDIT_RECEIVING ? `/warehouse/receiving/create?edit=${id}` : null],
+            }[row.source_type];
+            if (!links) return '';
+            return `<a href="${links[0]}" target="_blank" rel="noopener" class="${btn} border-slate-200 text-slate-600 hover:bg-slate-100">Lihat</a>`
+                + (links[1] ? ` <a href="${links[1]}" target="_blank" rel="noopener" class="${btn} border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ubah</a>` : '');
+        }
 
         // ── Load data ──
         async function loadReport() {
@@ -601,11 +619,11 @@
 
             const tbody = document.getElementById('card_ledger_tbody');
             if (!productId) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
 
             try {
                 let url = `/api/warehouse/stock-card?product_id=${productId}`;
@@ -667,7 +685,7 @@
                 }
 
                 if (!data.ledger || data.ledger.length === 0) {
-                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
                     return;
                 }
 
@@ -684,13 +702,14 @@
                             <td class="p-3 text-right">${outStr}</td>
                             <td class="p-3 text-right font-black text-slate-800">${row.balance}</td>
                             <td class="p-3 text-slate-500 text-xs">${escHtml(row.description)}</td>
+                            <td class="p-3 whitespace-nowrap">${cardDocButtons(row)}</td>
                         </tr>
                     `;
                 }).join('');
             } catch (err) {
                 console.error(err);
                 showToast('Gagal memuat kartu stok: ' + (err.message || 'Unknown error'), 'error');
-                tbody.innerHTML = `<tr data-tp-ignore><td colspan="8" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
             }
         }
 

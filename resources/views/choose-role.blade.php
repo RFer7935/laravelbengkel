@@ -59,7 +59,7 @@
             </div>
             
             <h1 class="text-2xl land:text-lg font-bold text-slate-800 tracking-tight">
-                Selamat datang, {{ Auth::user() ? Auth::user()->name : 'Budi' }}
+                Selamat datang
             </h1>
             <p class="mt-2 land:mt-0.5 text-sm land:text-xs text-slate-500 max-w-[280px] land:max-w-none mx-auto leading-relaxed">
                 Silakan pilih peran Anda untuk memulai sesi kerja hari ini.
@@ -185,9 +185,9 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const defaultUsers = [
-                { username: "admin_bengkel", password: "password123", role: "admin", name: "Budi Santoso" },
-                { username: "kasir_bengkel", password: "password123", role: "kasir", name: "Rian Hidayat" },
-                { username: "gudang_bengkel", password: "password123", role: "gudang", name: "Slamet Riadi" }
+                { username: "admin_bengkel", password: "password123", role: "admin" },
+                { username: "kasir_bengkel", password: "password123", role: "kasir" },
+                { username: "gudang_bengkel", password: "password123", role: "gudang" }
             ];
             if (!localStorage.getItem("bengkel_users")) {
                 localStorage.setItem("bengkel_users", JSON.stringify(defaultUsers));

@@ -25,11 +25,12 @@ use App\Exceptions\JournalException;
  * - Payroll dibayar (PayrollController::store, status=paid):
  *     Dr 6-3001 BIAYA GAJI PEGAWAI = base_salary
  *     Dr 6-3020 BIAYA KOMISI       = commission (if > 0)
+ *     Dr 6-3001 BIAYA GAJI PEGAWAI = bonus (if > 0; belum ada akun Beban Bonus)
  *         Cr 1-1110 KAS KECIL      = net_salary
  *         Cr 1-1230 PIUTANG KARYAWAN = kasbon_deduction + debt_deduction (if > 0)
  *         Cr 2-4130 HUTANG PPh 21   = pph21_amount (if > 0)
  *
- * Invarian: base + commission = net + (kasbon_deduction + debt_deduction + pph21_amount).
+ * Invarian: base + commission + bonus = net + (kasbon_deduction + debt_deduction + pph21_amount).
  * Idempoten: satu referensi hanya boleh punya SATU jurnal.
  *
  * @package App\Services
@@ -142,6 +143,7 @@ class PayrollJournalService
         $kasbonDed     = (float) $payroll->kasbon_deduction;
         $debtDed       = (float) $payroll->debt_deduction;
         $pph21Amount   = (float) $payroll->pph21_amount;
+        $bonus         = (float) $payroll->bonus;
 
         // entry_date = paid_at date
         $paidAt = $payroll->paid_at;
@@ -168,6 +170,12 @@ class PayrollJournalService
         if ($commission > 0) {
             $lines[] = $this->dLine('6-3020', $commission,
                 'Komisi ' . $this->payrollLabel($payroll), $i++);
+        }
+
+        // Dr: Bonus manual (hanya jika > 0), akun gaji yang sama
+        if ($bonus > 0) {
+            $lines[] = $this->dLine('6-3001', $bonus,
+                'Bonus ' . $this->payrollLabel($payroll), $i++);
         }
 
         // Cr: Kas Kecil = net_salary (kecuali jika 0)
