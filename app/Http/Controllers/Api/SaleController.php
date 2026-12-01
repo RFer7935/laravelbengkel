@@ -898,4 +898,239 @@ class SaleController extends Controller
             'data' => $sale->fresh(),
         ]);
     }
+
+    /**
+     * K92b: ganti isi bon (lunas / pending) dalam satu transaksi.
+     * Stok & jurnal lama dibalik, item baru lewat jalur yang sama dengan store (FIFO, HPP unit_cost,
+     * PPN, diskon). Pembayaran yang sudah masuk tetap; total baru > terbayar -> bon jadi pending.
+     * Dibatasi: bon selesai (completed) mode beli langsung, bukan kartu kredit, belum diretur.
+     */
+    public function updateItems(Request $request, Sale $sale): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => 'nullable|exists:customers,id',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.unit_price' => 'nullable|numeric|min:0',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:fixed,percentage',
+            'items.*.custom_print_name' => 'nullable|string|max:255',
+            'items.*.price_tier_used' => 'nullable|integer|between:1,4',
+            'items.*.note' => 'nullable|string|max:500',
+            'discount_amount' => 'nullable|numeric|min:0',
+            'discount_type' => 'nullable|in:fixed,percentage',
+            'tax_mode' => 'nullable|in:include,exclude,none',
+            'service_fee' => 'nullable|numeric|min:0',
+            'service_name' => 'nullable|string|max:255',
+            'service_taxable' => 'nullable|boolean',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        $fail = fn (string $msg, string $code) => response()->json(['message' => $msg, 'error_code' => $code], 422);
+
+        if ($sale->status === Sale::STATUS_VOIDED || $sale->status === Sale::STATUS_CANCELLED) {
+            return $fail('Bon yang sudah dibatalkan tidak bisa diubah.', 'sale_voided');
+        }
+        if ($sale->status !== Sale::STATUS_COMPLETED || $sale->mode === Sale::MODE_INSTALL) {
+            return $fail('Hanya bon penjualan yang sudah selesai (beli langsung) yang bisa diubah.', 'sale_not_editable');
+        }
+        if ($sale->returns()->exists()) {
+            return $fail('Bon ini sudah diretur. Gunakan Retur untuk barang yang dikembalikan.', 'sale_has_returns');
+        }
+        if ($sale->payment_method === 'kredit'
+            || collect($sale->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
+            return $fail('Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable');
+        }
+
+        try {
+            return DB::transaction(function () use ($validated, $request, $sale, $fail) {
+                $sale = Sale::lockForUpdate()->findOrFail($sale->id);
+                $sale->load('items.itemBatches');
+
+                // Uang yang sudah masuk: bon lunas asli = grand_total; bon kredit = DP + pelunasan (customer_payments).
+                $ordPaid = (float) CustomerPayment::where('sale_id', $sale->id)
+                    ->whereNull('voided_at')->where('is_card_settlement', false)->sum('amount');
+                $creditOrigin = $sale->bon_status !== 'lunas' || $ordPaid > 0.004;
+                $upfront = $creditOrigin ? (float) $sale->down_payment : (float) $sale->grand_total;
+                $paid = $upfront + $ordPaid;
+
+                // --- Hitung ulang total (sama dengan store) ---
+                $taxRate = (float) $sale->tax_rate > 0 ? (float) $sale->tax_rate : (float) Setting::get('tax_rate', 11);
+                $taxMode = $validated['tax_mode'] ?? $sale->tax_mode ?? 'exclude';
+                $serviceTaxable = (bool) ($validated['service_taxable'] ?? $sale->service_taxable);
+                $serviceFee = (float) ($validated['service_fee'] ?? $sale->service_fee);
+                $serviceName = array_key_exists('service_name', $validated) ? $validated['service_name'] : $sale->service_name;
+                $discountAmount = (float) ($validated['discount_amount'] ?? $sale->discount_amount);
+                $discountType = $validated['discount_type'] ?? $sale->discount_type ?? 'fixed';
+                $customerId = $validated['customer_id'] ?? $sale->customer_id;
+
+                $customerTier = $customerId ? (($c = Customer::find($customerId)) ? (int) $c->price_tier : null) : null;
+
+                $subtotal = 0;
+                $taxableBase = 0;
+                $itemsData = [];
+                foreach ($validated['items'] as $index => $item) {
+                    $product = Product::findOrFail($item['product_id']);
+                    $tier = $customerTier ?? ($item['price_tier_used'] ?? 1);
+                    $tier = \App\Support\PriceTiers::effective((int) $tier);
+                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier};
+
+                    $lineTotal = $item['quantity'] * $unitPrice;
+                    $itemDiscount = 0;
+                    if (!empty($item['discount_amount']) && $item['discount_amount'] > 0) {
+                        $itemDiscount = ($item['discount_type'] ?? 'fixed') === 'percentage'
+                            ? $lineTotal * ($item['discount_amount'] / 100)
+                            : $item['discount_amount'];
+                    }
+                    $itemDiscount = min($itemDiscount, $lineTotal);
+                    $itemSubtotal = $lineTotal - $itemDiscount;
+                    $subtotal += $itemSubtotal;
+
+                    $isExempt = $product->is_tax_exempt
+                        || ($product->product_type === 'service' && !$serviceTaxable);
+                    $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                    $itemTax = $taxMode === 'include'
+                        ? $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate))
+                        : $itemSubtotal * ($itemTaxRate / 100);
+                    if ($itemTaxRate > 0) {
+                        $taxableBase += $itemSubtotal;
+                    }
+
+                    $itemsData[] = [
+                        'product_id' => $item['product_id'],
+                        'quantity' => $item['quantity'],
+                        'unit_price' => $unitPrice,
+                        'discount_amount' => round($itemDiscount, 2),
+                        'discount_type' => 'fixed',
+                        'custom_print_name' => $item['custom_print_name'] ?? null,
+                        'note' => $item['note'] ?? null,
+                        'price_tier_used' => $tier,
+                        'is_damaged' => false,
+                        'subtotal' => $itemSubtotal,
+                        'tax_amount' => round($itemTax, 2),
+                        'tax_rate' => $itemTaxRate,
+                        'sort_order' => $item['sort_order'] ?? $index,
+                    ];
+                }
+
+                $globalDiscount = 0;
+                if ($discountAmount > 0) {
+                    if ($discountType === 'percentage' ? $discountAmount > 100 : $discountAmount > $subtotal) {
+                        return $fail('Diskon melebihi subtotal.', 'discount_exceeds_subtotal');
+                    }
+                    $globalDiscount = $discountType === 'percentage' ? $subtotal * ($discountAmount / 100) : $discountAmount;
+                }
+
+                $taxableAmount = max(0, $taxableBase - $globalDiscount);
+                if ($taxMode === 'include') {
+                    $taxAmount = $taxableAmount * ($taxRate / (100 + $taxRate));
+                    $grandTotal = $subtotal - $globalDiscount;
+                } else {
+                    $taxAmount = $taxableAmount * ($taxRate / 100);
+                    $grandTotal = $subtotal - $globalDiscount + $taxAmount;
+                }
+                $serviceTax = 0.0;
+                if ($serviceTaxable && $serviceFee > 0 && $taxMode !== 'none') {
+                    $serviceTax = round($taxMode === 'exclude'
+                        ? $serviceFee * ($taxRate / 100)
+                        : $serviceFee * ($taxRate / (100 + $taxRate)), 2);
+                }
+                $taxAmount = round($taxAmount, 2) + $serviceTax;
+                $grandTotal = round(round($grandTotal, 2) + $serviceFee + ($taxMode === 'exclude' ? $serviceTax : 0), 2);
+
+                if ($grandTotal + 0.01 < $paid) {
+                    return $fail('Total baru lebih kecil dari yang sudah dibayar. Gunakan Retur untuk mengembalikan barang.', 'total_below_paid');
+                }
+
+                $remaining = round($grandTotal - $paid, 2);
+                $becomesCredit = $creditOrigin || $remaining > 0.01;
+                if ($becomesCredit && !$creditOrigin && !$customerId) {
+                    return $fail('Bon jadi belum lunas: pilih pelanggan terdaftar dulu.', 'credit_bon_requires_customer');
+                }
+
+                // --- Balik efek lama: jurnal + stok, hapus baris lama ---
+                $oldSnapshot = [
+                    'grand_total' => (float) $sale->grand_total,
+                    'bon_status' => $sale->bon_status,
+                    'items' => $sale->items->map(fn ($i) => [
+                        'product_id' => $i->product_id, 'quantity' => (float) $i->quantity,
+                        'unit_price' => (float) $i->unit_price, 'discount_amount' => (float) $i->discount_amount,
+                        'subtotal' => (float) $i->subtotal,
+                    ])->all(),
+                ];
+                $this->journalService->supersedeForEdit($sale);
+                $this->fifoService->releaseForEdit($sale);
+
+                // --- Terapkan item baru ---
+                $update = [
+                    'customer_id' => $customerId,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discountAmount,
+                    'discount_type' => $discountType,
+                    'tax_mode' => $taxMode,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'grand_total' => $grandTotal,
+                    'service_fee' => $serviceFee,
+                    'service_name' => $serviceName,
+                    'service_taxable' => $serviceTaxable,
+                    'service_tax_amount' => $serviceTax,
+                    'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $sale->notes,
+                ];
+                if ($creditOrigin) {
+                    // Jurnal bon kredit selalu cabang non-lunas (Dr kas = DP, Dr piutang = sisa); lunas ditandai setelah jurnal.
+                    $update['bon_status'] = $sale->bon_status === 'lunas' ? 'pending' : $sale->bon_status;
+                } elseif ($remaining > 0.01) {
+                    $update += ['bon_status' => 'pending', 'down_payment' => $upfront, 'cash_received' => $upfront, 'change_amount' => 0];
+                }
+                $sale->update($update);
+
+                foreach ($itemsData as $itemData) {
+                    $saleItem = $sale->items()->create($itemData);
+                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem, $request->user()?->warehouse_id);
+                }
+
+                $this->journalService->createForCompletedSale($sale->fresh());
+
+                if ($creditOrigin && $remaining <= 0.01) {
+                    $sale->update(['bon_status' => 'lunas']);
+                }
+
+                \App\Models\AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => 'update',
+                    'module' => 'ubah_bon_penjualan',
+                    'subject_type' => Sale::class,
+                    'subject_id' => $sale->id,
+                    'old_values' => $oldSnapshot,
+                    'new_values' => [
+                        'grand_total' => $grandTotal,
+                        'bon_status' => $sale->fresh()->bon_status,
+                        'items' => collect($itemsData)->map(fn ($i) => collect($i)->only(['product_id', 'quantity', 'unit_price', 'discount_amount', 'subtotal'])->all())->all(),
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+                ]);
+
+                $sale = $sale->fresh(['items.product']);
+                return response()->json([
+                    'message' => 'Bon berhasil diubah.',
+                    'data' => $sale,
+                    'outstanding' => (float) $this->paymentJournalService->outstandingFor($sale)['outstanding'],
+                ]);
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message' => 'Perubahan bon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details' => $e->getMessage(),
+            ], 500);
+        } catch (\RuntimeException $e) {
+            if (str_contains($e->getMessage(), 'tidak mencukupi') || str_contains($e->getMessage(), 'tidak cukup.')) {
+                return response()->json(['message' => $e->getMessage(), 'error_code' => 'insufficient_stock'], 422);
+            }
+            throw $e;
+        }
+    }
 }

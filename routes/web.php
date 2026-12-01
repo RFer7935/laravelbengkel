@@ -323,6 +323,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn'])->middleware('role:permission:module_pos');
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
     Route::put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update'])->middleware('role:permission:module_pos');
+    Route::put('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'updateItems'])->middleware('role:permission:ubah_bon_penjualan'); // K92b
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos,permission:module_antrean');
 
     // ===== B4: Customer Receivable Settlement =====
