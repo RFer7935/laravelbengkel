@@ -155,6 +155,10 @@
                                     <span class="text-slate-400 font-semibold">Komisi Servis:</span>
                                     <span id="calc-commission" class="text-emerald-600 font-bold">Rp 0</span>
                                 </div>
+                                <div class="flex justify-between items-center gap-2">
+                                    <label for="payroll-bonus" class="text-slate-400 font-semibold">Bonus (Rp):</label>
+                                    <input type="number" id="payroll-bonus" value="0" min="0" step="1000" inputmode="numeric" placeholder="0" oninput="onBonusInput()" class="w-36 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-right text-slate-700 focus:outline-none focus:border-emerald-600">
+                                </div>
                                  <div class="flex justify-between">
                                      <span class="text-slate-400 font-semibold">Potongan Kasbon:</span>
                                      <span id="calc-kasbon" class="text-rose-500 font-bold">-Rp 0</span>
@@ -352,6 +356,10 @@
                         <div class="flex justify-between">
                             <span class="text-slate-500">Komisi Servis & Jasa</span>
                             <span id="modal-commission" class="text-emerald-600 font-bold">Rp 0</span>
+                        </div>
+                        <div id="modal-bonus-row" class="hidden flex justify-between">
+                            <span class="text-slate-500">Bonus</span>
+                            <span id="modal-bonus" class="text-emerald-600 font-bold">Rp 0</span>
                         </div>
                     </div>
                     <div class="space-y-2 border-t border-slate-200 pt-4 text-xs">
@@ -748,6 +756,23 @@
             input.max = currentYearMonth();
         })();
 
+        // ========== Bonus manual ==========
+        function getBonusValue() {
+            const v = parseFloat(document.getElementById('payroll-bonus').value);
+            return v > 0 ? v : 0;
+        }
+        function bonusParam() { return getBonusValue() > 0 ? `&bonus=${getBonusValue()}` : ''; }
+        let bonusTimer = null;
+        window.onBonusInput = function() {
+            clearTimeout(bonusTimer);
+            bonusTimer = setTimeout(() => window.loadPayrollStats(), 300);
+        };
+        // Baris Bonus di slip: tampil hanya bila > 0
+        function setSlipBonus(amount) {
+            document.getElementById('modal-bonus').innerText = formatRp(amount || 0);
+            document.getElementById('modal-bonus-row').classList.toggle('hidden', !(amount > 0));
+        }
+
         // ========== Payroll Preview ==========
 window.loadPayrollStats = async function() {
             const empId = parseInt(document.getElementById('payroll-emp-select').value);
@@ -759,13 +784,16 @@ window.loadPayrollStats = async function() {
                 return;
             }
             const month = getPayrollMonth();
+            // bonus terkunci dari pegawai/periode yang sudah dibayar: kosongkan sebelum hitung ulang
+            const bi = document.getElementById('payroll-bonus');
+            if (bi.disabled) { bi.disabled = false; bi.value = 0; }
             try {
                 const pph21Switch = document.getElementById('pph21-switch');
                 const pph21Input = document.getElementById('pph21-amount');
                 const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
                 const pph21Param = pph21Val > 0 ? `&pph21_amount=${pph21Val}` : '';
 
-                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}${pph21Param}`, { headers: csrfHeaders() });
+                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}${pph21Param}${bonusParam()}`, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal pratinjau');
                 const data = await res.json();
                 document.getElementById('calc-base').innerText = formatRp(data.base_salary);
@@ -782,6 +810,9 @@ window.loadPayrollStats = async function() {
                      pph21Row.classList.add('hidden');
                  }
                 document.getElementById('calc-net').innerText = formatRp(data.net_salary);
+                 const bonusInput = document.getElementById('payroll-bonus');
+                 bonusInput.disabled = !!data.already_paid;
+                 if (data.already_paid) bonusInput.value = data.bonus || 0;
                   // already_paid di-set oleh API preview; Bayar Gaji dimatikan, Cetak Slip tetap aktif
                   const alreadyPaid = !!data.already_paid;
                   payBtn.disabled = alreadyPaid;
@@ -911,7 +942,7 @@ window.openSlipModal = async function() {
                  const pph21Input = document.getElementById('pph21-amount');
                  const pph21Val = pph21Switch.checked && pph21Input.value ? pph21Input.value : 0;
                  const pph21Param = pph21Val > 0 ? `&pph21_amount=${pph21Val}` : '';
-                 const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}${pph21Param}`, { headers: csrfHeaders() });
+                 const res = await fetch(`/api/payrolls/preview?employee_id=${selectedEmployee}&month=${month}${pph21Param}${bonusParam()}`, { headers: csrfHeaders() });
                  if (!res.ok) throw new Error('Gagal');
                  const data = await res.json();
                  const emp = data.employee;
@@ -921,6 +952,7 @@ window.openSlipModal = async function() {
                  document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
                  document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
                  document.getElementById('modal-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 setSlipBonus(data.bonus);
                  document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
                  document.getElementById('modal-emp-sign').innerText = emp.name;
 
@@ -988,6 +1020,7 @@ window.openSlipModal = async function() {
                 const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
                 const body = { employee_id: selectedEmployee, month };
                 if (pph21Val > 0) body.pph21_amount = pph21Val;
+                if (getBonusValue() > 0) body.bonus = getBonusValue();
 
                 const res = await fetch('/api/payrolls', {
                      method: 'POST',
@@ -1007,6 +1040,7 @@ window.openSlipModal = async function() {
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
                 document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                setSlipBonus(parseFloat(payroll.bonus));
                 document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
                 if (payroll.employee) {
                     document.getElementById('modal-emp-name').innerText = payroll.employee.name;
@@ -1073,6 +1107,7 @@ window.openSlipModal = async function() {
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
                 document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                setSlipBonus(parseFloat(payroll.bonus));
                 document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
                 if (payroll.employee) {
                     document.getElementById('modal-emp-name').innerText = payroll.employee.name;

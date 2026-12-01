@@ -32,6 +32,20 @@ class StockCardService
     // Batch hasil transfer gudang (batch_code TRF-%) tidak dihitung sebagai penerimaan: transfer dibaca dari log.
     private const TRF = 'TRF-%';
 
+    /** Jenis dokumen sumber untuk tombol Lihat/Ubah di kartu stok (dari physical_stock_logs.reference_type). */
+    private static function logSourceType(?string $referenceType): string
+    {
+        return match ($referenceType) {
+            \App\Models\Sale::class            => 'sale',
+            \App\Models\SalesReturn::class     => 'sale_return',
+            \App\Models\GoodsReturn::class     => 'purchase_return',
+            'StockOpname'                       => 'opname',
+            'StockTransfer', 'StockMove'        => 'transfer',
+            'StockAdjust'                       => 'adjustment',
+            default                             => 'other',
+        };
+    }
+
     /**
      * Get stock card ledger entries for a product.
      *
@@ -94,6 +108,7 @@ class StockCardService
                 'sb.received_at as date',
                 'sb.warehouse_id',
                 'w.name as warehouse_name',
+                'sb.receiving_id',
                 'sb.quantity_received as qty_in',
                 DB::raw('0 as qty_out'),
                 DB::raw('COALESCE(sb.unit_cost, sb.purchase_price) as hpp'),
@@ -114,6 +129,8 @@ class StockCardService
                 'date'         => $item->date,
                 'type'         => $item->type,
                 'document_no'   => $item->receipt_number ?? ('BATCH-' . $item->ref_id),
+                'source_type'  => $item->receiving_id ? 'receiving' : 'stock_in',
+                'source_id'    => $item->receiving_id ?: (int) $item->ref_id,
                 'party_name'   => $item->party_name ?? '-',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => (float) $item->qty_in,
@@ -155,6 +172,8 @@ class StockCardService
                 'date'         => $item->date,
                 'type'         => $item->type,
                 'document_no'   => $item->invoice_number,
+                'source_type'  => 'sale',
+                'source_id'    => (int) $item->ref_id,
                 'party_name'   => $item->party_name ?? 'Umum',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => 0,
@@ -174,6 +193,8 @@ class StockCardService
                 'psl.warehouse_id',
                 'w.name as warehouse_name',
                 'psl.event_type',
+                'psl.reference_type',
+                'psl.reference_id',
                 'psl.qty_change',
                 'psl.notes',
                 'u.name as party_name'
@@ -206,6 +227,8 @@ class StockCardService
                 'date'         => $item->date,
                 'type'         => $typeLabel,
                 'document_no'   => 'LOG-' . $item->id,
+                'source_type'  => self::logSourceType($item->reference_type),
+                'source_id'    => $item->reference_id ? (int) $item->reference_id : null,
                 'party_name'   => $item->party_name ?? 'System',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => $qtyIn,
