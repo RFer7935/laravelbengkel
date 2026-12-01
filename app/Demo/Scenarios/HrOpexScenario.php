@@ -55,8 +55,13 @@ class HrOpexScenario implements Scenario
             $this->makeDebt($date, $ctx);
         }
 
+        // Small run is only 10 days: attempt every weekday until the target is met
+        // so approved kasbon/expense never depends on a lucky roll (mt_rand still
+        // consumed, large-run data unchanged).
+        $small = $ctx->scale === 'small';
+
         // Kasbons spread over run
-        if ($this->kasbonMade < $this->kasbonTarget && $date->isWeekday() && mt_rand(1, 100) <= 15) {
+        if ($this->kasbonMade < $this->kasbonTarget && $date->isWeekday() && mt_rand(1, 100) <= ($small ? 100 : 15)) {
             $this->makeKasbon($date, $ctx);
         }
         if ($ctx->scale !== 'small' && ! $this->kasbonRejected && $d >= '2026-08-10' && mt_rand(1, 100) <= 10) {
@@ -70,7 +75,7 @@ class HrOpexScenario implements Scenario
 
         // Other expenses throughout
         if ($this->expenseMade < $this->expenseTarget && $date->isWeekday()) {
-            if (mt_rand(1, 100) <= 65) {
+            if (mt_rand(1, 100) <= ($small ? 100 : 65)) {
                 $this->makeExpense($date, $ctx);
             }
         }
