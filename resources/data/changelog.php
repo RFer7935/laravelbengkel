@@ -14,7 +14,8 @@ return [
             'Slip gaji kini punya kolom Bonus yang ikut masuk gaji bersih.',
             'Kartu stok punya tombol Lihat/Ubah untuk membuka bon asalnya.',
             'Halaman pilih peran: sapaan "Selamat datang" tanpa nama.',
-            // TODO K92a (diisi setelah K92a digabung): harga satuan bisa diubah + kolom Total di keranjang kasir, tampilan bon kasir baru.
+            'Keranjang kasir: harga satuan bisa diubah dan ada kolom Total.',
+            'Tampilan bon kasir memuat gambar, barcode, harga satuan dan total.',
         ],
     ],
     [

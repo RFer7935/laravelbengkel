@@ -566,10 +566,10 @@
 
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
     <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 pt-6 pb-3 flex justify-between items-center border-b border-slate-100">
-                <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Simulasi Struk Cetak</span>
+                <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Bon Penjualan (pratinjau)</span>
                 <button onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-600 transition-colors max-lg:p-2.5 max-lg:-m-2.5">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -594,9 +594,9 @@
                         <div class="flex justify-between"><span>Pegawai:</span><span id="rec-mechanic" class="font-bold">-</span></div>
                     </div>
                     
-                    <div class="border-t border-b border-dashed border-slate-300 py-3 space-y-2" id="rec-items-list">
-                        <!-- Items rendered here -->
-                    </div>
+                    <div class="border-t border-b border-dashed border-slate-300 py-3 overflow-x-auto" id="rec-items-screen"></div>
+                    <!-- struk thermal 58mm: baris ringkas ini dibaca reprintReceipt(), tidak tampil di layar -->
+                    <div class="hidden" id="rec-items-list"></div>
                     
                     <div class="space-y-1 text-right">
                         <div class="flex justify-between"><span>Subtotal:</span><span id="rec-subtotal">Rp0</span></div>
@@ -670,7 +670,7 @@
 
     <!-- SALE PREVIEW MODAL (read-only nota) -->
     <div id="sale-preview-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
-        <div class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col">
+        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col">
             <div class="px-6 pt-5 pb-3 flex justify-between items-center border-b border-slate-100">
                 <span id="sale-preview-title" class="text-xs font-bold text-slate-800 uppercase tracking-wider">Preview Nota</span>
                 <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600 max-lg:min-h-8 max-lg:min-w-8">✕</button>
@@ -1550,10 +1550,28 @@
         function applyReceiptSim() {
             const sim = document.getElementById('receipt-sim-ticket');
             if (!sim) return;
-            sim.style.width = RECEIPT_CFG.content_width + 'mm';
+            // K92a: bon di layar memakai lebar modal (7 kolom); lebar kertas thermal hanya dipakai saat cetak (receiptPrintCss)
             sim.style.fontSize = RECEIPT_CFG.font_size + 'px';
             document.getElementById('receipt-sim-head').innerHTML = receiptHeadHtml();
             document.getElementById('receipt-sim-foot').innerHTML = receiptFooterHtml();
+        }
+        // K92a: bon di layar/A4: Gambar | No | Barcode | Nama barang | QTY | Harga Satuan | Total. Baris = {img, barcode, name, qty, price, discount, total} (angka mentah).
+        function screenBonTable(rows) {
+            const rp = v => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(v || 0);
+            const ph = "{{ asset('images/placeholder-item.svg') }}";
+            const th = (t, r) => `<th style="padding:4px 6px;border-bottom:1px solid #cbd5e1;text-align:${r ? 'right' : 'left'};white-space:nowrap">${t}</th>`;
+            const td = (h, r) => `<td style="padding:4px 6px;border-bottom:1px dashed #e2e8f0;vertical-align:middle;text-align:${r ? 'right' : 'left'}">${h}</td>`;
+            return `<table style="width:100%;min-width:560px;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
+                <thead><tr>${th('Gambar')}${th('No')}${th('Barcode')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
+                <tbody>${rows.map((r, i) => `<tr>
+                    ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`)}
+                    ${td(i + 1)}
+                    ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`)}
+                    ${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span>`)}
+                    ${td(fmtQty(r.qty), 1)}
+                    ${td(rp(r.price), 1)}
+                    ${td(`<b>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
+                </tr>`).join('')}</tbody></table>`;
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
@@ -1570,7 +1588,7 @@
         // ── Reprint Receipt ──
         function reprintReceipt() {
             // Trigger browser print
-            const receiptContent = document.getElementById("receipt-modal").querySelector(".bg-white.w-full.max-w-sm");
+            const receiptContent = document.getElementById("receipt-modal").firstElementChild;
             const originalDisplay = receiptContent.style.display;
             receiptContent.style.display = 'block';
 
@@ -1639,7 +1657,8 @@
         // ── Cetak Ulang Existing Sale ──
         // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
         // supaya pemblokir popup tidak menahannya setelah fetch async.
-        function buildSaleReceiptHtml(sale) {
+        // screen=true (preview di layar) -> tabel 7 kolom; tanpa flag = struk thermal ringkas (dipakai cetak, jangan diubah).
+        function buildSaleReceiptHtml(sale, screen = false) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             const itemsHtml = (sale.items || []).map(item => `
                 <tr><td colspan="2">${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
@@ -1660,7 +1679,10 @@
                     ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
                 </tbody></table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
-                <table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>
+                ${screen ? `<div style="overflow-x:auto">${screenBonTable((sale.items || []).map(it => ({
+                    img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
+                    qty: it.quantity, price: Number(it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
+                })))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table style="width:100%;border-collapse:collapse"><tbody>
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
@@ -1684,7 +1706,7 @@
                 .then(sale => {
                     const body = document.getElementById('sale-preview-body');
                     if (!body) return;
-                    body.innerHTML = `<div style="font-family:'Courier New',monospace;font-size:12px;width:100%;max-width:360px;margin:0 auto">${buildSaleReceiptHtml(sale)}</div>`;
+                    body.innerHTML = `<div style="font-family:'Courier New',monospace;font-size:12px;width:100%;margin:0 auto">${buildSaleReceiptHtml(sale, true)}</div>`;
                     document.getElementById('sale-preview-title').textContent = `Preview Nota - ${sale.invoice_number || sale.id}`;
                     document.getElementById('sale-preview-modal').classList.remove('hidden');
                 })
@@ -1807,7 +1829,7 @@
             }
             activeTier = newTier;
             updateTabVisuals();
-            recalculateCartPrices();
+            recalculateCartPrices(true);
             // Harga kartu katalog ikut tier aktif -> render ulang halaman yang sama (semua tier sudah ada di data)
             renderCatalog();
             togglePlateRequired();
@@ -1872,10 +1894,13 @@
             }
         }
 
-        function recalculateCartPrices() {
+        // force=true (ganti tier/pelanggan) = harga hasil ubahan kasir kembali ke harga tier; pindah tab order tidak menghapusnya.
+        function recalculateCartPrices(force = false) {
             cart.forEach(item => {
-                if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama
+                if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama (juga saat force)
+                if (item.priceEdited && !force) return; // K92a: harga satuan hasil ubahan kasir
                 item.price = getProductPriceForActiveTier(item.product);
+                item.priceEdited = false;
             });
             renderCart();
         }
@@ -2525,9 +2550,6 @@
                                 <textarea data-cart-name rows="${Math.max(1, Math.ceil(String(customName).length / 20))}" oninput="updateCustomPrintName(${index}, this.value); this.style.height='auto'; this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()"
                                     style="width:130px;resize:none;overflow:hidden"
                                     class="block text-xs font-bold text-slate-800 leading-tight bg-transparent border-b border-dashed border-slate-200 focus:border-emerald-600 focus:outline-none focus:bg-emerald-50/20 px-1 py-0.5 rounded">${String(customName).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
-                                 <span class="text-[10px] text-slate-400 font-semibold block mt-0.5">
-                                     @ <span class="text-[10px] font-semibold text-slate-400">${formatRp(item.price)}</span>
-                                 </span>
                             </div>
                         </div>
                         
@@ -2537,14 +2559,26 @@
                                 <span class="w-5 text-center text-[10px] font-bold text-slate-800">${item.qty}</span>
                                 <button onclick="changeQty(${index}, 1)" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">+</button>
                             </div>
-                            <span class="text-xs font-extrabold text-slate-800 tracking-tight shrink-0 min-w-[70px] text-right">${formatRp(itemSubtotal)}</span>
                         </div>
                     </div>
-                    
+
+                    <!-- K92a: dua kolom bersebelahan: Harga Satuan (bisa diubah) | Total (qty x harga satuan - diskon item) -->
+                    <div class="flex items-end gap-2 flex-wrap">
+                        <label class="flex-1 min-w-[110px]">
+                            <span class="block text-[10px] text-slate-400 font-semibold mb-0.5">Harga Satuan</span>
+                            <input type="number" data-cart-price="${index}" inputmode="numeric" min="0" step="any" value="${item.price}" oninput="updateItemPrice(${index}, this)"
+                                class="w-full max-lg:min-h-8 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-slate-800 text-xs font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
+                        </label>
+                        <div class="flex-1 min-w-[110px] text-right">
+                            <span class="block text-[10px] text-slate-400 font-semibold mb-0.5">Total</span>
+                            <span data-cart-line-total="${index}" class="block text-xs font-extrabold text-slate-800 tracking-tight py-1 break-all">${formatRp(itemSubtotal)}</span>
+                        </div>
+                    </div>
+
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
-                             <input type="number" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
+                             <input type="number" data-cart-discount="${index}" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
                                  class="w-16 max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
                                  class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
@@ -2606,6 +2640,21 @@
             cart[index].discountType = val;
             cart[index].discount = 0;
             renderCart();
+        }
+
+        // K92a: harga satuan diubah kasir -> baris & total keranjang dihitung ulang tanpa render ulang (fokus input tetap)
+        function updateItemPrice(index, input) {
+            const item = cart[index];
+            item.price = Math.max(0, parseFloat(input.value) || 0);
+            item.priceEdited = true;
+            if ((item.discountType || 'fixed') !== 'percentage' && item.discount > item.price * item.qty) {
+                item.discount = item.price * item.qty;
+                const d = document.querySelector(`[data-cart-discount="${index}"]`);
+                if (d) d.value = item.discount;
+            }
+            const el = document.querySelector(`[data-cart-line-total="${index}"]`);
+            if (el) el.textContent = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(itemSubtotalRp(item)).replace(/,00$/, '').replace('IDR', 'Rp');
+            updateTotals();
         }
 
         function updateItemDiscount(index, input) {
@@ -2721,6 +2770,8 @@
             }
             return Math.max(0, Math.min(disc, lineTotal));
         }
+
+        function itemSubtotalRp(item) { return (item.price * item.qty) - itemDiscountRp(item); }
 
         // Tax calc for a single item's taxable amount
         function itemTaxable(item) {
@@ -2903,6 +2954,12 @@
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
+            document.getElementById("rec-items-screen").innerHTML = screenBonTable(cart.map(item => ({
+                img: item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : ''),
+                barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty,
+                price: item.price, discount: itemDiscountRp(item), total: itemSubtotalRp(item),
+            })));
+
             cart.forEach(item => {
                 const itemSub = (item.price * item.qty) - itemDiscountRp(item);
 
@@ -3070,6 +3127,8 @@
                 discount_type: item.discountType || 'fixed',
                 custom_print_name: item.customPrintName || item.product.name,
                 note: item.note || null,
+                // K92a: kirim harga hanya bila kasir mengubahnya; selain itu server memakai harga tier
+                ...(item.priceEdited ? { unit_price: item.price } : {}),
             }));
 
             const payload = {

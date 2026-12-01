@@ -154,8 +154,8 @@ class PosCheckoutIntegrityTest extends TestCase
         $this->assertEquals(18000, $item->subtotal, 'Item subtotal correct');
     }
 
-    // === Test 3: Price lock from tier ===
-    public function test_price_lock_uses_price_tier_not_unit_price(): void
+    // === Test 3: Tanpa unit_price -> harga tier produk ===
+    public function test_default_price_comes_from_price_tier_when_no_unit_price(): void
     {
         $product = $this->createProductWithStock(10000, 8000);  // price_tier_1 = 10000, price_tier_2 = 8000
 
@@ -167,7 +167,6 @@ class PosCheckoutIntegrityTest extends TestCase
                     'product_id' => $product->id,
                     'quantity' => 1,
                     'price_tier_used' => 2,
-                    'unit_price' => 1,  // Client sends wrong price, should be ignored
                     'discount_amount' => 0,
                     'custom_print_name' => 'Test Item',
                 ],
@@ -180,11 +179,49 @@ class PosCheckoutIntegrityTest extends TestCase
         $res->assertCreated();
 
         $sale = Sale::first();
-        $this->assertEquals(8000, $sale->subtotal, 'Price locked to price_tier_2 = 8000');
+        $this->assertEquals(8000, $sale->subtotal, 'Harga default = price_tier_2 = 8000');
 
         $item = SaleItem::first();
         $this->assertEquals(8000, $item->unit_price, 'Stored unit_price = tier price');
         $this->assertEquals(8000, $item->subtotal, 'Item subtotal = 8000 (no discount)');
+    }
+
+    // === Test 3b (K92a): harga satuan yang diubah kasir disimpan & dipakai untuk total ===
+    public function test_custom_unit_price_is_stored_and_used_for_totals(): void
+    {
+        $product = $this->createProductWithStock(10000, 8000);
+
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase',
+            'tax_mode' => 'exclude',
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 3,
+                    'price_tier_used' => 1,
+                    'unit_price' => 7000,
+                    'discount_amount' => 1000,
+                    'discount_type' => 'fixed',
+                    'custom_print_name' => 'Test Item',
+                ],
+            ],
+            'payment_method' => 'cash',
+            'cash_received' => 22200,
+            'bon_status' => 'lunas',
+        ]);
+
+        $res->assertCreated();
+
+        $item = SaleItem::first();
+        $this->assertEquals(7000, $item->unit_price, 'unit_price dari kasir tersimpan');
+        $this->assertEquals(20000, $item->subtotal, '3 x 7000 - 1000');
+
+        $sale = Sale::first();
+        $this->assertEquals(20000, $sale->subtotal);
+        $this->assertEquals(22200, $sale->grand_total, '20000 + PPN 11%');
+
+        // HPP tetap dari unit_cost (5000), bukan dari harga jual
+        $this->assertEquals(15000, (float) \DB::table('sale_item_batches')->where('sale_item_id', $item->id)->sum(\DB::raw('quantity_deducted * hpp_at_sale')));
     }
 
     // === Test 4: Item note stored ===
