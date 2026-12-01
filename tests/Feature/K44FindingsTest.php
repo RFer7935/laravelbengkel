@@ -22,7 +22,9 @@ class K44FindingsTest extends K19StockMoveTest
         $html = file_get_contents(resource_path('views/pos-transaction.blade.php'));
         $this->assertStringContainsString('id="receipt-sim-ticket"', $html);
         $this->assertStringContainsString("getElementById('receipt-sim-ticket')", $html);
-        $this->assertStringContainsString("sim.style.width = RECEIPT_CFG.content_width", $html);
+        // K92a: bon di layar lebar penuh (7 kolom); lebar kertas thermal hanya untuk cetak
+        $this->assertStringNotContainsString("sim.style.width = RECEIPT_CFG.content_width", $html);
+        $this->assertStringContainsString('@page { size: ${c.paper_width}mm auto', $html);
         $this->assertStringContainsString('bg-slate-50 flex flex-wrap justify-between gap-2', $html);
     }
 

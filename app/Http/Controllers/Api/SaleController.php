@@ -196,7 +196,7 @@ class SaleController extends Controller
      */
     public function show(Sale $sale, Request $request): JsonResponse
     {
-        $sale->load(['customer', 'cashier', 'voidedBy', 'items.product', 'items.itemBatches.stockBatch.entity']);
+        $sale->load(['customer', 'cashier', 'voidedBy', 'items.product.barcodes', 'items.itemBatches.stockBatch.entity']);
 
         $data = $sale->toArray();
 
@@ -257,7 +257,7 @@ class SaleController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
-            'items.*.unit_price' => 'nullable|numeric|min:0', // D1: ignored, price locked server-side
+            'items.*.unit_price' => 'nullable|numeric|min:0', // K92a: harga satuan yang diubah kasir; kosong = harga tier produk
             'items.*.discount_amount' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|in:fixed,percentage',
             'items.*.custom_print_name' => 'nullable|string|max:255',
@@ -351,14 +351,14 @@ class SaleController extends Controller
                 }
 
                 foreach ($validated['items'] as $index => $item) {
-                    // D1: Price lock - server determines price from product tier
+                    // Harga default dari tier produk (tier pelanggan memaksa); K92a: kasir boleh menimpa lewat unit_price
                     $product = Product::findOrFail($item['product_id']);
                     $tier = $item['price_tier_used'] ?? 1;
                     if ($customerTier !== null) {
                         $tier = $customerTier;
                     }
                     $tier = \App\Support\PriceTiers::effective((int) $tier); // K39: tier nonaktif -> tier 1
-                    $unitPrice = (float) $product->{'price_tier_' . $tier};
+                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier};
 
                     $itemLineTotal = $item['quantity'] * $unitPrice;
                     $itemDiscount = 0;
