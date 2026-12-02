@@ -3607,6 +3607,14 @@
             const q = new URLSearchParams(location.search);
             const editId = parseInt(q.get('edit_sale')) || 0;
             const viewId = q.get('view') === 'history' ? (parseInt(q.get('sale')) || 0) : 0;
+            // K94a: Cek Stok dari Beranda kasir = tampilan transaksi + kursor di kolom cari produk
+            if (q.get('cek_stok') === '1' && !editId && !viewId) {
+                try { history.replaceState(null, '', location.pathname + '#transaksi'); } catch (e) { /* abaikan */ }
+                showView('transaksi');
+                const cs = document.getElementById('catalog-search');
+                if (cs) cs.focus();
+                return;
+            }
             if (!editId && !viewId) return;
             try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* abaikan */ }
             if (editId) startEditSale(editId);
