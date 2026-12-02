@@ -2639,7 +2639,8 @@ class WarehouseController extends Controller
 
         $unitCost = (float) ($request->purchase_price ?? 0);
         $purchasePrice = $unitCost;
-        if ($unitCost <= 0) {
+        // Impor master (STOK-AWAL) tidak boleh mengarang modal: tetap 0 dan dilaporkan sebagai "stok awal tanpa modal" (K36).
+        if ($unitCost <= 0 && $request->input('batch_code') !== 'STOK-AWAL') {
             [$unitCost, $purchasePrice] = $this->lastKnownCost($product);
             if ($unitCost <= 0) {
                 throw ValidationException::withMessages(['stock' => 'Harga beli wajib diisi']);
