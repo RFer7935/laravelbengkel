@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\JournalException;
 use App\Models\AuditLog;
+use App\Models\BatchMovement;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Models\Product;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 /**
  * K92c: ubah bon masuk (PUT) + foto bon. Dipisah dari WarehouseController agar merge dengan K92d/K92e mudah.
@@ -44,6 +46,7 @@ class ReceivingEditController extends Controller
         $request->validate([
             'supplier_id'                     => 'required|exists:suppliers,id',
             'warehouse_id'                    => 'nullable|exists:warehouses,id',
+            'entity_id'                       => ['nullable', Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur
             'received_date'                   => 'required|date',
             'items'                           => 'required|array|min:1',
             'items.*.id'                      => 'nullable|integer',
@@ -87,14 +90,15 @@ class ReceivingEditController extends Controller
             $warehouseId = $request->filled('warehouse_id') ? (int) $request->warehouse_id : (int) $receiving->warehouse_id;
             $entityId = (int) $receiving->entity_id;
             $warehouseMoved = $receiving->warehouse_id && $warehouseId !== (int) $receiving->warehouse_id; // bon lama tanpa gudang: cukup diisi
-            if ($warehouseMoved) {
-                $entityId = (int) Warehouse::where('id', $warehouseId)->value('entity_id');
-                if (!$entityId) {
-                    $this->fail('Gudang yang dipilih tidak memiliki entitas.');
-                }
+            // K95g: pemilik (Entitas Faktur) bebas dari gudang; ubah gudang atau entitas hanya bila stok bon belum terpakai.
+            $entityMoved = $request->filled('entity_id') && (int) $request->entity_id !== $entityId;
+            if ($entityMoved) {
+                $entityId = (int) $request->entity_id;
+            }
+            if ($warehouseMoved || $entityMoved) {
                 foreach ($batchOf as $b) {
                     if ($b && round((float) $b->quantity_received - (float) $b->quantity_remaining, 4) > 0) {
-                        $this->fail('Gudang tidak bisa dipindah: sebagian barang bon ini sudah terjual/keluar.');
+                        $this->fail(($warehouseMoved ? 'Gudang' : 'Entitas Faktur') . ' tidak bisa dipindah: sebagian barang bon ini sudah terjual/keluar.');
                     }
                 }
             }
@@ -247,8 +251,18 @@ class ReceivingEditController extends Controller
                     $r['existing']->update($itemFields);
                     $b = $r['batch'];
                     // remaining ikut selisih qty (yang sudah terpakai tetap terpakai)
-                    $batchFields['quantity_remaining'] = max(0, (float) $b->quantity_remaining + ($base - (float) $b->quantity_received));
+                    $delta = $base - (float) $b->quantity_received;
+                    $batchFields['quantity_remaining'] = max(0, (float) $b->quantity_remaining + $delta);
+                    // K95g: pindah pemilik = keluar dari pemilik lama + masuk ke pemilik baru di buku mutasi (selisih qty ikut tercatat).
+                    $ownerChanged = (int) $b->entity_id !== $entityId;
+                    if ($ownerChanged && (float) $b->quantity_remaining > 0) {
+                        BatchMovement::record($b, -(float) $b->quantity_remaining, 'adjust', $receiving);
+                    }
                     $b->update($batchFields);
+                    $mv = $ownerChanged ? (float) $b->quantity_remaining : $delta;
+                    if (abs($mv) > 0.0001) {
+                        BatchMovement::record($b, $mv, 'adjust', $receiving);
+                    }
                 } else {
                     GoodsReceivingItem::create($itemFields + ['receiving_id' => $receiving->id]);
                     // K92i: batch item baru dibuat lewat service yang sama dengan penerimaan/kedatangan CBD.

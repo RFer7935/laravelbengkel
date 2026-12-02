@@ -314,7 +314,7 @@ class WarehouseController extends Controller
         $request->validate([
             'receipt_number'                   => 'required|string',
             'supplier_id'                        => 'required|exists:suppliers,id',
-            'entity_id'                          => 'nullable|exists:entities,id',
+            'entity_id'                          => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
             'warehouse_id'                       => 'nullable|exists:warehouses,id',
             'received_date'                      => 'required|date',
             'items'                              => 'required|array|min:1',
@@ -344,14 +344,8 @@ class WarehouseController extends Controller
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
 
-            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
-            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
-            $entityId = $request->entity_id
-                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
-
-            if (!$entityId) {
-                throw new \Exception('Gagal menyimpan penerimaan: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
-            }
+            // K95g: pemilik faktur selalu dari permintaan (sudah divalidasi kind owner); tidak diturunkan dari gudang.
+            $entityId = (int) $request->entity_id;
 
             // Footer values (default 0)
             $potFaktur  = (float) ($request->pot_faktur ?? 0);
@@ -573,7 +567,7 @@ class WarehouseController extends Controller
         $request->validate([
             'receipt_number'           => 'required|string|max:255',
             'supplier_id'              => 'required|exists:suppliers,id',
-            'entity_id'                => 'nullable|exists:entities,id',
+            'entity_id'                => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
             'warehouse_id'               => 'nullable|exists:warehouses,id',
             'received_date'            => 'required|date',
             'items'                    => 'required|array|min:1',
@@ -619,14 +613,8 @@ class WarehouseController extends Controller
             // Resolve warehouse (session > body > resolve-from-entity)
             $warehouseId = $this->resolveWarehouseId($request);
 
-            // Resolve entity_id: explicit request value (backward compat) > warehouse-derived.
-            // Same pattern as adjustStock — derive from resolved warehouse, not raw request.
-            $entityId = $request->entity_id
-                ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
-
-            if (!$entityId) {
-                throw new \Exception('Gagal menyimpan penerimaan batch: gudang yang dipilih tidak memiliki entitas, dan tidak ada entity_id yang dikirim.');
-            }
+            // K95g: pemilik faktur selalu dari permintaan (sudah divalidasi kind owner); tidak diturunkan dari gudang.
+            $entityId = (int) $request->entity_id;
 
             // First pass: calculate total_price per item and collect for proportional allocation
             $itemData = [];
@@ -1084,6 +1072,9 @@ class WarehouseController extends Controller
                 // K92c: dipakai layar ubah bon
                 'supplier_id'     => $receiving->supplier_id,
                 'warehouse_id'    => $receiving->warehouse_id,
+                // K95g: Entitas Faktur (pemilik NPWP) untuk detail/ubah bon
+                'entity_id'       => $receiving->entity_id,
+                'entity_name'     => $receiving->entity?->name,
                 'received_date'   => $receiving->received_date?->format('Y-m-d'),
                 'no_faktur'       => $receiving->no_faktur,
                 'notes'           => $receiving->notes,
@@ -1194,6 +1185,9 @@ class WarehouseController extends Controller
 
             $item->update($itemUpdate);
             $batch->update($batchUpdate);
+            if ($delta != 0) {
+                BatchMovement::record($batch, $delta, 'adjust', $receiving);
+            }
             $receiving?->update(['updated_by' => Auth::id()]);
 
             // C6: post the value-difference adjustment journal so ledger stays
