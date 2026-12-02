@@ -90,7 +90,7 @@ class WarehouseController extends Controller
             'warehouse'    => $warehouse,
             'entity_id'    => $warehouse?->entity_id,
             'entity'       => $warehouse?->entity,
-            'entities'     => Entity::active()->byWarehouseCode()->get(['id', 'name']),
+            'entities'     => Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name']),
             'warehouses'   => Warehouse::with('entity:id,name')->orderBy('code')->get(['id', 'name', 'code', 'is_active']),
         ]);
     }
@@ -283,7 +283,7 @@ class WarehouseController extends Controller
     // ── GET: entities ──
     public function getEntities()
     {
-        return response()->json(Entity::select('id', 'name')->byWarehouseCode()->get());
+        return response()->json(Entity::select('id', 'name')->legacy()->byWarehouseCode()->get());
     }
 
     // ── GET: rack locations ──

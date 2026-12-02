@@ -278,6 +278,8 @@ Route::get('/cashier/receivables', function () {
     // ===== M2-M3 API Routes: Master Data & Price Engine =====
 // Auth required for all /api routes. Unauthenticated JSON requests get 401.
 Route::middleware('auth')->prefix('api')->group(function () {
+    // K95a: entitas pembukuan (pemilik/ABC/saldo awal) untuk picker; legacy tidak ikut.
+    Route::get('entities/bookable', [\App\Http\Controllers\Admin\EntityController::class, 'bookable']);
     // Master Data (admin/master-data = super_admin, gudang)
     Route::middleware('role:permission:module_master_data')->group(function () {
         Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);

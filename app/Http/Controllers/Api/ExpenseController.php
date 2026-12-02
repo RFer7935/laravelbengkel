@@ -184,7 +184,7 @@ class ExpenseController extends Controller
      */
     public function entities(): JsonResponse
     {
-        return response()->json(Entity::active()->byWarehouseCode()->get(['id', 'name']));
+        return response()->json(Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name']));
     }
 
     /**
@@ -203,7 +203,7 @@ class ExpenseController extends Controller
         $expenses = Expense::where('status', 'approved')
             ->whereBetween('expense_date', [$startOfMonth, $endOfMonth])
             ->get();
-        $entities = Entity::active()->byWarehouseCode()->get(['id', 'name', 'created_at']);
+        $entities = Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name', 'created_at']);
 
         $perEntity = [];
         foreach ($entities as $e) {

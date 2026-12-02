@@ -109,31 +109,22 @@ class K15bServerDataTest extends TestCase
         $this->assertEqualsWithDelta($lineTaxSum, $headerTax, 0.01);
     }
 
-    public function test_d4_new_entity_creates_warehouse_and_listed_in_api(): void
+    public function test_k95a_new_entity_does_not_create_warehouse(): void
     {
         $response = $this->actingAs($this->superAdmin)->postJson('/admin/entities', [
-            'name' => 'New Warehouse Entity',
+            'name' => 'New Owner Entity',
         ]);
 
         $response->assertStatus(201);
 
-        $entity = Entity::where('name', 'New Warehouse Entity')->first();
+        $entity = Entity::where('name', 'New Owner Entity')->first();
         $this->assertNotNull($entity);
-
-        $warehouse = $entity->warehouses()->first();
-        $this->assertNotNull($warehouse, 'Entity should have a matching warehouse row');
-        $this->assertEquals($entity->id, $warehouse->entity_id);
-        $this->assertEquals('New Warehouse Entity', $warehouse->name);
-
-        $whResponse = $this->actingAs($this->superAdmin)->getJson('/api/warehouses');
-        $whResponse->assertOk();
-        $warehouses = $whResponse->json();
-        $this->assertIsArray($warehouses);
-        $found = collect($warehouses)->contains('name', 'New Warehouse Entity');
-        $this->assertTrue($found, 'New entity warehouse should be listed in /api/warehouses');
+        $this->assertSame(Entity::KIND_OWNER, $entity->kind);
+        $this->assertSame(0, $entity->warehouses()->count());
+        $this->assertSame(0, \App\Models\Warehouse::where('name', 'New Owner Entity')->count());
     }
 
-    public function test_d4_entity_update_syncs_warehouse_name(): void
+    public function test_k95a_entity_update_does_not_touch_warehouse_name(): void
     {
         $entity = Entity::create(['name' => 'Original Name']);
         $warehouse = $entity->warehouses()->create([
@@ -146,11 +137,11 @@ class K15bServerDataTest extends TestCase
             'name' => 'Updated Name',
         ])->assertOk();
 
-        $warehouse->refresh();
-        $this->assertEquals('Updated Name', $warehouse->name);
+        $this->assertEquals('Updated Name', $entity->fresh()->name);
+        $this->assertEquals('Original Name', $warehouse->fresh()->name);
     }
 
-    public function test_d4_deactivating_entity_deactivates_warehouse(): void
+    public function test_k95a_deactivating_entity_leaves_warehouse_active(): void
     {
         $entity = Entity::create(['name' => 'To Deactivate', 'is_active' => true]);
         $warehouse = $entity->warehouses()->create([
@@ -162,8 +153,8 @@ class K15bServerDataTest extends TestCase
         $this->actingAs($this->superAdmin)->deleteJson("/admin/entities/{$entity->id}")
             ->assertOk();
 
-        $warehouse->refresh();
-        $this->assertFalse($warehouse->is_active, 'Warehouse should be deactivated when entity is deactivated');
+        $this->assertFalse($entity->fresh()->is_active);
+        $this->assertTrue($warehouse->fresh()->is_active);
     }
 
     public function test_d5_rack_gets_warehouse_id_from_entity(): void

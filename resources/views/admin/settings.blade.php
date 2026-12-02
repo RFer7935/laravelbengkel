@@ -134,8 +134,8 @@
             <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
                 <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Daftar Gudang (Multi-Gudang)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Kelola daftar lokasi gudang. Digunakan untuk alokasi stok FIFO, penerimaan barang, dan laporan inventaris.</p>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Entitas Pembukuan (Pemilik / NPWP)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Pemilik pembukuan, terpisah dari lokasi gudang. Gudang fisik dikelola di menu gudang; baris "Lama (gudang)" hanya untuk riwayat.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
@@ -146,17 +146,21 @@
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                             </svg>
-                            <span>Tambah Gudang</span>
+                            <span>Tambah Entitas</span>
                         </button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table data-paginate class="w-full min-w-[600px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
+                    <table data-paginate class="w-full min-w-[900px] lg:min-w-0 text-left text-sm text-slate-600" data-editable data-resource="/admin/entities" data-full-record>
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
                                 <th class="px-3 py-4 w-8" data-readonly><input type="checkbox" id="entity-select-all" onchange="toggleSelectAllEntityRows(this)"></th>
-                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Gudang</th>
+                                <th class="px-6 py-4" data-readonly>Kode</th>
+                                <th class="px-6 py-4" data-field="name" data-type="text">Nama Entitas</th>
+                                <th class="px-6 py-4" data-field="owner_name" data-type="text">Pemilik</th>
+                                <th class="px-6 py-4" data-field="npwp" data-type="text">NPWP</th>
                                 <th class="px-6 py-4" data-field="description" data-type="text">Deskripsi</th>
+                                <th class="px-6 py-4 text-center" data-readonly>Jenis</th>
                                 <!-- is_active is intentionally readonly here -- stays behind the
                                 existing "Nonaktifkan" button, per the agreed edit boundary. -->
                                 <th class="px-6 py-4 text-center" data-readonly>Status</th>
@@ -665,7 +669,7 @@
     <div id="entity-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             <div class="flex justify-between items-center border-b border-slate-50 pb-3">
-                <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Gudang Baru</h4>
+                <h4 class="text-base font-bold text-slate-800" id="entity-modal-title">Tambah Entitas Baru</h4>
                 <button onclick="closeEntityModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -676,19 +680,30 @@
             <form onsubmit="saveEntity(event)" class="space-y-4">
                 <input type="hidden" id="edit-entity-idx" value="">
                 <div>
-                    <label for="entity-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Gudang</label>
-                    <input type="text" id="entity-name" placeholder="Contoh: Gudang A" required
+                    <label for="entity-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Entitas</label>
+                    <input type="text" id="entity-name" placeholder="Contoh: MISYANTO (BILLY MOTOR)" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div id="entity-code-info" class="hidden text-xs text-slate-500">Kode: <span id="entity-code-text" class="font-bold"></span> &middot; Jenis: <span id="entity-kind-text" class="font-bold"></span> (tidak dapat diubah)</div>
+                <div>
+                    <label for="entity-owner-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pemilik (Opsional)</label>
+                    <input type="text" id="entity-owner-name" placeholder="Contoh: MISYANTO"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
                 <div>
-                    <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi Gudang (Opsional)</label>
-                    <input type="text" id="entity-description" placeholder="Contoh: Gudang Utama Sparepart"
+                    <label for="entity-npwp" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">NPWP (Opsional)</label>
+                    <input type="text" id="entity-npwp" maxlength="32"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi (Opsional)</label>
+                    <input type="text" id="entity-description" placeholder="Catatan singkat"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
                     <button type="button" onclick="closeEntityModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
-                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Gudang</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Entitas</button>
                 </div>
             </form>
         </div>
@@ -1363,7 +1378,9 @@
 
             entities.forEach((e, idx) => {
                 const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-50/50 transition-colors";
+                const isLegacy = e.kind === 'legacy';
+                const kindLabel = { owner: 'Pemilik', shared: 'Bersama', opening: 'Saldo Awal', legacy: 'Lama (gudang)' }[e.kind] || e.kind;
+                tr.className = "hover:bg-slate-50/50 transition-colors" + (isLegacy ? " bg-slate-50 text-slate-400 opacity-60" : "");
                 tr.dataset.entityId = e.id;
                 tr.dataset.id = e.id;
 
@@ -1373,13 +1390,17 @@
 
                 tr.innerHTML = `
                     <td class="px-3 py-4" onclick="event.stopPropagation()"><input type="checkbox" class="entity-row-check" onchange="updateCopySelectedEntityState()"></td>
+                    <td class="px-6 py-4 text-xs font-bold text-slate-500">${e.code || '-'}</td>
                     <td class="px-6 py-4 text-slate-800 font-bold" data-field="name">${e.name}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="owner_name" data-value="${(e.owner_name || '').replace(/"/g, '&quot;')}">${e.owner_name || '-'}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs" data-field="npwp" data-value="${(e.npwp || '').replace(/"/g, '&quot;')}">${e.npwp || '-'}</td>
                     <td class="px-6 py-4 text-slate-500 text-xs min-w-[12rem]" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
+                    <td class="px-6 py-4 text-center text-xs font-bold">${kindLabel}</td>
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">
                             <button onclick="editEntity(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Ubah</button>
-                            <button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Nonaktifkan</button>
+                            ${(e.kind === 'shared' || e.kind === 'opening') ? '' : `<button onclick="deactivateEntity(${idx})" class="text-rose-600 hover:text-rose-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Nonaktifkan</button>`}
                         </div>
                     </td>
                 `;
@@ -1387,9 +1408,8 @@
             });
         }
 
-        // ===== Entity (Gudang): copy selected + inline edit =====
-        // BATASAN: hanya name/description/is_active -- jangan sentuh relasi/identitas entity
-        // (entity_id dipakai gudang DAN dimensi akuntansi Andi/Budi/Ceci, lihat chart_of_accounts).
+        // ===== Entitas: copy selected + inline edit =====
+        // BATASAN: hanya name/owner_name/npwp/description/is_active -- kind & code tidak boleh diubah.
 
         function toggleSelectAllEntityRows(checkbox) {
             document.querySelectorAll('#entity-table-body .entity-row-check').forEach(cb => { cb.checked = checkbox.checked; });
@@ -1415,15 +1435,15 @@
         function copySelectedEntityRows() {
             const checked = document.querySelectorAll('#entity-table-body .entity-row-check:checked');
             const ids = Array.from(checked).map(cb => Number(cb.closest('tr').dataset.entityId));
-            const rows = entities.filter(e => ids.includes(e.id)).map(e => [e.name, e.description || '', e.is_active ? 'Aktif' : 'Nonaktif']);
+            const rows = entities.filter(e => ids.includes(e.id)).map(e => [e.code || '', e.name, e.owner_name || '', e.npwp || '', e.description || '', e.is_active ? 'Aktif' : 'Nonaktif']);
             TableRowTools.copyRowsTSV(
-                ['Nama Gudang', 'Deskripsi', 'Status'],
+                ['Kode', 'Nama Entitas', 'Pemilik', 'NPWP', 'Deskripsi', 'Status'],
                 rows
             ).then(() => showToast(`${rows.length} baris disalin (format TSV).`));
         }
 
         // EntityController::update requires 'name' -- data-full-record on the table
-        // sends name+description together on every save (is_active is deliberately not
+        // sends name+owner_name+npwp+description together on every save (is_active is deliberately not
         // a data-field, so it's never part of the payload and stays untouched).
         document.getElementById('entity-table-body').closest('table').addEventListener('trt:saved', (e) => {
             const { recordId, record } = e.detail;
@@ -1433,10 +1453,13 @@
         });
 
         function openEntityModal() {
-            document.getElementById("entity-modal-title").innerText = "Tambah Gudang Baru";
+            document.getElementById("entity-modal-title").innerText = "Tambah Entitas Baru";
             document.getElementById("edit-entity-idx").value = "";
             document.getElementById("entity-name").value = "";
+            document.getElementById("entity-owner-name").value = "";
+            document.getElementById("entity-npwp").value = "";
             document.getElementById("entity-description").value = "";
+            document.getElementById("entity-code-info").classList.add("hidden");
             document.getElementById("entity-modal").classList.remove("hidden");
         }
 
@@ -1448,6 +1471,8 @@
             e.preventDefault();
             const name = document.getElementById("entity-name").value.trim();
             const description = document.getElementById("entity-description").value.trim();
+            const owner_name = document.getElementById("entity-owner-name").value.trim();
+            const npwp = document.getElementById("entity-npwp").value.trim();
             const idxVal = document.getElementById("edit-entity-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
@@ -1459,20 +1484,20 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({ name, description })
+                    body: JSON.stringify({ name, owner_name, npwp, description })
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
                     return res.json();
                 })
                 .then(() => {
-                    showToast("Gudang baru berhasil ditambahkan!");
+                    showToast("Entitas baru berhasil ditambahkan!");
                     closeEntityModal();
                     loadEntitiesData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    const msg = err.errors?.name?.[0] || err.message || "Gagal menambahkan gudang.";
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal menambahkan entitas.";
                     showToast(msg);
                 });
             } else {
@@ -1486,20 +1511,20 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({ name, description, is_active: entity.is_active })
+                    body: JSON.stringify({ name, owner_name, npwp, description, is_active: entity.is_active })
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
                     return res.json();
                 })
                 .then(() => {
-                    showToast("Data gudang berhasil diperbarui!");
+                    showToast("Data entitas berhasil diperbarui!");
                     closeEntityModal();
                     loadEntitiesData();
                     loadAuditData();
                 })
                 .catch(err => {
-                    const msg = err.errors?.name?.[0] || err.message || "Gagal memperbarui gudang.";
+                    const msg = err.errors?.name?.[0] || err.message || "Gagal memperbarui entitas.";
                     showToast(msg);
                 });
             }
@@ -1507,9 +1532,14 @@
 
         function editEntity(idx) {
             const e = entities[idx];
-            document.getElementById("entity-modal-title").innerText = "Ubah Data Gudang";
+            document.getElementById("entity-modal-title").innerText = "Ubah Data Entitas";
             document.getElementById("edit-entity-idx").value = idx;
             document.getElementById("entity-name").value = e.name;
+            document.getElementById("entity-owner-name").value = e.owner_name || "";
+            document.getElementById("entity-npwp").value = e.npwp || "";
+            document.getElementById("entity-code-text").innerText = e.code || "-";
+            document.getElementById("entity-kind-text").innerText = e.kind;
+            document.getElementById("entity-code-info").classList.remove("hidden");
             document.getElementById("entity-description").value = e.description || "";
             document.getElementById("entity-modal").classList.remove("hidden");
         }
@@ -1517,7 +1547,7 @@
         async function deactivateEntity(idx) {
             const e = entities[idx];
             if (!e.is_active) {
-                showToast("Gudang sudah nonaktif.");
+                showToast("Entitas sudah nonaktif.");
                 return;
             }
             const confirmed = await SwalConfirm('Nonaktifkan Entitas?', `Entitas "${e.name}" akan dinonaktifkan. Entitas nonaktif tidak dapat digunakan untuk transaksi baru.`, 'warning', 'Nonaktifkan', true);
