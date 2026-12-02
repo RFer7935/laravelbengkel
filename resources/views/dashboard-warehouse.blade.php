@@ -565,7 +565,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             addTrRow();
 
             // ── Load history & render initial products ──
-            try { activeEntityId = (await (await fetch('/api/warehouse/active-entity')).json()).entity_id ?? null; } catch (e) {}
+            try { activeWarehouseId = (await (await fetch('/api/warehouse/active-entity')).json()).warehouse_id ?? null; } catch (e) {}
             loadReceivingHistory();
             performSearch();
         } catch(e) { console.error('Init error:', e); }
@@ -637,9 +637,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     try { if (localStorage.getItem('wh_product_view') === 'list') productView = 'list'; } catch (e) {}
 
     // K40: rak yang ditampilkan = rak di gudang aktif (header), dari stock_breakdown; '-' bila tak ada.
-    let activeEntityId = null;
+    let activeWarehouseId = null;
     function activeRack(p) {
-        const b = (p.stock_breakdown || []).find(x => activeEntityId != null && String(x.entity_id) === String(activeEntityId));
+        const b = (p.stock_breakdown || []).find(x => activeWarehouseId != null && String(x.warehouse_id) === String(activeWarehouseId));
         return { code: (b && b.rack_code) || '-', img: (b && b.image_url) || null }; // K81: foto rak gudang itu saja, jangan pakai foto produk
     }
 
@@ -647,7 +647,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     // K46: chip semua gudang + rak dari stock_breakdown (gudang aktif disorot) lewat product-card.js.
     function stockChipsHtml(p) {
-        return productChipsFromBreakdown(p.stock_breakdown, activeEntityId).map(c => {
+        return productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => {
             const rack = c.rack && c.rack !== '-' ? c.rack : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; Rak ${rack}</span></span>`;
         }).join('');
@@ -657,7 +657,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function rackThumbsHtml(p) {
         const q = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const th = (p.stock_breakdown || []).filter(b => b.image_url).map(b => {
-            const act = activeEntityId != null && String(b.entity_id) === String(activeEntityId);
+            const act = activeWarehouseId != null && String(b.warehouse_id) === String(activeWarehouseId);
             return `<img src="${q(b.image_url)}" data-src="${q(b.image_url)}" data-t="${q('Foto Rak (' + b.entity_name + ' - ' + (b.rack_code || '-') + ')')}" class="w-8 h-8 shrink-0 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity ${act ? 'ring-2 ring-emerald-500' : ''}" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal(this.dataset.src, this.dataset.t, event)" title="${q(b.entity_name + ' - Rak ' + (b.rack_code || '-'))}">`;
         });
         return th.length ? `<span class="flex flex-wrap gap-1 min-w-0">${th.join('')}</span>` : null;
@@ -753,14 +753,14 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             || `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const barcodes = p.barcodes || [];
         const shown = shownStock(p);
-        const stockLine = (activeEntityId != null && !(shown > 0))
+        const stockLine = (activeWarehouseId != null && !(shown > 0))
             ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>${rackImgHtml}`
             : `<span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>${rackImgHtml}`;
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             ${renderProductSummary({
                 imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand,
                 barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, price: p.price, stockLine,
-                chips: productChipsFromBreakdown(p.stock_breakdown, activeEntityId),
+                chips: productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId),
             })}
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
@@ -1356,7 +1356,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     // D3: stok yang ditampilkan = stok gudang aktif; agregat hanya bila tak ada gudang aktif.
     function activeBreakdown(p) {
-        return (p.stock_breakdown || []).find(x => activeEntityId != null && String(x.entity_id) === String(activeEntityId)) || null;
+        return (p.stock_breakdown || []).find(x => activeWarehouseId != null && String(x.warehouse_id) === String(activeWarehouseId)) || null;
     }
     function shownStock(p) {
         const b = activeBreakdown(p);
