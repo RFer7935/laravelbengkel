@@ -1693,7 +1693,7 @@
                     ${Number(sale.tax_amount) > 0 ? `<tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
                     <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
-                    <tr><td>Metode</td><td style="text-align:right">${sale.payment_method || '-'}</td></tr>
+                    <tr><td>Metode</td><td style="text-align:right">${Array.isArray(sale.split_payments) && sale.split_payments.length ? sale.split_payments.map(s => ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method).join(' + ') : (sale.payment_method || '-')}</td></tr>
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
@@ -3006,7 +3006,10 @@
             }
             document.getElementById("rec-total").innerText = formatRp(recTotal);
             
-            document.getElementById("rec-payment-method").innerText = paymentMethod;
+            // Split Pembayaran: tampilkan "Tunai + QRIS", bukan metode tunggal.
+            document.getElementById("rec-payment-method").innerText = splitPaymentAmounts.length > 0
+                ? splitPaymentAmounts.map(s => ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method).join(' + ')
+                : paymentMethod;
             
             // Split payment summary
             const splitSummary = document.getElementById("rec-split-detail");
