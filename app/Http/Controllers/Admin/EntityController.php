@@ -20,7 +20,7 @@ class EntityController extends Controller
     public function index(Request $request): JsonResponse|RedirectResponse
     {
         if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
-            return redirect('/admin/settings#gudang');
+            return redirect('/admin/settings#entitas');
         }
 
         return response()->json(

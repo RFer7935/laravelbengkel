@@ -44,7 +44,7 @@ class BrowserNavigationRedirectTest extends TestCase
         $response = $this->actingAs($this->admin)
             ->get('/admin/entities', ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']);
 
-        $response->assertRedirect('/admin/settings#gudang');
+        $response->assertRedirect('/admin/settings#entitas');
     }
 
     public function test_admin_get_products_with_html_accept_redirects(): void

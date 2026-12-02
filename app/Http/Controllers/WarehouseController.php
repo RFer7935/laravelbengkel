@@ -2420,6 +2420,9 @@ class WarehouseController extends Controller
             DB::rollBack();
             $msg = $e->errors()['stock'][0] ?? 'Validasi gagal';
             return response()->json(['success' => false, 'message' => $msg], 422);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeStockMove: ' . $e->getMessage());
@@ -4219,7 +4222,16 @@ class WarehouseController extends Controller
             $this->exhaustOpening($product, $warehouseId, Auth::id());
         }
         $fifo = app(FifoStockService::class);
-        $slices = $fifo->consumeBatches($product->id, $qty, $warehouseId, $mode, null, $type, $ref);
+        try {
+            $slices = $fifo->consumeBatches($product->id, $qty, $warehouseId, $mode, null, $type, $ref);
+        } catch (\RuntimeException $e) {
+            // F2: kekurangan stok = kesalahan input (422), bukan 500. InvalidArgumentException sudah dipetakan ke 422 di endpoint stok.
+            $msg = $e->getMessage();
+            if ($mode === 'skip_opening') {
+                $msg = 'Saldo Awal dianggap habis, tapi stok 2027 di gudang ini tidak cukup. ' . $msg;
+            }
+            throw new \InvalidArgumentException($msg);
+        }
 
         // K95g: [nilai total, nilai per pemilik batch] untuk jurnal per pemilik.
         return [$fifo->valueOf($slices), $fifo->valueByOwner($slices)];
