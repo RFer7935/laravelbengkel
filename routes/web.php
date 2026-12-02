@@ -172,6 +172,12 @@ Route::get('/cashier/receivables', function () {
     return view('cashier.receivables');
 })->name('cashier.receivables')->middleware('role:super_admin,kasir');
 
+    // K95h: Setoran Tutup Toko — lihat: super_admin + kasir; posting/batal (API) hanya super_admin.
+    Route::middleware(['auth', 'role:super_admin,kasir'])->group(function () {
+        Route::get('/admin/setoran', fn () => view('admin.setoran'))->name('admin.setoran');
+        Route::get('/admin/setoran/{settlement}/slip', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'slip'])->name('admin.setoran.slip');
+    });
+
     // B1: Customer management page wrapped in module_pelanggan permission
     Route::middleware(['auth', 'role:permission:module_pelanggan'])->group(function () {
         Route::get('/admin/customer', function () {
@@ -446,6 +452,16 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('financial-statements/income-statement', [\App\Http\Controllers\Api\FinancialStatementController::class, 'incomeStatement']);
         Route::get('financial-statements/equity-changes', [\App\Http\Controllers\Api\FinancialStatementController::class, 'equityChanges']);
         Route::get('financial-statements/cash-flow', [\App\Http\Controllers\Api\FinancialStatementController::class, 'cashFlow']);
+    });
+
+    // ===== K95h: Setoran Tutup Toko =====
+    Route::middleware('role:super_admin,kasir')->group(function () {
+        Route::get('owner-settlements/overview', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'overview']);
+        Route::get('owner-settlements', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'index']);
+    });
+    Route::middleware('role:super_admin')->group(function () {
+        Route::post('owner-settlements', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'store']);
+        Route::post('owner-settlements/{settlement}/void', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'void']);
     });
 
     // ===== M8: OPEX / Expense Management =====

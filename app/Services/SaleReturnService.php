@@ -179,6 +179,7 @@ class SaleReturnService
         $taxValue = 0.0;
         $hppValue = 0.0;
         $raw = []; // K95d: pemilik batch (0 = ABC) => [sales, tax, hpp] sebelum pembulatan
+        $svc = ['sales' => 0.0, 'tax' => 0.0]; // K95h: bagian retur yang berupa jasa (dulu dibagi rata ke pemilik)
 
         foreach ($return->items as $returnItem) {
             $saleItem = $returnItem->saleItem;
@@ -217,6 +218,10 @@ class SaleReturnService
             if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC
                 $raw[0]['sales'] = ($raw[0]['sales'] ?? 0) + $itemSalesValue;
                 $raw[0]['tax'] = ($raw[0]['tax'] ?? 0) + $itemTax;
+                if ($saleItem->product?->product_type === 'service') {
+                    $svc['sales'] += $itemSalesValue;
+                    $svc['tax'] += $itemTax;
+                }
             }
 
             $salesValue += $itemSalesValue;
@@ -243,6 +248,7 @@ class SaleReturnService
             'refundedCash' => $refundedCash,
             'paymentMethod' => $paymentMethod,
             'byOwner' => $byOwner,
+            'svc' => ['sales' => round($svc['sales'], 2), 'tax' => round($svc['tax'], 2)],
         ];
     }
 
@@ -383,7 +389,8 @@ class SaleReturnService
                 $values['hppValue'],
                 $values['refundedCash'],
                 $sale->payment_method,
-                $values['byOwner']
+                $values['byOwner'],
+                $values['svc']
             );
 
             $returnDocument->update(['status' => ReturnDocument::STATUS_COMPLETED]);
@@ -471,7 +478,8 @@ class SaleReturnService
         float $hppValue,
         float $refundedCash,
         string $paymentMethod,
-        array $byOwner = []
+        array $byOwner = [],
+        array $svc = ['sales' => 0.0, 'tax' => 0.0]
     ): JournalEntry {
         $basis = $this->ic->basisOf('sale', $sale->id) ?? $this->ic->basisOf('sale_wip', $sale->id);
         $byOwner = array_map(fn ($v) => ['sales' => $v['sales'] ?? 0, 'tax' => $v['tax'] ?? 0, 'hpp' => $v['hpp'] ?? 0], $byOwner);
@@ -533,6 +541,52 @@ class SaleReturnService
             }
         }
 
+        // K95h: retur jasa. Pendapatan jasa dulu dibagi rata ke pemilik; pembaliknya ikut proporsi buku bantu 'jasa'.
+        $jasaRecs = [];
+        $jasaNet = ($svc['sales'] + $svc['tax']) > 0
+            ? \App\Models\IntercompanyEntry::where('source_type', 'sale')->where('source_id', $sale->id)
+                ->where('memo', IntercompanyService::MEMO_JASA)->groupBy('creditor_entity_id')
+                ->selectRaw('creditor_entity_id, SUM(amount) n')->pluck('n', 'creditor_entity_id')
+                ->filter(fn ($n) => $n > 0.004)->map(fn ($n) => (float) $n)->all()
+            : [];
+        if ($jasaNet) {
+            $total = array_sum($jasaNet);
+            $shares = array_map(fn ($n) => $n / $total, $jasaNet);
+            $sPart = $this->ic->allocate($svc['sales'], $shares);
+            $tPart = $this->ic->allocate($svc['tax'], $shares);
+            // bagian ABC tidak lagi memuat jasa: kurangi baris retur jual / PPN ABC, lalu buang baris yang jadi nol
+            foreach ($lines as &$ln) {
+                if ($ln['account_code'] === '4-1600') {
+                    $ln['debit'] = round($ln['debit'] - $svc['sales'], 2);
+                } elseif ($ln['account_code'] === '2-4110') {
+                    $ln['debit'] = round($ln['debit'] - $svc['tax'], 2);
+                }
+            }
+            unset($ln);
+            foreach ($jasaNet as $k => $_) {
+                $amt = round($sPart[$k] + $tPart[$k], 2);
+                if ($amt <= 0) {
+                    continue;
+                }
+                $lines[] = ['account_code' => '2-1400', 'debit' => $amt, 'credit' => 0,
+                    'memo' => "Utang antar entitas retur jasa {$inv}", 'sort_order' => $i++];
+                $oj = $ownerLines[$k] ?? [];
+                if ($sPart[$k] > 0) {
+                    $oj[] = ['account_code' => '4-1600', 'debit' => $sPart[$k], 'credit' => 0,
+                        'memo' => "Retur jasa {$inv}", 'sort_order' => count($oj) + 1];
+                }
+                if ($tPart[$k] > 0) {
+                    $oj[] = ['account_code' => '2-4110', 'debit' => $tPart[$k], 'credit' => 0,
+                        'memo' => "PPN keluar retur jasa {$inv}", 'sort_order' => count($oj) + 1];
+                }
+                $oj[] = ['account_code' => '1-1260', 'debit' => 0, 'credit' => $amt,
+                    'memo' => "Piutang antar entitas retur jasa {$inv}", 'sort_order' => count($oj) + 1];
+                $ownerLines[$k] = $oj;
+                $jasaRecs[$k] = -$amt;
+            }
+            $lines = array_values(array_filter($lines, fn ($ln) => $ln['debit'] >= 0.005 || $ln['credit'] >= 0.005));
+        }
+
         // Cr Kas/Piutang = uang yang dikembalikan ke pelanggan
         if ($refundedCash > 0) {
             $kasAccount = match ($paymentMethod) {
@@ -587,12 +641,13 @@ class SaleReturnService
                     'memo' => "Utang antar entitas retur {$inv}", 'sort_order' => $i++];
                 $lines[] = ['account_code' => '5-1300', 'debit' => 0, 'credit' => $h,
                     'memo' => "HPP retur {$inv}", 'sort_order' => $i++];
-                $ownerLines[$k] = [
+                $n = count($ownerLines[$k] ?? []);
+                $ownerLines[$k] = array_merge($ownerLines[$k] ?? [], [
                     ['account_code' => '1-2010', 'debit' => $h, 'credit' => 0,
-                        'memo' => "Persediaan barang kembalinya retur {$inv}", 'sort_order' => 1],
+                        'memo' => "Persediaan barang kembalinya retur {$inv}", 'sort_order' => $n + 1],
                     ['account_code' => '1-1260', 'debit' => 0, 'credit' => $h,
-                        'memo' => "Piutang antar entitas retur {$inv}", 'sort_order' => 2],
-                ];
+                        'memo' => "Piutang antar entitas retur {$inv}", 'sort_order' => $n + 2],
+                ]);
                 $icAmounts[$k] = -$h;
             }
         }
@@ -626,6 +681,10 @@ class SaleReturnService
             if (isset($icAmounts[$k])) {
                 $this->ic->record(Entity::abc()->id, $k, $icAmounts[$k], $basis, 'sale_return', $return->id,
                     $date, $entry['description'], $ownerEntry->id);
+            }
+            if (isset($jasaRecs[$k])) {
+                $this->ic->record(Entity::abc()->id, $k, $jasaRecs[$k], $basis, 'sale_return', $return->id,
+                    $date, IntercompanyService::MEMO_JASA, $ownerEntry->id);
             }
         }
 

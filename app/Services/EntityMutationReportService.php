@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Entity;
 use App\Models\Sale;
+use App\Models\SalesReturn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -218,33 +219,61 @@ class EntityMutationReportService
             ->selectRaw('a.code, SUM(l.debit) d, SUM(l.credit) c')->groupBy('a.code')->get()->keyBy('code');
         $cash = (float) (($kas['1-1110']->d ?? 0) - ($kas['1-1110']->c ?? 0));
         $bank = (float) (($kas['1-1120']->d ?? 0) - ($kas['1-1120']->c ?? 0));
-        $res['kas'] = ['cash' => $cash, 'bank' => $bank, 'total' => $cash + $bank];
+        // K95h F4: uang yang dikembalikan ke pelanggan (retur) tampil terpisah + angka bersih
+        $ref = $lines()->where('j.reference_type', SalesReturn::class)->whereIn('a.code', ['1-1110', '1-1120'])
+            ->selectRaw('a.code, SUM(l.debit) d, SUM(l.credit) c')->groupBy('a.code')->get()->keyBy('code');
+        $refCash = (float) (($ref['1-1110']->c ?? 0) - ($ref['1-1110']->d ?? 0));
+        $refBank = (float) (($ref['1-1120']->c ?? 0) - ($ref['1-1120']->d ?? 0));
+        $res['kas'] = [
+            'cash' => $cash, 'bank' => $bank, 'total' => $cash + $bank,
+            'refund_cash' => $refCash, 'refund_bank' => $refBank, 'refund_total' => $refCash + $refBank,
+            'net_cash' => $cash - $refCash, 'net_bank' => $bank - $refBank, 'net_total' => $cash + $bank - $refCash - $refBank,
+        ];
 
-        $j = $lines()->where('a.code', '4-2000')->selectRaw('SUM(l.credit) - SUM(l.debit) n')->value('n');
-        $jasa = (float) $j;
-        $pct = [];
-        foreach ($owners as $o) {
-            $pct[$o->code] = $custom === null ? 1.0 : (float) ($custom[$o->code] ?? 0);
-        }
-        $alloc = $this->allocate($jasa, $pct);
-        $total = array_sum($pct) ?: 1;
-        foreach ($owners as $o) {
-            $res['jasa']['allocation'][] = ['code' => $o->code, 'name' => $o->name, 'percent' => round($pct[$o->code] / $total * 100, 2), 'amount' => $alloc[$o->code] ?? 0.0];
-        }
-        $res['jasa']['total'] = $jasa;
-        $res['jasa']['custom'] = $custom !== null;
-
-        if (Schema::hasTable('intercompany_entries')) {
+        // Jasa: dibagi rata ke pemilik (K95h) -> baca langsung dari 4-2000 tiap pemilik; setting `abc` -> alokasi tampilan seperti K95f.
+        $jasaQ = fn (?int $entityId) => (float) DB::table('journal_lines as l')
+            ->join('journal_entries as j', 'j.id', '=', 'l.journal_entry_id')
+            ->join('chart_of_accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('a.code', '4-2000')->whereBetween('j.entry_date', [$f['from'], $f['to']])
+            ->when($entityId, fn ($q) => $q->where('j.entity_id', $entityId))
+            ->selectRaw('COALESCE(SUM(l.credit) - SUM(l.debit), 0) n')->value('n');
+        if (IntercompanyService::serviceSplit() === 'equal_owners') {
+            $jasa = $jasaQ(null);
             foreach ($owners as $o) {
-                $q = fn () => DB::table('intercompany_entries')->where('debtor_entity_id', $abc->id)->where('creditor_entity_id', $o->id);
-                $open = (float) $q()->where('entry_date', '<', $f['from'])->sum('amount');
-                $mv = $q()->whereBetween('entry_date', [$f['from'], $f['to']])->selectRaw('basis, SUM(amount) n')->groupBy('basis')->get();
+                $amt = $jasaQ($o->id);
+                $res['jasa']['allocation'][] = ['code' => $o->code, 'name' => $o->name, 'percent' => $jasa > 0 ? round($amt / $jasa * 100, 2) : 0.0, 'amount' => $amt];
+            }
+            $res['jasa']['total'] = $jasa;
+            $res['jasa']['custom'] = false;
+            $res['jasa']['auto'] = true;
+        } else {
+            $jasa = $jasaQ($abc->id);
+            $pct = [];
+            foreach ($owners as $o) {
+                $pct[$o->code] = $custom === null ? 1.0 : (float) ($custom[$o->code] ?? 0);
+            }
+            $alloc = $this->allocate($jasa, $pct);
+            $total = array_sum($pct) ?: 1;
+            foreach ($owners as $o) {
+                $res['jasa']['allocation'][] = ['code' => $o->code, 'name' => $o->name, 'percent' => round($pct[$o->code] / $total * 100, 2), 'amount' => $alloc[$o->code] ?? 0.0];
+            }
+            $res['jasa']['total'] = $jasa;
+            $res['jasa']['custom'] = $custom !== null;
+            $res['jasa']['auto'] = false;
+        }
+
+        // K95h F1: posisi bersih dua arah per pihak (pemilik + SALDO-AWAL/MODAL AWAL), setoran ikut terhitung.
+        if (Schema::hasTable('intercompany_entries')) {
+            $ic = app(IntercompanyService::class);
+            foreach ($this->orderedEntities() as $e) {
+                $before = date('Y-m-d', strtotime($f['from'] . ' -1 day'));
+                $open = $ic->position($e->id, null, $before)['net'];
+                $mv = $ic->position($e->id, $f['from'], $f['to']);
                 $res['intercompany'][] = [
-                    'code' => $o->code, 'name' => $o->name, 'opening' => $open,
-                    'increase' => (float) $mv->where('n', '>', 0)->sum('n'),
-                    'decrease' => (float) $mv->where('n', '<', 0)->sum('n'),
-                    'by_basis' => $mv->map(fn ($r) => ['basis' => $r->basis, 'amount' => (float) $r->n])->values()->all(),
-                    'closing' => $open + (float) $mv->sum('n'),
+                    'code' => $e->code,
+                    'name' => $e->kind === Entity::KIND_OPENING ? 'MODAL AWAL (<2027)' : $e->name,
+                    'opening' => $open, 'increase' => $mv['increase'], 'decrease' => $mv['decrease'],
+                    'by_basis' => $mv['by_basis'], 'closing' => round($open + $mv['net'], 2),
                 ];
             }
         }

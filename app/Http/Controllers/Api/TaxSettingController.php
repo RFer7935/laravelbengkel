@@ -15,6 +15,7 @@ class TaxSettingController extends Controller
         return response()->json([
             'tax_rate' => (float) Setting::get('tax_rate', 11),
             'intercompany_basis' => IntercompanyService::basis(),
+            'service_revenue_split' => IntercompanyService::serviceSplit(),
         ]);
     }
 
@@ -23,11 +24,15 @@ class TaxSettingController extends Controller
         $validated = $request->validate([
             'tax_rate' => 'required|numeric|min:0|max:100',
             'intercompany_basis' => 'nullable|in:sale_price,hpp', // K95d: hanya berlaku untuk transaksi baru
+            'service_revenue_split' => 'nullable|in:equal_owners,abc', // K95h
         ]);
 
         Setting::set('tax_rate', $validated['tax_rate']);
         if (! empty($validated['intercompany_basis'])) {
             Setting::set(IntercompanyService::SETTING_KEY, $validated['intercompany_basis']);
+        }
+        if (! empty($validated['service_revenue_split'])) {
+            Setting::set(IntercompanyService::SERVICE_SPLIT_KEY, $validated['service_revenue_split']);
         }
         Setting::flushCache();
 
@@ -36,6 +41,7 @@ class TaxSettingController extends Controller
             'message' => 'Tarif pajak berhasil disimpan.',
             'tax_rate' => (float) Setting::get('tax_rate', 11),
             'intercompany_basis' => IntercompanyService::basis(),
+            'service_revenue_split' => IntercompanyService::serviceSplit(),
         ]);
     }
 }

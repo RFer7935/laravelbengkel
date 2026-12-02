@@ -62,7 +62,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="abc-kas"></div>
                 <div>
                     <div class="flex items-center gap-4 flex-wrap mb-3">
-                        <h4 class="font-bold text-slate-700">Pendapatan jasa dan alokasi (hanya tampilan laporan, tidak dijurnal)</h4>
+                        <h4 class="font-bold text-slate-700">Pendapatan jasa per pemilik (dibagi rata saat penjualan; alokasi persen hanya berlaku bila pengaturan jasa = tetap di ABC)</h4>
                         <select id="alloc-mode" class="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
                             <option value="rata">Rata ke 3 entitas</option>
                             <option value="custom">Persentase sendiri</option>
@@ -72,7 +72,7 @@
                     <div id="abc-jasa" class="overflow-x-auto"></div>
                 </div>
                 <div>
-                    <h4 class="font-bold text-slate-700 mb-3">Posisi utang-piutang ABC ke pemilik</h4>
+                    <h4 class="font-bold text-slate-700 mb-3">Posisi utang-piutang ABC (bersih dua arah, termasuk Setoran Tutup Toko)</h4>
                     <div id="abc-ic" class="overflow-x-auto"></div>
                 </div>
             </div>
@@ -131,7 +131,8 @@
 
         function renderAbc(a) {
             const card = (t, v) => `<div class="bg-slate-50 rounded-2xl p-4"><span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">${t}</span><span class="text-lg font-extrabold text-slate-800">Rp ${rp(v)}</span></div>`;
-            $('abc-kas').innerHTML = card('Kas masuk penjualan (tunai)', a.kas.cash) + card('Kas masuk (bank / QRIS / debit)', a.kas.bank) + card('Pendapatan jasa', a.jasa.total);
+            $('abc-kas').innerHTML = card('Kas masuk penjualan (tunai)', a.kas.cash) + card('Kas masuk (bank / QRIS / debit)', a.kas.bank) + card('Pendapatan jasa', a.jasa.total)
+                + card('Uang dikembalikan (retur, tunai)', a.kas.refund_cash) + card('Uang dikembalikan (retur, bank)', a.kas.refund_bank) + card('Kas masuk bersih (setelah retur)', a.kas.net_total);
             const al = a.jasa.allocation || [];
             if (!$('alloc-inputs').children.length && al.length) {
                 $('alloc-inputs').innerHTML = al.map(x => `<label class="text-xs text-slate-500">${esc(x.name)} %<input type="number" min="0" max="100" step="0.01" data-code="${esc(x.code)}" value="${(100 / al.length).toFixed(2)}" class="block mt-1 w-28 px-3 py-2 border border-slate-200 rounded-xl text-sm"></label>`).join('');
@@ -139,7 +140,7 @@
             $('abc-jasa').innerHTML = table(['Entitas', 'Persen', 'Jasa'], al.map(x => `<tr class="border-t border-slate-50"><td class="py-2 px-2">${esc(x.name)}</td><td class="py-2 px-2 text-right">${qty(x.percent)}%</td><td class="py-2 px-2 text-right">${rp(x.amount)}</td></tr>`).join(''));
             const ic = a.intercompany || [];
             $('abc-ic').innerHTML = ic.length
-                ? table(['Pemilik', 'Saldo Awal', 'Bertambah', 'Berkurang', 'Saldo Akhir'], ic.map(x => `<tr class="border-t border-slate-50"><td class="py-2 px-2">${esc(x.name)}</td><td class="py-2 px-2 text-right">${rp(x.opening)}</td><td class="py-2 px-2 text-right">${rp(x.increase)}</td><td class="py-2 px-2 text-right">${rp(x.decrease)}</td><td class="py-2 px-2 text-right font-bold">${rp(x.closing)}</td></tr>`).join(''))
+                ? table(['Pihak (positif = ABC berutang)', 'Saldo Awal', 'Bertambah', 'Berkurang', 'Saldo Akhir'], ic.map(x => `<tr class="border-t border-slate-50"><td class="py-2 px-2">${esc(x.name)}</td><td class="py-2 px-2 text-right">${rp(x.opening)}</td><td class="py-2 px-2 text-right">${rp(x.increase)}</td><td class="py-2 px-2 text-right">${rp(x.decrease)}</td><td class="py-2 px-2 text-right font-bold">${rp(x.closing)}</td></tr>`).join(''))
                 : '<p class="text-sm text-slate-500">Belum ada catatan utang-piutang antar entitas.</p>';
         }
 

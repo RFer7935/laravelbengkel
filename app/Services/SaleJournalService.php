@@ -257,6 +257,12 @@ class SaleJournalService
             $ownerReceivable[$k] = round($r + $taxBy[$k], 2);
         }
 
+        // K95h: pendapatan jasa (+ PPN jasa) dibagi rata ke pemilik; ABC hanya menampung uangnya (Cr 2-1400).
+        $revenueService = $serviceFee > 0 ? (($taxMode === 'include') ? $serviceFee - $serviceTaxAmount : $serviceFee) : 0.0;
+        $svcTaxAll = min(max(0.0, $tax - $ownerTaxTotal), $serviceTaxAmount + (float) $svcLines->sum('tax_amount'));
+        $jasa = $this->ic->serviceShares(round($svcRevenue + $revenueService, 2), round($svcTaxAll, 2));
+        $jasaTax = round(array_sum(array_column($jasa, 'tax')), 2);
+
         $lines = [];
         $i = 1;
 
@@ -370,14 +376,19 @@ class SaleJournalService
             $lines[] = $this->cLine('4-1100', $revenueAbc,
                 'Pendapatan jual ' . $sale->invoice_number, $i++);
         }
-        if ($svcRevenue > 0) {
+        foreach ($jasa as $k => $share) {
+            if ($share['rev'] + $share['tax'] > 0) {
+                $lines[] = $this->cLine('2-1400', round($share['rev'] + $share['tax'], 2),
+                    'Utang antar entitas jasa ' . $sale->invoice_number, $i++);
+            }
+        }
+        if ($svcRevenue > 0 && ! $jasa) {
             $lines[] = $this->cLine('4-2000', $svcRevenue,
                 'Pendapatan jasa (item) ' . $sale->invoice_number, $i++);
         }
 
         // Cr Pendapatan Jasa
-        if ($serviceFee > 0) {
-            $revenueService = ($taxMode === 'include') ? $serviceFee - $serviceTaxAmount : $serviceFee;
+        if ($serviceFee > 0 && ! $jasa) {
             $memo = 'Pendapatan jasa ' . $sale->invoice_number;
             if ($sale->service_name) {
                 $memo .= ' - ' . $sale->service_name;
@@ -386,8 +397,8 @@ class SaleJournalService
         }
 
         // Cr PPN Keluaran
-        if ($tax - $ownerTaxTotal > 0.004) {
-            $lines[] = $this->cLine('2-4110', round($tax - $ownerTaxTotal, 2),
+        if ($tax - $ownerTaxTotal - $jasaTax > 0.004) {
+            $lines[] = $this->cLine('2-4110', round($tax - $ownerTaxTotal - $jasaTax, 2),
                 'PPN Keluaran ' . $sale->invoice_number, $i++);
         }
 
@@ -442,6 +453,24 @@ class SaleJournalService
             }
         }
 
+        // K95h: sisi pemilik untuk jasa (digabung ke jurnal pemilik yang sama bila ia juga pemilik barang).
+        foreach ($jasa as $k => $share) {
+            $amt = round($share['rev'] + $share['tax'], 2);
+            if ($amt <= 0) {
+                continue;
+            }
+            $oLines = $ownerLines[$k] ?? [];
+            $j = count($oLines) + 1;
+            $oLines[] = $this->dLine('1-1260', $amt, 'Piutang antar entitas jasa ' . $sale->invoice_number, $j++);
+            if ($share['rev'] > 0) {
+                $oLines[] = $this->cLine('4-2000', $share['rev'], 'Pendapatan jasa ' . $sale->invoice_number, $j++);
+            }
+            if ($share['tax'] > 0) {
+                $oLines[] = $this->cLine('2-4110', $share['tax'], 'PPN Keluaran jasa ' . $sale->invoice_number, $j++);
+            }
+            $ownerLines[$k] = $oLines;
+        }
+
         $date = $sale->created_at->format('Y-m-d');
         $abcEntry = $this->journalService->createEntry([
             'entity_id'        => Entity::abc()->id,
@@ -453,8 +482,17 @@ class SaleJournalService
             'created_by'       => $sale->cashier_id,
         ], $lines);
 
-        $this->ic->postSaleSplit($sale, self::OWNER_REF_PREFIX, 'sale', $ownerLines, $icAmounts, $basis,
+        $posted = $this->ic->postSaleSplit($sale, self::OWNER_REF_PREFIX, 'sale', $ownerLines, $icAmounts, $basis,
             'Penjualan ' . $sale->invoice_number, $date);
+
+        // Baris buku bantu jasa terpisah (memo "jasa") supaya Setoran Tutup Toko bisa merinci modal/omzet/jasa.
+        foreach ($jasa as $k => $share) {
+            $amt = round($share['rev'] + $share['tax'], 2);
+            if ($amt > 0) {
+                $this->ic->record(Entity::abc()->id, $k, $amt, $basis, 'sale', $sale->id, $date,
+                    IntercompanyService::MEMO_JASA, isset($posted[$k]) ? $posted[$k]->id : null);
+            }
+        }
 
         return $abcEntry;
     }

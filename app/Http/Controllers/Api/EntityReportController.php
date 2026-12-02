@@ -43,6 +43,9 @@ class EntityReportController extends Controller
         $rows[] = ['ENTITAS ABC', $filters['from'] . ' s/d ' . $filters['to']];
         $rows[] = ['Kas masuk penjualan (tunai)', $abc['kas']['cash']];
         $rows[] = ['Kas masuk penjualan (bank/QRIS/debit)', $abc['kas']['bank']];
+        $rows[] = ['Uang dikembalikan (retur, tunai)', $abc['kas']['refund_cash'] ?? 0];
+        $rows[] = ['Uang dikembalikan (retur, bank)', $abc['kas']['refund_bank'] ?? 0];
+        $rows[] = ['Kas masuk bersih (setelah retur)', $abc['kas']['net_total'] ?? 0];
         $rows[] = ['Pendapatan jasa', $abc['jasa']['total']];
         foreach ($abc['jasa']['allocation'] ?? [] as $a) {
             $rows[] = ['Alokasi jasa ' . $a['name'] . ' (' . $a['percent'] . '%)', $a['amount']];

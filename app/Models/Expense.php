@@ -14,6 +14,7 @@ class Expense extends Model
 
     protected $fillable = [
         'entity_id',
+        'payer_entity_id',
         'description',
         'category',
         'amount',
