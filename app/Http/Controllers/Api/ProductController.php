@@ -136,7 +136,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
-            'hpp_method' => 'nullable|in:fifo',
+            'hpp_method' => 'nullable|in:lifo',
             'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
@@ -170,7 +170,7 @@ class ProductController extends Controller
         $racks = $validated['racks'] ?? null;
         unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
-        $validated['hpp_method'] = $validated['hpp_method'] ?? 'fifo';
+        $validated['hpp_method'] = $validated['hpp_method'] ?? 'lifo';
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
         $validated['is_flagged_for_alert'] = $validated['is_flagged_for_alert'] ?? true;
 
@@ -336,7 +336,7 @@ class ProductController extends Controller
             'min_stock_threshold' => 'integer|min:0',
             'is_flagged_for_alert' => 'boolean',
             'hpp' => 'nullable|numeric|min:0',
-            'hpp_method' => 'sometimes|in:fifo',
+            'hpp_method' => 'sometimes|in:lifo',
             'is_sellable' => 'boolean',
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
@@ -622,9 +622,8 @@ class ProductController extends Controller
                 'rack_code' => $rackByWh->get($w->id)?->rack?->code,
                 'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
             ])->values()->all();
-            $data['saleable_stock'] = (float) ($myWarehouse
-                ? $rows->where('warehouse_id', $myWarehouse)->sum('qty')
-                : $rows->sum('qty'));
+            // K95b: kasir menjual dari semua gudang (LIFO lintas gudang), jadi stok yang tampil gabungan.
+            $data['saleable_stock'] = (float) $rows->sum('qty');
             // Compute bundle stock if applicable
             if (isset($data['bundle']) && $data['bundle'] && !empty($data['bundle']['components'])) {
                 $minStock = null;

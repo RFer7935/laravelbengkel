@@ -138,7 +138,7 @@ class StockAdjustTest extends TestCase
         $this->assertEquals($this->gudangUser->id, $log->user_id);
     }
 
-    public function test_decreasing_stock_deducts_fifo_oldest_batch_first(): void
+    public function test_decreasing_stock_deducts_lifo_newest_batch_first(): void
     {
         $older = $this->batch($this->gudangA, $this->warehouseA, 5, now()->subDays(5));
         $newer = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(1));
@@ -150,8 +150,8 @@ class StockAdjustTest extends TestCase
         ]);
 
         $response->assertOk();
-        $this->assertEquals(0, $older->fresh()->quantity_remaining);
-        $this->assertEquals(8, $newer->fresh()->quantity_remaining);
+        $this->assertEquals(5, $older->fresh()->quantity_remaining);
+        $this->assertEquals(3, $newer->fresh()->quantity_remaining);
         $this->assertEquals(8, $this->product->fresh()->total_stock);
     }
 
@@ -282,7 +282,7 @@ class StockAdjustTest extends TestCase
         $this->assertEquals(10, $batchC1->fresh()->quantity_remaining);
     }
 
-    public function test_mode_b_aggregate_decrease_deducts_fifo_across_all_warehouses(): void
+    public function test_mode_b_aggregate_decrease_deducts_lifo_across_all_warehouses(): void
     {
         // 10 units in each of 3 warehouses = total 30
         $batchA1 = $this->batch($this->gudangA, $this->warehouseA, 10, now()->subDays(3));
@@ -301,10 +301,10 @@ class StockAdjustTest extends TestCase
         ]);
         $this->assertEquals(12, $this->product->fresh()->total_stock);
 
-        // FIFO deduct across all warehouses: oldest batch (warehouseA) deducted first
-        $this->assertEquals(0, $batchA1->fresh()->quantity_remaining); // 10 + 5 (id order tiebreaker? or all from A)
-        // Since batches have different received_at, warehouseA (oldest) gets fully deducted (10).
-        // Remaining 8 deducted from warehouseB or warehouseC depending on received_at order.
+        // LIFO (K95b) lintas gudang: batch terbaru (C) habis, lalu B berkurang 8, A utuh
+        $this->assertEquals(0, $batchC1->fresh()->quantity_remaining);
+        $this->assertEquals(2, $batchB->fresh()->quantity_remaining);
+        $this->assertEquals(10, $batchA1->fresh()->quantity_remaining);
         // Verifikasi: total harus 12
         $totalAfter = $batchA1->fresh()->quantity_remaining 
             + $batchB->fresh()->quantity_remaining 

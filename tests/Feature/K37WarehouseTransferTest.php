@@ -77,10 +77,10 @@ class K37WarehouseTransferTest extends TestCase
 
         $this->assertEquals(15, $this->stock($this->wa));
         $this->assertEquals(15, $this->stock($this->wb));
-        // FIFO: 10 @4000 lalu 5 @5000 pindah dengan biayanya
+        // LIFO (K95b): 15 diambil dari batch terbaru 20 @5000, biayanya ikut pindah
         $costs = StockBatch::where('warehouse_id', $this->wb->id)->orderBy('id')->get(['unit_cost', 'quantity_remaining']);
-        $this->assertEquals([4000, 5000], $costs->pluck('unit_cost')->map(fn ($c) => (float) $c)->all());
-        $this->assertEquals([10, 5], $costs->pluck('quantity_remaining')->map(fn ($c) => (float) $c)->all());
+        $this->assertEquals([5000], $costs->pluck('unit_cost')->map(fn ($c) => (float) $c)->all());
+        $this->assertEquals([15], $costs->pluck('quantity_remaining')->map(fn ($c) => (float) $c)->all());
         $this->assertSame($journals, JournalEntry::count());
     }
 

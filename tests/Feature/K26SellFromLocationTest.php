@@ -71,17 +71,16 @@ class K26SellFromLocationTest extends TestCase
         return (float) StockBatch::where('product_id', $p->id)->where('warehouse_id', $wh)->sum('quantity_remaining');
     }
 
-    public function test_kasir_cannot_sell_stock_that_exists_only_at_other_location(): void
+    public function test_kasir_can_sell_stock_that_exists_only_at_other_location(): void
     {
+        // K95b: LIFO lintas gudang, kasir tidak terikat gudang
         $p = $this->product([$this->w2->id => 10]);
-        $res = $this->sell($this->user('kasir', $this->w1->id), $p, 2);
-        $res->assertStatus(422);
-        $this->assertStringContainsString('Gudang A', $res->json('message'));
-        $this->assertSame(10.0, $this->remaining($p, $this->w2->id));
-        $this->assertSame(0, Sale::count());
+        $this->sell($this->user('kasir', $this->w1->id), $p, 2)->assertCreated();
+        $this->assertSame(8.0, $this->remaining($p, $this->w2->id));
+        $this->assertSame(1, Sale::count());
     }
 
-    public function test_kasir_sells_only_from_own_location_batches(): void
+    public function test_kasir_sells_newest_batch_first_across_locations(): void
     {
         $p = $this->product([$this->w2->id => 10, $this->w1->id => 5]);
         $this->sell($this->user('kasir', $this->w1->id), $p, 3)->assertCreated();

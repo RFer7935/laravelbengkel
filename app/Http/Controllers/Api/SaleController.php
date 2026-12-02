@@ -649,12 +649,12 @@ class SaleController extends Controller
                     'split_payments' => $validated['split_payments'] ?? null,
                 ]);
 
-                // Save sale items and deduct stock using FIFO
+                // Save sale items and deduct stock using LIFO (all warehouses)
                 foreach ($itemsData as $itemData) {
                     $saleItem = $sale->items()->create($itemData);
 
                     $product = Product::findOrFail($itemData['product_id']);
-                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem, $request->user()?->warehouse_id);
+                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
                 }
 
                 // D7: WIP journal for install mode (in_progress sales)
@@ -1133,7 +1133,7 @@ class SaleController extends Controller
 
                 foreach ($itemsData as $itemData) {
                     $saleItem = $sale->items()->create($itemData);
-                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem, $request->user()?->warehouse_id);
+                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem);
                 }
 
                 $this->journalService->createForCompletedSale($sale->fresh());
