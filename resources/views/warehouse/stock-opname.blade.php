@@ -227,7 +227,7 @@ let products = [];
 // ── Load warehouses for the header select ──
 async function loadWarehouses() {
     try {
-        const res = await fetch('/api/warehouses');
+        const res = await fetch('/api/warehouses?active=1');
         const warehouses = await res.json();
         const select = document.getElementById('opname-warehouse-id');
         select.innerHTML = warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join('');

@@ -507,7 +507,7 @@
         try {
             const [suppRes, whRes, rackRes, unitRes, statRes] = await Promise.all([
                 fetch('/api/warehouse/suppliers'),
-                fetch('/api/warehouses'),
+                fetch('/api/warehouses?active=1'),
                 fetch('/api/warehouse/rack-locations'),
                 fetch('/api/units'),
                 fetch('/api/warehouse/dashboard-stats'),

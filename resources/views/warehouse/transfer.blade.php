@@ -193,7 +193,7 @@
 
         async function loadWarehouses() {
             try {
-                const res = await fetch('/api/warehouses', { headers: { 'Accept': 'application/json' } });
+                const res = await fetch('/api/warehouses?active=1', { headers: { 'Accept': 'application/json' } });
                 warehouses = await res.json();
                 const opts = warehouses.map(w => `<option value="${w.id}">${esc(w.name)}${w.code ? ' (' + esc(w.code) + ')' : ''}</option>`).join('');
                 document.getElementById('from_wh').innerHTML = '<option value="">-- Pilih gudang asal --</option>' + opts;

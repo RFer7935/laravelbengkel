@@ -9,10 +9,13 @@ use Illuminate\Http\Request;
 
 class WarehouseCrudController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        // ?active=1: dipakai semua pemilih lokasi; daftar penuh hanya untuk Pengaturan -> Gudang.
         return response()->json(
-            Warehouse::with(['entity:id,name', 'rackLocations:id,code,warehouse_id'])->orderBy('code')->get()
+            Warehouse::with(['entity:id,name', 'rackLocations:id,code,warehouse_id'])
+                ->when($request->boolean('active'), fn($q) => $q->where('is_active', true))
+                ->orderBy('code')->get()
         );
     }
 

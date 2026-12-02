@@ -380,7 +380,7 @@
                 // K31: katalog TIDAK dimuat penuh (15 rb+ produk); produk dicari lewat server (attachSelectSearch).
                 const [suppRes, whRes, unitRes, rackRes] = await Promise.all([
                     fetch('/api/warehouse/suppliers'),
-                    fetch('/api/warehouses'),
+                    fetch('/api/warehouses?active=1'),
                     fetch('/api/units'),
                     fetch('/api/rack-locations'),
                 ]);

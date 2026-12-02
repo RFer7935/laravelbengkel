@@ -93,7 +93,7 @@ class WarehouseController extends Controller
             'entity_id'    => $warehouse?->entity_id,
             'entity'       => $warehouse?->entity,
             'entities'     => Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name']),
-            'warehouses'   => Warehouse::with('entity:id,name')->orderBy('code')->get(['id', 'name', 'code', 'is_active']),
+            'warehouses'   => Warehouse::with('entity:id,name')->where('is_active', true)->orderBy('code')->get(['id', 'name', 'code', 'is_active']),
         ]);
     }
 
@@ -102,6 +102,7 @@ class WarehouseController extends Controller
     {
         return response()->json(
             Warehouse::select('id', 'name', 'code', 'entity_id', 'is_active')
+                ->where('is_active', true)
                 ->with('entity:id,name')
                 ->orderBy('code')
                 ->get()
@@ -315,7 +316,7 @@ class WarehouseController extends Controller
             'receipt_number'                   => 'required|string',
             'supplier_id'                        => 'required|exists:suppliers,id',
             'entity_id'                          => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
-            'warehouse_id'                       => 'nullable|exists:warehouses,id',
+            'warehouse_id'                       => ['nullable', \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('is_active', true)],
             'received_date'                      => 'required|date',
             'items'                              => 'required|array|min:1',
             'items.*.product_id'                 => 'required|exists:products,id',
@@ -568,7 +569,7 @@ class WarehouseController extends Controller
             'receipt_number'           => 'required|string|max:255',
             'supplier_id'              => 'required|exists:suppliers,id',
             'entity_id'                => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
-            'warehouse_id'               => 'nullable|exists:warehouses,id',
+            'warehouse_id'               => ['nullable', \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('is_active', true)],
             'received_date'            => 'required|date',
             'items'                    => 'required|array|min:1',
             'items.*.product_id'       => 'required|exists:products,id',
@@ -2346,7 +2347,7 @@ class WarehouseController extends Controller
             'product_id'        => 'required|exists:products,id',
             'quantity'          => 'required|numeric|min:0.0001',
             'from_warehouse_id' => 'nullable|exists:warehouses,id',
-            'to_warehouse_id'   => 'nullable|exists:warehouses,id',
+            'to_warehouse_id'   => ['nullable', \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('is_active', true)],
             'from_entity_id'    => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'to_entity_id'      => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'from_rack_id'      => 'nullable|exists:rack_locations,id',
@@ -2405,7 +2406,7 @@ class WarehouseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Pergerakan stok berhasil',
+                'message' => 'Pergerakan stok berhasil' . ($request->type === 'in' ? ' (harga modal Rp ' . number_format($this->resolvedStockInCost, 0, ',', '.') . ')' : ''),
             ]);
         } catch (JournalException $e) {
             DB::rollBack();
@@ -2510,11 +2511,7 @@ class WarehouseController extends Controller
                 // Jika belum pernah diterima, baru pakai 0.
                 // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
                 // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
-                $lastBatch = StockBatch::where('product_id', $product->id)
-                    ->latest('received_at')
-                    ->first();
-                $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
-                $purchasePrice = $lastBatch?->purchase_price ?? 0;
+                [$unitCost, $purchasePrice] = $this->lastKnownCost($product);
                 $valueIn = round($diff * $unitCost, 2);
 
                 // Surplus: single new batch in the resolved default gudang (same landing
@@ -2606,6 +2603,30 @@ class WarehouseController extends Controller
         }
     }
 
+    // Harga modal terakhir yang diketahui (batch terbaru lintas gudang dengan biaya > 0, lalu hpp produk).
+    // Return [unit_cost, purchase_price]; [0, 0] bila belum ada riwayat sama sekali.
+    private function lastKnownCost(Product $product): array
+    {
+        $b = StockBatch::where('product_id', $product->id)
+            ->whereRaw('COALESCE(unit_cost, purchase_price, 0) > 0')
+            ->orderByDesc('received_at')->orderByDesc('id')->first();
+        if ($b) {
+            $uc = (float) ($b->unit_cost ?? $b->purchase_price);
+            return [$uc, (float) ($b->purchase_price ?: $uc)];
+        }
+        $hpp = (float) ($product->hpp ?? 0);
+        return [$hpp, $hpp];
+    }
+
+    private function assertWarehouseActive($warehouseId): void
+    {
+        if ($warehouseId && !Warehouse::where('id', $warehouseId)->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages(['stock' => 'Gudang tujuan nonaktif, pilih gudang lain.']);
+        }
+    }
+
+    private float $resolvedStockInCost = 0.0;
+
     private function executeStockIn(Product $product, float $qty, Request $request, $user): array
     {
         // Resolve warehouse_id: to_warehouse_id (new) > to_entity_id->warehouse (backward compat) > session > default
@@ -2614,7 +2635,17 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
 
+        $this->assertWarehouseActive($warehouseId);
+
         $unitCost = (float) ($request->purchase_price ?? 0);
+        $purchasePrice = $unitCost;
+        if ($unitCost <= 0) {
+            [$unitCost, $purchasePrice] = $this->lastKnownCost($product);
+            if ($unitCost <= 0) {
+                throw ValidationException::withMessages(['stock' => 'Harga beli wajib diisi']);
+            }
+        }
+        $this->resolvedStockInCost = $unitCost;
 
         $batch = StockBatch::create([
             'product_id'         => $product->id,
@@ -2622,7 +2653,7 @@ class WarehouseController extends Controller
             'warehouse_id'       => $warehouseId,
             'supplier_id'        => null, // direct stock-in: no associated supplier record
             'batch_code'         => $request->input('batch_code') === 'STOK-AWAL' ? 'STOK-AWAL' : null, // penanda stok awal impor (kartu stok)
-            'purchase_price'     => $unitCost,
+            'purchase_price'     => $purchasePrice,
             'unit_cost'          => $unitCost,
             'quantity_received'  => $qty,
             'quantity_remaining' => $qty,
@@ -2693,6 +2724,7 @@ class WarehouseController extends Controller
         if ($fromWarehouseId === $toWarehouseId) {
             throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan tidak boleh sama']);
         }
+        $this->assertWarehouseActive($toWarehouseId);
 
         // Ambil dari gudang asal (LIFO). Batch tujuan dibuat PER potongan sumber dengan pemilik,
         // received_at, unit_cost, dan purchase_price yang sama: umur LIFO dan pemilik tidak berubah.
@@ -2780,11 +2812,7 @@ class WarehouseController extends Controller
             // Jika belum pernah diterima, baru pakai 0.
             // Tidak boleh memfilter quantity_remaining > 0 — batch yang sudah habis
             // tetap menyimpan unit_cost-nya, dan itu justru taksiran yang kita butuhkan.
-            $lastBatch = StockBatch::where('product_id', $product->id)
-                ->latest('received_at')
-                ->first();
-            $unitCost = (float) ($lastBatch?->unit_cost ?? $lastBatch?->purchase_price ?? 0);
-            $purchasePrice = $lastBatch?->purchase_price ?? 0;
+            [$unitCost, $purchasePrice] = $this->lastKnownCost($product);
             $valueIn = round($diff * $unitCost, 2);
 
             $newBatch = StockBatch::create([

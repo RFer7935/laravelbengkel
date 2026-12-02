@@ -691,7 +691,7 @@
                     <select id="usr-warehouse"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         <option value="">Semua lokasi (tanpa lokasi)</option>
-                        @foreach (\App\Models\Warehouse::orderBy('id')->get() as $wh)
+                        @foreach (\App\Models\Warehouse::where('is_active', true)->orderBy('id')->get() as $wh)
                             <option value="{{ $wh->id }}">{{ $wh->name }}</option>
                         @endforeach
                     </select>

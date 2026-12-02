@@ -48,17 +48,17 @@
                 <div class="p-6 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
                     <h3 class="text-lg font-bold text-slate-800">Sisa setoran per penerima</h3>
                     @if($isAdmin)
-                    <div class="flex items-center gap-3">
-                        <select id="cash-account" class="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+                        <select id="cash-account" class="w-full sm:w-auto px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
                             <option value="1-1110">Dari kas tunai (1-1110)</option>
                             <option value="1-1120">Transfer dari bank (1-1120)</option>
                         </select>
-                        <button type="button" id="btn-post" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition-all">Posting Setoran</button>
+                        <button type="button" id="btn-post" class="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition-all">Posting Setoran</button>
                     </div>
                     @endif
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
+                    <table class="w-full min-w-[640px] text-sm">
                         <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
                             <tr>
                                 <th class="text-left px-4 py-3">Penerima</th>
