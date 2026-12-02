@@ -491,6 +491,13 @@
                 openingMode = await K95.askOpeningMode('Stok "' + p.name + '" dikurangi, dan barang ini masih punya Saldo Awal (<2027). Dipotong dari mana?');
                 if (!openingMode) throw { message: 'Penyesuaian stok dibatalkan.' };
             }
+            // K95g: stok ditambah -> pilih pemilik batch surplus (param terpisah, tidak mengubah mode gudang).
+            let ownerId = null;
+            if (newStock > Number(p.stock)) {
+                const hasOpening = (await K95.openingProducts([p.id])).has(Number(p.id));
+                ownerId = await K95.askOwner(hasOpening, 'Stok "' + p.name + '" ditambah. Siapa pemilik stok tambahan ini?');
+                if (!ownerId) throw { message: 'Penyesuaian stok dibatalkan.' };
+            }
             const res = await fetch('/api/warehouse/stock-adjust', {
                 method: 'POST',
                 headers: {
@@ -503,6 +510,7 @@
                     stock: newStock,
                     warehouse_id: srActiveWarehouseId,
                     ...(openingMode ? { opening_mode: openingMode } : {}),
+                    ...(ownerId ? { owner_entity_id: ownerId } : {}),
                 }),
             });
             const body = await res.json();
