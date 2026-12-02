@@ -36,6 +36,6 @@
 
     // Chip per gudang dari stock_breakdown (semua gudang, urut kode gudang dari server).
     window.productChipsFromBreakdown = function (bd, activeId) {
-        return (bd || []).map(b => ({ name: b.entity_name, qty: b.base_qty, rack: b.rack_code, active: activeId != null && String(b.entity_id) === String(activeId) }));
+        return (bd || []).map(b => ({ name: b.entity_name, qty: b.base_qty, rack: b.rack_code, active: activeId != null && String(b.warehouse_id) === String(activeId) }));
     };
 })();

@@ -142,7 +142,7 @@ class Product extends Model
             $rack = $racks[$warehouse->id] ?? null;
             $result[] = [
                 'warehouse_id' => $warehouse->id,
-                'entity_id'   => $warehouse->entity_id, // kunci lama yang dipakai UI (gudang aktif = entitas gudang)
+                'entity_id'   => $warehouse->entity_id, // kompatibilitas lama saja (bisa NULL); UI mencocokkan lewat warehouse_id
                 'entity_name' => $warehouse->name,
                 'pcs'         => $pcs,             // backward-compat alias for base_qty
                 'base_qty'    => $pcs,
