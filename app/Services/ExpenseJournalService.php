@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Entity;
 use App\Models\Expense;
 use App\Models\ExpenseAllocation;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
+use Illuminate\Support\Carbon;
 
 /**
  * Menghubungkan dokumen pengeluaran operasional (Expense) ke jurnal akuntansi.
@@ -83,27 +85,37 @@ class ExpenseJournalService
             // Jurnal pertama selalu mereferensi Expense (invarian "tiap pengeluaran disetujui punya jurnal",
             // dipakai demo:verify); jurnal alokasi berikutnya mereferensi baris alokasinya (unik per referensi).
             $isFirst = $first === null;
+            $refType = $isFirst ? Expense::class : ExpenseAllocation::class;
+            $refId = $isFirst ? $expense->id : $alloc->id;
+            $createdBy = $expense->approved_by ?? $expense->created_by;
+            $label = $this->expenseLabel($expense);
+
+            // K95d: kas fisik selalu keluar dari ABC. Beban entitas lain ditalangi ABC (piutang/utang antar entitas).
+            $beneficiary = $alloc->entity_id ? Entity::find($alloc->entity_id) : null;
+            $abc = Entity::abc();
+            if ($beneficiary && $beneficiary->id !== $abc->id) {
+                $created = app(IntercompanyService::class)->settle(
+                    $abc, $beneficiary, $amount, $refType, (int) $refId,
+                    Carbon::parse($entryDate), 'Pengeluaran ' . $label, $accountCode, '1-1110', $createdBy
+                );
+                $first ??= $created;
+                continue;
+            }
+
             $entry = [
-                'entity_id'      => (int) $alloc->entity_id,
-                'reference_type' => $isFirst ? Expense::class : ExpenseAllocation::class,
-                'reference_id'   => $isFirst ? $expense->id : $alloc->id,
+                'entity_id'      => $abc->id,
+                'reference_type' => $refType,
+                'reference_id'   => $refId,
                 'entry_date'     => $entryDate,
                 'posting_period' => $postingPeriod,
-                'description'    => 'Pengeluaran ' . $this->expenseLabel($expense),
-                'created_by'     => $expense->approved_by ?? $expense->created_by,
+                'description'    => 'Pengeluaran ' . $label,
+                'created_by'     => $createdBy,
             ];
 
-            $i = 1;
-            $lines = [];
-
-            // Dr: akun beban sesuai kategori.
-            $lines[] = $this->dLine($accountCode, $amount,
-                'Beban ' . $expense->category . ' ' . $this->expenseLabel($expense), $i++);
-
-            // Cr: Kas Kecil = bagian alokasi (netto, PPN tidak dipisahkan).
-            // K95d: kas fisik milik ABC; bila entitas alokasi != ABC, kredit seharusnya utang antar-entitas.
-            $lines[] = $this->cLine('1-1110', $amount,
-                'Kas kecil keluar ' . $this->expenseLabel($expense), $i++);
+            $lines = [
+                $this->dLine($accountCode, $amount, 'Beban ' . $expense->category . ' ' . $label, 1),
+                $this->cLine('1-1110', $amount, 'Kas kecil keluar ' . $label, 2),
+            ];
 
             $created = $this->journalService->createEntry($entry, $lines);
             $first ??= $created;
