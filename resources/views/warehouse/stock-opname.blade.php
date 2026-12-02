@@ -438,6 +438,21 @@ async function submitStockOpname() {
     const confirmed = await SwalConfirm('Sesuaikan Stok?', `Akan menyesuaikan ${adjustments.length} produk. Lanjutkan?`, 'question', 'Sesuaikan');
     if (!confirmed) return;
 
+    // K95e: stok lebih -> pilih pemilik; stok kurang pada barang yang masih punya Saldo Awal -> pilih cara potong.
+    let openingMode = null;
+    const shortIds = adjustments.filter(a => a.actual_stock < counted.get(a.product_id).sys).map(a => a.product_id);
+    const surplus = adjustments.filter(a => a.actual_stock > counted.get(a.product_id).sys);
+    const withOpening = await K95.openingProducts([...shortIds, ...surplus.map(a => a.product_id)]);
+    if (shortIds.some(id => withOpening.has(Number(id)))) {
+        openingMode = await K95.askOpeningMode('Ada barang dengan stok kurang yang masih punya Saldo Awal (<2027). Selisih kurang dipotong dari mana?');
+        if (!openingMode) return;
+    }
+    if (surplus.length) {
+        const owner = await K95.askOwner(surplus.some(a => withOpening.has(Number(a.product_id))), surplus.length + ' barang stok lebih. Stok lebih ini milik siapa?');
+        if (!owner) return;
+        surplus.forEach(a => { a.entity_id = owner; });
+    }
+
     const btn = document.getElementById('btn_submit');
     btn.disabled = true;
     btn.textContent = 'Memproses...';
@@ -450,7 +465,7 @@ async function submitStockOpname() {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
             },
-            body: JSON.stringify({ warehouse_id: warehouseId || null, adjustments })
+            body: JSON.stringify({ warehouse_id: warehouseId || null, adjustments, ...(openingMode ? { opening_mode: openingMode } : {}) })
         });
 
         const data = await res.json();
@@ -512,7 +527,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
     const diffClass = item.difference > 0 ? 'text-blue-600' : (item.difference < 0 ? 'text-red-600' : 'text-slate-500');
 
     let html = `
-        <tr class="${rowClass}" data-item-id="${item.id}">
+        <tr class="${rowClass}" data-item-id="${item.id}" data-product-id="${item.product_id}" data-physical="${item.physical_stock}">
             <td class="px-3 py-2.5">
                 <div class="font-bold text-slate-800">${indent}${item.product_name}</div>
                 <div class="text-slate-400">${item.sku}</div>
@@ -579,6 +594,15 @@ window.saveOpnameItemCorrection = async function(itemId, btn) {
     const payload = {};
     if (notes) payload.notes = notes;
     if (physicalRaw !== '') payload.physical_stock = Math.round(parseFloat(String(physicalRaw).replace(',', '.')));
+
+    // K95e: koreksi yang menurunkan stok fisik pada barang yang masih punya Saldo Awal -> tanya cara potong.
+    if (payload.physical_stock !== undefined && payload.physical_stock < Number(row.dataset.physical)) {
+        if ((await K95.openingProducts([row.dataset.productId])).has(Number(row.dataset.productId))) {
+            const mode = await K95.askOpeningMode('Koreksi ini mengurangi stok barang yang masih punya Saldo Awal (<2027). Dipotong dari mana?');
+            if (!mode) return;
+            payload.opening_mode = mode;
+        }
+    }
 
     if (Object.keys(payload).length === 0) {
         Swal.fire({ icon: 'info', title: 'Info', text: 'Tidak ada perubahan untuk disimpan', confirmButtonColor: '#13B077' });
@@ -724,6 +748,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     loadOpnameHistory();
 });
 </script>
+@include('partials.k95-stock-owner')
 @include('partials.footer-scripts')
 </body>
 </html>

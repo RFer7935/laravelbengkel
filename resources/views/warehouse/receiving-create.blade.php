@@ -54,13 +54,22 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div id="entitas_faktur_box">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Entitas Faktur (pemilik NPWP) <span class="text-red-500">*</span></label>
+                        <div class="grid grid-cols-3 gap-2" id="entitas_faktur_tabs">
+                        </div>
+                        <input type="hidden" id="entity_faktur" value="">
+                    </div>
+                    <div id="gudang_masuk_box">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Masuk ke Gudang</label>
-                        <div class="grid grid-cols-3 gap-2" id="entitas_tabs">
+                        <div class="grid grid-cols-3 gap-2" id="gudang_tabs">
                         </div>
                         <input type="hidden" id="warehouse_pemilik" value="">
                     </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">No. Faktur</label>
                         <input type="text" id="no_faktur" placeholder="Opsional"
@@ -393,7 +402,7 @@
                 // Don't pre-populate satuan_masuk yet - will be populated per-product in updateProductDetails()
 
                 // ── Warehouse buttons ──
-                const warehousesDiv = document.getElementById('entitas_tabs');
+                const warehousesDiv = document.getElementById('gudang_tabs');
                 warehousesDiv.innerHTML = '';
                 warehouses.forEach((w, i) => {
                     const label = w.name + ' (' + w.code + ')';
@@ -410,6 +419,9 @@
                 if (warehouses.length > 0) {
                     document.getElementById('warehouse_pemilik').value = warehouses[0].id;
                 }
+
+                // ── Entitas Faktur (pemilik NPWP): wajib dipilih, tanpa bawaan ──
+                await renderEntitasFaktur();
 
                 // ── Generate receipt number ──
                 generateReceiptNumber();
@@ -638,6 +650,30 @@
             // Simple sequential: use timestamp last 3 digits
             const seq = String(Date.now()).slice(-3);
             document.getElementById('no_bon').value = 'BON-' + dd + mm + yy + '-' + seq;
+        }
+
+        const ENT_ON = 'py-2.5 text-xs font-bold rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 transition-all focus:outline-none';
+        const ENT_OFF = 'py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-350 transition-all focus:outline-none';
+        async function renderEntitasFaktur() {
+            const box = document.getElementById('entitas_faktur_tabs');
+            const keep = document.getElementById('entity_faktur').value;
+            box.innerHTML = '';
+            (await K95.entities()).filter(e => e.kind === 'owner').forEach(e => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = 'ent_btn_' + e.id;
+                btn.textContent = e.name;
+                btn.onclick = () => selectEntitasFaktur(e.id);
+                box.appendChild(btn);
+            });
+            selectEntitasFaktur(keep);
+        }
+
+        function selectEntitasFaktur(entityId) {
+            document.getElementById('entity_faktur').value = entityId || '';
+            document.querySelectorAll('#entitas_faktur_tabs button').forEach(b => {
+                b.className = b.id === 'ent_btn_' + entityId ? ENT_ON : ENT_OFF;
+            });
         }
 
         async function selectWarehouse(warehouseId) {
@@ -1124,6 +1160,7 @@
                 document.getElementById('no_faktur').value = r.no_faktur || '';
                 document.getElementById('keterangan').value = r.notes || '';
                 if (r.warehouse_id) await selectWarehouse(r.warehouse_id);
+                if (r.entity_id) selectEntitasFaktur(r.entity_id);
                 document.getElementById('tax_mode').value = r.tax_mode || 'exclude';
                 onTaxModeChange(false);
                 document.getElementById('pajak_persen').value = r.pajak_persen || 0;
@@ -1172,8 +1209,11 @@
             const supplierId = document.getElementById('supplier_select').value;
             if (!supplierId) { SwalError('Kesalahan', 'Pilih supplier!'); return; }
 
+            const entityId = document.getElementById('entity_faktur').value;
+            if (!entityId && !EDIT_ID) { SwalError('Kesalahan', 'Pilih Entitas Faktur dulu (MISYANTO / BILIAM / DANIEL).'); return; }
+
             const warehouseId = document.getElementById('warehouse_pemilik').value;
-            if (!warehouseId) { SwalError('Kesalahan', 'Pilih gudang!'); return; }
+            if (!warehouseId) { SwalError('Kesalahan', 'Pilih gudang tujuan (Masuk ke Gudang)!'); return; }
 
             const receiptNumber = document.getElementById('no_bon').value;
             const tgl = document.getElementById('tgl_bon').value;
@@ -1222,6 +1262,7 @@
                         receipt_number: receiptNumber,
                         supplier_id: parseInt(supplierId),
                         warehouse_id: parseInt(warehouseId),
+                        ...(entityId ? { entity_id: parseInt(entityId) } : {}),
                         received_date: tgl,
                         ...(EDIT_ID ? {} : { arrival_status: arrivalStatus }),
                         notes: document.getElementById('keterangan')?.value || '',
@@ -1916,6 +1957,7 @@
         .swal-newitem .swal2-validation-message { margin: .25rem 0 0; padding: .25rem .5rem; }
     }
     </style>
+    @include('partials.k95-stock-owner')
     @include('partials.footer-scripts')
 </body>
 </html>
