@@ -25,19 +25,9 @@ class Entity extends Model
         'owner_name',
     ];
 
-    /** @var array<string, self> cache per request, by code */
-    private static array $byCode = [];
-
     protected $casts = [
         'is_active' => 'boolean',
     ];
-
-    protected static function booted(): void
-    {
-        $flush = fn () => self::$byCode = [];
-        static::saved($flush);
-        static::deleted($flush);
-    }
 
     /**
      * Scope for active entities only.
@@ -83,7 +73,8 @@ class Entity extends Model
 
     private static function byCodeOrFail(string $code): self
     {
-        return self::$byCode[$code] ??= self::where('code', $code)->first()
+        // Tanpa cache statis: cache yang bertahan antar request/tes menyembunyikan baris yang sudah dihapus.
+        return self::where('code', $code)->first()
             ?? throw new \RuntimeException("Entitas dengan kode {$code} tidak ditemukan; jalankan migrasi 2026_12_02_000100.");
     }
 

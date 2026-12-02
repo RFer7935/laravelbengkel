@@ -27,7 +27,8 @@ class K95aEntityFoundationTest extends TestCase
     {
         $kinds = Entity::whereNotNull('code')->pluck('kind', 'code')->all();
 
-        $this->assertSame([
+        // K95: urutan hasil pluck tanpa orderBy tidak dijamin (MySQL mengurut menurut indeks kode), jadi bandingkan tanpa urutan
+        $this->assertEquals([
             'MSY' => 'owner', 'BLM' => 'owner', 'DNL' => 'owner',
             'ABC' => 'shared', 'SALDO-AWAL' => 'opening',
         ], $kinds);
@@ -44,7 +45,7 @@ class K95aEntityFoundationTest extends TestCase
 
     public function test_helper_throws_when_entity_missing(): void
     {
-        Entity::abc()->delete(); // model delete flushes the per-request cache
+        Entity::abc()->delete(); // helper tidak menyimpan cache, jadi baris hilang langsung terdeteksi
 
         $this->expectException(\RuntimeException::class);
         Entity::abc();

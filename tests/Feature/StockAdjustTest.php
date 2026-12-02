@@ -47,7 +47,7 @@ class StockAdjustTest extends TestCase
         // assuming a seeded "main" warehouse/supplier at id 1 -- forced here since
         // RefreshDatabase doesn't reset MySQL's auto-increment between tests, so id 1
         // isn't guaranteed otherwise).
-        Entity::forceCreate(['id' => 1, 'name' => 'Gudang Default', 'is_active' => true]);
+        // K95: entitas id 1 (MSY) sudah dibuat migrasi K95a, jadi tidak dibuat lagi di sini.
         Supplier::forceCreate(['id' => 1, 'name' => 'Supplier Default']);
 
         $this->gudangA = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
