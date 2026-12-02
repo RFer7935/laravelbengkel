@@ -878,6 +878,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
         // Show/hide fields
         document.getElementById('mv-from-entity-wrap').classList.toggle('hidden', type !== 'transfer');
+        document.getElementById('mv-to-entity-wrap').classList.toggle('hidden', type === 'out');
         document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
         document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;

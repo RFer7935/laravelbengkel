@@ -90,7 +90,7 @@ class FinancialStatementService
         }
 
         // Calculate Laba tahun berjalan = net profit up to asOf
-        $income = $this->incomeStatement('1970-01-01', $asOf);
+        $income = $this->incomeStatement('1970-01-01', $asOf, $entityId);
         $labaTahunBerjalan = $income['laba_periode_berjalan'] ?? 0;
 
         $totalAssets = $assetsCurrent + $assetsNonCurrent;

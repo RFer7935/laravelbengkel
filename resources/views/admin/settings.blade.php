@@ -38,6 +38,9 @@
                         <button type="button" onclick="switchTab('ringkasan')" data-tab="ringkasan"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Ringkasan Sistem</button>
+                        <button type="button" onclick="switchTab('entitas')" data-tab="entitas"
+                            class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
+                            text-slate-600 hover:bg-slate-50 border border-slate-200">Entitas</button>
                         <button type="button" onclick="switchTab('gudang')" data-tab="gudang"
                             class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap
                             text-slate-600 hover:bg-slate-50 border border-slate-200">Gudang</button>
@@ -131,11 +134,11 @@
             </div>
 
             <!-- Full Width Section: Entity / Pemilik Management (M1-1) -->
-            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="entitas">
                 <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Entitas Pembukuan (Pemilik / NPWP)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Pemilik pembukuan, terpisah dari lokasi gudang. Gudang fisik dikelola di menu gudang; baris "Lama (gudang)" hanya untuk riwayat.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Pemilik pembukuan, terpisah dari lokasi gudang. Gudang fisik dikelola di tab Gudang; baris "Lama (gudang)" hanya untuk riwayat.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-entities" onclick="copySelectedEntityRows()" disabled
@@ -170,6 +173,36 @@
                         <tbody id="entity-table-body" class="divide-y divide-slate-100 font-medium">
                             <!-- Dynamic Rows -->
                         </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Full Width Section: Gudang fisik (lokasi stok, tanpa pemilik) -->
+            <section class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden" data-tab-panel="gudang">
+                <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Gudang (Lokasi Fisik)</h3>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Lokasi penyimpanan stok. Gudang tidak punya pemilik; pemilik stok dicatat per batch.</p>
+                    </div>
+                    <button type="button" onclick="openWarehouseModal()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        <span>Tambah Gudang</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[700px] lg:min-w-0 text-left text-sm text-slate-600">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
+                                <th class="px-6 py-4">Kode</th>
+                                <th class="px-6 py-4">Nama Gudang</th>
+                                <th class="px-6 py-4">Alamat</th>
+                                <th class="px-6 py-4 text-center">Status</th>
+                                <th class="px-6 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="warehouse-table-body" class="divide-y divide-slate-100 font-medium"></tbody>
                     </table>
                 </div>
             </section>
@@ -717,6 +750,42 @@
         </div>
     </div>
 
+    <!-- Warehouse Form Modal -->
+    <div id="warehouse-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-50 pb-3">
+                <h4 class="text-base font-bold text-slate-800" id="warehouse-modal-title">Tambah Gudang Baru</h4>
+                <button type="button" onclick="closeWarehouseModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600" aria-label="Tutup">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <form onsubmit="saveWarehouse(event)" class="space-y-4">
+                <input type="hidden" id="edit-warehouse-id" value="">
+                <div>
+                    <label for="warehouse-code" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kode</label>
+                    <input type="text" id="warehouse-code" placeholder="Contoh: WH-D" maxlength="50" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="warehouse-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Gudang</label>
+                    <input type="text" id="warehouse-name" maxlength="255" required
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div>
+                    <label for="warehouse-address" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Alamat (Opsional)</label>
+                    <input type="text" id="warehouse-address" maxlength="500"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+                <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
+                    <button type="button" onclick="closeWarehouseModal()" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl text-sm font-semibold transition-all">Batal</button>
+                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-5 rounded-xl text-sm shadow-md transition-all">Simpan Gudang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- COA Form Modal (M10) -->
     <div id="coa-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 space-y-6 relative max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
@@ -821,6 +890,7 @@
         // Script runs at bottom of body, DOM already ready
         loadUsersData();
         loadEntitiesData();
+        loadWarehousesData();
         loadCoaData();
         loadAuditData();
         loadTaxSetting();
@@ -1582,6 +1652,89 @@
             .catch(err => {
                 showToast(err.message || "Gagal menonaktifkan entitas.");
             });
+        }
+
+        // ===== WAREHOUSE MANAGEMENT (lokasi fisik, via /api/warehouses) =====
+        let warehouses = [];
+        const whHeaders = () => ({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') });
+        const whEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+        function loadWarehousesData() {
+            fetch('/api/warehouses', { headers: { 'Accept': 'application/json' } })
+                .then(res => res.json())
+                .then(data => { warehouses = data; renderWarehouseTable(); })
+                .catch(err => console.error("Gagal memuat data gudang:", err));
+        }
+
+        function renderWarehouseTable() {
+            const tbody = document.getElementById("warehouse-table-body");
+            tbody.innerHTML = warehouses.map((w, idx) => `
+                <tr class="hover:bg-slate-50/50 transition-colors${w.is_active ? '' : ' text-slate-400'}">
+                    <td class="px-6 py-4 text-xs font-bold text-slate-500">${whEsc(w.code)}</td>
+                    <td class="px-6 py-4 text-slate-800 font-bold">${whEsc(w.name)}</td>
+                    <td class="px-6 py-4 text-slate-500 text-xs">${whEsc(w.address) || '-'}</td>
+                    <td class="px-6 py-4 text-center">${w.is_active
+                        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">Aktif</span>'
+                        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-bold">Nonaktif</span>'}</td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex justify-center gap-3">
+                            <button type="button" onclick="editWarehouse(${idx})" class="text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Ubah</button>
+                            <button type="button" onclick="toggleWarehouse(${idx})" class="${w.is_active ? 'text-rose-600 hover:text-rose-800' : 'text-emerald-600 hover:text-emerald-800'} hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">${w.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        </div>
+                    </td>
+                </tr>`).join('');
+        }
+
+        function openWarehouseModal() {
+            document.getElementById("warehouse-modal-title").innerText = "Tambah Gudang Baru";
+            document.getElementById("edit-warehouse-id").value = "";
+            ["code", "name", "address"].forEach(f => { document.getElementById("warehouse-" + f).value = ""; });
+            document.getElementById("warehouse-modal").classList.remove("hidden");
+        }
+
+        function closeWarehouseModal() {
+            document.getElementById("warehouse-modal").classList.add("hidden");
+        }
+
+        function editWarehouse(idx) {
+            const w = warehouses[idx];
+            document.getElementById("warehouse-modal-title").innerText = "Ubah Data Gudang";
+            document.getElementById("edit-warehouse-id").value = w.id;
+            document.getElementById("warehouse-code").value = w.code || "";
+            document.getElementById("warehouse-name").value = w.name || "";
+            document.getElementById("warehouse-address").value = w.address || "";
+            document.getElementById("warehouse-modal").classList.remove("hidden");
+        }
+
+        function sendWarehouse(url, method, body, okMsg) {
+            return fetch(url, { method, headers: whHeaders(), body: JSON.stringify(body) })
+                .then(res => res.json().then(data => {
+                    if (!res.ok) throw new Error(data.errors ? Object.values(data.errors)[0][0] : (data.message || "Gagal menyimpan gudang."));
+                    return data;
+                }))
+                .then(() => { showToast(okMsg); closeWarehouseModal(); loadWarehousesData(); })
+                .catch(err => showToast(err.message || "Gagal menyimpan gudang.", 'error'));
+        }
+
+        function saveWarehouse(event) {
+            event.preventDefault();
+            const id = document.getElementById("edit-warehouse-id").value;
+            const body = {
+                code: document.getElementById("warehouse-code").value.trim(),
+                name: document.getElementById("warehouse-name").value.trim(),
+                address: document.getElementById("warehouse-address").value.trim() || null,
+            };
+            if (id) return sendWarehouse(`/api/warehouses/${id}`, 'PUT', body, "Gudang berhasil diperbarui!");
+            return sendWarehouse('/api/warehouses', 'POST', { ...body, is_active: true }, "Gudang berhasil ditambahkan!");
+        }
+
+        async function toggleWarehouse(idx) {
+            const w = warehouses[idx];
+            if (w.is_active) {
+                const ok = await SwalConfirm('Nonaktifkan Gudang?', `Gudang "${w.name}" tidak akan muncul lagi di pilihan gudang. Stok yang ada tetap tercatat.`, 'warning', 'Nonaktifkan', true);
+                if (!ok) return;
+            }
+            sendWarehouse(`/api/warehouses/${w.id}`, 'PUT', { is_active: !w.is_active }, w.is_active ? "Gudang dinonaktifkan." : "Gudang diaktifkan.");
         }
 
         // ===== COA MANAGEMENT (M10) =====
