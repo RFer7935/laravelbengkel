@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Models\UnitConversion;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -20,6 +21,7 @@ class ProductStockBreakdownDusTest extends TestCase
     use RefreshDatabase;
 
     protected Entity $entity;
+    protected Warehouse $warehouse;
     protected Supplier $supplier;
     protected Unit $pcs;
     protected Category $category;
@@ -30,6 +32,8 @@ class ProductStockBreakdownDusTest extends TestCase
         parent::setUp();
 
         $this->entity = Entity::create(['name' => 'Andi', 'is_active' => true]);
+        // K95: rincian stok per gudang fisik (batch.warehouse_id), bukan per entitas pemilik.
+        $this->warehouse = Warehouse::create(['entity_id' => $this->entity->id, 'name' => 'Andi', 'code' => 'WH-ANDI', 'is_active' => true]);
         $this->supplier = Supplier::create([
             'name' => 'Supplier Utama',
             'contact_person' => 'Joko',
@@ -57,11 +61,12 @@ class ProductStockBreakdownDusTest extends TestCase
         ]);
     }
 
-    protected function stockIn(Product $product, float $qty, ?int $entityId = null): void
+    protected function stockIn(Product $product, float $qty, ?Warehouse $warehouse = null): void
     {
         StockBatch::create([
             'product_id' => $product->id,
-            'entity_id' => $entityId ?? $this->entity->id,
+            'entity_id' => $this->entity->id, // pemilik batch
+            'warehouse_id' => ($warehouse ?? $this->warehouse)->id,
             'supplier_id' => $this->supplier->id,
             'unit_id' => $this->pcs->id,
             'quantity_received' => $qty,
@@ -375,8 +380,9 @@ class ProductStockBreakdownDusTest extends TestCase
             'to_unit_id' => $this->pcs->id,
             'conversion_factor' => 10,
         ]);
-        $this->stockIn($product, 25, $this->entity->id);
-        $this->stockIn($product, 15, $entityB->id);
+        $warehouseB = Warehouse::create(['entity_id' => $entityB->id, 'name' => 'Budi', 'code' => 'WH-BUDI', 'is_active' => true]);
+        $this->stockIn($product, 25, $this->warehouse);
+        $this->stockIn($product, 15, $warehouseB);
 
         $breakdown = $product->fresh()->stock_breakdown;
 

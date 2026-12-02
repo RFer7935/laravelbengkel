@@ -52,13 +52,13 @@ class Product extends Model
     {
         $sums = [];
         $rows = StockBatch::whereIn('product_id', $productIds)->where('quantity_remaining', '>', 0)
-            ->selectRaw('product_id, entity_id, SUM(quantity_remaining) as qty')
-            ->groupBy('product_id', 'entity_id')->get();
+            ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id', 'warehouse_id')->get();
         foreach ($rows as $r) {
-            $sums[$r->product_id][$r->entity_id] = (float) $r->qty;
+            $sums[$r->product_id][$r->warehouse_id] = (float) $r->qty;
         }
         static::$pageCtx = [
-            'entities' => static::orderedEntities(),
+            'entities' => static::orderedWarehouses(),
             'racks' => static::rackMap($productIds),
             'rules' => UnitConversion::query()->get(),
             'units' => Unit::all()->keyBy('id'),
@@ -67,26 +67,25 @@ class Product extends Model
         ];
     }
 
-    /** K36: urut menurut kode gudang (bukan nama) agar urutan tidak berubah saat gudang diganti nama. */
-    public static function orderedEntities()
+    /**
+     * K36: urut menurut kode gudang (bukan nama) agar urutan tidak berubah saat gudang diganti nama.
+     * K95: rincian stok per GUDANG fisik (pemilik batch kini entitas terpisah, bukan lagi gudang).
+     */
+    public static function orderedWarehouses()
     {
-        return Entity::query()
-            ->selectRaw('entities.*, (select min(w.code) from warehouses w where w.entity_id = entities.id) as wh_code')
-            ->orderByRaw('wh_code is null')->orderBy('wh_code')->orderBy('entities.id')
-            ->get();
+        return Warehouse::query()->orderBy('code')->orderBy('id')->get();
     }
 
-    /** K36: [product_id][entity_id] => RackLocation, satu query untuk sekumpulan produk. */
+    /** K36: [product_id][warehouse_id] => RackLocation, satu query untuk sekumpulan produk. */
     public static function rackMap(iterable $productIds): array
     {
         $ids = is_array($productIds) ? $productIds : iterator_to_array($productIds);
         $map = [];
         $rows = ProductRack::with('rack')->whereIn('product_id', $ids)->whereNotNull('rack_location_id')
-            ->join('warehouses', 'warehouses.id', '=', 'product_racks.warehouse_id')
-            ->select('product_racks.*', 'warehouses.entity_id as wh_entity_id')->get();
+            ->get();
         foreach ($rows as $r) {
             if ($r->rack) {
-                $map[$r->product_id][$r->wh_entity_id] = $r->rack;
+                $map[$r->product_id][$r->warehouse_id] = $r->rack;
             }
         }
         return $map;
@@ -99,8 +98,8 @@ class Product extends Model
 
     public function getStockBreakdownAttribute(): array
     {
-        $entities = static::$pageCtx['entities'] ?? static::orderedEntities();
-        if ($entities->isEmpty()) {
+        $warehouses = static::$pageCtx['entities'] ?? static::orderedWarehouses();
+        if ($warehouses->isEmpty()) {
             return [];
         }
 
@@ -119,10 +118,10 @@ class Product extends Model
 
         $result = [];
         $totalPcs = (float) $this->total_stock;
-        foreach ($entities as $index => $entity) {
+        foreach ($warehouses as $warehouse) {
             $pcs = $batches === null
-                ? (float) ($ctxSums[$entity->id] ?? 0)
-                : (float) $batches->where('entity_id', $entity->id)->sum('quantity_remaining');
+                ? (float) ($ctxSums[$warehouse->id] ?? 0)
+                : (float) $batches->where('warehouse_id', $warehouse->id)->sum('quantity_remaining');
 
             // Compute qty + remainder for each applicable container unit
             $conversionEntries = [];
@@ -140,10 +139,11 @@ class Product extends Model
                 ];
             }
 
-            $rack = $racks[$entity->id] ?? null;
+            $rack = $racks[$warehouse->id] ?? null;
             $result[] = [
-                'entity_id'   => $entity->id,
-                'entity_name' => $entity->name,
+                'warehouse_id' => $warehouse->id,
+                'entity_id'   => $warehouse->entity_id, // kunci lama yang dipakai UI (gudang aktif = entitas gudang)
+                'entity_name' => $warehouse->name,
                 'pcs'         => $pcs,             // backward-compat alias for base_qty
                 'base_qty'    => $pcs,
                 'base_unit'   => $baseUnitName,
