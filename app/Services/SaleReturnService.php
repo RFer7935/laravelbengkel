@@ -9,6 +9,7 @@ use App\Models\StockBatch;
 use App\Models\SalesReturn as ReturnDocument;
 use App\Models\SaleReturnItem as ReturnItemModel;
 use App\Models\SaleReturnItemBatch as ReturnItemBatchModel;
+use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\PhysicalStockLog;
 use App\Exceptions\JournalException;
@@ -19,9 +20,15 @@ class SaleReturnService
 {
     protected JournalService $journalService;
 
-    public function __construct(JournalService $journalService)
+    protected IntercompanyService $ic;
+
+    /** K95d: jurnal sisi pemilik retur = prefix + id entitas pemilik (reference_id = id retur). */
+    public const OWNER_REF_PREFIX = 'return_ic_';
+
+    public function __construct(JournalService $journalService, IntercompanyService $ic)
     {
         $this->journalService = $journalService;
+        $this->ic = $ic;
     }
 
     /**
@@ -157,7 +164,7 @@ class SaleReturnService
     {
         $return->load([
             'items.saleItem.product',
-            'items.batches.stockBatch',
+            'items.batches.stockBatch.entity',
             'sale'
         ]);
 
@@ -171,6 +178,7 @@ class SaleReturnService
         $salesValue = 0.0;
         $taxValue = 0.0;
         $hppValue = 0.0;
+        $raw = []; // K95d: pemilik batch (0 = ABC) => [sales, tax, hpp] sebelum pembulatan
 
         foreach ($return->items as $returnItem) {
             $saleItem = $returnItem->saleItem;
@@ -197,8 +205,18 @@ class SaleReturnService
             }
 
             // HPP from returned batches
+            $sliceQty = (float) $returnItem->batches->sum('quantity_returned');
             foreach ($returnItem->batches as $batch) {
                 $hppValue += (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
+                $k = $this->ic->ownerId($batch->stockBatch) ?? 0;
+                $share = $sliceQty > 0 ? (float) $batch->quantity_returned / $sliceQty : 0;
+                $raw[$k]['sales'] = ($raw[$k]['sales'] ?? 0) + $itemSalesValue * $share;
+                $raw[$k]['tax'] = ($raw[$k]['tax'] ?? 0) + $itemTax * $share;
+                $raw[$k]['hpp'] = ($raw[$k]['hpp'] ?? 0) + (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
+            }
+            if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC
+                $raw[0]['sales'] = ($raw[0]['sales'] ?? 0) + $itemSalesValue;
+                $raw[0]['tax'] = ($raw[0]['tax'] ?? 0) + $itemTax;
             }
 
             $salesValue += $itemSalesValue;
@@ -207,12 +225,24 @@ class SaleReturnService
 
         $refundedCash = round($salesValue + $taxValue, 2);
 
+        // Pembulatan per pemilik: jumlahnya harus persis sama dengan total (sisa ke pemilik terakhir).
+        $byOwner = [];
+        foreach (['sales' => $salesValue, 'tax' => $taxValue, 'hpp' => $hppValue] as $m => $total) {
+            $col = array_map(fn ($r) => $r[$m] ?? 0, $raw);
+            $sum = array_sum($col);
+            $parts = $this->ic->allocate($total, $sum > 0 ? array_map(fn ($x) => $x / $sum, $col) : [0 => 1.0]);
+            foreach ($parts as $k => $v) {
+                $byOwner[$k][$m] = $v;
+            }
+        }
+
         return [
             'salesValue' => round($salesValue, 2),
             'taxValue' => round($taxValue, 2),
             'hppValue' => round($hppValue, 2),
             'refundedCash' => $refundedCash,
             'paymentMethod' => $paymentMethod,
+            'byOwner' => $byOwner,
         ];
     }
 
@@ -352,7 +382,8 @@ class SaleReturnService
                 $values['taxValue'],
                 $values['hppValue'],
                 $values['refundedCash'],
-                $sale->payment_method
+                $sale->payment_method,
+                $values['byOwner']
             );
 
             $returnDocument->update(['status' => ReturnDocument::STATUS_COMPLETED]);
@@ -395,6 +426,10 @@ class SaleReturnService
             if ($stockBatch) {
                 $stockBatch->quantity_remaining += $batchReturnQty;
                 $stockBatch->save();
+                // K95b menambah BatchMovement; di cabang tanpa kelas itu dilewati.
+                if (class_exists(\App\Models\BatchMovement::class)) {
+                    \App\Models\BatchMovement::record($stockBatch, $batchReturnQty, 'return', $returnItem->salesReturn);
+                }
             }
 
             // Buat return item batch catatan
@@ -421,6 +456,12 @@ class SaleReturnService
      * Jurnal Pair 2:
      *   Dr  1-2010 PERSEDIAAN BARANG   = HPP value returned
      *       Cr  5-1300 HPP
+     *
+     * K95d: bon yang dulu ditagihkan antar entitas dibalik per pemilik batch menurut basis aslinya
+     * (sale_price: retur jual + PPN di buku pemilik, ABC Dr 2-1400; hpp: ABC Dr 2-1400 / Cr 5-1300,
+     * pemilik Dr 1-2010 / Cr 1-1260). Bon tanpa tagihan (sebelum K95d) tetap satu jurnal ABC.
+     *
+     * @param  array<int,array{sales:float,tax:float,hpp:float}>  $byOwner  id pemilik (0 = ABC) => nilai
      */
     protected function createReturnJournal(
         ReturnDocument $return,
@@ -429,31 +470,67 @@ class SaleReturnService
         float $taxAmount,
         float $hppValue,
         float $refundedCash,
-        string $paymentMethod
+        string $paymentMethod,
+        array $byOwner = []
     ): JournalEntry {
+        $basis = $this->ic->basisOf('sale', $sale->id) ?? $this->ic->basisOf('sale_wip', $sale->id);
+        $byOwner = array_map(fn ($v) => ['sales' => $v['sales'] ?? 0, 'tax' => $v['tax'] ?? 0, 'hpp' => $v['hpp'] ?? 0], $byOwner);
+        $owners = $basis === null ? [] : array_filter($byOwner, fn ($v, $k) => $k !== 0, ARRAY_FILTER_USE_BOTH);
+        $abc = $owners ? ($byOwner[0] ?? ['sales' => 0, 'tax' => 0, 'hpp' => 0])
+            : ['sales' => $salesValue, 'tax' => $taxAmount, 'hpp' => $hppValue];
+        $priceBasis = $basis === IntercompanyService::BASIS_SALE_PRICE;
+        $inv = "{$sale->invoice_number}";
+
         $lines = [];
         $i = 1;
 
-        // Dr 4-1600 RETUR JUAL = nilai penjualan yang diretur
-        if ($salesValue > 0) {
+        // Dr 4-1600 RETUR JUAL = nilai penjualan yang diretur (bagian ABC)
+        $abcSales = $priceBasis ? $abc['sales'] : $salesValue;
+        if ($abcSales > 0) {
             $lines[] = [
                 'account_code' => '4-1600',
-                'debit' => $salesValue,
+                'debit' => $abcSales,
                 'credit' => 0,
-                'memo' => "Retur jual {$sale->invoice_number}",
+                'memo' => "Retur jual {$inv}",
                 'sort_order' => $i++,
             ];
         }
 
         // Dr 2-4110 PPN KELUAR = pajak yang dikembalikan
-        if ($taxAmount > 0) {
+        $abcTax = $priceBasis ? $abc['tax'] : $taxAmount;
+        if ($abcTax > 0) {
             $lines[] = [
                 'account_code' => '2-4110',
-                'debit' => $taxAmount,
+                'debit' => $abcTax,
                 'credit' => 0,
-                'memo' => "PPN keluar retur {$sale->invoice_number}",
+                'memo' => "PPN keluar retur {$inv}",
                 'sort_order' => $i++,
             ];
+        }
+
+        // Dr 2-1400 = tagihan pemilik yang gugur (sale_price: harga jual + PPN barang)
+        $ownerLines = [];
+        $icAmounts = [];
+        if ($priceBasis) {
+            foreach ($owners as $k => $v) {
+                $amt = round($v['sales'] + $v['tax'], 2);
+                if ($amt > 0) {
+                    $lines[] = ['account_code' => '2-1400', 'debit' => $amt, 'credit' => 0,
+                        'memo' => "Utang antar entitas retur {$inv}", 'sort_order' => $i++];
+                    $ownerLines[$k] = [];
+                    if ($v['sales'] > 0) {
+                        $ownerLines[$k][] = ['account_code' => '4-1600', 'debit' => $v['sales'], 'credit' => 0,
+                            'memo' => "Retur jual {$inv}", 'sort_order' => count($ownerLines[$k]) + 1];
+                    }
+                    if ($v['tax'] > 0) {
+                        $ownerLines[$k][] = ['account_code' => '2-4110', 'debit' => $v['tax'], 'credit' => 0,
+                            'memo' => "PPN keluar retur {$inv}", 'sort_order' => count($ownerLines[$k]) + 1];
+                    }
+                    $ownerLines[$k][] = ['account_code' => '1-1260', 'debit' => 0, 'credit' => $amt,
+                        'memo' => "Piutang antar entitas retur {$inv}", 'sort_order' => count($ownerLines[$k]) + 1];
+                    $icAmounts[$k] = -$amt;
+                }
+            }
         }
 
         // Cr Kas/Piutang = uang yang dikembalikan ke pelanggan
@@ -470,42 +547,88 @@ class SaleReturnService
                 'account_code' => $kasAccount,
                 'debit' => 0,
                 'credit' => $refundedCash,
-                'memo' => "Refund retur {$sale->invoice_number}",
+                'memo' => "Refund retur {$inv}",
                 'sort_order' => $i++,
             ];
         }
 
-        // Dr 1-2010 PERSEDIAAN BARANG = HPP yang dikembalikan
-        if ($hppValue > 0) {
+        // Dr 1-2010 PERSEDIAAN BARANG / Cr 5-1300 HPP = HPP yang dikembalikan (bagian ABC)
+        $abcHpp = $owners ? $abc['hpp'] : $hppValue;
+        if ($abcHpp > 0) {
             $lines[] = [
                 'account_code' => '1-2010',
-                'debit' => $hppValue,
+                'debit' => $abcHpp,
                 'credit' => 0,
-                'memo' => "Persediaan barang kembalinya retur {$sale->invoice_number}",
+                'memo' => "Persediaan barang kembalinya retur {$inv}",
                 'sort_order' => $i++,
             ];
-        }
-
-        // Cr 5-1300 HPP = biaya pokok yang dikembalikan
-        if ($hppValue > 0) {
             $lines[] = [
                 'account_code' => '5-1300',
                 'debit' => 0,
-                'credit' => $hppValue,
-                'memo' => "HPP retur {$sale->invoice_number}",
+                'credit' => $abcHpp,
+                'memo' => "HPP retur {$inv}",
                 'sort_order' => $i++,
             ];
         }
 
+        // HPP milik pemilik: pembalikan HPP di buku pemilik (sale_price) atau di buku ABC (hpp).
+        foreach ($owners as $k => $v) {
+            $h = $v['hpp'];
+            if ($h <= 0) {
+                continue;
+            }
+            if ($priceBasis) {
+                $ownerLines[$k][] = ['account_code' => '1-2010', 'debit' => $h, 'credit' => 0,
+                    'memo' => "Persediaan barang kembalinya retur {$inv}", 'sort_order' => count($ownerLines[$k] ?? []) + 1];
+                $ownerLines[$k][] = ['account_code' => '5-1300', 'debit' => 0, 'credit' => $h,
+                    'memo' => "HPP retur {$inv}", 'sort_order' => count($ownerLines[$k]) + 1];
+            } else {
+                $lines[] = ['account_code' => '2-1400', 'debit' => $h, 'credit' => 0,
+                    'memo' => "Utang antar entitas retur {$inv}", 'sort_order' => $i++];
+                $lines[] = ['account_code' => '5-1300', 'debit' => 0, 'credit' => $h,
+                    'memo' => "HPP retur {$inv}", 'sort_order' => $i++];
+                $ownerLines[$k] = [
+                    ['account_code' => '1-2010', 'debit' => $h, 'credit' => 0,
+                        'memo' => "Persediaan barang kembalinya retur {$inv}", 'sort_order' => 1],
+                    ['account_code' => '1-1260', 'debit' => 0, 'credit' => $h,
+                        'memo' => "Piutang antar entitas retur {$inv}", 'sort_order' => 2],
+                ];
+                $icAmounts[$k] = -$h;
+            }
+        }
+
+        $date = now();
         $entry = [
+            'entity_id' => Entity::abc()->id,
             'reference_type' => ReturnDocument::class,
             'reference_id' => $return->id,
-            'entry_date' => now()->format('Y-m-d'),
-            'posting_period' => now()->format('Y-m'),
-            'description' => "Retur penjualan {$sale->invoice_number}",
+            'entry_date' => $date->format('Y-m-d'),
+            'posting_period' => $date->format('Y-m'),
+            'description' => "Retur penjualan {$inv}",
             'created_by' => $return->refunded_by,
         ];
 
-        return $this->journalService->createEntry($entry, $lines);
+        $abcEntry = $this->journalService->createEntry($entry, $lines);
+
+        foreach ($ownerLines as $k => $oLines) {
+            if (count($oLines) < 2) {
+                continue;
+            }
+            $ownerEntry = $this->journalService->createEntry([
+                'entity_id' => $k,
+                'reference_type' => self::OWNER_REF_PREFIX . $k,
+                'reference_id' => $return->id,
+                'entry_date' => $entry['entry_date'],
+                'posting_period' => $entry['posting_period'],
+                'description' => $entry['description'],
+                'created_by' => $return->refunded_by,
+            ], $oLines);
+            if (isset($icAmounts[$k])) {
+                $this->ic->record(Entity::abc()->id, $k, $icAmounts[$k], $basis, 'sale_return', $return->id,
+                    $date, $entry['description'], $ownerEntry->id);
+            }
+        }
+
+        return $abcEntry;
     }
 }

@@ -56,6 +56,7 @@ class SupplierPaymentController extends Controller
             'amount'             => 'required|numeric|min:0.01',
             'paid_at'            => 'required|date',
             'account_code'       => 'required|string|in:' . implode(',', $allowedAccounts),
+            'payer_entity_id'    => 'nullable|integer|exists:entities,id',
             'notes'              => 'nullable|string|max:1000',
         ]);
 
@@ -83,6 +84,7 @@ class SupplierPaymentController extends Controller
                 'amount'             => $amount,
                 'paid_at'            => $request->paid_at,
                 'account_code'       => $request->account_code,
+                'payer_entity_id'    => $request->payer_entity_id ?: \App\Models\Entity::abc()->id,
                 'notes'              => $request->notes,
                 'created_by'         => Auth::id(),
             ]);

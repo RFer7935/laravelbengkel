@@ -150,6 +150,11 @@
                             </div>
                         </div>
                         <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Dibayar dari entitas</label>
+                            <select id="pay_payer_entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer"></select>
+                            <p class="text-[10px] text-slate-400 mt-1">Bila beda dengan pemilik bon, otomatis tercatat sebagai tagihan antar entitas.</p>
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Catatan</label>
                             <input type="text" id="pay_notes" placeholder="Opsional"
                                 class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
@@ -671,12 +676,26 @@
                 document.getElementById('pay_date').value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
                 document.getElementById('pay_account_code').value = '1-1110';
                 document.getElementById('pay_notes').value = '';
+                await loadPayerEntities();
                 document.getElementById('pay_outstanding_display').textContent = formatRupiah(outstanding);
 
                 document.getElementById('payment_modal').classList.remove('hidden');
             } catch (e) {
                 console.error('openPayModal:', e);
                 Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka modal pembayaran.' });
+            }
+        }
+
+        async function loadPayerEntities() {
+            const sel = document.getElementById('pay_payer_entity');
+            if (sel.options.length) return;
+            try {
+                const list = await (await fetch('/api/entities/bookable', { headers: { 'Accept': 'application/json' } })).json();
+                list.forEach(e => sel.add(new Option(e.name, e.id)));
+                const abc = list.find(e => e.code === 'ABC');
+                if (abc) sel.value = abc.id;
+            } catch (e) {
+                console.error('loadPayerEntities:', e);
             }
         }
 
@@ -692,6 +711,7 @@
             const paidAt = document.getElementById('pay_date').value;
             const accountCode = document.getElementById('pay_account_code').value;
             const notes = document.getElementById('pay_notes').value || null;
+            const payerEntityId = document.getElementById('pay_payer_entity').value || null;
 
             if (amount <= 0) {
                 Swal.fire({ icon: 'error', title: 'Kesalahan', text: 'Jumlah pembayaran harus lebih dari 0.' });
@@ -731,6 +751,7 @@
                         amount: amount,
                         paid_at: paidAt,
                         account_code: accountCode,
+                        payer_entity_id: payerEntityId,
                         notes: notes,
                     })
                 });

@@ -249,7 +249,7 @@
                     </button>
                 </div>
                 <div class="p-6">
-                    <div class="flex items-end gap-4 max-w-xl">
+                    <div class="flex flex-wrap items-end gap-4 max-w-3xl">
                         <div class="flex-1">
                             <label for="tax-rate-input" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Tarif Pajak (%)</label>
                             <div class="flex items-center gap-2">
@@ -258,6 +258,14 @@
                                 <span class="text-xs font-bold text-slate-500">%</span>
                             </div>
                             <p class="text-[11px] text-slate-400 mt-2 font-medium">Default: 11% (PPN). Rentang valid 0–100.</p>
+                        </div>
+                        <div class="flex-1">
+                            <label for="intercompany-basis-input" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Dasar Tagihan Antar Entitas</label>
+                            <select id="intercompany-basis-input" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
+                                <option value="sale_price">Harga jual</option>
+                                <option value="hpp">HPP</option>
+                            </select>
+                            <p class="text-[11px] text-slate-400 mt-2 font-medium"><b>Harga jual</b>: omzet barang milik pemilik batch, ABC menagih/menyetor sebesar harga jual. <b>HPP</b>: omzet barang milik ABC, pemilik batch ditagih sebesar modal (HPP). Hanya berlaku untuk transaksi baru.</p>
                         </div>
                         <div class="pb-1">
                             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1.5">
@@ -2024,6 +2032,7 @@
                 .then(data => {
                     const rate = parseFloat(data.tax_rate) || 11;
                     document.getElementById("tax-rate-input").value = rate;
+                    document.getElementById("intercompany-basis-input").value = data.intercompany_basis || 'sale_price';
                     const status = document.getElementById("tax-rate-status");
                     if (status) status.innerText = `Tarif aktif: ${rate}%`;
                 })
@@ -2097,7 +2106,7 @@
             fetch('/api/tax-settings', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ tax_rate: rate })
+                body: JSON.stringify({ tax_rate: rate, intercompany_basis: document.getElementById("intercompany-basis-input").value })
             })
             .then(res => {
                 if (!res.ok) return res.json().then(err => { throw err; });

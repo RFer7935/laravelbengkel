@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CustomerPayment;
+use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Sale;
@@ -39,7 +40,7 @@ class CustomerPaymentJournalService
         $sale = $payment->sale;
 
         $entry = [
-            'entity_id'      => null,
+            'entity_id'      => Entity::abc()->id,
             'reference_type' => CustomerPayment::class,
             'reference_id'   => $payment->id,
             'entry_date'     => $payment->paid_at->format('Y-m-d'),
@@ -91,7 +92,7 @@ class CustomerPaymentJournalService
             'Penyelesaian piutang kartu kredit ' . ($sale->invoice_number ?? "ID {$sale->id}"), $i++);
 
         $entry = [
-            'entity_id'      => null,
+            'entity_id'      => Entity::abc()->id,
             'reference_type' => CustomerPayment::class,
             'reference_id'   => $paymentId ?? $sale->id,
             'entry_date'     => now()->toDateString(),
@@ -135,6 +136,7 @@ class CustomerPaymentJournalService
         $postedAt = now();
 
         $entry = [
+            'entity_id'      => $originalEntry->entity_id,
             'reference_type' => JournalEntry::class,
             'reference_id'   => $originalEntry->id,
             'entry_date'     => $postedAt->format('Y-m-d'),

@@ -380,6 +380,31 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 ->where('id', $hutangPph21->id)
                 ->update(['parent_id' => $codeToId['2-4000']]);
         }
+
+        // --- Tambahan lokal (K95d): akun antar entitas. BUKAN bagian dari PDF sumber. ---
+        foreach ([
+            ['1-1260', 'PIUTANG ANTAR ENTITAS', 'asset', 'debit', '1-1200'],
+            ['2-1400', 'UTANG ANTAR ENTITAS', 'liability', 'credit', '2-1100'],
+        ] as [$code, $name, $type, $normal, $parentCode]) {
+            $account = ChartOfAccount::updateOrCreate(
+                ['code' => $code, 'entity_id' => null],
+                [
+                    'name'           => $name,
+                    'type'           => $type,
+                    'node_type'      => 'detail',
+                    'currency'       => 'IDR',
+                    'is_cash_bank'   => false,
+                    'group_code'     => (int) substr($code, 0, 1),
+                    'normal_balance' => $normal,
+                    'description'    => 'Tagihan antar entitas pembukuan (K95d)',
+                    'is_active'      => true,
+                    'entity_id'      => null,
+                ]
+            );
+            if (isset($codeToId[$parentCode])) {
+                DB::table('chart_of_accounts')->where('id', $account->id)->update(['parent_id' => $codeToId[$parentCode]]);
+            }
+        }
     }
 
     /**

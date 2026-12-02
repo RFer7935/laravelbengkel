@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\GoodsReceiving;
@@ -20,9 +21,12 @@ class SupplierPaymentJournalService
 {
     protected JournalService $journalService;
 
-    public function __construct(JournalService $journalService)
+    protected IntercompanyService $ic;
+
+    public function __construct(JournalService $journalService, IntercompanyService $ic)
     {
         $this->journalService = $journalService;
+        $this->ic = $ic;
     }
 
     /**
@@ -33,6 +37,18 @@ class SupplierPaymentJournalService
     public function createForPayment(SupplierPayment $payment): ?JournalEntry
     {
         $receiving = $payment->receiving()->firstOrFail();
+
+        // K95d: dibayar entitas lain (default ABC) untuk bon milik pemilik: ABC menalangi lewat 1-1260 / 2-1400.
+        // Bon legacy (gudang lama) atau tanpa entitas tetap satu buku seperti dulu.
+        $owner = $receiving->entity_id ? Entity::find($receiving->entity_id) : null;
+        $payer = $payment->payer_entity_id ? Entity::find($payment->payer_entity_id) : Entity::abc();
+        if ($owner && $owner->kind !== Entity::KIND_LEGACY && $payer && $payer->id !== $owner->id) {
+            return $this->ic->settle(
+                $payer, $owner, (float) $payment->amount, SupplierPayment::class, $payment->id, $payment->paid_at,
+                'Pembayaran hutang ' . ($receiving->receipt_number ?? "ID {$receiving->id}"),
+                '2-1101', $payment->account_code, $payment->created_by
+            );
+        }
 
         $entry = [
             'entity_id'      => $receiving->entity_id,
