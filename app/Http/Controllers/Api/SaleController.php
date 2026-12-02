@@ -103,7 +103,8 @@ class SaleController extends Controller
                 ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
                 ->join('returns as r', 'r.id', '=', 'je.reference_id')
                 ->join('sales as s', 's.id', '=', 'r.sale_id')
-                ->where('je.reference_type', SalesReturn::class)
+                // K95d/K95g: sisi pemilik retur (basis harga jual) ada di jurnal return_ic_<entitas>
+                ->where(fn ($w) => $w->where('je.reference_type', SalesReturn::class)->orWhere('je.reference_type', 'like', 'return_ic_%'))
                 ->whereIn('coa.code', $returnAccountCodes)
                 ->where('jl.debit', '>', 0)
                 ->whereIn('s.id', $nonVoid->pluck('id'))
