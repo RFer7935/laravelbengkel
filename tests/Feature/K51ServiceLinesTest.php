@@ -32,6 +32,7 @@ class K51ServiceLinesTest extends TestCase
         parent::setUp();
         $this->seed(ChartOfAccountsPdfSeeder::class);
         $this->seed(AccountingSeeder::class);
+        \App\Models\Setting::set('service_revenue_split', 'abc'); // K95h: tes ini memeriksa jurnal satu buku ABC
         $this->kasir = User::factory()->create(['role_id' => Role::where('name', 'kasir')->first()->id, 'is_active' => true]);
         $this->admin = User::factory()->create(['role_id' => Role::where('name', 'super_admin')->first()->id, 'is_active' => true, 'void_pin' => Hash::make('1234')]);
         $this->unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);

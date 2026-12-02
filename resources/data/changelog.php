@@ -12,6 +12,8 @@ return [
             'Pengeluaran (OPEX) bisa dibebankan ke satu entitas (100%) atau dibagi persen antar entitas; Laporan Keuangan bisa difilter per entitas.',
             'Bon masuk wajib memilih Entitas Faktur (pemilik NPWP) dan gudang tujuan; stok masuk, keluar, dan opname menanyakan pemilik stok serta pilihan memakai atau melewati stok saldo awal.',
             'Laporan baru Mutasi per Entitas: stok masuk/keluar/sisa per pemilik NPWP, saldo awal, dan posisi Entitas ABC, bisa diunduh Excel/CSV.',
+            'Menu Setoran Tutup Toko: uang di kas bersama (ABC) diserahkan ke tiap pemilik sesuai barang yang laku plus bagian jasa.',
+            'Pendapatan jasa otomatis dibagi rata ke 3 pemilik; uang stok saldo awal masuk Modal Awal dan bisa dipakai membayar faktur, gaji, dan biaya.',
         ],
     ],
     [
