@@ -32,7 +32,7 @@ class K92dCbdCodTest extends TestCase
         $role = Role::firstOrCreate(['name' => 'super_admin'], ['label' => 'Super Admin']);
         $this->user = User::factory()->create(['role_id' => $role->id, 'is_active' => true]);
 
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->warehouse = Warehouse::create([
             'entity_id' => $this->entity->id, 'name' => 'GU', 'code' => 'GU', 'is_active' => true,
         ]);

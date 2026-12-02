@@ -28,7 +28,7 @@ class K92iIntegrasiTest extends TestCase
 
     private function fixtures(): array
     {
-        $entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $wh = Warehouse::create(['entity_id' => $entity->id, 'name' => 'GU', 'code' => 'GU', 'is_active' => true]);
         $pcs = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);
         $cat = Category::create(['name' => 'Sparepart']);

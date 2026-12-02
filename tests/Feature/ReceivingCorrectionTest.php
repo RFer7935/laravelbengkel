@@ -44,7 +44,7 @@ class ReceivingCorrectionTest extends TestCase
         $this->gudangUser = User::factory()->create(['role_id' => $gudangRole->id]);
         $this->kasirUser  = User::factory()->create(['role_id' => $kasirRole->id]);
 
-        $this->entity   = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity   = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->supplier = Supplier::create([
             'name' => 'Supplier A',
             'contact_person' => 'Budi',

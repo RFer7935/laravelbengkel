@@ -27,7 +27,7 @@ class K92fStockCardSourceTest extends TestCase
     {
         $user = User::factory()->create(['role_id' => Role::firstOrCreate(['name' => 'super_admin'], ['label' => 'Super Admin'])->id]);
         $this->actingAs($user);
-        $entity = Entity::create(['name' => 'Gudang', 'is_active' => true]);
+        $entity = Entity::create(['name' => 'Gudang', 'is_active' => true, 'kind' => 'owner']);
         $wh = Warehouse::create(['entity_id' => $entity->id, 'name' => 'WH', 'code' => 'W1', 'is_active' => true]);
         $sup = Supplier::create(['name' => 'Sup']);
         $unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);

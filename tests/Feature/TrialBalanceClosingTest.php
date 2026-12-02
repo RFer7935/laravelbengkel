@@ -42,7 +42,7 @@ class TrialBalanceClosingTest extends TestCase
         $this->actingAs($this->user);
 
         // Create entities so Entity::all() is non-empty in trialBalance()
-        Entity::create(['name' => 'Gudang A', 'is_active' => true]);
+        Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
 
         $this->journalService = app(JournalService::class);
     }

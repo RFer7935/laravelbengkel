@@ -62,7 +62,7 @@ class RepairBookkeepingTest extends TestCase
 
         $this->actingAs($this->gudangUser);
 
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->supplier = Supplier::create([
             'name' => 'Supplier Test',
             'contact_person' => 'Budi',

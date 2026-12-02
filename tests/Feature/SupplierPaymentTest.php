@@ -54,7 +54,7 @@ class SupplierPaymentTest extends TestCase
         $this->user->role_id = $adminRole->id;
         $this->user->save();
 
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->warehouse = Warehouse::create([
             'entity_id' => $this->entity->id,
             'name' => 'Gudang Utama WH',

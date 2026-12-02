@@ -31,7 +31,7 @@ class K29ReceivingHistoryTest extends TestCase
         $this->u = User::factory()->create(['name' => 'Budi']);
         $this->u->role_id = Role::firstOrCreate(['name' => 'super_admin'], ['label' => 'Super Admin'])->id;
         $this->u->save();
-        $this->e = Entity::create(['name' => 'E', 'is_active' => true]);
+        $this->e = Entity::create(['name' => 'E', 'is_active' => true, 'kind' => 'owner']);
         $this->w = Warehouse::create(['entity_id' => $this->e->id, 'name' => 'Gudang Satu', 'code' => 'G1', 'is_active' => true]);
         $sa = Supplier::create(['name' => 'Zeta Motor']);
         $sb = Supplier::create(['name' => 'Alfa Jaya']);

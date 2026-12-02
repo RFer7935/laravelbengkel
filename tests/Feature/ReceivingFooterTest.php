@@ -49,7 +49,7 @@ class ReceivingFooterTest extends TestCase
         $this->user = User::factory()->create();
         Auth::login($this->user);
 
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'type' => 'warehouse', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'type' => 'warehouse', 'is_active' => true, 'kind' => 'owner']);
         $this->warehouse = Warehouse::create(['name' => 'Gudang A', 'code' => 'GA', 'entity_id' => $this->entity->id]);
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);
         $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);

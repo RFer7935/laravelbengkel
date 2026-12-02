@@ -57,7 +57,7 @@ class FinancialStatementsTest extends TestCase
         $kasirRole = Role::where('name', 'kasir')->first();
         $this->kasir = User::factory()->create(['role_id' => $kasirRole->id]);
 
-        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
+        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);
         $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
     }

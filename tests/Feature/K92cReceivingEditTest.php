@@ -55,7 +55,7 @@ class K92cReceivingEditTest extends TestCase
         $this->gudangNo = User::factory()->create(['role_id' => $gudang->id]);
         $this->gudangYes = User::factory()->create(['role_id' => $gudangUbah->id]);
 
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->wh = Warehouse::create(['entity_id' => $this->entity->id, 'name' => 'WH', 'code' => 'WH', 'is_active' => true]);
         $this->supplier = Supplier::create(['name' => 'Supplier A']);
         $this->pcs = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'Pcs']);
@@ -71,7 +71,7 @@ class K92cReceivingEditTest extends TestCase
     private function create(array $over = []): GoodsReceiving
     {
         $this->actingAs($this->admin)->postJson('/api/warehouse/receiving', array_merge([
-            'receipt_number' => 'K92C-' . uniqid(), 'supplier_id' => $this->supplier->id, 'warehouse_id' => $this->wh->id,
+            'receipt_number' => 'K92C-' . uniqid(), 'supplier_id' => $this->supplier->id, 'entity_id' => $this->entity->id, 'warehouse_id' => $this->wh->id,
             'received_date' => now()->toDateString(), 'tax_mode' => 'non', 'pot_faktur' => 1000, 'biaya_lain' => 500,
             'items' => [
                 ['product_id' => $this->p1->id, 'quantity' => 10, 'unit_id' => $this->pcs->id, 'purchase_price' => 1000, 'discount_percent' => 10],

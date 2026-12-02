@@ -46,7 +46,7 @@ class WarehouseReceivingTest extends TestCase
         );
         $this->user->role_id = $adminRole->id;
         $this->user->save();
-        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true]);
+        $this->entity = Entity::create(['name' => 'Gudang Utama', 'is_active' => true, 'kind' => 'owner']);
         $this->warehouse = \App\Models\Warehouse::create([
             'entity_id' => $this->entity->id,
             'name' => 'Gudang Utama WH',
@@ -281,6 +281,7 @@ class WarehouseReceivingTest extends TestCase
         $response = $this->postJson('/api/warehouse/receiving', [
             'receipt_number' => 'RCV-JOURNAL-001',
             'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
             'warehouse_id' => $this->warehouse->id,
             'received_date' => now()->toDateString(),
             'items' => [
@@ -328,6 +329,7 @@ class WarehouseReceivingTest extends TestCase
         $response = $this->postJson('/api/warehouse/receiving-batch', [
             'receipt_number' => 'RCV-JOURNAL-002',
             'supplier_id' => $this->supplier->id,
+            'entity_id' => $this->entity->id,
             'warehouse_id' => $this->warehouse->id,
             'received_date' => now()->toDateString(),
             'items' => [

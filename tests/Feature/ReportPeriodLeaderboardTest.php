@@ -48,8 +48,8 @@ class ReportPeriodLeaderboardTest extends TestCase
         ]);
         Auth::login($this->user);
 
-        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
-        $this->gudang2 = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
+        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
+        $this->gudang2 = Entity::create(['name' => 'Gudang B', 'is_active' => true, 'kind' => 'owner']);
 
         $this->supplier = Supplier::create([
             'name' => 'Supplier Test',

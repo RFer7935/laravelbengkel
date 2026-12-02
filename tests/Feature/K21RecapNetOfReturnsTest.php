@@ -42,7 +42,7 @@ class K21RecapNetOfReturnsTest extends TestCase
         Auth::login($this->user);
 
         // Create entity and product
-        $this->gudang = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
+        $this->gudang = Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
         $category = \App\Models\Category::firstOrCreate(['name' => 'Sparepart']);
         $unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
         $supplier = Supplier::create(['name' => 'Supplier Test', 'phone' => '08123456789', 'address' => 'Test']);
