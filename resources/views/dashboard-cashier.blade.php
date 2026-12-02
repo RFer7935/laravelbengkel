@@ -65,7 +65,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     
                     <!-- 1. Transaksi Baru (Active Highlighted) -->
-                    <a href="{{ route('pos.transaction') }}" class="bg-[#006341] hover:bg-[#005034] text-white p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg shadow-emerald-950/10 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
+                    <a href="{{ route('pos.transaction') }}#transaksi" class="bg-[#006341] hover:bg-[#005034] text-white p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg shadow-emerald-950/10 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
                         <div class="w-11 h-11 bg-white/10 rounded-full flex items-center justify-center mb-3">
                             <!-- Plus Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6">
@@ -76,7 +76,7 @@
                     </a>
 
                     <!-- 2. Cek Stok -->
-                    <a href="/pos-transaction" class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
+                    <a href="/pos-transaction?cek_stok=1#transaksi" class="bg-white hover:bg-slate-50 border border-slate-100 p-6 rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer text-slate-700">
                         <div class="w-11 h-11 bg-emerald-50 rounded-full flex items-center justify-center mb-3 text-[#12A26A]">
                             <!-- Search Icon -->
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
