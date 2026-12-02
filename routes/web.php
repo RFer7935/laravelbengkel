@@ -193,6 +193,10 @@ Route::get('/cashier/receivables', function () {
             return view('admin.report');
         })->name('admin.report');
 
+        Route::get('/admin/entity-report', function () {
+            return view('admin.entity-report');
+        })->name('admin.entity-report');
+
         Route::get('/admin/settings', function () {
             return view('admin.settings');
         })->name('admin.settings');
@@ -463,6 +467,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('reports/mechanic-leaderboard', [\App\Http\Controllers\Api\ReportController::class, 'mechanicLeaderboard']);
         Route::get('reports/sales-recap', [\App\Http\Controllers\Api\ReportController::class, 'salesRecap']);
         Route::get('reports/void-transactions', [\App\Http\Controllers\Api\ReportController::class, 'voidTransactions']);
+        Route::get('reports/entity-mutation', [\App\Http\Controllers\Api\EntityReportController::class, 'index']);
+        Route::get('reports/entity-mutation/export', [\App\Http\Controllers\Api\EntityReportController::class, 'export']);
     });
     Route::get('reports/stock-actual', [\App\Http\Controllers\Api\ReportController::class, 'stockActual'])->middleware('role:permission:module_gudang,permission:module_stok_pegawai');
 

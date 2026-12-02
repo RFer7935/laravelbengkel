@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Warehouse;
+use App\Services\EntityMutationReportService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Csv;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** K95f: Laporan Mutasi per Entitas (+ bagian ABC) dengan ekspor Excel/CSV. */
+class EntityReportController extends Controller
+{
+    public function __construct(private EntityMutationReportService $service)
+    {
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        [$filters, $custom] = $this->filters($request);
+
+        return response()->json([
+            'filters' => $filters,
+            'entities' => $this->service->orderedEntities()->map(fn ($e) => ['id' => $e->id, 'name' => $e->name])->values(),
+            'warehouses' => Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'mutation' => $this->service->mutation($filters),
+            'abc' => $this->service->abc($filters, $custom),
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        [$filters, $custom] = $this->filters($request);
+        $format = $request->query('format') === 'csv' ? 'csv' : 'xlsx';
+
+        $rows = $this->service->flatten($this->service->mutation($filters));
+        $abc = $this->service->abc($filters, $custom);
+        $rows[] = [];
+        $rows[] = ['ENTITAS ABC', $filters['from'] . ' s/d ' . $filters['to']];
+        $rows[] = ['Kas masuk penjualan (tunai)', $abc['kas']['cash']];
+        $rows[] = ['Kas masuk penjualan (bank/QRIS/debit)', $abc['kas']['bank']];
+        $rows[] = ['Pendapatan jasa', $abc['jasa']['total']];
+        foreach ($abc['jasa']['allocation'] ?? [] as $a) {
+            $rows[] = ['Alokasi jasa ' . $a['name'] . ' (' . $a['percent'] . '%)', $a['amount']];
+        }
+        $rows[] = ['Utang-piutang ABC', 'Saldo awal', 'Bertambah', 'Berkurang', 'Saldo akhir'];
+        foreach ($abc['intercompany'] as $i) {
+            $rows[] = [$i['name'], $i['opening'], $i['increase'], $i['decrease'], $i['closing']];
+        }
+
+        $sheet = new Spreadsheet();
+        $sheet->getActiveSheet()->setTitle('Mutasi per Entitas')->fromArray($rows, null, 'A1');
+        $sheet->getActiveSheet()->getStyle('A1:K1')->getFont()->setBold(true);
+
+        $name = 'laporan_mutasi_entitas_' . $filters['from'] . '_' . $filters['to'] . '.' . $format;
+        $writer = $format === 'csv' ? new Csv($sheet) : new Xlsx($sheet);
+
+        return response()->streamDownload(fn () => $writer->save('php://output'), $name, [
+            'Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function filters(Request $request): array
+    {
+        $v = $request->validate([
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+            'entity_id' => 'nullable|integer',
+            'warehouse_id' => 'nullable|integer',
+            'search' => 'nullable|string|max:100',
+            'group' => 'nullable|in:total,day,month,year',
+            'alloc' => 'nullable|array',
+            'alloc.*' => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        $filters = [
+            'from' => $v['from'] ?? now()->startOfMonth()->toDateString(),
+            'to' => $v['to'] ?? now()->toDateString(),
+            'entity_id' => $v['entity_id'] ?? null,
+            'warehouse_id' => $v['warehouse_id'] ?? null,
+            'search' => $v['search'] ?? null,
+            'group' => $v['group'] ?? 'total',
+        ];
+
+        // alokasi jasa hanya tampilan laporan (tidak dijurnal); kosong = rata ke 3 entitas
+        $custom = ! empty($v['alloc']) && array_sum($v['alloc']) > 0 ? array_map('floatval', $v['alloc']) : null;
+
+        return [$filters, $custom];
+    }
+}
