@@ -603,7 +603,7 @@ class ProductController extends Controller
     private function safeProducts($products, ?Request $request = null): array
     {
         // K26: satu query grup untuk seluruh halaman -> stok per gudang (tanpa N+1).
-        $warehouses = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name']);
+        $warehouses = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name', 'is_active']);
         $qtyMap = \App\Models\StockBatch::whereIn('product_id', $products->pluck('id'))
             ->where('quantity_remaining', '>', 0)
             ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
@@ -616,12 +616,14 @@ class ProductController extends Controller
             $rows = $qtyMap->get($product->id, collect());
             $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;
             $rackByWh = $product->relationLoaded('racks') ? $product->racks->keyBy('warehouse_id') : collect();
+            // Gudang nonaktif disembunyikan, kecuali masih menyimpan stok (tampil bertanda).
             $data['stock_by_warehouse'] = $warehouses->map(fn ($w) => [
                 'warehouse_id' => $w->id,
-                'name' => $w->name,
+                'name' => $w->name . ($w->is_active ? '' : ' (nonaktif)'),
                 'rack_code' => $rackByWh->get($w->id)?->rack?->code,
                 'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
-            ])->values()->all();
+                'is_active' => (bool) $w->is_active,
+            ])->filter(fn ($r) => $r['is_active'] || $r['qty'] > 0)->values()->all();
             // K95b: kasir menjual dari semua gudang (LIFO lintas gudang), jadi stok yang tampil gabungan.
             $data['saleable_stock'] = (float) $rows->sum('qty');
             // Compute bundle stock if applicable

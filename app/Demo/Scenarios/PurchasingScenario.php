@@ -241,9 +241,9 @@ class PurchasingScenario implements Scenario
             ? $ctx->randomId('suppliers')
             : DB::table('suppliers')->value('id');
 
-        $entityId = DB::table('warehouses')
-            ->where('id', $warehouseId)
-            ->value('entity_id');
+        // K95: faktur penerimaan wajib atas entitas pemilik (NPWP); putar MSY/BLM/DNL, bukan entitas gudang lama.
+        $ownerIds = DB::table('entities')->where('kind', 'owner')->orderBy('id')->pluck('id')->all();
+        $entityId = $ownerIds[$this->receivingSeq % max(count($ownerIds), 1)] ?? null;
 
         $ctx->at('08:' . str_pad((string) mt_rand(0, 59), 2, '0', STR_PAD_LEFT));
 
