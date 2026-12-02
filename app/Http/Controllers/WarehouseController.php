@@ -3165,7 +3165,8 @@ class WarehouseController extends Controller
                     $cost = (float) ($first['harga_modal'] ?? 0);
                     $resp = $this->storeStockMove(Request::create('/', 'POST', [
                         'type' => 'in', 'product_id' => $product->id, 'quantity' => $qty,
-                        'to_warehouse_id' => $whs[$code]->id, 'purchase_price' => $cost, 'notes' => 'Stok awal impor master', 'batch_code' => 'STOK-AWAL',
+                        'to_warehouse_id' => $whs[$code]->id, 'entity_id' => Entity::opening()->id, // K95: stok awal impor dimiliki SALDO-AWAL
+                        'purchase_price' => $cost, 'notes' => 'Stok awal impor master', 'batch_code' => 'STOK-AWAL',
                     ]));
                     if ($resp->getStatusCode() >= 400) {
                         throw new \DomainException('Stok awal gagal: ' . ($resp->getData()->message ?? 'tidak diketahui'));

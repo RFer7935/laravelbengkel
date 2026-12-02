@@ -86,7 +86,7 @@ class K36ImportRackStockTest extends TestCase
         $this->assertCount(1, $a);
         $this->assertSame(7.0, (float) $a[0]->quantity_remaining);
         $this->assertSame(5000.0, (float) $a[0]->unit_cost);
-        $this->assertSame($this->wa->entity_id, (int) $a[0]->entity_id);
+        $this->assertSame(Entity::opening()->id, (int) $a[0]->entity_id); // K95: pemilik batch = SALDO-AWAL, bukan entitas gudang
 
         // impor ulang: tidak menambah stok, rak tetap
         [$prev2, $apply2] = $this->run_([$this->row('P1', 'RE-1', 'RU-4', '5.000', '7', '3')]);
