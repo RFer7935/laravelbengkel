@@ -163,7 +163,7 @@
                     </div>
 
                     <!-- Bon Info Row -->
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">No. Bon</label>
                             <input type="text" id="tr-receipt" placeholder="Otomatis" class="w-full bg-slate-100 border-0 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-600 focus:outline-none">
@@ -173,7 +173,11 @@
                             <select id="tr-supplier" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Gudang</label>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Entitas Faktur <span class="text-red-500">*</span></label>
+                            <select id="tr-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Masuk ke Gudang</label>
                             <div class="flex gap-1 flex-wrap" id="tr-warehouses"></div>
                             <input type="hidden" id="tr-warehouse-id" value="">
                         </div>
@@ -292,9 +296,9 @@
                     <div class="overflow-x-auto max-h-64 overflow-y-auto">
                         <table class="w-full text-left text-[11px] text-slate-600" data-paginate data-page-size="10" data-readonly-table="Riwayat Penerimaan: header GoodsReceiving yang sudah tersimpan, tidak punya endpoint update -- sama alasan dengan warehouse/receiving.blade.php.">
                             <thead class="sticky top-0 bg-slate-50"><tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Gudang</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
+                                <th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">No. Bon</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Entitas Faktur</th><th class="px-4 py-3">Gudang</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                             </tr></thead>
-                            <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
+                            <tbody id="tr-history-body" class="divide-y divide-slate-50"><tr data-tp-ignore><td colspan="7" class="px-4 py-6 text-center text-slate-400">Memuat...</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -539,6 +543,7 @@
 
 populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             populateSelect('tr-hf-supplier', suppliers, 'Semua Supplier');
+            K95.entities().then(es => populateSelect('tr-entity', es.filter(e => e.kind === 'owner'), 'Pilih Entitas Faktur'));
             populateSelect('tr-hf-warehouse', warehouses, 'Semua Gudang', w => w.name + (w.code ? ' (' + w.code + ')' : ''));
             // Warehouse buttons
             const whDiv = document.getElementById('tr-warehouses');
@@ -891,6 +896,19 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             notes: document.getElementById('mv-notes').value,
         };
         if (!payload.product_id) return showToast('Pilih produk dulu', 'warning');
+        // K95e: pemilik stok untuk item masuk; mode Saldo Awal untuk item keluar / opname. Pindah gudang tidak mengubah pemilik.
+        if (type === 'in' || type === 'out' || type === 'opname') {
+            const hasOpening = (await K95.openingProducts([payload.product_id])).has(Number(payload.product_id));
+            if (type === 'in') {
+                const owner = await K95.askOwner(hasOpening, 'Stok masuk ini milik siapa?');
+                if (!owner) return;
+                payload.entity_id = owner;
+            } else if (hasOpening) {
+                const mode = await K95.askOpeningMode(type === 'out' ? 'Barang ini masih punya Saldo Awal (<2027). Stok keluar mau dipotong dari mana?' : 'Barang ini masih punya Saldo Awal (<2027). Bila hasil hitung lebih kecil dari stok sistem, mau dipotong dari mana?');
+                if (!mode) return;
+                payload.opening_mode = mode;
+            }
+        }
         try {
             const res = await fetch('/api/warehouse/stock-move', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
@@ -1142,7 +1160,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         if (hasError) return showToast('Ada baris yang belum memilih produk', 'warning');
         if (!items.length) return showToast('Tidak ada item', 'warning');
 
+        const entityId = parseInt(document.getElementById('tr-entity').value);
+        if (!entityId) return showToast('Pilih Entitas Faktur dulu', 'warning');
         const payload = {
+            entity_id: entityId,
             receipt_number: document.getElementById('tr-receipt').value || 'BON-' + Date.now(),
             supplier_id: parseInt(document.getElementById('tr-supplier').value),
             warehouse_id: parseInt(document.getElementById('tr-warehouse-id').value),
@@ -1212,9 +1233,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
-            if (!Array.isArray(data) || !data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-slate-400">' + (qs ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada penerimaan') + '</td></tr>'; return; }
-            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5">${CAN_EDIT_RECEIVING ? `<button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button>` : '-'}</td></tr>`).join('');
-        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr data-tp-ignore><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat penerimaan</td></tr>'; }
+            if (!Array.isArray(data) || !data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="7" class="px-4 py-6 text-center text-slate-400">' + (qs ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada penerimaan') + '</td></tr>'; return; }
+            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5">${r.warehouse || '-'}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5">${CAN_EDIT_RECEIVING ? `<button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button>` : '-'}</td></tr>`).join('');
+        } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr data-tp-ignore><td colspan="7" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat penerimaan</td></tr>'; }
     }
 
     // ══════════════════════════════════════════════
@@ -1563,6 +1584,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         showProductDetail(productId);
     };
     </script>
+    @include('partials.k95-stock-owner')
     @include('partials.footer-scripts')
 </body>
 </html>

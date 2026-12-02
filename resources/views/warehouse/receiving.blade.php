@@ -80,6 +80,7 @@
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-4 py-4">No Transaksi</th>
                                 <th class="px-4 py-4">Tanggal</th>
+                                <th class="px-4 py-4">Entitas Faktur</th>
                                 <th class="px-4 py-4">Gudang</th>
                                 <th class="px-4 py-4">Supplier</th>
                                 <th class="px-4 py-4">No Faktur</th>
@@ -93,7 +94,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                            <tr data-tp-ignore><td colspan="12" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                            <tr data-tp-ignore><td colspan="13" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -337,13 +338,14 @@
             const tbody = document.getElementById('history_table');
             document.getElementById('history_count').textContent = receivingHistory.length;
             if (!receivingHistory.length) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="12" class="px-6 py-8 text-center text-slate-400">Tidak ada bon masuk yang cocok dengan filter</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="13" class="px-6 py-8 text-center text-slate-400">Tidak ada bon masuk yang cocok dengan filter</td></tr>';
                 return;
             }
             tbody.innerHTML = receivingHistory.map(r => `
                 <tr class="hover:bg-slate-50/40 transition-colors" data-receiving-id="${r.id}">
                     <td class="px-4 py-3 text-slate-800 font-bold" id="h_receipt_${r.id}">${esc(r.receipt_number ?? '-')}</td>
                     <td class="px-4 py-3">${esc(r.received_date ?? '-')}</td>
+                    <td class="px-4 py-3">${esc(r.entity || '-')}</td>
                     <td class="px-4 py-3">${esc(r.warehouse || '-')}</td>
                     <td class="px-4 py-3">${esc(r.supplier || '-')}</td>
                     <td class="px-4 py-3">${esc(r.no_faktur || '-')}</td>
@@ -409,6 +411,7 @@
                 const r = d.receiving || {};
                 document.getElementById('detail_modal_title').textContent = 'Detail Bon #' + (r.receipt_number ?? '');
                 const meta = [
+                    ['Entitas Faktur', r.entity_name || r.entity || '-'],
                     ['User Buat', r.created_by_name || '-'],
                     ['User Ubah', r.updated_by_name || '-'],
                     ['Subtotal Item', formatRupiah(r.subtotal_items)],

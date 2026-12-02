@@ -227,7 +227,7 @@
                                     <th class="p-3">Tanggal / Waktu</th>
                                     <th class="p-3">No. Dokumen / Bon</th>
                                     <th class="p-3">Tipe Mutasi</th>
-                                    <th class="p-3">Entitas</th>
+                                    <th class="p-3">Gudang</th>
                                     <th class="p-3 text-right">Masuk (+)</th>
                                     <th class="p-3 text-right">Keluar (-)</th>
                                     <th class="p-3 text-right">Saldo</th>
@@ -246,6 +246,7 @@
         </div>
     </main>
 
+    @include('partials.k95-stock-owner')
     @include('partials.footer-scripts')
 
     <!-- K92i: pratinjau bon penjualan read-only (gudang tidak punya akses POS) -->
@@ -484,6 +485,12 @@
         });
 
         async function saveStockAdjustment(p, newStock) {
+            // K95e: stok dikurangi pada barang yang masih punya Saldo Awal -> pilih cara potong.
+            let openingMode = null;
+            if (newStock < Number(p.stock) && (await K95.openingProducts([p.id])).has(Number(p.id))) {
+                openingMode = await K95.askOpeningMode('Stok "' + p.name + '" dikurangi, dan barang ini masih punya Saldo Awal (<2027). Dipotong dari mana?');
+                if (!openingMode) throw { message: 'Penyesuaian stok dibatalkan.' };
+            }
             const res = await fetch('/api/warehouse/stock-adjust', {
                 method: 'POST',
                 headers: {
@@ -495,6 +502,7 @@
                     product_id: p.id,
                     stock: newStock,
                     warehouse_id: srActiveWarehouseId,
+                    ...(openingMode ? { opening_mode: openingMode } : {}),
                 }),
             });
             const body = await res.json();
