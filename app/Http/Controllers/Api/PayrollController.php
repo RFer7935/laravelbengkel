@@ -93,6 +93,7 @@ class PayrollController extends Controller
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
             'bonus'        => 'nullable|numeric|min:0',
+            'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -152,6 +153,7 @@ class PayrollController extends Controller
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
             'bonus'        => 'nullable|numeric|min:0',
+            'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -195,6 +197,7 @@ class PayrollController extends Controller
                     'status'            => 'paid',
                     'paid_at'           => now(),
                     'paid_by'           => auth()->id(),
+                    'payer_entity_id'   => $validated['payer_entity_id'] ?? null,
                 ];
 
                 if ($existing) {

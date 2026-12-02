@@ -182,9 +182,13 @@ class PayrollJournalService
                 'Bonus ' . $this->payrollLabel($payroll), $i++);
         }
 
+        // K95h: dibayar entitas lain (mis. Modal Awal / pemilik): ABC berutang ke penalang (Cr 2-1400), kas keluar di buku penalang.
+        $payer = $payroll->payer_entity_id ? Entity::find($payroll->payer_entity_id) : null;
+        $viaPayer = $payer && $payer->id !== Entity::abc()->id && $netSalary > 0;
+
         // Cr: Kas Kecil = net_salary (kecuali jika 0)
         if ($netSalary > 0) {
-            $lines[] = $this->cLine('1-1110', $netSalary,
+            $lines[] = $this->cLine($viaPayer ? '2-1400' : '1-1110', $netSalary,
                 'Net gaji ' . $this->payrollLabel($payroll), $i++);
         }
 
@@ -208,7 +212,17 @@ class PayrollJournalService
                 'PPh 21 ' . $this->payrollLabel($payroll), $i++);
         }
 
-        return $this->journalService->createEntry($entry, $lines);
+        $created = $this->journalService->createEntry($entry, $lines);
+
+        if ($viaPayer) {
+            $ic = app(IntercompanyService::class);
+            $date = \Illuminate\Support\Carbon::parse($entryDate);
+            $memo = 'Net gaji ' . $this->payrollLabel($payroll);
+            $ic->postPayerLeg($payer, Entity::abc(), $netSalary, Payroll::class, $payroll->id, $date, $memo, '1-1110', $payroll->paid_by);
+            $ic->record(Entity::abc()->id, $payer->id, $netSalary, 'settle', Payroll::class, $payroll->id, $date, $memo, $created->id);
+        }
+
+        return $created;
     }
 
     protected function kasbonLabel(Kasbon $kasbon): string

@@ -38,6 +38,20 @@ class OwnerSettlementService
         return $e->kind === Entity::KIND_OPENING ? 'MODAL AWAL (<2027)' : $e->name;
     }
 
+    /**
+     * Pilihan "Dibayar dari": semua entitas pembukuan, SALDO-AWAL berlabel Modal Awal, dengan saldo kasnya
+     * (hanya peringatan di UI, tidak memblokir).
+     *
+     * @return array<int,array{id:int,code:string,name:string,kind:string,label:string,cash:float}>
+     */
+    public function payerOptions(): array
+    {
+        return Entity::active()->bookable()->get()->map(fn ($e) => [
+            'id' => $e->id, 'code' => $e->code, 'name' => $e->name, 'kind' => $e->kind,
+            'label' => self::label($e), 'cash' => $this->cash($e->id),
+        ])->all();
+    }
+
     /** Sisa tagihan ABC ke $creditorId: posisi bersih dua arah (lihat IntercompanyService::position). */
     public function outstanding(int $creditorId): float
     {
