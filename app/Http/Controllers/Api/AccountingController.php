@@ -120,7 +120,7 @@ class AccountingController extends Controller
         if ($entityId) {
             $entities = Entity::where('id', $entityId)->get();
         } else {
-            $entities = Entity::all();
+            $entities = Entity::bookable()->get();
         }
 
         // Internal breakdown per entity — OLD derived calculation (864324f)
@@ -254,7 +254,7 @@ class AccountingController extends Controller
 
         $entities = $entityId
             ? Entity::where('id', $entityId)->get()
-            : Entity::all();
+            : Entity::bookable()->get();
 
         $result = [];
         $taxRate = (float) Setting::get('tax_rate', 11);
@@ -501,7 +501,7 @@ class AccountingController extends Controller
         // Internal breakdown per entity — from the JOURNAL
         $internalBreakdown = [];
         $cashBankCodes = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
-        $entities = Entity::all();
+        $entities = Entity::bookable()->get();
         foreach ($entities as $entity) {
             $entityEquityAccounts = ChartOfAccount::where('type', 'equity')
                 ->where(function ($q) use ($entity) {
@@ -870,15 +870,18 @@ class AccountingController extends Controller
                 case self::CODE_BEBAN_ATK:
                 case self::CODE_BEBAN_PEMASARAN:
                     $cats = self::expenseCategoryKeywords($account->code);
-                    $balance = (float) Expense::where('entity_id', $entity->id)
-                        ->where('status', 'approved')
-                        ->where(function ($q) use ($cats) {
-                            foreach ($cats as $c) {
-                                $q->orWhere('category', 'like', "%{$c}%");
-                            }
+                    // K95c: bagian entitas = jumlah alokasi, bukan seluruh nominal pengeluaran.
+                    $balance = (float) \App\Models\ExpenseAllocation::where('entity_id', $entity->id)
+                        ->whereHas('expense', function ($eq) use ($cats, $startDate, $endDate) {
+                            $eq->where('status', 'approved')
+                                ->where(function ($q) use ($cats) {
+                                    foreach ($cats as $c) {
+                                        $q->orWhere('category', 'like', "%{$c}%");
+                                    }
+                                })
+                                ->where('created_at', '>=', $startDate)
+                                ->where('created_at', '<', $endDate);
                         })
-                        ->where('created_at', '>=', $startDate)
-                        ->where('created_at', '<', $endDate)
                         ->sum('amount');
                     break;
 
@@ -1051,8 +1054,8 @@ class AccountingController extends Controller
         ])) {
             $cats = self::expenseCategoryKeywords($account->code);
 
-            $expenses = Expense::where('status', 'approved')
-                ->when($entityId, fn($q) => $q->where('entity_id', $entityId))
+            $expenses = Expense::with('allocations')->where('status', 'approved')
+                ->when($entityId, fn($q) => $q->whereHas('allocations', fn($a) => $a->where('entity_id', $entityId)))
                 ->where(function ($q) use ($cats) {
                     foreach ($cats as $c) {
                         $q->orWhere('category', 'like', "%{$c}%");
@@ -1063,15 +1066,17 @@ class AccountingController extends Controller
                 ->get();
 
             foreach ($expenses as $e) {
+                // K95c: untuk satu entitas, hanya bagian alokasinya.
+                $share = $entityId ? (float) $e->allocations->where('entity_id', $entityId)->sum('amount') : (float) $e->amount;
                 $entries[] = [
                     'date'        => $e->created_at->format('Y-m-d'),
                     'reference'   => "EXP-{$e->id}",
                     'description' => $e->description,
-                    'debit'       => (float) $e->amount,
+                    'debit'       => $share,
                     'credit'      => 0,
                     'source'      => 'expense',
                 ];
-                $totalDebit += (float) $e->amount;
+                $totalDebit += $share;
             }
         }
 

@@ -27,8 +27,8 @@ class K21ReportEntitiesTest extends TestCase
 
     public function test_inactive_entity_appears_in_internal_breakdown_with_is_active_false(): void
     {
-        Entity::create(['name' => 'Gudang Aktif', 'is_active' => true]);
-        Entity::create(['name' => 'Gudang Nonaktif', 'is_active' => false]);
+        Entity::create(['name' => 'Gudang Aktif', 'is_active' => true, 'kind' => 'owner']);
+        Entity::create(['name' => 'Gudang Nonaktif', 'is_active' => false, 'kind' => 'owner']);
 
         $response = $this->getJson('/api/reports/profit-loss');
         $response->assertStatus(200);
@@ -51,8 +51,8 @@ class K21ReportEntitiesTest extends TestCase
 
     public function test_consolidated_totals_unchanged_by_deactivation(): void
     {
-        $active = Entity::create(['name' => 'Aktif', 'is_active' => true]);
-        $inactive = Entity::create(['name' => 'Nonaktif', 'is_active' => false]);
+        $active = Entity::create(['name' => 'Aktif', 'is_active' => true, 'kind' => 'owner']);
+        $inactive = Entity::create(['name' => 'Nonaktif', 'is_active' => false, 'kind' => 'owner']);
 
         $response = $this->getJson('/api/reports/profit-loss');
         $response->assertStatus(200);
@@ -60,6 +60,6 @@ class K21ReportEntitiesTest extends TestCase
         $data = $response->json();
 
         // Same number of entities in breakdown regardless of active status
-        $this->assertCount(2, $data['internal_breakdown']);
+        $this->assertCount(Entity::bookable()->count(), $data['internal_breakdown']);
     }
 }

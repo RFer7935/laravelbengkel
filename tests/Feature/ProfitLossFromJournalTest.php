@@ -56,7 +56,7 @@ class ProfitLossFromJournalTest extends TestCase
         ]);
         $this->actingAs($this->user);
 
-        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
+        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
 
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);
         $this->unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'pcs']);
@@ -351,11 +351,13 @@ class ProfitLossFromJournalTest extends TestCase
         $data = $this->getJson('/api/reports/profit-loss')->json();
 
         $this->assertArrayHasKey('internal_breakdown', $data);
-        $this->assertCount(1, $data['internal_breakdown']);
-        $this->assertEquals($this->gudang1->id, $data['internal_breakdown'][0]['entity_id']);
+        // K95c: rincian per entitas pembukuan (5 entitas bawaan migrasi + gudang1 uji).
+        $this->assertCount(\App\Models\Entity::bookable()->count(), $data['internal_breakdown']);
+        $block = collect($data['internal_breakdown'])->firstWhere('entity_id', $this->gudang1->id);
+        $this->assertNotNull($block);
         $this->assertEquals(
             'Analisis internal per gudang — bukan laporan keuangan.',
-            $data['internal_breakdown'][0]['disclaimer']
+            $block['disclaimer']
         );
     }
 }

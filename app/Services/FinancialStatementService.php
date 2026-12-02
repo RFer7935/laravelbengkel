@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  */
 class FinancialStatementService
 {
+    /** 1-1260 Piutang Antar Entitas, 2-1400 Utang Antar Entitas (K95d). */
+    public const INTERCOMPANY_CODES = ['1-1260', '2-1400'];
+
     protected LedgerBalanceService $ledgerService;
 
     public function __construct(LedgerBalanceService $ledgerService)
@@ -35,11 +38,11 @@ class FinancialStatementService
      * Returns balance sheet structure with current/non-current classification.
      * Reports balanced = true if total assets == total liabilities + equity.
      */
-    public function balanceSheet(string $asOf): array
+    public function balanceSheet(string $asOf, ?int $entityId = null): array
     {
         // LedgerBalanceService uses [from, to) exclusive; FinancialStatementService
         // convention is inclusive `to`. Convert: inclusive $asOf → exclusive $asOf+1.
-        $balances = $this->ledgerService->balances('1970-01-01', now()->parse($asOf)->addDay()->format('Y-m-d'));
+        $balances = $this->ledgerService->balances('1970-01-01', now()->parse($asOf)->addDay()->format('Y-m-d'), $entityId);
 
         $assetsCurrent = 0.0;
         $assetsNonCurrent = 0.0;
@@ -54,6 +57,11 @@ class FinancialStatementService
             $code = $account['code'];
             $balance = (float) $account['balance'];
             $type = $account['type'];
+
+            // K95c: piutang/utang antar-entitas saling hapus di konsolidasi; hanya tampil per entitas.
+            if ($entityId === null && in_array($code, self::INTERCOMPANY_CODES, true)) {
+                continue;
+            }
 
             if ($type === 'asset') {
                 if ($this->isCurrentAsset($code)) {
@@ -111,46 +119,46 @@ class FinancialStatementService
      * Omzet (net revenue) from journals, net of returns — shared by
      * FinancialStatementService::incomeStatement and ReportController::dashboardStats.
      */
-    public function omzet(string $from, string $to): float
+    public function omzet(string $from, string $to, ?int $entityId = null): float
     {
-        $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to);
-        $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to));
-        $returJual = abs($this->getAccountBalance('4-1600', $from, $to));
+        $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to, $entityId);
+        $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to, $entityId));
+        $returJual = abs($this->getAccountBalance('4-1600', $from, $to, $entityId));
         return max(0, $pendapatan - $potonganJual - $returJual);
     }
 
     /**
       * Income Statement (Laporan Laba Rugi) PSAK 201 order.
       */
-     public function incomeStatement(string $from, string $to): array
+     public function incomeStatement(string $from, string $to, ?int $entityId = null): array
      {
-         $pendapatanBersih = $this->omzet($from, $to);
+         $pendapatanBersih = $this->omzet($from, $to, $entityId);
 
          // Pendapatan (4-xxxx): total from journal (revenue type = 4-xxxx & 7-xxxx)
-         $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to);
+         $pendapatan = $this->sumDebitNormal('revenue', null, $from, $to, $entityId);
 
          // Potongan Jual (4-1500) and Retur Jual (4-1600) - contra-revenue (credit balance, subtract)
-         $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to));
-         $returJual = abs($this->getAccountBalance('4-1600', $from, $to));
+         $potonganJual = abs($this->getAccountBalance('4-1500', $from, $to, $entityId));
+         $returJual = abs($this->getAccountBalance('4-1600', $from, $to, $entityId));
 
          // Pendapatan bersih (net of contra-revenue) — via shared omzet() method
 
         // Beban Pokok Penjualan (5-1300 HPP from journal)
         // HPP is expense type, normal balance debit from journal, only 5-xxxx (cost group)
-        $hpp = $this->sumDebitNormal('expense', '5', $from, $to);
+        $hpp = $this->sumDebitNormal('expense', '5', $from, $to, $entityId);
 
         // Laba Bruto = Pendapatan - HPP
         $labaBruto = $pendapatanBersih - $hpp;
 
         // Beban Usaha (6-xxxx biaya operasional)
-        $bebanUsaha = $this->sumDebitNormal('expense', '6', $from, $to);
+        $bebanUsaha = $this->sumDebitNormal('expense', '6', $from, $to, $entityId);
 
         // Laba Usaha
         $labaUsaha = $labaBruto - $bebanUsaha;
 
         // Pendapatan/Beban Lain (7-xxxx/8-xxxx)
-        $pendapatanLain = abs($this->getAccountBalance('7-1000', $from, $to)); // currency exchange gain
-        $bebanLain = abs($this->getAccountBalance('8-1000', $from, $to)); // other expense
+        $pendapatanLain = abs($this->getAccountBalance('7-1000', $from, $to, $entityId)); // currency exchange gain
+        $bebanLain = abs($this->getAccountBalance('8-1000', $from, $to, $entityId)); // other expense
 
         // Laba Sebelum Pajak
         $labaSebelumPajak = $labaUsaha + $pendapatanLain - $bebanLain;
@@ -177,17 +185,17 @@ class FinancialStatementService
     /**
      * Equity Changes (Kelapa Ekuitas): opening + laba periode + other = closing.
      */
-    public function equityChanges(string $from, string $to): array
+    public function equityChanges(string $from, string $to, ?int $entityId = null): array
     {
         // Opening equity: sum of all equity accounts (except 3-3000) before $from
-        $equityOpening = $this->getOpeningEquity($from);
+        $equityOpening = $this->getOpeningEquity($from, $entityId);
 
         // Laba periode from income statement
-        $income = $this->incomeStatement($from, $to);
+        $income = $this->incomeStatement($from, $to, $entityId);
         $labaPeriode = $income['laba_periode_berjalan'];
 
         // Other movements on 3-xxxx (excluding 3-3000 Laba Tahun Berjalan)
-        $otherMovements = $this->sumOtherEquityMovements($from, $to);
+        $otherMovements = $this->sumOtherEquityMovements($from, $to, $entityId);
 
         $equityClosing = $equityOpening + $labaPeriode + $otherMovements;
 
@@ -202,7 +210,7 @@ class FinancialStatementService
     /**
      * Cash Flow (ARUS KAS) DIRECT method from journal_lines.
      */
-    public function cashFlow(string $from, string $to): array
+    public function cashFlow(string $from, string $to, ?int $entityId = null): array
     {
         // All cash & bank accounts (1-11xx)
         $cashAccounts = ChartOfAccount::whereNull('entity_id')
@@ -220,9 +228,10 @@ class FinancialStatementService
             $openingCash += (float) $this->getAccountBalance(
                 $account->code,
                 '1970-01-01',
-                Carbon::parse($from)->subDay()->toDateString()
+                Carbon::parse($from)->subDay()->toDateString(),
+                $entityId
             );
-            $closingCash += (float) $this->getAccountBalance($account->code, '1970-01-01', $to);
+            $closingCash += (float) $this->getAccountBalance($account->code, '1970-01-01', $to, $entityId);
         }
 
         // Net cash flow from journal lines
@@ -246,6 +255,7 @@ class FinancialStatementService
                 ->where('journal_lines.account_id', $id)
                 ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
                 ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
+                ->when($entityId, fn($q) => $q->where('journal_entries.entity_id', $entityId))
                 ->select(
                     'journal_lines.id',
                     'journal_lines.journal_entry_id',
@@ -308,7 +318,7 @@ class FinancialStatementService
      * A credit balance on a debit-normal cost account (e.g. 5-2201 stock surplus)
      * correctly REDUCES cost because the signed balance is negative.
      */
-    protected function sumDebitNormal(string $type, ?string $prefix, string $from, string $to): float
+    protected function sumDebitNormal(string $type, ?string $prefix, string $from, string $to, ?int $entityId = null): float
     {
         // Revenue type should sum credit-normal accounts only (excludes contra-revenue
         // like 4-1500 Potongan / 4-1600 Retur which have debit normal balance).
@@ -327,7 +337,7 @@ class FinancialStatementService
 
         $total = 0.0;
         foreach ($query->get() as $account) {
-            $balance = $this->getAccountBalance($account->code, $from, $to);
+            $balance = $this->getAccountBalance($account->code, $from, $to, $entityId);
             // Use signed balance: debit−credit for expense, credit−debit for revenue.
             // Negative balances on contra accounts (e.g. 5-2201 credit = stock surplus)
             // reduce cost/revenue rather than being silently dropped.
@@ -340,7 +350,7 @@ class FinancialStatementService
     /**
      * Get opening equity before $from (excluding 3-3000 which is calculated).
      */
-    protected function getOpeningEquity(string $from): float
+    protected function getOpeningEquity(string $from, ?int $entityId = null): float
     {
         $accounts = ChartOfAccount::whereNull('entity_id')
             ->where('type', 'equity')
@@ -350,7 +360,7 @@ class FinancialStatementService
 
         $total = 0.0;
         foreach ($accounts as $account) {
-            $total += (float) $this->getAccountBalance($account->code, '1970-01-01', $from);
+            $total += (float) $this->getAccountBalance($account->code, '1970-01-01', $from, $entityId);
         }
 
         return $total;
@@ -359,7 +369,7 @@ class FinancialStatementService
     /**
      * Sum other equity movements (3-xxxx except 3-3000) in period.
      */
-    protected function sumOtherEquityMovements(string $from, string $to): float
+    protected function sumOtherEquityMovements(string $from, string $to, ?int $entityId = null): float
     {
         $accounts = ChartOfAccount::whereNull('entity_id')
             ->where('type', 'equity')
@@ -369,7 +379,7 @@ class FinancialStatementService
 
         $total = 0.0;
         foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($account->code, $from, $to);
+            $balance = $this->getAccountBalance($account->code, $from, $to, $entityId);
             $total += (float) $balance;
         }
 
@@ -380,7 +390,7 @@ class FinancialStatementService
      * Get signed balance for an account from journal_lines.
      * Positive = normal direction.
      */
-    protected function getAccountBalance(string $accountCode, string $from, string $to): float
+    protected function getAccountBalance(string $accountCode, string $from, string $to, ?int $entityId = null): float
     {
         $account = ChartOfAccount::where('code', $accountCode)
             ->whereNull('entity_id')
@@ -395,6 +405,7 @@ class FinancialStatementService
             ->where('journal_lines.account_id', $account->id)
             ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
             ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
+                ->when($entityId, fn($q) => $q->where('journal_entries.entity_id', $entityId))
             ->select(
                 DB::raw('COALESCE(SUM(journal_lines.debit), 0) as debit'),
                 DB::raw('COALESCE(SUM(journal_lines.credit), 0) as credit')

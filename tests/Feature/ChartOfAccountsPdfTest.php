@@ -126,7 +126,7 @@ class ChartOfAccountsPdfTest extends TestCase
         $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();
         $user = User::factory()->create(['role_id' => $superAdminRole->id]);
 
-        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true]);
+        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true, 'kind' => 'owner']);
         $supplier = Supplier::create([
             'name' => 'Supplier Uji', 'contact_person' => 'Budi',
             'phone' => '08111111', 'address' => 'Jl. Uji 1',

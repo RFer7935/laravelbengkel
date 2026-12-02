@@ -6,24 +6,61 @@ use App\Exceptions\JournalException;
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
 use App\Models\Expense;
+use App\Services\ExpenseAllocationService;
 use App\Services\ExpenseJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class ExpenseController extends Controller
 {
     protected ExpenseJournalService $expenseJournalService;
 
-    public function __construct(ExpenseJournalService $expenseJournalService)
+    protected ExpenseAllocationService $allocationService;
+
+    public function __construct(ExpenseJournalService $expenseJournalService, ExpenseAllocationService $allocationService)
     {
         $this->expenseJournalService = $expenseJournalService;
+        $this->allocationService = $allocationService;
+    }
+
+    /**
+     * K95c: aturan validasi alokasi. `single` = satu entitas 100% (pemilik/ABC);
+     * `percent` = >=2 entitas dengan persen > 0 (total 100% dicek di ExpenseAllocationService).
+     * Tanpa allocation_mode (klien lama): entity_id opsional, perilaku lama.
+     */
+    private function allocationRules(Request $request): array
+    {
+        $bookable = fn () => Rule::exists('entities', 'id')->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED]);
+        $mode = $request->input('allocation_mode');
+
+        return [
+            'allocation_mode'          => 'nullable|in:single,percent',
+            'entity_id'                => $mode === 'single' ? ['required', $bookable()] : 'nullable|exists:entities,id',
+            'allocations'              => $mode === 'percent' ? 'required|array|min:2' : 'nullable|array',
+            'allocations.*.entity_id'  => ['required', 'distinct', $bookable()],
+            'allocations.*.percent'    => 'required|numeric|gt:0',
+        ];
+    }
+
+    /** Terapkan alokasi sesuai mode; tanpa mode, baris data lama dilengkapi dari entity_id / Dibagi Rata. */
+    private function applyAllocations(Expense $expense, ?string $mode, array $data): void
+    {
+        if ($mode === 'percent') {
+            $this->allocationService->sync($expense, $data['allocations']);
+        } elseif ($mode === 'single') {
+            $this->allocationService->sync($expense, [['entity_id' => $data['entity_id'], 'percent' => 100]]);
+        } else {
+            $expense->allocations()->delete();
+            $this->allocationService->ensure($expense);
+        }
     }
 
     public function index(Request $request): JsonResponse
     {
-        $query = Expense::with(['entity', 'creator']);
+        $query = Expense::with(['entity', 'creator', 'allocations.entity']);
 
         // Filter by date range
         if ($request->filled('date_from')) {
@@ -67,14 +104,17 @@ class ExpenseController extends Controller
                 }
             }],
             'amount'          => 'required|numeric|min:0',
-            'allocation_type' => 'required|string|max:50',
+            'allocation_type' => 'nullable|string|max:50',
             'expense_date'    => 'required|date',
-            'entity_id'       => 'nullable|exists:entities,id',
             'receipt'         => 'nullable|image|max:5120',
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
-        ]);
+        ] + $this->allocationRules($request));
 
+        $mode = $validated['allocation_mode'] ?? null;
+        $allocationData = $validated;
+        unset($validated['allocation_mode'], $validated['allocations']);
+        $validated['allocation_type'] ??= $mode === 'percent' ? 'percent' : 'entity';
         $validated['created_by'] = $request->user()->id;
         $validated['status'] = 'pending';
 
@@ -82,15 +122,20 @@ class ExpenseController extends Controller
             $validated['receipt_image'] = $request->file('receipt')->store('receipts', 'public');
         }
 
-        $expense = Expense::create($validated);
-        $expense->load(['entity', 'creator']);
+        $expense = DB::transaction(function () use ($validated, $mode, $allocationData) {
+            $expense = Expense::create($validated);
+            $this->applyAllocations($expense, $mode, $allocationData);
+
+            return $expense;
+        });
+        $expense->load(['entity', 'creator', 'allocations.entity']);
 
         return response()->json($expense, 201);
     }
 
     public function show(Expense $expense): JsonResponse
     {
-        $expense->load(['entity', 'creator', 'approver']);
+        $expense->load(['entity', 'creator', 'approver', 'allocations.entity']);
         return response()->json($expense);
     }
 
@@ -111,13 +156,31 @@ class ExpenseController extends Controller
             'amount'          => 'numeric|min:0',
             'allocation_type' => 'string|max:50',
             'expense_date'    => 'date',
-            'entity_id'       => 'nullable|exists:entities,id',
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
-        ]);
+        ] + $this->allocationRules($request));
 
-        $expense->update($validated);
-        $expense->load(['entity', 'creator']);
+        $mode = $validated['allocation_mode'] ?? null;
+        $allocationData = $validated;
+        unset($validated['allocation_mode'], $validated['allocations']);
+        if ($mode) {
+            $validated['allocation_type'] = $mode === 'percent' ? 'percent' : 'entity';
+        }
+
+        DB::transaction(function () use ($expense, $validated, $mode, $allocationData) {
+            $expense->update($validated);
+            if ($mode) {
+                $this->applyAllocations($expense, $mode, $allocationData);
+            } elseif (array_key_exists('amount', $validated) || array_key_exists('entity_id', $validated)) {
+                // Nominal / entitas lama berubah tanpa mode baru: hitung ulang dari persentase tersimpan.
+                if (array_key_exists('entity_id', $validated)) {
+                    $this->applyAllocations($expense, null, $allocationData);
+                } else {
+                    $this->allocationService->resync($expense);
+                }
+            }
+        });
+        $expense->load(['entity', 'creator', 'allocations.entity']);
 
         return response()->json($expense);
     }
@@ -153,7 +216,7 @@ class ExpenseController extends Controller
 
             DB::commit();
 
-            $expense->load(['entity', 'creator', 'approver']);
+            $expense->load(['entity', 'creator', 'approver', 'allocations.entity']);
             return response()->json($expense);
         } catch (JournalException $e) {
             DB::rollBack();
@@ -180,17 +243,17 @@ class ExpenseController extends Controller
 
     /**
      * Active entities for OPEX allocation (kasir-readable; avoids the
-     * role-gated /api/warehouse/entities route).
+     * role-gated /api/warehouse/entities route). K95c: pemilik + ABC (bukan SALDO AWAL / legacy).
      */
     public function entities(): JsonResponse
     {
-        return response()->json(Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name']));
+        return response()->json(Entity::active()->bookable()->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED])->get(['id', 'name', 'code', 'kind']));
     }
 
     /**
-     * Get allocation breakdown stats for dashboard.
-     * Returns per-entity totals (read from entity_id, not the entity name
-     * stored in allocation_type) plus the shared ("Dibagi Rata") total.
+     * Get allocation breakdown stats for dashboard (K95c).
+     * Per-entity totals = sum of expense_allocations.amount of approved expenses in the month;
+     * `shared` = total of expenses split across more than one entity.
      */
     public function stats(Request $request): JsonResponse
     {
@@ -200,48 +263,29 @@ class ExpenseController extends Controller
         $startOfMonth = \Carbon\Carbon::create($year, $month, 1)->startOfMonth();
         $endOfMonth = \Carbon\Carbon::create($year, $month, 1)->endOfMonth();
 
-        $expenses = Expense::where('status', 'approved')
+        $expenses = Expense::with('allocations')->where('status', 'approved')
             ->whereBetween('expense_date', [$startOfMonth, $endOfMonth])
             ->get();
-        $entities = Entity::active()->legacy()->byWarehouseCode()->get(['id', 'name', 'created_at']);
+        $entities = Entity::active()->bookable()->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED])->get(['id', 'name']);
 
         $perEntity = [];
         foreach ($entities as $e) {
             $perEntity[$e->id] = ['id' => $e->id, 'name' => $e->name, 'total' => 0.0];
         }
 
-        $nameToId = $entities->pluck('id', 'name')->all();
         $sharedTotal = 0.0;
         $grandTotal = 0.0;
 
         foreach ($expenses as $exp) {
-            $expenseDate = $exp->expense_date ?? $exp->created_at;
-            if ($exp->allocation_type === 'Dibagi Rata') {
-                $eligible = $entities->filter(function ($e) use ($expenseDate) {
-                    $entityCreatedAt = $e->created_at ?: \Carbon\Carbon::minDate();
-                    return \Carbon\Carbon::parse($entityCreatedAt)->lte(\Carbon\Carbon::parse($expenseDate));
-                });
-                $entityCount = max(1, $eligible->count());
-                $share = $exp->amount / $entityCount;
-                foreach ($perEntity as &$pe) {
-                    if (isset($eligible[$pe['id']])) {
-                        $pe['total'] += $share;
-                    }
+            foreach ($exp->allocations as $alloc) {
+                if (isset($perEntity[$alloc->entity_id])) {
+                    $perEntity[$alloc->entity_id]['total'] += (float) $alloc->amount;
                 }
-                unset($pe);
-                $sharedTotal += $exp->amount;
-            } elseif ($exp->allocation_type === 'entity' && $exp->entity_id) {
-                foreach ($perEntity as &$pe) {
-                    if ($pe['id'] == $exp->entity_id) {
-                        $pe['total'] += $exp->amount;
-                    }
-                }
-                unset($pe);
-            } elseif (isset($nameToId[$exp->allocation_type])) {
-                $eid = $nameToId[$exp->allocation_type];
-                $perEntity[$eid]['total'] += $exp->amount;
             }
-            $grandTotal += $exp->amount;
+            if ($exp->allocations->count() > 1) {
+                $sharedTotal += (float) $exp->amount;
+            }
+            $grandTotal += (float) $exp->amount;
         }
 
         $allocData = [];
@@ -254,14 +298,12 @@ class ExpenseController extends Controller
             ];
         }
 
-        $monthName = \Carbon\Carbon::create($year, $month, 1)->format('F');
-
         return response()->json([
             'total'        => round($grandTotal),
             'pending'      => Expense::where('status', 'pending')->count(),
             'allocations'  => $allocData,
             'shared'       => round($sharedTotal),
-            'month_name'   => $monthName,
+            'month_name'   => \Carbon\Carbon::create($year, $month, 1)->format('F'),
             'entity_count' => $entities->count(),
         ]);
     }
