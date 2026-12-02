@@ -272,8 +272,8 @@ class SplitPaymentJournalTest extends TestCase
         $this->assertEquals(0, Sale::count(), 'Sale should not be saved when split parts dont match');
     }
 
-    // === Test 2e: A QRIS part → 422, nothing saved ===
-    public function test_split_payment_with_qris_rejected(): void
+    // === Test 2e: A QRIS part is allowed (K95: QRIS boleh dalam split, dibukukan ke 1-1120 Bank BCA) ===
+    public function test_split_payment_with_qris_is_accepted_and_booked_to_bank(): void
     {
         $product = $this->createProduct(100000, 10);
 
@@ -292,12 +292,18 @@ class SplitPaymentJournalTest extends TestCase
             'bon_status' => 'lunas',
             'split_payments' => [
                 ['method' => 'cash', 'amount' => 100000],
-                ['method' => 'qris', 'amount' => 11000], // QRIS not supported in split
+                ['method' => 'qris', 'amount' => 11000],
             ],
         ]);
 
-        $response->assertStatus(422);
-        $this->assertEquals(0, Sale::count(), 'Sale should not be saved when QRIS part exists');
+        $response->assertCreated();
+        $sale = Sale::first();
+        $this->assertNotNull($sale);
+
+        $journal = JournalEntry::where('reference_type', Sale::class)->where('reference_id', $sale->id)->first();
+        $this->assertNotNull($journal);
+        $this->assertEquals(100000, (float) $this->lineFor($journal, '1-1110')->debit, 'Tunai ke 1-1110');
+        $this->assertEquals(11000, (float) $this->lineFor($journal, '1-1120')->debit, 'QRIS ke 1-1120 Bank BCA');
     }
 
     // === Test 2f: Voiding the split sale reverses each account ===

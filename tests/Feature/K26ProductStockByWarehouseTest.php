@@ -12,7 +12,7 @@ class K26ProductStockByWarehouseTest extends K26SellFromLocationTest
         $r = $this->actingAs($this->user('kasir', $this->w1->id))->getJson('/api/products')->assertOk();
         $row = collect($r->json('data'))->firstWhere('id', $p->id);
         $this->assertEquals(12500, $row['het_price']);
-        $this->assertEquals(5, $row['saleable_stock']);
+        $this->assertEquals(15, $row['saleable_stock']); // K95: kasir melihat stok gabungan semua gudang (LIFO lintas gudang)
         $this->assertEquals([
             ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null],
             ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null],

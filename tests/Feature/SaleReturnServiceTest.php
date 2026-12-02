@@ -194,7 +194,7 @@ class SaleReturnServiceTest extends TestCase
             'received_at' => now()->addDay(),
         ]);
 
-        // Jual 10 unit pakai FIFO service -> ambil batch1 (5), lalu batch2 (5)
+        // Jual 10 unit (LIFO, K95b) -> ambil batch2 (5) dulu, lalu batch1 (5)
         $sale = Sale::create([
             'invoice_number' => 'INV-' . uniqid(),
             'subtotal' => 1000000,
@@ -232,17 +232,17 @@ class SaleReturnServiceTest extends TestCase
         $batch2->refresh();
         $this->assertEquals(0, $batch2->quantity_remaining, 'Batch2 habis setelah jual 5');
 
-        // Retur 6 unit -> kebalikan FIFO: balik ke batch2 dulu (5), lalu batch1 (1)
+        // K95: keluar LIFO (batch2 baru dulu, lalu batch1), retur kebalikannya: batch1 (terakhir keluar) kembali penuh dulu
         $this->returnService->processReturn($sale->id, [
             ['sale_item_id' => $item->id, 'quantity' => 6]
         ], 'Test retur bertahap');
 
         $batch1->refresh();
         $batch2->refresh();
-        // Batch2 (newest) kembali penuh ke 5
-        $this->assertEquals(5, $batch2->quantity_remaining, 'Batch terbaru harus kembali penuh');
-        // Batch1 kembali 1 (5 terjual, 1 dikembalikan)
-        $this->assertEquals(1, $batch1->quantity_remaining, 'Batch lama kembali 1 unit');
+        // Batch1 (lama, keluar terakhir) kembali penuh ke 5
+        $this->assertEquals(5, $batch1->quantity_remaining, 'Batch lama (keluar terakhir) harus kembali penuh');
+        // Batch2 kembali 1 (5 terjual, 1 dikembalikan)
+        $this->assertEquals(1, $batch2->quantity_remaining, 'Batch terbaru kembali 1 unit');
     }
 
     // Test 4: Kedua pasang jurnal balance

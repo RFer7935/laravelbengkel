@@ -173,8 +173,16 @@ class SupplierPaymentTest extends TestCase
         $this->assertNotNull($journal);
         $this->assertJournalBalanced($journal);
 
+        // K95: pembayar default ABC menalangi bon milik pemilik: jurnal pemilik Dr 2-1101 / Cr 2-1400,
+        // jurnal ABC (ic_payer) Dr 1-1260 / Cr kas 1-1110.
         $this->assertEquals(200000, $this->lineFor($journal, '2-1101')->debit);
-        $this->assertEquals(200000, $this->lineFor($journal, '1-1110')->credit);
+        $this->assertEquals(200000, $this->lineFor($journal, '2-1400')->credit);
+        $payerJournal = JournalEntry::where('reference_type', 'ic_payer:' . SupplierPayment::class)
+            ->where('reference_id', $payment->id)->first();
+        $this->assertNotNull($payerJournal);
+        $this->assertJournalBalanced($payerJournal);
+        $this->assertEquals(200000, $this->lineFor($payerJournal, '1-1260')->debit);
+        $this->assertEquals(200000, $this->lineFor($payerJournal, '1-1110')->credit);
 
         $os2 = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
         $this->assertEqualsWithDelta(300000, $os2['outstanding'], 0.01);

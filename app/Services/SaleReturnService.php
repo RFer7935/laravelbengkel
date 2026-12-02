@@ -406,15 +406,14 @@ class SaleReturnService
     }
 
     /**
-     * Kembalikan stok ke batch asal sesuai FIFO (kebalikan urutan keluar).
+     * Kembalikan stok ke batch asal, kebalikan urutan keluar (LIFO sejak K95b: batch yang keluar terakhir kembali dulu).
      */
     protected function returnStockToBatches(
         ReturnItemModel $returnItem,
         SaleItem $saleItem,
         float $returnQty
     ): void {
-        // Dapatkan item batches yang terpakai, urut DESC id (kebalikan FIFO)
-        // FIFO keluar = oldest batch first, so FIFO return = newest batch first
+        // Dapatkan item batches yang terpakai, urut DESC id = kebalikan urutan keluar
         $itemBatches = SaleItemBatch::where('sale_item_id', $saleItem->id)
             ->orderBy('id', 'desc')
             ->get();

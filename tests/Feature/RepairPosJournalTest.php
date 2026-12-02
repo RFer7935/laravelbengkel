@@ -389,7 +389,9 @@ class RepairPosJournalTest extends TestCase
         $sale->update(['status' => Sale::STATUS_COMPLETED]);
         $this->journalService->createForCompletedSale($sale);
 
-        $this->assertEquals(2, JournalEntry::count(), 'WIP + Completion journals');
+        // K95: penjualan kini multi-entitas (jurnal ABC + jurnal tiap pemilik/jasa), jadi hitung jurnal tingkat penjualan saja
+        $this->assertEquals(1, JournalEntry::where('reference_type', SaleJournalService::WIP_REF_TYPE)->where('reference_id', $sale->id)->count(), 'WIP journal');
+        $this->assertEquals(1, JournalEntry::where('reference_type', Sale::class)->where('reference_id', $sale->id)->count(), 'Completion (ABC) journal');
 
         // Completion journal should credit 1-3010 (not 1-2010)
         $completionJournal = JournalEntry::where('reference_type', Sale::class)

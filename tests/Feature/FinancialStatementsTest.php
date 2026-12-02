@@ -614,6 +614,7 @@ class FinancialStatementsTest extends TestCase
             ->whereNull('coa.entity_id')
             ->where('coa.code', 'LIKE', '1-%')
             ->where('coa.type', 'asset')
+            ->where('coa.code', '!=', '1-1260') // K95: piutang antar-entitas dieliminasi di neraca konsolidasi
             ->where('je.entry_date', '<=', $to)
             ->sum(DB::raw('debit - credit'));
         $this->assertEqualsWithDelta($sqlAssets, $bs['total_assets'], 0.01,
