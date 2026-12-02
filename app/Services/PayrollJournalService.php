@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Debt;
+use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\Kasbon;
 use App\Models\Payroll;
@@ -57,6 +58,7 @@ class PayrollJournalService
         }
 
         $entry = [
+            'entity_id'      => Entity::abc()->id,
             'reference_type' => Kasbon::class,
             'reference_id'   => $kasbon->id,
             'entry_date'     => $this->formatDate($kasbon->approved_at),
@@ -92,6 +94,7 @@ class PayrollJournalService
         }
 
         $entry = [
+            'entity_id'      => Entity::abc()->id,
             'reference_type' => Debt::class,
             'reference_id'   => $debt->id,
             'entry_date'     => $this->formatDate($debt->start_date),
@@ -151,6 +154,7 @@ class PayrollJournalService
         $postingPeriod = $paidAt ? $paidAt->format('Y-m') : now()->format('Y-m');
 
         $entry = [
+            'entity_id'      => Entity::abc()->id,
             'reference_type' => Payroll::class,
             'reference_id'   => $payroll->id,
             'entry_date'     => $entryDate,

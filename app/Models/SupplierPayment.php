@@ -12,6 +12,7 @@ class SupplierPayment extends Model
         'amount',
         'paid_at',
         'account_code',
+        'payer_entity_id',
         'notes',
         'created_by',
     ];
