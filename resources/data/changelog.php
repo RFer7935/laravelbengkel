@@ -7,6 +7,11 @@ return [
         'date' => '2026-12-03',
         'items' => [
             'Pemotongan stok kini LIFO lintas gudang: barang masuk terbaru terjual lebih dulu, stok saldo awal paling akhir.',
+            'Pembukuan kini per entitas NPWP (MISYANTO, BILIAM, DANIEL) plus ENTITAS ABC untuk kas kasir, jasa, gaji, dan piutang pelanggan; stok saldo awal sebelum 2027 dibukukan terpisah.',
+            'Penjualan kasir dicatat di ENTITAS ABC dan otomatis menimbulkan piutang/utang antar entitas ke pemilik barang (dasar harga jual atau HPP, dipilih di Pengaturan Pajak); pembayaran hutang supplier bisa dipilih dibayar dari entitas mana.',
+            'Pengeluaran (OPEX) bisa dibebankan ke satu entitas (100%) atau dibagi persen antar entitas; Laporan Keuangan bisa difilter per entitas.',
+            'Bon masuk wajib memilih Entitas Faktur (pemilik NPWP) dan gudang tujuan; stok masuk, keluar, dan opname menanyakan pemilik stok serta pilihan memakai atau melewati stok saldo awal.',
+            'Laporan baru Mutasi per Entitas: stok masuk/keluar/sisa per pemilik NPWP, saldo awal, dan posisi Entitas ABC, bisa diunduh Excel/CSV.',
         ],
     ],
     [
