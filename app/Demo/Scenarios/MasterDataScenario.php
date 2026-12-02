@@ -41,7 +41,8 @@ class MasterDataScenario implements Scenario
      */
     protected function createWarehouses(DemoContext $ctx): void
     {
-        $entities = DB::table('entities')->get();
+        // K95: hanya entitas gudang lama (kind legacy); entitas pemilik/ABC/SALDO-AWAL bukan gudang fisik.
+        $entities = DB::table('entities')->where('kind', 'legacy')->orderBy('id')->get();
 
         foreach ($entities as $i => $entity) {
             // Use entity name directly (entities are named 'Gudang A', 'Gudang B', 'Gudang C')
