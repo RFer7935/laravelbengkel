@@ -123,6 +123,11 @@ class Product extends Model
                 ? (float) ($ctxSums[$warehouse->id] ?? 0)
                 : (float) $batches->where('warehouse_id', $warehouse->id)->sum('quantity_remaining');
 
+            // Gudang nonaktif disembunyikan, kecuali masih menyimpan stok (tampil bertanda).
+            if (! $warehouse->is_active && $pcs <= 0) {
+                continue;
+            }
+
             // Compute qty + remainder for each applicable container unit
             $conversionEntries = [];
             foreach ($conversions as $conv) {
@@ -143,7 +148,7 @@ class Product extends Model
             $result[] = [
                 'warehouse_id' => $warehouse->id,
                 'entity_id'   => $warehouse->entity_id, // kompatibilitas lama saja (bisa NULL); UI mencocokkan lewat warehouse_id
-                'entity_name' => $warehouse->name,
+                'entity_name' => $warehouse->name . ($warehouse->is_active ? '' : ' (nonaktif)'),
                 'pcs'         => $pcs,             // backward-compat alias for base_qty
                 'base_qty'    => $pcs,
                 'base_unit'   => $baseUnitName,

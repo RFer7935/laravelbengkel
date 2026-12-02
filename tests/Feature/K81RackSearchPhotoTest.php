@@ -49,12 +49,28 @@ class K81RackSearchPhotoTest extends K26SellFromLocationTest
         ProductRack::create(['product_id' => $p->id, 'warehouse_id' => $this->w1->id, 'rack_location_id' => $r->id]);
 
         $row = $this->actingAs($this->user('super_admin', null))->getJson('/api/warehouse/search-products?ids[]=' . $p->id)->assertOk()->json()[0];
-        $by = array_column($row['stock_breakdown'], null, 'entity_id');
-        $this->assertSame('https://x.test/rak1.jpg', $by[$this->w1->entity_id]['image_url']);
-        $this->assertNull($by[$w3->entity_id]['image_url']);
-        $this->assertNull($by[$w3->entity_id]['rack_code']);
+        // K95: kunci per warehouse_id (w1 & w2 satu entitas, jadi entity_id tak unik).
+        $by = array_column($row['stock_breakdown'], null, 'warehouse_id');
+        $this->assertSame('https://x.test/rak1.jpg', $by[$this->w1->id]['image_url']);
+        $this->assertNull($by[$w3->id]['image_url']);
+        $this->assertNull($by[$w3->id]['rack_code']);
 
         $wh = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
         $this->assertStringNotContainsString('p.rack_image || p.image_url', $wh);
+    }
+
+    public function test_breakdown_hides_inactive_warehouse_unless_it_holds_stock(): void
+    {
+        $w3 = $this->otherWarehouse();
+        $w3->update(['is_active' => false]);
+        $p = $this->product([$this->w1->id => 5]);
+        $u = $this->user('super_admin', null);
+
+        $rows = $this->actingAs($u)->getJson('/api/warehouse/search-products?ids[]=' . $p->id)->assertOk()->json()[0]['stock_breakdown'];
+        $this->assertNotContains($w3->id, array_column($rows, 'warehouse_id'));
+
+        \App\Models\StockBatch::where('product_id', $p->id)->update(['warehouse_id' => $w3->id]);
+        $by = array_column($this->actingAs($u)->getJson('/api/warehouse/search-products?ids[]=' . $p->id)->json()[0]['stock_breakdown'], null, 'warehouse_id');
+        $this->assertStringEndsWith('(nonaktif)', $by[$w3->id]['entity_name']);
     }
 }
