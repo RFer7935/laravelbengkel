@@ -91,11 +91,11 @@ class ExpenseJournalService
             $label = $this->expenseLabel($expense);
 
             // K95d: kas fisik selalu keluar dari ABC. Beban entitas lain ditalangi ABC (piutang/utang antar entitas).
+            // Hanya pemilik NPWP (kind owner) yang ditalangi; ABC sendiri / entitas lama tetap Dr beban / Cr kas di entitasnya.
             $beneficiary = $alloc->entity_id ? Entity::find($alloc->entity_id) : null;
-            $abc = Entity::abc();
-            if ($beneficiary && $beneficiary->id !== $abc->id) {
+            if ($beneficiary && $beneficiary->kind === Entity::KIND_OWNER) {
                 $created = app(IntercompanyService::class)->settle(
-                    $abc, $beneficiary, $amount, $refType, (int) $refId,
+                    Entity::abc(), $beneficiary, $amount, $refType, (int) $refId,
                     Carbon::parse($entryDate), 'Pengeluaran ' . $label, $accountCode, '1-1110', $createdBy
                 );
                 $first ??= $created;
@@ -103,7 +103,7 @@ class ExpenseJournalService
             }
 
             $entry = [
-                'entity_id'      => $abc->id,
+                'entity_id'      => (int) $alloc->entity_id,
                 'reference_type' => $refType,
                 'reference_id'   => $refId,
                 'entry_date'     => $entryDate,

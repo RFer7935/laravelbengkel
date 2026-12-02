@@ -606,7 +606,8 @@ class LedgerReportsFromJournalTest extends TestCase
             ->first();
 
         $this->assertNotNull($journalEntry, 'Journal entry should be created for sale');
-        $this->assertNull($journalEntry->entity_id, 'Sale journal should have entity_id=NULL (problem condition)');
+        // K95d: jurnal penjualan kasir selalu milik ENTITAS ABC (tidak lagi NULL)
+        $this->assertSame(\App\Models\Entity::abc()->id, (int) $journalEntry->entity_id, 'Sale journal should belong to ENTITAS ABC');
 
         // Test 1: Consolidated trial balance reflects journal entries
         $trialResponse = $this->getJson('/api/accounting/trial-balance');

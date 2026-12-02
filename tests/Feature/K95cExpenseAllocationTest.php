@@ -79,7 +79,8 @@ class K95cExpenseAllocationTest extends TestCase
         ])->assertCreated()->json('id');
         $this->approve($id);
 
-        $entries = JournalEntry::with('lines')->where('description', 'like', 'Pengeluaran%')->get()->keyBy('entity_id');
+        // K95g: sisi pemilik saja (jurnal talangan ABC bereferensi ic_payer:*)
+        $entries = JournalEntry::with('lines')->where('description', 'like', 'Pengeluaran%')->where('reference_type', 'not like', 'ic_payer:%')->get()->keyBy('entity_id');
         $this->assertCount(3, $entries);
         $this->assertEquals(150000, $entries[$this->msy->id]->lines->sum('debit'));
         $this->assertEquals(90000, $entries[$this->blm->id]->lines->sum('debit'));
@@ -145,7 +146,9 @@ class K95cExpenseAllocationTest extends TestCase
         $bs = $this->actingAs($this->admin)
             ->getJson("/api/financial-statements/balance-sheet?to={$to}&entity_id={$this->msy->id}")
             ->assertOk()->json();
-        $this->assertEqualsWithDelta(-180000, $bs['total_assets'], 0.01); // kas keluar bagian MSY saja
+        // K95g: kas keluar dari ABC; MSY hanya berutang antar-entitas ke ABC (2-1400)
+        $this->assertEqualsWithDelta(0, $bs['total_assets'], 0.01);
+        $this->assertEqualsWithDelta(180000, $bs['total_liabilities'], 0.01);
     }
 
     public function test_profit_loss_per_entity_opex_uses_allocations(): void
