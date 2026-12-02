@@ -86,6 +86,43 @@ class StockAdjustmentJournalService
         return $this->journalService->createEntry($entry, $lines);
     }
 
+    /**
+     * K95g: satu jurnal per PEMILIK batch (entity_id = stock_batches.entity_id), bukan entitas gudang.
+     * Jurnal pemilik pertama memakai referensi asli; berikutnya "<referensi>:own<entityId>" (referensi unik).
+     *
+     * @param array<int,float> $inByOwner  entity_id => nilai surplus
+     * @param array<int,float> $outByOwner entity_id => nilai shortage
+     * @return JournalEntry|null jurnal pertama, null bila tidak ada nilai
+     */
+    public function postByOwner(
+        string $referenceType,
+        int $referenceId,
+        array $inByOwner,
+        array $outByOwner,
+        string $date,
+        ?int $userId,
+        string $description
+    ): ?JournalEntry {
+        $owners = array_unique(array_merge(array_keys($inByOwner), array_keys($outByOwner)));
+        sort($owners);
+        $first = null;
+        foreach ($owners as $ownerId) {
+            $entry = $this->post(
+                $first ? $referenceType . ':own' . $ownerId : $referenceType,
+                $referenceId,
+                (float) ($inByOwner[$ownerId] ?? 0),
+                (float) ($outByOwner[$ownerId] ?? 0),
+                $date,
+                (int) $ownerId,
+                $userId,
+                $description
+            );
+            $first ??= $entry;
+        }
+
+        return $first;
+    }
+
     protected function dLine(string $code, float $amount, string $memo, int $sort): array
     {
         return [

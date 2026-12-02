@@ -1572,8 +1572,8 @@ class WarehouseController extends Controller
 
             $userId = Auth::id();
             $count  = 0;
-            $totalValueIn = 0.0;
-            $totalValueOut = 0.0;
+            $inByOwner = [];
+            $outByOwner = [];
 
             // Resolve warehouse_id: body > session > entity_id lookup > default
             $warehouseId = $request->warehouse_id
@@ -1603,8 +1603,8 @@ class WarehouseController extends Controller
 
                 // capture value from applyOpnameStockDelta for journaling
                 $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $adj['entity_id'] ?? $request->entity_id, null, isset($adj['unit_cost']) ? (float) $adj['unit_cost'] : null, $this->openingMode($request), null, $opname);
-                $totalValueIn += $result['in'];
-                $totalValueOut += $result['out'];
+                $inByOwner = $this->mergeByOwner($inByOwner, $result['inBy']);
+                $outByOwner = $this->mergeByOwner($outByOwner, $result['outBy']);
 
                 // PhysicalStockLog - dev feature (Revisi #36, #41)
                 if ($diff > 0) {
@@ -1660,14 +1660,14 @@ class WarehouseController extends Controller
             }
 
             // Journal: one entry per opname, summing all surplus/shortage values
-            if ($totalValueIn > 0 || $totalValueOut > 0) {
-                $this->stockAdjustmentJournalService->post(
+            // K95g: satu jurnal per pemilik batch, bukan entitas gudang.
+            if ($inByOwner || $outByOwner) {
+                $this->stockAdjustmentJournalService->postByOwner(
                     StockOpname::class,
                     $opname->id,
-                    round($totalValueIn, 2),
-                    round($totalValueOut, 2),
+                    $inByOwner,
+                    $outByOwner,
                     $opname->opname_date?->format('Y-m-d') ?? now()->format('Y-m-d'),
-                    $entityId,
                     $userId,
                     $request->notes ?? 'Stock opname'
                 );
@@ -1710,6 +1710,8 @@ class WarehouseController extends Controller
     {
         $valueIn = 0.0;
         $valueOut = 0.0;
+        $inBy = [];
+        $outBy = [];
 
         if ($diff > 0) {
             // Surplus: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
@@ -1762,12 +1764,13 @@ class WarehouseController extends Controller
                 'received_at'        => now(),
             ]);
             BatchMovement::record($batch, $diff, 'in_opname', $ref);
+            $inBy = [(int) $batch->entity_id => $valueIn];
         } elseif ($diff < 0) {
             // Shortage: LIFO (K95b), dibatasi ke gudang bila diberikan
-            $valueOut = $this->removeStock($product, abs($diff), $warehouseId, $openingMode, 'opname', $ref);
+            [$valueOut, $outBy] = $this->removeStock($product, abs($diff), $warehouseId, $openingMode, 'opname', $ref);
         }
 
-        return ['in' => $valueIn, 'out' => $valueOut];
+        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy];
     }
 
     // ── GET: daftar riwayat stock opname ──
@@ -1863,18 +1866,15 @@ class WarehouseController extends Controller
             $newPhysical = (float) $request->physical_stock;
             $diff = $newPhysical - $currentSystemStock;
 
-            $valueIn = 0.0;
-            $valueOut = 0.0;
-            $entityId = null;
+            $inBy = [];
+            $outBy = [];
 
             if (abs($diff) >= 0.0001) {
-                $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
-                $entityId = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
                 // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
                 // Surplus koreksi tetap punya gudang: gudang opname asal.
                 $result = $this->applyOpnameStockDelta($product, $diff, null, null, null, null, $this->openingMode($request), $item->opname->warehouse_id, $item->opname);
-                $valueIn = $result['in'];
-                $valueOut = $result['out'];
+                $inBy = $result['inBy'];
+                $outBy = $result['outBy'];
             }
 
             $correction = StockOpnameItem::create([
@@ -1888,14 +1888,13 @@ class WarehouseController extends Controller
             ]);
 
             // Journal: only if there's a value change
-            if (($valueIn > 0 || $valueOut > 0) && $entityId) {
-                $this->stockAdjustmentJournalService->post(
+            if ($inBy || $outBy) {
+                $this->stockAdjustmentJournalService->postByOwner(
                     StockOpnameItem::class,
                     $correction->id,
-                    $valueIn,
-                    $valueOut,
+                    $inBy,
+                    $outBy,
                     now()->format('Y-m-d'),
-                    $entityId,
                     Auth::id(),
                     $request->notes ?? "Koreksi opname dari baris #{$item->id}"
                 );
@@ -2376,7 +2375,7 @@ class WarehouseController extends Controller
                 'transfer' => $this->executeStockTransfer($product, $qty, $request, $user),
                 'opname' => $this->executeStockOpnameSingle($product, $qty, $request, $user),
                 'move_rack' => $this->executeMoveRack($product, $request, $user),
-                default => ['in' => 0.0, 'out' => 0.0],
+                default => ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => []],
             };
 
             // Journal for stock additions/removals (not transfer/move_rack — same business, no ledger impact)
@@ -2397,13 +2396,12 @@ class WarehouseController extends Controller
                     'user_id'        => $user?->id,
                 ]);
 
-                $this->stockAdjustmentJournalService->post(
+                $this->stockAdjustmentJournalService->postByOwner(
                     PhysicalStockLog::class,
                     $log->id,
-                    $result['in'],
-                    $result['out'],
+                    $result['inBy'] ?? [],
+                    $result['outBy'] ?? [],
                     now()->format('Y-m-d'),
-                    $entityId,
                     $user?->id,
                     $request->notes ?? 'Pergerakan stok: ' . $request->type
                 );
@@ -2462,6 +2460,7 @@ class WarehouseController extends Controller
             'stock'      => 'required|numeric|min:0',
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'entity_id'  => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
+            'owner_entity_id' => 'nullable|exists:entities,id', // K95g: pemilik batch surplus (owner|SALDO-AWAL), tidak mengubah mode gudang
             'reason'     => 'nullable|string|max:500',
             'opening_mode' => 'nullable|in:auto,opening_first,skip_opening',
         ]);
@@ -2499,6 +2498,8 @@ class WarehouseController extends Controller
             $diff = $newStock - $currentStock;
             $valueIn = 0.0;
             $valueOut = 0.0;
+            $inBy = [];
+            $outBy = [];
 
             if (abs($diff) < 0.0001) {
                 DB::commit();
@@ -2526,7 +2527,7 @@ class WarehouseController extends Controller
                 // session ?? gudang pertama).
                 $newBatch = StockBatch::create([
                     'product_id'         => $product->id,
-                    'entity_id'          => $this->resolveBatchOwnerId($product, $request->entity_id),
+                    'entity_id'          => $this->resolveBatchOwnerId($product, $request->owner_entity_id),
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
                     'purchase_price'     => $purchasePrice,
@@ -2537,10 +2538,11 @@ class WarehouseController extends Controller
                     'received_at'        => now(),
                 ]);
                 BatchMovement::record($newBatch, $diff, 'in_adjust', $product);
+                $inBy = [(int) $newBatch->entity_id => $valueIn];
             } else {
                 // Shortage: LIFO (K95b). Mode A restricts to the named warehouse;
                 // Mode B spans all of the product's batches.
-                $valueOut = $this->removeStock($product, abs($diff), $isWarehouseScoped ? $warehouseId : null, $this->openingMode($request), 'adjust', $product);
+                [$valueOut, $outBy] = $this->removeStock($product, abs($diff), $isWarehouseScoped ? $warehouseId : null, $this->openingMode($request), 'adjust', $product);
             }
 
             AuditLog::create([
@@ -2575,13 +2577,12 @@ class WarehouseController extends Controller
                     'user_id'        => $user?->id,
                 ]);
 
-                $this->stockAdjustmentJournalService->post(
+                $this->stockAdjustmentJournalService->postByOwner(
                     PhysicalStockLog::class,
                     $log->id,
-                    $valueIn,
-                    $valueOut,
+                    $inBy,
+                    $outBy,
                     now()->format('Y-m-d'),
-                    (int) $entityId,
                     $user?->id,
                     $request->reason ?? 'Penyesuaian stok'
                 );
@@ -2634,6 +2635,7 @@ class WarehouseController extends Controller
             'received_at'        => now(),
         ]);
         BatchMovement::record($batch, $qty, 'in_stock', $product);
+        $valueIn = round($qty * $unitCost, 2);
 
         if ($request->to_rack_id) {
             $product->rack_location_id = $request->to_rack_id; // legacy
@@ -2653,7 +2655,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => round($qty * $unitCost, 2), 'out' => 0.0];
+        return ['in' => $valueIn, 'out' => 0.0, 'inBy' => [(int) $batch->entity_id => $valueIn], 'outBy' => []];
     }
 
     private function executeStockOut(Product $product, float $qty, Request $request, $user): array
@@ -2664,7 +2666,7 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
 
-        $valueOut = $this->removeStock($product, $qty, $warehouseId, $this->openingMode($request), 'out', $product);
+        [$valueOut, $outBy] = $this->removeStock($product, $qty, $warehouseId, $this->openingMode($request), 'out', $product);
 
         AuditLog::create([
             'user_id' => $user?->id, 'action' => 'Item Keluar', 'module' => 'Warehouse',
@@ -2673,7 +2675,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => 0.0, 'out' => $valueOut];
+        return ['in' => 0.0, 'out' => $valueOut, 'inBy' => [], 'outBy' => $outBy];
     }
 
     private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
@@ -2770,11 +2772,13 @@ class WarehouseController extends Controller
         $diff = $actualQty - $currentStock;
 
         if (abs($diff) < 0.0001) {
-            return ['in' => 0.0, 'out' => 0.0];
+            return ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => []];
         }
 
         $valueIn = 0.0;
         $valueOut = 0.0;
+        $inBy = [];
+        $outBy = [];
 
         if ($diff > 0) {
             // Surplus opname: gunakan unit_cost batch terakhir yang diketahui sebagai perkiraan terbaik.
@@ -2801,8 +2805,9 @@ class WarehouseController extends Controller
                 'received_at'        => now(),
             ]);
             BatchMovement::record($newBatch, $diff, 'in_opname', $product);
+            $inBy = [(int) $newBatch->entity_id => $valueIn];
         } else {
-            $valueOut = $this->removeStock($product, abs($diff), $warehouseId, $this->openingMode($request), 'opname', $product);
+            [$valueOut, $outBy] = $this->removeStock($product, abs($diff), $warehouseId, $this->openingMode($request), 'opname', $product);
         }
 
         AuditLog::create([
@@ -2813,7 +2818,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => $valueIn, 'out' => $valueOut];
+        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy];
     }
 
     private function executeMoveRack(Product $product, Request $request, $user): void
@@ -4216,14 +4221,26 @@ class WarehouseController extends Controller
      * K95b: keluarkan stok LIFO (opsional dibatasi gudang). Mode skip_opening lebih dulu
      * menghabiskan sisa batch saldo awal (log + jurnal penyesuaian). Mengembalikan nilai HPP keluar.
      */
-    private function removeStock(Product $product, float $qty, ?int $warehouseId, string $mode, string $type, $ref = null): float
+    private function removeStock(Product $product, float $qty, ?int $warehouseId, string $mode, string $type, $ref = null): array
     {
         if ($mode === 'skip_opening') {
             $this->exhaustOpening($product, $warehouseId, Auth::id());
         }
         $fifo = app(FifoStockService::class);
+        $slices = $fifo->consumeBatches($product->id, $qty, $warehouseId, $mode, null, $type, $ref);
 
-        return $fifo->valueOf($fifo->consumeBatches($product->id, $qty, $warehouseId, $mode, null, $type, $ref));
+        // K95g: [nilai total, nilai per pemilik batch] untuk jurnal per pemilik.
+        return [$fifo->valueOf($slices), $fifo->valueByOwner($slices)];
+    }
+
+    /** K95g: jumlahkan peta entity_id => nilai. */
+    private function mergeByOwner(array $acc, array $add): array
+    {
+        foreach ($add as $id => $v) {
+            $acc[$id] = round(($acc[$id] ?? 0) + $v, 2);
+        }
+
+        return $acc;
     }
 
     /** K95b: nolkan sisa saldo awal produk, catat opening_exhausted + jurnal selisih persediaan. */

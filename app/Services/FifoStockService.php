@@ -151,6 +151,17 @@ class FifoStockService
         return round(array_sum(array_map(fn ($s) => round($s['qty'] * $s['unit_hpp'], 2), $slices)), 2);
     }
 
+    /** K95g: nilai persediaan hasil consumeBatches dipecah per pemilik batch (entity_id => nilai). */
+    public function valueByOwner(array $slices): array
+    {
+        $by = [];
+        foreach ($slices as $s) {
+            $by[(int) $s['batch']->entity_id] = round(($by[(int) $s['batch']->entity_id] ?? 0) + round($s['qty'] * $s['unit_hpp'], 2), 2);
+        }
+
+        return $by;
+    }
+
     /**
      * Nolkan sisa semua batch saldo awal sebuah produk (mode skip_opening).
      * Pemanggil wajib membuat log + jurnal dari nilai yang dikembalikan.
