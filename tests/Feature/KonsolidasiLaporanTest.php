@@ -47,8 +47,8 @@ class KonsolidasiLaporanTest extends TestCase
 
         $this->seed(ChartOfAccountsPdfSeeder::class);
 
-        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true]);
-        $this->gudang2 = Entity::create(['name' => 'Gudang B', 'is_active' => true]);
+        $this->gudang1 = Entity::create(['name' => 'Gudang A', 'is_active' => true, 'kind' => 'owner']);
+        $this->gudang2 = Entity::create(['name' => 'Gudang B', 'is_active' => true, 'kind' => 'owner']);
 
         $this->supplier = Supplier::create([
             'name' => 'Supplier Test',
@@ -563,7 +563,7 @@ class KonsolidasiLaporanTest extends TestCase
 
         // Verify internal_breakdown exists
         $this->assertArrayHasKey('internal_breakdown', $data);
-        $this->assertCount(2, $data['internal_breakdown'], 'Harus ada 2 entitas');
+        $this->assertCount(\App\Models\Entity::bookable()->count(), $data['internal_breakdown'], 'Harus ada semua entitas pembukuan');
 
         // Verify each internal breakdown has disclaimer
         foreach ($data['internal_breakdown'] as $breakdown) {

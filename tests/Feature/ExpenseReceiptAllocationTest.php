@@ -170,13 +170,18 @@ class ExpenseReceiptAllocationTest extends TestCase
         $role = Role::where('name', 'kasir')->first();
         $user = User::factory()->create(['role_id' => $role->id]);
 
-        Entity::create(['name' => 'Gudang A', 'is_active' => true]);
-        Entity::create(['name' => 'Gudang B', 'is_active' => false]);
+        Entity::create(['name' => 'Pemilik Aktif', 'is_active' => true, 'kind' => 'owner']);
+        Entity::create(['name' => 'Pemilik Nonaktif', 'is_active' => false, 'kind' => 'owner']);
+        Entity::create(['name' => 'Gudang Lama', 'is_active' => true]); // legacy: tidak ditawarkan
 
         $response = $this->actingAs($user)->get('/api/expenses/entities');
 
         $response->assertOk();
-        $response->assertJsonCount(1); // Only active entities
-        $response->assertJsonPath('0.name', 'Gudang A');
+        $names = collect($response->json())->pluck('name');
+        $this->assertTrue($names->contains('Pemilik Aktif'));
+        $this->assertFalse($names->contains('Pemilik Nonaktif'));
+        $this->assertFalse($names->contains('Gudang Lama'));
+        $this->assertFalse($names->contains('SALDO AWAL (<2027)'));
+        $this->assertTrue($names->contains('ENTITAS ABC'));
     }
 }

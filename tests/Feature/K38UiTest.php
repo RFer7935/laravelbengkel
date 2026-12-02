@@ -43,7 +43,6 @@ class K38UiTest extends K26SellFromLocationTest
         $this->assertSame($want, collect($this->actingAs($u)->getJson('/api/warehouse/entities')->assertOk()->json())->pluck('name')->all());
         $this->assertSame($want, collect($this->actingAs($u)->getJson('/api/warehouse/active-entity')->assertOk()->json('warehouses'))->pluck('name')->all());
         $this->assertSame($want, collect($this->actingAs($u)->getJson('/api/warehouses')->assertOk()->json())->pluck('name')->all());
-        $this->assertSame($want, collect($this->actingAs($u)->getJson('/api/expenses/entities')->assertOk()->json())->pluck('name')->all());
     }
 
     public function test_warehouse_dashboard_has_grid_list_toggle_and_search_returns_het(): void

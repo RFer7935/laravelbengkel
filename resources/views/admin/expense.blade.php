@@ -156,13 +156,18 @@
         }
 
         // ========== A2: edit alokasi inline ==========
-        // Jurnal membaca entity_id, bukan allocation_type. Kolom alokasi sengaja TIDAK
-        // memakai data-field generik (yang hanya mengirim satu field, dan fill-down/tempel
-        // bisa menulis nama gudang ke allocation_type). Handler ini mengirim allocation_type
-        // + entity_id sekaligus, sama seperti form pengajuan: gudang -> 'entity' + id,
-        // Dibagi Rata -> 'Dibagi Rata' + entity_id null.
+        // Jurnal membaca expense_allocations. Kolom alokasi sengaja TIDAK memakai data-field
+        // generik (yang hanya mengirim satu field, dan fill-down/tempel bisa menulis nama
+        // entitas ke allocation_type). Handler ini mengirim allocation_mode + entity_id.
+        // K95c: label alokasi: "A 50% · B 30%" bila dibagi persen, nama entitas bila 100%.
+        function allocationLabel(exp) {
+            const al = exp.allocations || [];
+            if (al.length > 1) return al.map(a => `${(a.entity && a.entity.name) || 'Entitas'} ${parseFloat(a.percent)}%`).join(' · ');
+            if (al.length === 1 && al[0].entity) return al[0].entity.name;
+            return exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
+        }
         function allocationCellValue(exp) {
-            if (exp.allocation_type === 'Dibagi Rata') return 'Dibagi Rata';
+            if ((exp.allocations || []).length > 1 || exp.allocation_type === 'Dibagi Rata') return 'percent';
             return exp.entity_id ? String(exp.entity_id) : '';
         }
         function firstApiError(data, fallback) {
@@ -184,11 +189,8 @@
                 getValue: () => td.dataset.value || '',
                 onSave: async (val) => {
                     if (!val) throw { message: 'Pilih alokasi.' };
-                    const shared = val === 'Dibagi Rata';
-                    const body = {
-                        allocation_type: shared ? 'Dibagi Rata' : 'entity',
-                        entity_id: shared ? null : parseInt(val, 10),
-                    };
+                    // K95c: edit inline = satu entitas 100%; bagi persen hanya lewat form pengajuan.
+                    const body = { allocation_mode: 'single', entity_id: parseInt(val, 10) };
                     const res = await fetch(`/api/expenses/${exp.id}`, {
                         method: 'PUT',
                         headers: csrfHeaders(),
@@ -302,7 +304,7 @@
                     pendingCountVal++;
                 }
 
-                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
+                const allocLabel = allocationLabel(exp);
                 const rawDate = exp.expense_date ? String(exp.expense_date).split(/[T ]/)[0] : '';
                 const dateDisplay = rawDate ? formatDateDisplay(rawDate) : 'Hari ini';
 
@@ -445,7 +447,7 @@
             const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
             const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
                 exp.expense_date || exp.created_at || '', exp.description, exp.category,
-                exp.allocation_type, exp.amount, exp.status,
+                allocationLabel(exp), exp.amount, exp.status,
             ]);
             TableRowTools.copyRowsTSV(
                 ['Tanggal', 'Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
@@ -457,15 +459,12 @@
         // the global data-editable mechanism. Server still re-checks status===pending
         // on every save (see ExpenseController::update). ==========
 
-        let expenseAllocationOptions = [
-            { value: 'Dibagi Rata', label: 'Dibagi Rata' },
-        ];
+        let expenseAllocationOptions = [];
         async function loadAllocationOptions() {
             try {
                 const res = await fetch('/api/expenses/entities', { headers: csrfHeaders() });
                 const entities = await res.json();
                 expenseAllocationOptions = entities.map(e => ({ value: String(e.id), label: e.name }));
-                expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
             } catch (e) {
                 console.error('loadAllocationOptions error:', e);
             }

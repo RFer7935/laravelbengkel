@@ -28,33 +28,35 @@ class K16aOpexAllocationTest extends TestCase
         ]);
     }
 
-    public function test_dibagi_rata_splits_only_entities_existing_on_expense_date()
+    /** K95c: statistik per entitas dibaca dari expense_allocations (bukan dibagi rata gudang). */
+    public function test_stats_read_allocation_amounts_per_entity()
     {
         Auth::login($this->admin);
 
-        Entity::create(['name' => 'A', 'created_at' => '2024-01-01']);
-        Entity::create(['name' => 'B', 'created_at' => '2024-01-01']);
-        Entity::create(['name' => 'C', 'created_at' => '2024-06-15']);
+        $msy = Entity::where('code', 'MSY')->first();
+        $blm = Entity::where('code', 'BLM')->first();
 
-        Expense::create([
+        $expense = Expense::create([
             'description' => 'Test OPEX',
-            'amount' => 19000000,
-            'category' => 'Lain-lain',
+            'amount' => 1000000,
+            'category' => 'Lainnya',
             'status' => 'approved',
-            'allocation_type' => 'Dibagi Rata',
+            'allocation_type' => 'percent',
             'expense_date' => '2024-05-01',
-            'entity_id' => null,
             'created_by' => $this->admin->id,
         ]);
+        app(\App\Services\ExpenseAllocationService::class)->sync($expense, [
+            ['entity_id' => $msy->id, 'percent' => 60],
+            ['entity_id' => $blm->id, 'percent' => 40],
+        ]);
 
-        $response = $this->getJson('/api/expenses/stats?month=5&year=2024');
-        $response->assertOk();
-        $data = $response->json();
-
+        $data = $this->getJson('/api/expenses/stats?month=5&year=2024')->assertOk()->json();
         $allocs = collect($data['allocations']);
-        $aC = $allocs->firstWhere('name', 'C');
 
-        $this->assertEquals(0, $aC['total'], 'Entity C (created after expense) should not receive a share');
-        $this->assertEquals(3, $data['entity_count']);
+        $this->assertEquals(600000, $allocs->firstWhere('id', $msy->id)['total']);
+        $this->assertEquals(400000, $allocs->firstWhere('id', $blm->id)['total']);
+        $this->assertEquals(0, $allocs->firstWhere('id', Entity::where('code', 'DNL')->first()->id)['total']);
+        $this->assertEquals(1000000, $data['shared']);
+        $this->assertEquals(4, $data['entity_count']); // 3 pemilik + ABC
     }
 }

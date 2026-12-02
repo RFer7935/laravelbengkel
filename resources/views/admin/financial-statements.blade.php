@@ -34,6 +34,12 @@
                         <span>Sampai:</span>
                         <input type="date" id="fs-to" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
                     </label>
+                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span>Entitas:</span>
+                        <select id="fs-entity" onchange="loadActiveTab()" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                            <option value="">Konsolidasi</option>
+                        </select>
+                    </label>
                     <button type="button" onclick="loadActiveTab()" class="bg-emerald-600 text-white px-4 py-1.5 max-lg:min-h-8 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Terapkan</button>
                     <span id="fs-period-text" class="text-xs text-slate-400 font-medium"></span>
                 </div>
@@ -298,6 +304,8 @@
             const to = document.getElementById('fs-to')?.value;
             if (from) params.append('from', from);
             if (to) params.append('to', to);
+            const entity = document.getElementById('fs-entity')?.value;
+            if (entity) params.append('entity_id', entity);
             const p = params.toString();
 
             if (currentTab === 'balance-sheet') await loadBalanceSheet(p);
@@ -440,8 +448,26 @@
             document.getElementById('fs-from').value = p(firstDay);
             document.getElementById('fs-to').value = p(today);
 
+            loadEntityOptions();
             loadActiveTab();
         });
+
+        // K95c: pilihan entitas pembukuan (pemilik, ABC, saldo awal); kosong = konsolidasi.
+        async function loadEntityOptions() {
+            try {
+                const res = await fetch('/api/entities/bookable', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const sel = document.getElementById('fs-entity');
+                (await res.json()).forEach(e => {
+                    const o = document.createElement('option');
+                    o.value = e.id;
+                    o.textContent = e.name;
+                    sel.appendChild(o);
+                });
+            } catch (e) {
+                console.error('Entity options load fail:', e);
+            }
+        }
     </script>
 @include('partials.footer-scripts')
 </body>

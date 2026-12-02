@@ -98,7 +98,7 @@ class AccountingPeriodBoundaryTest extends TestCase
 
     public function test_sale_on_the_last_moment_of_the_month_is_included_in_trial_balance(): void
     {
-        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true]);
+        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true, 'kind' => 'owner']);
 
         $lastMomentOfMonth = Carbon::now()->endOfMonth();
         $this->createCompletedSaleAt($entity, $lastMomentOfMonth);
@@ -128,7 +128,7 @@ class AccountingPeriodBoundaryTest extends TestCase
 
     public function test_sale_at_the_start_of_next_month_is_not_pulled_into_previous_month(): void
     {
-        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true]);
+        $entity = Entity::create(['name' => 'Cabang Uji', 'is_active' => true, 'kind' => 'owner']);
 
         // Detik pertama bulan BERIKUTNYA -- harus TIDAK ikut terhitung ke bulan berjalan.
         $firstMomentOfNextMonth = Carbon::now()->startOfMonth()->addMonthNoOverflow();

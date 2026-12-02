@@ -60,10 +60,9 @@ class AdminExpensePageTest extends TestCase
         $res->assertSee('data-field="description"', false);
         $res->assertSee('data-field="category"', false);
         // A2: allocation is wired by its own handler (not the generic one-field PUT) so
-        // allocation_type and entity_id are always saved together.
+        // allocation_mode and entity_id are always saved together.
         $res->assertSee("isPending ? 'data-alloc-cell' : ''", false);
         $res->assertSee("wireAllocationCell(tr.querySelector('[data-alloc-cell]'), exp, renderOpex)", false);
-        $res->assertSee("allocation_type: shared ? 'Dibagi Rata' : 'entity',", false);
-        $res->assertSee('entity_id: shared ? null : parseInt(val, 10),', false);
+        $res->assertSee("allocation_mode: 'single', entity_id: parseInt(val, 10)", false);
     }
 }

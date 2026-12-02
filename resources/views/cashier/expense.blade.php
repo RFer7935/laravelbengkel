@@ -74,10 +74,21 @@
                                 <!-- Alokasi Beban Entitas -->
                                 <div>
                                     <label for="allocation" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Alokasi Beban Pembayar</label>
-                                    <select id="allocation" required
+                                    <div class="flex gap-4 mb-2 text-sm text-slate-700">
+                                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="alloc-mode" value="single" checked onchange="setAllocMode('single')"> 1 Entitas (100%)</label>
+                                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="alloc-mode" value="percent" onchange="setAllocMode('percent')"> Bagi Persen</label>
+                                    </div>
+                                    <select id="allocation"
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
-                                        <option value="" disabled selected>Memuat gudang...</option>
+                                        <option value="" disabled selected>Memuat entitas...</option>
                                     </select>
+                                    <div id="alloc-percent-box" class="hidden space-y-2">
+                                        <div id="alloc-percent-rows" class="space-y-2"></div>
+                                        <div class="flex items-center justify-between text-xs">
+                                            <button type="button" onclick="addAllocRow()" class="text-emerald-700 font-bold hover:underline cursor-pointer">+ Tambah entitas</button>
+                                            <span id="alloc-percent-total" class="font-bold text-slate-500">Total: 0%</span>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Unggah Struk Belanja -->
@@ -227,6 +238,7 @@
             try {
                 const res = await fetch('/api/expenses/entities', { headers: csrfHeaders() });
                 const entities = await res.json();
+                allocEntities = entities;
                 entities.forEach(e => {
                     const opt = document.createElement('option');
                     opt.value = e.id;
@@ -235,15 +247,63 @@
                 });
                 // Also update the table inline-edit options dynamically (not hardcoded)
                 expenseAllocationOptions = entities.map(e => ({ value: String(e.id), label: e.name }));
-                expenseAllocationOptions.push({ value: 'Dibagi Rata', label: 'Dibagi Rata' });
                 TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
             } catch (e) {
                 console.error('loadAllocationOptions error:', e);
             }
-            const divOpt = document.createElement('option');
-            divOpt.value = 'Dibagi Rata';
-            divOpt.textContent = 'Dibagi Rata';
-            select.appendChild(divOpt);
+        }
+
+        // ========== K95c: mode alokasi (1 entitas 100% / bagi persen) ==========
+        let allocEntities = [];
+        let allocMode = 'single';
+        function setAllocMode(mode) {
+            allocMode = mode;
+            document.getElementById('allocation').classList.toggle('hidden', mode === 'percent');
+            document.getElementById('alloc-percent-box').classList.toggle('hidden', mode !== 'percent');
+            if (mode === 'percent' && document.querySelectorAll('#alloc-percent-rows [data-alloc-row]').length === 0) {
+                addAllocRow(); addAllocRow();
+            }
+            updateAllocTotal();
+        }
+        function addAllocRow() {
+            const row = document.createElement('div');
+            row.dataset.allocRow = '1';
+            row.className = 'flex items-center gap-2';
+            const sel = document.createElement('select');
+            sel.className = 'flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm';
+            allocEntities.forEach(e => {
+                const o = document.createElement('option');
+                o.value = e.id; o.textContent = e.name;
+                sel.appendChild(o);
+            });
+            const pct = document.createElement('input');
+            pct.type = 'number'; pct.min = '0'; pct.max = '100'; pct.step = '0.01'; pct.placeholder = '%';
+            pct.className = 'w-24 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-right';
+            pct.addEventListener('input', updateAllocTotal);
+            const del = document.createElement('button');
+            del.type = 'button'; del.textContent = '×';
+            del.className = 'text-rose-500 font-bold px-2 cursor-pointer';
+            del.addEventListener('click', () => { row.remove(); updateAllocTotal(); });
+            row.append(sel, pct, del);
+            document.getElementById('alloc-percent-rows').appendChild(row);
+        }
+        function allocPercentRows() {
+            return Array.from(document.querySelectorAll('#alloc-percent-rows [data-alloc-row]')).map(r => ({
+                entity_id: r.querySelector('select').value,
+                percent: parseFloat(r.querySelector('input').value) || 0,
+            }));
+        }
+        function allocPercentValid() {
+            const rows = allocPercentRows();
+            const total = rows.reduce((t, r) => t + r.percent, 0);
+            const distinct = new Set(rows.map(r => r.entity_id)).size === rows.length;
+            return rows.length >= 2 && distinct && rows.every(r => r.percent > 0) && Math.abs(total - 100) < 0.0001;
+        }
+        function updateAllocTotal() {
+            const total = allocPercentRows().reduce((t, r) => t + r.percent, 0);
+            const el = document.getElementById('alloc-percent-total');
+            el.textContent = `Total: ${Math.round(total * 10000) / 10000}%`;
+            el.className = 'font-bold ' + (Math.abs(total - 100) < 0.0001 ? 'text-emerald-700' : 'text-rose-600');
         }
 
         async function renderExpenseTable() {
@@ -269,7 +329,7 @@
                     badgeText = "Ditolak";
                 }
 
-                const allocLabel = exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
+                const allocLabel = allocationLabel(exp);
                 // Only pending rows carry data-field -- approved/rejected expenses are
                 // locked server-side (see ExpenseController::update), so leaving
                 // data-field off those <td>s here keeps the cell non-clickable instead
@@ -310,13 +370,18 @@
         }
 
         // ========== A2: edit alokasi inline ==========
-        // Jurnal membaca entity_id, bukan allocation_type. Kolom alokasi sengaja TIDAK
-        // memakai data-field generik (yang hanya mengirim satu field, dan fill-down/tempel
-        // bisa menulis nama gudang ke allocation_type). Handler ini mengirim allocation_type
-        // + entity_id sekaligus, sama seperti form pengajuan: gudang -> 'entity' + id,
-        // Dibagi Rata -> 'Dibagi Rata' + entity_id null.
+        // Jurnal membaca expense_allocations. Kolom alokasi sengaja TIDAK memakai data-field
+        // generik (yang hanya mengirim satu field, dan fill-down/tempel bisa menulis nama
+        // entitas ke allocation_type). Handler ini mengirim allocation_mode + entity_id.
+        // K95c: label alokasi: "A 50% · B 30%" bila dibagi persen, nama entitas bila 100%.
+        function allocationLabel(exp) {
+            const al = exp.allocations || [];
+            if (al.length > 1) return al.map(a => `${(a.entity && a.entity.name) || 'Entitas'} ${parseFloat(a.percent)}%`).join(' · ');
+            if (al.length === 1 && al[0].entity) return al[0].entity.name;
+            return exp.allocation_type === 'Dibagi Rata' ? 'Dibagi Rata' : (exp.entity ? exp.entity.name : 'Entitas');
+        }
         function allocationCellValue(exp) {
-            if (exp.allocation_type === 'Dibagi Rata') return 'Dibagi Rata';
+            if ((exp.allocations || []).length > 1 || exp.allocation_type === 'Dibagi Rata') return 'percent';
             return exp.entity_id ? String(exp.entity_id) : '';
         }
         function firstApiError(data, fallback) {
@@ -338,11 +403,8 @@
                 getValue: () => td.dataset.value || '',
                 onSave: async (val) => {
                     if (!val) throw { message: 'Pilih alokasi.' };
-                    const shared = val === 'Dibagi Rata';
-                    const body = {
-                        allocation_type: shared ? 'Dibagi Rata' : 'entity',
-                        entity_id: shared ? null : parseInt(val, 10),
-                    };
+                    // K95c: edit inline = satu entitas 100%; bagi persen hanya lewat form pengajuan.
+                    const body = { allocation_mode: 'single', entity_id: parseInt(val, 10) };
                     const res = await fetch(`/api/expenses/${exp.id}`, {
                         method: 'PUT',
                         headers: csrfHeaders(),
@@ -424,24 +486,31 @@
             const amount = parseInt(document.getElementById('amount').value);
             const allocVal = document.getElementById('allocation').value;
             const fileInput = document.getElementById('receipt-file');
+            const percentMode = allocMode === 'percent';
 
-            if (!desc || !category || isNaN(amount) || !allocVal) {
+            if (!desc || !category || isNaN(amount) || (!percentMode && !allocVal)) {
                 showToast('Harap isi semua field!');
                 return;
             }
-
-            const entity_id = allocVal === 'Dibagi Rata' ? null : allocVal;
-            const allocation_type = allocVal === 'Dibagi Rata' ? 'Dibagi Rata' : 'entity';
+            if (percentMode && !allocPercentValid()) {
+                showToast('Total persentase harus 100% dengan minimal 2 entitas berbeda.');
+                return;
+            }
 
             try {
                 const form = new FormData();
                 form.append('description', desc);
                 form.append('category', category);
                 form.append('amount', amount);
-                if (entity_id) {
-                    form.append('entity_id', entity_id);
+                form.append('allocation_mode', percentMode ? 'percent' : 'single');
+                if (percentMode) {
+                    allocPercentRows().forEach((r, i) => {
+                        form.append(`allocations[${i}][entity_id]`, r.entity_id);
+                        form.append(`allocations[${i}][percent]`, r.percent);
+                    });
+                } else {
+                    form.append('entity_id', allocVal);
                 }
-                form.append('allocation_type', allocation_type);
                 form.append('expense_date', new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0]);
                 if (fileInput.files && fileInput.files[0]) {
                     form.append('receipt', fileInput.files[0]);
@@ -463,6 +532,8 @@
 
                 await loadExpenses();
                 document.getElementById('expense-form').reset();
+                document.getElementById('alloc-percent-rows').innerHTML = '';
+                setAllocMode('single');
                 window.resetForm();
                 showToast(`Pengeluaran sebesar ${formatRp(amount)} berhasil diajukan & berstatus MENUNGGU!`);
             } catch (e) {
@@ -498,7 +569,7 @@
             const checked = document.querySelectorAll('#expense-table-body .expense-row-check:checked');
             const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
             const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
-                exp.description, exp.category, exp.allocation_type, exp.amount, exp.status,
+                exp.description, exp.category, allocationLabel(exp), exp.amount, exp.status,
             ]);
             TableRowTools.copyRowsTSV(
                 ['Nama Pengeluaran', 'Kategori', 'Alokasi', 'Nominal', 'Status'],
@@ -520,9 +591,7 @@
             { value: 'Lainnya', label: 'Lain-lain' },
         ];
 
-        let expenseAllocationOptions = [
-            { value: 'Dibagi Rata', label: 'Dibagi Rata' },
-        ];
+        let expenseAllocationOptions = [];
         TableRowTools.setOptions('expenseCategoryOptions', expenseCategoryOptions);
         TableRowTools.setOptions('expenseAllocationOptions', expenseAllocationOptions);
 

@@ -20,12 +20,6 @@ use Carbon\Carbon;
 
 class ReportController extends Controller
 {
-     /**
-     * Allocation types yang dikenang sebagai "biaya bersama" (dibagi rata antar gudang).
-     * 'Dibagi Rata' adalah nilai utama yang dipakai aplikasi, 'shared' adalah alias legacy.
-     */
-    private const ALLOCATION_SHARED_TYPES = ['Dibagi Rata', 'shared'];
-
     /**
      * P&L consolidated + internal breakdown per entity.
      * Consolidated: SATU angka untuk seluruh badan usaha.
@@ -43,7 +37,7 @@ class ReportController extends Controller
             ? Carbon::parse($request->input('to'))->endOfDay()
             : now()->copy()->endOfDay();
 
-        $entities = Entity::all()->keyBy('id');
+        $entities = Entity::bookable()->get()->keyBy('id');
         $entityCount = max($entities->count(), 1);
 
         // ── Consolidated P&L read from journal_entries + journal_lines (source of truth) ──
@@ -57,19 +51,16 @@ class ReportController extends Controller
         $consolidatedOpex = $pnl['opex'];
         $consolidatedNetProfit = $pnl['netProfit'];
 
-        // OPEX by entity & shared (kept for the per-warehouse internal breakdown below)
-        $opexByEntity = Expense::where('status', 'approved')
-            ->whereNotIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
-            ->whereBetween('expense_date', [$from, $to])
-            ->select('entity_id', DB::raw('SUM(amount) as total'))
-            ->groupBy('entity_id')
+        // K95c: OPEX per entitas = jumlah alokasi (expense_allocations) pengeluaran disetujui.
+        $opexByEntity = DB::table('expense_allocations')
+            ->join('expenses', 'expenses.id', '=', 'expense_allocations.expense_id')
+            ->whereNull('expenses.deleted_at')
+            ->where('expenses.status', 'approved')
+            ->whereBetween('expenses.expense_date', [$from, $to])
+            ->select('expense_allocations.entity_id', DB::raw('SUM(expense_allocations.amount) as total'))
+            ->groupBy('expense_allocations.entity_id')
             ->get()
             ->keyBy('entity_id');
-
-        $sharedOpex = Expense::where('status', 'approved')
-            ->whereIn('allocation_type', self::ALLOCATION_SHARED_TYPES)
-            ->whereBetween('expense_date', [$from, $to])
-            ->sum('amount');
 
         // Internal breakdown per entity (OLD derived calculation — sale journals have
         // entity_id NULL, so per-warehouse revenue stays attributed via stock_batches).
@@ -98,11 +89,7 @@ class ReportController extends Controller
             $prodRev = (float) ($entityFinancials->revenue ?? 0);
             $hpp = (float) ($entityFinancials->hpp ?? 0);
 
-            // Normal OPEX for this entity
-            $normalOpex = (float) ($opexByEntity[$eid]->total ?? 0);
-            // Shared OPEX distributed equally
-            $sharedOpexPerEntity = $sharedOpex / $entityCount;
-            $opex = $normalOpex + $sharedOpexPerEntity;
+            $opex = (float) ($opexByEntity[$eid]->total ?? 0);
 
             $gross = $prodRev - $hpp;
             $net = $gross - $opex;
@@ -389,7 +376,7 @@ class ReportController extends Controller
      */
     public function stockActual(): JsonResponse
     {
-        $entities = Entity::select('id', 'name')->orderBy('id')->get();
+        $entities = Entity::bookable()->get(['id', 'name']);
 
         $stocks = StockBatch::select(
                 'product_id',

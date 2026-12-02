@@ -31,8 +31,8 @@ class K16cWarehouseOmzetTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->seed(ChartOfAccountsPdfSeeder::class);
         $this->seed(AccountingSeeder::class);
-        $this->entity1 = Entity::firstOrCreate(['name' => 'Gudang A']);
-        $this->entity2 = Entity::firstOrCreate(['name' => 'Gudang B']);
+        $this->entity1 = Entity::firstOrCreate(['name' => 'Gudang A'], ['kind' => 'owner']);
+        $this->entity2 = Entity::firstOrCreate(['name' => 'Gudang B'], ['kind' => 'owner']);
         $this->journalService = app(SaleJournalService::class);
 
         $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();

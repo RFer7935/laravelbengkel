@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\ExpenseAllocation;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
 
@@ -59,41 +60,56 @@ class ExpenseJournalService
             );
         }
 
-        $amount = (float) $expense->amount;
         $accountCode = $this->resolveAccountCode($expense->category);
-        $entityId = $expense->entity_id;
 
-        // Pre-check: akun tujuan harus akun detail (postable), bukan header.
-        // Mencegah kesalahan pemetaan yang menunjuk ke akun header seperti 6-1000.
-        $this->assertAccountPostable($accountCode, $entityId, $expense->category);
+        // K95c: satu jurnal PER baris alokasi (entitas). Pengeluaran tanpa alokasi (data lama) dibuatkan dulu.
+        $allocations = app(ExpenseAllocationService::class)->ensure($expense);
+
+        // Pre-check seluruh entitas sebelum menulis apa pun.
+        foreach ($allocations as $alloc) {
+            // Pre-check: akun tujuan harus akun detail (postable), bukan header.
+            // Mencegah kesalahan pemetaan yang menunjuk ke akun header seperti 6-1000.
+            $this->assertAccountPostable($accountCode, (int) $alloc->entity_id, $expense->category);
+        }
 
         // entry_date = expense_date (basis akrual), bukan tanggal approve.
         // expense_date di-cast 'date:Y-m-d' → string 'Y-m-d'; tangani secara aman.
         $entryDate = $this->formatExpenseDate($expense->expense_date);
         $postingPeriod = $this->postingPeriodFrom($expense->expense_date);
 
-        $entry = [
-            'entity_id'      => $entityId,
-            'reference_type' => Expense::class,
-            'reference_id'   => $expense->id,
-            'entry_date'     => $entryDate,
-            'posting_period' => $postingPeriod,
-            'description'    => 'Pengeluaran ' . $this->expenseLabel($expense),
-            'created_by'     => $expense->approved_by ?? $expense->created_by,
-        ];
+        $first = null;
+        foreach ($allocations as $alloc) {
+            $amount = (float) $alloc->amount;
+            // Jurnal pertama selalu mereferensi Expense (invarian "tiap pengeluaran disetujui punya jurnal",
+            // dipakai demo:verify); jurnal alokasi berikutnya mereferensi baris alokasinya (unik per referensi).
+            $isFirst = $first === null;
+            $entry = [
+                'entity_id'      => (int) $alloc->entity_id,
+                'reference_type' => $isFirst ? Expense::class : ExpenseAllocation::class,
+                'reference_id'   => $isFirst ? $expense->id : $alloc->id,
+                'entry_date'     => $entryDate,
+                'posting_period' => $postingPeriod,
+                'description'    => 'Pengeluaran ' . $this->expenseLabel($expense),
+                'created_by'     => $expense->approved_by ?? $expense->created_by,
+            ];
 
-        $lines = [];
-        $i = 1;
+            $i = 1;
+            $lines = [];
 
-        // Dr: akun beban sesuai kategori.
-        $lines[] = $this->dLine($accountCode, $amount,
-            'Beban ' . $expense->category . ' ' . $this->expenseLabel($expense), $i++);
+            // Dr: akun beban sesuai kategori.
+            $lines[] = $this->dLine($accountCode, $amount,
+                'Beban ' . $expense->category . ' ' . $this->expenseLabel($expense), $i++);
 
-        // Cr: Kas Kecil = amount (netto, PPN tidak dipisahkan).
-        $lines[] = $this->cLine('1-1110', $amount,
-            'Kas kecil keluar ' . $this->expenseLabel($expense), $i++);
+            // Cr: Kas Kecil = bagian alokasi (netto, PPN tidak dipisahkan).
+            // K95d: kas fisik milik ABC; bila entitas alokasi != ABC, kredit seharusnya utang antar-entitas.
+            $lines[] = $this->cLine('1-1110', $amount,
+                'Kas kecil keluar ' . $this->expenseLabel($expense), $i++);
 
-        return $this->journalService->createEntry($entry, $lines);
+            $created = $this->journalService->createEntry($entry, $lines);
+            $first ??= $created;
+        }
+
+        return $first;
     }
 
     /**
