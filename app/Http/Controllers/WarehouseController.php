@@ -2374,7 +2374,7 @@ class WarehouseController extends Controller
 
             // Journal for stock additions/removals (not transfer/move_rack — same business, no ledger impact)
             if (in_array($request->type, ['in', 'out', 'opname'])) {
-                $entityId = $this->resolveEntityIdForStockMove($request);
+                $entityId = array_key_first(($result['inBy'] ?? []) + ($result['outBy'] ?? [])) ?? $this->resolveEntityIdForStockMove($request); // pemilik batch (K95g); gudang hanya cadangan log
 
                 // Create PhysicalStockLog as the journal reference
                 $log = PhysicalStockLog::record([
@@ -2479,13 +2479,11 @@ class WarehouseController extends Controller
                     ?? $this->activeWarehouseId()
                     ?? Warehouse::orderBy('id')->first()?->id;
 
-                $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1; // hanya jurnal/log; pemilik batch dari resolveBatchOwnerId
                 $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
             } else {
                 // Mode B: gudang tidak disebut -- agregat lintas semua gudang.
                 $warehouseId = $this->activeWarehouseId()
                     ?? Warehouse::orderBy('id')->first()?->id;
-                $entityId   = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
                 $currentStock = (float) $product->total_stock;
             }
 
@@ -2560,7 +2558,7 @@ class WarehouseController extends Controller
             if ($valueIn > 0 || $valueOut > 0) {
                 $log = PhysicalStockLog::record([
                     'product_id'     => $product->id,
-                    'entity_id'      => $entityId,
+                    'entity_id'      => array_key_first($inBy + $outBy), // pemilik batch, bukan entitas gudang
                     'warehouse_id'   => $warehouseId,
                     'reference_type' => 'StockAdjust',
                     'event_type'     => $diff > 0 ? 'adjust_surplus' : 'adjust_shortage',
