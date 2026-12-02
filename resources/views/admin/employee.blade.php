@@ -1007,12 +1007,25 @@ window.openSlipModal = async function() {
             setSlipPeriod(month);
             slipCtx = { empId: selectedEmployee, month };
 
-            const confirmed = await SwalConfirm(
-                'Bayar Gaji?',
-                'Gaji pegawai periode ' + month + ' akan dibayarkan dan tidak dapat dibatalkan.',
-                'warning', 'Bayar', true
-            );
-            if (!confirmed) return;
+            // K95h: pilih entitas pembayar (default ABC); saldo kas ditampilkan sebagai peringatan, tidak memblokir
+            let payerList = [];
+            try { payerList = await (await fetch('/api/entities/bookable?payer=1', { headers: csrfHeaders() })).json(); } catch (e) { payerList = []; }
+            const abcPayer = payerList.find(e => e.code === 'ABC');
+            const pick = await Swal.fire({
+                title: 'Bayar Gaji?',
+                text: 'Gaji pegawai periode ' + month + ' akan dibayarkan dan tidak dapat dibatalkan.',
+                icon: 'warning',
+                input: 'select',
+                inputOptions: Object.fromEntries(payerList.map(e => [e.id, e.label + ' (kas Rp ' + Math.round(e.cash).toLocaleString('id-ID') + ')'])),
+                inputValue: abcPayer ? String(abcPayer.id) : '',
+                inputLabel: 'Dibayar dari',
+                showCancelButton: true,
+                confirmButtonText: 'Bayar',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#ef4444',
+            });
+            if (!pick.isConfirmed) return;
+            const payerEntityId = pick.value ? parseInt(pick.value, 10) : null;
 
             try {
                 const pph21Switch = document.getElementById('pph21-switch');
@@ -1021,6 +1034,7 @@ window.openSlipModal = async function() {
                 const body = { employee_id: selectedEmployee, month };
                 if (pph21Val > 0) body.pph21_amount = pph21Val;
                 if (getBonusValue() > 0) body.bonus = getBonusValue();
+                if (payerEntityId) body.payer_entity_id = payerEntityId;
 
                 const res = await fetch('/api/payrolls', {
                      method: 'POST',

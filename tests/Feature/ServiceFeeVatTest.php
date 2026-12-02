@@ -37,6 +37,7 @@ class ServiceFeeVatTest extends TestCase
         // TestCase already seeds ChartOfAccountsPdfSeeder, RoleSeeder, PermissionSeeder
         $this->seed(ChartOfAccountsPdfSeeder::class);
         $this->seed(AccountingSeeder::class);
+        \App\Models\Setting::set('service_revenue_split', 'abc'); // K95h: tes ini memeriksa jurnal satu buku ABC
 
         $this->entity   = Entity::firstOrCreate(['name' => 'Gudang Utama']);
         $this->supplier = Supplier::firstOrCreate(['name' => 'Supplier Test']);

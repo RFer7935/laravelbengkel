@@ -10,6 +10,7 @@ use App\Models\Sale;
 use App\Models\Setting;
 use App\Models\StockBatch;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * K95d: tagihan antar entitas. Semua uang kasir masuk ENTITAS ABC, sedangkan barang berasal dari
@@ -21,6 +22,8 @@ class IntercompanyService
     public const BASIS_SALE_PRICE = 'sale_price'; // pendapatan barang milik pemilik batch
     public const BASIS_HPP = 'hpp';               // pendapatan barang milik ABC, pemilik ditagih sebesar HPP
     public const SETTING_KEY = 'intercompany_basis';
+    public const MEMO_JASA = 'jasa';
+    public const SERVICE_SPLIT_KEY = 'service_revenue_split'; // K95h: equal_owners (default) | abc
 
     public function __construct(protected JournalService $journalService)
     {
@@ -30,6 +33,33 @@ class IntercompanyService
     {
         $v = (string) Setting::get(self::SETTING_KEY, self::BASIS_SALE_PRICE);
         return $v === self::BASIS_HPP ? self::BASIS_HPP : self::BASIS_SALE_PRICE;
+    }
+
+    public static function serviceSplit(): string
+    {
+        return Setting::get(self::SERVICE_SPLIT_KEY, 'equal_owners') === 'abc' ? 'abc' : 'equal_owners';
+    }
+
+    /**
+     * K95h: pembagian pendapatan jasa (+ PPN jasa) ke pemilik, sama rata, urut MSY, BLM, DNL; sisa pembulatan
+     * ke pemilik terakhir. Satu-satunya tempat aturan ini. Kosong bila setting `abc` atau belum ada pemilik.
+     *
+     * @return array<int,array{rev: float, tax: float}> ownerEntityId => bagian
+     */
+    public function serviceShares(float $revenue, float $tax): array
+    {
+        if (self::serviceSplit() !== 'equal_owners' || ($revenue < 0.005 && $tax < 0.005)) {
+            return [];
+        }
+        $ids = Entity::active()->owners()->bookable()->pluck('id')->all();
+        if (! $ids) {
+            return [];
+        }
+        $eq = array_fill_keys($ids, 1 / count($ids));
+        $rev = $this->allocate($revenue, $eq);
+        $tx = $this->allocate($tax, $eq);
+
+        return array_map(fn ($id) => ['rev' => $rev[$id], 'tax' => $tx[$id]], array_combine($ids, $ids));
     }
 
     /**
@@ -143,6 +173,32 @@ class IntercompanyService
         return $posted;
     }
 
+    /**
+     * Posisi bersih ABC terhadap $counterpartyId pada rentang tanggal (batas inklusif, null = tanpa batas).
+     * Positif = ABC berutang ke pihak itu. = SUM(debitur ABC, kreditur X) - SUM(debitur X, kreditur ABC).
+     * Satu-satunya perhitungan: dipakai halaman Setoran dan laporan mutasi entitas.
+     *
+     * @return array{increase: float, decrease: float, net: float, by_basis: array<int,array{basis:string,amount:float}>}
+     */
+    public function position(int $counterpartyId, ?string $from = null, ?string $to = null): array
+    {
+        $abcId = Entity::abc()->id;
+        $rows = DB::table('intercompany_entries')
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('debtor_entity_id', $abcId)->where('creditor_entity_id', $counterpartyId))
+                ->orWhere(fn ($w) => $w->where('debtor_entity_id', $counterpartyId)->where('creditor_entity_id', $abcId)))
+            ->when($from, fn ($q) => $q->where('entry_date', '>=', $from))
+            ->when($to, fn ($q) => $q->where('entry_date', '<=', $to))
+            ->selectRaw('basis, SUM(CASE WHEN debtor_entity_id = ? THEN amount ELSE -amount END) n', [$abcId])
+            ->groupBy('basis')->get();
+
+        return [
+            'increase' => round((float) $rows->where('n', '>', 0)->sum('n'), 2),
+            'decrease' => round((float) $rows->where('n', '<', 0)->sum('n'), 2),
+            'net'      => round((float) $rows->sum('n'), 2),
+            'by_basis' => $rows->map(fn ($r) => ['basis' => $r->basis, 'amount' => round((float) $r->n, 2)])->values()->all(),
+        ];
+    }
+
     /** Basis yang dipakai penjualan ini dulu (dari buku bantu), null bila tak pernah ditagihkan. */
     public function basisOf(string $sourceType, int $sourceId): ?string
     {
@@ -182,15 +238,16 @@ class IntercompanyService
     public function reverseSource(string $sourceType, int $sourceId, $date, string $memo, array $reversalJournalByCreditor = []): void
     {
         $nets = IntercompanyEntry::where('source_type', $sourceType)->where('source_id', $sourceId)
-            ->selectRaw('debtor_entity_id, creditor_entity_id, basis, SUM(amount) as net')
-            ->groupBy('debtor_entity_id', 'creditor_entity_id', 'basis')
+            ->selectRaw("debtor_entity_id, creditor_entity_id, basis, CASE WHEN memo = 'jasa' THEN 1 ELSE 0 END as is_jasa, SUM(amount) as net")
+            ->groupBy('debtor_entity_id', 'creditor_entity_id', 'basis', DB::raw("CASE WHEN memo = 'jasa' THEN 1 ELSE 0 END"))
             ->get();
         foreach ($nets as $n) {
             if (abs((float) $n->net) < 0.005) {
                 continue;
             }
+            // baris jasa dibalik dengan memo 'jasa' juga, supaya rincian jasa di Setoran ikut nol
             $this->record((int) $n->debtor_entity_id, (int) $n->creditor_entity_id, -(float) $n->net, $n->basis,
-                $sourceType, $sourceId, $date, $memo, $reversalJournalByCreditor[$n->creditor_entity_id] ?? null);
+                $sourceType, $sourceId, $date, $n->is_jasa ? self::MEMO_JASA : $memo, $reversalJournalByCreditor[$n->creditor_entity_id] ?? null);
         }
     }
 
@@ -217,7 +274,33 @@ class IntercompanyService
             throw new JournalException('Penyelesaian antar entitas butuh dua entitas berbeda.');
         }
         $amount = round($amount, 2);
-        $header = fn (int $entityId, string $refType) => [
+        $this->postPayerLeg($payer, $beneficiary, $amount, $sourceType, $sourceId, $date, $memo, $payerCreditAccount, $createdBy);
+        $entry = $this->journalService->createEntry($this->header($beneficiary->id, $sourceType, $sourceId, $date, $memo, $createdBy), [
+            ['account_code' => $beneficiaryDebitAccount, 'debit' => $amount, 'credit' => 0, 'memo' => $memo, 'sort_order' => 1],
+            ['account_code' => '2-1400', 'debit' => 0, 'credit' => $amount, 'memo' => 'Ditalangi ' . $payer->name, 'sort_order' => 2],
+        ]);
+        $this->record($beneficiary->id, $payer->id, $amount, 'settle', $sourceType, $sourceId, $date, $memo, $entry->id);
+
+        return $entry;
+    }
+
+    /**
+     * Sisi penalang saja: payer Dr 1-1260 / Cr kas. Pemanggil membukukan sisi beneficiary sendiri
+     * (mis. jurnal gaji ABC yang kredit kasnya diganti 2-1400) lalu memanggil record().
+     */
+    public function postPayerLeg(Entity $payer, Entity $beneficiary, float $amount, string $sourceType, int $sourceId, Carbon $date, string $memo, string $payerCreditAccount = '1-1110', ?int $createdBy = null): JournalEntry
+    {
+        $amount = round($amount, 2);
+
+        return $this->journalService->createEntry($this->header($payer->id, 'ic_payer:' . $sourceType, $sourceId, $date, $memo, $createdBy), [
+            ['account_code' => '1-1260', 'debit' => $amount, 'credit' => 0, 'memo' => 'Talangan untuk ' . $beneficiary->name, 'sort_order' => 1],
+            ['account_code' => $payerCreditAccount, 'debit' => 0, 'credit' => $amount, 'memo' => $memo, 'sort_order' => 2],
+        ]);
+    }
+
+    private function header(int $entityId, string $refType, int $sourceId, Carbon $date, string $memo, ?int $createdBy): array
+    {
+        return [
             'entity_id'      => $entityId,
             'reference_type' => $refType,
             'reference_id'   => $sourceId,
@@ -226,17 +309,5 @@ class IntercompanyService
             'description'    => $memo,
             'created_by'     => $createdBy ?? auth()->id(),
         ];
-
-        $this->journalService->createEntry($header($payer->id, 'ic_payer:' . $sourceType), [
-            ['account_code' => '1-1260', 'debit' => $amount, 'credit' => 0, 'memo' => 'Talangan untuk ' . $beneficiary->name, 'sort_order' => 1],
-            ['account_code' => $payerCreditAccount, 'debit' => 0, 'credit' => $amount, 'memo' => $memo, 'sort_order' => 2],
-        ]);
-        $entry = $this->journalService->createEntry($header($beneficiary->id, $sourceType), [
-            ['account_code' => $beneficiaryDebitAccount, 'debit' => $amount, 'credit' => 0, 'memo' => $memo, 'sort_order' => 1],
-            ['account_code' => '2-1400', 'debit' => 0, 'credit' => $amount, 'memo' => 'Ditalangi ' . $payer->name, 'sort_order' => 2],
-        ]);
-        $this->record($beneficiary->id, $payer->id, $amount, 'settle', $sourceType, $sourceId, $date, $memo, $entry->id);
-
-        return $entry;
     }
 }

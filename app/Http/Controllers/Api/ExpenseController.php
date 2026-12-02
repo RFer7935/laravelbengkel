@@ -109,6 +109,7 @@ class ExpenseController extends Controller
             'receipt'         => 'nullable|image|max:5120',
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
+            'payer_entity_id' => ['nullable', Rule::exists('entities', 'id')->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED, Entity::KIND_OPENING])], // K95h
         ] + $this->allocationRules($request));
 
         $mode = $validated['allocation_mode'] ?? null;
@@ -158,6 +159,7 @@ class ExpenseController extends Controller
             'expense_date'    => 'date',
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
+            'payer_entity_id' => ['nullable', Rule::exists('entities', 'id')->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED, Entity::KIND_OPENING])], // K95h
         ] + $this->allocationRules($request));
 
         $mode = $validated['allocation_mode'] ?? null;
@@ -245,8 +247,12 @@ class ExpenseController extends Controller
      * Active entities for OPEX allocation (kasir-readable; avoids the
      * role-gated /api/warehouse/entities route). K95c: pemilik + ABC (bukan SALDO AWAL / legacy).
      */
-    public function entities(): JsonResponse
+    public function entities(Request $request): JsonResponse
     {
+        if ($request->boolean('payer')) { // K95h: pilihan "Dibayar dari" (termasuk Modal Awal)
+            return response()->json(app(\App\Services\OwnerSettlementService::class)->payerOptions());
+        }
+
         return response()->json(Entity::active()->bookable()->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED])->get(['id', 'name', 'code', 'kind']));
     }
 

@@ -91,6 +91,14 @@
                                     </div>
                                 </div>
 
+                                <!-- K95h: Dibayar dari -->
+                                <div>
+                                    <label for="payer-entity" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Dibayar dari</label>
+                                    <select id="payer-entity"
+                                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all"></select>
+                                    <p id="payer-warn" class="text-[11px] text-slate-400 mt-1">Bila beda dengan entitas yang menanggung biaya, otomatis jadi tagihan antar entitas.</p>
+                                </div>
+
                                 <!-- Unggah Struk Belanja -->
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Unggah Struk / Bukti Kwitansi</label>
@@ -252,6 +260,33 @@
                 console.error('loadAllocationOptions error:', e);
             }
         }
+
+        // K95h: pilihan "Dibayar dari" (default ABC), peringatan bila kas pembayar kurang dari nominal
+        let payerOptions = [];
+        async function loadPayerOptions() {
+            const sel = document.getElementById('payer-entity');
+            try {
+                payerOptions = await (await fetch('/api/expenses/entities?payer=1', { headers: csrfHeaders() })).json();
+                sel.innerHTML = payerOptions.map(e => `<option value="${e.id}">${e.label}</option>`).join('');
+                const abc = payerOptions.find(e => e.code === 'ABC');
+                if (abc) sel.value = abc.id;
+                checkPayerCash();
+            } catch (e) { console.error('loadPayerOptions error:', e); }
+        }
+        function checkPayerCash() {
+            const p = payerOptions.find(e => String(e.id) === document.getElementById('payer-entity').value);
+            const amt = parseFloat(document.getElementById('amount').value) || 0;
+            const warn = document.getElementById('payer-warn');
+            if (!p) return;
+            const low = amt > p.cash;
+            warn.textContent = 'Kas ' + p.label + ': Rp ' + Math.round(p.cash).toLocaleString('id-ID') + (low ? ' (kurang dari nominal ini)' : '');
+            warn.className = 'text-[11px] mt-1 ' + (low ? 'text-rose-600 font-semibold' : 'text-slate-400');
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPayerOptions();
+            document.getElementById('payer-entity').addEventListener('change', checkPayerCash);
+            document.getElementById('amount').addEventListener('input', checkPayerCash);
+        });
 
         // ========== K95c: mode alokasi (1 entitas 100% / bagi persen) ==========
         let allocEntities = [];
@@ -503,6 +538,7 @@
                 form.append('category', category);
                 form.append('amount', amount);
                 form.append('allocation_mode', percentMode ? 'percent' : 'single');
+                form.append('payer_entity_id', document.getElementById('payer-entity').value);
                 if (percentMode) {
                     allocPercentRows().forEach((r, i) => {
                         form.append(`allocations[${i}][entity_id]`, r.entity_id);

@@ -693,8 +693,8 @@
             const sel = document.getElementById('pay_payer_entity');
             if (sel.options.length) return;
             try {
-                const list = await (await fetch('/api/entities/bookable', { headers: { 'Accept': 'application/json' } })).json();
-                list.forEach(e => sel.add(new Option(e.name, e.id)));
+                const list = await (await fetch('/api/entities/bookable?payer=1', { headers: { 'Accept': 'application/json' } })).json();
+                list.forEach(e => sel.add(new Option(e.label + ' (kas Rp ' + Math.round(e.cash).toLocaleString('id-ID') + ')', e.id)));
                 const abc = list.find(e => e.code === 'ABC');
                 if (abc) sel.value = abc.id;
             } catch (e) {

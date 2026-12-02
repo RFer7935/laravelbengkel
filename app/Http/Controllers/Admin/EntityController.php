@@ -31,8 +31,13 @@ class EntityController extends Controller
     /**
      * Picker lookup for later K95 workers: [{id, code, name, kind}], active bookable entities only.
      */
-    public function bookable(): JsonResponse
+    public function bookable(Request $request): JsonResponse
     {
+        // K95h: ?payer=1 -> pilihan "Dibayar dari" (label Modal Awal + saldo kas)
+        if ($request->boolean('payer')) {
+            return response()->json(app(\App\Services\OwnerSettlementService::class)->payerOptions());
+        }
+
         return response()->json(
             Entity::active()->bookable()->get(['id', 'code', 'name', 'kind'])
         );

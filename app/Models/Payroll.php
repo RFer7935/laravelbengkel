@@ -24,6 +24,7 @@ class Payroll extends Model
         'status',
         'paid_at',
         'paid_by',
+        'payer_entity_id',
     ];
 
     protected $casts = [

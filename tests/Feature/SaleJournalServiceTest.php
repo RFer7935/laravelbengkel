@@ -45,6 +45,7 @@ class SaleJournalServiceTest extends TestCase
         // Seed company-level accounts from PDF (entity_id = NULL)
         $this->seed(ChartOfAccountsPdfSeeder::class);
         $this->seed(AccountingSeeder::class);
+        \App\Models\Setting::set('service_revenue_split', 'abc'); // K95h: tes ini memeriksa jurnal satu buku ABC
 
         $this->entity   = Entity::create(['name' => 'Gudang Utama', 'type' => 'warehouse']);
         $this->supplier = Supplier::create(['name' => 'Supplier Test']);

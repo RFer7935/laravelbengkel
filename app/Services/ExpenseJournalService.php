@@ -90,12 +90,16 @@ class ExpenseJournalService
             $createdBy = $expense->approved_by ?? $expense->created_by;
             $label = $this->expenseLabel($expense);
 
-            // K95d: kas fisik selalu keluar dari ABC. Beban entitas lain ditalangi ABC (piutang/utang antar entitas).
-            // Hanya pemilik NPWP (kind owner) yang ditalangi; ABC sendiri / entitas lama tetap Dr beban / Cr kas di entitasnya.
+            // K95d/K95h: kas keluar dari penalang (`payer_entity_id`, default ABC). Beban entitas lain ditalangi
+            // lewat piutang/utang antar entitas; beban entitas yang membayar sendiri = Dr beban / Cr kas di entitasnya.
+            // Entitas lama (legacy) tetap satu buku seperti dulu.
+            $payer = $expense->payer_entity_id ? Entity::find($expense->payer_entity_id) : null;
+            $payer ??= Entity::abc();
             $beneficiary = $alloc->entity_id ? Entity::find($alloc->entity_id) : null;
-            if ($beneficiary && $beneficiary->kind === Entity::KIND_OWNER) {
+            if ($beneficiary && $beneficiary->id !== $payer->id
+                && in_array($beneficiary->kind, [Entity::KIND_OWNER, Entity::KIND_SHARED], true)) {
                 $created = app(IntercompanyService::class)->settle(
-                    Entity::abc(), $beneficiary, $amount, $refType, (int) $refId,
+                    $payer, $beneficiary, $amount, $refType, (int) $refId,
                     Carbon::parse($entryDate), 'Pengeluaran ' . $label, $accountCode, '1-1110', $createdBy
                 );
                 $first ??= $created;
