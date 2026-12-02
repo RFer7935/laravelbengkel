@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.02',
+        'date' => '2026-12-02',
+        'items' => [
+            'Tombol Cek Stok di beranda kasir kini langsung membuka pencarian barang.',
+            'Split Pembayaran kini bisa memakai QRIS.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.01',
         'date' => '2026-12-01',
         'items' => [

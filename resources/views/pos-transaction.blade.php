@@ -473,6 +473,7 @@
                     <div class="split-entry flex items-center gap-2 bg-slate-50 p-3 rounded-xl">
                         <select class="split-method bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-600">
                             <option value="cash">Tunai</option>
+                            <option value="qris">QRIS</option>
                             <option value="debit">Debit</option>
                             <option value="kredit">Kredit</option>
                         </select>
@@ -1432,6 +1433,7 @@
             div.innerHTML = `
                 <select class="split-method bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-600" onchange="updateSplitRemaining()">
                     <option value="cash" ${method === 'cash' ? 'selected' : ''}>Tunai</option>
+                    <option value="qris" ${method === 'qris' ? 'selected' : ''}>QRIS</option>
                     <option value="debit" ${method === 'debit' ? 'selected' : ''}>Debit</option>
                     <option value="kredit" ${method === 'kredit' ? 'selected' : ''}>Kredit</option>
                 </select>
@@ -1496,7 +1498,7 @@
 
             // Update payment method display
             const methods = splitPaymentAmounts.map(s => {
-                const labels = { cash: 'Tunai', debit: 'Debit', kredit: 'Kredit' };
+                const labels = { cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' };
                 return labels[s.method] || s.method;
             });
             document.getElementById("rec-payment-method").innerText = methods.join(' + ');
@@ -1510,7 +1512,7 @@
             summary.innerHTML = splitPaymentAmounts
                 .filter(s => s.amount > 0)
                 .map(s => {
-                    const labels = { cash: 'Tunai', debit: 'Debit', kredit: 'Kredit' };
+                    const labels = { cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' };
                     return `<span>${labels[s.method]}: ${formatRp(s.amount)}</span>`;
                 }).join(' <span class="text-slate-300">|</span> ');
 
@@ -3012,7 +3014,7 @@
                 splitSummary.classList.remove("hidden");
                 splitSummary.innerHTML = splitPaymentAmounts
                     .filter(s => parseInt(s.amount) > 0)
-                    .map(s => `<div class="flex justify-between"><span>${s.method}:</span><span>${formatRp(parseInt(s.amount))}</span></div>`)
+                    .map(s => `<div class="flex justify-between"><span>${({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method}:</span><span>${formatRp(parseInt(s.amount))}</span></div>`)
                     .join('');
             } else {
                 splitSummary.classList.add("hidden");

@@ -309,7 +309,7 @@ class SaleController extends Controller
             'down_payment' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:2000',
             'split_payments' => 'nullable|array',
-            'split_payments.*.method' => 'required|in:cash,debit,kredit',
+            'split_payments.*.method' => 'required|in:cash,qris,debit,kredit',
             'split_payments.*.amount' => 'required|numeric|min:0',
             'cashier_id' => 'nullable|integer|exists:users,id',
             'order_label' => 'nullable|string|max:100',
