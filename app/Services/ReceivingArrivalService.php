@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\BatchMovement;
 use App\Models\GoodsReceiving;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -29,6 +30,11 @@ class ReceivingArrivalService
         int $baseUnitId,
         ?int $rackLocationId
     ): StockBatch {
+        // K95b: urutan LIFO mengikuti tanggal bon masuk (awal hari + jam input, agar bon sehari tetap berurutan).
+        $receivedAt = $receiving->received_date
+            ? $receiving->received_date->copy()->startOfDay()->setTimeFrom(now())
+            : now();
+
         $batch = StockBatch::create([
             'product_id'         => $productId,
             'entity_id'          => $receiving->entity_id,
@@ -41,8 +47,9 @@ class ReceivingArrivalService
             'quantity_received'  => $baseQty,
             'quantity_remaining' => $baseQty,
             'unit_id'            => $baseUnitId,
-            'received_at'        => now(),
+            'received_at'        => $receivedAt,
         ]);
+        BatchMovement::record($batch, $baseQty, 'in_receiving', $receiving, $receivedAt);
 
         if ($rackLocationId) {
             Product::where('id', $productId)->update(['rack_location_id' => $rackLocationId]);

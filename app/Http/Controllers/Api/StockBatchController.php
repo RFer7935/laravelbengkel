@@ -19,7 +19,8 @@ class StockBatchController extends Controller
 
         $batches = StockBatch::with(['product:id,sku,name,min_stock_threshold', 'entity:id,name'])
             ->where('quantity_remaining', '>', 0)
-            ->orderBy('received_at')
+            ->orderByDesc('received_at')
+            ->orderByDesc('id')
             ->get()
             ->groupBy('product_id')
             ->map(function ($productBatches, $productId) use ($isSuperAdmin) {

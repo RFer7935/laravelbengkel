@@ -2358,7 +2358,7 @@
                 const stockStr = stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-');
                 const stockColor = stockVal > 10 ? 'text-emerald-600' : (stockVal > 0 ? 'text-amber-600' : 'text-rose-600');
                 const productType = p.product_type || 'product';
-                const hppMethod = p.hpp_method || 'fifo';
+                const hppMethod = p.hpp_method || 'lifo';
                 const minStock = p.min_stock_threshold != null ? p.min_stock_threshold : 0;
                 const isFlaggedForAlert = p.is_flagged_for_alert ? 1 : 0;
                 const isSellable = p.is_sellable ? true : false;
@@ -2421,7 +2421,7 @@
                     <!-- 10. Tipe Item -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : 'Barang'}</td>
                     <!-- 11. Sistem HPP -->
-                    <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>FIFO</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>LIFO</td>
                     <!-- 12. Stok Minimum -->
                     <td class="px-4 py-3 text-center font-mono text-xs" data-field="min_stock_threshold" data-value="${minStock}">${minStock}</td>
                     <!-- 13. Pantau Stok Minimum (is_flagged_for_alert) -->
@@ -2559,7 +2559,7 @@
                     Math.round(parseFloat(p.price_tier_1) || 0),
                     ...[2, 3, 4].filter(n => PRICE_TIERS[n].active).map(n => Math.round(parseFloat(p['price_tier_' + n]) || 0)),
                     p.product_type || '',
-                    'FIFO',
+                    'LIFO',
                     p.min_stock_threshold || 0,
                     p.is_flagged_for_alert ? 1 : 0,
                     p.is_sellable ? 'Dijual' : 'Tidak Dijual',

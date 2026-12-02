@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\BatchMovement;
+use App\Models\Entity;
 use App\Models\Product;
 use App\Models\SaleItem;
 use App\Models\StockBatch;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class FifoStockService
 {
     /**
-     * Deduct stock for a product using the absolute FIFO algorithm.
+     * Deduct stock for a product using LIFO across all warehouses (see consumeBatches).
      * Throws an exception if the aggregated stock is insufficient.
      * Automatically handles Virtual Bundles (M2-C2) and Service BOMs (M2-C3).
      */
@@ -52,7 +54,7 @@ class FifoStockService
     }
 
     /**
-     * Deduct standard product stock.
+     * Deduct standard product stock (LIFO lintas gudang, K95b).
      */
     protected function deductProductStock(Product $product, float $quantity, SaleItem $saleItem, ?int $warehouseId = null): void
     {
@@ -60,49 +62,123 @@ class FifoStockService
             return;
         }
 
-        $remainingToDeduct = $quantity;
+        $sale = $saleItem->sale;
+        $this->consumeBatches($product->id, $quantity, $warehouseId, 'auto', function (array $slice) use ($saleItem) {
+            $saleItem->itemBatches()->create([
+                'stock_batch_id' => $slice['batch']->id,
+                'quantity_deducted' => $slice['qty'],
+                'hpp_at_sale' => $slice['unit_hpp'],
+            ]);
+        }, 'sale', $sale);
+    }
 
-        // Fetch active batches of the product, sorted by oldest first
-        $batches = StockBatch::where('product_id', $product->id)
+    /**
+     * Satu-satunya pemilih batch (K95b). Urutan: batch non-saldo-awal terbaru dulu
+     * (received_at DESC, id DESC), batch saldo awal paling akhir. Pemilik batch
+     * (entitas) dan gudang tidak mempengaruhi urutan.
+     *
+     * $openingMode: 'auto' (non-saldo-awal lalu saldo awal), 'opening_first' (saldo awal
+     * dulu, sisanya non-saldo-awal), 'skip_opening' (abaikan saldo awal sama sekali).
+     *
+     * Ketersediaan dihitung lebih dulu; bila kurang, RuntimeException dilempar sebelum
+     * batch mana pun disentuh. Kata "tidak mencukupi" dipakai SaleController untuk 422.
+     *
+     * Tiap potongan dicatat di batch_movements dengan $movementType ('sale', 'out', 'opname',
+     * 'adjust', 'transfer_out') dan $movementRef (model referensi, opsional).
+     *
+     * @return array<int, array{batch: StockBatch, qty: float, unit_hpp: float}>
+     */
+    public function consumeBatches(int $productId, float $qty, ?int $warehouseId = null, string $openingMode = 'auto', ?callable $onSlice = null, string $movementType = 'out', $movementRef = null): array
+    {
+        if ($qty <= 0) {
+            return [];
+        }
+
+        $batches = StockBatch::where('product_id', $productId)
             ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->where('quantity_remaining', '>', 0)
-            ->orderBy('received_at', 'asc')
-            ->orderBy('id', 'asc')
+            ->orderByDesc('received_at')
+            ->orderByDesc('id')
             ->lockForUpdate()
             ->get();
 
-        $totalAvailable = $batches->sum('quantity_remaining');
-        if ($totalAvailable < $remainingToDeduct) {
-            if ($warehouseId) {
-                $whName = \App\Models\Warehouse::find($warehouseId)?->name ?? "#{$warehouseId}";
-                throw new \RuntimeException("Stok '{$product->name}' di {$whName} tidak cukup. Dibutuhkan: {$quantity}, Tersedia: {$totalAvailable}.");
-            }
-            throw new \RuntimeException("Stok untuk produk '{$product->name}' tidak mencukupi. Dibutuhkan: {$quantity}, Tersedia: {$totalAvailable}.");
+        $openingIds = Entity::where('kind', Entity::KIND_OPENING)->pluck('id')->all();
+        [$opening, $regular] = $batches->partition(fn ($b) => in_array($b->entity_id, $openingIds, true));
+
+        $ordered = match ($openingMode) {
+            'opening_first' => $opening->concat($regular),
+            'skip_opening' => $regular,
+            default => $regular->concat($opening),
+        };
+
+        $available = (float) $ordered->sum('quantity_remaining');
+        if ($available + 0.0001 < $qty) {
+            $name = Product::whereKey($productId)->value('name') ?? "#{$productId}";
+            $where = $warehouseId ? ' di ' . (\App\Models\Warehouse::whereKey($warehouseId)->value('name') ?? "gudang #{$warehouseId}") : '';
+            throw new \RuntimeException("Stok '{$name}'{$where} tidak mencukupi. Dibutuhkan: {$qty}, Tersedia: {$available}.");
         }
 
-        foreach ($batches as $batch) {
-            if ($remainingToDeduct <= 0) {
+        $slices = [];
+        $left = $qty;
+        foreach ($ordered as $batch) {
+            if ($left <= 0) {
                 break;
             }
-
-            $deducted = min($remainingToDeduct, $batch->quantity_remaining);
-            $batch->quantity_remaining -= $deducted;
+            $take = min($left, (float) $batch->quantity_remaining);
+            $batch->quantity_remaining -= $take;
             $batch->save();
 
-// Record the HPP at sale snapshot
-            // Gunakan unit_cost (harga beli setelah diskon) jika ada (> 0),
-            // atau fallback ke purchase_price untuk batch legacy tanpa unit_cost.
-            // Fallback hanya diperlukan untuk batch yang dibuat sebelum
-            // penambahan kolom unit_cost (issue: biaya kotor masih dipakai).
-            $hpp = ($batch->unit_cost ?? 0) > 0 ? $batch->unit_cost : $batch->purchase_price;
-            $saleItem->itemBatches()->create([
-                'stock_batch_id' => $batch->id,
-                'quantity_deducted' => $deducted,
-                'hpp_at_sale' => $hpp,
-            ]);
-
-            $remainingToDeduct -= $deducted;
+            // unit_cost (harga beli setelah diskon); batch lama tanpa unit_cost jatuh ke purchase_price.
+            $slice = [
+                'batch' => $batch,
+                'qty' => $take,
+                'unit_hpp' => (float) (($batch->unit_cost ?? 0) > 0 ? $batch->unit_cost : $batch->purchase_price),
+            ];
+            $slices[] = $slice;
+            BatchMovement::record($batch, -$take, $movementType, $movementRef);
+            if ($onSlice) {
+                $onSlice($slice);
+            }
+            $left -= $take;
         }
+
+        return $slices;
+    }
+
+    /** Nilai persediaan dari hasil consumeBatches (Σ qty x HPP). */
+    public function valueOf(array $slices): float
+    {
+        return round(array_sum(array_map(fn ($s) => round($s['qty'] * $s['unit_hpp'], 2), $slices)), 2);
+    }
+
+    /**
+     * Nolkan sisa semua batch saldo awal sebuah produk (mode skip_opening).
+     * Pemanggil wajib membuat log + jurnal dari nilai yang dikembalikan.
+     *
+     * @return array{qty: float, value: float}
+     */
+    public function exhaustOpeningBatches(int $productId, ?int $warehouseId = null): array
+    {
+        $batches = StockBatch::where('product_id', $productId)
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->where('quantity_remaining', '>', 0)
+            ->whereIn('entity_id', Entity::where('kind', Entity::KIND_OPENING)->pluck('id'))
+            ->lockForUpdate()
+            ->get();
+
+        $qty = 0.0;
+        $value = 0.0;
+        foreach ($batches as $batch) {
+            $left = (float) $batch->quantity_remaining;
+            $hpp = (float) (($batch->unit_cost ?? 0) > 0 ? $batch->unit_cost : $batch->purchase_price);
+            $qty += $left;
+            $value += round($left * $hpp, 2);
+            $batch->quantity_remaining = 0;
+            $batch->save();
+            BatchMovement::record($batch, -$left, 'opening_exhausted');
+        }
+
+        return ['qty' => $qty, 'value' => round($value, 2)];
     }
 
     /**
@@ -119,6 +195,7 @@ class FifoStockService
                 if ($stockBatch) {
                     $stockBatch->quantity_remaining += $itemBatch->quantity_deducted;
                     $stockBatch->save();
+                    BatchMovement::record($stockBatch, (float) $itemBatch->quantity_deducted, 'sale_edit_release', $sale);
                 }
             }
         }
@@ -145,6 +222,7 @@ class FifoStockService
                     if ($stockBatch) {
                         $stockBatch->quantity_remaining += $itemBatch->quantity_deducted;
                         $stockBatch->save();
+                        BatchMovement::record($stockBatch, (float) $itemBatch->quantity_deducted, 'sale_void', $sale);
 
                         $productId = $stockBatch->product_id;
                         if (!isset($byProduct[$productId])) {

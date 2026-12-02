@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.03',
+        'date' => '2026-12-03',
+        'items' => [
+            'Pemotongan stok kini LIFO lintas gudang: barang masuk terbaru terjual lebih dulu, stok saldo awal paling akhir.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.02',
         'date' => '2026-12-02',
         'items' => [

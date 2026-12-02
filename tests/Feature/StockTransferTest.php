@@ -240,7 +240,7 @@ class StockTransferTest extends TestCase
             'received_at' => now(),
         ]);
 
-        // Transfer 30 unit — harus FIFO ambil dari batch 1 (yang lebih lama)
+        // Transfer 30 unit — LIFO (K95b): ambil dari batch 2 (yang lebih baru)
         $response = $this->postJson('/api/warehouse/stock-move', [
             'type' => 'transfer',
             'product_id' => $product->id,
@@ -251,15 +251,15 @@ class StockTransferTest extends TestCase
         $response->assertOk()->assertJson(['success' => true]);
 
         // Batch tujuan buat baru dengan biaya yang diturunkan
-        // Karena FIFO, batch 1 yang ditarik, jadi batch tujuan pakai unit_cost=10000
+        // Karena LIFO, batch 2 yang ditarik, jadi batch tujuan pakai unit_cost=20000
         $toBatches = StockBatch::where('product_id', $product->id)
             ->where('warehouse_id', $this->warehouseB->id)
             ->get();
 
         // Harus ada 1 batch baru di gudang tujuan dengan unit_cost = 10000 (dari batch yang ditarik)
         $this->assertEquals(1, $toBatches->count(), 'Harus ada 1 batch baru di gudang tujuan');
-        $this->assertEquals(10000, $toBatches->first()->unit_cost, 'unit_cost batch tujuan = unit_cost batch sumber yang ditarik (FIFO)');
-        $this->assertEquals(11000, $toBatches->first()->purchase_price, 'purchase_price dipertahankan');
+        $this->assertEquals(20000, $toBatches->first()->unit_cost, 'unit_cost batch tujuan = unit_cost batch sumber yang ditarik (LIFO)');
+        $this->assertEquals(22000, $toBatches->first()->purchase_price, 'purchase_price dipertahankan');
         $this->assertEquals($this->supplier->id, $toBatches->first()->supplier_id, 'supplier_id diwarisi dari batch sumber');
     }
 }

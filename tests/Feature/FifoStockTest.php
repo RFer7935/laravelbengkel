@@ -115,7 +115,7 @@ class FifoStockTest extends TestCase
     /**
      * Test absolute FIFO stock deduction order.
      */
-    public function test_fifo_stock_deduction(): void
+    public function test_lifo_stock_deduction(): void
     {
         // Batch 1: Oldest, Budi (10 units)
         $batchOldest = StockBatch::create([
@@ -160,10 +160,9 @@ class FifoStockTest extends TestCase
         $response->assertStatus(201);
 
         // Assert:
-        // Batch 1 (oldest) should be exhausted (0 remaining)
-        // Batch 2 (newer) should have 8 remaining
-        $this->assertEquals(0.0, $batchOldest->fresh()->quantity_remaining);
-        $this->assertEquals(8.0, $batchNewer->fresh()->quantity_remaining);
+        // K95b LIFO: batch terbaru habis dulu (0 sisa), batch lama tersisa 8
+        $this->assertEquals(8.0, $batchOldest->fresh()->quantity_remaining);
+        $this->assertEquals(0.0, $batchNewer->fresh()->quantity_remaining);
 
         // Verify sale_item_batches records
         $sale = Sale::first();
@@ -171,16 +170,16 @@ class FifoStockTest extends TestCase
 
         $this->assertCount(2, $saleItem->itemBatches);
         $this->assertEquals(10.0, $saleItem->itemBatches[0]->quantity_deducted);
-        $this->assertEquals(50000.0, $saleItem->itemBatches[0]->hpp_at_sale);
+        $this->assertEquals(55000.0, $saleItem->itemBatches[0]->hpp_at_sale);
 
         $this->assertEquals(2.0, $saleItem->itemBatches[1]->quantity_deducted);
-        $this->assertEquals(55000.0, $saleItem->itemBatches[1]->hpp_at_sale);
+        $this->assertEquals(50000.0, $saleItem->itemBatches[1]->hpp_at_sale);
     }
 
     /**
      * Test voiding a sale reverses FIFO stock deductions back to original batches.
      */
-    public function test_void_reverses_fifo_deduction(): void
+    public function test_void_reverses_lifo_deduction(): void
     {
         $batchOldest = StockBatch::create([
             'product_id' => $this->product->id,
@@ -220,8 +219,8 @@ class FifoStockTest extends TestCase
         ]);
 
         $sale = Sale::first();
-        $this->assertEquals(0.0, $batchOldest->fresh()->quantity_remaining);
-        $this->assertEquals(8.0, $batchNewer->fresh()->quantity_remaining);
+        $this->assertEquals(8.0, $batchOldest->fresh()->quantity_remaining);
+        $this->assertEquals(0.0, $batchNewer->fresh()->quantity_remaining);
 
         // Set up a super_admin with void_pin for void authorization
         $superAdminRole = \App\Models\Role::where('name', 'super_admin')->first();

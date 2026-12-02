@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BatchMovement;
 use App\Models\Entity;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
@@ -18,6 +19,7 @@ use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
 use App\Models\Warehouse;
+use App\Services\FifoStockService;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\JournalService;
 use App\Services\ReceivingArrivalService;
@@ -957,6 +959,7 @@ class WarehouseController extends Controller
 
                 // Reduce batch stock — retur keluarkan dari batch asal, bukan FIFO global
                 $batch->decrement('quantity_remaining', $item['quantity']);
+                BatchMovement::record($batch, -(float) $item['quantity'], 'purchase_return', $return);
 
                 // Catat log stok fisik untuk retur pembelian (qty keluar / negatif)
                 $returQty = (float) $item['quantity'];
@@ -1561,6 +1564,7 @@ class WarehouseController extends Controller
             'adjustments.*.entity_id'     => 'nullable|exists:entities,id',
             'adjustments.*.notes'         => 'nullable|string|max:500',
             'adjustments.*.unit_cost'     => 'nullable|numeric|min:0',
+            'opening_mode'                => 'nullable|in:auto,opening_first,skip_opening',
         ]);
 
         try {
@@ -1598,7 +1602,7 @@ class WarehouseController extends Controller
                 if (abs($diff) < 0.0001) continue;
 
                 // capture value from applyOpnameStockDelta for journaling
-                $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $entityId, null, isset($adj['unit_cost']) ? (float) $adj['unit_cost'] : null);
+                $result = $this->applyOpnameStockDelta($product, $diff, $warehouseId, $adj['entity_id'] ?? $request->entity_id, null, isset($adj['unit_cost']) ? (float) $adj['unit_cost'] : null, $this->openingMode($request), null, $opname);
                 $totalValueIn += $result['in'];
                 $totalValueOut += $result['out'];
 
@@ -1702,9 +1706,8 @@ class WarehouseController extends Controller
 
     // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
     // Returns ['in' => float, 'out' => float] value moved for journal creation.
-    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null, ?float $givenCost = null): array
+    private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null, ?float $givenCost = null, string $openingMode = 'auto', ?int $surplusWarehouseId = null, $ref = null): array
     {
-        $entityId = $entityId ?? ($warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : null);
         $valueIn = 0.0;
         $valueOut = 0.0;
 
@@ -1745,10 +1748,11 @@ class WarehouseController extends Controller
 
             $valueIn = round($diff * $unitCost, 2);
 
-            StockBatch::create([
+            // K95b: pemilik batch dari permintaan, bukan dari gudang; gudang = lokasi fisik.
+            $batch = StockBatch::create([
                 'product_id'         => $product->id,
-                'entity_id'          => $entityId,
-                'warehouse_id'       => $warehouseId,
+                'entity_id'          => $this->resolveBatchOwnerId($product, $entityId),
+                'warehouse_id'       => $warehouseId ?? $surplusWarehouseId ?? $this->activeWarehouseId() ?? Warehouse::orderBy('id')->first()?->id,
                 'supplier_id'        => $supplierId,
                 'purchase_price'     => $purchasePrice,
                 'unit_cost'          => $unitCost,
@@ -1757,25 +1761,10 @@ class WarehouseController extends Controller
                 'unit_id'            => $product->base_unit_id,
                 'received_at'        => now(),
             ]);
+            BatchMovement::record($batch, $diff, 'in_opname', $ref);
         } elseif ($diff < 0) {
-            // Shortage: FIFO deduction scoped to warehouse if provided
-            $toReduce = abs($diff);
-
-            $query = StockBatch::where('product_id', $product->id)
-                ->where('quantity_remaining', '>', 0)
-                ->orderBy('received_at');
-            if ($warehouseId) {
-                $query->where('warehouse_id', $warehouseId);
-            }
-            $batches = $query->get();
-            foreach ($batches as $batch) {
-                if ($toReduce <= 0) break;
-                $deduct = min((float) $batch->quantity_remaining, $toReduce);
-                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
-                $valueOut += round($deduct * $unitCost, 2);
-                $batch->decrement('quantity_remaining', $deduct);
-                $toReduce -= $deduct;
-            }
+            // Shortage: LIFO (K95b), dibatasi ke gudang bila diberikan
+            $valueOut = $this->removeStock($product, abs($diff), $warehouseId, $openingMode, 'opname', $ref);
         }
 
         return ['in' => $valueIn, 'out' => $valueOut];
@@ -1850,6 +1839,7 @@ class WarehouseController extends Controller
         $request->validate([
             'notes'          => 'nullable|string|max:500',
             'physical_stock' => 'nullable|integer|min:0',
+            'opening_mode'   => 'nullable|in:auto,opening_first,skip_opening',
         ]);
 
         if (!$request->filled('notes') && !$request->filled('physical_stock')) {
@@ -1881,7 +1871,8 @@ class WarehouseController extends Controller
                 $latestBatch = StockBatch::where('product_id', $product->id)->latest('received_at')->first();
                 $entityId = $item->opname->entity_id ?? $latestBatch?->entity_id ?? 1;
                 // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
-                $result = $this->applyOpnameStockDelta($product, $diff, null, $entityId);
+                // Surplus koreksi tetap punya gudang: gudang opname asal.
+                $result = $this->applyOpnameStockDelta($product, $diff, null, null, null, null, $this->openingMode($request), $item->opname->warehouse_id, $item->opname);
                 $valueIn = $result['in'];
                 $valueOut = $result['out'];
             }
@@ -2369,6 +2360,8 @@ class WarehouseController extends Controller
             'to_rack_id'        => 'nullable|exists:rack_locations,id',
             'purchase_price'    => 'nullable|numeric|min:0',
             'notes'             => 'nullable|string|max:500',
+            'entity_id'         => 'nullable|exists:entities,id', // pemilik batch baru (K95b)
+            'opening_mode'      => 'nullable|in:auto,opening_first,skip_opening',
         ]);
 
         try {
@@ -2470,6 +2463,7 @@ class WarehouseController extends Controller
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'entity_id'  => 'nullable|exists:entities,id', // backward compat: resolve to warehouse_id
             'reason'     => 'nullable|string|max:500',
+            'opening_mode' => 'nullable|in:auto,opening_first,skip_opening',
         ]);
 
         try {
@@ -2492,7 +2486,7 @@ class WarehouseController extends Controller
                     ?? $this->activeWarehouseId()
                     ?? Warehouse::orderBy('id')->first()?->id;
 
-                $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
+                $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1; // hanya jurnal/log; pemilik batch dari resolveBatchOwnerId
                 $currentStock = (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining');
             } else {
                 // Mode B: gudang tidak disebut -- agregat lintas semua gudang.
@@ -2530,9 +2524,9 @@ class WarehouseController extends Controller
                 // Surplus: single new batch in the resolved default gudang (same landing
                 // gudang for both modes -- Mode A uses the named one, Mode B uses
                 // session ?? gudang pertama).
-                StockBatch::create([
+                $newBatch = StockBatch::create([
                     'product_id'         => $product->id,
-                    'entity_id'          => $entityId,
+                    'entity_id'          => $this->resolveBatchOwnerId($product, $request->entity_id),
                     'warehouse_id'       => $warehouseId,
                     'supplier_id'        => null, // surplus: unknown supplier (opname/adjust-stock)
                     'purchase_price'     => $purchasePrice,
@@ -2542,33 +2536,11 @@ class WarehouseController extends Controller
                     'unit_id'            => $product->base_unit_id,
                     'received_at'        => now(),
                 ]);
+                BatchMovement::record($newBatch, $diff, 'in_adjust', $product);
             } else {
-                // Shortage: FIFO across the scoped batch set. Mode A restricts to the
-                // named warehouse; Mode B spans all of the product's batches.
-                $toReduce = abs($diff);
-
-                $batchQuery = StockBatch::where('product_id', $product->id)
-                    ->where('quantity_remaining', '>', 0);
-
-                if ($isWarehouseScoped) {
-                    $batchQuery->where('warehouse_id', $warehouseId);
-                }
-
-                $batches = $batchQuery->orderBy('received_at')->orderBy('id')->get();
-
-                $available = (float) $batches->sum('quantity_remaining');
-                if ($toReduce > $available + 0.0001) {
-                    throw new \Exception("Stok tidak mencukupi untuk dikurangi. Tersedia hanya {$available}.");
-                }
-
-                foreach ($batches as $batch) {
-                    if ($toReduce <= 0) break;
-                    $deduct = min((float) $batch->quantity_remaining, $toReduce);
-                    $batchUnitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
-                    $valueOut += round($deduct * $batchUnitCost, 2);
-                    $batch->decrement('quantity_remaining', $deduct);
-                    $toReduce -= $deduct;
-                }
+                // Shortage: LIFO (K95b). Mode A restricts to the named warehouse;
+                // Mode B spans all of the product's batches.
+                $valueOut = $this->removeStock($product, abs($diff), $isWarehouseScoped ? $warehouseId : null, $this->openingMode($request), 'adjust', $product);
             }
 
             AuditLog::create([
@@ -2646,13 +2618,11 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
 
-        $entityId = $warehouseId ? Warehouse::where('id', $warehouseId)->value('entity_id') : 1;
-
         $unitCost = (float) ($request->purchase_price ?? 0);
 
-        StockBatch::create([
+        $batch = StockBatch::create([
             'product_id'         => $product->id,
-            'entity_id'          => $entityId,
+            'entity_id'          => $this->resolveBatchOwnerId($product, $request->entity_id),
             'warehouse_id'       => $warehouseId,
             'supplier_id'        => null, // direct stock-in: no associated supplier record
             'batch_code'         => $request->input('batch_code') === 'STOK-AWAL' ? 'STOK-AWAL' : null, // penanda stok awal impor (kartu stok)
@@ -2663,6 +2633,7 @@ class WarehouseController extends Controller
             'unit_id'            => $product->base_unit_id,
             'received_at'        => now(),
         ]);
+        BatchMovement::record($batch, $qty, 'in_stock', $product);
 
         if ($request->to_rack_id) {
             $product->rack_location_id = $request->to_rack_id; // legacy
@@ -2693,27 +2664,7 @@ class WarehouseController extends Controller
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
 
-        $valueOut = 0.0;
-        $remaining = $qty;
-        $batches = StockBatch::where('product_id', $product->id)
-            ->where('quantity_remaining', '>', 0)
-            ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
-            ->orderBy('received_at')
-            ->get();
-
-        foreach ($batches as $batch) {
-            if ($remaining <= 0) break;
-            $deduct = min((float) $batch->quantity_remaining, $remaining);
-            $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
-            $valueOut += round($deduct * $unitCost, 2);
-            $batch->decrement('quantity_remaining', $deduct);
-            $remaining -= $deduct;
-        }
-
-        if ($remaining > 0) {
-            $unitLabel = $product->baseUnit?->abbreviation ?? 'Pcs';
-            throw new \Exception("Stok tidak mencukupi. Kurang {$remaining} {$unitLabel}");
-        }
+        $valueOut = $this->removeStock($product, $qty, $warehouseId, $this->openingMode($request), 'out', $product);
 
         AuditLog::create([
             'user_id' => $user?->id, 'action' => 'Item Keluar', 'module' => 'Warehouse',
@@ -2746,47 +2697,37 @@ class WarehouseController extends Controller
             throw ValidationException::withMessages(['stock' => 'Gudang asal dan tujuan tidak boleh sama']);
         }
 
-        // Take from source warehouse (FIFO). Buat batch tujuan PER batch sumber
-        // sehingga unit_cost + purchase_price tetap melekat pada barang yang
-        // dipindahkan — FIFO tak berbohong soal barang mana yang keluar duluan.
-        $remaining = $qty;
-        $batches = StockBatch::where('product_id', $product->id)
-            ->where('warehouse_id', $fromWarehouseId)
-            ->where('quantity_remaining', '>', 0)
-            ->orderBy('received_at')
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
-
-        $toEntityId = Warehouse::where('id', $toWarehouseId)->value('entity_id');
+        // Ambil dari gudang asal (LIFO). Batch tujuan dibuat PER potongan sumber dengan pemilik,
+        // received_at, unit_cost, dan purchase_price yang sama: umur LIFO dan pemilik tidak berubah.
+        $mode = $this->openingMode($request);
+        $mode = $mode === 'skip_opening' ? 'auto' : $mode; // memindah saldo awal bukan menghabiskannya
+        $fifo = app(FifoStockService::class);
+        try {
+            $slices = $fifo->consumeBatches($product->id, $qty, $fromWarehouseId, $mode, null, 'transfer_out', $product);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['stock' => $e->getMessage()]);
+        }
         $moved = 0;
 
-        foreach ($batches as $batch) {
-            if ($remaining <= 0) break;
-            $deduct = min($batch->quantity_remaining, $remaining);
-            $batch->decrement('quantity_remaining', $deduct);
-            $remaining -= $deduct;
-            $moved += $deduct;
+        foreach ($slices as $slice) {
+            $batch = $slice['batch'];
+            $moved += $slice['qty'];
 
-            // Warisi biaya dan supplier_id dari batch sumber ke batch tujuan
-            StockBatch::create([
+            $dest = StockBatch::create([
                 'product_id'         => $product->id,
-                'entity_id'          => $toEntityId,
+                'entity_id'          => $batch->entity_id,
                 'warehouse_id'       => $toWarehouseId,
                 'supplier_id'        => $batch->supplier_id, // inherit from source batch (transfer)
                 'purchase_price'     => $batch->purchase_price,
                 'unit_cost'          => $batch->unit_cost ?? $batch->purchase_price,
                 'discount_amount'    => $batch->discount_amount ?? 0,
                 'batch_code'         => 'TRF-' . $batch->id, // penanda: kartu stok membaca transfer dari log, bukan dari batch ini
-                'quantity_received'  => $deduct,
-                'quantity_remaining' => $deduct,
+                'quantity_received'  => $slice['qty'],
+                'quantity_remaining' => $slice['qty'],
                 'unit_id'            => $batch->unit_id ?? $product->base_unit_id,
-                'received_at'        => now(),
+                'received_at'        => $batch->received_at,
             ]);
-        }
-
-        if ($remaining > 0) {
-            throw ValidationException::withMessages(['stock' => "Stok di gudang asal tidak mencukupi. Kurang {$remaining}"]);
+            BatchMovement::record($dest, $slice['qty'], 'transfer_in', $product);
         }
 
         // Kartu stok: OUT di gudang asal, IN di gudang tujuan (tanpa jurnal: satu buku, satu akun persediaan).
@@ -2810,7 +2751,7 @@ class WarehouseController extends Controller
         AuditLog::create([
             'user_id' => $user?->id, 'action' => 'Pindah Gudang', 'module' => 'Warehouse',
             'subject_type' => Product::class, 'subject_id' => $product->id,
-            'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => $batches->count()]),
+            'new_values' => json_encode(['qty' => $moved, 'from_warehouse_id' => $fromWarehouseId, 'to_warehouse_id' => $toWarehouseId, 'source_batches' => count($slices)]),
             'ip_address' => $request->ip(),
         ]);
     }
@@ -2832,7 +2773,6 @@ class WarehouseController extends Controller
             return ['in' => 0.0, 'out' => 0.0];
         }
 
-        $entityId = Warehouse::where('id', $warehouseId)->value('entity_id') ?? 1;
         $valueIn = 0.0;
         $valueOut = 0.0;
 
@@ -2848,9 +2788,9 @@ class WarehouseController extends Controller
             $purchasePrice = $lastBatch?->purchase_price ?? 0;
             $valueIn = round($diff * $unitCost, 2);
 
-            StockBatch::create([
+            $newBatch = StockBatch::create([
                 'product_id'         => $product->id,
-                'entity_id'          => $entityId,
+                'entity_id'          => $this->resolveBatchOwnerId($product, $request->entity_id),
                 'warehouse_id'       => $warehouseId,
                 'supplier_id'        => null, // single opname surplus: supplier unknown
                 'purchase_price'     => $purchasePrice,
@@ -2860,21 +2800,9 @@ class WarehouseController extends Controller
                 'unit_id'            => $product->base_unit_id,
                 'received_at'        => now(),
             ]);
+            BatchMovement::record($newBatch, $diff, 'in_opname', $product);
         } else {
-            $toReduce = abs($diff);
-            $batches = StockBatch::where('product_id', $product->id)
-                ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
-                ->where('quantity_remaining', '>', 0)
-                ->orderBy('received_at')
-                ->get();
-            foreach ($batches as $batch) {
-                if ($toReduce <= 0) break;
-                $deduct = min((float) $batch->quantity_remaining, $toReduce);
-                $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
-                $valueOut += round($deduct * $unitCost, 2);
-                $batch->decrement('quantity_remaining', $deduct);
-                $toReduce -= $deduct;
-            }
+            $valueOut = $this->removeStock($product, abs($diff), $warehouseId, $this->openingMode($request), 'opname', $product);
         }
 
         AuditLog::create([
@@ -3081,7 +3009,7 @@ class WarehouseController extends Controller
                     $product->brand_id      = $brandId;
                     $product->name          = $first['nama_item'] ?: $sku;
                     $product->product_type  = $first['tipe_item'];
-                    $product->hpp_method    = $first['sistem_hpp'] ?: 'fifo';
+                    $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
                     $product->keywords      = $first['kata_kunci'];
@@ -3099,7 +3027,7 @@ class WarehouseController extends Controller
                         'category_id'        => $categoryId,
                         'brand_id'           => $brandId,
                         'product_type'       => $first['tipe_item'],
-                        'hpp_method'         => $first['sistem_hpp'] ?: 'fifo',
+                        'hpp_method'         => 'lifo',
                         'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
                         'is_flagged_for_alert' => true,
@@ -3844,12 +3772,12 @@ class WarehouseController extends Controller
                 $produkBaru++;
             }
 
-            // sistem_hpp: only fifo / average (LIFO rejected w/ PSAK 14 / IAS 2 reason)
-            if (!in_array(strtolower($first['sistem_hpp']), ['fifo', 'average'], true)) {
+            // sistem_hpp: sejak K95b stok selalu dipotong LIFO; kolom tetap diterima (fifo/average/lifo) tapi disimpan 'lifo'.
+            if (!in_array(strtolower($first['sistem_hpp']), ['fifo', 'average', 'lifo'], true)) {
                 $masalah[] = [
                     'baris'  => $first['row_number'],
                     'kolom'  => 'sistem_hpp',
-                    'pesan'  => 'LIFO tidak diperbolehkan PSAK 14 / IAS 2 untuk pelaporan keuangan. Pilih fifo atau average.',
+                    'pesan'  => 'Sistem HPP tidak dikenal. Isi lifo (fifo/average lama tetap diterima).',
                     'fatal'  => true,
                 ];
             }
@@ -4275,5 +4203,82 @@ class WarehouseController extends Controller
             ?? ($request->from_entity_id ? Warehouse::where('entity_id', $request->from_entity_id)->value('id') : null)
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
+    }
+
+    /** K95b: mode saldo awal dari permintaan ('auto' | 'opening_first' | 'skip_opening'). */
+    private function openingMode(Request $request): string
+    {
+        $m = $request->input('opening_mode');
+        return in_array($m, ['opening_first', 'skip_opening'], true) ? $m : 'auto';
+    }
+
+    /**
+     * K95b: keluarkan stok LIFO (opsional dibatasi gudang). Mode skip_opening lebih dulu
+     * menghabiskan sisa batch saldo awal (log + jurnal penyesuaian). Mengembalikan nilai HPP keluar.
+     */
+    private function removeStock(Product $product, float $qty, ?int $warehouseId, string $mode, string $type, $ref = null): float
+    {
+        if ($mode === 'skip_opening') {
+            $this->exhaustOpening($product, $warehouseId, Auth::id());
+        }
+        $fifo = app(FifoStockService::class);
+
+        return $fifo->valueOf($fifo->consumeBatches($product->id, $qty, $warehouseId, $mode, null, $type, $ref));
+    }
+
+    /** K95b: nolkan sisa saldo awal produk, catat opening_exhausted + jurnal selisih persediaan. */
+    private function exhaustOpening(Product $product, ?int $warehouseId, ?int $userId): void
+    {
+        $ex = app(FifoStockService::class)->exhaustOpeningBatches($product->id, $warehouseId);
+        if ($ex['qty'] <= 0) {
+            return;
+        }
+        $openingId = Entity::opening()->id;
+        $log = PhysicalStockLog::record([
+            'product_id'     => $product->id,
+            'entity_id'      => $openingId,
+            'warehouse_id'   => $warehouseId,
+            'reference_type' => 'OpeningExhausted',
+            'event_type'     => 'opening_exhausted',
+            'qty_change'     => -$ex['qty'],
+            'notes'          => 'Saldo awal dihabiskan (lewati saldo awal)',
+            'user_id'        => $userId,
+        ]);
+        $this->stockAdjustmentJournalService->post(
+            PhysicalStockLog::class, $log->id, 0.0, $ex['value'], now()->format('Y-m-d'),
+            $openingId, $userId, "Saldo awal dihabiskan: {$product->name}"
+        );
+    }
+
+    /**
+     * K95b: pemilik batch baru. Diminta (owner|opening) > Saldo Awal bila produk masih punya
+     * batch saldo awal > pemilik batch terbaru > MSY. Entitas legacy diabaikan, shared ditolak.
+     */
+    private function resolveBatchOwnerId(Product $product, $requested = null): int
+    {
+        if ($requested) {
+            $kind = Entity::whereKey($requested)->value('kind');
+            if (in_array($kind, [Entity::KIND_OWNER, Entity::KIND_OPENING], true)) {
+                return (int) $requested;
+            }
+            if ($kind === Entity::KIND_SHARED) {
+                throw new \InvalidArgumentException('Pemilik barang harus salah satu pemilik (MSY/BLM/DNL) atau Saldo Awal.');
+            }
+        }
+
+        $hasOpening = StockBatch::where('product_id', $product->id)
+            ->where('quantity_remaining', '>', 0)
+            ->whereIn('entity_id', Entity::where('kind', Entity::KIND_OPENING)->pluck('id'))
+            ->exists();
+        if ($hasOpening) {
+            return Entity::opening()->id;
+        }
+
+        return StockBatch::where('product_id', $product->id)
+            ->whereIn('entity_id', Entity::owners()->pluck('id'))
+            ->orderByDesc('received_at')->orderByDesc('id')
+            ->value('entity_id')
+            ?? Entity::where('code', 'MSY')->value('id')
+            ?? throw new \RuntimeException('Entitas pemilik MSY tidak ditemukan; jalankan migrasi.');
     }
 }

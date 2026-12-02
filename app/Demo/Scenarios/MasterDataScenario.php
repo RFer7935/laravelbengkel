@@ -114,7 +114,7 @@ class MasterDataScenario implements Scenario
                 'price_tier_4'     => $this->round500($tier1 * 0.85),
                 'min_stock_threshold' => 3,
                 'is_flagged_for_alert' => true,
-                'hpp_method'       => 'fifo',
+                'hpp_method'       => 'lifo',
                 'is_sellable'      => true,
                 'is_original'      => false,
             ];
@@ -153,7 +153,7 @@ class MasterDataScenario implements Scenario
                 'price_tier_4'     => $this->round500($tier1 * 0.85),
                 'min_stock_threshold' => 0,
                 'is_flagged_for_alert' => false,
-                'hpp_method'       => 'fifo',
+                'hpp_method'       => 'lifo',
                 'is_sellable'      => true,
                 'is_original'      => false,
             ];
