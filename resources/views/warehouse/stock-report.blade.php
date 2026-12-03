@@ -150,7 +150,7 @@
                                 <!-- K74: Harga Modal, HET, Harga Jual berdampingan. Modal asli untuk super_admin/kasir/gudang, lainnya "-" -->
                                 <th class="px-5 py-4 text-right" data-readonly>Harga Modal</th>
                                 <th class="px-5 py-4 text-right" data-readonly>HET</th>
-                                <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number">Harga Jual</th>
+                                <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number" data-money>Harga Jual</th>
                                 <th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>
                                 <th class="px-5 py-4" data-field="active_rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
                                 <th class="px-5 py-3 text-center" data-readonly>Status</th>

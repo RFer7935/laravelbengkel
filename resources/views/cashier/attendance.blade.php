@@ -138,7 +138,7 @@
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-3" data-readonly>Nama Pegawai</th>
                                 <th class="px-6 py-3" data-readonly>Waktu Pengajuan</th>
-                                <th class="px-6 py-3" data-field="amount" data-type="number">Jumlah Kasbon</th>
+                                <th class="px-6 py-3" data-field="amount" data-type="number" data-money>Jumlah Kasbon</th>
                                 <th class="px-6 py-3" data-field="reason" data-type="text">Alasan</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Status</th>
                                 <th class="px-6 py-3 text-right" data-readonly>Aksi</th>

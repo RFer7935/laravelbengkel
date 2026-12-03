@@ -1357,7 +1357,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal / HPP (Rp)</label>
-                            <input id="swal-prod-hpp" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" value="" placeholder="Kosongkan bila tidak diubah">
+                            <input id="swal-prod-hpp" type="number" data-rupiah min="0" step="any" class="swal2-input !m-0 !w-full" value="" placeholder="Kosongkan bila tidak diubah">
                         </div>
                     </div>`,
                 focusConfirm: false,

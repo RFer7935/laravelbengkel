@@ -188,7 +188,7 @@
                                 accounts for it; the <td> below uses data-manual-field
                                 instead of data-field so delegation ignores it, and it's
                                 wired directly via TableRowTools.makeCellEditable(). -->
-                                <th class="pb-3 pr-4 text-right" data-field="price" data-type="number">Harga</th>
+                                <th class="pb-3 pr-4 text-right" data-field="price" data-type="number" data-money>Harga</th>
                                 <th class="pb-3 text-center" data-readonly>Stok</th>
                             </tr>
                         </thead>

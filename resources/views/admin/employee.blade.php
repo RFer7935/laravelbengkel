@@ -108,7 +108,7 @@
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama Staf</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="user_id" data-type="select" data-options="employeeUserOptions">Akun Login</th>
-                                        <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number">Gaji Pokok</th>
+                                        <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number" data-money>Gaji Pokok</th>
                                         <th class="px-2 py-1.5 text-center" data-field="commission_percent" data-type="number">Komisi</th>
                                         <th class="px-2 py-1.5 text-center" data-readonly>Absensi</th>
                                         <th class="px-2 py-1.5 text-center" data-readonly>Kasbon</th>

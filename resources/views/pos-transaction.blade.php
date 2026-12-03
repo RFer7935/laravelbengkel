@@ -1932,7 +1932,7 @@
             cart.forEach(item => {
                 if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama (juga saat force)
                 if (item.priceEdited && !force) return; // K92a: harga satuan hasil ubahan kasir
-                item.price = getProductPriceForActiveTier(item.product) * cartFactor(item);
+                item.price = Math.round(getProductPriceForActiveTier(item.product) * cartFactor(item));
                 item.priceEdited = false;
             });
             renderCart();
@@ -2859,7 +2859,8 @@
             item.unitId = newF > 1 ? u.unit_id : null;
             item.unitName = newF > 1 ? u.name : '';
             item.unitFactor = newF;
-            item.price = (item.priceEdited || item.fixedPrice) ? Math.round(item.price / oldF * newF * 100) / 100 : getProductPriceForActiveTier(item.product) * newF;
+            // Kolom harga (data-rupiah) bulat rupiah: bulatkan agar tampilan = nilai yang dihitung.
+            item.price = Math.round((item.priceEdited || item.fixedPrice) ? item.price / oldF * newF : getProductPriceForActiveTier(item.product) * newF);
             if ((item.discountType || 'fixed') !== 'percentage') item.discount = Math.min(item.discount, item.price * item.qty);
             renderCart();
         }
