@@ -50,7 +50,7 @@ class K97aTutupBukuTest extends TestCase
         parent::tearDown();
     }
 
-    private function post(Entity $e, string $date, string $dr, string $cr, float $amount, ?string $ref = null)
+    private function postJurnal(Entity $e, string $date, string $dr, string $cr, float $amount, ?string $ref = null)
     {
         return app(JournalService::class)->createEntry([
             'entity_id' => $e->id, 'reference_type' => $ref, 'reference_id' => $ref ? random_int(1, 999999) : null,
@@ -79,8 +79,8 @@ class K97aTutupBukuTest extends TestCase
 
     private function seed2027(): void
     {
-        $this->post($this->blm, '2027-06-10', '1-1110', '4-1100', 100000);   // omzet
-        $this->post($this->blm, '2027-06-10', '5-1300', '1-1110', 40000);    // HPP, kas jadi 60.000
+        $this->postJurnal($this->blm, '2027-06-10', '1-1110', '4-1100', 100000);   // omzet
+        $this->postJurnal($this->blm, '2027-06-10', '5-1300', '1-1110', 40000);    // HPP, kas jadi 60.000
     }
 
     public function test_close_year_moves_edited_amount_to_new_pool_and_zeroes_pnl(): void
@@ -117,13 +117,13 @@ class K97aTutupBukuTest extends TestCase
         app(TutupBukuService::class)->close(2027, [], $this->user->id);
 
         try {
-            $this->post($this->blm, '2027-08-01', '1-1110', '4-1100', 1000);
+            $this->postJurnal($this->blm, '2027-08-01', '1-1110', '4-1100', 1000);
             $this->fail('Seharusnya ditolak');
         } catch (PeriodClosedException $e) {
             $this->assertStringContainsString('Periode 2027 sudah ditutup', $e->getMessage());
         }
         // tahun lain tidak terganggu
-        $this->post($this->blm, '2028-01-06', '1-1110', '4-1100', 1000);
+        $this->postJurnal($this->blm, '2028-01-06', '1-1110', '4-1100', 1000);
 
         // menutup dua kali ditolak
         try {
@@ -135,7 +135,7 @@ class K97aTutupBukuTest extends TestCase
 
         app(TutupBukuService::class)->reopen(2027, $this->user->id);
         $this->assertFalse(ClosedPeriod::isClosed(2027));
-        $this->post($this->blm, '2027-08-01', '1-1110', '4-1100', 1000);
+        $this->postJurnal($this->blm, '2027-08-01', '1-1110', '4-1100', 1000);
         $this->assertNotNull(ClosedPeriod::where('year', 2027)->first()->reopened_by);
     }
 
@@ -148,8 +148,8 @@ class K97aTutupBukuTest extends TestCase
     public function test_auto_pool_payment_drains_oldest_pool_first_then_next(): void
     {
         $pool28 = Entity::create(['code' => 'MODAL-2028', 'name' => 'MODAL AWAL 2028', 'kind' => Entity::KIND_OPENING, 'vintage_year' => 2028, 'is_active' => true]);
-        $this->post($this->saldo, '2028-01-02', '1-1110', '3-1000', 30000);
-        $this->post($pool28, '2028-01-02', '1-1110', '3-1000', 50000);
+        $this->postJurnal($this->saldo, '2028-01-02', '1-1110', '3-1000', 30000);
+        $this->postJurnal($pool28, '2028-01-02', '1-1110', '3-1000', 50000);
 
         $svc = app(ModalAwalService::class);
         $svc->settle($this->blm, 60000, 'uji_bayar', 1, Carbon::parse('2028-01-05'), 'Bayar uji', '2-1101', '1-1110', $this->user->id);
@@ -165,7 +165,7 @@ class K97aTutupBukuTest extends TestCase
     public function test_auto_pool_payment_warns_but_never_blocks_when_short(): void
     {
         $pool28 = Entity::create(['code' => 'MODAL-2028', 'name' => 'MODAL AWAL 2028', 'kind' => Entity::KIND_OPENING, 'vintage_year' => 2028, 'is_active' => true]);
-        $this->post($this->saldo, '2028-01-02', '1-1110', '3-1000', 30000);
+        $this->postJurnal($this->saldo, '2028-01-02', '1-1110', '3-1000', 30000);
 
         app(ModalAwalService::class)->settle($this->blm, 100000, 'uji_bayar', 2, Carbon::parse('2028-01-05'), 'Bayar uji', '2-1101', '1-1110', $this->user->id);
 
