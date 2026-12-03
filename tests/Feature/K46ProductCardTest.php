@@ -33,7 +33,8 @@ class K46ProductCardTest extends K26SellFromLocationTest
     {
         $js = file_get_contents(public_path('js/product-card.js'));
         $this->assertStringContainsString('window.renderProductSummary', $js);
-        $this->assertStringContainsString('Rak ${rack}', $js);
+        // K96f: the chip still shows the rack label, but the 'Rak ' prefix is skipped when the code already starts with "Rak".
+        $this->assertStringContainsString("/^rak\\b/i.test(c.rack) ? '' : 'Rak '}\${rack}", $js);
         foreach (['dashboard-warehouse', 'pos-transaction'] as $v) {
             $html = file_get_contents(resource_path("views/$v.blade.php"));
             $this->assertStringContainsString('js/product-card.js', $html);
