@@ -180,7 +180,7 @@ class Product extends Model
      * unit (factor ≥ 1) are returned — smaller sub-units are not shown.
      * Inconsistent cycles are detected and rejected (returns []).
      */
-    private function resolveBreakdownConversions(): array
+    public function resolveBreakdownConversions(): array
     {
         $baseUnitId = $this->base_unit_id;
         if (!$baseUnitId) {
@@ -283,6 +283,31 @@ class Product extends Model
         usort($result, fn($a, $b) => $a['factor'] <=> $b['factor']);
 
         return $result;
+    }
+
+    /**
+     * K96b: satuan jual kasir = satuan dasar + satuan kemasan (1 DUS = 12 PCS). Satuan dasar selalu pertama.
+     * Hanya bila produk punya konversi; tanpa konversi = [] (kasir tanpa pemilih satuan).
+     *
+     * @return array<int, array{unit_id:int, name:string, abbreviation:?string, factor:float}>
+     */
+    public function saleUnits(): array
+    {
+        $conv = $this->resolveBreakdownConversions();
+        if (! $conv) {
+            return [];
+        }
+        $out = [[
+            'unit_id' => (int) $this->base_unit_id,
+            'name' => $this->baseUnit?->name ?? 'Pcs',
+            'abbreviation' => $this->baseUnit?->abbreviation,
+            'factor' => 1.0,
+        ]];
+        foreach ($conv as $c) {
+            $out[] = ['unit_id' => (int) $c['unit_id'], 'name' => $c['unit_name'], 'abbreviation' => $c['unit_abbreviation'], 'factor' => (float) $c['factor']];
+        }
+
+        return $out;
     }
 
     public function getImageUrlAttribute(): ?string

@@ -615,6 +615,7 @@ class ProductController extends Controller
             $data = $this->safeProduct($product, $request);
             $rows = $qtyMap->get($product->id, collect());
             $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;
+            $data['sale_units'] = $product->saleUnits(); // K96b: pemilih satuan keranjang kasir
             $rackByWh = $product->relationLoaded('racks') ? $product->racks->keyBy('warehouse_id') : collect();
             // Gudang nonaktif disembunyikan, kecuali masih menyimpan stok (tampil bertanda).
             $data['stock_by_warehouse'] = $warehouses->map(fn ($w) => [

@@ -335,6 +335,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
+    // K96b: Kartu Stok / Riwayat produk di modal POS (read-only; kasir tidak punya akses /api/warehouse)
+    Route::get('pos/stock-card', [\App\Http\Controllers\Api\SaleController::class, 'stockCard'])->middleware('role:permission:module_pos');
     // K92i: pratinjau bon read-only untuk Kartu Stok (gudang)
     Route::get('sales/{sale}/preview', [\App\Http\Controllers\Api\SaleController::class, 'preview'])->middleware('role:permission:module_laporan_stok,permission:module_pos');
     // Sales store → pos-transaction only
