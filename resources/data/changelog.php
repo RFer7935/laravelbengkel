@@ -20,6 +20,7 @@ return [
             'Stock opname: pemilik stok lebih bisa dipilih per barang.',
             'Setoran Tutup Toko menampilkan batas kas ABC dengan jelas.',
             'Menu Tutup Buku Akhir Tahun: omzet setahun dipindah jadi Modal Awal tahun berikutnya; Modal Awal dipisah per tahun dan pembayaran dari Modal Awal otomatis memakai yang paling lama dulu.',
+            'Entitas bisa ditandai PKP atau non-PKP; PPN hanya dipungut untuk barang/jasa milik entitas PKP.',
         ],
     ],
     [

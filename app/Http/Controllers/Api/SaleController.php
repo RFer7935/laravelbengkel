@@ -309,6 +309,9 @@ class SaleController extends Controller
      */
     public function pkpPreview(Request $request): JsonResponse
     {
+        if ($b = \App\Models\ClosedPeriod::blocked(now())) { // K97d: tahun tertutup ditolak sebelum hitungan PPN
+            return $b;
+        }
         $validated = $request->validate([
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
@@ -410,6 +413,10 @@ class SaleController extends Controller
             'order_label' => 'nullable|string|max:100',
             'expected_tax' => 'nullable|numeric|min:0', // K97c: PPN pratinjau POS; selisih > Rp1 = 409
         ]);
+
+        if ($b = \App\Models\ClosedPeriod::blocked(now())) { // K97d: tahun tertutup ditolak sebelum hitungan PPN
+            return $b;
+        }
 
         // K26: kasir pilihan harus kasir aktif di lokasi yang sama dengan pengguna login.
         $actor = $request->user();
