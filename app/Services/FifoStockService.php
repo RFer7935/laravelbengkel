@@ -23,34 +23,91 @@ class FifoStockService
             return;
         }
 
+        foreach ($this->materials($product, $quantity) as [$material, $qty]) {
+            $this->deductProductStock($material, $qty, $saleItem, $warehouseId);
+        }
+    }
+
+    /**
+     * Barang fisik yang benar-benar dipotong untuk $quantity produk ini: komponen Virtual Bundle (M2-C2),
+     * bahan BOM jasa (M2-C3; jasa tanpa BOM = kosong), atau produk itu sendiri.
+     *
+     * @return array<int, array{0: Product, 1: float}>
+     */
+    public function materials(Product $product, float $quantity): array
+    {
         $product->loadMissing(['bundle.components.componentProduct', 'serviceBom.material']);
 
-        // Case 1: Virtual Bundle (M2-C2)
         if ($product->product_type === 'product' && $product->bundle) {
-            foreach ($product->bundle->components as $component) {
-                $compProd = $component->componentProduct;
-                if ($compProd) {
-                    $this->deductProductStock($compProd, $component->quantity * $quantity, $saleItem, $warehouseId);
-                }
-            }
-            return;
+            return $product->bundle->components->filter(fn ($c) => $c->componentProduct)
+                ->map(fn ($c) => [$c->componentProduct, (float) $c->quantity * $quantity])->values()->all();
         }
-
-        // Case 2: Service with BOM (M2-C3)
         if ($product->product_type === 'service') {
-            if ($product->serviceBom->isNotEmpty()) {
-                foreach ($product->serviceBom as $bomItem) {
-                    $matProd = $bomItem->material;
-                    if ($matProd) {
-                        $this->deductProductStock($matProd, $bomItem->quantity * $quantity, $saleItem, $warehouseId);
-                    }
-                }
-            }
-            return;
+            return $product->serviceBom->filter(fn ($b) => $b->material)
+                ->map(fn ($b) => [$b->material, (float) $b->quantity * $quantity])->values()->all();
         }
 
-        // Case 3: Standard Product
-        $this->deductProductStock($product, $quantity, $saleItem, $warehouseId);
+        return [[$product, $quantity]];
+    }
+
+    /**
+     * K97c: simulasi potongan LIFO penjualan TANPA menulis apa pun (urutan sama dengan consumeBatches).
+     * $lines = [['product_id' => id, 'quantity' => qty satuan dasar], ...]; $credit = [batchId => qty] stok
+     * yang dianggap sudah kembali (ubah bon). $lock = kunci baris batch (dipakai di dalam transaksi simpan).
+     * Stok kurang tidak dilempar di sini; potongan nyata yang menolaknya.
+     *
+     * @return array<int, array<int, float>> indeks baris => [entity_id batch => qty terpotong]
+     */
+    public function simulate(array $lines, array $credit = [], bool $lock = false): array
+    {
+        $left = [];  // batchId => sisa selama simulasi
+        $out = [];
+        foreach ($lines as $i => $line) {
+            $out[$i] = [];
+            $product = Product::find($line['product_id']);
+            if (! $product) {
+                continue;
+            }
+            foreach ($this->materials($product, (float) $line['quantity']) as [$material, $qty]) {
+                $need = $qty;
+                foreach ($this->orderedBatches($material->id, null, 'auto', $lock, array_keys($credit)) as $batch) {
+                    if ($need <= 0) {
+                        break;
+                    }
+                    $left[$batch->id] ??= (float) $batch->quantity_remaining + ($credit[$batch->id] ?? 0);
+                    $take = min($need, $left[$batch->id]);
+                    if ($take <= 0) {
+                        continue;
+                    }
+                    $left[$batch->id] -= $take;
+                    $need -= $take;
+                    $out[$i][(int) $batch->entity_id] = ($out[$i][(int) $batch->entity_id] ?? 0) + $take;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Batch urut pakai (K95b): non-saldo-awal terbaru dulu, saldo awal terakhir; $creditIds ikut walau sisanya 0. */
+    protected function orderedBatches(int $productId, ?int $warehouseId, string $openingMode, bool $lock = true, array $creditIds = [])
+    {
+        $batches = StockBatch::where('product_id', $productId)
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->where(fn ($q) => $q->where('quantity_remaining', '>', 0)->when($creditIds, fn ($w) => $w->orWhereIn('id', $creditIds)))
+            ->orderByDesc('received_at')
+            ->orderByDesc('id')
+            ->when($lock, fn ($q) => $q->lockForUpdate())
+            ->get();
+
+        $openingIds = Entity::where('kind', Entity::KIND_OPENING)->pluck('id')->all();
+        [$opening, $regular] = $batches->partition(fn ($b) => in_array($b->entity_id, $openingIds, true));
+
+        return match ($openingMode) {
+            'opening_first' => $opening->concat($regular),
+            'skip_opening' => $regular,
+            default => $regular->concat($opening),
+        };
     }
 
     /**
@@ -94,22 +151,7 @@ class FifoStockService
             return [];
         }
 
-        $batches = StockBatch::where('product_id', $productId)
-            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
-            ->where('quantity_remaining', '>', 0)
-            ->orderByDesc('received_at')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->get();
-
-        $openingIds = Entity::where('kind', Entity::KIND_OPENING)->pluck('id')->all();
-        [$opening, $regular] = $batches->partition(fn ($b) => in_array($b->entity_id, $openingIds, true));
-
-        $ordered = match ($openingMode) {
-            'opening_first' => $opening->concat($regular),
-            'skip_opening' => $regular,
-            default => $regular->concat($opening),
-        };
+        $ordered = $this->orderedBatches($productId, $warehouseId, $openingMode);
 
         $available = (float) $ordered->sum('quantity_remaining');
         if ($available + 0.0001 < $qty) {

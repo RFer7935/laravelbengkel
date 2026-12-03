@@ -180,6 +180,7 @@ class SaleReturnService
         $hppValue = 0.0;
         $raw = []; // K95d: pemilik batch (0 = ABC) => [sales, tax, hpp] sebelum pembulatan
         $svc = ['sales' => 0.0, 'tax' => 0.0]; // K95h: bagian retur yang berupa jasa (dulu dibagi rata ke pemilik)
+        $pkpSvc = app(PkpService::class);
 
         foreach ($return->items as $returnItem) {
             $saleItem = $returnItem->saleItem;
@@ -205,14 +206,25 @@ class SaleReturnService
                 }
             }
 
+            // K97c: bon dengan sebagian barang milik entitas non-PKP hanya memungut PPN atas bagian PKP-nya
+            // (tax_amount tersimpan < rumus penuh); PPN retur ikut proporsi itu dan jatuh ke pemilik PKP saja.
+            if ($itemTax > 0) {
+                $fullTax = (float) $saleItem->subtotal * (float) $saleItem->tax_rate / ($taxMode === 'include' ? 100 + (float) $saleItem->tax_rate : 100);
+                if ($fullTax > 0.02 && abs($fullTax - (float) $saleItem->tax_amount) > 0.02) {
+                    $itemTax = round($itemTax * min(1, (float) $saleItem->tax_amount / $fullTax), 2);
+                }
+            }
+
             // HPP from returned batches
             $sliceQty = (float) $returnItem->batches->sum('quantity_returned');
+            $pkpQty = (float) $returnItem->batches->filter(fn ($b) => $pkpSvc->goodsPkp($this->ic->ownerId($b->stockBatch)))->sum('quantity_returned');
             foreach ($returnItem->batches as $batch) {
                 $hppValue += (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
                 $k = $this->ic->ownerId($batch->stockBatch) ?? 0;
                 $share = $sliceQty > 0 ? (float) $batch->quantity_returned / $sliceQty : 0;
+                $taxShare = $pkpQty > 0 ? ($pkpSvc->goodsPkp($k ?: null) ? (float) $batch->quantity_returned / $pkpQty : 0) : $share;
                 $raw[$k]['sales'] = ($raw[$k]['sales'] ?? 0) + $itemSalesValue * $share;
-                $raw[$k]['tax'] = ($raw[$k]['tax'] ?? 0) + $itemTax * $share;
+                $raw[$k]['tax'] = ($raw[$k]['tax'] ?? 0) + $itemTax * $taxShare;
                 $raw[$k]['hpp'] = ($raw[$k]['hpp'] ?? 0) + (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
             }
             if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC
@@ -552,7 +564,13 @@ class SaleReturnService
             $total = array_sum($jasaNet);
             $shares = array_map(fn ($n) => $n / $total, $jasaNet);
             $sPart = $this->ic->allocate($svc['sales'], $shares);
-            $tPart = $this->ic->allocate($svc['tax'], $shares);
+            // K97c: PPN jasa hanya ke pemilik PKP
+            $tShares = array_filter($shares, fn ($x, $k) => $pkpSvc->isPkp($k), ARRAY_FILTER_USE_BOTH);
+            $tSum = array_sum($tShares);
+            $tPart = array_fill_keys(array_keys($shares), 0.0);
+            if ($tSum > 0) {
+                $tPart = array_replace($tPart, $this->ic->allocate($svc['tax'], array_map(fn ($x) => $x / $tSum, $tShares)));
+            }
             // bagian ABC tidak lagi memuat jasa: kurangi baris retur jual / PPN ABC, lalu buang baris yang jadi nol
             foreach ($lines as &$ln) {
                 if ($ln['account_code'] === '4-1600') {

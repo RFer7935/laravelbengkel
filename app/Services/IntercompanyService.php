@@ -57,9 +57,11 @@ class IntercompanyService
         }
         $eq = array_fill_keys($ids, 1 / count($ids));
         $rev = $this->allocate($revenue, $eq);
-        $tx = $this->allocate($tax, $eq);
+        // K97c: PPN jasa hanya jatuh ke pemilik PKP (rata di antara mereka).
+        $pkpIds = array_values(array_filter($ids, fn ($id) => app(PkpService::class)->isPkp($id)));
+        $tx = $pkpIds ? $this->allocate($tax, array_fill_keys($pkpIds, 1 / count($pkpIds))) : [];
 
-        return array_map(fn ($id) => ['rev' => $rev[$id], 'tax' => $tx[$id]], array_combine($ids, $ids));
+        return array_map(fn ($id) => ['rev' => $rev[$id], 'tax' => $tx[$id] ?? 0.0], array_combine($ids, $ids));
     }
 
     /**
@@ -101,6 +103,7 @@ class IntercompanyService
         $v = [];
         $t = [];
         $allTax = (float) $sale->items->sum('tax_amount');
+        $pkp = app(PkpService::class);
 
         foreach ($sale->items as $item) {
             $hppItem = [];
@@ -121,9 +124,13 @@ class IntercompanyService
                 $hppItem = [0 => 1.0];
                 $qtyTotal = 1.0;
             }
+            // K97c: PPN hanya melekat pada potongan milik entitas PKP; semua PKP -> sama dengan sebelumnya.
+            $qPkp = array_sum(array_filter($hppItem, fn ($q, $key) => $pkp->goodsPkp($key ?: null), ARRAY_FILTER_USE_BOTH));
             foreach ($hppItem as $key => $q) {
                 $v[$key] = ($v[$key] ?? 0) + $net * $q / $qtyTotal;
-                $t[$key] = ($t[$key] ?? 0) + $tax * $q / $qtyTotal;
+                if ($qPkp > 0 && $pkp->goodsPkp($key ?: null)) {
+                    $t[$key] = ($t[$key] ?? 0) + $tax * $q / $qPkp;
+                }
             }
         }
 
