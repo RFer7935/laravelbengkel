@@ -74,7 +74,7 @@ class PkpService
                 foreach ($by as $entityId => $q) {
                     $pkpQty += $this->goodsPkp($entityId) ? $q : 0;
                 }
-                $out[$i] = round($pkpQty / $total, 6);
+                $out[$i] = $pkpQty / $total; // tanpa pembulatan: dasar PPN dibulatkan sekali (sen) oleh pemanggil
             }
         }
 

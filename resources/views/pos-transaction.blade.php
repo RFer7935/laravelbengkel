@@ -3054,7 +3054,7 @@
             cart.forEach((item, idx) => {
                 const line = itemTaxable(item);
                 subtotal += line;
-                if (lineTaxable(item)) taxableBase += line * (pkpOk ? (pkpPrev.shares[idx] ?? 1) : 1);
+                if (lineTaxable(item)) taxableBase += Math.round(line * (pkpOk ? (pkpPrev.shares[idx] ?? 1) : 1) * 100) / 100;
             });
             const svcShare = pkpOk ? pkpPrev.service : 1;
 

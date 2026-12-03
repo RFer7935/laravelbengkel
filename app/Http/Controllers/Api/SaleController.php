@@ -525,14 +525,14 @@ class SaleController extends Controller
                         $isExempt = true;
                     }
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
-                    $pkpShare = $pkpShares[$index] ?? 1.0;
+                    $pkpBase = round($itemSubtotal * ($pkpShares[$index] ?? 1.0), 2); // dasar PPN bagian PKP, rupiah utuh sen
                     if ($taxMode === 'include') {
-                        $itemTaxAmount = $itemSubtotal * $pkpShare * ($itemTaxRate / (100 + $itemTaxRate));
+                        $itemTaxAmount = $pkpBase * ($itemTaxRate / (100 + $itemTaxRate));
                     } else {
-                        $itemTaxAmount = $itemSubtotal * $pkpShare * ($itemTaxRate / 100);
+                        $itemTaxAmount = $pkpBase * ($itemTaxRate / 100);
                     }
                     if ($itemTaxRate > 0) {
-                        $taxableBase += $itemSubtotal * $pkpShare;
+                        $taxableBase += $pkpBase;
                     }
 
                     // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.
@@ -1157,12 +1157,12 @@ class SaleController extends Controller
                     $isExempt = $product->is_tax_exempt
                         || ($product->product_type === 'service' && !$serviceTaxable);
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
-                    $pkpShare = $pkpShares[$index] ?? 1.0;
+                    $pkpBase = round($itemSubtotal * ($pkpShares[$index] ?? 1.0), 2);
                     $itemTax = $taxMode === 'include'
-                        ? $itemSubtotal * $pkpShare * ($itemTaxRate / (100 + $itemTaxRate))
-                        : $itemSubtotal * $pkpShare * ($itemTaxRate / 100);
+                        ? $pkpBase * ($itemTaxRate / (100 + $itemTaxRate))
+                        : $pkpBase * ($itemTaxRate / 100);
                     if ($itemTaxRate > 0) {
-                        $taxableBase += $itemSubtotal * $pkpShare;
+                        $taxableBase += $pkpBase;
                     }
 
                     // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.

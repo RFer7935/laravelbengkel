@@ -565,6 +565,7 @@ class SaleReturnService
             $shares = array_map(fn ($n) => $n / $total, $jasaNet);
             $sPart = $this->ic->allocate($svc['sales'], $shares);
             // K97c: PPN jasa hanya ke pemilik PKP
+            $pkpSvc = app(PkpService::class);
             $tShares = array_filter($shares, fn ($x, $k) => $pkpSvc->isPkp($k), ARRAY_FILTER_USE_BOTH);
             $tSum = array_sum($tShares);
             $tPart = array_fill_keys(array_keys($shares), 0.0);
