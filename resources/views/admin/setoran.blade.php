@@ -29,7 +29,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
                     <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Kas ABC (tunai)</span>
                     <span id="abc-cash" class="text-xl font-extrabold text-slate-800 mt-1 block">Rp 0</span>
@@ -37,6 +37,10 @@
                 <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
                     <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Bank ABC (QRIS/debit)</span>
                     <span id="abc-bank" class="text-xl font-extrabold text-slate-800 mt-1 block">Rp 0</span>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
+                    <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total Modal Awal (semua kantong)</span>
+                    <span id="modal-total" class="text-xl font-extrabold text-slate-800 mt-1 block">Rp 0</span>
                 </div>
                 <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
                     <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total sisa setoran (hak pemilik)</span>
@@ -112,6 +116,7 @@
             const d = await res.json();
             document.getElementById('abc-cash').innerText = rp(d.abc_cash.cash);
             document.getElementById('abc-bank').innerText = rp(d.abc_cash.bank);
+            document.getElementById('modal-total').innerText = rp(d.modal_awal_total);
             // Saldo negatif = pemilik berutang ke ABC: tidak ikut total, tampil redup.
             const totalOut = d.creditors.reduce((a, c) => a + Math.max(0, c.outstanding), 0);
             const abcAvail = (Number(d.abc_cash.cash) || 0) + (Number(d.abc_cash.bank) || 0);

@@ -178,6 +178,9 @@ Route::get('/cashier/receivables', function () {
         Route::get('/admin/setoran/{settlement}/slip', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'slip'])->name('admin.setoran.slip');
     });
 
+    // K97a: Tutup Buku akhir tahun (hanya super_admin)
+    Route::middleware(['auth', 'role:super_admin'])->get('/admin/tutup-buku', fn () => view('admin.tutup-buku'))->name('admin.tutup-buku');
+
     // B1: Customer management page wrapped in module_pelanggan permission
     Route::middleware(['auth', 'role:permission:module_pelanggan'])->group(function () {
         Route::get('/admin/customer', function () {
@@ -468,6 +471,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::middleware('role:super_admin')->group(function () {
         Route::post('owner-settlements', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'store']);
         Route::post('owner-settlements/{settlement}/void', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'void']);
+    });
+
+    // ===== K97a: Tutup Buku akhir tahun =====
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('tutup-buku', [\App\Http\Controllers\Api\TutupBukuController::class, 'preview']);
+        Route::post('tutup-buku', [\App\Http\Controllers\Api\TutupBukuController::class, 'store']);
+        Route::post('tutup-buku/reopen', [\App\Http\Controllers\Api\TutupBukuController::class, 'reopen']);
     });
 
     // ===== M8: OPEX / Expense Management =====

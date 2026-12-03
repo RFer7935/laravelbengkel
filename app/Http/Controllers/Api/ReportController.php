@@ -159,6 +159,8 @@ class ReportController extends Controller
             ->whereIn('coa.group_code', [4, 5, 6, 7, 8])
             ->whereDate('journal_entries.entry_date', '>=', $from->format('Y-m-d'))
             ->whereDate('journal_entries.entry_date', '<=', $to->format('Y-m-d'))
+            // K97a: jurnal Tutup Buku tidak ikut laporan laba rugi periode
+            ->where(fn ($w) => $w->whereNull('journal_entries.reference_type')->orWhere('journal_entries.reference_type', 'not like', 'year_close:%'))
             ->groupBy('coa.code', 'coa.name', 'coa.type', 'coa.normal_balance', 'coa.group_code')
             ->select(
                 'coa.code',

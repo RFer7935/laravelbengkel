@@ -43,6 +43,9 @@ class ReceivingEditController extends Controller
     // ── PUT: ubah seluruh bon masuk (header + item) ──
     public function update(Request $request, GoodsReceiving $receiving)
     {
+        if ($b = \App\Models\ClosedPeriod::blocked($receiving->received_date)) { // K97a
+            return $b;
+        }
         $request->validate([
             'supplier_id'                     => 'required|exists:suppliers,id',
             'warehouse_id'                    => 'nullable|exists:warehouses,id',

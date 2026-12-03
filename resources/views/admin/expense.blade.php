@@ -360,8 +360,10 @@
                     const err = await res.json();
                     throw new Error(err.message || 'Gagal menyetujui');
                 }
+                const ok = await res.json().catch(() => ({}));
                 await loadExpenses();
                 showToast("Pengeluaran disetujui & alokasi finansial diperbarui!");
+                if (ok.warning) showToast('Perhatian: ' + ok.warning);
             } catch (e) {
                 console.error('approveOpex error:', e);
                 showToast('Gagal: ' + e.message);

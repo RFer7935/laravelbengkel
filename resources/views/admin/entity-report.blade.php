@@ -75,6 +75,10 @@
                     <h4 class="font-bold text-slate-700 mb-3">Posisi utang-piutang ABC (bersih dua arah, termasuk Setoran Tutup Toko)</h4>
                     <div id="abc-ic" class="overflow-x-auto"></div>
                 </div>
+                <div>
+                    <h4 class="font-bold text-slate-700 mb-3">Saldo kas Modal Awal per kantong</h4>
+                    <div id="abc-modal" class="overflow-x-auto"></div>
+                </div>
             </div>
         </div>
     </main>
@@ -142,6 +146,11 @@
             $('abc-ic').innerHTML = ic.length
                 ? table(['Pihak (positif = ABC berutang)', 'Saldo Awal', 'Bertambah', 'Berkurang', 'Saldo Akhir'], ic.map(x => `<tr class="border-t border-slate-50"><td class="py-2 px-2">${esc(x.name)}</td><td class="py-2 px-2 text-right">${rp(x.opening)}</td><td class="py-2 px-2 text-right">${rp(x.increase)}</td><td class="py-2 px-2 text-right">${rp(x.decrease)}</td><td class="py-2 px-2 text-right font-bold">${rp(x.closing)}</td></tr>`).join(''))
                 : '<p class="text-sm text-slate-500">Belum ada catatan utang-piutang antar entitas.</p>';
+            const ma = a.modal_awal || { pools: [], total: 0 };
+            $('abc-modal').innerHTML = ma.pools.length
+                ? table(['Kantong Modal Awal', 'Saldo kas'], ma.pools.map(p => `<tr class="border-t border-slate-50"><td class="py-2 px-2">${esc(p.name)}</td><td class="py-2 px-2 text-right">${rp(p.cash)}</td></tr>`).join('')
+                    + `<tr class="border-t-2 border-slate-300 font-extrabold text-slate-800"><td class="py-2 px-2">Total Modal Awal</td><td class="py-2 px-2 text-right">${rp(ma.total)}</td></tr>`)
+                : '<p class="text-sm text-slate-500">Belum ada kantong Modal Awal.</p>';
         }
 
         function load() {

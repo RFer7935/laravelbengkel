@@ -250,7 +250,8 @@ class PayrollJournalService
 
         // K95h: dibayar entitas lain (mis. Modal Awal / pemilik): ABC berutang ke penalang (Cr 2-1400), kas keluar di buku penalang.
         $payer = $payroll->payer_entity_id ? Entity::find($payroll->payer_entity_id) : null;
-        $viaPayer = $payer && $payer->id !== Entity::abc()->id && $netSalary > 0;
+        $viaAuto = (bool) $payroll->payer_auto_pool && $netSalary > 0; // K97a: Modal Awal otomatis
+        $viaPayer = $viaAuto || ($payer && $payer->id !== Entity::abc()->id && $netSalary > 0);
 
         // Cr: Kas Kecil = net_salary (kecuali jika 0)
         if ($netSalary > 0) {
@@ -284,8 +285,12 @@ class PayrollJournalService
             $ic = app(IntercompanyService::class);
             $date = \Illuminate\Support\Carbon::parse($entryDate);
             $memo = 'Net gaji ' . $this->payrollLabel($payroll);
-            $ic->postPayerLeg($payer, Entity::abc(), $netSalary, Payroll::class, $payroll->id, $date, $memo, '1-1110', $payroll->paid_by);
-            $ic->record(Entity::abc()->id, $payer->id, $netSalary, 'settle', Payroll::class, $payroll->id, $date, $memo, $created->id);
+            if ($viaAuto) {
+                app(ModalAwalService::class)->payerLegsOnly(Entity::abc(), $netSalary, Payroll::class, $payroll->id, $date, $memo, $payroll->paid_by, $created->id);
+            } else {
+                $ic->postPayerLeg($payer, Entity::abc(), $netSalary, Payroll::class, $payroll->id, $date, $memo, '1-1110', $payroll->paid_by);
+                $ic->record(Entity::abc()->id, $payer->id, $netSalary, 'settle', Payroll::class, $payroll->id, $date, $memo, $created->id);
+            }
         }
 
         return $created;

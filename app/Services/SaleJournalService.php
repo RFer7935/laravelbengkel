@@ -569,6 +569,10 @@ class SaleJournalService
     {
         $abcMirror = null;
         $byCreditor = [];
+        // K97a: void/ubah bon atas jurnal di tahun buku yang sudah ditutup ditolak (pembalik bertanggal hari ini lolos kunci biasa).
+        foreach ($origs as $orig) {
+            \App\Models\ClosedPeriod::assertOpen($orig->entry_date);
+        }
         foreach ($origs as $orig) {
             $lines = [];
             $i = 1;

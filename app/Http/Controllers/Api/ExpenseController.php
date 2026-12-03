@@ -95,6 +95,7 @@ class ExpenseController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a
         $validated = $request->validate([
             'description'     => 'required|string|max:255',
             'category'        => ['required', 'string', 'max:100', function ($attribute, $value, $fail) {
@@ -110,6 +111,7 @@ class ExpenseController extends Controller
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
             'payer_entity_id' => ['nullable', Rule::exists('entities', 'id')->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED, Entity::KIND_OPENING])], // K95h
+            'payer_auto_pool' => 'nullable|boolean', // K97a
         ] + $this->allocationRules($request));
 
         $mode = $validated['allocation_mode'] ?? null;
@@ -146,6 +148,7 @@ class ExpenseController extends Controller
             return response()->json(['message' => 'Pengeluaran yang sudah diproses (disetujui/ditolak) tidak bisa diedit.'], 422);
         }
 
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a
         $validated = $request->validate([
             'description'     => 'string|max:255',
             'category'        => ['sometimes', 'string', 'max:100', function ($attribute, $value, $fail) {
@@ -160,6 +163,7 @@ class ExpenseController extends Controller
             'receipt_image'   => 'nullable|string',
             'notes'           => 'nullable|string',
             'payer_entity_id' => ['nullable', Rule::exists('entities', 'id')->whereIn('kind', [Entity::KIND_OWNER, Entity::KIND_SHARED, Entity::KIND_OPENING])], // K95h
+            'payer_auto_pool' => 'nullable|boolean', // K97a
         ] + $this->allocationRules($request));
 
         $mode = $validated['allocation_mode'] ?? null;
@@ -203,6 +207,7 @@ class ExpenseController extends Controller
             return response()->json(['message' => 'Hanya pengeluaran dengan status Pending yang bisa disetujui.'], 422);
         }
 
+        \App\Services\ModalAwalService::takeWarning();
         try {
             DB::beginTransaction();
 
@@ -219,7 +224,8 @@ class ExpenseController extends Controller
             DB::commit();
 
             $expense->load(['entity', 'creator', 'approver', 'allocations.entity']);
-            return response()->json($expense);
+            $warning = \App\Services\ModalAwalService::takeWarning(); // K97a: saldo Modal Awal kurang
+            return response()->json($warning ? $expense->toArray() + ['warning' => $warning] : $expense);
         } catch (JournalException $e) {
             DB::rollBack();
             Log::error('Expense approve journal failed: ' . $e->getMessage());

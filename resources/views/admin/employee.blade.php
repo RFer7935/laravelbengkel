@@ -1046,7 +1046,7 @@ window.openSlipModal = async function() {
                 confirmButtonColor: '#ef4444',
             });
             if (!pick.isConfirmed) return;
-            const payerEntityId = pick.value ? parseInt(pick.value, 10) : null;
+            const payerEntityId = pick.value === 'auto' ? 'auto' : (pick.value ? parseInt(pick.value, 10) : null); // K97a: auto = Modal Awal otomatis
 
             try {
                 const pph21Switch = document.getElementById('pph21-switch');
@@ -1100,6 +1100,7 @@ window.openSlipModal = async function() {
                 document.getElementById('print-btn').classList.add('cursor-pointer');
                 document.getElementById('pay-btn-text').innerText = 'Sudah Dibayar (' + month + ')';
                 showToast('Gaji berhasil dibayarkan! Silakan cetak slip.');
+                if (resp.warning) Swal.fire({ icon: 'warning', title: 'Perhatian', text: resp.warning });
             } catch (err) {
                 showToast('Gagal bayar: ' + err.message);
             }

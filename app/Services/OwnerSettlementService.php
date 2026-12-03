@@ -35,7 +35,7 @@ class OwnerSettlementService
 
     public static function label(Entity $e): string
     {
-        return $e->kind === Entity::KIND_OPENING ? 'MODAL AWAL (<2027)' : $e->name;
+        return $e->modalLabel();
     }
 
     /**
@@ -46,10 +46,16 @@ class OwnerSettlementService
      */
     public function payerOptions(): array
     {
-        return Entity::active()->bookable()->get()->map(fn ($e) => [
+        $pools = Entity::active()->pools()->get();
+        $auto = $pools->count() ? [[ // K97a: kantong terlama dikuras dulu, kurang saldo = peringatan
+            'id' => ModalAwalService::AUTO, 'code' => 'AUTO', 'name' => 'MODAL AWAL (otomatis)', 'kind' => 'auto',
+            'label' => 'MODAL AWAL (otomatis, terlama dulu)', 'cash' => round($pools->sum(fn ($p) => $this->cash($p->id)), 2),
+        ]] : [];
+
+        return array_merge(Entity::active()->bookable()->get()->map(fn ($e) => [
             'id' => $e->id, 'code' => $e->code, 'name' => $e->name, 'kind' => $e->kind,
             'label' => self::label($e), 'cash' => $this->cash($e->id),
-        ])->all();
+        ])->all(), $auto);
     }
 
     /** Sisa tagihan ABC ke $creditorId: posisi bersih dua arah (lihat IntercompanyService::position). */
@@ -104,6 +110,8 @@ class OwnerSettlementService
             'date'     => $date,
             'creditors' => $rows,
             'abc_cash' => ['cash' => $this->cash($abc->id, ['1-1110']), 'bank' => $this->cash($abc->id, ['1-1120'])],
+            // K97a: total gabungan semua kantong Modal Awal (tiap kantong sudah tampil sebagai baris penerima)
+            'modal_awal_total' => round(collect($rows)->where('kind', Entity::KIND_OPENING)->sum('cash'), 2),
         ];
     }
 

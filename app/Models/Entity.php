@@ -20,6 +20,7 @@ class Entity extends Model
         'description',
         'is_active',
         'kind',
+        'vintage_year',
         'code',
         'npwp',
         'owner_name',
@@ -53,6 +54,7 @@ class Entity extends Model
         return $query->whereIn('kind', [self::KIND_OWNER, self::KIND_SHARED, self::KIND_OPENING])
             ->orderByRaw("CASE kind WHEN 'owner' THEN 0 WHEN 'shared' THEN 1 ELSE 2 END")
             ->orderByRaw("CASE code WHEN 'MSY' THEN 0 WHEN 'BLM' THEN 1 WHEN 'DNL' THEN 2 ELSE 3 END")
+            ->orderByRaw('COALESCE(vintage_year, 0)') // K97a: kantong Modal Awal terlama dulu
             ->orderBy('code');
     }
 
@@ -64,6 +66,18 @@ class Entity extends Model
     public static function opening(): self
     {
         return self::byCodeOrFail('SALDO-AWAL');
+    }
+
+    /** K97a: kantong Modal Awal (kind opening), terlama dulu: SALDO-AWAL (2026), MODAL-2028, ... */
+    public function scopePools($query)
+    {
+        return $query->where('kind', self::KIND_OPENING)->orderByRaw('COALESCE(vintage_year, 0)')->orderBy('id');
+    }
+
+    /** Label tampilan: SALDO-AWAL = "MODAL AWAL (<2027)", kantong baru = namanya ("MODAL AWAL 2028"). */
+    public function modalLabel(): string
+    {
+        return $this->kind === self::KIND_OPENING && $this->code === 'SALDO-AWAL' ? 'MODAL AWAL (<2027)' : $this->name;
     }
 
     public function isOpening(): bool

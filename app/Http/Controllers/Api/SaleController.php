@@ -895,6 +895,9 @@ class SaleController extends Controller
                 'message' => 'Transaksi ini sudah dibatalkan (voided).',
             ], 422);
         }
+        if ($b = \App\Models\ClosedPeriod::blocked($sale->created_at)) { // K97a
+            return $b;
+        }
 
         if ($sale->returns()->exists()) {
             return response()->json([
@@ -994,6 +997,9 @@ class SaleController extends Controller
      */
     public function updateItems(Request $request, Sale $sale): JsonResponse
     {
+        if ($b = \App\Models\ClosedPeriod::blocked($sale->created_at)) { // K97a
+            return $b;
+        }
         $validated = $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
             'items' => 'required|array|min:1',

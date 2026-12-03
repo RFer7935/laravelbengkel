@@ -90,12 +90,15 @@ class PayrollController extends Controller
      */
     public function preview(Request $request): JsonResponse
     {
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
+        \App\Services\ModalAwalService::takeWarning();
         $validated = $request->validate([
             'employee_id'  => 'required|exists:employees,id',
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
             'bonus'        => 'nullable|numeric|min:0',
             'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
+            'payer_auto_pool' => 'nullable|boolean',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -150,12 +153,15 @@ class PayrollController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
+        \App\Services\ModalAwalService::takeWarning();
         $validated = $request->validate([
             'employee_id'  => 'required|exists:employees,id',
             'month'        => 'required|date_format:Y-m',
             'pph21_amount' => 'nullable|numeric|min:0',
             'bonus'        => 'nullable|numeric|min:0',
             'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
+            'payer_auto_pool' => 'nullable|boolean',
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
@@ -200,6 +206,7 @@ class PayrollController extends Controller
                     'paid_at'           => now(),
                     'paid_by'           => auth()->id(),
                     'payer_entity_id'   => $validated['payer_entity_id'] ?? null,
+                    'payer_auto_pool'   => (bool) ($validated['payer_auto_pool'] ?? false),
                 ];
 
                 if ($existing) {
@@ -246,6 +253,7 @@ class PayrollController extends Controller
 
                 return response()->json([
                     'message' => 'Payroll berhasil dibayar.',
+                    'warning' => \App\Services\ModalAwalService::takeWarning(), // K97a
                     'data'    => $payroll->load('employee'),
                 ], 201);
             });

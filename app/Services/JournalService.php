@@ -58,6 +58,9 @@ class JournalService
         $referenceType = $entry['reference_type'] ?? null;
         $referenceId   = $entry['reference_id'] ?? null;
 
+        // K97a: tahun buku yang sudah ditutup tidak boleh diposting/diubah.
+        \App\Models\ClosedPeriod::assertOpen($entry['entry_date'] ?? null);
+
         // Invarian 4 (pre-check): idempoten per referensi — fast path untuk
         // mendeteksi duplicate sebelum attempt write; memberi pesan domain jelas.
         if (! empty($referenceType) && $referenceId !== null) {
