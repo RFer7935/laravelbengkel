@@ -34,6 +34,19 @@ return new class extends Migration
             DB::table('entities')->where('code', 'SALDO-AWAL')->whereNull('vintage_year')->update(['vintage_year' => 2026]);
         }
 
+        // 3-2000 LABA DITAHAN dipakai penutupan buku; sudah ada di bagan akun resmi, ini hanya pengaman. Dilewati bila bagan belum terpasang.
+        if (Schema::hasTable('chart_of_accounts')) {
+            $parentId = DB::table('chart_of_accounts')->where('code', '3-0000')->whereNull('entity_id')->value('id');
+            if ($parentId && ! DB::table('chart_of_accounts')->where('code', '3-2000')->whereNull('entity_id')->exists()) {
+                DB::table('chart_of_accounts')->insert([
+                    'code' => '3-2000', 'name' => 'LABA DITAHAN', 'type' => 'equity', 'node_type' => 'detail', 'currency' => 'IDR',
+                    'is_cash_bank' => false, 'group_code' => 3, 'normal_balance' => 'credit', 'parent_id' => $parentId,
+                    'description' => 'Tutup buku akhir tahun (K97a)', 'is_active' => true, 'entity_id' => null,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        }
+
         foreach (['expenses', 'payrolls', 'supplier_payments'] as $t) {
             if (Schema::hasTable($t) && ! Schema::hasColumn($t, 'payer_auto_pool')) {
                 Schema::table($t, fn (Blueprint $table) => $table->boolean('payer_auto_pool')->default(false));

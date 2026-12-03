@@ -278,6 +278,11 @@ class EntityMutationReportService
             }
         }
 
+        // K97a: saldo kas tiap kantong Modal Awal (terlama dulu) + total gabungan
+        $os = app(OwnerSettlementService::class);
+        $pools = Entity::active()->pools()->get()->map(fn ($p) => ['code' => $p->code, 'name' => $p->modalLabel(), 'cash' => $os->cash($p->id)])->all();
+        $res['modal_awal'] = ['pools' => $pools, 'total' => round(array_sum(array_column($pools, 'cash')), 2)];
+
         return $res;
     }
 

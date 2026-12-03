@@ -110,6 +110,8 @@ class OwnerSettlementService
             'date'     => $date,
             'creditors' => $rows,
             'abc_cash' => ['cash' => $this->cash($abc->id, ['1-1110']), 'bank' => $this->cash($abc->id, ['1-1120'])],
+            // K97a: total gabungan semua kantong Modal Awal (tiap kantong sudah tampil sebagai baris penerima)
+            'modal_awal_total' => round(collect($rows)->where('kind', Entity::KIND_OPENING)->sum('cash'), 2),
         ];
     }
 
