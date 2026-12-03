@@ -24,6 +24,18 @@ class ClosedPeriod extends Model
         return self::active($year) !== null;
     }
 
+    /** 422 JSON bila $date jatuh di tahun yang sudah ditutup, selain itu null (untuk jalur ubah/batal di controller). */
+    public static function blocked($date): ?\Illuminate\Http\JsonResponse
+    {
+        try {
+            self::assertOpen($date);
+        } catch (PeriodClosedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage(), 'error_code' => 'period_closed'], 422);
+        }
+
+        return null;
+    }
+
     /** @throws PeriodClosedException bila tahun dari $date sudah ditutup. */
     public static function assertOpen($date): void
     {

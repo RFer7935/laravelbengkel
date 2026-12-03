@@ -28,6 +28,9 @@ class FinancialStatementService
 
     protected LedgerBalanceService $ledgerService;
 
+    /** K97a: jurnal Tutup Buku (year_close:*) menolkan akun laba-rugi; laporan laba rugi periode mengabaikannya, neraca memasukkannya. */
+    protected bool $includeClosing = false;
+
     public function __construct(LedgerBalanceService $ledgerService)
     {
         $this->ledgerService = $ledgerService;
@@ -90,7 +93,12 @@ class FinancialStatementService
         }
 
         // Calculate Laba tahun berjalan = net profit up to asOf
-        $income = $this->incomeStatement('1970-01-01', $asOf, $entityId);
+        $this->includeClosing = true; // 3-2000 sudah memuat laba tahun yang ditutup; laba berjalan = sisa akun laba-rugi
+        try {
+            $income = $this->incomeStatement('1970-01-01', $asOf, $entityId);
+        } finally {
+            $this->includeClosing = false;
+        }
         $labaTahunBerjalan = $income['laba_periode_berjalan'] ?? 0;
 
         $totalAssets = $assetsCurrent + $assetsNonCurrent;
@@ -406,6 +414,8 @@ class FinancialStatementService
             ->when($from, fn($q) => $q->where('journal_entries.entry_date', '>=', $from))
             ->when($to, fn($q) => $q->where('journal_entries.entry_date', '<=', $to))
                 ->when($entityId, fn($q) => $q->where('journal_entries.entity_id', $entityId))
+            ->when(! $this->includeClosing && (int) $account->group_code >= 4, fn ($q) => $q->where(fn ($w) => $w
+                ->whereNull('journal_entries.reference_type')->orWhere('journal_entries.reference_type', 'not like', 'year_close:%')))
             ->select(
                 DB::raw('COALESCE(SUM(journal_lines.debit), 0) as debit'),
                 DB::raw('COALESCE(SUM(journal_lines.credit), 0) as credit')

@@ -363,7 +363,7 @@
                 const ok = await res.json().catch(() => ({}));
                 await loadExpenses();
                 showToast("Pengeluaran disetujui & alokasi finansial diperbarui!");
-                if (ok.warning) Swal.fire({ icon: 'warning', title: 'Perhatian', text: ok.warning });
+                if (ok.warning) showToast('Perhatian: ' + ok.warning);
             } catch (e) {
                 console.error('approveOpex error:', e);
                 showToast('Gagal: ' + e.message);

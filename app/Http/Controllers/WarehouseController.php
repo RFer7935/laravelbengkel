@@ -1092,6 +1092,9 @@ class WarehouseController extends Controller
     // ── PATCH: koreksi item penerimaan barang (delta-based) ──
     public function updateReceivingItem(Request $request, GoodsReceivingItem $item)
     {
+        if ($b = \App\Models\ClosedPeriod::blocked($item->receiving?->received_date)) { // K97a
+            return $b;
+        }
         $request->validate([
             'delta_quantity'           => 'nullable|numeric',
             'purchase_price'           => 'nullable|numeric|min:0',
