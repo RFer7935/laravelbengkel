@@ -422,6 +422,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     // Kasbons index/show — pegawai can see their own (scoped in controller)
     Route::middleware('role:permission:module_karyawan,pegawai')->group(function () {
+        Route::get('kasbons/calendar', [\App\Http\Controllers\Api\KasbonController::class, 'calendar']);
         Route::get('kasbons', [\App\Http\Controllers\Api\KasbonController::class, 'index']);
         Route::get('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'show']);
     });
@@ -430,12 +431,15 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // DELETE/approve/reject — super_admin only
     Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::put('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'update']);
+        // K96c: pending/ditolak boleh dihapus kasir; kasbon approved hanya Super Admin (dijaga di controller)
+        Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
     });
 
     Route::middleware('role:super_admin')->group(function () {
-        Route::delete('kasbons/{kasbon}', [\App\Http\Controllers\Api\KasbonController::class, 'destroy']);
         Route::post('kasbons/{kasbon}/approve', [\App\Http\Controllers\Api\KasbonController::class, 'approve']);
         Route::post('kasbons/{kasbon}/reject', [\App\Http\Controllers\Api\KasbonController::class, 'reject']);
+        Route::post('kasbons/{kasbon}/lunas', [\App\Http\Controllers\Api\KasbonController::class, 'lunas']);
+        Route::put('payroll-payday', [\App\Http\Controllers\Api\PayrollController::class, 'setPayday']);
     });
 
     // Kasbons create — module_karyawan or pegawai (pegawai forces own employee_id)

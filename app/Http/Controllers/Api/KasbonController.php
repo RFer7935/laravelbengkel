@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Kasbon;
 use App\Services\PayrollJournalService;
 use App\Exceptions\JournalException;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class KasbonController extends Controller
 {
@@ -101,10 +103,9 @@ class KasbonController extends Controller
      * Update reason/amount on a kasbon.
      *
      * - reason: editable at any status, any role allowed by the route (super_admin, kasir).
-     * - amount: only while status=pending (same 400 status-guard shape as approve()/
-     *   reject() in this controller), AND only by super_admin -- amount feeds
-     *   PayrollController's live kasbon_deduction sum, so this is more sensitive than a
-     *   text field and needs the tighter role check on top of the route middleware.
+     * - amount: only while status=pending or approved (belum dipotong gaji / belum lunas), AND only by
+     *   super_admin -- amount feeds PayrollController's live kasbon_deduction sum and, once approved,
+     *   the books (K96c: jurnal lama dibalik, jurnal baru diposting dengan nominal baru).
      * - employee_id: never accepted here, moving a debt to a different employee must go
      *   through delete+recreate, not a field edit.
      */
@@ -112,21 +113,124 @@ class KasbonController extends Controller
     {
         $validated = $request->validate([
             'reason' => 'sometimes|nullable|string|max:500',
-            'amount' => 'sometimes|numeric|min:0',
+            'amount' => 'sometimes|numeric|min:1000',
         ]);
 
         if (array_key_exists('amount', $validated)) {
-            if ($kasbon->status !== 'pending') {
-                return response()->json(['message' => 'Nominal kasbon yang sudah diproses tidak bisa diubah.'], 400);
-            }
             if (!$request->user() || !$request->user()->isSuperAdmin()) {
                 return response()->json(['message' => 'Hanya Super Admin yang dapat mengubah nominal kasbon.'], 403);
             }
         }
 
-        $kasbon->update($validated);
+        try {
+            return DB::transaction(function () use ($kasbon, $validated) {
+                $kasbon = Kasbon::lockForUpdate()->findOrFail($kasbon->id);
 
-        return response()->json($kasbon->load('employee'));
+                if (array_key_exists('amount', $validated)) {
+                    if (!in_array($kasbon->status, ['pending', 'approved'], true)) {
+                        return response()->json(['message' => 'Nominal kasbon yang sudah dipotong gaji, lunas, atau ditolak tidak bisa diubah.'], 400);
+                    }
+                    if ($kasbon->status === 'approved' && (float) $validated['amount'] !== (float) $kasbon->amount) {
+                        $this->journalService->reverseFor(Kasbon::class, $kasbon->id, 'ubah kasbon ID ' . $kasbon->id);
+                        $kasbon->update($validated);
+                        $this->journalService->forKasbon($kasbon);
+
+                        return response()->json($kasbon->load('employee'));
+                    }
+                }
+
+                $kasbon->update($validated);
+
+                return response()->json($kasbon->load('employee'));
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message'    => 'Perubahan kasbon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * K96c: pegawai melunasi kasbon sebelum gajian. Hanya kasbon approved (belum dipotong gaji).
+     * Jurnal Dr kas/bank pilihan / Cr 1-1230; kasbon lunas tidak ikut dipotong di payroll berikutnya.
+     */
+    public function lunas(Request $request, Kasbon $kasbon): JsonResponse
+    {
+        $validated = $request->validate([
+            'paid_date'    => 'required|date|date_format:Y-m-d|before_or_equal:today',
+            'account_code' => ['required', 'string', Rule::exists('chart_of_accounts', 'code')->where('is_cash_bank', true)],
+        ]);
+
+        try {
+            return DB::transaction(function () use ($kasbon, $validated) {
+                $kasbon = Kasbon::lockForUpdate()->findOrFail($kasbon->id);
+                if ($kasbon->status !== 'approved') {
+                    return response()->json(['message' => 'Hanya kasbon yang sudah disetujui dan belum dipotong gaji yang bisa dilunasi.'], 422);
+                }
+
+                $kasbon->update([
+                    'status'              => 'lunas',
+                    'repaid_at'           => $validated['paid_date'],
+                    'repaid_account_code' => $validated['account_code'],
+                    'repaid_by'           => auth()->id(),
+                ]);
+                $this->journalService->forKasbonLunas($kasbon);
+
+                return response()->json($kasbon->load('employee'));
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message'    => 'Pelunasan kasbon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * K96c: kasbon + tanggal gajian untuk kalender absensi (per bulan, opsional per pegawai).
+     * Tanggal kasbon = tanggal disetujui (jurnal), atau tanggal diajukan bila belum disetujui. Ditolak tidak tampil.
+     */
+    public function calendar(Request $request): JsonResponse
+    {
+        $request->validate([
+            'month'       => 'required|date_format:Y-m',
+            'employee_id' => 'nullable|integer',
+        ]);
+
+        $start = Carbon::createFromFormat('Y-m', $request->input('month'))->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+
+        $query = Kasbon::with('employee:id,name')
+            ->where('status', '!=', 'rejected')
+            ->where(function ($q) use ($start, $end) {
+                $q->whereBetween('approved_at', [$start, $end])
+                  ->orWhere(fn ($w) => $w->whereNull('approved_at')->whereBetween('created_at', [$start, $end]));
+            });
+
+        $user = $request->user();
+        if ($user && $user->hasRole('pegawai')) {
+            $query->where('employee_id', $user->employee?->id ?? -1);
+        } elseif ($request->filled('employee_id')) {
+            $query->where('employee_id', $request->input('employee_id'));
+        }
+
+        $kasbons = $query->orderBy('id')->get()->map(fn (Kasbon $k) => [
+            'id'       => $k->id,
+            'date'     => ($k->approved_at ?? $k->created_at)->format('Y-m-d'),
+            'amount'   => (float) $k->amount,
+            'status'   => $k->status,
+            'reason'   => $k->reason,
+            'employee' => $k->employee?->name,
+        ])->values();
+
+        return response()->json([
+            'kasbons'     => $kasbons,
+            'payday'      => PayrollController::paydayFor($start),
+            'payday_day'  => PayrollController::paydayDay(),
+        ]);
     }
 
     public function approve(Kasbon $kasbon): JsonResponse
@@ -172,14 +276,38 @@ class KasbonController extends Controller
         return response()->json($kasbon->load('employee'));
     }
 
+    /**
+     * K96c: pending/ditolak boleh dihapus kasir atau admin. Kasbon approved (belum dipotong gaji) hanya Super Admin,
+     * dan jurnalnya dibalik. Sudah dipotong gaji atau lunas: ditolak.
+     */
     public function destroy(Kasbon $kasbon): JsonResponse
     {
-        if (in_array($kasbon->status, ['approved', 'paid'])) {
-            return response()->json(['message' => 'Kasbon yang sudah disetujui tidak bisa dihapus.'], 422);
+        try {
+            return DB::transaction(function () use ($kasbon) {
+                $kasbon = Kasbon::lockForUpdate()->findOrFail($kasbon->id);
+
+                if (in_array($kasbon->status, ['paid', 'lunas'], true)) {
+                    return response()->json(['message' => $kasbon->status === 'paid'
+                        ? 'Kasbon yang sudah disetujui tidak bisa dihapus setelah dipotong dari gaji.'
+                        : 'Kasbon yang sudah lunas tidak bisa dihapus.'], 422);
+                }
+                if ($kasbon->status === 'approved') {
+                    if (! auth()->user()?->isSuperAdmin()) {
+                        return response()->json(['message' => 'Hanya Super Admin yang dapat menghapus kasbon yang sudah disetujui.'], 403);
+                    }
+                    $this->journalService->reverseFor(Kasbon::class, $kasbon->id, 'hapus kasbon ID ' . $kasbon->id);
+                }
+
+                $kasbon->delete();
+
+                return response()->json(['message' => 'Kasbon berhasil dihapus.']);
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message'    => 'Penghapusan kasbon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
         }
-
-        $kasbon->delete();
-
-        return response()->json(['message' => 'Kasbon berhasil dihapus.']);
     }
 }

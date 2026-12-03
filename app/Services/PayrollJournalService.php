@@ -82,6 +82,72 @@ class PayrollJournalService
     }
 
     /**
+     * K96c: pegawai melunasi kasbon sebelum gajian: Dr kas/bank pilihan / Cr 1-1230, di entitas yang sama dengan jurnal kasbon.
+     *
+     * @throws JournalException
+     */
+    public function forKasbonLunas(Kasbon $kasbon): ?JournalEntry
+    {
+        $amount = (float) $kasbon->amount;
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $entityId = JournalEntry::where('reference_type', Kasbon::class)
+            ->where('reference_id', $kasbon->id)->value('entity_id') ?? Entity::abc()->id;
+
+        $entry = [
+            'entity_id'      => $entityId,
+            'reference_type' => 'kasbon_lunas',
+            'reference_id'   => $kasbon->id,
+            'entry_date'     => $this->formatDate($kasbon->repaid_at),
+            'posting_period' => $this->postingPeriodFrom($kasbon->repaid_at),
+            'description'    => 'Kasbon dilunasi ' . $this->kasbonLabel($kasbon),
+            'created_by'     => $kasbon->repaid_by,
+        ];
+
+        return $this->journalService->createEntry($entry, [
+            $this->dLine($kasbon->repaid_account_code, $amount, 'Pelunasan kasbon ' . $this->kasbonLabel($kasbon), 1),
+            $this->cLine('1-1230', $amount, 'Pelunasan piutang kasbon ' . $this->kasbonLabel($kasbon), 2),
+        ]);
+    }
+
+    /**
+     * K96c: batalkan jurnal sebuah dokumen (kasbon dihapus/diubah nominal, utang dihapus/diubah) dengan jurnal pembalik
+     * di tanggal aslinya, lalu geser referensi jurnal lama (":diganti") agar tidak ada jurnal yatim dan referensi bebas dipakai lagi.
+     * Buku tetap append-only; sama dengan pola GoodsReceivingJournalService::supersedeForEdit.
+     */
+    public function reverseFor(string $referenceType, int $referenceId, string $label): void
+    {
+        $e = JournalEntry::with('lines')
+            ->where('reference_type', $referenceType)->where('reference_id', $referenceId)->first();
+        if (! $e) {
+            return;
+        }
+
+        $lines = [];
+        foreach ($e->lines as $i => $l) {
+            $lines[] = [
+                'account_id' => $l->account_id,
+                'debit'      => $l->credit,
+                'credit'     => $l->debit,
+                'memo'       => 'Pembalik ' . $label,
+                'sort_order' => $i + 1,
+            ];
+        }
+        $this->journalService->createEntry([
+            'entity_id'      => $e->entity_id,
+            'reference_type' => JournalEntry::class,
+            'reference_id'   => $e->id,
+            'entry_date'     => $e->entry_date->format('Y-m-d'),
+            'posting_period' => $e->posting_period,
+            'description'    => 'Pembalik ' . $label,
+            'created_by'     => auth()->id(),
+        ], $lines);
+        $e->update(['reference_type' => $referenceType . ':diganti', 'reference_id' => $e->id]);
+    }
+
+    /**
      * Jurnal ketika hutang pegawai dibuat.
      *
      * @throws JournalException

@@ -18,14 +18,18 @@ class Kasbon extends Model
         'requested_by',
         'approved_by',
         'approved_at',
+        'repaid_at',
+        'repaid_account_code',
+        'repaid_by',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
         'approved_at' => 'datetime',
+        'repaid_at' => 'date:Y-m-d',
     ];
 
-    public const STATUSES = ['pending', 'approved', 'rejected', 'paid'];
+    public const STATUSES = ['pending', 'approved', 'rejected', 'paid', 'lunas'];
 
     public function employee(): BelongsTo
     {
