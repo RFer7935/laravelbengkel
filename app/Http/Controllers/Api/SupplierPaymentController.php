@@ -51,12 +51,15 @@ class SupplierPaymentController extends Controller
         // Akun kas/bank yang diperbolehkan untuk menghapus hutang.
         $allowedAccounts = ['1-1110', '1-1120', '1-1121', '1-1122', '1-1130'];
 
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
+        \App\Services\ModalAwalService::takeWarning();
         $request->validate([
             'goods_receiving_id' => 'required|exists:goods_receivings,id',
             'amount'             => 'required|numeric|min:0.01',
             'paid_at'            => 'required|date',
             'account_code'       => 'required|string|in:' . implode(',', $allowedAccounts),
             'payer_entity_id'    => 'nullable|integer|exists:entities,id',
+            'payer_auto_pool'    => 'nullable|boolean',
             'notes'              => 'nullable|string|max:1000',
         ]);
 
@@ -85,6 +88,7 @@ class SupplierPaymentController extends Controller
                 'paid_at'            => $request->paid_at,
                 'account_code'       => $request->account_code,
                 'payer_entity_id'    => $request->payer_entity_id ?: \App\Models\Entity::abc()->id,
+                'payer_auto_pool'    => $request->boolean('payer_auto_pool'),
                 'notes'              => $request->notes,
                 'created_by'         => Auth::id(),
             ]);
@@ -97,6 +101,7 @@ class SupplierPaymentController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Pembayaran hutang berhasil disimpan',
+                'warning' => \App\Services\ModalAwalService::takeWarning(), // K97a: saldo Modal Awal kurang
                 'data'    => [
                     'payment_id' => $payment->id,
                     'outstanding' => (float) $this->paymentJournalService->outstandingFor($receiving)['outstanding'],

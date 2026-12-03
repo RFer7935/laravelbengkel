@@ -761,7 +761,7 @@
 
                 const data = await res.json();
                 if (data.success) {
-                    await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Pembayaran berhasil disimpan.' });
+                    await Swal.fire({ icon: data.warning ? 'warning' : 'success', title: data.warning ? 'Perhatian' : 'Berhasil', text: (data.message || 'Pembayaran berhasil disimpan.') + (data.warning ? ' ' + data.warning : '') });
                     closePayModal();
                     await loadReceivingHistory();
                 } else {

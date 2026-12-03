@@ -54,4 +54,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // K97a: periode ditutup -> 422 dengan pesan jelas (bila tidak sudah ditangkap pemanggil sebagai kegagalan jurnal)
+        $exceptions->render(function (\App\Exceptions\PeriodClosedException $e, Request $request) {
+            return response()->json(['message' => $e->getMessage(), 'error_code' => 'period_closed'], 422);
+        });
     })->create();

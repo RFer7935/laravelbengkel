@@ -96,6 +96,16 @@ class ExpenseJournalService
             $payer = $expense->payer_entity_id ? Entity::find($expense->payer_entity_id) : null;
             $payer ??= Entity::abc();
             $beneficiary = $alloc->entity_id ? Entity::find($alloc->entity_id) : null;
+            // K97a: "MODAL AWAL otomatis": kantong terlama dulu, kurang saldo = peringatan (kantong terbaru minus).
+            if ($expense->payer_auto_pool && $beneficiary
+                && in_array($beneficiary->kind, [Entity::KIND_OWNER, Entity::KIND_SHARED], true)) {
+                $created = app(ModalAwalService::class)->settle(
+                    $beneficiary, $amount, $refType, (int) $refId,
+                    Carbon::parse($entryDate), 'Pengeluaran ' . $label, $accountCode, '1-1110', $createdBy
+                );
+                $first ??= $created;
+                continue;
+            }
             if ($beneficiary && $beneficiary->id !== $payer->id
                 && in_array($beneficiary->kind, [Entity::KIND_OWNER, Entity::KIND_SHARED], true)) {
                 $created = app(IntercompanyService::class)->settle(

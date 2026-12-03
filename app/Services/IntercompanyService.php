@@ -285,6 +285,39 @@ class IntercompanyService
     }
 
     /**
+     * K97a: beberapa penalang sekaligus (Modal Awal otomatis, terlama dulu). Jurnal beneficiary SATU persis seperti
+     * settle() (referensi $sourceType/$sourceId); tiap penalang satu jurnal 'ic_payer:<sourceType>@<payerId>':
+     * Dr 1-1260 / Cr tiap akun kas yang dipakai. Dipanggil di dalam transaksi DB pemanggil.
+     *
+     * @param  array<int,array{0:Entity,1:array<string,float>}>  $slices  [[penalang, [akunKas => jumlah]], ...]
+     */
+    public function settleMany(array $slices, Entity $beneficiary, string $sourceType, int $sourceId, Carbon $date, string $memo, string $beneficiaryDebitAccount, ?int $createdBy = null): JournalEntry
+    {
+        $amount = round(collect($slices)->sum(fn ($sl) => array_sum($sl[1])), 2);
+        $entry = $this->journalService->createEntry($this->header($beneficiary->id, $sourceType, $sourceId, $date, $memo, $createdBy), [
+            ['account_code' => $beneficiaryDebitAccount, 'debit' => $amount, 'credit' => 0, 'memo' => $memo, 'sort_order' => 1],
+            ['account_code' => '2-1400', 'debit' => 0, 'credit' => $amount, 'memo' => 'Ditalangi Modal Awal', 'sort_order' => 2],
+        ]);
+        $this->postPayerSlices($slices, $beneficiary, $sourceType, $sourceId, $date, $memo, $createdBy, $entry->id);
+
+        return $entry;
+    }
+
+    /** Sisi penalang untuk settleMany(): satu jurnal + satu baris buku bantu per penalang. */
+    public function postPayerSlices(array $slices, Entity $beneficiary, string $sourceType, int $sourceId, Carbon $date, string $memo, ?int $createdBy, int $beneficiaryJournalId): void
+    {
+        foreach ($slices as [$payer, $accounts]) {
+            $sum = round(array_sum($accounts), 2);
+            $lines = [['account_code' => '1-1260', 'debit' => $sum, 'credit' => 0, 'memo' => 'Talangan untuk ' . $beneficiary->name, 'sort_order' => 1]];
+            foreach ($accounts as $code => $amt) {
+                $lines[] = ['account_code' => $code, 'debit' => 0, 'credit' => round($amt, 2), 'memo' => $memo, 'sort_order' => count($lines) + 1];
+            }
+            $this->journalService->createEntry($this->header($payer->id, 'ic_payer:' . $sourceType . '@' . $payer->id, $sourceId, $date, $memo, $createdBy), $lines);
+            $this->record($beneficiary->id, $payer->id, $sum, 'settle', $sourceType, $sourceId, $date, $memo, $beneficiaryJournalId);
+        }
+    }
+
+    /**
      * Sisi penalang saja: payer Dr 1-1260 / Cr kas. Pemanggil membukukan sisi beneficiary sendiri
      * (mis. jurnal gaji ABC yang kredit kasnya diganti 2-1400) lalu memanggil record().
      */

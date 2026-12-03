@@ -42,6 +42,14 @@ class SupplierPaymentJournalService
         // Bon legacy (gudang lama) atau tanpa entitas tetap satu buku seperti dulu.
         $owner = $receiving->entity_id ? Entity::find($receiving->entity_id) : null;
         $payer = $payment->payer_entity_id ? Entity::find($payment->payer_entity_id) : Entity::abc();
+        // K97a: "MODAL AWAL otomatis": kantong terlama dikuras dulu (pemilik bon yang kantong Modal Awal membayar dari bukunya sendiri).
+        if ($payment->payer_auto_pool && $owner && ! in_array($owner->kind, [Entity::KIND_LEGACY, Entity::KIND_OPENING], true)) {
+            return app(ModalAwalService::class)->settle(
+                $owner, (float) $payment->amount, SupplierPayment::class, $payment->id, $payment->paid_at,
+                'Pembayaran hutang ' . ($receiving->receipt_number ?? "ID {$receiving->id}"),
+                '2-1101', $payment->account_code, $payment->created_by
+            );
+        }
         if ($owner && $owner->kind !== Entity::KIND_LEGACY && $payer && $payer->id !== $owner->id) {
             return $this->ic->settle(
                 $payer, $owner, (float) $payment->amount, SupplierPayment::class, $payment->id, $payment->paid_at,

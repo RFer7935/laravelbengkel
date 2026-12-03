@@ -271,7 +271,7 @@ class EntityMutationReportService
                 $mv = $ic->position($e->id, $f['from'], $f['to']);
                 $res['intercompany'][] = [
                     'code' => $e->code,
-                    'name' => $e->kind === Entity::KIND_OPENING ? 'MODAL AWAL (<2027)' : $e->name,
+                    'name' => $e->modalLabel(),
                     'opening' => $open, 'increase' => $mv['increase'], 'decrease' => $mv['decrease'],
                     'by_basis' => $mv['by_basis'], 'closing' => round($open + $mv['net'], 2),
                 ];
