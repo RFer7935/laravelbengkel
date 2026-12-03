@@ -12,8 +12,12 @@ class K44FindingsTest extends K19StockMoveTest
         $html = file_get_contents(resource_path('views/pos-transaction.blade.php'));
         $this->assertStringContainsString('td + td, .rec-nw { white-space: nowrap;', $html);
         $this->assertStringContainsString('function fmtQty(', $html);
-        $this->assertStringContainsString('${fmtQty(item.quantity)} x', $html);
-        $this->assertStringContainsString('${fmtQty(item.qty)} x', $html);
+        // K96b: baris bon memakai label satuan jual; tetap lewat fmtQty dan tidak pernah "Pcs x"
+        $this->assertStringContainsString('${saleItemQtyLabel(item)} x ${formatRp(', $html);
+        $this->assertStringContainsString('${cartQtyLabel(item)} x ${formatRp(', $html);
+        $this->assertStringContainsString('fmtQty(item.display_quantity)', $html);
+        $this->assertStringContainsString('fmtQty(item.quantity)', $html);
+        $this->assertStringContainsString('fmtQty(item.qty)', $html);
         $this->assertStringNotContainsString('} Pcs x ${formatRp', $html);
     }
 

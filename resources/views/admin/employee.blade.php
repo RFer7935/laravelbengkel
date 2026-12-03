@@ -1576,8 +1576,8 @@ window.openSlipModal = async function() {
                 const kbTip = kb.map(k => `${k.employee || ''} ${formatRp(k.amount)}`).join('; ');
                 const tip = [kb.length ? 'Kasbon: ' + kbTip : '', isPayday ? 'Tanggal gajian' : ''].filter(Boolean).join(' | ');
                 const ring = isPayday ? ' ring-2 ring-inset ring-sky-500' : '';
-                const dot = kb.length ? `<span class="absolute bottom-0.5 left-1 flex items-center gap-0.5 text-[7px] font-bold text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${kbTotal >= 1000 ? Math.round(kbTotal / 1000) + 'rb' : kbTotal}</span>` : '';
-                html += `<div class="${bg}${ring} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${escapeHtml(tip)}" onclick="showToast(this.title)"` : ''}><span class="absolute top-0.5 text-[7px]">${statusText}</span>${isPayday ? '<span class="absolute top-0.5 right-1 text-[7px] font-bold text-sky-600">Gaji</span>' : ''}<span class="self-end pb-0.5">${d}</span>${dot}</div>`;
+                const dot = kb.length ? `<span class="absolute bottom-0 inset-x-0 flex items-center justify-center gap-0.5 text-[7px] leading-none pb-0.5 font-bold text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${kbTotal >= 1000 ? Math.round(kbTotal / 1000) + 'rb' : kbTotal}</span>` : '';
+                html += `<div class="${bg}${ring} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${escapeHtml(tip)}" onclick="showToast(this.title)"` : ''}><span class="absolute top-0.5 text-[7px]">${statusText}</span>${isPayday ? '<span class="absolute top-0.5 right-1 text-[7px] font-bold text-sky-600">Gaji</span>' : ''}<span class="${kb.length ? '-mt-1.5' : 'self-end pb-0.5'}">${d}</span>${dot}</div>`;
             }
 
             grid.innerHTML = html;

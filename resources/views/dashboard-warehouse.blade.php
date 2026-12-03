@@ -648,7 +648,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function stockChipsHtml(p) {
         return productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => {
             const rack = c.rack && c.rack !== '-' ? c.rack : '&ndash;';
-            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; Rak ${rack}</span></span>`;
+            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;
         }).join('');
     }
 

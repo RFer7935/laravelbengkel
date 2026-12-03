@@ -48,7 +48,7 @@
                     list.classList.remove('hidden');
                     list.innerHTML = rows.length ? rows.map((p, i) => `<button type="button" data-pp-i="${i}" class="w-full text-left px-3 py-2 hover:bg-emerald-50 cursor-pointer ${selected && selected.id === p.id ? 'bg-emerald-50' : ''}">
                             <span class="font-bold text-slate-800">${esc(p.name)}</span>
-                            <span class="block text-[10px] text-slate-400 font-mono">${esc(p.sku)}${(p.barcodes || [])[0] ? ' &middot; ' + esc(p.barcodes[0]) : ''}${p.brand && p.brand !== '-' ? ' &middot; ' + esc(p.brand) : ''} &middot; Rak ${esc(p.rack_location)}</span></button>`).join('')
+                            <span class="block text-[10px] text-slate-400 font-mono">${esc(p.sku)}${(p.barcodes || [])[0] ? ' &middot; ' + esc(p.barcodes[0]) : ''}${p.brand && p.brand !== '-' ? ' &middot; ' + esc(p.brand) : ''} &middot; ${/^rak\b/i.test(p.rack_location) ? '' : 'Rak '}${esc(p.rack_location)}</span></button>`).join('')
                         : '<div class="px-3 py-2.5 text-slate-400">Tidak ada produk cocok.</div>';
                     pager.classList.remove('hidden'); pager.classList.add('flex');
                     $('[data-pp-info]').textContent = (res.headers.get('X-Total') || 0) + ' produk - halaman ' + page + ' dari ' + last;

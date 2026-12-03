@@ -345,7 +345,7 @@ function renderTable() {
         tr.id = rowId;
         tr.innerHTML =
             '<td class="px-6 py-3 text-slate-400">' + (offset + i + 1) + '</td>' +
-            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + (p.rack_location && p.rack_location !== '-' ? ' &middot; Rak ' + p.rack_location : '') + '</div></td>' +
+            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + (p.rack_location && p.rack_location !== '-' ? ' &middot; ' + (/^rak\b/i.test(p.rack_location) ? '' : 'Rak ') + p.rack_location : '') + '</div></td>' +
             '<td class="px-6 py-3 text-slate-500">' + (p.brand || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +

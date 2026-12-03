@@ -1601,6 +1601,8 @@
                 </tr>`).join('')}</tbody></table>`;
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
+        // K96f: kode rak yang sudah berawalan "Rak" tidak diberi awalan lagi ("Rak B-1", bukan "Rak Rak B-1")
+        function rackLabel(c) { c = String(c || '-'); return escHtml(/^rak\b/i.test(c) ? c : 'Rak ' + c); }
         function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
         // K96b: "2 DUS" di bon (tanpa keterangan "1 DUS = 12 PCS"; itu hanya di keranjang). Tanpa satuan jual = angka saja.
         function saleItemQtyLabel(item) {
@@ -2209,6 +2211,8 @@
             return (!document.getElementById("split-modal").classList.contains("hidden"))
                 || (!document.getElementById("receipt-modal").classList.contains("hidden"))
                 || (!document.getElementById("void-modal").classList.contains("hidden"))
+                || (!document.getElementById("pos-product-modal").classList.contains("hidden"))
+                || (!document.getElementById("sale-preview-modal").classList.contains("hidden"))
                 || (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains("swal2-toast")); // R4: dialog SweetAlert terbuka (toast tidak dihitung)
         }
 
@@ -2511,7 +2515,7 @@
             const units = (p.saleUnits || []).filter(u => u.factor > 1).map(u => `1 ${String(u.name).toUpperCase()} = ${fmtQty(u.factor)} ${escHtml(String(p.unit).toUpperCase())}`).join(' · ');
             const tiers = [1, 2, 3, 4].map(t => ({ t, v: p['t' + t] })).filter(x => x.t === 1 || x.v > 0)
                 .map(x => ppmRow('Harga Jual ' + escHtml((TIER_LABEL && TIER_LABEL[x.t]) || ('Tier ' + x.t)), rpPlain(x.v))).join('');
-            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; Rak ${escHtml(w.rack_code || '-')}</span></div>`).join('');
+            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}</span></div>`).join('');
             document.getElementById('ppm-body').innerHTML = `
                 <div class="flex gap-5 items-start flex-wrap">
                     <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">
@@ -3753,7 +3757,9 @@
         // Tombol F selalu aktif (kecuali ada modal terbuka); tombol polos (End) diabaikan saat fokus di input.
         // preventDefault hanya untuk tombol yang ditangani; F5 sengaja tidak dipakai (muat ulang browser).
         function closeOpenModal() {
-            const m = [['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]];
+            // K96f: Esc menutup HANYA satu modal teratas (paling atas lebih dulu: z-index tertinggi); dialog SweetAlert menangani Esc-nya sendiri.
+            if (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return false;
+            const m = [['pos-product-modal', closePosProductModal], ['sale-preview-modal', closeSalePreview], ['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]];
             for (const [id, fn] of m) {
                 const el = document.getElementById(id);
                 if (el && !el.classList.contains('hidden')) { fn(); return true; }
