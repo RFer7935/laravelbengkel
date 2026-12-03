@@ -338,12 +338,26 @@ class AccountingController extends Controller
 
             $yearTotalOmzet = array_sum(array_column($monthlyData, 'omzet'));
             $yearTotalPembelian = array_sum(array_column($monthlyData, 'pembelian'));
+
+            // K97c: PPN keluaran dibukukan di entitas pemungutnya (hanya PKP); tampilkan per entitas + statusnya.
+            $yearStart = self::periodStart((int) $year, 1);
+            $yearEnd = self::periodEndExclusive(self::periodStart((int) $year, 12));
+            $entityPpn = (float) DB::table('journal_lines')
+                ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+                ->where('chart_of_accounts.code', '2-4110')
+                ->where('journal_entries.entity_id', $entity->id)
+                ->whereDate('journal_entries.entry_date', '>=', $yearStart)
+                ->whereDate('journal_entries.entry_date', '<', $yearEnd)
+                ->value(DB::raw('COALESCE(SUM(journal_lines.credit - journal_lines.debit), 0)')) ?? 0;
             // VAT totals are pre-computed as company-level (not summed per entity)
 
             $result[] = [
                 'entity_id'              => $entity->id,
                 'entity_name'            => $entity->name,
                 'year'                   => (int)$year,
+                'is_pkp'                 => (bool) $entity->is_pkp,
+                'ppn_keluaran_entitas'   => round($entityPpn, 2),
                 'monthly'                => $monthlyData,
                 'year_total_omzet'       => round((float) $yearTotalOmzet, 2),
                 'year_total_pembelian'   => round((float) $yearTotalPembelian, 2),

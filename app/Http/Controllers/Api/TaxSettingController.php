@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\IntercompanyService;
+use App\Services\PkpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,7 @@ class TaxSettingController extends Controller
             'tax_rate' => (float) Setting::get('tax_rate', 11),
             'intercompany_basis' => IntercompanyService::basis(),
             'service_revenue_split' => IntercompanyService::serviceSplit(),
+            'all_pkp' => PkpService::allPkp(), // K97c: false = POS meminta pratinjau PPN per baris
         ]);
     }
 

@@ -797,6 +797,10 @@
         let paymentMethod = "Tunai";
         let taxRate = 11;
         let taxMode = "none"; // include | exclude | none
+        // K97c: bagian kena PPN per baris keranjang (entitas non-PKP tidak dipungut PPN). pkpAll = semua PKP -> tanpa pratinjau.
+        let pkpAll = true;
+        let pkpPrev = { sig: '', shares: [], service: 1 };
+        let pkpTimer = null;
         let posMode = "purchase"; // purchase | install
         window.posServiceFee = 0;
         window.posServiceName = "";
@@ -844,6 +848,7 @@
 
                 // Global tax rate from settings (default 11%)
                 taxRate = parseFloat(taxData.tax_rate) || 11;
+                pkpAll = taxData.all_pkp !== false;
 
                 // Transform API customers → POS format (price_tier → tier)
                 customers = (rawCustomers || []).map(c => ({
@@ -3011,14 +3016,47 @@
 
         // Helper function to calculate all totals from cart
         // Returns object with subtotal, discountAmt, taxAmt, grandTotal, recTotal
+        function pkpSig() {
+            return JSON.stringify(cart.map(i => [i.product.id, i.qty, cartFactor(i) > 1 ? i.unitId : 0]));
+        }
+        function pkpFresh() { return !pkpAll && !isEditingSale() && cart.length > 0 && pkpPrev.sig === pkpSig(); }
+        async function fetchPkpPreview() {
+            const sig = pkpSig();
+            try {
+                const r = await fetch('/api/sales/pkp-preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    body: JSON.stringify({ items: cart.map(i => ({ product_id: i.product.id, quantity: i.qty, ...(cartFactor(i) > 1 ? { unit_id: i.unitId } : {}) })) }),
+                });
+                if (!r.ok) return;
+                const j = await r.json();
+                if (pkpSig() !== sig) return; // keranjang berubah lagi; jadwal berikutnya yang menang
+                pkpPrev = { sig, shares: j.shares || [], service: j.service_share ?? 1 };
+                updateTotals();
+            } catch (e) { /* tanpa pratinjau: PPN penuh, server yang menghitung ulang (409 bila beda) */ }
+        }
+        // Dipanggil dari updateTotals: debounce 350 ms; tak ada permintaan bila semua entitas PKP.
+        function schedulePkpPreview() {
+            if (pkpAll || !cart.length || isEditingSale() || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
+            clearTimeout(pkpTimer);
+            pkpTimer = setTimeout(fetchPkpPreview, 350);
+        }
+        async function ensurePkpFresh() {
+            if (pkpAll || !cart.length || isEditingSale() || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
+            clearTimeout(pkpTimer);
+            await fetchPkpPreview();
+        }
+
         function hitungTotal() {
             let subtotal = 0;
             let taxableBase = 0; // P7: hanya item yang tidak bebas pajak
-            cart.forEach(item => {
+            const pkpOk = pkpFresh();
+            cart.forEach((item, idx) => {
                 const line = itemTaxable(item);
                 subtotal += line;
-                if (lineTaxable(item)) taxableBase += line;
+                if (lineTaxable(item)) taxableBase += line * (pkpOk ? (pkpPrev.shares[idx] ?? 1) : 1);
             });
+            const svcShare = pkpOk ? pkpPrev.service : 1;
 
             const discInput = parseFloat(document.getElementById("cart-global-discount").value) || 0;
             const discType = document.getElementById("cart-global-discount-type").value || 'percentage';
@@ -3040,9 +3078,9 @@
             let serviceTax = 0;
             if (serviceTaxable && serviceFee > 0 && taxMode !== 'none') {
                 if (taxMode === 'exclude') {
-                    serviceTax = Math.round(serviceFee * (taxRate / 100));
+                    serviceTax = Math.round(serviceFee * svcShare * (taxRate / 100));
                 } else {
-                    serviceTax = Math.round(serviceFee * (taxRate / (100 + taxRate)));
+                    serviceTax = Math.round(serviceFee * svcShare * (taxRate / (100 + taxRate)));
                 }
             }
             // include: price already contains tax -> total = afterDiscount; else tax added on top
@@ -3069,6 +3107,7 @@
         }
 
         function updateTotals() {
+            schedulePkpPreview();
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceTax } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
@@ -3107,12 +3146,13 @@
             });
         }
 
-        function processCheckout() {
+        async function processCheckout() {
             if (isEditingSale()) { saveEditedSale(); return; } // K92b: Mode Ubah Bon menyimpan lewat PUT, bukan bon baru
             if (cart.length === 0) {
                 showToast("Keranjang belanja masih kosong!");
                 return;
             }
+            await ensurePkpFresh(); // K97c: PPN struk harus sudah memakai bagian PKP sebelum kasir menerima bayaran
             
             const plate = document.getElementById("pos-plate-number").value.trim();
             const motor = document.getElementById("pos-motor-type").value.trim();
@@ -3373,6 +3413,11 @@
                 payload.discount_amount = discVal;
                 payload.discount_type = discType;
             }
+            // K97c: PPN yang tampil di struk; server menolak (409) bila stok bergeser dan PPN beda > Rp1.
+            if (!pkpAll) {
+                const t = hitungTotal();
+                payload.expected_tax = t.taxAmt + t.serviceTax;
+            }
 
             // Send to server
             fetch('/api/sales', {
@@ -3433,6 +3478,14 @@
             .catch(err => {
                 console.error('Checkout gagal:', err);
                 const json = err?.json;
+                if (err?.status === 409 && json?.error_code === 'ppn_changed') {
+                    // K97c: hitung ulang pratinjau lalu buka struk lagi supaya kasir konfirmasi dengan PPN baru
+                    pkpPrev.sig = '';
+                    showToast(json.message);
+                    closeReceiptModal();
+                    ensurePkpFresh().then(() => processCheckout());
+                    return;
+                }
                 const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal memproses transaksi!';
                 showToast(msg);
                 // D15: Keep receipt modal open for user to see/shown error

@@ -12,6 +12,7 @@ use App\Models\CustomerPayment;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\FifoStockService;
+use App\Services\PkpService;
 use App\Services\SaleJournalService;
 use App\Services\CustomerPaymentJournalService;
 use Illuminate\Support\Facades\DB;
@@ -282,6 +283,47 @@ class SaleController extends Controller
      * K96b: satuan jual baris -> [faktor ke satuan dasar, kolom satuan untuk sale_items].
      * Tanpa unit_id / satuan dasar = [1, []]. Stok, HPP LIFO, retur, jurnal memakai qty dasar (qty x faktor).
      */
+    /**
+     * K97c: bagian kena PPN (0..1) tiap baris keranjang menurut simulasi LIFO + saklar PKP entitas.
+     * Kosong bila semua entitas PKP (bagian = 1, tanpa kueri tambahan). $credit: stok bon lama yang dianggap kembali.
+     *
+     * @return array<int, float>
+     */
+    private function pkpShares(array $items, array $credit = [], bool $lock = false): array
+    {
+        if (PkpService::allPkp()) {
+            return [];
+        }
+        $lines = [];
+        foreach ($items as $i => $item) {
+            $product = Product::findOrFail($item['product_id']);
+            [$factor] = $this->saleUnitFor($product, $item, $i);
+            $lines[$i] = ['product_id' => $product->id, 'quantity' => (float) $item['quantity'] * $factor];
+        }
+
+        return app(PkpService::class)->lineShares($lines, $credit, $lock);
+    }
+
+    /**
+     * K97c: pratinjau PKP keranjang POS (baca saja: tanpa kunci, tanpa tulis). Bagian per baris searah urutan items.
+     */
+    public function pkpPreview(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.unit_id' => 'nullable|integer|exists:units,id',
+        ]);
+        $shares = $this->pkpShares($validated['items']);
+
+        return response()->json([
+            'all_pkp' => $shares === [],
+            'shares' => array_map(fn ($i) => $shares[$i] ?? 1.0, array_keys($validated['items'])),
+            'service_share' => $shares === [] ? 1.0 : app(PkpService::class)->serviceShare(),
+        ]);
+    }
+
     private function saleUnitFor(Product $product, array $item, int $index): array
     {
         $unitId = (int) ($item['unit_id'] ?? 0);
@@ -366,6 +408,7 @@ class SaleController extends Controller
             'split_payments.*.amount' => 'required|numeric|min:0',
             'cashier_id' => 'nullable|integer|exists:users,id',
             'order_label' => 'nullable|string|max:100',
+            'expected_tax' => 'nullable|numeric|min:0', // K97c: PPN pratinjau POS; selisih > Rp1 = 409
         ]);
 
         // K26: kasir pilihan harus kasir aktif di lokasi yang sama dengan pengguna login.
@@ -425,6 +468,9 @@ class SaleController extends Controller
                 $itemsData = [];
                 $taxRate = (float) Setting::get('tax_rate', 11);
                 $taxMode = $validated['tax_mode'] ?? 'exclude';
+                // K97c: bagian kena PPN per baris (simulasi LIFO terkunci di dalam transaksi ini; kosong = semua PKP)
+                $pkpShares = $this->pkpShares($validated['items'], [], true);
+                $serviceShare = $pkpShares ? app(PkpService::class)->serviceShare() : 1.0;
 
                 // If customer selected, force tier from customer's price_tier (ignore browser-sent tier)
                 $customerTier = null;
@@ -472,13 +518,14 @@ class SaleController extends Controller
                         $isExempt = true;
                     }
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                    $pkpShare = $pkpShares[$index] ?? 1.0;
                     if ($taxMode === 'include') {
-                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate));
+                        $itemTaxAmount = $itemSubtotal * $pkpShare * ($itemTaxRate / (100 + $itemTaxRate));
                     } else {
-                        $itemTaxAmount = $itemSubtotal * ($itemTaxRate / 100);
+                        $itemTaxAmount = $itemSubtotal * $pkpShare * ($itemTaxRate / 100);
                     }
                     if ($itemTaxRate > 0) {
-                        $taxableBase += $itemSubtotal;
+                        $taxableBase += $itemSubtotal * $pkpShare;
                     }
 
                     // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.
@@ -543,13 +590,22 @@ class SaleController extends Controller
                 $serviceTax     = 0.0;
                 if ($serviceTaxable && $serviceFee > 0 && $taxMode !== 'none') {
                     if ($taxMode === 'exclude') {
-                        $serviceTax = round($serviceFee * ($taxRate / 100), 2);
+                        $serviceTax = round($serviceFee * $serviceShare * ($taxRate / 100), 2);
                     } else { // include
-                        $serviceTax = round($serviceFee * ($taxRate / (100 + $taxRate)), 2);
+                        $serviceTax = round($serviceFee * $serviceShare * ($taxRate / (100 + $taxRate)), 2);
                     }
                 }
                 $taxAmount += $serviceTax;
                 $taxAmount = round($taxAmount, 2);
+
+                // K97c: stok bergeser sejak pratinjau POS -> PPN beda > Rp1; kasir konfirmasi ulang dengan angka baru.
+                if (isset($validated['expected_tax']) && abs($taxAmount - (float) $validated['expected_tax']) > 1.005) {
+                    return response()->json([
+                        'message' => 'Stok berubah, PPN dihitung ulang. Periksa total lalu konfirmasi lagi.',
+                        'error_code' => 'ppn_changed',
+                        'tax_amount' => $taxAmount,
+                    ], 409);
+                }
 
                 $grandTotal = round($grandTotal, 2);
 
@@ -1058,6 +1114,15 @@ class SaleController extends Controller
                 $subtotal = 0;
                 $taxableBase = 0;
                 $itemsData = [];
+                // K97c: stok bon lama dianggap kembali (dilepas di bawah) saat simulasi bagian PKP.
+                $credit = [];
+                foreach ($sale->items as $oldItem) {
+                    foreach ($oldItem->itemBatches as $ib) {
+                        $credit[$ib->stock_batch_id] = ($credit[$ib->stock_batch_id] ?? 0) + (float) $ib->quantity_deducted;
+                    }
+                }
+                $pkpShares = $this->pkpShares($validated['items'], $credit, true);
+                $serviceShare = $pkpShares ? app(PkpService::class)->serviceShare() : 1.0;
                 foreach ($validated['items'] as $index => $item) {
                     $product = Product::findOrFail($item['product_id']);
                     $tier = $customerTier ?? ($item['price_tier_used'] ?? 1);
@@ -1079,11 +1144,12 @@ class SaleController extends Controller
                     $isExempt = $product->is_tax_exempt
                         || ($product->product_type === 'service' && !$serviceTaxable);
                     $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                    $pkpShare = $pkpShares[$index] ?? 1.0;
                     $itemTax = $taxMode === 'include'
-                        ? $itemSubtotal * ($itemTaxRate / (100 + $itemTaxRate))
-                        : $itemSubtotal * ($itemTaxRate / 100);
+                        ? $itemSubtotal * $pkpShare * ($itemTaxRate / (100 + $itemTaxRate))
+                        : $itemSubtotal * $pkpShare * ($itemTaxRate / 100);
                     if ($itemTaxRate > 0) {
-                        $taxableBase += $itemSubtotal;
+                        $taxableBase += $itemSubtotal * $pkpShare;
                     }
 
                     // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.
@@ -1123,8 +1189,8 @@ class SaleController extends Controller
                 $serviceTax = 0.0;
                 if ($serviceTaxable && $serviceFee > 0 && $taxMode !== 'none') {
                     $serviceTax = round($taxMode === 'exclude'
-                        ? $serviceFee * ($taxRate / 100)
-                        : $serviceFee * ($taxRate / (100 + $taxRate)), 2);
+                        ? $serviceFee * $serviceShare * ($taxRate / 100)
+                        : $serviceFee * $serviceShare * ($taxRate / (100 + $taxRate)), 2);
                 }
                 $taxAmount = round($taxAmount, 2) + $serviceTax;
                 $grandTotal = round(round($grandTotal, 2) + $serviceFee + ($taxMode === 'exclude' ? $serviceTax : 0), 2);
