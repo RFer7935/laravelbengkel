@@ -39,8 +39,9 @@
                     <span id="abc-bank" class="text-xl font-extrabold text-slate-800 mt-1 block">Rp 0</span>
                 </div>
                 <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
-                    <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total sisa setoran</span>
+                    <span class="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total sisa setoran (hak pemilik)</span>
                     <span id="total-out" class="text-xl font-extrabold text-rose-600 mt-1 block">Rp 0</span>
+                    <span id="total-out-note" class="hidden text-[11px] font-semibold text-amber-700 mt-1 block"></span>
                 </div>
             </div>
 
@@ -111,7 +112,13 @@
             const d = await res.json();
             document.getElementById('abc-cash').innerText = rp(d.abc_cash.cash);
             document.getElementById('abc-bank').innerText = rp(d.abc_cash.bank);
-            document.getElementById('total-out').innerText = rp(d.creditors.reduce((a, c) => a + Math.max(0, c.outstanding), 0));
+            // Saldo negatif = pemilik berutang ke ABC: tidak ikut total, tampil redup.
+            const totalOut = d.creditors.reduce((a, c) => a + Math.max(0, c.outstanding), 0);
+            const abcAvail = (Number(d.abc_cash.cash) || 0) + (Number(d.abc_cash.bank) || 0);
+            document.getElementById('total-out').innerText = rp(totalOut);
+            const note = document.getElementById('total-out-note');
+            note.classList.toggle('hidden', totalOut <= abcAvail);
+            note.innerText = 'Kas ABC hanya ' + rp(abcAvail) + ' — setor sebagian dulu';
             document.getElementById('rows').innerHTML = d.creditors.map(c => `
                 <tr data-id="${c.entity_id}">
                     <td class="px-4 py-3 font-bold text-slate-800">${esc(c.name)}</td>
@@ -119,7 +126,9 @@
                     <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.omzet)}</td>
                     <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.jasa)}</td>
                     <td class="px-4 py-3 text-right font-semibold text-slate-800">${rp(c.today.total)}</td>
-                    <td class="px-4 py-3 text-right font-extrabold text-rose-600">${rp(c.outstanding)}</td>
+                    ${c.outstanding < 0
+                        ? `<td class="px-4 py-3 text-right text-xs font-semibold text-slate-400">Pemilik berutang ke ABC ${rp(-c.outstanding)}</td>`
+                        : `<td class="px-4 py-3 text-right font-extrabold text-rose-600">${rp(c.outstanding)}</td>`}
                     ${IS_ADMIN ? `<td class="px-4 py-3 text-right"><input type="number" data-rupiah min="0" step="0.01" class="amt w-36 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-right" value="${Math.max(0, c.outstanding)}"></td>` : ''}
                 </tr>`).join('');
             loadHistory();

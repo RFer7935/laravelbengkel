@@ -350,6 +350,7 @@ function renderTable() {
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
                 (p.needs_cost ? '<div id="costbox_' + p.id + '" class="hidden mt-1"><input type="text" inputmode="numeric" data-rupiah id="cost_' + p.id + '" placeholder="HPP satuan" title="Produk belum punya HPP. Wajib diisi untuk stok lebih." oninput="costRow(' + p.id + ')" class="w-24 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"></div>' : '') +
+                '<div id="ownerbox_' + p.id + '" class="hidden mt-1"><select id="owner_' + p.id + '" title="Pemilik stok lebih. Otomatis = Saldo Awal bila barang masih punya, jika tidak pemilik batch terakhir." onchange="ownerRow(' + p.id + ')" class="w-28 bg-white border border-blue-300 rounded-lg px-1 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="">Otomatis</option></select></div>' +
                 '<div id="err_' + p.id + '" class="hidden mt-1 text-[10px] font-semibold text-red-600 max-w-[220px] whitespace-normal"></div></td>' +
             '<td class="px-6 py-3 text-center font-semibold" id="diff_' + p.id + '">0</td>' +
             '<td class="px-6 py-3 text-center" id="status_' + p.id + '"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">Cocok</span></td>' +
@@ -359,6 +360,7 @@ function renderTable() {
         if (c) {
             document.getElementById('note_' + p.id).value = c.note || '';
             const ci = document.getElementById('cost_' + p.id); if (ci && c.cost) ci.value = c.cost;
+            c.owner = c.owner || ''; // dipulihkan setelah opsi terisi di calcRow
             calcRow(p.id);
         }
     });
@@ -377,6 +379,21 @@ function showRowError(productId, msg) {
     document.getElementById('costbox_' + productId)?.classList.remove('hidden');
 }
 
+// K97b: pemilik stok lebih dipilih per baris. Opsi diisi sekali dari K95.entities().
+async function fillOwnerSelect(productId) {
+    const sel = document.getElementById('owner_' + productId);
+    if (!sel || sel.options.length > 1) return;
+    const list = await K95.entities();
+    const opts = list.filter(e => e.kind === 'owner').concat(list.filter(e => e.kind === 'opening'));
+    opts.forEach(e => sel.add(new Option(e.name, e.id)));
+    sel.value = counted.get(productId)?.owner || '';
+}
+
+function ownerRow(productId) {
+    const c = counted.get(productId);
+    if (c) c.owner = document.getElementById('owner_' + productId).value;
+}
+
 function noteRow(productId) {
     const c = counted.get(productId);
     if (c) c.note = document.getElementById('note_' + productId).value;
@@ -391,10 +408,12 @@ function calcRow(productId) {
     const diff = fisikVal - sysVal;
 
     if (Math.abs(diff) < 0.001) counted.delete(productId);
-    else counted.set(productId, { actual: fisikVal, sys: sysVal, note: document.getElementById('note_' + productId)?.value || '', cost: counted.get(productId)?.cost || null, needsCost: !!products.find(p => p.id == productId)?.needs_cost });
+    else counted.set(productId, { actual: fisikVal, sys: sysVal, note: document.getElementById('note_' + productId)?.value || '', cost: counted.get(productId)?.cost || null, owner: counted.get(productId)?.owner || '', needsCost: !!products.find(p => p.id == productId)?.needs_cost });
     updateCountedInfo();
     // HPP satuan hanya muncul untuk stok lebih pada produk tanpa biaya
     document.getElementById('costbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
+    document.getElementById('ownerbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
+    if (diff > 0.001) fillOwnerSelect(productId);
 
     const diffCell = document.getElementById('diff_' + productId);
     const statusCell = document.getElementById('status_' + productId);
@@ -447,10 +466,14 @@ async function submitStockOpname() {
         openingMode = await K95.askOpeningMode('Ada barang dengan stok kurang yang masih punya Saldo Awal (<2027). Selisih kurang dipotong dari mana?');
         if (!openingMode) return;
     }
+    // K97b: pemilik per baris. Kosong = Saldo Awal bila barang masih punya, selain itu server memakai pemilik batch terakhir.
     if (surplus.length) {
-        const owner = await K95.askOwner(surplus.some(a => withOpening.has(Number(a.product_id))), surplus.length + ' barang stok lebih. Stok lebih ini milik siapa?');
-        if (!owner) return;
-        surplus.forEach(a => { a.entity_id = owner; });
+        const opening = (await K95.entities()).find(e => e.kind === 'opening');
+        surplus.forEach(a => {
+            const chosen = counted.get(a.product_id).owner;
+            if (chosen) a.entity_id = parseInt(chosen);
+            else if (opening && withOpening.has(Number(a.product_id))) a.entity_id = opening.id;
+        });
     }
 
     const btn = document.getElementById('btn_submit');
