@@ -254,8 +254,9 @@ class K15aAccessTest extends TestCase
         $this->assertStringContainsString('Gaji yang sudah dibayar tidak bisa dihapus', $res->json('message'));
     }
 
-    public function test_kasbon_approved_prevents_destroy()
+    public function test_kasbon_approved_can_be_destroyed_by_super_admin()
     {
+        // K96c: approved (belum dipotong gaji) boleh dihapus Super Admin; jurnalnya dibalik (lihat K96cKepegawaianTest).
         $kasbon = Kasbon::create([
             'employee_id' => $this->employee->id,
             'amount' => 500000,
@@ -267,8 +268,8 @@ class K15aAccessTest extends TestCase
         $res = $this->actingAs($this->superAdmin)
             ->deleteJson("/api/kasbons/{$kasbon->id}");
 
-        $res->assertStatus(422);
-        $this->assertStringContainsString('Kasbon yang sudah disetujui tidak bisa dihapus', $res->json('message'));
+        $res->assertOk();
+        $this->assertNull(Kasbon::find($kasbon->id));
     }
 
     public function test_kasbon_paid_prevents_destroy()

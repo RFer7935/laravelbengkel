@@ -80,6 +80,14 @@
                     <div class="text-center py-2">Sab</div>
                 </div>
                 <div id="pegawai-calendar-days" class="grid grid-cols-7 text-xs text-slate-600"></div>
+                <div class="mt-3 flex flex-wrap gap-4 justify-center text-xs text-slate-500">
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-100 border border-emerald-300"></span><span>Hadir</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-100 border border-amber-300"></span><span>Izin</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-orange-100 border border-orange-300"></span><span>Sakit</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-100 border border-rose-300"></span><span>Alfa</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span>Kasbon</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-white ring-2 ring-sky-500"></span><span>Tanggal gajian</span></div>
+                </div>
             </section>
 
             <!-- Riwayat Absensi Table -->
@@ -121,6 +129,7 @@
     <script>
         let pegawaiCurrentMonth = new Date();
         let pegawaiEmployeeId = null;
+        let pegawaiExtras = { kasbons: [], payday: null }; // K96c: kasbon + tanggal gajian untuk kalender
 
         function currentMonthStr() {
             const y = pegawaiCurrentMonth.getFullYear();
@@ -212,7 +221,13 @@
                     bg = 'bg-slate-50 ring-1 ring-emerald-500';
                 }
 
-                html += `<div class="${bg} border-b border-slate-50 h-10 flex items-center justify-center cursor-pointer transition-colors relative">${d}${dot}</div>`;
+                const kb = (pegawaiExtras.kasbons || []).filter(k => k.date === dateStr);
+                const isPayday = pegawaiExtras.payday === dateStr;
+                const fmt = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+                const tip = [kb.length ? 'Kasbon: ' + kb.map(k => fmt(k.amount)).join('; ') : '', isPayday ? 'Tanggal gajian' : ''].filter(Boolean).join(' | ');
+                const ring = isPayday && !bg.includes('ring-') ? ' ring-2 ring-inset ring-sky-500' : '';
+                const kbMark = kb.length ? '<span class="absolute bottom-0.5 left-1 w-1.5 h-1.5 rounded-full bg-rose-500"></span>' : '';
+                html += `<div class="${bg}${ring} border-b border-slate-50 h-10 flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${tip}" onclick="showToast(this.title)"` : ''}>${d}${dot}${kbMark}</div>`;
             }
 
             grid.innerHTML = html;
@@ -226,6 +241,10 @@
                 const res = await fetch(`/api/attendances?month=${monthStr}&employee_id=${pegawaiEmployeeId}`, { headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.data || []);
+                try {
+                    const cal = await fetch(`/api/kasbons/calendar?month=${monthStr}&employee_id=${pegawaiEmployeeId}`, { headers: { 'Accept': 'application/json' } });
+                    pegawaiExtras = cal.ok ? await cal.json() : { kasbons: [], payday: null };
+                } catch (e) { pegawaiExtras = { kasbons: [], payday: null }; }
 
                 const map = {};
                 list.forEach(a => {

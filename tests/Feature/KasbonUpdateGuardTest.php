@@ -95,9 +95,10 @@ class KasbonUpdateGuardTest extends TestCase
         $this->assertEquals(150000, $kasbon->fresh()->amount);
     }
 
-    public function test_amount_blocked_when_already_approved()
+    public function test_amount_blocked_when_already_deducted_from_payroll()
     {
-        $kasbon = $this->makeKasbon('approved');
+        // K96c: 'approved' kini boleh diubah nominalnya (jurnal dibalik + diposting ulang); 'paid' = sudah dipotong gaji, terkunci.
+        $kasbon = $this->makeKasbon('paid');
 
         $res = $this->actingAs($this->superAdmin)->putJson("/api/kasbons/{$kasbon->id}", [
             'amount' => 999000,

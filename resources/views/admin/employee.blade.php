@@ -73,7 +73,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gaji Pokok (Rp)</label>
-                                    <input type="number" id="emp-salary" placeholder="Contoh: 3000000" min="100000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="text" inputmode="numeric" data-rupiah id="emp-salary" placeholder="Contoh: 3000000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Komisi Jasa (%)</label>
@@ -134,7 +134,7 @@
                             <!-- Select Staf -->
                             <div>
                                 <label for="payroll-emp-select" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Pilih Pegawai</label>
-                                <select id="payroll-emp-select" onchange="loadPayrollStats()" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <select id="payroll-emp-select" data-searchable onchange="loadPayrollStats()" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="" disabled selected>Pilih Pegawai...</option>
                                 </select>
                             </div>
@@ -157,7 +157,7 @@
                                 </div>
                                 <div class="flex justify-between items-center gap-2">
                                     <label for="payroll-bonus" class="text-slate-400 font-semibold">Bonus (Rp):</label>
-                                    <input type="number" id="payroll-bonus" value="0" min="0" step="1000" inputmode="numeric" placeholder="0" oninput="onBonusInput()" class="w-36 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-right text-slate-700 focus:outline-none focus:border-emerald-600">
+                                    <input type="text" data-rupiah id="payroll-bonus" value="0" inputmode="numeric" placeholder="0" oninput="onBonusInput()" class="w-36 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-right text-slate-700 focus:outline-none focus:border-emerald-600">
                                 </div>
                                  <div class="flex justify-between">
                                      <span class="text-slate-400 font-semibold">Potongan Kasbon:</span>
@@ -173,7 +173,7 @@
                                           <span>Potong PPh 21</span>
                                       </label>
                                       <div id="pph21-amount-field" class="hidden">
-                                          <input type="number" id="pph21-amount" placeholder="Nominal PPh 21 (dari hitungan akuntan)" min="0" step="1000" class="w-40 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-emerald-600" onchange="updatePph21Preview()">
+                                          <input type="text" inputmode="numeric" data-rupiah id="pph21-amount" placeholder="Nominal PPh 21 (dari hitungan akuntan)" class="w-40 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-emerald-600" onchange="updatePph21Preview()">
                                       </div>
                                   </div>
                                   <div id="pph21-deduction-row" class="flex justify-between hidden">
@@ -206,10 +206,17 @@
 
                      <!-- Kasbon Menunggu Persetujuan -->
                      <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                         <h3 class="text-lg font-bold text-slate-800 mb-2">Kasbon Menunggu Persetujuan</h3>
-                         <p class="text-slate-400 text-xs mb-4">Kasbon yang belum disetujui.</p>
+                         <div class="flex flex-wrap gap-3 justify-between items-center mb-3">
+                             <div>
+                                 <h3 class="text-lg font-bold text-slate-800">Kasbon Pegawai</h3>
+                                 <p class="text-slate-400 text-xs mt-0.5">Persetujuan dan riwayat kasbon. Kasbon lunas tidak dipotong dari gaji.</p>
+                             </div>
+                             <select id="kasbon-filter-emp" data-searchable onchange="loadPendingKasbons()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs min-w-[150px]">
+                                 <option value="">Semua Pegawai</option>
+                             </select>
+                         </div>
 
-                         <div id="kasbon-pending-list" class="space-y-2 text-xs">
+                         <div id="kasbon-pending-list" class="space-y-2 text-xs max-h-96 overflow-y-auto">
                              <div class="text-center text-slate-400 text-sm py-6">Memuat...</div>
                          </div>
                      </div>
@@ -239,7 +246,7 @@
 <div class="flex items-center justify-between mb-4 flex-wrap">
                                 <h3 class="text-lg font-bold text-slate-800">Kalender Absensi</h3>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <select id="attendance-emp-select" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 min-w-[100px] md:min-w-auto"></select>
+                                    <select id="attendance-emp-select" data-searchable class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 min-w-[100px] md:min-w-auto"></select>
                                     <button id="calendar-prev" class="p-2 rounded-lg hover:bg-slate-100 transition-colors">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                                     </button>
@@ -277,6 +284,19 @@
                                     <span class="w-3 h-3 rounded-full bg-rose-100 border border-rose-300"></span>
                                     <span>Alfa</span>
                                 </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    <span>Kasbon</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded bg-white ring-2 ring-sky-500"></span>
+                                    <span>Tanggal gajian</span>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+                                <label for="payday-input">Tanggal gajian tiap bulan:</label>
+                                <input type="number" id="payday-input" min="1" max="31" placeholder="Akhir bulan" class="w-24 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center">
+                                <button type="button" onclick="savePayday()" class="px-3 py-1 max-sm:py-2 bg-slate-100 text-slate-700 rounded-lg font-semibold hover:bg-slate-200 cursor-pointer">Simpan</button>
                             </div>
                       </div>
                   </div>
@@ -413,7 +433,7 @@
          <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden max-h-[calc(100dvh-2rem)] border border-slate-100 flex flex-col">
              <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-100">
                  <div>
-                     <h3 class="text-lg font-bold text-slate-800">Buat Utang Pegawai</h3>
+                     <h3 id="debt-modal-title" class="text-lg font-bold text-slate-800">Buat Utang Pegawai</h3>
                      <p class="text-slate-400 text-xs mt-0.5">Utang jangka panjang dengan cicilan per bulan.</p>
                  </div>
                  <button onclick="closeCreateDebtModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -425,13 +445,13 @@
              <div class="p-8 space-y-4 font-sans text-slate-700 flex-1 min-h-0 overflow-y-auto">
                  <div>
                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pegawai</label>
-                     <select id="debt-employee-select" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                     <select id="debt-employee-select" data-searchable required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                          <option value="" disabled selected>Pilih Pegawai...</option>
                      </select>
                  </div>
                  <div>
                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Jumlah Utang (Rp)</label>
-                     <input type="number" id="debt-amount" placeholder="Contoh: 5000000" min="1" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                     <input type="text" inputmode="numeric" data-rupiah id="debt-amount" placeholder="Contoh: 5000000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                  </div>
                  <div class="grid grid-cols-2 gap-4">
                      <div>
@@ -479,6 +499,7 @@
 
      <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/kasbon-actions.js') }}?v={{ filemtime(public_path('js/kasbon-actions.js')) }}"></script>
     <script>
         let employeesData = {};
         let selectedEmployee = "";
@@ -1167,11 +1188,12 @@ window.openSlipModal = async function() {
             return resp.data;
         }
 
-        // ========== Pending Kasbon ==========
+        // ========== Kasbon (menunggu persetujuan + riwayat) ==========
         async function loadPendingKasbons() {
             const container = document.getElementById('kasbon-pending-list');
             try {
-                const res = await fetch('/api/kasbons?status=pending', { headers: csrfHeaders() });
+                const empId = document.getElementById('kasbon-filter-emp').value;
+                const res = await fetch('/api/kasbons' + (empId ? `?employee_id=${empId}` : ''), { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal memuat kasbon');
                 const kasbons = await res.json();
                 renderPendingKasbons(kasbons);
@@ -1179,22 +1201,31 @@ window.openSlipModal = async function() {
                 container.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">Gagal memuat kasbon.</div>';
             }
         }
+        KasbonActions.onChange = loadPendingKasbons;
 
         function renderPendingKasbons(kasbons) {
             const container = document.getElementById('kasbon-pending-list');
             if (!kasbons.length) {
-                container.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">Tidak ada kasbon menunggu.</div>';
+                container.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">Belum ada kasbon.</div>';
                 return;
             }
-            container.innerHTML = kasbons.map(k => `
-                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <div>
-                        <div class="font-semibold text-slate-800">${k.employee?.name || 'Kasbon'} - ${formatRp(k.amount)}</div>
-                        <div class="text-[10px] text-slate-500">${k.reason || 'Tanpa alasan'}</div>
+            KasbonActions.register(kasbons);
+            // yang menunggu persetujuan tampil paling atas
+            const sorted = [...kasbons].sort((a, b) => (b.status === 'pending') - (a.status === 'pending'));
+            container.innerHTML = sorted.map(k => `
+                <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-semibold text-slate-800">${escapeHtml(k.employee?.name || 'Kasbon')} - ${formatRp(k.amount)}</div>
+                            <div class="text-[10px] text-slate-500">${new Date(k.approved_at || k.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} &middot; ${escapeHtml(k.reason || 'Tanpa alasan')}</div>
+                        </div>
+                        ${KasbonActions.statusBadge(k)}
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="approveKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-200">Setujui</button>
-                        <button onclick="rejectKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200">Tolak</button>
+                    <div class="flex flex-wrap gap-2 justify-end">
+                        ${k.status === 'pending' ? `
+                        <button onclick="approveKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-200 cursor-pointer">Setujui</button>
+                        <button onclick="rejectKasbon(${k.id})" class="px-3 py-1 max-sm:py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200 cursor-pointer">Tolak</button>` : ''}
+                        ${KasbonActions.buttons(k)}
                     </div>
                 </div>
             `).join('');
@@ -1250,6 +1281,7 @@ window.openSlipModal = async function() {
                 const empName = d.employee?.name || 'Tanpa nama';
                 const paid = d.installments?.filter(i => i.status === 'paid').length || 0;
                 const total = d.installments?.length || d.installment_count;
+                const locked = (d.installments || []).find(i => i.status === 'paid' || i.payroll_id);
                 const statusColor = d.status === 'active' ? 'text-amber-600' : d.status === 'paid' ? 'text-emerald-600' : 'text-slate-400';
                 return `
                     <div class="border border-slate-100 rounded-xl p-3 hover:bg-slate-50/50 transition-colors cursor-pointer" onclick="openInstallmentModal(${d.id})">
@@ -1267,12 +1299,24 @@ window.openSlipModal = async function() {
                             <span class="text-slate-400">Cicilan: ${paid}/${total} lunas</span>
                             <span class="font-semibold uppercase ${statusColor}">${d.status}</span>
                         </div>
+                        ${locked
+                            ? `<div class="mt-2 text-[10px] text-slate-400">Tidak bisa diubah/dihapus: cicilan ke-${locked.installment_number} sudah dibayar/dipotong dari gaji.</div>`
+                            : `<div class="mt-2 flex justify-end gap-2">
+                                <button type="button" onclick="event.stopPropagation(); openEditDebt(${d.id})" class="px-2.5 py-1 max-sm:py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 cursor-pointer">Ubah</button>
+                                <button type="button" onclick="event.stopPropagation(); deleteDebt(${d.id})" class="px-2.5 py-1 max-sm:py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-200 cursor-pointer">Hapus</button>
+                            </div>`}
                     </div>
                 `;
             }).join('');
         }
 
+        let editingDebtId = null; // K96c: modal utang dipakai juga untuk Ubah
+
         async function openCreateDebtModal() {
+            editingDebtId = null;
+            document.getElementById('debt-modal-title').textContent = 'Buat Utang Pegawai';
+            document.getElementById('debt-employee-select').disabled = false;
+            ['debt-amount', 'debt-installment-count', 'debt-start-date', 'debt-description'].forEach(id => { document.getElementById(id).value = ''; });
             // Load employees for the select
             const select = document.getElementById('debt-employee-select');
             try {
@@ -1295,6 +1339,39 @@ window.openSlipModal = async function() {
             document.getElementById('create-debt-modal').classList.add('hidden');
         }
 
+        async function openEditDebt(id) {
+            try {
+                const res = await fetch(`/api/debts/${id}`, { headers: csrfHeaders() });
+                if (!res.ok) throw new Error('Gagal memuat utang');
+                const d = await res.json();
+                await openCreateDebtModal();
+                editingDebtId = id;
+                document.getElementById('debt-modal-title').textContent = 'Ubah Utang Pegawai';
+                const sel = document.getElementById('debt-employee-select');
+                sel.value = d.employee_id;
+                sel.disabled = true; // pindah pegawai = hapus lalu buat ulang
+                document.getElementById('debt-amount').value = Math.round(d.total_amount);
+                document.getElementById('debt-installment-count').value = d.installment_count;
+                document.getElementById('debt-start-date').value = String(d.start_date).slice(0, 7);
+                document.getElementById('debt-description').value = d.description || '';
+            } catch (err) {
+                showToast('Gagal membuka utang: ' + err.message);
+            }
+        }
+
+        async function deleteDebt(id) {
+            if (!await SwalConfirm('Hapus Utang Pegawai?', 'Utang dan jadwal cicilannya dihapus, jurnalnya dibalik otomatis.', 'warning', 'Ya, Hapus', true)) return;
+            try {
+                const res = await fetch(`/api/debts/${id}`, { method: 'DELETE', headers: csrfHeaders() });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || 'Gagal');
+                showToast('Utang pegawai dihapus.');
+                loadDebts();
+            } catch (err) {
+                showToast('Gagal menghapus utang: ' + err.message);
+            }
+        }
+
         async function submitCreateDebt() {
             const empId = document.getElementById('debt-employee-select').value;
             const amount = document.getElementById('debt-amount').value;
@@ -1307,22 +1384,23 @@ window.openSlipModal = async function() {
             const startDateStr = startDate + '-01';
 
             try {
-                const res = await fetch('/api/debts', {
-                    method: 'POST',
+                const payload = {
+                    total_amount: parseFloat(amount),
+                    installment_count: parseInt(installments),
+                    description: description || null,
+                    start_date: startDateStr,
+                };
+                if (!editingDebtId) payload.employee_id = parseInt(empId);
+                const res = await fetch(editingDebtId ? `/api/debts/${editingDebtId}` : '/api/debts', {
+                    method: editingDebtId ? 'PUT' : 'POST',
                     headers: csrfHeaders(),
-                    body: JSON.stringify({
-                        employee_id: parseInt(empId),
-                        total_amount: parseFloat(amount),
-                        installment_count: parseInt(installments),
-                        description: description || null,
-                        start_date: startDateStr,
-                    })
+                    body: JSON.stringify(payload)
                 });
                 if (!res.ok) {
                     const errData = await res.json();
                     throw new Error(errData.message || Object.values(errData.errors || {}).flat().join(', '));
                 }
-                showToast('Utang pegawai berhasil dibuat!');
+                showToast(editingDebtId ? 'Utang pegawai diperbarui!' : 'Utang pegawai berhasil dibuat!');
                 closeCreateDebtModal();
                 loadDebts();
             } catch (err) {
@@ -1385,6 +1463,19 @@ window.openSlipModal = async function() {
 
         // ========== Attendance Calendar ==========
         let attendanceCurrentMonth = new Date();
+        let attendanceExtras = { kasbons: [], payday: null };
+
+        async function savePayday() {
+            const v = document.getElementById('payday-input').value;
+            try {
+                const res = await fetch('/api/payroll-payday', { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify({ payroll_day: v ? parseInt(v, 10) : null }) });
+                if (!res.ok) throw new Error('Tanggal harus 1 sampai 31');
+                showToast(v ? `Tanggal gajian: setiap tanggal ${v}` : 'Tanggal gajian: akhir bulan');
+                loadAttendanceCalendar();
+            } catch (err) {
+                showToast('Gagal menyimpan: ' + err.message);
+            }
+        }
 
         async function loadAttendanceEmployees() {
             const select = document.getElementById('attendance-emp-select');
@@ -1412,10 +1503,15 @@ window.openSlipModal = async function() {
                 ? `/api/attendances?month=${monthStr}&employee_id=${empId}`
                 : `/api/attendances?month=${monthStr}`;
             try {
-                const res = await fetch(url, { headers: csrfHeaders() });
+                const calUrl = `/api/kasbons/calendar?month=${monthStr}` + (empId ? `&employee_id=${empId}` : '');
+                const [res, calRes] = await Promise.all([fetch(url, { headers: csrfHeaders() }), fetch(calUrl, { headers: csrfHeaders() }).catch(() => ({ ok: false }))]);
                 if (!res.ok) throw new Error('Gagal');
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.data || []);
+                // K96c: penanda kasbon + tanggal gajian; gagal memuatnya tidak boleh merusak kalender absensi
+                attendanceExtras = calRes.ok ? await calRes.json() : { kasbons: [], payday: null };
+                const pd = document.getElementById('payday-input');
+                if (pd && document.activeElement !== pd) pd.value = attendanceExtras.payday_day || '';
 
                 const map = {};
                 list.forEach(a => {
@@ -1474,7 +1570,14 @@ window.openSlipModal = async function() {
                     bg = 'bg-slate-50 ring-1 ring-emerald-500';
                 }
 
-                html += `<div class="${bg} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative"><span class="absolute top-0.5 text-[7px]">${statusText}</span><span class="self-end pb-0.5">${d}</span></div>`;
+                const kb = (attendanceExtras.kasbons || []).filter(k => k.date === dateStr);
+                const isPayday = attendanceExtras.payday === dateStr;
+                const kbTotal = kb.reduce((t, k) => t + k.amount, 0);
+                const kbTip = kb.map(k => `${k.employee || ''} ${formatRp(k.amount)}`).join('; ');
+                const tip = [kb.length ? 'Kasbon: ' + kbTip : '', isPayday ? 'Tanggal gajian' : ''].filter(Boolean).join(' | ');
+                const ring = isPayday ? ' ring-2 ring-inset ring-sky-500' : '';
+                const dot = kb.length ? `<span class="absolute bottom-0.5 left-1 flex items-center gap-0.5 text-[7px] font-bold text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${kbTotal >= 1000 ? Math.round(kbTotal / 1000) + 'rb' : kbTotal}</span>` : '';
+                html += `<div class="${bg}${ring} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${escapeHtml(tip)}" onclick="showToast(this.title)"` : ''}><span class="absolute top-0.5 text-[7px]">${statusText}</span>${isPayday ? '<span class="absolute top-0.5 right-1 text-[7px] font-bold text-sky-600">Gaji</span>' : ''}<span class="self-end pb-0.5">${d}</span>${dot}</div>`;
             }
 
             grid.innerHTML = html;

@@ -79,7 +79,7 @@
                             <!-- Select Employee -->
                             <div>
                                 <label for="kasbon-pegawai" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nama Pegawai</label>
-                                <select id="kasbon-pegawai" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <select id="kasbon-pegawai" data-searchable required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="" disabled selected>Pilih Pegawai...</option>
                                 </select>
                             </div>
@@ -89,7 +89,7 @@
                                 <label for="kasbon-nominal" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Pinjaman (Rp)</label>
                                 <div class="relative flex items-center">
                                     <span class="absolute left-4 text-slate-400 text-sm font-bold">Rp</span>
-                                    <input type="number" id="kasbon-nominal" placeholder="Contoh: 50000" min="1000" required
+                                    <input type="text" inputmode="numeric" data-rupiah id="kasbon-nominal" placeholder="Contoh: 50000" required
                                         class="w-full pl-11 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                 </div>
                             </div>
@@ -119,12 +119,17 @@
                 <div class="flex justify-between items-center mb-6">
                     <div>
                         <h3 class="text-lg font-bold text-slate-800">Riwayat Pengajuan Kasbon</h3>
-                        <p class="text-slate-400 text-xs mt-0.5">Daftar kasbon yang diajukan hari ini. Membutuhkan persetujuan Super Admin.</p>
+                        <p class="text-slate-400 text-xs mt-0.5">Semua kasbon pegawai beserta statusnya. Pengajuan baru membutuhkan persetujuan Super Admin.</p>
                     </div>
+                    <div class="flex items-center gap-2 flex-wrap justify-end">
+                    <select id="kasbon-filter-pegawai" data-searchable class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs min-w-[160px]">
+                        <option value="">Semua Pegawai</option>
+                    </select>
                     <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('kasbon-table-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
                         class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                         Salin Tabel
                     </button>
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -136,6 +141,7 @@
                                 <th class="px-6 py-3" data-field="amount" data-type="number">Jumlah Kasbon</th>
                                 <th class="px-6 py-3" data-field="reason" data-type="text">Alasan</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Status</th>
+                                <th class="px-6 py-3 text-right" data-readonly>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="kasbon-table-body" class="divide-y divide-slate-50 font-medium">
@@ -150,6 +156,7 @@
 
     <!-- JS Logic: Attendance + Kasbon from DB -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/kasbon-actions.js') }}?v={{ filemtime(public_path('js/kasbon-actions.js')) }}"></script>
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
@@ -261,6 +268,10 @@
                     opt.value = emp.id;
                     opt.textContent = `${emp.name} (${emp.position || 'Staf'})`;
                     select.appendChild(opt);
+                    const f = document.createElement('option');
+                    f.value = emp.id;
+                    f.textContent = emp.name;
+                    document.getElementById('kasbon-filter-pegawai').appendChild(f);
                 });
                 window.updateAttendanceStateLabel();
             } catch (e) {
@@ -301,34 +312,43 @@
             }
         }
 
+        // K96c: riwayat semua status; badge "pending" tetap menghitung hanya yang menunggu persetujuan.
         async function loadKasbonPending() {
             try {
-                const res = await fetch('/api/kasbons?status=pending');
-                const data = await res.json();
+                const empId = document.getElementById('kasbon-filter-pegawai').value;
+                const res = await fetch('/api/kasbons', { headers: { 'Accept': 'application/json' } });
+                const all = await res.json();
+                const data = Array.isArray(all) ? all : [];
                 const tbody = document.getElementById('kasbon-table-body');
                 tbody.innerHTML = '';
 
                 kasbonPendingData = {};
+                KasbonActions.register(data);
                 let total = 0;
-                let count = 0;
-                if (Array.isArray(data)) {
-                    data.forEach(k => {
-                        total += parseFloat(k.amount || 0);
-                        count++;
-                        kasbonPendingData[k.id] = k;
+                // total pending selalu semua pegawai; filter pegawai hanya mempengaruhi baris tabel
+                data.forEach(k => { if (k.status === 'pending') total += parseFloat(k.amount || 0); });
+                {
+                    const rows = empId ? data.filter(k => String(k.employee_id) === String(empId)) : data;
+                    if (!rows.length) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-sm">Belum ada kasbon.</td></tr>';
+                    }
+                    rows.forEach(k => {
+                        const pending = k.status === 'pending';
+                        if (pending) kasbonPendingData[k.id] = k;
                         const empName = k.employee?.name || k.employee_name || '-';
                         const timeStr = k.created_at ? new Date(k.created_at).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/30 transition-colors';
                         tr.dataset.id = k.id;
+                        // nominal hanya bisa diedit langsung selagi pending; catatan kapan saja (server tetap memeriksa)
+                        const amountAttr = pending ? `data-field="amount" data-value="${k.amount}"` : '';
                         tr.innerHTML = `
                             <td class="px-6 py-4 text-slate-800 font-semibold">${empName}</td>
                             <td class="px-6 py-4 text-slate-400 font-normal">${timeStr}</td>
-                            <td class="px-6 py-4 text-slate-800 font-bold" data-field="amount" data-value="${k.amount}">${formatRp(k.amount)}</td>
+                            <td class="px-6 py-4 text-slate-800 font-bold" ${amountAttr}>${formatRp(k.amount)}</td>
                             <td class="px-6 py-4 text-slate-500 font-normal" data-field="reason" data-value="${(k.reason || '').replace(/"/g, '&quot;')}">${k.reason || '-'}</td>
-                            <td class="px-6 py-4 text-center">
-                                <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100/50 text-[10px] font-extrabold uppercase tracking-wide">Menunggu Persetujuan</span>
-                            </td>
+                            <td class="px-6 py-4 text-center">${KasbonActions.statusBadge(k)}</td>
+                            <td class="px-6 py-4">${KasbonActions.buttons(k)}</td>
                         `;
                         tbody.appendChild(tr);
                     });
@@ -339,6 +359,9 @@
                 console.error('Load kasbon fail:', e);
             }
         }
+
+        KasbonActions.onChange = loadKasbonPending;
+        document.getElementById('kasbon-filter-pegawai').addEventListener('change', loadKasbonPending);
 
         // ===== Click-to-edit: kasbon reason (anytime) / amount (server also re-checks
         // status=pending + super_admin role -- this view only ever lists pending kasbons,

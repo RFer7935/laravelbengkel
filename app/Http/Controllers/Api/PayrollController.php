@@ -7,9 +7,11 @@ use App\Models\Debt;
 use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
+use App\Models\Setting;
 use App\Services\CommissionService;
 use App\Services\PayrollJournalService;
 use App\Exceptions\JournalException;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -254,6 +256,32 @@ class PayrollController extends Controller
                 'details'    => $e->getMessage(),
             ], 500);
         }
+    }
+
+    public const PAYDAY_KEY = 'payroll_day';
+
+    /** K96c: tanggal gajian tetap tiap bulan (1-31); null = belum diatur, penanda jatuh di akhir bulan. */
+    public static function paydayDay(): ?int
+    {
+        $v = (int) Setting::get(self::PAYDAY_KEY, 0);
+
+        return $v >= 1 && $v <= 31 ? $v : null;
+    }
+
+    /** Tanggal gajian di bulan $month (hari dipotong ke hari terakhir bulan pendek, mis. 31 jadi 28 Feb). */
+    public static function paydayFor(Carbon $month): string
+    {
+        $last = $month->daysInMonth;
+
+        return $month->copy()->day(min(self::paydayDay() ?? $last, $last))->format('Y-m-d');
+    }
+
+    public function setPayday(Request $request): JsonResponse
+    {
+        $v = $request->validate(['payroll_day' => 'nullable|integer|min:1|max:31']);
+        Setting::set(self::PAYDAY_KEY, $v['payroll_day'] ?? '');
+
+        return response()->json(['payroll_day' => self::paydayDay()]);
     }
 
     public function destroy(Payroll $payroll): JsonResponse
