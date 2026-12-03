@@ -774,7 +774,7 @@
                     <h3 id="ppm-title" class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Produk</h3>
                     <p id="ppm-sub" class="text-xs text-slate-500 font-medium mt-0.5 truncate"></p>
                 </div>
-                <button type="button" onclick="closePosProductModal()" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                <button type="button" id="ppm-close" onclick="closePosProductModal()" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
             </div>
             <div id="ppm-body" class="p-6"></div>
         </div>
@@ -2496,12 +2496,18 @@
             document.getElementById('ppm-title').textContent = title;
             document.getElementById('ppm-sub').textContent = p.name + (p.sku ? ' · ' + p.sku : '');
             document.getElementById('ppm-body').innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat...</div>';
-            document.getElementById('pos-product-modal').classList.remove('hidden');
+            const m = document.getElementById('pos-product-modal');
+            if (m.classList.contains('hidden')) ppmReturnFocus = document.activeElement;
+            m.classList.remove('hidden');
             document.body.classList.add('modal-open');
+            document.getElementById('ppm-close').focus(); // a11y: fokus pindah ke modal
         }
+        let ppmReturnFocus = null;
         function closePosProductModal() {
             document.getElementById('pos-product-modal').classList.add('hidden');
             document.body.classList.remove('modal-open');
+            if (ppmReturnFocus && ppmReturnFocus.isConnected) ppmReturnFocus.focus();
+            ppmReturnFocus = null;
         }
         function ppmRow(label, valueHtml) {
             return `<div><span class="text-slate-400 block text-[10px] font-bold uppercase">${label}</span><p class="font-bold text-slate-800 break-words">${valueHtml}</p></div>`;
@@ -2610,7 +2616,7 @@
 
         // K96b: tombol Detail / Riwayat / Kartu Stok di kartu & baris daftar; tidak boleh menambah ke keranjang.
         function catalogActionsHtml(p, cls) {
-            const b = (fn, label, color) => `<button type="button" onclick="event.stopPropagation();${fn}(${p.id})" onkeydown="event.stopPropagation()" class="text-[10px] font-bold ${color} px-3 py-1.5 rounded-lg transition-all cursor-pointer">${label}</button>`;
+            const b = (fn, label, color) => `<button type="button" onclick="event.stopPropagation();${fn}(${p.id})" onkeydown="if(event.key!=='Escape')event.stopPropagation()" class="text-[10px] font-bold ${color} px-3 py-1.5 rounded-lg transition-all cursor-pointer">${label}</button>`;
             return `<span class="${cls}">${b('openPosDetail', 'Detail', 'text-emerald-700 hover:bg-emerald-50')}${b('openPosRiwayat', 'Riwayat', 'text-violet-700 hover:bg-violet-50')}${b('openPosKartuStok', 'Kartu Stok', 'text-sky-700 hover:bg-sky-50')}</span>`;
         }
         function catalogCardHtml(p, isOutOfStock) {
@@ -3773,11 +3779,12 @@
             el.focus();
             if (el.select) el.select();
         }
+        // K96g: Esc di fase capture pada window supaya tidak ada handler (tombol kartu, input, dll.) yang bisa menelannya.
+        window.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && closeOpenModal()) e.preventDefault();
+        }, true);
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                if (closeOpenModal()) e.preventDefault();
-                return;
-            }
+            if (e.key === 'Escape') return;
             if (currentView !== 'transaksi' || isModalOpen()) return;
             if (!document.getElementById('return-modal').classList.contains('hidden')) return;
 
