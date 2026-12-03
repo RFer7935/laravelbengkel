@@ -529,6 +529,8 @@ class Product extends Model
                     ->orWhere('products.search_text', 'like', $like)
                     ->orWhere('products.specification', 'like', $like) // K65: Keterangan
                     ->orWhere('products.keywords', 'like', $like)      // K65: Kata Kunci
+                    ->orWhereExists(fn ($m) => $m->selectRaw('1')->from('brands')  // K96a: cari lewat nama merk
+                        ->whereColumn('brands.id', 'products.brand_id')->where('brands.name', 'like', $like))
                     ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('product_aliases')
                         ->whereColumn('product_aliases.product_id', 'products.id')->where('alias', 'like', $like))
                     ->orWhereExists(fn ($b) => $b->selectRaw('1')->from('product_barcodes')

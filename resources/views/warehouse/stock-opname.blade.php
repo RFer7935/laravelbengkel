@@ -34,15 +34,15 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Gudang</label>
-                        <select id="opname-warehouse-id" onchange="counted.clear(); opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <select id="opname-warehouse-id" data-searchable onchange="counted.clear(); opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Memuat...</option>
                         </select>
 </div>
                     </div>
                 <div class="px-6 py-3 flex flex-wrap items-center gap-3 border-b border-slate-100">
                     <input type="search" id="opname-search" autocomplete="off" placeholder="Cari nama / SKU / barcode..." oninput="onOpnameSearch()" class="w-72 max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                    <select id="opname-category" onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Jenis</option></select>
-                    <select id="opname-brand" onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Merk</option></select>
+                    <select id="opname-category" data-searchable onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Jenis</option></select>
+                    <select id="opname-brand" data-searchable onchange="opnamePage = 1; loadProducts()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Merk</option></select>
                     <button type="button" onclick="resetOpnameFilters()" class="px-3 py-2 rounded-xl text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Reset</button>
                     <span class="text-[11px] text-slate-400" id="opname-counted-info"></span>
                 </div>
@@ -53,7 +53,7 @@
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('')">No <span data-sort=""></span></th>
                                 <th class="px-6 py-4 min-w-[200px] break-keep cursor-pointer" onclick="setOpnameSort('name')">Produk <span data-sort="name"></span> / <span onclick="event.stopPropagation(); setOpnameSort('sku')">SKU <span data-sort="sku"></span></span></th>
-                                <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('rack')">Rak <span data-sort="rack"></span></th>
+                                <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('brand')">Merk <span data-sort="brand"></span></th>
                                 <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('stock')">Stok Sistem <span data-sort="stock"></span></th>
                                 <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('fisik')">Stok Fisik <span class="text-red-500">*</span> <span data-sort="fisik"></span></th>
                                 <th class="px-6 py-4 cursor-pointer" onclick="setOpnameSort('diff')">Selisih <span data-sort="diff"></span></th>
@@ -245,7 +245,7 @@ let opnamePage = 1, opnameLastPage = 1, opnameTimer = null, opnameSeq = 0;
 
 // K58: urutan server (name/sku/rack/stock) atau urutan dalam halaman (fisik/diff/status/note; hasil hitung belum tersimpan).
 let opnameSort = '', opnameDir = 'asc';
-const SERVER_SORT = ['name', 'sku', 'rack', 'stock'];
+const SERVER_SORT = ['name', 'sku', 'brand', 'stock'];
 function setOpnameSort(key) {
     if (!key) { opnameSort = ''; opnameDir = 'asc'; }
     else if (opnameSort === key) opnameDir = opnameDir === 'asc' ? 'desc' : 'asc';
@@ -345,11 +345,11 @@ function renderTable() {
         tr.id = rowId;
         tr.innerHTML =
             '<td class="px-6 py-3 text-slate-400">' + (offset + i + 1) + '</td>' +
-            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + '</div></td>' +
-            '<td class="px-6 py-3 text-slate-500">' + (p.rack_location || '-') + '</td>' +
+            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + (p.rack_location && p.rack_location !== '-' ? ' &middot; Rak ' + p.rack_location : '') + '</div></td>' +
+            '<td class="px-6 py-3 text-slate-500">' + (p.brand || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
-                (p.needs_cost ? '<div id="costbox_' + p.id + '" class="hidden mt-1"><input type="number" id="cost_' + p.id + '" min="0" step="any" placeholder="HPP satuan" title="Produk belum punya HPP. Wajib diisi untuk stok lebih." oninput="costRow(' + p.id + ')" class="w-24 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"></div>' : '') +
+                (p.needs_cost ? '<div id="costbox_' + p.id + '" class="hidden mt-1"><input type="text" inputmode="numeric" data-rupiah id="cost_' + p.id + '" placeholder="HPP satuan" title="Produk belum punya HPP. Wajib diisi untuk stok lebih." oninput="costRow(' + p.id + ')" class="w-24 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"></div>' : '') +
                 '<div id="err_' + p.id + '" class="hidden mt-1 text-[10px] font-semibold text-red-600 max-w-[220px] whitespace-normal"></div></td>' +
             '<td class="px-6 py-3 text-center font-semibold" id="diff_' + p.id + '">0</td>' +
             '<td class="px-6 py-3 text-center" id="status_' + p.id + '"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">Cocok</span></td>' +

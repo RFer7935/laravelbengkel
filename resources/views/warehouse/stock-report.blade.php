@@ -169,13 +169,13 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Produk</label>
-                                <select id="card_product_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                <select id="card_product_id" data-searchable onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
                                     <option value="">-- Pilih Produk --</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Gudang</label>
-                                <select id="card_warehouse_id" onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                <select id="card_warehouse_id" data-searchable onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
                                     <option value="">Semua Gudang (Agregat)</option>
                                 </select>
                             </div>
@@ -359,6 +359,18 @@
                 document.getElementById('sum-low-stock').textContent = json.summary.low_stock;
 
                 filterTable(); // D7: terapkan ketikan/filter yang sudah ada saat data tiba, jangan timpa
+
+                // K96a: tautan dari dashboard gudang: ?tab=kartu&product_id=ID membuka Kartu Stok produk itu.
+                const qs = new URLSearchParams(location.search);
+                if (qs.get('tab') === 'kartu') {
+                    switchView('card');
+                    const pid = qs.get('product_id');
+                    if (pid && reportData.some(p => String(p.id) === pid)) {
+                        const sel = document.getElementById('card_product_id');
+                        sel.value = pid;
+                        sel.dispatchEvent(new Event('change', { bubbles: true })); // memuat kartu + menyegarkan kotak cari
+                    }
+                }
             } catch (e) {
                 document.getElementById('report-tbody').innerHTML =
                     '<tr data-tp-ignore><td colspan="14" class="px-5 py-10 text-center text-red-400 font-semibold">Gagal memuat data</td></tr>';

@@ -22,25 +22,16 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="md:col-span-2">
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Suku Cadang</label>
-                        <input type="search" id="prod_search" autocomplete="off" placeholder="Ketik 2 huruf: nama / SKU / barcode..." class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-2">
-                        <p id="prod_selected" class="mt-2 text-xs font-extrabold text-emerald-700">Belum ada produk dipilih</p>
-                        <div id="prod_list" class="mt-2 border border-slate-100 rounded-xl divide-y divide-slate-50 max-h-64 overflow-y-auto text-xs"><div class="px-4 py-3 text-slate-400">Ketik minimal 2 huruf untuk mencari.</div></div>
-                        <div class="mt-2 flex flex-wrap gap-2 items-center justify-between text-[11px] text-slate-500">
-                            <span id="prod_page_info"></span>
-                            <span class="flex gap-2">
-                                <button type="button" id="prod_prev" onclick="searchProducts(prodPage - 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40 max-lg:min-h-8" disabled>Sebelumnya</button>
-                                <button type="button" id="prod_next" onclick="searchProducts(prodPage + 1)" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold disabled:opacity-40 max-lg:min-h-8" disabled>Berikutnya</button>
-                            </span>
-                        </div>
+                        <div id="prod_picker"></div>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Asal</label>
-                        <select id="from_wh" onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                        <select id="from_wh" data-searchable onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         <p id="info_stok_asal" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Tujuan</label>
-                        <select id="to_wh" onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                        <select id="to_wh" data-searchable onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         <p id="info_stok_tujuan" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
                     </div>
                     <div>
@@ -110,9 +101,9 @@
         </div>
     </main>
 
+    <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
-        let products = [];
         let rackLocations = [];
         let warehouses = [];
         let selectedProduct = null;
@@ -120,40 +111,9 @@
         const esc = v => String(v ?? '-').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-        // ── Cari produk lewat server: daftar hasil berhalaman, bukan dropdown ──
-        let prodSearchTimer = null, prodSearchSeq = 0, prodPage = 1;
-        function bindProductSearch() {
-            document.getElementById('prod_search').addEventListener('input', () => {
-                clearTimeout(prodSearchTimer);
-                prodSearchTimer = setTimeout(() => searchProducts(1), 250);
-            });
-        }
-
-        async function searchProducts(page) {
-            const q = document.getElementById('prod_search').value.trim();
-            const list = document.getElementById('prod_list');
-            if (q.length < 2) { list.innerHTML = '<div class="px-4 py-3 text-slate-400">Ketik minimal 2 huruf untuk mencari.</div>'; document.getElementById('prod_page_info').textContent = ''; return; }
-            const my = ++prodSearchSeq;
-            try {
-                const res = await fetch('/api/warehouse/products?per_page=10&page=' + page + '&q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
-                if (!res.ok || my !== prodSearchSeq) return;
-                products = await res.json();
-                prodPage = page;
-                const last = parseInt(res.headers.get('X-Last-Page') || '1');
-                list.innerHTML = products.length ? products.map(p => `<button type="button" onclick="pickProduct(${p.id})" class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 cursor-pointer ${selectedProduct && selectedProduct.id === p.id ? 'bg-emerald-50' : ''}">
-                        <span class="font-bold text-slate-800">${esc(p.name)}</span>
-                        <span class="block text-[10px] text-slate-400 font-mono">${esc(p.sku)} &middot; Rak ${esc(p.rack_location)}</span></button>`).join('')
-                    : '<div class="px-4 py-3 text-slate-400">Tidak ada produk cocok.</div>';
-                document.getElementById('prod_page_info').textContent = (res.headers.get('X-Total') || 0) + ' produk - halaman ' + page + ' dari ' + last;
-                document.getElementById('prod_prev').disabled = page <= 1;
-                document.getElementById('prod_next').disabled = page >= last;
-            } catch (e) { console.error('cariProduk:', e); }
-        }
-
-        function pickProduct(id) {
-            selectedProduct = products.find(p => p.id == id) || null;
-            document.getElementById('prod_selected').textContent = selectedProduct ? 'Dipilih: ' + selectedProduct.name + ' (' + (selectedProduct.sku || '-') + ')' : 'Belum ada produk dipilih';
-            searchProducts(prodPage); // sorot baris terpilih
+        // ── Pilih produk: ProductPicker (ketik -> daftar di bawah), bukan dropdown ──
+        function pickProduct(p) {
+            selectedProduct = p;
             refreshWhStock();
         }
 
@@ -312,7 +272,7 @@
 
 
         document.addEventListener('DOMContentLoaded', function() {
-            bindProductSearch();
+            ProductPicker.mount(document.getElementById('prod_picker'), { perPage: 10, onChange: pickProduct });
             loadWarehouses();
             loadRackLocations();
             loadHistory(1);

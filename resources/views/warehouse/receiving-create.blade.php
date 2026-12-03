@@ -43,7 +43,7 @@
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Supplier</label>
                         <div class="relative">
-                            <select id="supplier_select" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
+                            <select id="supplier_select" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                             </select>
                             <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -147,7 +147,7 @@
                     <!-- 4. Harga Beli -->
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Harga Beli (Rp)</label>
-                        <input type="number" id="harga_beli" value="0" min="0"
+                        <input type="text" inputmode="numeric" data-rupiah id="harga_beli" value="0"
                             class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
 
@@ -273,7 +273,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Potongan Nota (Rp)</label>
-                        <input type="number" id="pot_faktur" value="0" min="0" step="0.01" oninput="calculateTotalAkhir()"
+                        <input type="text" inputmode="numeric" data-rupiah id="pot_faktur" value="0" oninput="calculateTotalAkhir()"
                             class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
@@ -290,7 +290,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Biaya Lain (Rp)</label>
-                        <input type="number" id="biaya_lain" value="0" min="0" step="0.01" oninput="calculateTotalAkhir()"
+                        <input type="text" inputmode="numeric" data-rupiah id="biaya_lain" value="0" oninput="calculateTotalAkhir()"
                             class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
@@ -486,7 +486,7 @@
                 name.textContent = p.name;
                 const sub = document.createElement('div');
                 sub.className = 'text-[10px] text-slate-500 font-mono';
-                sub.textContent = (p.sku || '-') + ' · stok ' + (p.stock ?? 0) + ' ' + (p.base_unit || '');
+                sub.textContent = (p.sku || '-') + ((p.barcodes || [])[0] ? ' · ' + p.barcodes[0] : '') + (p.brand && p.brand !== '-' ? ' · ' + p.brand : '') + ' · stok ' + (p.stock ?? 0) + ' ' + (p.base_unit || '');
                 li.append(name, sub);
                 li.addEventListener('mousedown', e => { e.preventDefault(); pickProduct(p); });
                 ul.appendChild(li);
@@ -855,7 +855,7 @@
                     tr.className = 'hover:bg-slate-50/40 transition-colors';
                     const converted = convLabel(item);
                     // K92c: Jumlah, Harga, Pot 1-4 bisa diubah langsung; total baris + total akhir dihitung ulang seketika.
-                    const inp = (field, val, w, step, max) => `<input type="number" inputmode="decimal" min="0" ${max ? 'max="' + max + '"' : ''} step="${step}" value="${val}"
+                    const inp = (field, val, w, step, max) => `<input type="${field === 'buyPrice' ? 'text' : 'number'}" inputmode="decimal" ${field === 'buyPrice' ? 'data-rupiah' : 'min="0"'} ${max ? 'max="' + max + '"' : ''} step="${step}" value="${val}"
                         oninput="onItemField(${index}, '${field}', this)" aria-label="${field}"
                         class="${w} bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs font-bold text-right text-slate-800 focus:outline-none focus:border-emerald-600">`;
                     tr.innerHTML = `
