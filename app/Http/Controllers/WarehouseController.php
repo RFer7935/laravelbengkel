@@ -156,7 +156,7 @@ class WarehouseController extends Controller
         $globalRules = null; // dimuat sekali bila ada produk tanpa aturan sendiri (fallback seperti UnitConversionService)
 
         $products = Product::select([
-            'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'price_tier_1', 'het_price',
+            'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'brand_id', 'price_tier_1', 'het_price',
             'hpp_encrypted',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
             DB::raw('(SELECT purchase_price FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_batch_price'),
@@ -166,6 +166,8 @@ class WarehouseController extends Controller
             ->where('product_type', 'product')
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
+            ->with('brand:id,name')
+            ->with('barcodes:id,product_id,barcode') // K96a: barcode + merk tampil di daftar pilih produk
             ->with('unitConversions');
 
         // K31: filtered modes never return the whole catalog (Tambah Bon). No filter = legacy full list
@@ -185,7 +187,6 @@ class WarehouseController extends Controller
             $codes = array_slice(array_map('strval', (array) $request->input('skus')), 0, 200);
             $products->where(fn ($w) => $w->whereIn('sku', $codes)
                 ->orWhereHas('barcodes', fn ($b) => $b->whereIn('barcode', $codes)));
-            $products->with('barcodes:id,product_id,barcode');
         }
 
         // K58: filter jenis/merk (tidak mematikan paging) dan urutan whitelist.
@@ -206,6 +207,7 @@ class WarehouseController extends Controller
         $sortSql = match ($request->input('sort')) {
             'name' => 'products.name',
             'sku' => 'products.sku',
+            'brand' => '(SELECT name FROM brands WHERE brands.id = products.brand_id)',
             'rack' => '(SELECT code FROM rack_locations WHERE rack_locations.id = products.rack_location_id)',
             'stock' => '(SELECT COALESCE(SUM(quantity_remaining), 0) FROM stock_batches WHERE product_id = products.id'
                 . ($warehouseId ? ' AND warehouse_id = ' . (int) $warehouseId : '') . ')',
@@ -255,6 +257,8 @@ class WarehouseController extends Controller
                     'base_unit_id'     => $p->base_unit_id,
                     'rack_location'    => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
+                    'brand'            => $p->brand?->name ?? '-',
+                    'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                     'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
                     // K58: surplus opname butuh HPP satuan hanya bila belum ada biaya sama sekali (nilai HPP tidak dikirim).
                     'needs_cost'       => (float) $p->last_unit_cost <= 0 && (float) $p->last_batch_price <= 0 && (float) ($p->hpp ?? 0) <= 0,
@@ -267,7 +271,7 @@ class WarehouseController extends Controller
                         'to_unit_id'   => (int) $uc->to_unit_id,
                         'factor'       => (float) $uc->conversion_factor,
                     ])->values(),
-                ] + ($p->relationLoaded('barcodes') ? ['barcodes' => $p->barcodes->pluck('barcode')->values()] : []);
+                ];
             });
 
         $resp = response()->json($products);

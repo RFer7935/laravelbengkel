@@ -37,13 +37,13 @@
                     </div>
                     <div>
                         <label for="hf_warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
-                        <select id="hf_warehouse" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <select id="hf_warehouse" data-searchable onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Semua Gudang</option>
                         </select>
                     </div>
                     <div>
                         <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
-                        <select id="hf_supplier" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                        <select id="hf_supplier" data-searchable onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <option value="">Semua Supplier</option>
                         </select>
                     </div>
@@ -130,7 +130,7 @@
                     <div class="p-6 space-y-4">
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nilai Bayar (Rp)</label>
-                            <input type="number" id="pay_amount" value="0" min="0" step="0.01"
+                            <input type="text" inputmode="numeric" data-rupiah id="pay_amount" value="0"
                                 class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                         </div>
                         <div class="grid grid-cols-2 gap-4">
@@ -152,7 +152,7 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Dibayar dari entitas</label>
-                            <select id="pay_payer_entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer"></select>
+                            <select id="pay_payer_entity" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer"></select>
                             <p class="text-[10px] text-slate-400 mt-1">Bila beda dengan pemilik bon, otomatis tercatat sebagai tagihan antar entitas.</p>
                         </div>
                         <div>

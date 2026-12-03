@@ -108,10 +108,8 @@
                         <!-- Product -->
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Produk</label>
-                            <input type="text" id="mv-product-search" placeholder="Cari barang..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 mb-1.5">
-                            <select id="mv-product" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                                <option value="">-- Pilih --</option>
-                            </select>
+                            <div id="mv-product-picker"></div>
+                            <input type="hidden" id="mv-product" value="">
                         </div>
                         <!-- Quantity -->
                         <div>
@@ -121,22 +119,22 @@
                         <!-- From Warehouse (hidden by default) -->
                         <div id="mv-from-entity-wrap" class="hidden">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dari Gudang</label>
-                            <select id="mv-from-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-from-warehouse" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- To Warehouse -->
                         <div id="mv-to-entity-wrap">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
-                            <select id="mv-to-warehouse" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-to-warehouse" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- To Rack -->
                         <div id="mv-to-rack-wrap">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Rak</label>
-                            <select id="mv-to-rack" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
+                            <select id="mv-to-rack" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- Price (for 'in') -->
                         <div id="mv-price-wrap" class="hidden">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Harga Beli</label>
-                            <input type="number" id="mv-price" value="0" min="0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                            <input type="text" inputmode="numeric" data-rupiah id="mv-price" value="0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
                         </div>
                         <!-- Notes -->
                         <div>
@@ -170,11 +168,11 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Supplier</label>
-                            <select id="tr-supplier" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
+                            <select id="tr-supplier" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Entitas Faktur <span class="text-red-500">*</span></label>
-                            <select id="tr-entity" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
+                            <select id="tr-entity" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-600"><option value="">-- Pilih --</option></select>
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Masuk ke Gudang</label>
@@ -230,7 +228,7 @@
                                     <td class="px-3 py-2"><input type="number" class="tr-order w-20 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" min="0"></td>
                                     <td class="px-3 py-2"><input type="number" class="tr-qty w-20 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="1" min="0.0001" step="1" oninput="calcTrRowTotal(this)"></td>
                                     <td class="px-3 py-2"><select class="tr-unit w-20 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px]"></select></td>
-                                    <td class="px-3 py-2"><input type="number" class="tr-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" min="0" oninput="calcTrRowTotal(this)"></td>
+                                    <td class="px-3 py-2"><input type="text" inputmode="numeric" data-rupiah class="tr-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" oninput="calcTrRowTotal(this)"></td>
                                     <td class="px-3 py-2"><input type="number" class="tr-disc w-16 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-right" value="0" min="0" max="100" oninput="calcTrRowTotal(this)"></td>
                                     <td class="px-3 py-2 text-right"><span class="tr-total text-[11px] font-bold text-slate-800">Rp 0</span></td>
                                     <td class="px-3 py-2 text-right">
@@ -271,7 +269,7 @@
                     <div class="px-5 py-3 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 items-end">
                         <div>
                             <label for="tr-hf-supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
-                            <select id="tr-hf-supplier" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <select id="tr-hf-supplier" data-searchable onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Supplier</option>
                             </select>
                         </div>
@@ -285,7 +283,7 @@
                         </div>
                         <div>
                             <label for="tr-hf-warehouse" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gudang</label>
-                            <select id="tr-hf-warehouse" onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <select id="tr-hf-warehouse" data-searchable onchange="loadReceivingHistory()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Gudang</option>
                             </select>
                         </div>
@@ -463,6 +461,7 @@
     </div>
 
     <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
+    <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
     const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false); // K92i: PATCH receiving-item butuh ubah_bon_masuk
@@ -535,7 +534,7 @@
             if (valEl) valEl.innerText = stats.total_value != null ? 'Rp ' + new Intl.NumberFormat('id-ID', {maximumFractionDigits: 0}).format(stats.total_value) : '--';
 
             // ── Populate selects ──
-            attachSelectSearch(document.getElementById('mv-product'), null, document.getElementById('mv-product-search'));
+            mvPicker = ProductPicker.mount(document.getElementById('mv-product-picker'), { onChange: p => { document.getElementById('mv-product').value = p ? p.id : ''; } });
             populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
             refreshToRackOptions();
@@ -674,13 +673,14 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
+                <td class="px-3 py-2 whitespace-nowrap"><a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a></td>
             </tr>`;
         }).join('');
         return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
                     <th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
-                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th>
+                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;
@@ -765,6 +765,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
                 <button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>
+                <a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>
             </div>
         </div>`;
     }
@@ -820,7 +821,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     <div class="flex-1 space-y-2">
                         <div class="grid grid-cols-2 gap-3 text-xs">
                             <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800">${p.sku}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="font-bold text-slate-800">${p.barcode || '-'}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="font-bold text-slate-800">${(p.barcodes || []).join(', ') || '-'}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800">${p.brand || '-'}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800">${p.category || '-'}</p></div>
                         </div>
@@ -870,6 +871,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ══════════════════════════════════════════════
     //  TAB 2: PERPINDAHAN STOK
     // ══════════════════════════════════════════════
+    let mvPicker = null;
     window.selectMovement = function(type) {
         ['in','out','transfer','opname'].forEach(t => {
             document.getElementById('mv-' + t).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500';
@@ -916,7 +918,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
-            if (data.success) { document.getElementById('mv-notes').value = ''; }
+            if (data.success) { document.getElementById('mv-notes').value = ''; mvPicker?.clear(); }
             showToast(data.message || (data.success ? 'Stok berhasil diperbarui' : 'Gagal memproses pergerakan stok'), data.success ? 'success' : 'error');
         } catch(e) { showToast('Error: ' + e.message, 'error'); }
     };
