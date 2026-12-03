@@ -49,7 +49,7 @@
                                 <!-- Kategori -->
                                 <div>
                                     <label for="category" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kategori</label>
-                                    <select id="category" required
+                                    <select id="category" data-searchable required
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                         <option value="" disabled selected>Pilih Kategori...</option>
                                         <option value="Utilitas">Utilitas (Listrik/Air/Internet)</option>
@@ -66,7 +66,7 @@
                                     <label for="amount" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Nominal (Rp)</label>
                                     <div class="relative flex items-center">
                                         <span class="absolute left-4 text-slate-400 text-sm font-bold">Rp</span>
-                                        <input type="number" id="amount" placeholder="Contoh: 150000" min="1000" required
+                                        <input type="number" data-rupiah id="amount" placeholder="Contoh: 150.000" min="1000" required
                                             class="w-full pl-11 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     </div>
                                 </div>
@@ -78,7 +78,7 @@
                                         <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="alloc-mode" value="single" checked onchange="setAllocMode('single')"> 1 Entitas (100%)</label>
                                         <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="alloc-mode" value="percent" onchange="setAllocMode('percent')"> Bagi Persen</label>
                                     </div>
-                                    <select id="allocation"
+                                    <select id="allocation" data-searchable
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                         <option value="" disabled selected>Memuat entitas...</option>
                                     </select>
@@ -94,7 +94,7 @@
                                 <!-- K95h: Dibayar dari -->
                                 <div>
                                     <label for="payer-entity" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Dibayar dari</label>
-                                    <select id="payer-entity"
+                                    <select id="payer-entity" data-searchable
                                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all"></select>
                                     <p id="payer-warn" class="text-[11px] text-slate-400 mt-1">Bila beda dengan entitas yang menanggung biaya, otomatis jadi tagihan antar entitas.</p>
                                 </div>
@@ -188,7 +188,7 @@
                                 <th class="px-6 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
                                 <th class="px-6 py-3" data-field="category" data-type="select" data-options="expenseCategoryOptions">Kategori</th>
                                 <th class="px-6 py-3" data-readonly title="Alokasi diedit lewat handler khusus (kirim entity_id)">Pembayar / Alokasi</th>
-                                <th class="px-6 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
+                                <th class="px-6 py-3 text-right" data-field="amount" data-type="number" data-money>Nominal</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Struk</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Status</th>
                                 <th class="px-6 py-3 text-center" data-readonly>Aksi</th>
@@ -305,6 +305,7 @@
             row.dataset.allocRow = '1';
             row.className = 'flex items-center gap-2';
             const sel = document.createElement('select');
+            sel.setAttribute('data-searchable', '');
             sel.className = 'flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm';
             allocEntities.forEach(e => {
                 const o = document.createElement('option');
@@ -527,6 +528,10 @@
                 showToast('Harap isi semua field!');
                 return;
             }
+            if (amount < 1000) { // min=1000 di input tidak berlaku lagi sejak input memakai titik ribuan (data-rupiah)
+                showToast('Nominal minimal Rp 1.000.');
+                return;
+            }
             if (percentMode && !allocPercentValid()) {
                 showToast('Total persentase harus 100% dengan minimal 2 entitas berbeda.');
                 return;
@@ -549,7 +554,7 @@
                 }
                 form.append('expense_date', new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0]);
                 if (fileInput.files && fileInput.files[0]) {
-                    form.append('receipt', fileInput.files[0]);
+                    form.append('receipt', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
                 }
 
                 const res = await fetch('/api/expenses', {

@@ -14,6 +14,8 @@
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+    <script src="{{ asset('js/form-ux.js') }}?v={{ @filemtime(public_path('js/form-ux.js')) }}" defer></script>
+
     <style>
         body {
             font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;

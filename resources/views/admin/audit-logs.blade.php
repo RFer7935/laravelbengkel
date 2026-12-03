@@ -31,7 +31,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label for="filter-user" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Pengguna</label>
-                        <select id="filter-user" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-semibold">
+                        <select id="filter-user" data-searchable class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-semibold">
                             <option value="">Semua Pengguna</option>
                             @foreach($logs->getCollection()->pluck('user')->filter()->unique('id') as $user)
                                 @if($user)

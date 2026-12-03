@@ -688,7 +688,7 @@
 
                 <div>
                     <label for="usr-warehouse" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Lokasi</label>
-                    <select id="usr-warehouse"
+                    <select id="usr-warehouse" data-searchable
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         <option value="">Semua lokasi (tanpa lokasi)</option>
                         @foreach (\App\Models\Warehouse::where('is_active', true)->orderBy('id')->get() as $wh)
@@ -699,7 +699,7 @@
 
                 <div>
                     <label for="usr-employee" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Data Pegawai</label>
-                    <select id="usr-employee" onchange="updateEmployeeHint()"
+                    <select id="usr-employee" data-searchable onchange="updateEmployeeHint()"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         <option value="">— Tidak ada —</option>
                     </select>
@@ -847,7 +847,7 @@
                     </div>
                     <div>
                         <label for="coa-entity" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Entitas</label>
-                        <select id="coa-entity"
+                        <select id="coa-entity" data-searchable
                             class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             <option value="">Semua Entitas (Shared)</option>
                         </select>
@@ -864,7 +864,7 @@
                     </div>
                     <div>
                         <label for="coa-parent" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Induk Akun</label>
-                        <select id="coa-parent"
+                        <select id="coa-parent" data-searchable
                             class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             <option value="">Tanpa Induk (Root)</option>
                         </select>

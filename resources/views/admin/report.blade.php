@@ -310,7 +310,7 @@
                 <div id="subtab-content-buku-besar" class="space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
                         <div class="flex flex-wrap items-center gap-3">
-                            <select id="akun-select" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                            <select id="akun-select" data-searchable class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Pilih Akun</option>
                             </select>
                             <select id="bulan-buku-besar" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
@@ -347,7 +347,7 @@
                 <div id="subtab-content-neraca-saldo" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
                         <div class="flex flex-wrap items-center gap-3">
-                            <select id="entity-neraca" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                            <select id="entity-neraca" data-searchable class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
                             <select id="periode-neraca" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
@@ -370,7 +370,7 @@
                 <div id="subtab-content-spt" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
                         <div class="flex flex-wrap items-center gap-3">
-                            <select id="entity-spt" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                            <select id="entity-spt" data-searchable class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
                             <button onclick="loadLaporanSPT()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>
@@ -392,7 +392,7 @@
                 <div id="subtab-content-saldo-awal" class="hidden space-y-4">
                     <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
                         <div class="flex flex-wrap items-center gap-3">
-                            <select id="entity-saldo" class="max-w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                            <select id="entity-saldo" data-searchable class="max-w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
                                 <option value="">Semua Entitas</option>
                             </select>
                             <button onclick="loadSaldoAwal()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all">Tampilkan</button>

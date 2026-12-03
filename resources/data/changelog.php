@@ -3,6 +3,22 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.04',
+        'date' => '2026-12-04',
+        'items' => [
+            'Stok opname: kolom Rak diganti Merk.',
+            'Di menu Gudang ada tombol Kartu Stok di sebelah tombol Riwayat; tampilan barang di Kasir kini punya tombol Detail, Riwayat, dan Kartu Stok.',
+            'Kasbon pegawai: ada riwayat, ubah, hapus, dan tombol Lunas bila pegawai membayar sebelum tanggal gajian; utang pegawai juga bisa dihapus.',
+            'Kalender absensi menampilkan indikator kasbon dan tanggal gajian.',
+            'Memilih barang di Item Masuk, Item Keluar, Pindah Gudang, dan Stok Opname cukup diketik lalu daftar muncul ke bawah.',
+            'Semua pilihan yang panjang (barang, pelanggan, supplier, pegawai, merk, kategori, gudang, rak, entitas, akun) kini bisa diketik tanpa dropdown, jadi tidak menutupi layar dan nama tidak terpotong.',
+            'Pencarian barang menampilkan barcode dan merk.',
+            'Angka harga dan nominal uang di semua menu kini memakai titik ribuan (contoh 100.000).',
+            'Keranjang kasir: pilihan satuan pcs/dus/set beserta keterangan isi per satuan (1 set = berapa pcs), tidak ikut tercetak di bon.',
+            'Semua foto yang diunggah (produk, rak, bon masuk, struk biaya) otomatis dikompres agar tidak lebih dari 5 MB.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.03',
         'date' => '2026-12-03',
         'items' => [

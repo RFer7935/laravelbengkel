@@ -347,11 +347,12 @@ class ReceivingEditController extends Controller
         }
 
         foreach ($request->file('photos') as $f) {
+            $path = \App\Services\ImageUploadService::uploadAsWebp($f, 'receipts/bon/' . $receiving->id);
             ReceivingAttachment::create([
                 'goods_receiving_id' => $receiving->id,
-                'path'               => $f->store('receipts/bon/' . $receiving->id, 'public'),
+                'path'               => $path,
                 'original_name'      => mb_substr($f->getClientOriginalName(), 0, 255),
-                'size'               => $f->getSize(),
+                'size'               => Storage::disk('public')->size($path),
                 'uploaded_by'        => $user->id,
             ]);
         }

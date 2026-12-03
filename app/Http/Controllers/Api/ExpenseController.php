@@ -120,7 +120,7 @@ class ExpenseController extends Controller
         $validated['status'] = 'pending';
 
         if ($request->hasFile('receipt')) {
-            $validated['receipt_image'] = $request->file('receipt')->store('receipts', 'public');
+            $validated['receipt_image'] = \App\Services\ImageUploadService::uploadAsWebp($request->file('receipt'), 'receipts');
         }
 
         $expense = DB::transaction(function () use ($validated, $mode, $allocationData) {

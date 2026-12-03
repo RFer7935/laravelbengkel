@@ -36,7 +36,7 @@
                     </label>
                     <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <span>Entitas:</span>
-                        <select id="fs-entity" onchange="loadActiveTab()" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        <select id="fs-entity" data-searchable onchange="loadActiveTab()" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
                             <option value="">Konsolidasi</option>
                         </select>
                     </label>
