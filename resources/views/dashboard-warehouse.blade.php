@@ -879,7 +879,14 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         document.getElementById('mv-' + type).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-emerald-600 bg-emerald-50 text-emerald-800';
 
         // Show/hide fields
-        document.getElementById('mv-from-entity-wrap').classList.toggle('hidden', type !== 'transfer');
+        document.getElementById('mv-from-entity-wrap').classList.toggle('hidden', type !== 'transfer' && type !== 'out');
+        if (type === 'out') { // K97b: gudang asal Item Keluar, bawaan = gudang aktif pengguna
+            const fromSel = document.getElementById('mv-from-warehouse');
+            if (fromSel && !fromSel.value) {
+                const def = warehouses.find(w => String(w.id) === String(activeWarehouseId)) || warehouses[0];
+                if (def) { fromSel.value = def.id; fromSel.dispatchEvent(new Event('change', { bubbles: true })); }
+            }
+        }
         document.getElementById('mv-to-entity-wrap').classList.toggle('hidden', type === 'out');
         document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
         document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
@@ -899,6 +906,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             notes: document.getElementById('mv-notes').value,
         };
         if (!payload.product_id) return showToast('Pilih produk dulu', 'warning');
+        if (type === 'out' && !payload.from_warehouse_id) return showToast('Pilih gudang asal dulu', 'warning');
+        if (type !== 'out' && type !== 'transfer') payload.from_warehouse_id = null; // field asal hanya dipakai Item Keluar / Pindah Gudang
         // K95e: pemilik stok untuk item masuk; mode Saldo Awal untuk item keluar / opname. Pindah gudang tidak mengubah pemilik.
         if (type === 'in' || type === 'out' || type === 'opname') {
             const hasOpening = (await K95.openingProducts([payload.product_id])).has(Number(payload.product_id));

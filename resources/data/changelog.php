@@ -16,6 +16,10 @@ return [
             'Angka harga dan nominal uang di semua menu kini memakai titik ribuan (contoh 100.000).',
             'Keranjang kasir: pilihan satuan pcs/dus/set beserta keterangan isi per satuan (1 set = berapa pcs), tidak ikut tercetak di bon.',
             'Semua foto yang diunggah (produk, rak, bon masuk, struk biaya) otomatis dikompres agar tidak lebih dari 5 MB.',
+            'Item Keluar bisa memilih gudang asal.',
+            'Stock opname: pemilik stok lebih bisa dipilih per barang.',
+            'Setoran Tutup Toko menampilkan batas kas ABC dengan jelas.',
+            'Menu Tutup Buku Akhir Tahun: omzet setahun dipindah jadi Modal Awal tahun berikutnya; Modal Awal dipisah per tahun dan pembayaran dari Modal Awal otomatis memakai yang paling lama dulu.',
         ],
     ],
     [
