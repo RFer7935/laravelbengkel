@@ -122,6 +122,9 @@ class SaleReturnController extends Controller
                     'product_id' => $item->product_id,
                     'product_name' => $item->product?->name ?? $item->custom_print_name ?? 'Produk',
                     'quantity' => (float) $item->quantity,
+                    'unit_name' => $item->unit_name, // K96b: bon dijual per DUS/SET; retur tetap dalam satuan dasar
+                    'unit_factor' => (float) ($item->unit_factor ?: 1),
+                    'display_quantity' => $item->display_quantity,
                     'unit_price' => (float) $item->unit_price,
                     'discount_amount' => (float) $item->discount_amount,
                     'discount_type' => $item->discount_type,

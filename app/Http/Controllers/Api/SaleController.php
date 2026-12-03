@@ -124,6 +124,11 @@ class SaleController extends Controller
                     'product_name' => $item->product?->name ?? $item->custom_print_name ?? 'Produk Dihapus',
                     'quantity' => (float) $item->quantity,
                     'unit_price' => (float) $item->unit_price,
+                    'unit_id' => $item->unit_id, // K96b: satuan jual (null = satuan dasar)
+                    'unit_factor' => (float) ($item->unit_factor ?: 1),
+                    'unit_name' => $item->unit_name,
+                    'display_quantity' => $item->display_quantity,
+                    'display_unit_price' => $item->display_unit_price,
                     'discount_amount' => (float) $item->discount_amount,
                     'subtotal' => (float) $item->subtotal,
                 ];
@@ -200,6 +205,10 @@ class SaleController extends Controller
         $sale->load(['customer', 'cashier', 'voidedBy', 'items.product.barcodes', 'items.itemBatches.stockBatch.entity']);
 
         $data = $sale->toArray();
+        // K96b: daftar satuan jual per baris, untuk memulihkan pemilih satuan saat Ubah Bon.
+        foreach ($sale->items as $i => $it) {
+            $data['items'][$i]['sale_units'] = $it->product?->saleUnits() ?? [];
+        }
 
         // K60: sisa tagihan terkini (sudah memperhitungkan pelunasan) untuk struk bon belum lunas.
         if ($sale->bon_status !== 'lunas') {
@@ -239,10 +248,52 @@ class SaleController extends Controller
                 'barcode' => $i->product?->barcodes->first()?->barcode,
                 'quantity' => (float) $i->quantity,
                 'unit_price' => (float) $i->unit_price,
+                'unit_name' => $i->unit_name,
+                'display_quantity' => $i->display_quantity,
+                'display_unit_price' => $i->display_unit_price,
                 'discount_amount' => (float) $i->discount_amount,
                 'subtotal' => (float) $i->subtotal,
             ])->values(),
         ]);
+    }
+
+    /**
+     * K96b: Kartu Stok produk untuk modal POS (kasir tidak punya akses halaman gudang). Read-only,
+     * data sama dengan Laporan Stok -> Kartu Stok; tanpa warehouse_id = semua gudang.
+     */
+    public function stockCard(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => (new \App\Services\StockCardService())->getStockCard(
+                (int) $v['product_id'], isset($v['warehouse_id']) ? (int) $v['warehouse_id'] : null, $v['date_from'] ?? null, $v['date_to'] ?? null
+            ),
+        ]);
+    }
+
+    /**
+     * K96b: satuan jual baris -> [faktor ke satuan dasar, kolom satuan untuk sale_items].
+     * Tanpa unit_id / satuan dasar = [1, []]. Stok, HPP LIFO, retur, jurnal memakai qty dasar (qty x faktor).
+     */
+    private function saleUnitFor(Product $product, array $item, int $index): array
+    {
+        $unitId = (int) ($item['unit_id'] ?? 0);
+        if ($unitId <= 0 || $unitId === (int) $product->base_unit_id) {
+            return [1.0, []];
+        }
+        $unit = collect($product->saleUnits())->firstWhere('unit_id', $unitId);
+        if (! $unit) {
+            throw ValidationException::withMessages(["items.$index.unit_id" => ['Satuan jual tidak valid untuk produk ' . $product->name . '.']]);
+        }
+
+        return [(float) $unit['factor'], ['unit_id' => $unitId, 'unit_factor' => $unit['factor'], 'unit_name' => $unit['name']]];
     }
 
     private function stripCostFields(array $data): array
@@ -290,6 +341,7 @@ class SaleController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.unit_id' => 'nullable|integer|exists:units,id', // K96b: satuan jual (DUS/SET); quantity & unit_price dalam satuan itu
             'items.*.unit_price' => 'nullable|numeric|min:0', // K92a: harga satuan yang diubah kasir; kosong = harga tier produk
             'items.*.discount_amount' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|in:fixed,percentage',
@@ -391,7 +443,8 @@ class SaleController extends Controller
                         $tier = $customerTier;
                     }
                     $tier = \App\Support\PriceTiers::effective((int) $tier); // K39: tier nonaktif -> tier 1
-                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier};
+                    [$factor, $unitCols] = $this->saleUnitFor($product, $item, $index);
+                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier} * $factor; // harga per satuan jual
 
                     $itemLineTotal = $item['quantity'] * $unitPrice;
                     $itemDiscount = 0;
@@ -428,10 +481,11 @@ class SaleController extends Controller
                         $taxableBase += $itemSubtotal;
                     }
 
-                    $itemsData[] = [
+                    // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.
+                    $itemsData[] = $unitCols + [
                         'product_id' => $item['product_id'],
-                        'quantity' => $item['quantity'],
-                        'unit_price' => $unitPrice,
+                        'quantity' => round($item['quantity'] * $factor, 4),
+                        'unit_price' => round($unitPrice / $factor, 2),
                         'discount_amount' => round($itemDiscount, 2),
                         'discount_type' => 'fixed',  // Rule: discount_amount is always rupiah
                         'custom_print_name' => $item['custom_print_name'] ?? null,
@@ -945,6 +999,7 @@ class SaleController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.unit_id' => 'nullable|integer|exists:units,id', // K96b: satuan jual (DUS/SET); quantity & unit_price dalam satuan itu
             'items.*.unit_price' => 'nullable|numeric|min:0',
             'items.*.discount_amount' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|in:fixed,percentage',
@@ -1007,7 +1062,8 @@ class SaleController extends Controller
                     $product = Product::findOrFail($item['product_id']);
                     $tier = $customerTier ?? ($item['price_tier_used'] ?? 1);
                     $tier = \App\Support\PriceTiers::effective((int) $tier);
-                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier};
+                    [$factor, $unitCols] = $this->saleUnitFor($product, $item, $index);
+                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier} * $factor; // harga per satuan jual
 
                     $lineTotal = $item['quantity'] * $unitPrice;
                     $itemDiscount = 0;
@@ -1030,10 +1086,11 @@ class SaleController extends Controller
                         $taxableBase += $itemSubtotal;
                     }
 
-                    $itemsData[] = [
+                    // K96b: baris disimpan dalam satuan DASAR; total baris tetap dari qty x harga satuan jual.
+                    $itemsData[] = $unitCols + [
                         'product_id' => $item['product_id'],
-                        'quantity' => $item['quantity'],
-                        'unit_price' => $unitPrice,
+                        'quantity' => round($item['quantity'] * $factor, 4),
+                        'unit_price' => round($unitPrice / $factor, 2),
                         'discount_amount' => round($itemDiscount, 2),
                         'discount_type' => 'fixed',
                         'custom_print_name' => $item['custom_print_name'] ?? null,

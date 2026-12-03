@@ -175,7 +175,7 @@
                             </svg>
                         </span>
                         
-                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama, merek, SKU, alias..." data-ph-long="Cari nama, merek, SKU, alias..." data-ph-short="Cari produk..."
+                        <input type="text" id="catalog-search" oninput="onSearchCatalog()" onkeydown="handleCatalogKeyDown(event)" placeholder="Cari nama, merek, SKU, barcode..." data-ph-long="Cari nama, merek, SKU, barcode..." data-ph-short="Cari produk..."
                             class="w-full pl-11 pr-12 py-3.5 bg-slate-50/50 border border-slate-100 rounded-2xl placeholder-slate-400 text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         
                         <button type="button" id="scan-toggle-btn" onclick="toggleScanMode()" title="Mode scan AKTIF — klik untuk nonaktifkan" aria-pressed="true" class="absolute right-2 sm:right-4 max-lg:min-h-8 max-lg:min-w-8 max-lg:flex max-lg:items-center max-lg:justify-center text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1 rounded-md transition-all">
@@ -403,7 +403,7 @@
                          <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Biaya Jasa</label>
                          <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 6.5rem;">
                              <input type="text" id="pos-service-name" placeholder="Nama jasa" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
-                             <input type="number" id="pos-service-fee" value="0" min="0" placeholder="0" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                             <input type="text" inputmode="numeric" data-rupiah id="pos-service-fee" value="0" placeholder="0" class="min-w-0 w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 text-right focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                          </div>
                          <div class="mt-2 flex items-center gap-2" id="pos-service-taxable-row" style="display:none;">
                              <input type="checkbox" id="pos-service-taxable" checked class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-600">
@@ -477,7 +477,7 @@
                             <option value="debit">Debit</option>
                             <option value="kredit">Kredit</option>
                         </select>
-                        <input type="number" class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0" min="0">
+                        <input type="text" inputmode="numeric" data-rupiah class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0">
                         <button onclick="removeSplitEntry(this)" class="text-rose-500 hover:text-rose-700 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
                         </button>
@@ -633,7 +633,7 @@
                         </div>
                         <div class="flex justify-between items-center" id="rec-cash-paid-row">
                             <span>Bayar (Rp):</span>
-                            <input type="number" id="receipt-cash-paid" oninput="calculateReceiptChange()" placeholder="Contoh: 150000" class="w-24 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                            <input type="text" inputmode="numeric" data-rupiah id="receipt-cash-paid" oninput="calculateReceiptChange()" placeholder="Contoh: 150000" class="w-24 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600">
                         </div>
                         <div class="flex justify-between items-center text-xs font-bold text-slate-800" id="rec-change-row">
                             <span>Kembalian:</span>
@@ -690,7 +690,7 @@
             <h3 class="text-sm font-extrabold text-slate-800" id="pending-pay-title">Lunasi Bon</h3>
             <div>
                 <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah Bayar (Rp)</label>
-                <input type="number" id="pending-pay-amount" min="1" step="1" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                <input type="text" inputmode="numeric" data-rupiah id="pending-pay-amount" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
             </div>
             <div>
                 <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Diterima di</label>
@@ -765,6 +765,20 @@
         fit(); mq.addEventListener('change', fit);
     })();
     </script>
+
+    <!-- K96b: modal Detail / Riwayat / Kartu Stok produk (kasir tidak punya akses halaman gudang) -->
+    <div id="pos-product-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closePosProductModal()">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+                <div class="min-w-0">
+                    <h3 id="ppm-title" class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Produk</h3>
+                    <p id="ppm-sub" class="text-xs text-slate-500 font-medium mt-0.5 truncate"></p>
+                </div>
+                <button type="button" onclick="closePosProductModal()" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            </div>
+            <div id="ppm-body" class="p-6"></div>
+        </div>
+    </div>
 
     <!-- JS POS Dynamic engine -->
     <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
@@ -875,6 +889,8 @@
                     hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
                     stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
                     unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
+                    // K96b: satuan jual keranjang (satuan dasar + DUS/SET); kosong = produk tanpa konversi
+                    saleUnits: Array.isArray(p.sale_units) ? p.sale_units : [],
                     notes: p.notes || '',
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
@@ -1105,16 +1121,23 @@
             document.getElementById('cart-global-discount-type').value = sale.discount_type === 'fixed' ? 'fixed' : 'percentage';
 
             // Baris bon -> keranjang (harga bon lama dipertahankan; stok sebenarnya diperiksa server)
-            cart = (sale.items || []).map(it => ({
-                product: Object.assign(mapPosProduct(it.product || { id: it.product_id, name: 'Produk' }), { stock: 1e9 }),
-                price: parseFloat(it.unit_price) || 0,
-                fixedPrice: true,
-                qty: parseFloat(it.quantity) || 1,
-                discount: parseFloat(it.discount_amount) || 0,
-                discountType: 'fixed',
-                customPrintName: it.custom_print_name || '',
-                note: it.note || '',
-            }));
+            // K96b: bon dijual per DUS/SET -> keranjang kembali ke satuan jual (qty & harga per satuan itu)
+            cart = (sale.items || []).map(it => {
+                const f = parseFloat(it.unit_factor) > 1 ? parseFloat(it.unit_factor) : 1;
+                return {
+                    product: Object.assign(mapPosProduct(Object.assign({ sale_units: it.sale_units }, it.product || { id: it.product_id, name: 'Produk' })), { stock: 1e9 }),
+                    price: f > 1 ? (parseFloat(it.display_unit_price) || 0) : (parseFloat(it.unit_price) || 0),
+                    fixedPrice: true,
+                    qty: f > 1 ? (parseFloat(it.display_quantity) || 1) : (parseFloat(it.quantity) || 1),
+                    unitId: f > 1 ? it.unit_id : null,
+                    unitName: f > 1 ? (it.unit_name || '') : '',
+                    unitFactor: f,
+                    discount: parseFloat(it.discount_amount) || 0,
+                    discountType: 'fixed',
+                    customPrintName: it.custom_print_name || '',
+                    note: it.note || '',
+                };
+            });
             if (window.POS) window.POS.cart = cart;
             renderCart();
             setEditSale({ id: sale.id, invoice: sale.invoice_number, tabId: tabId });
@@ -1148,6 +1171,7 @@
                 items: cart.map(item => ({
                     product_id: item.product.id,
                     quantity: item.qty,
+                    ...(cartFactor(item) > 1 ? { unit_id: item.unitId } : {}), // K96b: satuan jual (DUS/SET)
                     unit_price: item.price,
                     price_tier_used: activeTier,
                     discount_amount: item.discount,
@@ -1297,7 +1321,7 @@
                             div.innerHTML = `
                                 <div class="flex items-center gap-3">
                                     <span class="text-xs font-semibold text-slate-700">${item.product_name || item.product?.name || 'Produk'}</span>
-                                    <span class="text-[10px] text-slate-400">x${item.quantity}</span>
+                                    <span class="text-[10px] text-slate-400">x${saleItemQtyLabel(item)}</span>
                                 </div>
                                 ${item.product?.product_type === 'service' ? '' : `<label class="flex items-center gap-1.5 text-[10px] text-slate-500 cursor-pointer select-none">
                                     <input type="checkbox" class="damaged-checkbox rounded border-slate-300 text-rose-600 focus:ring-rose-600" data-item-id="${item.id}">
@@ -1437,7 +1461,7 @@
                     <option value="debit" ${method === 'debit' ? 'selected' : ''}>Debit</option>
                     <option value="kredit" ${method === 'kredit' ? 'selected' : ''}>Kredit</option>
                 </select>
-                <input type="number" class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0" min="0" value="${amount || 0}" oninput="updateSplitRemaining()">
+                <input type="text" inputmode="numeric" data-rupiah class="split-amount w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-right focus:outline-none focus:border-emerald-600" placeholder="0" value="${amount || 0}" oninput="updateSplitRemaining()">
                 <button onclick="removeSplitEntry(this)" class="text-rose-500 hover:text-rose-700 shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
                 </button>
@@ -1571,13 +1595,18 @@
                     ${td(i + 1)}
                     ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
                     ${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:9px;color:#64748b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
-                    ${td(fmtQty(r.qty), 1)}
+                    ${td(fmtQty(r.qty) + (r.unit ? ' ' + rcpEsc(r.unit) : ''), 1)}
                     ${td(rp(r.price), 1)}
                     ${td(`<b>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
                 </tr>`).join('')}</tbody></table>`;
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         function fmtQty(q) { return Number(q).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
+        // K96b: "2 DUS" di bon (tanpa keterangan "1 DUS = 12 PCS"; itu hanya di keranjang). Tanpa satuan jual = angka saja.
+        function saleItemQtyLabel(item) {
+            return item.unit_name && Number(item.unit_factor) > 1 ? `${fmtQty(item.display_quantity)} ${String(item.unit_name).toUpperCase()}` : fmtQty(item.quantity);
+        }
+        function cartQtyLabel(item) { return cartFactor(item) > 1 ? `${fmtQty(item.qty)} ${String(item.unitName || '').toUpperCase()}` : fmtQty(item.qty); }
         function receiptPrintCss() {
             const c = RECEIPT_CFG;
             return `@page { size: ${c.paper_width}mm auto; margin: 0 }
@@ -1665,7 +1694,7 @@
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             const itemsHtml = (sale.items || []).map(item => `
                 <tr><td colspan="2">${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
-                <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(item.quantity)} x ${formatRp(item.unit_price)}</td><td class="text-right">${formatRp(item.unit_price * item.quantity)}</td></tr>
+                <tr><td class="rec-nw" style="font-size:10px;color:#666">${saleItemQtyLabel(item)} x ${formatRp(item.unit_name ? item.display_unit_price : item.unit_price)}</td><td class="text-right">${formatRp(item.unit_name ? item.display_unit_price * item.display_quantity : item.unit_price * item.quantity)}</td></tr>
             `).join('');
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             return `
@@ -1684,7 +1713,8 @@
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 ${screen ? `<div style="overflow-x:auto">${screenBonTable((sale.items || []).map(it => ({
                     img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
-                    qty: it.quantity, price: Number(it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
+                    qty: it.unit_name ? it.display_quantity : it.quantity, unit: it.unit_name ? String(it.unit_name).toUpperCase() : '',
+                    price: Number(it.unit_name ? it.display_unit_price : it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
                 })))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table style="width:100%;border-collapse:collapse"><tbody>
@@ -1902,7 +1932,7 @@
             cart.forEach(item => {
                 if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama (juga saat force)
                 if (item.priceEdited && !force) return; // K92a: harga satuan hasil ubahan kasir
-                item.price = getProductPriceForActiveTier(item.product);
+                item.price = getProductPriceForActiveTier(item.product) * cartFactor(item);
                 item.priceEdited = false;
             });
             renderCart();
@@ -2391,11 +2421,12 @@
                     <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
                     <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
                     <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status[1]}">${status[0]}</span></td>
+                    <td class="px-2 py-2">${catalogActionsHtml(p, 'flex gap-1')}</td>
                 </tr>`;
             }).join('');
             box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('Harga Modal', true)}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}
+                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('Harga Modal', true)}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}${th('Aksi')}
                 </tr></thead>
                 <tbody>${rows}</tbody></table>`;
         }
@@ -2456,6 +2487,128 @@
 
         // Kartu produk (seperti kartu "Cari Barang" dasbor gudang). Harga Jual = SELALU tier 1 (t1);
         // keranjang tetap memakai harga sesuai tab tier. Tanpa HPP.
+        // ── K96b: Detail / Riwayat / Kartu Stok produk di dalam POS ──
+        function openPosProductModal(title, p) {
+            document.getElementById('ppm-title').textContent = title;
+            document.getElementById('ppm-sub').textContent = p.name + (p.sku ? ' · ' + p.sku : '');
+            document.getElementById('ppm-body').innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat...</div>';
+            document.getElementById('pos-product-modal').classList.remove('hidden');
+            document.body.classList.add('modal-open');
+        }
+        function closePosProductModal() {
+            document.getElementById('pos-product-modal').classList.add('hidden');
+            document.body.classList.remove('modal-open');
+        }
+        function ppmRow(label, valueHtml) {
+            return `<div><span class="text-slate-400 block text-[10px] font-bold uppercase">${label}</span><p class="font-bold text-slate-800 break-words">${valueHtml}</p></div>`;
+        }
+        function openPosDetail(id) {
+            const p = productById.get(id);
+            if (!p) return;
+            openPosProductModal('Detail Produk', p);
+            const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
+            const img = p.image_url || (p.image_path && p.image_path.startsWith('http') ? p.image_path : placeholderImg);
+            const units = (p.saleUnits || []).filter(u => u.factor > 1).map(u => `1 ${String(u.name).toUpperCase()} = ${fmtQty(u.factor)} ${escHtml(String(p.unit).toUpperCase())}`).join(' · ');
+            const tiers = [1, 2, 3, 4].map(t => ({ t, v: p['t' + t] })).filter(x => x.t === 1 || x.v > 0)
+                .map(x => ppmRow('Harga Jual ' + escHtml((TIER_LABEL && TIER_LABEL[x.t]) || ('Tier ' + x.t)), rpPlain(x.v))).join('');
+            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; Rak ${escHtml(w.rack_code || '-')}</span></div>`).join('');
+            document.getElementById('ppm-body').innerHTML = `
+                <div class="flex gap-5 items-start flex-wrap">
+                    <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">
+                    <div class="flex-1 min-w-[220px] grid grid-cols-2 gap-3 text-xs">
+                        ${ppmRow('Kode Item (SKU)', escHtml(p.sku || '-'))}
+                        ${ppmRow('Barcode', escHtml((p.barcodesList || []).join(', ') || '-'))}
+                        ${ppmRow('Merk', escHtml(p.brand || '-'))}
+                        ${ppmRow('Jenis', escHtml(p.category || '-'))}
+                        ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
+                        ${ppmRow('Stok Minimum', p.isService ? '-' : escHtml(p.min || 0))}
+                        ${p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : ''}
+                        ${p.hetPrice !== null && p.hetPrice !== undefined ? ppmRow('HET', rpPlain(p.hetPrice)) : ''}
+                        ${tiers}
+                    </div>
+                </div>
+                ${p.isService ? '<div class="mt-4 text-xs font-bold text-indigo-600">Jasa (tanpa stok)</div>' : `
+                <div class="mt-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">TOTAL: ${escHtml(p.stock)} ${escHtml(p.unit)}</div>
+                    ${wh || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
+                </div>`}
+                ${p.motor ? ppmRow('Cocok untuk motor', escHtml(p.motor)).replace('<div>', '<div class="mt-4">') : ''}
+                ${p.alias ? ppmRow('Alias', escHtml(p.alias)).replace('<div>', '<div class="mt-3">') : ''}
+                ${p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : ''}`;
+        }
+
+        async function fetchPosStockCard(id, whId, from, to) {
+            const u = new URLSearchParams({ product_id: id });
+            if (whId) u.set('warehouse_id', whId);
+            if (from) u.set('date_from', from);
+            if (to) u.set('date_to', to);
+            const res = await fetch('/api/pos/stock-card?' + u, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return (await res.json()).data || {};
+        }
+        function ppmLedgerTable(ledger, unit) {
+            if (!ledger.length) return '<div class="text-center text-sm text-slate-400 py-8">Belum ada mutasi stok.</div>';
+            const th = (t, r) => `<th class="px-2 py-2 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
+            return `<div class="overflow-x-auto"><table class="w-full text-[11px] whitespace-nowrap" data-readonly-table="Modal kartu stok POS: baris hanya baca.">
+                <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">${th('Tanggal')}${th('Jenis')}${th('No. Dokumen')}${th('Gudang')}${th('Masuk', 1)}${th('Keluar', 1)}${th('Saldo', 1)}</tr></thead>
+                <tbody>${ledger.map(r => `<tr class="border-b border-slate-50 text-slate-700">
+                    <td class="px-2 py-1.5">${escHtml(String(r.date || '-').slice(0, 16))}</td>
+                    <td class="px-2 py-1.5 font-bold">${escHtml(r.type || '-')}</td>
+                    <td class="px-2 py-1.5 font-mono" style="white-space:normal">${escHtml(r.document_no || '-')}</td>
+                    <td class="px-2 py-1.5">${escHtml(r.entity_name || '-')}</td>
+                    <td class="px-2 py-1.5 text-right text-emerald-700 font-bold">${r.qty_in > 0 ? escHtml(fmtQty(r.qty_in)) : '-'}</td>
+                    <td class="px-2 py-1.5 text-right text-rose-600 font-bold">${r.qty_out > 0 ? escHtml(fmtQty(r.qty_out)) : '-'}</td>
+                    <td class="px-2 py-1.5 text-right font-extrabold text-slate-800">${escHtml(fmtQty(r.balance))} ${escHtml(unit || '')}</td>
+                </tr>`).join('')}</tbody></table></div>`;
+        }
+        // Riwayat = 30 mutasi stok terakhir (semua gudang), terbaru di atas.
+        async function openPosRiwayat(id) {
+            const p = productById.get(id);
+            if (!p) return;
+            openPosProductModal('Riwayat Produk', p);
+            try {
+                const d = await fetchPosStockCard(id);
+                const ledger = (d.ledger || []).slice(-30).reverse();
+                document.getElementById('ppm-body').innerHTML = ppmLedgerTable(ledger, p.unit);
+            } catch (e) {
+                document.getElementById('ppm-body').innerHTML = '<div class="text-center text-sm text-rose-500 py-8">Gagal memuat riwayat stok</div>';
+            }
+        }
+        // Kartu Stok = data yang sama dengan Laporan Stok -> Kartu Stok, dengan filter gudang + tanggal.
+        function openPosKartuStok(id) {
+            const p = productById.get(id);
+            if (!p) return;
+            openPosProductModal('Kartu Stok', p);
+            const whOpts = '<option value="">Semua gudang</option>' + (p.stockByWh || []).map(w => `<option value="${escHtml(w.warehouse_id)}">${escHtml(w.name)}</option>`).join('');
+            const inp = 'bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600';
+            document.getElementById('ppm-body').innerHTML = `
+                <div class="flex flex-wrap items-end gap-2 mb-4">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Gudang<select id="ppm-wh" class="${inp} block mt-0.5">${whOpts}</select></label>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Dari<input type="date" id="ppm-from" class="${inp} block mt-0.5"></label>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Sampai<input type="date" id="ppm-to" class="${inp} block mt-0.5"></label>
+                    <button type="button" onclick="loadPosKartuStok(${id})" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs cursor-pointer">Tampilkan</button>
+                </div>
+                <div id="ppm-kartu"></div>`;
+            loadPosKartuStok(id);
+        }
+        async function loadPosKartuStok(id) {
+            const p = productById.get(id);
+            const box = document.getElementById('ppm-kartu');
+            box.innerHTML = '<div class="text-center text-sm text-slate-400 py-8">Memuat...</div>';
+            try {
+                const d = await fetchPosStockCard(id, document.getElementById('ppm-wh').value, document.getElementById('ppm-from').value, document.getElementById('ppm-to').value);
+                const card = (t, v, c) => `<div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2"><span class="block text-[10px] font-bold text-slate-400 uppercase">${t}</span><b class="${c || 'text-slate-800'} text-sm">${escHtml(fmtQty(v || 0))}</b></div>`;
+                box.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">${card('Saldo Awal', d.beginning_stock)}${card('Total Masuk', d.total_in, 'text-emerald-700')}${card('Total Keluar', d.total_out, 'text-rose-600')}${card('Saldo Akhir', d.ending_stock)}</div>` + ppmLedgerTable(d.ledger || [], p.unit);
+            } catch (e) {
+                box.innerHTML = '<div class="text-center text-sm text-rose-500 py-8">Gagal memuat kartu stok</div>';
+            }
+        }
+
+        // K96b: tombol Detail / Riwayat / Kartu Stok di kartu & baris daftar; tidak boleh menambah ke keranjang.
+        function catalogActionsHtml(p, cls) {
+            const b = (fn, label, color) => `<button type="button" onclick="event.stopPropagation();${fn}(${p.id})" onkeydown="event.stopPropagation()" class="text-[10px] font-bold ${color} px-3 py-1.5 rounded-lg transition-all cursor-pointer">${label}</button>`;
+            return `<span class="${cls}">${b('openPosDetail', 'Detail', 'text-emerald-700 hover:bg-emerald-50')}${b('openPosRiwayat', 'Riwayat', 'text-violet-700 hover:bg-violet-50')}${b('openPosKartuStok', 'Kartu Stok', 'text-sky-700 hover:bg-sky-50')}</span>`;
+        }
         function catalogCardHtml(p, isOutOfStock) {
             const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
             const hasImg = !!(p.image_url || (p.image_path && p.image_path.startsWith('http')));
@@ -2471,7 +2624,7 @@
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
                 barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService,
-            });
+            }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
 
         function addToCart(product) {
@@ -2483,7 +2636,7 @@
             
             const existing = cart.find(item => item.product.id === product.id);
             if (existing) {
-                if (!product.isService && existing.qty + 1 > product.stock) {
+                if (!product.isService && (existing.qty + 1) * cartFactor(existing) > product.stock) {
                     showToast("Stok tidak mencukupi!");
                     return;
                 }
@@ -2556,12 +2709,18 @@
                             </div>
                         </div>
                         
-                        <div class="flex items-center gap-2 shrink-0 ml-auto">
+                        <div class="flex flex-col items-end gap-1 shrink-0 ml-auto">
                             <div class="flex items-center border border-slate-200 rounded-full p-0.5 bg-white select-none shadow-sm">
                                 <button onclick="changeQty(${index}, -1)" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">-</button>
                                 <span class="w-5 text-center text-[10px] font-bold text-slate-800">${item.qty}</span>
                                 <button onclick="changeQty(${index}, 1)" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">+</button>
                             </div>
+                            ${(item.product.saleUnits || []).length > 1 ? `
+                            <select data-cart-unit="${index}" onchange="changeCartUnit(${index}, this.value)" title="Satuan jual"
+                                class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold px-1 py-0.5 focus:outline-none focus:border-emerald-600">
+                                ${item.product.saleUnits.map(u => `<option value="${escHtml(u.unit_id)}" ${(cartFactor(item) > 1 ? String(item.unitId) === String(u.unit_id) : u.factor <= 1) ? 'selected' : ''}>${escHtml(String(u.name).toUpperCase())}</option>`).join('')}
+                            </select>
+                            <span data-cart-unit-hint="${index}" class="text-[10px] text-slate-400 font-semibold text-right">${escHtml(cartUnitHint(item))}</span>` : ''}
                         </div>
                     </div>
 
@@ -2569,7 +2728,7 @@
                     <div class="flex items-end gap-2 flex-wrap">
                         <label class="flex-1 min-w-[110px]">
                             <span class="block text-[10px] text-slate-400 font-semibold mb-0.5">Harga Satuan</span>
-                            <input type="number" data-cart-price="${index}" inputmode="numeric" min="0" step="any" value="${item.price}" oninput="updateItemPrice(${index}, this)"
+                            <input type="text" data-rupiah data-cart-price="${index}" inputmode="numeric" value="${item.price}" oninput="updateItemPrice(${index}, this)"
                                 class="w-full max-lg:min-h-8 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-slate-800 text-xs font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                         </label>
                         <div class="flex-1 min-w-[110px] text-right">
@@ -2581,8 +2740,8 @@
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
-                             <input type="number" data-cart-discount="${index}" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
-                                 class="w-16 max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
+                             <input type="${(item.discountType || 'fixed') === 'percentage' ? 'number' : 'text'}" ${(item.discountType || 'fixed') === 'percentage' ? '' : 'data-rupiah inputmode="numeric"'} data-cart-discount="${index}" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
+                                 class="w-20 max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
                                  class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                  <option value="fixed" ${item.discountType === 'fixed' ? 'selected' : ''}>Rp</option>
@@ -2674,13 +2833,44 @@
             updateTotals();
         }
 
+        // K96b: faktor satuan jual baris (1 = satuan dasar). Stok & HPP selalu qty x faktor di server.
+        function cartFactor(item) { return Number(item.unitFactor) > 1 ? Number(item.unitFactor) : 1; }
+        function cartUnitHint(item) {
+            const u = item.product.saleUnits || [];
+            if (u.length < 2) return '';
+            const base = String(item.product.unit || u[0].name).toUpperCase();
+            const f = cartFactor(item);
+            const rows = f > 1
+                ? [`1 ${String(item.unitName || '').toUpperCase()} = ${fmtQty(f)} ${base}`]
+                : u.filter(x => x.factor > 1).map(x => `1 ${String(x.name).toUpperCase()} = ${fmtQty(x.factor)} ${base}`);
+            return rows.join(' · ');
+        }
+        // Ganti satuan jual baris: harga ikut satuan (harga dasar x faktor; harga ubahan kasir diskalakan), stok diperiksa dalam satuan dasar.
+        function changeCartUnit(index, unitId) {
+            const item = cart[index];
+            const u = (item.product.saleUnits || []).find(x => String(x.unit_id) === String(unitId));
+            if (!u) return;
+            const oldF = cartFactor(item), newF = u.factor > 1 ? u.factor : 1;
+            if (!item.product.isService && item.qty * newF > item.product.stock) {
+                showToast("Stok tidak mencukupi untuk satuan ini!");
+                renderCart();
+                return;
+            }
+            item.unitId = newF > 1 ? u.unit_id : null;
+            item.unitName = newF > 1 ? u.name : '';
+            item.unitFactor = newF;
+            item.price = (item.priceEdited || item.fixedPrice) ? Math.round(item.price / oldF * newF * 100) / 100 : getProductPriceForActiveTier(item.product) * newF;
+            if ((item.discountType || 'fixed') !== 'percentage') item.discount = Math.min(item.discount, item.price * item.qty);
+            renderCart();
+        }
+
         function changeQty(index, amount) {
             const item = cart[index];
             if (item.qty + amount <= 0) {
                 removeFromCart(index);
                 return;
             }
-            if (!item.product.isService && item.qty + amount > item.product.stock) {
+            if (!item.product.isService && (item.qty + amount) * cartFactor(item) > item.product.stock) {
                 showToast("Stok tidak mencukupi!");
                 return;
             }
@@ -2959,7 +3149,7 @@
 
             document.getElementById("rec-items-screen").innerHTML = screenBonTable(cart.map(item => ({
                 img: item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : ''),
-                barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty,
+                barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty, unit: cartFactor(item) > 1 ? String(item.unitName || '').toUpperCase() : '',
                 price: item.price, discount: itemDiscountRp(item), total: itemSubtotalRp(item),
             })));
 
@@ -2974,7 +3164,7 @@
                         <span>${formatRp(itemSub)}</span>
                     </div>
                     <div class="flex justify-between text-[10px] text-slate-500">
-                        <span>${fmtQty(item.qty)} x ${formatRp(item.price)}</span>
+                        <span>${cartQtyLabel(item)} x ${formatRp(item.price)}</span>
                         ${itemDiscountRp(item) > 0 ? `<span>Disc: -${formatRp(itemDiscountRp(item))}</span>` : ''}
                     </div>
                 `;
@@ -3129,6 +3319,7 @@
             const items = cart.map(item => ({
                 product_id: item.product.id,
                 quantity: item.qty,
+                ...(cartFactor(item) > 1 ? { unit_id: item.unitId } : {}), // K96b: satuan jual (DUS/SET)
                 price_tier_used: activeTier,
                 discount_amount: item.discount,
                 discount_type: item.discountType || 'fixed',
@@ -3744,7 +3935,7 @@
                                 <div class="flex-1">
                                     <div class="text-xs font-bold text-slate-800">${item.custom_print_name || item.product_name || 'Produk'}</div>
                                     <div class="text-[10px] text-slate-500">
-                                        @ ${formatRupiah(item.unit_price)} • Terjual: ${item.quantity}
+                                        @ ${formatRupiah(item.unit_price)} • Terjual: ${item.quantity}${Number(item.unit_factor) > 1 ? ` (${fmtQty(item.display_quantity)} ${String(item.unit_name || '').toUpperCase()}; retur dihitung per satuan dasar)` : ''}
                                         • Sudah retur: ${item.already_returned}
                                         • Bisa retur: <span class="font-bold text-rose-600">${maxQty}</span>
                                     </div>

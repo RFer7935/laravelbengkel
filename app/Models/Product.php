@@ -180,7 +180,7 @@ class Product extends Model
      * unit (factor ≥ 1) are returned — smaller sub-units are not shown.
      * Inconsistent cycles are detected and rejected (returns []).
      */
-    private function resolveBreakdownConversions(): array
+    public function resolveBreakdownConversions(): array
     {
         $baseUnitId = $this->base_unit_id;
         if (!$baseUnitId) {
@@ -283,6 +283,31 @@ class Product extends Model
         usort($result, fn($a, $b) => $a['factor'] <=> $b['factor']);
 
         return $result;
+    }
+
+    /**
+     * K96b: satuan jual kasir = satuan dasar + satuan kemasan (1 DUS = 12 PCS). Satuan dasar selalu pertama.
+     * Hanya bila produk punya konversi; tanpa konversi = [] (kasir tanpa pemilih satuan).
+     *
+     * @return array<int, array{unit_id:int, name:string, abbreviation:?string, factor:float}>
+     */
+    public function saleUnits(): array
+    {
+        $conv = $this->resolveBreakdownConversions();
+        if (! $conv) {
+            return [];
+        }
+        $out = [[
+            'unit_id' => (int) $this->base_unit_id,
+            'name' => $this->baseUnit?->name ?? 'Pcs',
+            'abbreviation' => $this->baseUnit?->abbreviation,
+            'factor' => 1.0,
+        ]];
+        foreach ($conv as $c) {
+            $out[] = ['unit_id' => (int) $c['unit_id'], 'name' => $c['unit_name'], 'abbreviation' => $c['unit_abbreviation'], 'factor' => (float) $c['factor']];
+        }
+
+        return $out;
     }
 
     public function getImageUrlAttribute(): ?string
@@ -529,6 +554,8 @@ class Product extends Model
                     ->orWhere('products.search_text', 'like', $like)
                     ->orWhere('products.specification', 'like', $like) // K65: Keterangan
                     ->orWhere('products.keywords', 'like', $like)      // K65: Kata Kunci
+                    ->orWhereExists(fn ($br) => $br->selectRaw('1')->from('brands') // K96b: merk dicari langsung (search_text bisa basi)
+                        ->whereColumn('brands.id', 'products.brand_id')->where('brands.name', 'like', $like))
                     ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('product_aliases')
                         ->whereColumn('product_aliases.product_id', 'products.id')->where('alias', 'like', $like))
                     ->orWhereExists(fn ($b) => $b->selectRaw('1')->from('product_barcodes')
