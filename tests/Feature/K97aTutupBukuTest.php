@@ -173,4 +173,29 @@ class K97aTutupBukuTest extends TestCase
         $this->assertSame(-70000.0, $this->cash($pool28)); // kurang ditaruh di kantong terbaru
         $this->assertStringContainsString('kurang', ModalAwalService::takeWarning());
     }
+
+    /** K97f: kas pratinjau = saldo per 31 Des tahun dipilih; HPP hanya 5-1300, sisanya di kolom lain. */
+    public function test_preview_cash_as_of_year_end_and_hpp_excludes_stock_adjustment(): void
+    {
+        $this->seed2027();
+        $this->postJurnal($this->blm, '2027-07-01', '1-1110', '5-2201', 5000);   // koreksi stok (kredit 5-xxxx)
+        $this->postJurnal($this->blm, '2028-01-03', '1-1110', '4-1100', 7000);   // setelah akhir tahun: tak boleh ikut
+
+        $svc = app(TutupBukuService::class);
+        $row = collect($svc->preview(2027)['rows'])->firstWhere('code', 'BLM');
+        $this->assertSame(65000.0, $row['cash']);   // 60.000 + 5.000, tanpa 7.000 tahun 2028
+        $this->assertSame(40000.0, $row['hpp']);
+        $this->assertSame(5000.0, $row['lain']);
+        $this->assertSame(65000.0, $row['laba']);
+
+        $empty = collect($svc->preview(2025)['rows'])->firstWhere('code', 'BLM');
+        $this->assertSame(0.0, $empty['cash']);
+    }
+
+    /** K97f: peringatan saldo Modal Awal dari API harus ditampilkan, bukan ditimpa toast sukses. */
+    public function test_expense_approve_blade_renders_warning(): void
+    {
+        $src = file_get_contents(resource_path('views/admin/expense.blade.php'));
+        $this->assertMatchesRegularExpression('/ok\.warning\)\s*Swal\.fire\(\{\s*icon:\s*\'warning\'/', $src);
+    }
 }

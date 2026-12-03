@@ -363,7 +363,8 @@
                 const ok = await res.json().catch(() => ({}));
                 await loadExpenses();
                 showToast("Pengeluaran disetujui & alokasi finansial diperbarui!");
-                if (ok.warning) showToast('Perhatian: ' + ok.warning);
+                // K97f: toast kedua menimpa yang pertama; peringatan saldo Modal Awal harus tetap tampil sampai ditutup.
+                if (ok.warning) Swal.fire({ icon: 'warning', title: 'Perhatian', text: ok.warning });
             } catch (e) {
                 console.error('approveOpex error:', e);
                 showToast('Gagal: ' + e.message);

@@ -51,16 +51,16 @@ class TutupBukuService
             ->get();
     }
 
-    /** @return array{omzet: float, hpp: float, laba: float} */
+    /** @return array{omzet: float, hpp: float, lain: float, laba: float} lain = sisa akun 5-xxxx (penyesuaian stok dll), 6, 7, 8 */
     public function figures(int $entityId, int $year): array
     {
         $rows = $this->balances($entityId, $year, false);
         $net = fn ($r) => (float) $r->c - (float) $r->d; // positif = saldo kredit
         $omzet = $rows->where('group_code', 4)->sum($net);
-        $hpp = -$rows->where('group_code', 5)->sum($net);
+        $hpp = -$rows->where('code', DerivedBalanceService::CODE_HPP)->sum($net); // K97f: hanya HPP penjualan; 5-2201/5-2202 masuk 'lain'
         $laba = $rows->sum($net); // pendapatan (4,7) kredit, beban (5,6,8) debit
 
-        return ['omzet' => round($omzet, 2), 'hpp' => round($hpp, 2), 'laba' => round($laba, 2)];
+        return ['omzet' => round($omzet, 2), 'hpp' => round($hpp, 2), 'lain' => round($laba - $omzet + $hpp, 2), 'laba' => round($laba, 2)];
     }
 
     private function transferred(int $ownerId, int $year): float
@@ -85,7 +85,7 @@ class TutupBukuService
             $done = $e->kind === Entity::KIND_OWNER ? $this->transferred($e->id, $year) : 0.0;
             $rows[] = [
                 'entity_id' => $e->id, 'code' => $e->code, 'name' => $e->name, 'is_owner' => $e->kind === Entity::KIND_OWNER,
-                'omzet' => $f['omzet'], 'hpp' => $f['hpp'], 'laba' => $f['laba'], 'cash' => $this->os->cash($e->id),
+                'omzet' => $f['omzet'], 'hpp' => $f['hpp'], 'lain' => $f['lain'], 'laba' => $f['laba'], 'cash' => $this->os->cash($e->id, OwnerSettlementService::CASH_ACCOUNTS, "$year-12-31"),
                 'transferred' => $done, 'default_transfer' => $e->kind === Entity::KIND_OWNER ? max(round($f['omzet'] - $done, 2), 0.0) : 0.0,
             ];
         }
@@ -168,7 +168,7 @@ class TutupBukuService
                     'vintage_year' => $next, 'is_active' => true,
                 ]);
                 $this->ic->settleMany(
-                    $this->ownerSlices($o, $amount), $pool, self::SRC_TRANSFER . $o->id, $closing->id, $date,
+                    $this->ownerSlices($o, $amount, $year), $pool, self::SRC_TRANSFER . $o->id, $closing->id, $date,
                     "Tutup buku {$year}: omzet {$o->code} jadi Modal Awal {$next}", '1-1110', $userId
                 );
                 $details['transfer'][$o->code] = $amount;
@@ -186,12 +186,12 @@ class TutupBukuService
     }
 
     /** Kas pemilik diambil dari 1-1110 dulu lalu 1-1120 sebatas saldo; kurang = 1-1110 minus (peringatan di layar, tidak memblokir). */
-    private function ownerSlices(Entity $owner, float $amount): array
+    private function ownerSlices(Entity $owner, float $amount, int $year): array
     {
         $take = [];
         $left = $amount;
         foreach (OwnerSettlementService::CASH_ACCOUNTS as $code) {
-            $x = round(min($left, max($this->os->cash($owner->id, [$code]), 0)), 2);
+            $x = round(min($left, max($this->os->cash($owner->id, [$code], "$year-12-31"), 0)), 2);
             if ($x > 0) {
                 $take[$code] = $x;
                 $left = round($left - $x, 2);

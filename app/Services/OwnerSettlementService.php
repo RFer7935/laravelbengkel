@@ -65,12 +65,13 @@ class OwnerSettlementService
     }
 
     /** Saldo kas/bank sebuah entitas (debit - kredit) dari seluruh jurnal. */
-    public function cash(int $entityId, array $codes = self::CASH_ACCOUNTS): float
+    public function cash(int $entityId, array $codes = self::CASH_ACCOUNTS, ?string $asOf = null): float
     {
         $q = DB::table('journal_lines as l')
             ->join('journal_entries as j', 'j.id', '=', 'l.journal_entry_id')
             ->join('chart_of_accounts as a', 'a.id', '=', 'l.account_id')
-            ->where('j.entity_id', $entityId)->whereIn('a.code', $codes);
+            ->where('j.entity_id', $entityId)->whereIn('a.code', $codes)
+            ->when($asOf, fn ($w) => $w->whereDate('j.entry_date', '<=', $asOf)); // K97f: saldo per tanggal (akhir tahun)
 
         return round((float) $q->sum('l.debit') - (float) $q->sum('l.credit'), 2);
     }

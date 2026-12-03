@@ -35,8 +35,9 @@
                                 <th class="text-left px-4 py-3">Entitas</th>
                                 <th class="text-right px-4 py-3">Penjualan bersih (omzet)</th>
                                 <th class="text-right px-4 py-3">HPP</th>
+                                <th class="text-right px-4 py-3">Beban/pendapatan lain</th>
                                 <th class="text-right px-4 py-3">Laba</th>
-                                <th class="text-right px-4 py-3">Kas</th>
+                                <th class="text-right px-4 py-3">Kas per 31 Des</th>
                                 <th class="text-right px-4 py-3">Sudah dipindah</th>
                                 <th class="text-right px-4 py-3" id="th-move">Pindah ke Modal Awal</th>
                             </tr>
@@ -94,6 +95,7 @@
                     <td class="px-4 py-3 font-bold text-slate-800">${esc(r.name)}</td>
                     <td class="px-4 py-3 text-right text-slate-600">${rp(r.omzet)}</td>
                     <td class="px-4 py-3 text-right text-slate-600">${rp(r.hpp)}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">${rp(r.lain)}</td>
                     <td class="px-4 py-3 text-right font-semibold ${r.laba < 0 ? 'text-rose-600' : 'text-slate-800'}">${rp(r.laba)}</td>
                     <td class="px-4 py-3 text-right text-slate-600">${rp(r.cash)}</td>
                     <td class="px-4 py-3 text-right text-slate-600">${r.is_owner ? rp(r.transferred) : '-'}</td>
