@@ -24,10 +24,12 @@ class Entity extends Model
         'code',
         'npwp',
         'owner_name',
+        'is_pkp',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'is_pkp' => 'boolean',
     ];
 
     /**

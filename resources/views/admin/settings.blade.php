@@ -164,6 +164,7 @@
                                 <th class="px-6 py-4" data-field="npwp" data-type="text">NPWP</th>
                                 <th class="px-6 py-4" data-field="description" data-type="text">Deskripsi</th>
                                 <th class="px-6 py-4 text-center" data-readonly>Jenis</th>
+                                <th class="px-6 py-4 text-center" data-readonly>PKP</th>
                                 <!-- is_active is intentionally readonly here -- stays behind the
                                 existing "Nonaktifkan" button, per the agreed edit boundary. -->
                                 <th class="px-6 py-4 text-center" data-readonly>Status</th>
@@ -748,6 +749,14 @@
                     <label for="entity-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Deskripsi (Opsional)</label>
                     <input type="text" id="entity-description" placeholder="Catatan singkat"
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                </div>
+
+                <div>
+                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="entity-is-pkp" checked class="w-4 h-4 accent-emerald-600">
+                        PKP (memungut PPN)
+                    </label>
+                    <p class="text-[11px] text-slate-400 mt-1">Hilangkan centang bila entitas ini belum PKP: PPN tidak dipungut atas barang/jasa miliknya.</p>
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 flex justify-end gap-3">
@@ -1482,6 +1491,7 @@
                     <td class="px-6 py-4 text-slate-500 text-xs" data-field="npwp" data-value="${(e.npwp || '').replace(/"/g, '&quot;')}">${e.npwp || '-'}</td>
                     <td class="px-6 py-4 text-slate-500 text-xs min-w-[12rem]" data-field="description" data-value="${(e.description || '').replace(/"/g, '&quot;')}">${e.description || '-'}</td>
                     <td class="px-6 py-4 text-center text-xs font-bold">${kindLabel}</td>
+                    <td class="px-6 py-4 text-center text-xs font-bold">${isLegacy ? '-' : (e.is_pkp === false ? '<span class="text-amber-600">Non-PKP</span>' : '<span class="text-emerald-700">PKP</span>')}</td>
                     <td class="px-6 py-4 text-center">${statusBadge}</td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex justify-center gap-3 entity-row-actions">
@@ -1545,6 +1555,7 @@
             document.getElementById("entity-owner-name").value = "";
             document.getElementById("entity-npwp").value = "";
             document.getElementById("entity-description").value = "";
+            document.getElementById("entity-is-pkp").checked = true;
             document.getElementById("entity-code-info").classList.add("hidden");
             document.getElementById("entity-modal").classList.remove("hidden");
         }
@@ -1559,6 +1570,7 @@
             const description = document.getElementById("entity-description").value.trim();
             const owner_name = document.getElementById("entity-owner-name").value.trim();
             const npwp = document.getElementById("entity-npwp").value.trim();
+            const is_pkp = document.getElementById("entity-is-pkp").checked;
             const idxVal = document.getElementById("edit-entity-idx").value;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
@@ -1570,7 +1582,7 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({ name, owner_name, npwp, description })
+                    body: JSON.stringify({ name, owner_name, npwp, description, is_pkp })
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
@@ -1597,7 +1609,7 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({ name, owner_name, npwp, description, is_active: entity.is_active })
+                    body: JSON.stringify({ name, owner_name, npwp, description, is_active: entity.is_active, is_pkp })
                 })
                 .then(res => {
                     if (!res.ok) return res.json().then(err => { throw err; });
@@ -1627,6 +1639,7 @@
             document.getElementById("entity-kind-text").innerText = e.kind;
             document.getElementById("entity-code-info").classList.remove("hidden");
             document.getElementById("entity-description").value = e.description || "";
+            document.getElementById("entity-is-pkp").checked = e.is_pkp !== false;
             document.getElementById("entity-modal").classList.remove("hidden");
         }
 

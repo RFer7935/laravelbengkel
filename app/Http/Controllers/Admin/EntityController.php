@@ -53,6 +53,7 @@ class EntityController extends Controller
             'owner_name'  => 'nullable|string|max:100',
             'npwp'        => 'nullable|string|max:32',
             'description' => 'nullable|string|max:500',
+            'is_pkp'      => 'sometimes|boolean',
         ]);
 
         $entity = Entity::create($validated + [
@@ -74,6 +75,7 @@ class EntityController extends Controller
             'npwp'        => 'nullable|string|max:32',
             'description' => 'nullable|string|max:500',
             'is_active'   => 'boolean',
+            'is_pkp'      => 'sometimes|boolean', // K97c: tidak dikirim = tidak berubah
         ]);
 
         $entity->update($validated);

@@ -1301,6 +1301,7 @@
                             <div class="p-4 border-b border-slate-100 bg-slate-50/50">
                                 <h3 class="text-sm font-bold text-slate-800">${entity.entity_name} - Tahun ${entity.year}</h3>
                                 <span class="text-[10px] text-slate-400">PPN dilaporkan perusahaan (lihat kartu ringkasan di atas)</span>
+                                <span class="ml-2 text-[10px] font-bold ${entity.is_pkp === false ? 'text-amber-600' : 'text-emerald-700'}">${entity.is_pkp === false ? 'Non-PKP: tidak memungut PPN' : 'PKP: PPN keluaran entitas ' + formatRp(entity.ppn_keluaran_entitas || 0)}</span>
                             </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left text-sm text-slate-600" data-readonly-table="Laporan SPT per entitas: omset/Pembelian turunan transaksi per gudang, PPN perusahaan.">

@@ -344,6 +344,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::get('sales/{sale}/preview', [\App\Http\Controllers\Api\SaleController::class, 'preview'])->middleware('role:permission:module_laporan_stok,permission:module_pos');
     // Sales store → pos-transaction only
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store'])->middleware('role:permission:module_pos');
+    Route::post('sales/pkp-preview', [\App\Http\Controllers\Api\SaleController::class, 'pkpPreview'])->middleware('role:permission:module_pos'); // K97c
     Route::get('sales/return/search', [\App\Http\Controllers\Api\SaleReturnController::class, 'searchSales'])->middleware('role:permission:module_pos');
     Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn'])->middleware('role:permission:module_pos');
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
