@@ -606,7 +606,7 @@ class WarehouseController extends Controller
             // Handle photo upload
             $receiptImagePath = null;
             if ($request->hasFile('receipt_image')) {
-                $receiptImagePath = $request->file('receipt_image')->store('receipts', 'public');
+                $receiptImagePath = \App\Services\ImageUploadService::uploadAsWebp($request->file('receipt_image'), 'receipts');
             }
 
             // Footer values (default 0)

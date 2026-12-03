@@ -310,11 +310,14 @@
             input = document.createElement('input');
             input.type = opts.type === 'number' ? 'number' : (opts.type === 'date' ? 'date' : 'text');
             if (opts.type === 'number') input.step = opts.step || 'any';
+            // opts.money (th data-money): tampil titik ribuan lewat form-ux.js; input.value tetap angka polos.
+            if (opts.type === 'number' && opts.money) input.setAttribute('data-rupiah', '');
             input.value = currentValue == null ? '' : currentValue;
         }
         input.className = 'trt-cell-input';
         td.innerHTML = '';
         td.appendChild(input);
+        if (window.FormUX) FormUX.init(input);
         input.focus();
         if (input.select) input.select();
 
@@ -330,7 +333,9 @@
 
         function commit(moveDir) {
             const newValue = input.value;
-            const unchanged = String(newValue) === String(currentValue == null ? '' : currentValue);
+            const unchanged = opts.money && opts.type === 'number' && newValue !== ''
+                ? Number(newValue) === Math.round(Number(currentValue))
+                : String(newValue) === String(currentValue == null ? '' : currentValue);
             if (unchanged) {
                 restore();
                 if (moveDir) focusAdjacent(td, moveDir);
@@ -866,6 +871,7 @@
                 type: th.dataset.type || 'text',
                 optionsName: th.dataset.options || null,
                 step: th.dataset.step || null,
+                money: th.dataset.money != null,
             };
         });
         return config;
@@ -968,6 +974,7 @@
                 type: conf.type,
                 options: conf.type === 'select' ? getOptions(conf.optionsName) : undefined,
                 step: conf.step,
+                money: conf.money,
                 getValue: function () {
                     return cellCurrentValue(td);
                 },

@@ -49,7 +49,7 @@
                     <h3 class="text-lg font-bold text-slate-800">Sisa setoran per penerima</h3>
                     @if($isAdmin)
                     <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
-                        <select id="cash-account" class="w-full sm:w-auto px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
+                        <select id="cash-account" data-searchable class="w-full sm:w-auto px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
                             <option value="1-1110">Dari kas tunai (1-1110)</option>
                             <option value="1-1120">Transfer dari bank (1-1120)</option>
                         </select>
@@ -120,7 +120,7 @@
                     <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.jasa)}</td>
                     <td class="px-4 py-3 text-right font-semibold text-slate-800">${rp(c.today.total)}</td>
                     <td class="px-4 py-3 text-right font-extrabold text-rose-600">${rp(c.outstanding)}</td>
-                    ${IS_ADMIN ? `<td class="px-4 py-3 text-right"><input type="number" min="0" step="0.01" class="amt w-36 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-right" value="${Math.max(0, c.outstanding)}"></td>` : ''}
+                    ${IS_ADMIN ? `<td class="px-4 py-3 text-right"><input type="number" data-rupiah min="0" step="0.01" class="amt w-36 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-right" value="${Math.max(0, c.outstanding)}"></td>` : ''}
                 </tr>`).join('');
             loadHistory();
         }

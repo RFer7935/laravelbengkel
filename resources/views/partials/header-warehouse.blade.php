@@ -6,7 +6,7 @@
         <!-- Warehouse switcher -->
         <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200/40 min-w-0">
             <span class="hidden sm:inline text-[10px] font-bold text-slate-400 uppercase tracking-wide">Gudang</span>
-            <select id="warehouse-switcher" aria-label="Gudang aktif" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-[150px] sm:max-w-[160px] max-lg:min-h-8">
+            <select id="warehouse-switcher" data-searchable aria-label="Gudang aktif" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-[150px] sm:max-w-[160px] max-lg:min-h-8">
                 <option value="">Semua Gudang</option>
             </select>
         </div>

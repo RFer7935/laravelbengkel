@@ -49,28 +49,28 @@
 
                         <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Kategori</label>
-                            <select id="filter-category" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                            <select id="filter-category" data-searchable class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
                                 <option value="">Semua Kategori</option>
                             </select>
                         </div>
 
                         <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Brand</label>
-                            <select id="filter-brand" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                            <select id="filter-brand" data-searchable class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
                                 <option value="">Semua Brand</option>
                             </select>
                         </div>
 
                         <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Gudang</label>
-                            <select id="filter-warehouse" onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                            <select id="filter-warehouse" data-searchable onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
                                 <option value="">Semua Gudang</option>
                             </select>
                         </div>
 
                         <div>
                             <label class="text-xs font-semibold text-slate-500 block mb-1.5">Supplier</label>
-                            <select id="filter-supplier" onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
+                            <select id="filter-supplier" data-searchable onchange="previewCatalog()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white">
                                 <option value="">Semua Supplier</option>
                             </select>
                         </div>
@@ -578,6 +578,7 @@
         function wireCatalogPriceEditor(tr, p) {
             TableRowTools.makeCellEditable(tr.querySelector('[data-manual-field="price"]'), {
                 type: 'number',
+                money: true,
                 getValue: () => p.price,
                 onSave: (value) => saveProductField(p, 'price_tier_' + p.price_tier, Number(value)),
                 onSaved: (value) => { p.price = Number(value); },

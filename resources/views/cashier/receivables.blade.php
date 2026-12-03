@@ -198,12 +198,12 @@
             document.getElementById('modal-content').innerHTML = `
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Bayar</label>
-                    <input type="number" id="payment-amount" value="${outstanding}" min="1" max="${outstanding}" step="1"
+                    <input type="number" data-rupiah id="payment-amount" value="${outstanding}" min="1" max="${outstanding}" step="1"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Akun Kas/Bank</label>
-                    <select id="payment-account" onchange="selectedAccount = this.value" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
+                    <select id="payment-account" data-searchable onchange="selectedAccount = this.value" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
                         ${ACCOUNT_OPTIONS.map(a => `<option value="${a.code}">${a.code} - ${a.name}</option>`).join('')}
                     </select>
                 </div>
@@ -262,17 +262,17 @@
             document.getElementById('card-modal-content').innerHTML = `
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Jumlah Diterima (Gross)</label>
-                    <input type="number" id="card-amount" value="${outstanding}" min="1" step="1"
+                    <input type="number" data-rupiah id="card-amount" value="${outstanding}" min="1" step="1"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Biaya Admin (Fee)</label>
-                    <input type="number" id="card-fee" value="0" min="0" step="1"
+                    <input type="number" data-rupiah id="card-fee" value="0" min="0" step="1"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Rekening Bank Tujuan</label>
-                    <select id="card-bank" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
+                    <select id="card-bank" data-searchable class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600">
                         ${ACCOUNT_OPTIONS.map(a => `<option value="${a.code}">${a.code} - ${a.name}</option>`).join('')}
                     </select>
                 </div>

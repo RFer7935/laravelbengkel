@@ -100,7 +100,7 @@
                                         <th class="px-4 py-3" data-field="description" data-type="text">Nama Pengeluaran</th>
                                         <th class="px-4 py-3" data-field="category" data-type="text">Kategori</th>
                                         <th class="px-4 py-3" data-readonly title="Alokasi diedit lewat handler khusus (kirim entity_id)">Alokasi</th>
-                                        <th class="px-4 py-3 text-right" data-field="amount" data-type="number">Nominal</th>
+                                        <th class="px-4 py-3 text-right" data-field="amount" data-type="number" data-money>Nominal</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Status</th>
                                         <th class="px-4 py-3 text-center" data-readonly>Tindakan</th>
                                     </tr>

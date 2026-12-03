@@ -205,7 +205,7 @@
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 <input type="search" id="rak-search" oninput="onRakSearch()" placeholder="Cari kode / deskripsi rak..." class="flex-1 min-w-[10rem] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:bg-white">
-                                <select id="rak-filter-wh" onchange="onRakFilter()" class="min-w-0 max-w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Gudang</option></select>
+                                <select id="rak-filter-wh" data-searchable onchange="onRakFilter()" class="min-w-0 max-w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"><option value="">Semua Gudang</option></select>
                             </div>
                             <div class="overflow-x-auto">
 <table id="table-rak" class="w-full border-collapse text-xs text-slate-600 min-w-[440px] sm:min-w-0" data-editable data-resource="/api/rack-locations">
@@ -373,7 +373,7 @@
                             @if(auth()->user()?->hasRole('super_admin'))
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
-                                <input type="number" id="prod-buy-price" placeholder="Contoh: 120000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
                             @endif
                             <!-- Kode Harga (Price Code) — otomatis ter-generate dari HPP, bersifat read-only -->
@@ -396,23 +396,23 @@
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
-                                    <input type="number" id="prod-t1" placeholder="Contoh: 165000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="number" data-rupiah id="prod-t1" placeholder="Contoh: 165.000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div @unless($PT[2]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
-                                    <input type="number" id="prod-t2" placeholder="Contoh: 155000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="number" data-rupiah id="prod-t2" placeholder="Contoh: 155.000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div @unless($PT[3]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
-                                    <input type="number" id="prod-t3" placeholder="Contoh: 145000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="number" data-rupiah id="prod-t3" placeholder="Contoh: 145.000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div @unless($PT[4]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
-                                    <input type="number" id="prod-t4" placeholder="Contoh: 135000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="number" data-rupiah id="prod-t4" placeholder="Contoh: 135.000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
-                                    <input type="number" id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <input type="number" data-rupiah id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                             </div>
                         </div>
@@ -505,8 +505,8 @@
 
                 <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <select id="product-filter-category" onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
-                    <select id="product-filter-brand" onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
+                    <select id="product-filter-category" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
+                    <select id="product-filter-brand" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
                     <button type="button" onclick="resetProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Reset filter &amp; urutan</button>
                 </div>
 
@@ -542,11 +542,11 @@
                                     <th class="px-4 py-3" data-field="brand_id" data-sort="brand" data-type="select" data-options="brands">Merk</th>
                                     <!-- K74: Harga Modal, HET, Harga Jual (tier 1) dan tier lain aktif masing-masing satu kolom, tidak digabung -->
                                     <th class="px-4 py-3 text-right" data-readonly>Harga Modal</th>
-                                    <th class="px-4 py-3 text-right" data-field="het_price" data-type="number">HET</th>
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number">Harga Jual</th>
+                                    <th class="px-4 py-3 text-right" data-field="het_price" data-type="number" data-money>HET</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number" data-money>Harga Jual</th>
                                     @foreach([2,3,4] as $n)
                                     @if($PT[$n]['active'])
-                                    <th class="px-4 py-3 text-right" data-field="price_tier_{{ $n }}" @if($n === 3) data-sort="price_tier_3" @endif data-type="number">{{ $PT[$n]['label'] }}</th>
+                                    <th class="px-4 py-3 text-right" data-field="price_tier_{{ $n }}" @if($n === 3) data-sort="price_tier_3" @endif data-type="number" data-money>{{ $PT[$n]['label'] }}</th>
                                     @endif
                                     @endforeach
                                     <!-- 10 Tipe Item -->
@@ -820,7 +820,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Gudang Pemilik (Entitas)</label>
-                    <select id="edit-rack-entity" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    <select id="edit-rack-entity" data-searchable class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
                         <option value="">-- Tanpa Gudang (Umum) --</option>
                     </select>
                 </div>
@@ -947,7 +947,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Gudang Pemilik (Entitas)</label>
-                    <select id="add-rack-entity" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    <select id="add-rack-entity" data-searchable class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:bg-white">
                         <option value="">-- Tanpa Gudang (Umum) --</option>
                     </select>
                 </div>
@@ -1070,7 +1070,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Merk / Brand (Opsional)</label>
-                    <select id="add-motorcycle-type-brand" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
+                    <select id="add-motorcycle-type-brand" data-searchable class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
                         <option value="">Tidak Spesifik</option>
                     </select>
                 </div>
@@ -1099,7 +1099,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Merk / Brand (Opsional)</label>
-                    <select id="edit-motorcycle-type-brand" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
+                    <select id="edit-motorcycle-type-brand" data-searchable class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-600">
                         <option value="">Tidak Spesifik</option>
                     </select>
                 </div>
@@ -1409,7 +1409,7 @@
             document.getElementById('prod-racks').innerHTML = warehouseList.map(w => `
                 <div class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
                     <span class="w-40 shrink-0 text-xs font-semibold text-slate-600 sm:truncate max-sm:w-auto max-sm:break-words" title="${w.name}">${w.name} <span class="text-slate-400">(${w.code})</span></span>
-                    <select data-rack-wh="${w.id}" class="min-w-0 w-full sm:w-auto flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                    <select data-searchable data-rack-wh="${w.id}" class="min-w-0 w-full sm:w-auto flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                         <option value="">- Tanpa rak -</option>
                         ${rackLocations.filter(r => String(r.warehouse_id) === String(w.id)).map(r => `<option value="${r.id}">${r.code}${r.description ? ' (' + r.description + ')' : ''}</option>`).join('')}
                     </select>
@@ -2029,7 +2029,7 @@
             formData.append('description', desc);
             if (entityId) formData.append('entity_id', entityId);
             if (fileInput && fileInput.files[0]) {
-                formData.append('image', fileInput.files[0]);
+                formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
             }
 
             try {
@@ -2135,7 +2135,7 @@
             formData.append('description', desc);
             if (entityId) formData.append('entity_id', entityId);
             if (fileInput && fileInput.files[0]) {
-                formData.append('image', fileInput.files[0]);
+                formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
             }
 
             try {
