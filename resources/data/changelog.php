@@ -10,6 +10,7 @@ return [
             'Kartu Stok memilih barang lewat kotak pencarian (bukan daftar belasan ribu pilihan); Export CSV Laporan Stok tetap memuat semua barang sesuai filter.',
             'Dashboard Admin, Laporan Keuangan, Neraca Saldo, dan daftar Piutang Pelanggan jauh lebih cepat (ratusan query digabung jadi beberapa query); indeks database ditambah untuk daftar barang, stok, penjualan, jurnal, dan log audit.',
             'Sidebar selalu mengikuti peran dan hak akses pengguna: kasir/gudang yang membuka modul admin (mis. Kartu Stok) tetap melihat sidebar miliknya, menu tampil sesuai hak akses yang diatur admin.',
+            'Peran yang diberi hak Laporan Stok, Master Data, Penerimaan, Rak, atau Stok Opname kini bisa memuat data halamannya (sebelumnya muncul "Gagal memuat data"); kartu Total Produk di Laporan Stok tidak lagi menghitung barang yang sudah dihapus.',
         ],
     ],
     [
