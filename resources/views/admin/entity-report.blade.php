@@ -1,7 +1,7 @@
 @include('partials.head', ['title' => 'Mutasi per Entitas - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    @include('partials.sidebar-admin', ['active' => 'entity-report'])
+    @include('partials.sidebar-universal', ['active' => 'entity-report'])
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-admin')

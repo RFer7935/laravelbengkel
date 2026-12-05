@@ -4,11 +4,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @if(auth()->user()?->hasRole('gudang'))
-        @include('partials.sidebar-warehouse', ['active' => 'master-data'])
-    @else
-        @include('partials.sidebar-admin', ['active' => 'master-data'])
-    @endif
+    @include('partials.sidebar-universal', ['active' => 'master-data'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">

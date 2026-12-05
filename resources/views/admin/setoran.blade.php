@@ -2,11 +2,7 @@
 @php($isAdmin = auth()->user()->hasRole('super_admin'))
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    @if($isAdmin)
-        @include('partials.sidebar-admin', ['active' => 'setoran'])
-    @else
-        @include('partials.sidebar-cashier', ['active' => 'setoran'])
-    @endif
+    @include('partials.sidebar-universal', ['active' => 'setoran'])
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @if($isAdmin)

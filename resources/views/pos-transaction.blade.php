@@ -2,13 +2,8 @@
 @php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    <!-- SIDEBAR WRAPPERS -->
-    <div id="sidebar-admin-wrapper" class="hidden h-full flex shrink-0">
-        @include('partials.sidebar-admin', ['active' => 'pos'])
-    </div>
-    <div id="sidebar-kasir-wrapper" class="hidden h-full flex shrink-0">
-        @include('partials.sidebar-cashier', ['active' => 'pos'])
-    </div>
+    <!-- SIDEBAR (K99a: mengikuti peran pengguna yang login) -->
+    @include('partials.sidebar-universal', ['active' => 'pos'])
 
     <!-- MAIN CONTENT AREA -->
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
@@ -1837,12 +1832,6 @@
             if (role === "gudang") {
                 window.location.href = "{{ route('dashboard.warehouse') }}";
                 return;
-            }
-
-            if (role === "super_admin" || role === "admin") {
-                document.getElementById("sidebar-admin-wrapper").classList.remove("hidden");
-            } else {
-                document.getElementById("sidebar-kasir-wrapper").classList.remove("hidden");
             }
 
             // Load data from API

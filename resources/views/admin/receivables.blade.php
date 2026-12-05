@@ -2,7 +2,7 @@
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
-    @include('partials.sidebar-admin', ['active' => 'penanggulangan'])
+    @include('partials.sidebar-universal', ['active' => 'penanggulangan'])
 
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">

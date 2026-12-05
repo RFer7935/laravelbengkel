@@ -2,7 +2,7 @@
 
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    @include('partials.sidebar-admin', ['active' => 'backup'])
+    @include('partials.sidebar-universal', ['active' => 'backup'])
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-admin')
