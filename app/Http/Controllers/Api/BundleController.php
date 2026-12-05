@@ -9,6 +9,7 @@ use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class BundleController extends Controller
 {
@@ -24,6 +25,15 @@ class BundleController extends Controller
         return response()->json($bundle->load(['product', 'components.componentProduct']));
     }
 
+    /** K102a: paket tidak boleh berisi paket lain (stok turunan berantai tak terdefinisi). */
+    private function rejectBundleComponents(array $components, ?int $selfProductId = null): void
+    {
+        $ids = array_map(fn ($c) => (int) $c['product_id'], $components);
+        if (($selfProductId && in_array($selfProductId, $ids, true)) || Bundle::whereIn('product_id', $ids)->exists()) {
+            throw ValidationException::withMessages(['components' => 'Komponen tidak boleh berupa paket bundling.']);
+        }
+    }
+
     /**
      * Create a bundle — creates the virtual product + bundle + components in one transaction.
      */
@@ -37,6 +47,8 @@ class BundleController extends Controller
             'components.*.product_id' => 'required|exists:products,id',
             'components.*.quantity' => 'required|numeric|min:0.01',
         ]);
+
+        $this->rejectBundleComponents($validated['components']);
 
         return DB::transaction(function () use ($validated) {
             // Create the virtual product for this bundle
@@ -92,16 +104,26 @@ class BundleController extends Controller
     {
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
+            'sku' => ['sometimes', 'string', 'max:100', \Illuminate\Validation\Rule::unique('products', 'sku')->ignore($bundle->product_id)],
+            'category_id' => 'sometimes|exists:categories,id',
             'components' => 'sometimes|array|min:1',
             'components.*.product_id' => 'required|exists:products,id',
             'components.*.quantity' => 'required|numeric|min:0.01',
         ]);
+
+        if (isset($validated['components'])) {
+            $this->rejectBundleComponents($validated['components'], (int) $bundle->product_id);
+        }
 
         return DB::transaction(function () use ($validated, $bundle) {
             if (isset($validated['name'])) {
                 $bundle->update(['name' => $validated['name']]);
                 $bundle->product->update(['name' => $validated['name']]);
             }
+            // K102a: tombol Ubah juga menyimpan SKU dan kategori paket
+            $bundle->product->update(array_intersect_key($validated, array_flip(['sku', 'category_id'])));
+            $bundle->product->rebuildSearchText();
+            $bundle->product->save();
 
             // Sync components
             if (isset($validated['components'])) {

@@ -125,6 +125,9 @@ class ReceivingEditController extends Controller
                     $payloadIds[$existingId] = true;
                 }
                 $product = $products[$in['product_id']];
+                if (!$existingId && $product->isBundle()) { // K102a
+                    $this->fail(Product::BUNDLE_NO_STOCK_MESSAGE);
+                }
                 $qty = (float) $in['quantity'];
                 $price = (float) $in['purchase_price'];
                 $d = [

@@ -387,6 +387,7 @@ class ReportController extends Controller
         // Dulu: seluruh produk (15 rb+) dikirim sekaligus dan disaring di browser.
         $query = Product::query()
             ->select('products.id', 'products.sku', 'products.name', 'products.min_stock_threshold')
+            ->notBundle() // K102a: paket tak punya stok sendiri
             ->whereNotIn('products.product_type', ['service', 'non_inventory']); // K51; K98a: Non-Inventaris tanpa stok
 
         if ($request->filled('q')) {

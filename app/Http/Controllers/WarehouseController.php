@@ -165,6 +165,7 @@ class WarehouseController extends Controller
         ])
             // K98a: hanya layar Tambah Bon (include_non_inventory=1) yang boleh memilih barang Non-Inventaris
             ->whereIn('product_type', $request->boolean('include_non_inventory') ? ['product', 'non_inventory'] : ['product'])
+            ->notBundle() // K102a: paket bundling tidak punya stok, tak muncul di opname/penerimaan/transfer
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
             ->with('brand:id,name')
@@ -369,6 +370,7 @@ class WarehouseController extends Controller
             $products = Product::whereIn('id', $productIds)
                 ->with('baseUnit:id,name,abbreviation')
                 ->get()->keyBy('id');
+            $products->each(fn ($p) => $this->assertNotBundle($p)); // K102a
 
             foreach ($request->items as $item) {
                 $qty   = (float) $item['quantity'];
@@ -574,8 +576,17 @@ class WarehouseController extends Controller
     /** K98a: barang Non-Inventaris tidak punya stok; opname/penyesuaian/item masuk-keluar-transfer ditolak (422). */
     private function assertStocked(?Product $product): void
     {
+        $this->assertNotBundle($product);
         if ($product?->isNonInventory()) {
             throw ValidationException::withMessages(['stock' => "'{$product->name}' adalah barang Non-Inventaris (tanpa stok)."]);
+        }
+    }
+
+    /** K102a: paket bundling tidak boleh punya batch stok sendiri (InvalidArgumentException = 422 di semua endpoint stok). */
+    private function assertNotBundle(?Product $product): void
+    {
+        if ($product?->isBundle()) {
+            throw new \InvalidArgumentException(Product::BUNDLE_NO_STOCK_MESSAGE, (int) $product->id);
         }
     }
 
@@ -651,6 +662,7 @@ class WarehouseController extends Controller
             $products = Product::whereIn('id', $productIds)
                 ->with('baseUnit:id,name,abbreviation')
                 ->get()->keyBy('id');
+            $products->each(fn ($p) => $this->assertNotBundle($p)); // K102a
 
             foreach ($request->items as $item) {
                 $qty = (float) $item['quantity'];
@@ -1511,7 +1523,7 @@ class WarehouseController extends Controller
 
                 // Find product by SKU or Barcode
                 // K98a: barang Non-Inventaris tidak ikut opname
-                $product = Product::where('product_type', '!=', 'non_inventory')
+                $product = Product::where('product_type', '!=', 'non_inventory')->notBundle() // K102a
                     ->where(fn ($w) => $w->where('sku', $code)->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code)))
                     ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
                     ->first();
@@ -1569,6 +1581,9 @@ class WarehouseController extends Controller
 
         try {
             $product = Product::with('baseUnit:id,name')->findOrFail($request->product_id);
+            if ($product->isBundle()) { // K102a
+                return response()->json(['success' => false, 'message' => Product::BUNDLE_NO_STOCK_MESSAGE], 422);
+            }
             $toRack  = RackLocation::findOrFail($request->to_rack_id);
             $oldRack = RackLocation::find($product->rack_location_id)?->code ?? '-';
             $oldRackId = $product->rack_location_id;
@@ -2179,7 +2194,8 @@ class WarehouseController extends Controller
         $q = Product::query()
             ->leftJoinSub($agg, 'sb', 'sb.product_id', '=', 'products.id')
             ->select('products.*', DB::raw('COALESCE(sb.qty_total, 0) as stock_qty'), DB::raw('COALESCE(sb.cost_total, 0) as stock_cost'))
-            ->where('products.product_type', 'product');
+            ->where('products.product_type', 'product')
+            ->notBundle(); // K102a
 
         if ($request->filled('q')) {
             $q->search((string) $request->input('q'));
@@ -2203,6 +2219,7 @@ class WarehouseController extends Controller
             ->leftJoinSub($agg, 'sb', 'sb.product_id', '=', 'products.id')
             ->where('products.product_type', 'product')
             ->whereNull('products.deleted_at') // DB::table tidak menerapkan SoftDeletes; samakan dengan daftar
+            ->whereNotExists(fn ($b) => $b->selectRaw('1')->from('bundles')->whereColumn('bundles.product_id', 'products.id')) // K102a
             ->selectRaw('COUNT(*) as total_products, COALESCE(SUM(sb.qty_total), 0) as total_stock,'
                 . ' COALESCE(SUM(ROUND(COALESCE(sb.cost_total, 0), 2)), 0) as total_cost,'
                 . ' COALESCE(SUM(ROUND(COALESCE(sb.qty_total, 0) * COALESCE(products.price_tier_1, 0), 2)), 0) as total_sell,'
@@ -2252,7 +2269,7 @@ class WarehouseController extends Controller
     {
         $activeWarehouseId = $this->activeWarehouseId();
 
-        $totalProducts = Product::where('product_type', 'product')->count();
+        $totalProducts = Product::where('product_type', 'product')->notBundle()->count(); // K102a
 
         $stockBatchQuery = fn() => $activeWarehouseId
             ? StockBatch::where('warehouse_id', $activeWarehouseId)
@@ -2269,7 +2286,7 @@ class WarehouseController extends Controller
             ->pluck('qty', 'product_id');
 
         // K65: aturan sama dengan Laporan Stok / notifikasi stok rendah (dipantau, min > 0, bukan jasa)
-        $lowStockCount = Product::whereNotIn('product_type', ['service', 'non_inventory'])
+        $lowStockCount = Product::whereNotIn('product_type', ['service', 'non_inventory'])->notBundle() // K102a
             ->where('is_flagged_for_alert', true)
             ->where('min_stock_threshold', '>', 0)
             ->get(['id', 'min_stock_threshold'])
@@ -2344,7 +2361,8 @@ class WarehouseController extends Controller
                 'unitConversions.fromUnit:id,name,abbreviation',
                 'unitConversions.toUnit:id,name,abbreviation',
             ])
-            ->where('product_type', 'product');
+            ->where('product_type', 'product')
+            ->notBundle(); // K102a
 
         if (!empty(trim($query))) {
             $products->search($query);
