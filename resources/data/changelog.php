@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.09',
+        'date' => '2026-12-06',
+        'items' => [
+            'Kasir: tab Bundling di katalog.',
+            'Kasir: paket bundling di bon tampil beserta komponennya (qty dan harga komponen bisa diubah).',
+            'Paket Bundling: tab sendiri (Produk / Jasa / Non-Inventaris / Bundling), tombol Ubah di Daftar Paket Aktif, tampil harga HET dan harga jual, Detail Produk menampilkan daftar komponen; paket tidak lagi muncul di Stock Opname dan tidak bisa punya stok sendiri.',
+            'Stock Opname: HPP satuan otomatis terisi harga HET; template import Data Master diperbaiki.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.08',
         'date' => '2026-12-06',
         'items' => [
