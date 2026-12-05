@@ -143,6 +143,9 @@ class SaleController extends Controller
                     'display_unit_price' => $item->display_unit_price,
                     'discount_amount' => (float) $item->discount_amount,
                     'subtotal' => (float) $item->subtotal,
+                    'bundle_group' => $item->bundle_group, // K102b
+                    'bundle_name' => $item->bundle_name,
+                    'bundle_qty' => $item->bundle_qty !== null ? (float) $item->bundle_qty : null,
                 ];
             });
             return [
@@ -270,6 +273,9 @@ class SaleController extends Controller
                 'display_unit_price' => $i->display_unit_price,
                 'discount_amount' => (float) $i->discount_amount,
                 'subtotal' => (float) $i->subtotal,
+                'bundle_group' => $i->bundle_group, // K102b
+                'bundle_name' => $i->bundle_name,
+                'bundle_qty' => $i->bundle_qty !== null ? (float) $i->bundle_qty : null,
             ])->values(),
         ]);
     }
@@ -343,6 +349,21 @@ class SaleController extends Controller
         ]);
     }
 
+    /** K102b: penanda kelompok paket bundling pada baris komponen (kosong = baris biasa). */
+    private function bundleCols(array $item): array
+    {
+        if (empty($item['bundle_group'])) {
+            return [];
+        }
+
+        return [
+            'bundle_group' => $item['bundle_group'],
+            'bundle_product_id' => $item['bundle_product_id'] ?? null,
+            'bundle_name' => $item['bundle_name'] ?? null,
+            'bundle_qty' => $item['bundle_qty'] ?? null,
+        ];
+    }
+
     private function saleUnitFor(Product $product, array $item, int $index): array
     {
         $unitId = (int) ($item['unit_id'] ?? 0);
@@ -410,6 +431,10 @@ class SaleController extends Controller
             'items.*.price_tier_used' => 'nullable|integer|between:1,4',
             'items.*.is_damaged' => 'nullable|boolean',
             'items.*.note' => 'nullable|string|max:500', // D8: item note
+            'items.*.bundle_group' => 'nullable|string|max:40', // K102b: baris komponen paket bundling
+            'items.*.bundle_product_id' => 'nullable|integer|exists:products,id',
+            'items.*.bundle_name' => 'nullable|string|max:255',
+            'items.*.bundle_qty' => 'nullable|numeric|min:0.0001',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'mode' => 'nullable|in:purchase,install',
@@ -566,7 +591,7 @@ class SaleController extends Controller
                         'tax_amount' => round($itemTaxAmount, 2),
                         'tax_rate' => $itemTaxRate,
                         'sort_order' => $item['sort_order'] ?? $index,
-                    ];
+                    ] + $this->bundleCols($item);
                 }
 
                 // Apply global transaction discount
@@ -1091,6 +1116,10 @@ class SaleController extends Controller
             'items.*.custom_print_name' => 'nullable|string|max:255',
             'items.*.price_tier_used' => 'nullable|integer|between:1,4',
             'items.*.note' => 'nullable|string|max:500',
+            'items.*.bundle_group' => 'nullable|string|max:40', // K102b
+            'items.*.bundle_product_id' => 'nullable|integer|exists:products,id',
+            'items.*.bundle_name' => 'nullable|string|max:255',
+            'items.*.bundle_qty' => 'nullable|numeric|min:0.0001',
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'tax_mode' => 'nullable|in:include,exclude,none',
@@ -1196,7 +1225,7 @@ class SaleController extends Controller
                         'tax_amount' => round($itemTax, 2),
                         'tax_rate' => $itemTaxRate,
                         'sort_order' => $item['sort_order'] ?? $index,
-                    ];
+                    ] + $this->bundleCols($item);
                 }
 
                 $globalDiscount = 0;

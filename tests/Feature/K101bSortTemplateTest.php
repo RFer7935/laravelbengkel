@@ -93,8 +93,9 @@ class K101bSortTemplateTest extends TestCase
     public function test_changelog_has_new_top_entry(): void
     {
         $log = require resource_path('data/changelog.php');
-        $this->assertSame('v2026.12.08', $log[0]['version']);
-        $this->assertSame('2026-12-06', $log[0]['date']);
-        $this->assertContains('Import Stock Opname: tombol Download Template.', $log[0]['items']);
+        // K102b menambah v2026.12.09 di atas; entri v2026.12.08 tetap ada di bawahnya.
+        $entry = collect($log)->firstWhere('version', 'v2026.12.08');
+        $this->assertSame('2026-12-06', $entry['date']);
+        $this->assertContains('Import Stock Opname: tombol Download Template.', $entry['items']);
     }
 }

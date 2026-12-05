@@ -26,6 +26,10 @@ class SaleItem extends Model
         'price_tier_used',
         'is_damaged',
         'sort_order',
+        'bundle_group',
+        'bundle_product_id',
+        'bundle_name',
+        'bundle_qty',
     ];
 
     protected $casts = [

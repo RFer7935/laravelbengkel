@@ -196,6 +196,7 @@
                         <button type="button" role="tab" data-catalog-type="product" onclick="setCatalogType('product')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Produk</button>
                         <button type="button" role="tab" data-catalog-type="service" onclick="setCatalogType('service')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Jasa</button>
                         <button type="button" role="tab" data-catalog-type="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Non-Inventaris</button>
+                        <button type="button" role="tab" data-catalog-type="bundle" onclick="setCatalogType('bundle')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Bundling</button>
                     </div>
 
                     <!-- Category Pills -->
@@ -794,7 +795,7 @@
         let selectedCustomer = null;
         let selectedMechanic = null;
         let selectedCategory = "Semua";
-        let catalogType = "product";         // K100a: tab katalog product | service | non_inventory
+        let catalogType = "product";         // K100a: tab katalog product | service | non_inventory | bundle (K102b)
         let searchQuery = "";
         let catalogPage = 1;                 // halaman katalog aktif (P1)
         const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
@@ -893,9 +894,15 @@
                             || (p.rack_location.entity && p.rack_location.entity.name) || '')
                         : '',
                     // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
-                    stock: (p.saleable_stock !== undefined && p.saleable_stock !== null)
-                        ? (parseFloat(p.saleable_stock) || 0)
-                        : (p.stock || p.total_stock || 0),
+                    // K102b: paket tak punya batch sendiri; "tersedia N paket" = p.stock (hitungan komponen dari API)
+                    stock: p.is_bundle
+                        ? ((p.stock !== undefined && p.stock !== null) ? (parseFloat(p.stock) || 0) : 1e9)
+                        : ((p.saleable_stock !== undefined && p.saleable_stock !== null)
+                            ? (parseFloat(p.saleable_stock) || 0)
+                            : (p.stock || p.total_stock || 0)),
+                    bundleComponents: (p.bundle && Array.isArray(p.bundle.components) ? p.bundle.components : [])
+                        .filter(c => c.component_product)
+                        .map(c => ({ per: parseFloat(c.quantity) || 1, product: mapPosProduct(c.component_product) })),
                     hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
                     stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
                     unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
@@ -932,10 +939,12 @@
         let posCategoryNames = [];
 
         function catalogUrl(page) {
-            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1, product_type: catalogType });
+            // K102b: tab Bundling = hanya paket (bundle=1); tab Produk tanpa paket (bundle=0)
+            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1 });
+            if (catalogType === 'bundle') u.set('bundle', 1);
+            else { u.set('product_type', catalogType); if (catalogType === 'product') u.set('bundle', 0); }
             if (searchQuery) u.set('q', searchQuery);
-            if (selectedCategory === 'Paket Bundling') u.set('bundle', 1);
-            else if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
+            if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
             return '/api/products?' + u;
         }
         function updateCatalogTypeTabs() {
@@ -1150,9 +1159,14 @@
 
             // Baris bon -> keranjang (harga bon lama dipertahankan; stok sebenarnya diperiksa server)
             // K96b: bon dijual per DUS/SET -> keranjang kembali ke satuan jual (qty & harga per satuan itu)
+            const loadedGroups = {}; // K102b: baris komponen paket kembali ke kelompoknya (header muncul lagi)
             cart = (sale.items || []).map(it => {
                 const f = parseFloat(it.unit_factor) > 1 ? parseFloat(it.unit_factor) : 1;
+                const gk = it.bundle_group ? String(it.bundle_group).replace(/[^a-zA-Z0-9_-]/g, '') : '';
+                const bq = parseFloat(it.bundle_qty) || 1;
+                const grp = gk ? (loadedGroups[gk] = loadedGroups[gk] || { key: gk, name: it.bundle_name || 'Paket Bundling', productId: it.bundle_product_id, qty: bq, product: null }) : null;
                 return {
+                    ...(grp ? { bundle: grp, bundlePer: (parseFloat(it.quantity) || 1) / bq, priceEdited: true } : {}),
                     product: Object.assign(mapPosProduct(Object.assign({ sale_units: it.sale_units }, it.product || { id: it.product_id, name: 'Produk' })), { stock: 1e9 }),
                     price: f > 1 ? (parseFloat(it.display_unit_price) || 0) : (parseFloat(it.unit_price) || 0),
                     fixedPrice: true,
@@ -1212,6 +1226,7 @@
                     discount_type: item.discountType || 'fixed',
                     custom_print_name: item.customPrintName || item.product.name,
                     note: item.note || null,
+                    ...bundlePayload(item),
                 })),
                 tax_mode: taxMode,
                 service_taxable: window.posServiceTaxable !== false, // K100a: saklar PPN jasa (item Jasa)
@@ -1635,15 +1650,18 @@
             // K92i D2: di bawah sm (640px) kolom Gambar/Barcode disembunyikan, barcode pindah jadi teks kecil di bawah nama.
             return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}.bon-tbl th,.bon-tbl td{padding:4px 3px !important;font-size:10.5px}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
                 <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
-                <tbody>${rows.map((r, i) => `<tr>
+                <tbody>${(() => { let n = 0; return rows.map(r => r.head
+                    // K102b: kepala paket bundling (Nama Paket | QTY | Harga | Total); komponen di bawahnya menjorok tanpa nomor
+                    ? `<tr style="background:#ecfdf5">${td('', 0, 'bon-lg')}${td(++n)}${td('', 0, 'bon-lg')}${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span><div style="font-size:9px;color:#047857">PAKET BUNDLING</div>`)}${td(fmtQty(r.qty) + ' paket', 1)}${td(rp(r.price), 1)}${td(`<b>${rp(r.total)}</b>`, 1)}</tr>`
+                    : `<tr>
                     ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`, 0, 'bon-lg')}
-                    ${td(i + 1)}
+                    ${td(r.indent ? '' : ++n)}
                     ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
-                    ${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:9px;color:#64748b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
+                    ${td(`<span style="font-weight:bold;word-break:break-word;${r.indent ? 'padding-left:14px;display:inline-block;font-weight:normal' : ''}">${r.indent ? '- ' : ''}${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:9px;color:#64748b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
                     ${td(fmtQty(r.qty) + (r.unit ? ' ' + rcpEsc(r.unit) : ''), 1)}
                     ${td(rp(r.price), 1)}
-                    ${td(`<b>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
-                </tr>`).join('')}</tbody></table>`;
+                    ${td(`<b${r.indent ? ' style="font-weight:normal;color:#475569"' : ''}>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
+                </tr>`).join(''); })()}</tbody></table>`;
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         // K96f: kode rak yang sudah berawalan "Rak" tidak diberi awalan lagi ("Rak B-1", bukan "Rak Rak B-1")
@@ -1739,10 +1757,13 @@
         // screen=true (preview di layar) -> tabel 7 kolom; tanpa flag = struk thermal ringkas (dipakai cetak, jangan diubah).
         function buildSaleReceiptHtml(sale, screen = false) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            const itemsHtml = (sale.items || []).map(item => `
-                <tr><td colspan="2">${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
+            const itemsHtml = saleBonLines(sale.items).map(l => l.head ? `
+                <tr><td colspan="2"><b>PAKET: ${rcpEsc(l.name)}</b></td></tr>
+                <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(l.qty)} paket</td><td class="text-right"><b>${formatRp(l.total)}</b></td></tr>
+            ` : (item => `
+                <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${saleItemQtyLabel(item)} x ${formatRp(item.unit_name ? item.display_unit_price : item.unit_price)}</td><td class="text-right">${formatRp(item.unit_name ? item.display_unit_price * item.display_quantity : item.unit_price * item.quantity)}</td></tr>
-            `).join('');
+            `)(l.item)).join('');
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             return `
                 <div style="text-align:center;margin-bottom:10px">
@@ -1758,11 +1779,12 @@
                     ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
                 </tbody></table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
-                ${screen ? `<div style="overflow-x:auto">${screenBonTable((sale.items || []).map(it => ({
+                ${screen ? `<div style="overflow-x:auto">${screenBonTable(saleBonLines(sale.items).map(l => l.head ? l : (it => ({
+                    indent: l.indent,
                     img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
                     qty: it.unit_name ? it.display_quantity : it.quantity, unit: it.unit_name ? String(it.unit_name).toUpperCase() : '',
                     price: Number(it.unit_name ? it.display_unit_price : it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
-                })))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
+                }))(l.item)))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table style="width:100%;border-collapse:collapse"><tbody>
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
@@ -1970,7 +1992,9 @@
 
         // force=true (ganti tier/pelanggan) = harga hasil ubahan kasir kembali ke harga tier; pindah tab order tidak menghapusnya.
         function recalculateCartPrices(force = false) {
+            repriceBundles(force); // K102b: harga paket dibagi ulang ke komponen menurut tier aktif
             cart.forEach(item => {
+                if (item.bundle) return;
                 if (item.fixedPrice) return; // K92b: baris bon yang diubah memakai harga bon lama (juga saat force)
                 if (item.priceEdited && !force) return; // K92a: harga satuan hasil ubahan kasir
                 item.price = Math.round(getProductPriceForActiveTier(item.product) * cartFactor(item));
@@ -2132,7 +2156,7 @@
             container.innerHTML = "";
             
             // K31: daftar kategori dari server (bukan dari produk yang termuat)
-            const categories = ["Semua", ...posCategoryNames.filter(c => c !== "Paket Bundling"), "Paket Bundling"];
+            const categories = ["Semua", ...posCategoryNames.filter(c => c !== "Paket Bundling")]; // K102b: paket pindah ke tab Bundling
 
             categories.forEach(c => {
                 const btn = document.createElement("button");
@@ -2684,7 +2708,9 @@
             const imgUrl = p.image_url || (hasImg ? p.image_path : placeholderImg);
             const myWh = window.POS_USER_WAREHOUSE_ID;
             const chips = (p.stockByWh || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: myWh && String(w.warehouse_id) === String(myWh) }));
-            const stockLine = p.isService
+            const stockLine = p.isBundle
+                ? (isOutOfStock ? `<span class="font-bold text-rose-600">Komponen habis</span>` : `<span class="font-bold text-emerald-700">${p.stock >= 1e9 ? 'Paket' : 'Tersedia ' + escHtml(p.stock) + ' paket'}</span>`)
+                : p.isService
                 ? `<span class="font-bold text-indigo-600">Jasa</span>`
                 : (isOutOfStock
                     ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>`
@@ -2696,14 +2722,132 @@
             }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
 
+        // K102b: paket bundling masuk keranjang sebagai baris KOMPONEN (tiap komponen = baris biasa) yang dikelompokkan
+        // lewat item.bundle (objek grup bersama: key, name, productId, qty, product). Total paket = jumlah baris komponen.
+        function allocBundlePrices(bundleProduct, comps) {
+            // Harga paket (1 paket) dibagi ke komponen sebanding Harga Jual x qty-per-paket; harga satuan bulat rupiah,
+            // sisa pembulatan ditaruh di komponen terakhir ber-qty 1 (bila ada) agar jumlah = harga paket.
+            const total = Math.max(0, Math.round(getProductPriceForActiveTier(bundleProduct)));
+            let w = comps.map(c => getProductPriceForActiveTier(c.product) * c.per);
+            let sw = w.reduce((a, b) => a + b, 0);
+            if (!(sw > 0)) { w = comps.map(c => c.per); sw = w.reduce((a, b) => a + b, 0); }
+            let absorb = comps.length - 1;
+            for (let i = comps.length - 1; i >= 0; i--) { if (comps[i].per === 1) { absorb = i; break; } }
+            const out = comps.map((c, i) => Math.round(total * w[i] / sw / c.per));
+            const others = comps.reduce((a, c, i) => a + (i === absorb ? 0 : out[i] * c.per), 0);
+            out[absorb] = Math.max(0, Math.round((total - others) / comps[absorb].per));
+            return out;
+        }
+        function bundlePayload(item) {
+            return item.bundle ? { bundle_group: item.bundle.key, bundle_product_id: item.bundle.productId, bundle_name: item.bundle.name, bundle_qty: item.bundle.qty } : {};
+        }
+        function bundleLines(key) { return cart.filter(i => i.bundle && i.bundle.key === key); }
+        function addBundleToCart(product) {
+            const comps = product.bundleComponents || [];
+            if (!comps.length) { showToast('Paket belum punya komponen.'); return; }
+            const existing = cart.find(i => i.bundle && i.bundle.productId === product.id);
+            if (existing) { changeBundleQty(existing.bundle.key, 1); return; }
+            const bad = comps.find(c => !c.product.noStock && c.per > c.product.stock);
+            if (bad) { showToast(`Stok komponen "${bad.product.name}" tidak mencukupi!`); return; }
+            const grp = { key: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: product.name, productId: product.id, qty: 1, product: product };
+            const prices = allocBundlePrices(product, comps);
+            comps.forEach((c, i) => cart.push({ product: c.product, price: prices[i], qty: c.per, bundlePer: c.per, bundle: grp, priceEdited: true, discount: 0, discountType: 'fixed' }));
+            renderCart();
+        }
+        function changeBundleQty(key, d) {
+            const lines = bundleLines(key);
+            if (!lines.length) return;
+            const grp = lines[0].bundle;
+            if (grp.qty + d <= 0) { removeBundle(key); return; }
+            const bad = d > 0 && lines.find(l => !l.product.noStock && (l.qty + d * l.bundlePer) * cartFactor(l) > l.product.stock);
+            if (bad) { showToast(`Stok komponen "${bad.product.name}" tidak mencukupi!`); return; }
+            lines.forEach(l => {
+                l.qty = Math.max(l.bundlePer, l.qty + d * l.bundlePer);
+                if ((l.discountType || 'fixed') !== 'percentage') l.discount = Math.min(l.discount, l.price * l.qty);
+            });
+            grp.qty += d;
+            renderCart();
+        }
+        function removeBundle(key) {
+            const lines = bundleLines(key);
+            for (let i = cart.length - 1; i >= 0; i--) { if (cart[i].bundle && cart[i].bundle.key === key) cart.splice(i, 1); }
+            renderCart();
+            if (lines.length) showToast(`Paket "${lines[0].bundle.name}" dihapus dari keranjang.`);
+        }
+        function bundleTotal(key) { return bundleLines(key).reduce((a, l) => a + itemSubtotalRp(l), 0); }
+        function refreshBundleTotals() {
+            document.querySelectorAll('[data-bundle-total]').forEach(el => {
+                el.textContent = 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(bundleTotal(el.dataset.bundleTotal));
+            });
+        }
+        function bundleHeaderHtml(grp) {
+            const k = escHtml(grp.key);
+            return `<div data-bundle-head="${k}" class="mt-2 py-2 px-2 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-between gap-2 flex-wrap">
+                <div class="min-w-0"><span class="block text-[9px] font-extrabold uppercase tracking-wide text-emerald-700">Paket Bundling</span>
+                    <span class="block text-xs font-extrabold text-slate-800 leading-tight break-words">${escHtml(grp.name)}</span></div>
+                <div class="flex items-center gap-2 shrink-0 ml-auto">
+                    <div class="flex items-center border border-emerald-200 rounded-full p-0.5 bg-white select-none">
+                        <button type="button" onclick="changeBundleQty('${k}', -1)" aria-label="Kurangi paket" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">-</button>
+                        <span data-bundle-qty="${k}" class="w-8 text-center text-[10px] font-bold text-slate-800">${fmtQty(grp.qty)}</span>
+                        <button type="button" onclick="changeBundleQty('${k}', 1)" aria-label="Tambah paket" class="w-5 h-5 max-lg:w-8 max-lg:h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 text-[10px] font-bold">+</button>
+                    </div>
+                    <span data-bundle-total="${k}" class="text-xs font-extrabold text-emerald-800 tracking-tight">Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(bundleTotal(grp.key))}</span>
+                    <button type="button" onclick="removeBundle('${k}')" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px] max-lg:min-h-8 max-lg:px-2">Hapus paket</button>
+                </div></div>`;
+        }
+        function repriceBundles(force) {
+            const done = new Set();
+            cart.forEach(i => {
+                if (!i.bundle || done.has(i.bundle.key) || !i.bundle.product) return;
+                done.add(i.bundle.key);
+                const lines = bundleLines(i.bundle.key);
+                if (!force && lines.some(l => l.manualPrice)) return;
+                const prices = allocBundlePrices(i.bundle.product, lines.map(l => ({ product: l.product, per: l.bundlePer })));
+                lines.forEach((l, n) => { l.price = prices[n]; l.manualPrice = false; });
+            });
+        }
+        // Bon (layar) per baris: kepala paket + komponen menjorok; baris biasa apa adanya.
+        function cartBonRows() {
+            const out = [], seen = new Set();
+            cart.forEach(item => {
+                if (item.bundle && !seen.has(item.bundle.key)) {
+                    seen.add(item.bundle.key);
+                    const t = bundleTotal(item.bundle.key);
+                    out.push({ head: true, name: item.bundle.name, qty: item.bundle.qty, price: item.bundle.qty > 0 ? t / item.bundle.qty : t, total: t });
+                }
+                out.push({
+                    indent: !!item.bundle,
+                    img: item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : ''),
+                    barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty, unit: cartFactor(item) > 1 ? String(item.unitName || '').toUpperCase() : '',
+                    price: item.price, discount: itemDiscountRp(item), total: itemSubtotalRp(item),
+                });
+            });
+            return out;
+        }
+        // Sama untuk baris bon tersimpan (sale.items): kepala di baris pertama tiap bundle_group.
+        function saleBonLines(items) {
+            const tot = {}, seen = new Set(), out = [];
+            (items || []).forEach(it => { if (it.bundle_group) tot[it.bundle_group] = (tot[it.bundle_group] || 0) + (Number(it.subtotal) || 0); });
+            (items || []).forEach(it => {
+                if (it.bundle_group && !seen.has(it.bundle_group)) {
+                    seen.add(it.bundle_group);
+                    const q = Number(it.bundle_qty) || 1;
+                    out.push({ head: true, name: it.bundle_name || 'Paket Bundling', qty: q, price: tot[it.bundle_group] / q, total: tot[it.bundle_group] });
+                }
+                out.push({ item: it, indent: !!it.bundle_group });
+            });
+            return out;
+        }
+
         function addToCart(product) {
+            if (product.isBundle) { addBundleToCart(product); return; } // K102b
             // K51: jasa = baris keranjang biasa tanpa batas stok
             if (!product.noStock && product.stock <= 0) {
                 showToast("Stok produk habis!");
                 return;
             }
             
-            const existing = cart.find(item => item.product.id === product.id);
+            const existing = cart.find(item => !item.bundle && item.product.id === product.id);
             if (existing) {
                 if (!product.noStock && (existing.qty + 1) * cartFactor(existing) > product.stock) {
                     showToast("Stok tidak mencukupi!");
@@ -2762,7 +2906,8 @@
                 const customName = item.customPrintName || item.product.name;
                 const itemSubtotal = (item.price * item.qty) - itemDiscountRp(item);
                 const div = document.createElement("div");
-                div.className = "flex flex-col py-3 border-b border-slate-50 space-y-2";
+                div.className = "flex flex-col py-3 border-b border-slate-50 space-y-2" + (item.bundle ? " ml-3 pl-2 border-l-2 border-l-emerald-200" : "");
+                if (item.bundle && !cart.slice(0, index).some(x => x.bundle === item.bundle)) container.insertAdjacentHTML('beforeend', bundleHeaderHtml(item.bundle)); // K102b
                 
                 div.innerHTML = `
                     <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -2824,8 +2969,8 @@
                                 class="w-full max-w-[150px] max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] focus:outline-none focus:border-emerald-600 focus:bg-white">
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="moveCartItemUp(${index})" title="Pindah Atas" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▲</button>
-                            <button onclick="moveCartItemDown(${index})" title="Pindah Bawah" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▼</button>
+                            ${item.bundle ? '' : `<button onclick="moveCartItemUp(${index})" title="Pindah Atas" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▲</button>
+                            <button onclick="moveCartItemDown(${index})" title="Pindah Bawah" class="text-slate-400 hover:text-slate-700 font-bold text-[10px] px-1 max-lg:min-h-8 max-lg:min-w-8">▼</button>`}
                             <button onclick="removeFromCart(${index})" class="text-rose-600 hover:text-rose-800 font-semibold text-[10px] max-lg:min-h-8 max-lg:px-2">
                                 Hapus
                             </button>
@@ -2880,6 +3025,7 @@
             const item = cart[index];
             item.price = Math.max(0, parseFloat(input.value) || 0);
             item.priceEdited = true;
+            if (item.bundle) item.manualPrice = true; // K102b: harga komponen diubah kasir -> ganti tier tak menimpa
             if ((item.discountType || 'fixed') !== 'percentage' && item.discount > item.price * item.qty) {
                 item.discount = item.price * item.qty;
                 const d = document.querySelector(`[data-cart-discount="${index}"]`);
@@ -3176,6 +3322,7 @@
         }
 
         function updateTotals() {
+            refreshBundleTotals(); // K102b
             schedulePkpPreview();
             const { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceTax } = hitungTotal();
             const formatRp = val => new Intl.NumberFormat('id-ID', {
@@ -3267,20 +3414,25 @@
                 style: 'currency', currency: 'IDR', minimumFractionDigits: 0
             }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
 
-            document.getElementById("rec-items-screen").innerHTML = screenBonTable(cart.map(item => ({
-                img: item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : ''),
-                barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty, unit: cartFactor(item) > 1 ? String(item.unitName || '').toUpperCase() : '',
-                price: item.price, discount: itemDiscountRp(item), total: itemSubtotalRp(item),
-            })));
+            document.getElementById("rec-items-screen").innerHTML = screenBonTable(cartBonRows());
 
+            const seenBundles = new Set();
             cart.forEach(item => {
+                if (item.bundle && !seenBundles.has(item.bundle.key)) { // K102b: kepala paket (struktur sama: top[name,total] + sub[qty])
+                    seenBundles.add(item.bundle.key);
+                    const hrow = document.createElement("div");
+                    hrow.className = "space-y-0.5";
+                    hrow.innerHTML = `<div class="flex justify-between font-bold text-slate-800"><span>PAKET: ${escHtml(item.bundle.name)}</span><span>${formatRp(bundleTotal(item.bundle.key))}</span></div>
+                        <div class="flex justify-between text-[10px] text-slate-500"><span>${fmtQty(item.bundle.qty)} paket</span></div>`;
+                    itemsList.appendChild(hrow);
+                }
                 const itemSub = (item.price * item.qty) - itemDiscountRp(item);
 
                 const row = document.createElement("div");
                 row.className = "space-y-0.5";
                 row.innerHTML = `
                     <div class="flex justify-between font-bold text-slate-800">
-                        <span>${item.customPrintName || item.product.name}</span>
+                        <span>${item.bundle ? '&nbsp;&nbsp;- ' : ''}${item.customPrintName || item.product.name}</span>
                         <span>${formatRp(itemSub)}</span>
                     </div>
                     <div class="flex justify-between text-[10px] text-slate-500">
@@ -3444,6 +3596,7 @@
                 note: item.note || null,
                 // K92a: kirim harga hanya bila kasir mengubahnya; selain itu server memakai harga tier
                 ...(item.priceEdited ? { unit_price: item.price } : {}),
+                ...bundlePayload(item),
             }));
 
             const payload = {

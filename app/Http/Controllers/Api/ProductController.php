@@ -52,8 +52,9 @@ class ProductController extends Controller
             $query->whereHas('category', fn ($c) => $c->where('name', $request->input('category')));
         }
 
-        if ($request->boolean('bundle')) {
-            $query->whereHas('bundle');
+        // bundle=1 hanya paket bundling; bundle=0 (K102b: tab Produk kasir) tanpa paket.
+        if ($request->has('bundle')) {
+            $request->boolean('bundle') ? $query->whereHas('bundle') : $query->whereDoesntHave('bundle');
         }
 
         if ($request->filled('q')) {
