@@ -137,7 +137,9 @@ class ReceivingEditController extends Controller
                 $totalPrice = $subtotal * (1 - $d[0] / 100) * (1 - $d[1] / 100) * (1 - $d[2] / 100) * (1 - $d[3] / 100);
 
                 $batch = $existingId ? $batchOf[$existingId] : null;
-                if ($existingId && !$batch) {
+                // K98a: item Non-Inventaris memang tidak punya batch stok.
+                $wasNonInv = $existingId && Product::withTrashed()->whereKey($oldItems[$existingId]->product_id)->value('product_type') === Product::TYPE_NON_INVENTORY;
+                if ($existingId && !$batch && !$wasNonInv) {
                     $this->fail('Stok batch untuk "' . $product->name . '" tidak ditemukan; bon ini tidak bisa diubah.');
                 }
                 if ($batch) {
@@ -233,7 +235,10 @@ class ReceivingEditController extends Controller
                 }
                 $persediaanSum += $base * $unitCost;
 
+                $isNonInv = $r['product']->isNonInventory();
                 $itemFields = [
+                    // K98a: unit_cost item hanya terisi untuk Non-Inventaris (dasar jurnal 5-1310) pada bon yang sudah datang
+                    'unit_cost' => $isNonInv ? $unitCost : null,
                     'product_id' => $r['product']->id, 'quantity' => $r['qty'], 'unit_id' => $r['unit_id'],
                     'quantity_in_base_unit' => $base, 'purchase_price' => $r['price'],
                     'discount_percent' => $r['d'][0], 'second_discount_percent' => $r['d'][1],
@@ -250,7 +255,28 @@ class ReceivingEditController extends Controller
                     'unit_id' => $r['product']->base_unit_id ?? $r['unit_id'],
                 ];
 
-                if ($r['existing']) {
+                if ($isNonInv) {
+                    // K98a: tanpa batch stok; batch lama (bila item dulu barang stok dan belum terpakai) dibuang.
+                    if ($r['existing']) {
+                        $r['existing']->update($itemFields);
+                        $r['batch']?->delete();
+                    } else {
+                        GoodsReceivingItem::create($itemFields + ['receiving_id' => $receiving->id]);
+                    }
+                    if (! $r['product']->owner_entity_id) {
+                        $r['product']->update(['owner_entity_id' => $entityId]);
+                    }
+                    continue;
+                }
+
+                if ($r['existing'] && ! $r['batch']) {
+                    // K98a: item dulu Non-Inventaris, kini barang stok: buat batch baru.
+                    $r['existing']->update($itemFields);
+                    app(ReceivingArrivalService::class)->stockIn(
+                        $receiving, $r['product']->id, $base, $unitCost, $r['price'] / $r['factor'],
+                        $r['discount_amount'], $batchFields['unit_id'], null
+                    );
+                } elseif ($r['existing']) {
                     $r['existing']->update($itemFields);
                     $b = $r['batch'];
                     // remaining ikut selisih qty (yang sudah terpakai tetap terpakai)

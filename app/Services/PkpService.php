@@ -62,11 +62,15 @@ class PkpService
         $sim = $this->fifo->simulate($lines, $credit, $lock);
         $out = [];
         foreach ($lines as $i => $line) {
-            $isService = Product::whereKey($line['product_id'])->value('product_type') === 'service';
+            $product = Product::find($line['product_id']);
+            $isService = $product?->product_type === 'service';
             $by = $sim[$i] ?? [];
             $total = array_sum($by);
             if ($isService) {
                 $out[$i] = $svc;
+            } elseif ($product?->isNonInventory()) {
+                // K98a: bagian PPN mengikuti flag PKP pemilik barang Non-Inventaris (kosong = ABC)
+                $out[$i] = $this->goodsPkp($product->owner_entity_id ? (int) $product->owner_entity_id : null) ? 1.0 : 0.0;
             } elseif ($total <= 0) {
                 $out[$i] = $this->goodsPkp(null) ? 1.0 : 0.0;
             } else {

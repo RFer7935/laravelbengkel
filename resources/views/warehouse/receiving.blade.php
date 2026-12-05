@@ -526,13 +526,14 @@
                         <tbody class="divide-y divide-slate-50">
                             ${data.items.map(item => `
                                 <tr>
-                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}</td>
+                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}${item.non_inventory ? ' <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">Non-inventaris</span>' : ''}</td>
                                     <td class="px-4 py-3 text-slate-500 font-mono">${item.sku ?? '-'}</td>
                                     <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
                                     <td class="px-4 py-3 text-center">
                                         <input type="number" min="0" max="${item.quantity_remaining ?? 0}" value="0"
                                             data-batch-id="${item.batch_id}"
-                                            data-stock-batch-id="${item.batch_id}"
+                                            data-stock-batch-id="${item.non_inventory ? '' : item.batch_id}"
+                                            data-receiving-item-id="${item.non_inventory ? item.id : ''}"
                                             class="retur_qty_input w-20 mx-auto bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center focus:outline-none focus:border-emerald-600">
                                     </td>
                                     <td class="px-4 py-3">
@@ -570,13 +571,12 @@
             qtyInputs.forEach(inp => {
                 const qty = parseFloat(inp.value) || 0;
                 const batchId = inp.getAttribute('data-stock-batch-id');
+                const itemId = inp.getAttribute('data-receiving-item-id'); // K98a: Non-Inventaris tanpa batch
                 const reason = inp.closest('tr').querySelector('.retur_reason_input').value || '';
-                if (qty > 0 && batchId) {
-                    items.push({
-                        stock_batch_id: parseInt(batchId),
-                        quantity: qty,
-                        reason: reason,
-                    });
+                if (qty > 0 && (batchId || itemId)) {
+                    items.push(batchId
+                        ? { stock_batch_id: parseInt(batchId), quantity: qty, reason: reason }
+                        : { receiving_item_id: parseInt(itemId), quantity: qty, reason: reason });
                 }
             });
 

@@ -322,7 +322,14 @@
                                 <select id="prod-type" required onchange="toggleProdType()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                                     <option value="product">Barang</option>
                                     <option value="service">Jasa</option>
+                                    <option value="non_inventory">Non-Inventaris</option>
                                 </select>
+                                <!-- K98a: pemilik NPWP barang Non-Inventaris (baut, mur, skrup); kosong = bon masuk terakhir, lalu MSY -->
+                                <div id="prod-owner-wrap" class="hidden mt-3">
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Pemilik Barang (Entitas)</label>
+                                    <select id="prod-owner" data-searchable class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all"></select>
+                                    <p class="mt-1 text-[11px] text-slate-400">Barang Non-Inventaris dijual tanpa cek stok. Hasil penjualannya masuk ke pemilik ini.</p>
+                                </div>
                             </div>
                             <!-- Kategori -->
                             <div>
@@ -2355,7 +2362,7 @@
                 const jenisItem = p.category?.name || '-';
                 const catId = p.category?.id ?? p.category_id ?? '';
                 const stockVal = p.total_stock != null ? p.total_stock : (p.stock != null ? p.stock : 0);
-                const stockStr = stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-');
+                const stockStr = p.product_type === 'non_inventory' ? '-' : (stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-')); // K98a
                 const stockColor = stockVal > 10 ? 'text-emerald-600' : (stockVal > 0 ? 'text-amber-600' : 'text-rose-600');
                 const productType = p.product_type || 'product';
                 const hppMethod = p.hpp_method || 'lifo';
@@ -2419,7 +2426,7 @@
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${rpVal(p.price_tier_1)}">${rpCell(p.price_tier_1)}</td>
                     ${tierCells}
                     <!-- 10. Tipe Item -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : 'Barang'}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : (productType === 'non_inventory' ? '<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Non-inventaris</span>' : 'Barang')}</td>
                     <!-- 11. Sistem HPP -->
                     <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>LIFO</td>
                     <!-- 12. Stok Minimum -->
@@ -2646,6 +2653,7 @@
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, price: p.price_tier_1,
                     isService: p.product_type === 'service',
+                    isNonInventory: p.product_type === 'non_inventory', // K98a
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
                 }) + `
@@ -2732,8 +2740,26 @@
 
         // K51: jasa tidak punya stok -> sembunyikan rak/stok minimum
         function toggleProdType() {
-            const jasa = document.getElementById('prod-type').value === 'service';
-            document.querySelectorAll('.prod-stock-only').forEach(el => el.classList.toggle('hidden', jasa));
+            const type = document.getElementById('prod-type').value;
+            document.querySelectorAll('.prod-stock-only').forEach(el => el.classList.toggle('hidden', type !== 'product'));
+            document.getElementById('prod-owner-wrap').classList.toggle('hidden', type !== 'non_inventory');
+            if (type === 'non_inventory') loadOwnerOptions();
+        }
+
+        // K98a: pilihan pemilik = entitas bertipe owner; kosong = biarkan server memilih (bon terakhir, lalu MSY)
+        let ownerOptionsLoaded = false;
+        async function loadOwnerOptions() {
+            const sel = document.getElementById('prod-owner');
+            if (!ownerOptionsLoaded) {
+                try {
+                    const list = await (await fetch('/api/entities/bookable', { headers: { 'Accept': 'application/json' } })).json();
+                    const keep = sel.value;
+                    sel.innerHTML = '<option value="">Otomatis (bon masuk terakhir / MSY)</option>' + list.filter(e => e.kind === 'owner')
+                        .map(e => `<option value="${e.id}">${escapeHtml(e.code)} - ${escapeHtml(e.name)}</option>`).join('');
+                    sel.value = keep;
+                    ownerOptionsLoaded = true;
+                } catch (e) { /* biarkan Otomatis */ }
+            }
         }
 
         async function editProduct(id) {
@@ -2785,8 +2811,10 @@
             }
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
-            document.getElementById('prod-type').value = p.product_type === 'service' ? 'service' : 'product';
+            document.getElementById('prod-type').value = ['service', 'non_inventory'].includes(p.product_type) ? p.product_type : 'product';
             toggleProdType();
+            await loadOwnerOptions();
+            document.getElementById('prod-owner').value = p.owner_entity_id || '';
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -2874,7 +2902,7 @@
             }
 
             const productType = document.getElementById('prod-type').value;
-            const isJasa = productType === 'service';
+            const isJasa = productType !== 'product'; // jasa & Non-Inventaris: tanpa rak/stok minimum
 
             const body = {
                 name,
@@ -2886,6 +2914,7 @@
                 // kolom rak lama (satu per produk) tetap diisi dari rak pertama agar layar lain tidak kosong
                 rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
+                owner_entity_id: productType === 'non_inventory' ? (parseInt(document.getElementById('prod-owner').value) || null) : null,
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2) || 0, // K39: tier nonaktif boleh kosong
                 price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong

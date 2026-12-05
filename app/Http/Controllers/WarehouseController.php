@@ -157,13 +157,14 @@ class WarehouseController extends Controller
 
         $products = Product::select([
             'id', 'name', 'sku', 'base_unit_id', 'rack_location_id', 'brand_id', 'price_tier_1', 'het_price',
-            'hpp_encrypted',
+            'hpp_encrypted', 'product_type',
             DB::raw('(SELECT unit_cost FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_unit_cost'),
             DB::raw('(SELECT purchase_price FROM stock_batches WHERE product_id = products.id ORDER BY received_at DESC, id DESC LIMIT 1) AS last_batch_price'),
             DB::raw('(SELECT purchase_price FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_price'),
             DB::raw('(SELECT unit_id FROM goods_receiving_items WHERE product_id = products.id ORDER BY id DESC LIMIT 1) AS last_purchase_unit_id'),
         ])
-            ->where('product_type', 'product')
+            // K98a: hanya layar Tambah Bon (include_non_inventory=1) yang boleh memilih barang Non-Inventaris
+            ->whereIn('product_type', $request->boolean('include_non_inventory') ? ['product', 'non_inventory'] : ['product'])
             ->with('baseUnit:id,name,abbreviation')
             ->with('rackLocation:id,code')
             ->with('brand:id,name')
@@ -260,6 +261,7 @@ class WarehouseController extends Controller
                     'brand'            => $p->brand?->name ?? '-',
                     'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                     'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
+                    'product_type'     => $p->product_type,
                     // K58: surplus opname butuh HPP satuan hanya bila belum ada biaya sama sekali (nilai HPP tidak dikirim).
                     'needs_cost'       => (float) $p->last_unit_cost <= 0 && (float) $p->last_batch_price <= 0 && (float) ($p->hpp ?? 0) <= 0,
                     'price'            => (float) ($p->price_tier_1 ?? 0),
@@ -504,12 +506,15 @@ class WarehouseController extends Controller
                     'discount_amount'            => $item['discount_amount'],
                     'total_price'                => round($totalPrice, 2),
                     'sort_order'                 => $item['sort_order'],
-                    'unit_cost'                  => $inTransit ? $unitCost : null,
+                    // K98a: Non-Inventaris menyimpan unit_cost selalu (dasar jurnal 5-1310), tanpa batch stok.
+                    'unit_cost'                  => ($inTransit || $products[$item['product_id']]->isNonInventory()) ? $unitCost : null,
                     'rack_location_id'           => $inTransit ? ($item['rack_location_id'] ?? null) : null,
                 ]);
 
                 // CBD (in_transit): stok belum masuk; biaya & rak disimpan di item untuk saat barang datang.
-                if (! $inTransit) {
+                if ($products[$item['product_id']]->isNonInventory()) {
+                    $this->claimNonInventoryOwner($products[$item['product_id']], $entityId);
+                } elseif (! $inTransit) {
                     app(ReceivingArrivalService::class)->stockIn(
                         $receiving, $item['product_id'], $baseQty, $unitCost,
                         $item['purchase_price'] / $factor, $item['discount_amount'],
@@ -563,6 +568,22 @@ class WarehouseController extends Controller
             DB::rollBack();
             Log::error('storeReceiving: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /** K98a: barang Non-Inventaris tidak punya stok; opname/penyesuaian/item masuk-keluar-transfer ditolak (422). */
+    private function assertStocked(?Product $product): void
+    {
+        if ($product?->isNonInventory()) {
+            throw ValidationException::withMessages(['stock' => "'{$product->name}' adalah barang Non-Inventaris (tanpa stok)."]);
+        }
+    }
+
+    /** K98a: bon masuk pertama sebuah barang Non-Inventaris tanpa pemilik menetapkan Entitas Faktur sebagai pemiliknya. */
+    private function claimNonInventoryOwner(Product $product, int $entityId): void
+    {
+        if (! $product->owner_entity_id) {
+            $product->update(['owner_entity_id' => $entityId]);
         }
     }
 
@@ -773,12 +794,14 @@ class WarehouseController extends Controller
                     'order_qty'             => $item['order_qty'],
                     'type'                  => $item['type'],
                     'sort_order'            => $item['sort_order'],
-                    'unit_cost'             => $inTransit ? $unitCost : null,
+                    'unit_cost'             => ($inTransit || $products[$item['product_id']]->isNonInventory()) ? $unitCost : null,
                     'rack_location_id'      => $inTransit ? ($item['rack_location_id'] ?? null) : null,
                 ]);
 
                 // CBD (in_transit): stok belum masuk; biaya & rak disimpan di item untuk saat barang datang.
-                if (! $inTransit) {
+                if ($products[$item['product_id']]->isNonInventory()) {
+                    $this->claimNonInventoryOwner($products[$item['product_id']], $entityId);
+                } elseif (! $inTransit) {
                     app(ReceivingArrivalService::class)->stockIn(
                         $receiving, $item['product_id'], $baseQty, $unitCost,
                         $item['purchase_price'] / $factor, $item['discount_amount'],
@@ -842,7 +865,8 @@ class WarehouseController extends Controller
             'receipt_number'     => 'required|string',
             'receiving_id'       => 'required|exists:goods_receivings,id',
             'items'              => 'required|array|min:1',
-            'items.*.stock_batch_id'   => 'required|exists:stock_batches,id',
+            'items.*.stock_batch_id'   => 'required_without:items.*.receiving_item_id|nullable|exists:stock_batches,id',
+            'items.*.receiving_item_id' => 'nullable|exists:goods_receiving_items,id', // K98a: barang Non-Inventaris (tanpa batch)
             'items.*.quantity'           => 'required|numeric|min:0.0001',
             'items.*.reason'             => 'nullable|string|max:500',
             'notes'              => 'nullable|string|max:1000',
@@ -876,6 +900,24 @@ class WarehouseController extends Controller
             $validatedItems = [];
 
             foreach ($request->items as $item) {
+                // K98a: baris Non-Inventaris diretur lewat item bon, tanpa batch/stok; nilai = unit_cost item.
+                if (empty($item['stock_batch_id'])) {
+                    $ri = GoodsReceivingItem::where('receiving_id', $receiving->id)->findOrFail($item['receiving_item_id']);
+                    if (! $ri->product?->isNonInventory()) {
+                        return response()->json(['success' => false, 'message' => 'Barang ini punya stok; pilih lewat batch stok.'], 422);
+                    }
+                    $qty = (float) $item['quantity'];
+                    $left = (float) $ri->quantity_in_base_unit - (float) GoodsReturnItem::where('receiving_item_id', $ri->id)->sum('quantity');
+                    if ($qty > $left + 0.0001) {
+                        return response()->json(['success' => false, 'message' => 'Kuantitas retur melebihi sisa yang belum diretur untuk ' . $ri->product->name . '.'], 422);
+                    }
+                    $unitCost = round((float) $ri->unit_cost, 2);
+                    $totalReturnValue += $qty * $unitCost;
+                    $validatedItems[] = ['batch' => null, 'receiving_item' => $ri, 'product_id' => $ri->product_id,
+                        'quantity' => $qty, 'unit_cost' => $unitCost, 'reason' => $item['reason'] ?? null];
+                    continue;
+                }
+
                 $batch = StockBatch::findOrFail($item['stock_batch_id']);
 
                 // Batch must belong to the receiving
@@ -933,6 +975,19 @@ class WarehouseController extends Controller
             // Create return items and reduce batch stock
             foreach ($validatedItems as $item) {
                 $batch = $item['batch'];
+
+                if (! $batch) { // K98a: Non-Inventaris, tanpa batch & log stok
+                    GoodsReturnItem::create([
+                        'goods_return_id'   => $return->id,
+                        'receiving_item_id' => $item['receiving_item']->id,
+                        'stock_batch_id'    => null,
+                        'product_id'        => $item['product_id'],
+                        'quantity'          => $item['quantity'],
+                        'unit_cost'         => $item['unit_cost'],
+                        'reason'            => $item['reason'],
+                    ]);
+                    continue;
+                }
 
                 // Try to find the source GoodsReceivingItem (1:1 by receiving + product).
                 // Nullable karena pencocokan bisa ambigu bila ada banyak item product yang sama.
@@ -1034,7 +1089,11 @@ class WarehouseController extends Controller
                     ->where('product_id', $item->product_id)
                     ->first();
 
+                $ni = (bool) $item->product?->isNonInventory(); // K98a: tanpa batch; sisa retur = qty bon - yang sudah diretur
+                $niLeft = $ni ? max(0.0, (float) $item->quantity_in_base_unit - (float) GoodsReturnItem::where('receiving_item_id', $item->id)->sum('quantity')) : null;
+
                 return [
+                    'non_inventory'           => $ni,
                     'id'                      => $item->id,
                     'product_id'              => $item->product_id,
                     'product_name'            => $item->product?->name ?? '-',
@@ -1052,10 +1111,10 @@ class WarehouseController extends Controller
                     'discount_amount'         => (float) ($item->discount_amount ?? 0),
                     'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
                     'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
-                    'quantity_remaining'      => $batch ? (float) $batch->quantity_remaining : (float) $item->quantity,
+                    'quantity_remaining'      => $ni ? $niLeft : ($batch ? (float) $batch->quantity_remaining : (float) $item->quantity),
                     'batch_code'              => $batch?->batch_code,
                     'batch_id'                => $batch?->id,
-                    'unit_cost'               => $batch ? (float) ($batch->unit_cost ?? $batch->purchase_price) : (float) $item->purchase_price,
+                    'unit_cost'               => $ni ? (float) $item->unit_cost : ($batch ? (float) ($batch->unit_cost ?? $batch->purchase_price) : (float) $item->purchase_price),
                 ];
             });
 
@@ -1104,6 +1163,10 @@ class WarehouseController extends Controller
             'fourth_discount_percent'  => 'nullable|numeric|min:0|max:100',
             'batch_code'               => 'nullable|string|max:255',
         ]);
+
+        if ($item->product?->isNonInventory()) { // K98a
+            return response()->json(['success' => false, 'message' => 'Barang Non-Inventaris tidak punya stok. Ubah jumlah/harganya lewat Ubah Bon.'], 422);
+        }
 
         $batch = StockBatch::where('receiving_id', $item->receiving_id)
             ->where('product_id', $item->product_id)
@@ -1411,8 +1474,9 @@ class WarehouseController extends Controller
                 $actualStock = (float) $stockRaw;
 
                 // Find product by SKU or Barcode
-                $product = Product::where('sku', $code)
-                    ->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code))
+                // K98a: barang Non-Inventaris tidak ikut opname
+                $product = Product::where('product_type', '!=', 'non_inventory')
+                    ->where(fn ($w) => $w->where('sku', $code)->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code)))
                     ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
                     ->first();
 
@@ -1595,6 +1659,7 @@ class WarehouseController extends Controller
 
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
+                $this->assertStocked($product);
                 $oldStock = $warehouseId
                     ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
                     : (float) $product->total_stock;
@@ -2094,7 +2159,7 @@ class WarehouseController extends Controller
             ->pluck('qty', 'product_id');
 
         // K65: aturan sama dengan Laporan Stok / notifikasi stok rendah (dipantau, min > 0, bukan jasa)
-        $lowStockCount = Product::where('product_type', '!=', 'service')
+        $lowStockCount = Product::whereNotIn('product_type', ['service', 'non_inventory'])
             ->where('is_flagged_for_alert', true)
             ->where('min_stock_threshold', '>', 0)
             ->get(['id', 'min_stock_threshold'])
@@ -2369,6 +2434,7 @@ class WarehouseController extends Controller
             DB::beginTransaction();
             $user = Auth::user();
             $product = Product::findOrFail($request->product_id);
+            $this->assertStocked($product);
             $qty = (float) $request->quantity;
 
             $result = match ($request->type) {
@@ -2475,6 +2541,7 @@ class WarehouseController extends Controller
 
             $user     = Auth::user();
             $product  = Product::findOrFail($request->product_id);
+            $this->assertStocked($product);
             $newStock = (float) $request->stock;
 
             // Mode is decided by presence of a value in the REQUEST, not by the
@@ -3044,7 +3111,13 @@ class WarehouseController extends Controller
                     $product->category_id   = $categoryId;
                     $product->brand_id      = $brandId;
                     $product->name          = $first['nama_item'] ?: $sku;
+                    if ($first['tipe_item'] === 'non_inventory' && $product->product_type !== 'non_inventory' && (float) $product->total_stock > 0) {
+                        throw new \RuntimeException("Stok '{$product->name}' masih ada; nolkan lewat Stok Opname dulu sebelum diubah ke Non-Inventaris.");
+                    }
                     $product->product_type  = $first['tipe_item'];
+                    // K98a: pemilik hanya untuk Non-Inventaris (kosong = bon masuk terakhir, lalu MSY)
+                    $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
+                        ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
                     $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
@@ -3063,6 +3136,7 @@ class WarehouseController extends Controller
                         'category_id'        => $categoryId,
                         'brand_id'           => $brandId,
                         'product_type'       => $first['tipe_item'],
+                        'owner_entity_id'    => $first['tipe_item'] === 'non_inventory' ? \App\Models\Product::defaultOwnerEntityId(null) : null,
                         'hpp_method'         => 'lifo',
                         'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
@@ -3192,7 +3266,7 @@ class WarehouseController extends Controller
 
                 // K36: stok awal per gudang lewat jalur "Item Masuk" yang sama; sekali saja (gudang yang sudah punya batch dilewati)
                 foreach (($first['stok_awal'] ?? []) as $code => $qty) {
-                    if ($first['tipe_item'] === 'service') break; // K51: jasa tidak punya stok
+                    if ($first['tipe_item'] !== 'product') break; // K51: jasa tidak punya stok; K98a: Non-Inventaris juga
                     if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
                     if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
                         $stats['stok_awal_dilewati']++;
@@ -3493,7 +3567,9 @@ class WarehouseController extends Controller
 
             $tipeItem = strtolower(trim((string) $this->val($row, $idx, 'tipe_item')));
             // K51: iPOS SRV = jasa; INV/BARANG/PRODUK/kosong/lainnya = barang
-            $tipeItem = in_array($tipeItem, ['srv', 'jasa', 'service'], true) ? 'service' : 'product';
+            // K98a: "Non Inventaris" / "Non-Inventaris" / non_inventory = barang tanpa stok
+            $tipeItem = in_array($tipeItem, ['srv', 'jasa', 'service'], true) ? 'service'
+                : (in_array(preg_replace('/[\s_-]+/', '', $tipeItem), ['noninventaris', 'noninventory'], true) ? 'non_inventory' : 'product');
 
             $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
             if ($sistemHpp === '') {
@@ -4049,7 +4125,7 @@ class WarehouseController extends Controller
                 }
             }
             foreach (($f['stok_awal'] ?? []) as $c => $q) {
-                if ($f['tipe_item'] === 'service') break; // K51: jasa tanpa stok
+                if ($f['tipe_item'] !== 'product') break; // K51: jasa tanpa stok; K98a: Non-Inventaris juga
                 if ($q !== null && $q > 0 && isset($whs[$c])) {
                     $stokBaris++;
                     $stokWanted[$sku][] = $whs[$c]->id;

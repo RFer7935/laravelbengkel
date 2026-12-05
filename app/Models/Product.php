@@ -23,7 +23,7 @@ class Product extends Model
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
         'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path',
-        'hpp_method', 'is_sellable', 'het_price',
+        'hpp_method', 'is_sellable', 'het_price', 'owner_entity_id',
     ];
 
     protected $casts = [
@@ -38,6 +38,24 @@ class Product extends Model
         'is_sellable' => 'boolean',
         'hpp_method' => 'string',
     ];
+
+    public const TYPE_NON_INVENTORY = 'non_inventory'; // K98a: baut/mur/skrup, stok tidak dilacak
+
+    public function isNonInventory(): bool
+    {
+        return $this->product_type === self::TYPE_NON_INVENTORY;
+    }
+
+    /** K98a: pemilik default barang Non-Inventaris = Entitas Faktur bon masuk terakhir produk ini, kalau belum ada MSY. */
+    public static function defaultOwnerEntityId(?int $productId): ?int
+    {
+        $fromBon = $productId
+            ? GoodsReceiving::whereIn('id', GoodsReceivingItem::where('product_id', $productId)->select('receiving_id'))
+                ->orderByDesc('received_date')->orderByDesc('id')->value('entity_id')
+            : null;
+
+        return $fromBon ?: Entity::where('code', 'MSY')->value('id');
+    }
 
     protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown', 'is_bundle'];
 

@@ -6,6 +6,7 @@ use App\Exceptions\JournalException;
 use App\Models\Entity;
 use App\Models\IntercompanyEntry;
 use App\Models\JournalEntry;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Setting;
 use App\Models\StockBatch;
@@ -74,6 +75,20 @@ class IntercompanyService
         return $entity && in_array($entity->kind, [Entity::KIND_OWNER, Entity::KIND_OPENING], true) ? (int) $entity->id : null;
     }
 
+    /**
+     * K98a: pemilik NPWP barang Non-Inventaris (tanpa batch), diperlakukan seperti satu potongan barang milik pemilik
+     * tanpa HPP. null = bukan Non-Inventaris / pemilik kosong atau bukan pemilik/SALDO-AWAL (dipegang ABC).
+     */
+    public function nonInventoryOwner(?Product $product): ?int
+    {
+        if (! $product || ! $product->isNonInventory() || ! $product->owner_entity_id) {
+            return null;
+        }
+        $kind = Entity::whereKey($product->owner_entity_id)->value('kind');
+
+        return in_array($kind, [Entity::KIND_OWNER, Entity::KIND_OPENING], true) ? (int) $product->owner_entity_id : null;
+    }
+
     /** Bagi $total ke kunci menurut $shares (jumlah 1), dibulatkan 2 desimal, sisa ke kunci terakhir. */
     public function allocate(float $total, array $shares): array
     {
@@ -121,7 +136,12 @@ class IntercompanyService
             $net = (float) $item->subtotal - ($include ? (float) $item->tax_amount : 0);
             $tax = $allTax > 0 ? (float) $item->tax_amount : $net; // item tanpa kolom pajak: pakai bobot nilai
             if ($qtyTotal <= 0) {
-                $hppItem = [0 => 1.0];
+                // K98a: Non-Inventaris = potongan milik pemilik produk dengan HPP 0 (biaya sudah dibukukan saat beli)
+                $niOwner = $this->nonInventoryOwner($item->product);
+                if ($niOwner) {
+                    $hpp[$niOwner] = $hpp[$niOwner] ?? 0.0;
+                }
+                $hppItem = [$niOwner ?? 0 => 1.0];
                 $qtyTotal = 1.0;
             }
             // K97c: PPN hanya melekat pada potongan milik entitas PKP; semua PKP -> sama dengan sebelumnya.
