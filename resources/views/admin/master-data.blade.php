@@ -2362,7 +2362,7 @@
                 const jenisItem = p.category?.name || '-';
                 const catId = p.category?.id ?? p.category_id ?? '';
                 const stockVal = p.total_stock != null ? p.total_stock : (p.stock != null ? p.stock : 0);
-                const stockStr = stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-');
+                const stockStr = p.product_type === 'non_inventory' ? '-' : (stockVal > 0 ? String(stockVal) : (stockVal === 0 ? '0' : '-')); // K98a
                 const stockColor = stockVal > 10 ? 'text-emerald-600' : (stockVal > 0 ? 'text-amber-600' : 'text-rose-600');
                 const productType = p.product_type || 'product';
                 const hppMethod = p.hpp_method || 'lifo';
@@ -2653,6 +2653,7 @@
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, price: p.price_tier_1,
                     isService: p.product_type === 'service',
+                    isNonInventory: p.product_type === 'non_inventory', // K98a
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
                 }) + `

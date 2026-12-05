@@ -571,6 +571,14 @@ class WarehouseController extends Controller
         }
     }
 
+    /** K98a: barang Non-Inventaris tidak punya stok; opname/penyesuaian/item masuk-keluar-transfer ditolak (422). */
+    private function assertStocked(?Product $product): void
+    {
+        if ($product?->isNonInventory()) {
+            throw ValidationException::withMessages(['product_id' => "'{$product->name}' adalah barang Non-Inventaris (tanpa stok)."]);
+        }
+    }
+
     /** K98a: bon masuk pertama sebuah barang Non-Inventaris tanpa pemilik menetapkan Entitas Faktur sebagai pemiliknya. */
     private function claimNonInventoryOwner(Product $product, int $entityId): void
     {
@@ -1466,8 +1474,9 @@ class WarehouseController extends Controller
                 $actualStock = (float) $stockRaw;
 
                 // Find product by SKU or Barcode
-                $product = Product::where('sku', $code)
-                    ->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code))
+                // K98a: barang Non-Inventaris tidak ikut opname
+                $product = Product::where('product_type', '!=', 'non_inventory')
+                    ->where(fn ($w) => $w->where('sku', $code)->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code)))
                     ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
                     ->first();
 
@@ -1650,6 +1659,7 @@ class WarehouseController extends Controller
 
             foreach ($request->adjustments as $adj) {
                 $product  = Product::find($adj['product_id']);
+                $this->assertStocked($product);
                 $oldStock = $warehouseId
                     ? (float) $product->stockBatches()->where('warehouse_id', $warehouseId)->sum('quantity_remaining')
                     : (float) $product->total_stock;
@@ -2424,6 +2434,7 @@ class WarehouseController extends Controller
             DB::beginTransaction();
             $user = Auth::user();
             $product = Product::findOrFail($request->product_id);
+            $this->assertStocked($product);
             $qty = (float) $request->quantity;
 
             $result = match ($request->type) {
@@ -2530,6 +2541,7 @@ class WarehouseController extends Controller
 
             $user     = Auth::user();
             $product  = Product::findOrFail($request->product_id);
+            $this->assertStocked($product);
             $newStock = (float) $request->stock;
 
             // Mode is decided by presence of a value in the REQUEST, not by the
