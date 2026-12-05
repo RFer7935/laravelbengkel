@@ -3800,19 +3800,68 @@ class WarehouseController extends Controller
             ->keyBy(fn($w) => strtoupper(trim($w->code)))->all();
     }
 
-    /** K36: CSV kosong dengan kolom RAK/STOK AWAL per gudang aktif (urut kode gudang). */
-    public function importTemplate()
+    /**
+     * K36/K102c: template impor Data Master. Default .xlsx (Template + Petunjuk); ?format=csv = CSV `;` ber-BOM agar Excel
+     * Indonesia membacanya benar. Header persis yang dikenali parseExcelFile + dua baris contoh (hapus sebelum impor).
+     */
+    public function importTemplate(Request $request)
     {
         $codes = array_keys($this->importWarehouses());
+        $first = $codes[0] ?? null;
         $headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP',
             'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
             'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
             'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
             ...array_map(fn($c) => "STOK AWAL {$c}", $codes)];
-        return response(implode(';', $headers) . "\n", 200, [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="template_master_produk.csv"',
+        $barang = ['SKU-CONTOH-001', 'Busi Contoh', 'Sparepart', 'NGK', 'Barang', 'lifo', 5, 'Dijual', 'busi; spark plug', 'busi', 'Busi Contoh',
+            '8991234567890;8991234567891', 'Pcs', ...array_map(fn($c) => "{$c}-A1", $codes),
+            15000, 25000, 25000, 22000, 21000, 20000, ...array_map(fn($c) => $c === $first ? 10 : '', $codes)];
+        $nonInv = ['', 'Ongkos Kirim Contoh', 'Sparepart', '', 'Non Inventaris', 'lifo', '', 'Dijual', '', '', '',
+            '', '', ...array_map(fn() => '', $codes), '', '', 10000, '', '', '', ...array_map(fn() => '', $codes)];
+        $rows = [$headers, $barang, $nonInv];
+
+        if (strtolower((string) $request->query('format')) === 'csv') {
+            $h = fopen('php://temp', 'r+');
+            foreach ($rows as $r) fputcsv($h, $r, ';', '"', '');
+            rewind($h);
+            $csv = "\xEF\xBB\xBF" . str_replace("\r\n", "\n", stream_get_contents($h));
+            fclose($h);
+            return response($csv, 200, [
+                'Content-Type' => 'text/csv; charset=utf-8',
+                'Content-Disposition' => 'attachment; filename="template_master_produk.csv"',
+            ]);
+        }
+
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $book->getActiveSheet()->setTitle('Template');
+        $sheet->fromArray($rows);
+        // Barcode berupa teks agar angka panjang / nol di depan tidak rusak saat diedit.
+        $bc = array_search('BARCODE', $headers) + 1;
+        $sheet->getStyle([$bc, 2, $bc, 200])->getNumberFormat()->setFormatCode('@');
+        $sheet->setCellValueExplicit([$bc, 2], $barang[$bc - 1], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->getStyle([1, 1, count($headers), 1])->getFont()->setBold(true);
+        foreach (range(1, count($headers)) as $c) $sheet->getColumnDimensionByColumn($c)->setAutoSize(true);
+
+        $help = $book->createSheet()->setTitle('Petunjuk');
+        $help->fromArray([
+            ['Petunjuk Import Data Master'],
+            ['1. Isi sheet "Template". Dua baris contoh di bawah judul kolom WAJIB dihapus sebelum mengunggah.'],
+            ['2. Jangan ubah judul kolom baris pertama. Kolom RAK <KODE> dan STOK AWAL <KODE> ada satu per gudang aktif.'],
+            ['3. Wajib: NAMA ITEM dan JENIS (kategori). KODE ITEM boleh kosong (dibuatkan otomatis). Harga jual boleh 0.'],
+            ['4. TIPE ITEM: Barang (default), Jasa, atau Non Inventaris (tanpa stok). SISTEM HPP isi lifo.'],
+            ['5. BARCODE lebih dari satu dipisah titik koma (;). PERSAMAAN (alias) dipisah koma atau titik koma.'],
+            ['6. STATUS JUAL: Dijual (default) atau Tidak Dijual. STOK AWAL dipakai sekali untuk barang baru.'],
+            ['7. Simpan sebagai .xlsx atau .csv lalu unggah di halaman Master Data > Import.'],
         ]);
+        $help->getColumnDimension('A')->setWidth(110);
+        $help->getStyle('A1')->getFont()->setBold(true);
+        $book->setActiveSheetIndex(0);
+
+        $path = tempnam(sys_get_temp_dir(), 'master_tpl_');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+        return response()->download($path, 'template_master_produk.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     /** K36: rak per gudang untuk impor; kode baru dibuat di gudang itu, kode milik gudang lain ditolak. */
