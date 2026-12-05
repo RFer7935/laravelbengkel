@@ -71,7 +71,10 @@ class ReceivingArrivalService
             throw new \DomainException('Barang bon ini sudah datang.');
         }
 
-        foreach ($receiving->items()->with('product:id,base_unit_id')->get() as $item) {
+        foreach ($receiving->items()->with('product:id,base_unit_id,product_type')->get() as $item) {
+            if ($item->product?->isNonInventory()) {
+                continue; // K98a: tanpa stok; biaya sudah dibukukan saat bon dibuat
+            }
             $baseQty = (float) $item->quantity_in_base_unit;
             $factor = (float) $item->quantity > 0 ? $baseQty / (float) $item->quantity : 1.0;
             $this->stockIn(

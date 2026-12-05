@@ -25,6 +25,13 @@ return new class extends Migration
             }
         }
 
+        // Retur ke supplier barang Non-Inventaris tidak punya batch stok.
+        if (Schema::hasTable('goods_return_items')) {
+            Schema::table('goods_return_items', function (Blueprint $table) {
+                $table->unsignedBigInteger('stock_batch_id')->nullable()->change();
+            });
+        }
+
         if (Schema::hasTable('chart_of_accounts')) {
             $parentId = DB::table('chart_of_accounts')->where('code', '5-1000')->whereNull('entity_id')->value('id');
             // Bagan akun belum terpasang (DB baru): ChartOfAccountsPdfSeeder yang menyiapkan akun ini.

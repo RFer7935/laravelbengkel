@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\GoodsReceivingItem;
 use App\Models\GoodsReturn;
 use App\Models\JournalEntry;
 use App\Exceptions\JournalException;
@@ -42,8 +43,13 @@ class GoodsReturnJournalService
 
         // Σ (quantity × unit_cost) per baris retur = nilai barang yang dikembalikan
         $totalReturValue = 0.0;
+        $niReturValue = 0.0; // K98a: bagian Non-Inventaris (tanpa batch) membalik 5-1310, bukan 1-2010
         foreach ($return->items as $item) {
-            $totalReturValue += (float) $item->quantity * (float) $item->unit_cost;
+            $v = (float) $item->quantity * (float) $item->unit_cost;
+            $totalReturValue += $v;
+            if ($item->stock_batch_id === null) {
+                $niReturValue += $v;
+            }
         }
 
         // Total nilai semua item pada bon penerimaan asal (untuk pro-rata PPN)
@@ -51,6 +57,10 @@ class GoodsReturnJournalService
         $totalReceivingItems = (float) $receiving->stockBatches()->sum(
             DB::raw('quantity_received * unit_cost')
         );
+        // K98a: item Non-Inventaris tanpa batch ikut dasar pro-rata (unit_cost tersimpan di item)
+        $totalReceivingItems += (float) GoodsReceivingItem::where('receiving_id', $receiving->id)
+            ->whereIn('product_id', \App\Models\Product::withTrashed()->where('product_type', \App\Models\Product::TYPE_NON_INVENTORY)->select('id'))
+            ->selectRaw('COALESCE(SUM(quantity_in_base_unit * unit_cost), 0) as v')->value('v');
 
         // Pajak nominal pada bon asal (per-bon, bukan per-item)
         $pajakNominal = (float) ($receiving->pajak_nominal ?? 0);
@@ -81,9 +91,13 @@ class GoodsReturnJournalService
         $i = 1;
 
         // Cr: Persediaan Barang = Σ (quantity × unit_cost)
-        if ($totalReturValue > 0) {
-            $lines[] = $this->cLine('1-2010', $totalReturValue,
+        if ($totalReturValue - $niReturValue > 0.004) {
+            $lines[] = $this->cLine('1-2010', $totalReturValue - $niReturValue,
                 'Pengembalian persediaan retur ' . $this->returnNumber($return), $i++);
+        }
+        if ($niReturValue > 0.004) {
+            $lines[] = $this->cLine('5-1310', $niReturValue,
+                'Pembalik pembelian non-inventaris retur ' . $this->returnNumber($return), $i++);
         }
 
         // Cr: PPN Masukan = PPN pro-rata (bila ada)

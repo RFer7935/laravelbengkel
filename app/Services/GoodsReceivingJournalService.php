@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
 use App\Models\JournalEntry;
+use App\Models\Product;
 use App\Exceptions\JournalException;
 use Illuminate\Support\Facades\Auth;
 
@@ -49,7 +50,9 @@ class GoodsReceivingJournalService
         $totalUtang = (float) $receiving->total_akhir;
 
         // Debit persediaan = total_utang − pajak; PPN masuk aset tersendiri (1-1410).
-        $persediaanDebit = $totalUtang - $pajakNominal;
+        // K98a: bagian barang Non-Inventaris langsung jadi biaya (5-1310), bukan persediaan.
+        $nonInv = $this->nonInventoryValue($receiving, $totalUtang - $pajakNominal);
+        $persediaanDebit = round($totalUtang - $pajakNominal - $nonInv, 2);
 
         $entry = [
             'entity_id'       => $receiving->entity_id,
@@ -76,6 +79,11 @@ class GoodsReceivingJournalService
                 'Persediaan barang masuk ' . $this->receiptNumber($receiving), $i++);
         }
 
+        if ($nonInv > 0) {
+            $lines[] = $this->dLine('5-1310', $nonInv,
+                'Pembelian barang non-inventaris ' . $this->receiptNumber($receiving), $i++);
+        }
+
         // Dr: PPN Masukan = pajak_nominal (hanya bila > 0)
         if ($pajakNominal > 0) {
             $lines[] = $this->dLine('1-1410', $pajakNominal,
@@ -96,10 +104,15 @@ class GoodsReceivingJournalService
      * Barang bon CBD datang: pindahkan nilai persediaan dari 1-2020 ke 1-2010.
      * Referensi 'receiving_arrival' agar tidak bentrok dengan jurnal bon (idempoten per referensi).
      */
-    public function createArrivalJournal(GoodsReceiving $receiving): JournalEntry
+    public function createArrivalJournal(GoodsReceiving $receiving): ?JournalEntry
     {
         $amount = round((float) $receiving->total_akhir - (float) $receiving->pajak_nominal, 2);
+        $amount = round($amount - $this->nonInventoryValue($receiving, $amount), 2); // K98a: Non-Inventaris sudah jadi biaya saat bon
         $date = now();
+
+        if ($amount <= 0) {
+            return null;
+        }
 
         return $this->journalService->createEntry([
             'entity_id'      => $receiving->entity_id,
@@ -198,6 +211,16 @@ class GoodsReceivingJournalService
             // reference_id ikut id jurnalnya sendiri agar unik di edit berikutnya
             $e->update(['reference_type' => $e->reference_type . ':diganti', 'reference_id' => $e->id]);
         }
+    }
+
+    /** K98a: Σ(qty dasar × unit_cost) item bon yang produknya Non-Inventaris, dibatasi $max (nilai persediaan bon). */
+    protected function nonInventoryValue(GoodsReceiving $receiving, float $max): float
+    {
+        $v = (float) GoodsReceivingItem::where('receiving_id', $receiving->id)
+            ->whereIn('product_id', Product::withTrashed()->where('product_type', Product::TYPE_NON_INVENTORY)->select('id'))
+            ->selectRaw('COALESCE(SUM(quantity_in_base_unit * unit_cost), 0) as v')->value('v');
+
+        return max(0.0, min(round($v, 2), round($max, 2)));
     }
 
     protected function dLine(string $code, float $amount, string $memo, int $sort): array

@@ -355,7 +355,7 @@
             return null;
         }
 
-        const prodLabel = (p) => p.name + (p.sku ? ' (' + p.sku + ')' : '');
+        const prodLabel = (p) => p.name + (p.sku ? ' (' + p.sku + ')' : '') + (p.product_type === 'non_inventory' ? ' [Non-inventaris]' : '');
 
         // K31: gabungkan produk hasil server ke `products` (dipakai products.find di seluruh halaman).
         function mergeProducts(list) {
@@ -367,6 +367,7 @@
         }
         // params: URLSearchParams berisi q | ids[] | skus[] (server selalu membatasi hasil).
         async function fetchProducts(params) {
+            params.set('include_non_inventory', '1'); // K98a: Tambah Bon boleh memilih barang Non-Inventaris
             const res = await fetch('/api/warehouse/products?' + params, { headers: { 'Accept': 'application/json' } });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const list = await res.json();
@@ -486,7 +487,7 @@
                 name.textContent = p.name;
                 const sub = document.createElement('div');
                 sub.className = 'text-[10px] text-slate-500 font-mono';
-                sub.textContent = (p.sku || '-') + ((p.barcodes || [])[0] ? ' · ' + p.barcodes[0] : '') + (p.brand && p.brand !== '-' ? ' · ' + p.brand : '') + ' · stok ' + (p.stock ?? 0) + ' ' + (p.base_unit || '');
+                sub.textContent = (p.sku || '-') + ((p.barcodes || [])[0] ? ' · ' + p.barcodes[0] : '') + (p.brand && p.brand !== '-' ? ' · ' + p.brand : '') + (p.product_type === 'non_inventory' ? ' · Non-inventaris (tanpa stok)' : ' · stok ' + (p.stock ?? 0) + ' ' + (p.base_unit || ''));
                 li.append(name, sub);
                 li.addEventListener('mousedown', e => { e.preventDefault(); pickProduct(p); });
                 ul.appendChild(li);
