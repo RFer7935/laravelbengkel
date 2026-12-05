@@ -99,7 +99,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
             Route::get('/stock-report-csv', [\App\Http\Controllers\WarehouseController::class, 'exportStockReportCsv']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
-            Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard']);
+            Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard'])->middleware('role:permission:lihat_kartu_stok'); // K100c
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
             Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
             Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
@@ -350,9 +350,9 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
     // K96b: Kartu Stok / Riwayat produk di modal POS (read-only; kasir tidak punya akses /api/warehouse)
-    Route::get('pos/stock-card', [\App\Http\Controllers\Api\SaleController::class, 'stockCard'])->middleware('role:permission:module_pos');
+    Route::get('pos/stock-card', [\App\Http\Controllers\Api\SaleController::class, 'stockCard'])->middleware(['role:permission:module_pos', 'role:permission:lihat_kartu_stok']); // K100c
     // K92i: pratinjau bon read-only untuk Kartu Stok (gudang)
-    Route::get('sales/{sale}/preview', [\App\Http\Controllers\Api\SaleController::class, 'preview'])->middleware('role:permission:module_laporan_stok,permission:module_pos');
+    Route::get('sales/{sale}/preview', [\App\Http\Controllers\Api\SaleController::class, 'preview'])->middleware(['role:permission:module_laporan_stok,permission:module_pos', 'role:permission:lihat_kartu_stok']); // K100c: hanya dipakai kartu stok
     // Sales store → pos-transaction only
     Route::post('sales', [\App\Http\Controllers\Api\SaleController::class, 'store'])->middleware('role:permission:module_pos');
     Route::post('sales/pkp-preview', [\App\Http\Controllers\Api\SaleController::class, 'pkpPreview'])->middleware('role:permission:module_pos'); // K97c

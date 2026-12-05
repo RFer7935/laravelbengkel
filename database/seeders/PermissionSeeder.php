@@ -49,6 +49,9 @@ class PermissionSeeder extends Seeder
             ['name' => 'ubah_bon_masuk',           'label' => 'Ubah Bon Masuk / Faktur Penerimaan',   'group' => 'Hak Ubah & Batal'],
             ['name' => 'ubah_item_keluar',         'label' => 'Ubah Item Keluar',                     'group' => 'Hak Ubah & Batal'],
             ['name' => 'batal_opname',             'label' => 'Batalkan / Koreksi Stok Opname',       'group' => 'Hak Ubah & Batal'],
+
+            // K100c: saklar lihat Kartu Stok; default kasir + gudang (perilaku lama), pegawai tidak
+            ['name' => 'lihat_kartu_stok',         'label' => 'Lihat Kartu Stok',                     'group' => 'Hak Ubah & Batal'],
         ];
 
         foreach ($permissions as $perm) {
@@ -68,6 +71,7 @@ class PermissionSeeder extends Seeder
         $kasir = Role::where('name', 'kasir')->first();
         if ($kasir) {
             $kasirPerms = Permission::whereIn('name', [
+                'lihat_kartu_stok',
                 'module_dashboard_kasir',
                 'module_pos',
                 'module_expense',
@@ -83,6 +87,7 @@ class PermissionSeeder extends Seeder
         $gudang = Role::where('name', 'gudang')->first();
         if ($gudang) {
             $gudangPerms = Permission::whereIn('name', [
+                'lihat_kartu_stok',
                 'module_dashboard_gudang',
                 'module_gudang',
                 'module_penerimaan',

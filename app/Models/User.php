@@ -88,6 +88,12 @@ class User extends Authenticatable
         return $this->role && $this->role->permissions()->whereIn('name', $permissions)->exists();
     }
 
+    /** K100c: saklar "Lihat Kartu Stok"; pakai cache moduleNames() agar tak ada query per tombol. */
+    public function canViewStockCard(): bool
+    {
+        return $this->isSuperAdmin() || in_array('lihat_kartu_stok', $this->moduleNames(), true);
+    }
+
     /**
      * Get all permission names for this user's role.
      */
