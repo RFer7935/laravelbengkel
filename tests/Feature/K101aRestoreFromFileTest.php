@@ -44,7 +44,7 @@ class K101aRestoreFromFileTest extends TestCase
         $this->instance(DatabaseRestoreService::class, $m);
     }
 
-    private function post(User $u, UploadedFile $f, string $confirm = 'PULIHKAN')
+    private function upload(User $u, UploadedFile $f, string $confirm = 'PULIHKAN')
     {
         return $this->actingAs($u)->postJson('/api/backups/restore-upload', ['file' => $f, 'confirm' => $confirm]);
     }
@@ -52,7 +52,7 @@ class K101aRestoreFromFileTest extends TestCase
     public function test_non_super_admin_gets_403(): void
     {
         $this->fakeService(false);
-        $this->post($this->userWithRole('kasir'), UploadedFile::fake()->createWithContent('a.sql', self::DUMP))->assertForbidden();
+        $this->upload($this->userWithRole('kasir'), UploadedFile::fake()->createWithContent('a.sql', self::DUMP))->assertForbidden();
     }
 
     public function test_invalid_files_are_rejected_422_without_touching_db(): void
@@ -60,11 +60,11 @@ class K101aRestoreFromFileTest extends TestCase
         $this->fakeService(false);
         $admin = $this->userWithRole('super_admin');
 
-        $this->post($admin, UploadedFile::fake()->createWithContent('x.sql', "DROP TABLE users;\n"))->assertStatus(422);
-        $this->post($admin, UploadedFile::fake()->createWithContent('x.txt', self::DUMP))->assertStatus(422);
-        $this->post($admin, UploadedFile::fake()->createWithContent('x.sql.gz', self::DUMP))->assertStatus(422); // bukan gzip
-        $this->post($admin, UploadedFile::fake()->createWithContent('x.sql', "DROP DATABASE bengkel;\n" . self::DUMP))->assertStatus(422);
-        $this->post($admin, UploadedFile::fake()->createWithContent('ok.sql', self::DUMP), 'ya')->assertStatus(422); // konfirmasi salah
+        $this->upload($admin, UploadedFile::fake()->createWithContent('x.sql', "DROP TABLE users;\n"))->assertStatus(422);
+        $this->upload($admin, UploadedFile::fake()->createWithContent('x.txt', self::DUMP))->assertStatus(422);
+        $this->upload($admin, UploadedFile::fake()->createWithContent('x.sql.gz', self::DUMP))->assertStatus(422); // bukan gzip
+        $this->upload($admin, UploadedFile::fake()->createWithContent('x.sql', "DROP DATABASE bengkel;\n" . self::DUMP))->assertStatus(422);
+        $this->upload($admin, UploadedFile::fake()->createWithContent('ok.sql', self::DUMP), 'ya')->assertStatus(422); // konfirmasi salah
 
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
     }
@@ -72,7 +72,7 @@ class K101aRestoreFromFileTest extends TestCase
     public function test_valid_sql_runs_prebackup_then_restore_then_migrate(): void
     {
         $this->fakeService(true);
-        $res = $this->post($this->userWithRole('super_admin'), UploadedFile::fake()->createWithContent('ok.sql', self::DUMP));
+        $res = $this->upload($this->userWithRole('super_admin'), UploadedFile::fake()->createWithContent('ok.sql', self::DUMP));
 
         $res->assertOk()->assertJson(['success' => true, 'pre_backup' => 'bengkelpro_sebelum-pulihkan-x.sql.gz']);
     }
@@ -80,6 +80,6 @@ class K101aRestoreFromFileTest extends TestCase
     public function test_valid_sql_gz_is_accepted(): void
     {
         $this->fakeService(true);
-        $this->post($this->userWithRole('super_admin'), UploadedFile::fake()->createWithContent('ok.sql.gz', gzencode(self::DUMP)))->assertOk();
+        $this->upload($this->userWithRole('super_admin'), UploadedFile::fake()->createWithContent('ok.sql.gz', gzencode(self::DUMP)))->assertOk();
     }
 }
