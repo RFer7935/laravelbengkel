@@ -158,7 +158,7 @@
         <div class="p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-12 gap-6 items-start">
             
             <!-- LEFT COLUMN: Product Catalog (8/12 width) -->
-            <div class="xl:col-span-8 min-w-0 space-y-6">
+            <div class="xl:col-span-8 min-w-0 space-y-6 max-lg:order-2">
                 
 
                 <!-- BOTTOM ROW: Product Catalog -->
@@ -215,10 +215,12 @@
             </div> <!-- End of LEFT COLUMN -->
 
             <!-- RIGHT COLUMN: Shopping Cart & Totals (4/12 width) -->
-            <div class="xl:col-span-4 min-w-0 space-y-6">
+            <div class="xl:col-span-4 min-w-0 space-y-6 max-lg:contents">
                 
                 <!-- Shopping Cart Card -->
-                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                {{-- K98b: di bawah lg kartu keranjang "melebur" (contents); bagian keranjang tampil terakhir, pelanggan + pembayaran paling atas --}}
+                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] max-lg:contents">
+                    <div id="pos-cart-part" class="max-lg:order-3 max-lg:bg-white max-lg:border max-lg:border-slate-100 max-lg:rounded-3xl max-lg:p-6 max-lg:pb-0 max-lg:shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
@@ -247,8 +249,11 @@
                         <!-- Populated dynamically -->
                     </div>
 
+                    </div> <!-- End of #pos-cart-part -->
+
+                    <div id="pos-pay-part" class="max-lg:order-1 max-lg:bg-white max-lg:border max-lg:border-slate-100 max-lg:rounded-3xl max-lg:p-6 max-lg:shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
                     <!-- Informasi Pelanggan (di dalam keranjang, di bawah daftar item) -->
-                    <div id="pos-customer-card" class="border-t border-slate-100 pt-5 mb-6">
+                    <div id="pos-customer-card" class="border-t border-slate-100 pt-5 mb-6 max-lg:border-t-0 max-lg:pt-0">
                     <div class="flex items-center gap-2 mb-6">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
@@ -432,6 +437,7 @@
                             <span>Proses Pembayaran</span>
                         </button>
                     </div>
+                    </div> <!-- End of #pos-pay-part -->
 
                 </div>
 

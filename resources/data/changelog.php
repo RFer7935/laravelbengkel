@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.05',
+        'date' => '2026-12-05',
+        'items' => [
+            'Tampilan kasir di HP: informasi pelanggan dan pembayaran dipindah ke atas.',
+            'Tipe barang baru Non-Inventaris (contoh baut, mur, skrup): dijual tanpa cek stok, tetap tercatat sebagai penjualan barang; pembeliannya langsung jadi biaya/HPP tanpa menambah stok.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.04',
         'date' => '2026-12-04',
         'items' => [

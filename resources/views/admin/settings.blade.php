@@ -540,7 +540,8 @@
                          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Apa yang Berubah</h4>
                          @foreach($changelog as $rilis)
                              <div>
-                                 <p class="text-sm font-bold text-slate-800">{{ $rilis['version'] }} <span class="text-[11px] font-medium text-slate-400">{{ \Illuminate\Support\Carbon::parse($rilis['date'])->format('d/m/Y') }}</span></p>
+                                 {{-- K98b: versi build manual berbentuk "v2026.12.04+3"; cocokkan bagian dasarnya dengan changelog --}}
+                                 <p class="text-sm font-bold text-slate-800">{{ $rilis['version'] }} <span class="text-[11px] font-medium text-slate-400">{{ \Illuminate\Support\Carbon::parse($rilis['date'])->format('d/m/Y') }}</span>@if($rilis['version'] === \Illuminate\Support\Str::before((string) config('app.version'), '+')) <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Terpasang</span>@endif</p>
                                  <ul class="list-disc pl-5 mt-1 text-xs text-slate-600 space-y-0.5">
                                      @foreach($rilis['items'] as $item)<li>{{ $item }}</li>@endforeach
                                  </ul>
