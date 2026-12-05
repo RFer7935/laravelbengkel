@@ -2718,6 +2718,7 @@
             ).join('');
         }
 
+        // K100b: faktor dari server berupa decimal(15,6) "3.000000"; Number() membuang nol di belakang (3, atau 2.5 bila memang pecahan).
         function addUnitConversionRow(fromUnitId, toUnitId, factor) {
             const container = document.getElementById('unit-conversion-rows');
             const rowId = 'ucrow-' + (unitConversionCounter++);
@@ -2727,7 +2728,7 @@
             row.innerHTML = `
                 <select class="uc-from flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(fromUnitId)}</select>
                 <span class="text-slate-400 text-xs font-bold">=</span>
-                <input type="number" step="any" min="0.000001" placeholder="Faktor" class="uc-factor w-24 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600" value="${factor ?? ''}">
+                <input type="number" step="any" min="0.000001" placeholder="Faktor" class="uc-factor w-24 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600" value="${factor === undefined || factor === null || factor === '' ? '' : Number(factor)}">
                 <select class="uc-to flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(toUnitId)}</select>
                 <button type="button" onclick="document.getElementById('${rowId}').remove()" class="text-rose-600 hover:text-rose-800 text-xs font-bold px-2 cursor-pointer">Hapus</button>`;
             container.appendChild(row);

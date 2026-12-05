@@ -790,7 +790,7 @@
             }
 
             const baseQty = qty * factor;
-            hasilInput.value = qty + ' ' + unitLabel + ' = ' + baseQty + ' ' + baseUnit;
+            hasilInput.value = fmtQtyId(qty) + ' ' + unitLabel + ' = ' + fmtQtyId(baseQty) + ' ' + baseUnit;
             hasilInput.className = hasilInput.className.replace(/text-rose-500/g, 'text-slate-500');
         }
 
@@ -819,8 +819,11 @@
             return (parseFloat(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        // K100b: jumlah tanpa nol sia-sia (3, bukan 3,00000); koma desimal Indonesia hanya bila pecahan nyata
+        function fmtQtyId(n) { return (parseFloat(n) || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 }); }
+
         function convLabel(item) {
-            return String(item.qty) !== String(item.conversionQty) ? '= ' + item.conversionQty + ' ' + escHtml(item.baseUnit) : '';
+            return String(item.qty) !== String(item.conversionQty) ? '= ' + fmtQtyId(item.conversionQty) + ' ' + escHtml(item.baseUnit) : '';
         }
 
         // K92c: ubah Jumlah/Harga/Pot langsung di tabel. Hanya sel total baris + total akhir yang diperbarui
