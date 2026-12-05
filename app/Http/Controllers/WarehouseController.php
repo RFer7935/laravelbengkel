@@ -2149,7 +2149,7 @@ class WarehouseController extends Controller
             ->pluck('qty', 'product_id');
 
         // K65: aturan sama dengan Laporan Stok / notifikasi stok rendah (dipantau, min > 0, bukan jasa)
-        $lowStockCount = Product::where('product_type', '!=', 'service')
+        $lowStockCount = Product::whereNotIn('product_type', ['service', 'non_inventory'])
             ->where('is_flagged_for_alert', true)
             ->where('min_stock_threshold', '>', 0)
             ->get(['id', 'min_stock_threshold'])
@@ -3099,7 +3099,13 @@ class WarehouseController extends Controller
                     $product->category_id   = $categoryId;
                     $product->brand_id      = $brandId;
                     $product->name          = $first['nama_item'] ?: $sku;
+                    if ($first['tipe_item'] === 'non_inventory' && $product->product_type !== 'non_inventory' && (float) $product->total_stock > 0) {
+                        throw new \RuntimeException("Stok '{$product->name}' masih ada; nolkan lewat Stok Opname dulu sebelum diubah ke Non-Inventaris.");
+                    }
                     $product->product_type  = $first['tipe_item'];
+                    // K98a: pemilik hanya untuk Non-Inventaris (kosong = bon masuk terakhir, lalu MSY)
+                    $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
+                        ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
                     $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
@@ -3118,6 +3124,7 @@ class WarehouseController extends Controller
                         'category_id'        => $categoryId,
                         'brand_id'           => $brandId,
                         'product_type'       => $first['tipe_item'],
+                        'owner_entity_id'    => $first['tipe_item'] === 'non_inventory' ? \App\Models\Product::defaultOwnerEntityId(null) : null,
                         'hpp_method'         => 'lifo',
                         'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
@@ -3247,7 +3254,7 @@ class WarehouseController extends Controller
 
                 // K36: stok awal per gudang lewat jalur "Item Masuk" yang sama; sekali saja (gudang yang sudah punya batch dilewati)
                 foreach (($first['stok_awal'] ?? []) as $code => $qty) {
-                    if ($first['tipe_item'] === 'service') break; // K51: jasa tidak punya stok
+                    if ($first['tipe_item'] !== 'product') break; // K51: jasa tidak punya stok; K98a: Non-Inventaris juga
                     if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
                     if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
                         $stats['stok_awal_dilewati']++;
@@ -3548,7 +3555,9 @@ class WarehouseController extends Controller
 
             $tipeItem = strtolower(trim((string) $this->val($row, $idx, 'tipe_item')));
             // K51: iPOS SRV = jasa; INV/BARANG/PRODUK/kosong/lainnya = barang
-            $tipeItem = in_array($tipeItem, ['srv', 'jasa', 'service'], true) ? 'service' : 'product';
+            // K98a: "Non Inventaris" / "Non-Inventaris" / non_inventory = barang tanpa stok
+            $tipeItem = in_array($tipeItem, ['srv', 'jasa', 'service'], true) ? 'service'
+                : (in_array(preg_replace('/[\s_-]+/', '', $tipeItem), ['noninventaris', 'noninventory'], true) ? 'non_inventory' : 'product');
 
             $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
             if ($sistemHpp === '') {
@@ -4104,7 +4113,7 @@ class WarehouseController extends Controller
                 }
             }
             foreach (($f['stok_awal'] ?? []) as $c => $q) {
-                if ($f['tipe_item'] === 'service') break; // K51: jasa tanpa stok
+                if ($f['tipe_item'] !== 'product') break; // K51: jasa tanpa stok; K98a: Non-Inventaris juga
                 if ($q !== null && $q > 0 && isset($whs[$c])) {
                     $stokBaris++;
                     $stokWanted[$sku][] = $whs[$c]->id;

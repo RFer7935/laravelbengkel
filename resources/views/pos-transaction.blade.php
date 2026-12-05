@@ -904,6 +904,8 @@
                     is_tax_exempt: !!p.is_tax_exempt,
                     isBundle: !!p.is_bundle,
                     isService: p.product_type === 'service',
+                    isNonInv: p.product_type === 'non_inventory', // K98a: baut/mur/skrup, tanpa cek stok
+                    noStock: p.product_type === 'service' || p.product_type === 'non_inventory',
                     // R6: accessor Product::image_url (ikut $appends) -> gambar katalog & keranjang
                     image_url: p.image_url || '',
                     image_path: p.image_path || '',
@@ -2382,7 +2384,7 @@
         function activateCatalogRow(idx) {
             const p = catalogListItems[idx];
             if (!p) return;
-            if (!p.isService && p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
+            if (!p.noStock && p.stock <= 0) { showToast("Stok di lokasi ini habis!"); return; }
             addToCart(p);
         }
         function onCatalogRowKey(e, idx) {
@@ -2406,9 +2408,9 @@
             const th = (t, right) => `<th class="${right ? 'text-right' : 'text-left'} px-2 py-2.5">${t}</th>`;
             catalogListItems = items;
             const rows = items.map((p, i) => {
-                const out = !p.isService && p.stock <= 0;
-                const low = !out && !p.isService && p.stock <= (p.min || 0);
-                const status = p.isService ? ['Jasa', 'bg-indigo-50 text-indigo-700'] : out ? ['Habis', 'bg-rose-50 text-rose-600'] : low ? ['Menipis', 'bg-amber-50 text-amber-700'] : ['Tersedia', 'bg-emerald-50 text-emerald-700'];
+                const out = !p.noStock && p.stock <= 0;
+                const low = !out && !p.noStock && p.stock <= (p.min || 0);
+                const status = p.isNonInv ? ['Non-inventaris', 'bg-slate-100 text-slate-600'] : p.isService ? ['Jasa', 'bg-indigo-50 text-indigo-700'] : out ? ['Habis', 'bg-rose-50 text-rose-600'] : low ? ['Menipis', 'bg-amber-50 text-amber-700'] : ['Tersedia', 'bg-emerald-50 text-emerald-700'];
                 const whCells = whCols.map(([id]) => {
                     const w = (p.stockByWh || []).find(x => String(x.warehouse_id) === String(id));
                     return `<td class="px-2 py-2 text-right">${w ? escHtml(w.qty) : 0}</td>`;
@@ -2418,7 +2420,7 @@
                     <td class="px-2 py-2 font-mono font-bold">${escHtml(p.sku || '-')}</td>
                     <td class="px-2 py-2 font-mono">${escHtml(p.barcode || '-')}</td>
                     <td class="px-2 py-2 font-bold text-slate-800" style="white-space:normal;min-width:10rem">${escHtml(p.name)}</td>
-                    <td class="px-2 py-2 text-right font-bold">${p.isService ? '-' : escHtml(p.stock)}</td>
+                    <td class="px-2 py-2 text-right font-bold">${p.noStock ? '-' : escHtml(p.stock)}</td>
                     <td class="px-2 py-2">${escHtml(p.unit || 'pcs')}</td>
                     <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
                     <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
@@ -2428,7 +2430,7 @@
                     <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
                     ${whCells}
                     <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
-                    <td class="px-2 py-2 text-right">${p.isService ? '-' : escHtml(p.min || 0)}</td>
+                    <td class="px-2 py-2 text-right">${p.noStock ? '-' : escHtml(p.min || 0)}</td>
                     <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status[1]}">${status[0]}</span></td>
                     <td class="px-2 py-2">${catalogActionsHtml(p, 'flex gap-1')}</td>
                 </tr>`;
@@ -2479,7 +2481,7 @@
             pageItems.forEach(p => {
                 const div = document.createElement("div");
                 // P2: jasa tidak punya stok -> tidak pernah "HABIS"; klik = baris keranjang tanpa batas stok
-                const isOutOfStock = !p.isService && p.stock <= 0;
+                const isOutOfStock = !p.noStock && p.stock <= 0;
                 div.className = `bg-white border border-slate-100 rounded-2xl p-4 shadow-sm select-none ${isOutOfStock ? 'cursor-not-allowed opacity-70' : 'hover:shadow-md transition-shadow cursor-pointer'}`;
                 if (isOutOfStock) {
                     div.title = "Stok di lokasi ini habis";
@@ -2536,13 +2538,13 @@
                         ${ppmRow('Merk', escHtml(p.brand || '-'))}
                         ${ppmRow('Jenis', escHtml(p.category || '-'))}
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
-                        ${ppmRow('Stok Minimum', p.isService ? '-' : escHtml(p.min || 0))}
+                        ${ppmRow('Stok Minimum', p.noStock ? '-' : escHtml(p.min || 0))}
                         ${p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : ''}
                         ${p.hetPrice !== null && p.hetPrice !== undefined ? ppmRow('HET', rpPlain(p.hetPrice)) : ''}
                         ${tiers}
                     </div>
                 </div>
-                ${p.isService ? '<div class="mt-4 text-xs font-bold text-indigo-600">Jasa (tanpa stok)</div>' : `
+                ${p.noStock ? `<div class="mt-4 text-xs font-bold text-indigo-600">${p.isNonInv ? 'Non-inventaris (tanpa stok)' : 'Jasa (tanpa stok)'}</div>` : `
                 <div class="mt-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
                     <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">TOTAL: ${escHtml(p.stock)} ${escHtml(p.unit)}</div>
                     ${wh || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
@@ -2638,20 +2640,20 @@
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
-                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
             }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
 
         function addToCart(product) {
             // K51: jasa = baris keranjang biasa tanpa batas stok
-            if (!product.isService && product.stock <= 0) {
+            if (!product.noStock && product.stock <= 0) {
                 showToast("Stok produk habis!");
                 return;
             }
             
             const existing = cart.find(item => item.product.id === product.id);
             if (existing) {
-                if (!product.isService && (existing.qty + 1) * cartFactor(existing) > product.stock) {
+                if (!product.noStock && (existing.qty + 1) * cartFactor(existing) > product.stock) {
                     showToast("Stok tidak mencukupi!");
                     return;
                 }
@@ -2866,7 +2868,7 @@
             const u = (item.product.saleUnits || []).find(x => String(x.unit_id) === String(unitId));
             if (!u) return;
             const oldF = cartFactor(item), newF = u.factor > 1 ? u.factor : 1;
-            if (!item.product.isService && item.qty * newF > item.product.stock) {
+            if (!item.product.noStock && item.qty * newF > item.product.stock) {
                 showToast("Stok tidak mencukupi untuk satuan ini!");
                 renderCart();
                 return;
@@ -2886,7 +2888,7 @@
                 removeFromCart(index);
                 return;
             }
-            if (!item.product.isService && (item.qty + amount) * cartFactor(item) > item.product.stock) {
+            if (!item.product.noStock && (item.qty + amount) * cartFactor(item) > item.product.stock) {
                 showToast("Stok tidak mencukupi!");
                 return;
             }

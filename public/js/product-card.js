@@ -6,6 +6,7 @@
 
     window.renderProductSummary = function (o) {
         // K51: jasa = lencana JASA, tanpa stok/rak per gudang
+        if (o.isNonInventory) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">NON-INVENTARIS</span>' }); }
         if (o.isService) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">JASA</span>' }); }
         // K74: modal = angka (Rp) atau teks sandi; kosong -> '-'. Pemanggil hanya mengisi sesuai peran (kasir/gudang: kosong).
         const modal = o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal));

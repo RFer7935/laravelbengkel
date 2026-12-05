@@ -392,7 +392,7 @@ class ReportController extends Controller
             ->groupBy('product_id');
 
         $products = Product::select('id', 'sku', 'name', 'min_stock_threshold')
-            ->where('product_type', '!=', 'service') // K51
+            ->whereNotIn('product_type', ['service', 'non_inventory']) // K51; K98a: Non-Inventaris tanpa stok
             ->orderBy('name')
             ->get();
 
