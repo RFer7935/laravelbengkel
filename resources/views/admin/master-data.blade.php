@@ -1163,7 +1163,7 @@
                 loadBrands(),
                 loadUnits(),
                 loadMotorcycleTypes(),
-                loadProducts(),
+                // K99c: katalog produk (tab 2) baru dimuat saat tab dibuka; tab pertama tak memerlukannya.
             ]);
             populateDropdowns();
             renderLookupLists();
@@ -1306,7 +1306,9 @@
             productPage = 1;
             loadProducts();
         });
+        let productsLoaded = false; // K99c: katalog dimuat sekali saat tab Produk dibuka
         async function loadProducts() {
+            productsLoaded = true;
             const res = await fetch('/api/products?' + productQuery(), { headers: apiHeaders });
             const json = await res.json();
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
@@ -1430,6 +1432,9 @@
                         : 'pb-3 border-b-2 border-transparent hover:text-slate-600 focus:outline-none';
             });
 
+            if (tabName === 'produk' && !productsLoaded) {
+                loadProducts();
+            }
             if (tabName === 'bundling') {
                 loadBundles();
             }

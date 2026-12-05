@@ -2166,6 +2166,7 @@ class WarehouseController extends Controller
         $r = DB::table('products')
             ->leftJoinSub($agg, 'sb', 'sb.product_id', '=', 'products.id')
             ->where('products.product_type', 'product')
+            ->whereNull('products.deleted_at') // DB::table tidak menerapkan SoftDeletes; samakan dengan daftar
             ->selectRaw('COUNT(*) as total_products, COALESCE(SUM(sb.qty_total), 0) as total_stock,'
                 . ' COALESCE(SUM(ROUND(COALESCE(sb.cost_total, 0), 2)), 0) as total_cost,'
                 . ' COALESCE(SUM(ROUND(COALESCE(sb.qty_total, 0) * COALESCE(products.price_tier_1, 0), 2)), 0) as total_sell,'

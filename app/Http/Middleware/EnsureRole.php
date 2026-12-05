@@ -9,6 +9,13 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureRole
 {
     /**
+     * K99c: modul yang boleh MEMBACA data gudang/master (halaman-halamannya memanggil API baca yang sama).
+     * Menulis/mengubah tetap dijaga izin masing-masing; bacaan jangan 403 untuk peran yang diberi modul halamannya.
+     */
+    public const READ_GUDANG = 'role:permission:module_gudang,permission:module_laporan_stok,permission:module_stok_opname,'
+        . 'permission:module_rak,permission:module_penerimaan,permission:module_dashboard_gudang,permission:module_master_data';
+
+    /**
      * Handle role and/or permission checks.
      *
      * Usage in routes:
@@ -37,10 +44,8 @@ class EnsureRole
 
         // If permission checks exist, user must have at least one
         if (!empty($permissionChecks)) {
-            foreach ($permissionChecks as $perm) {
-                if ($user->hasPermission($perm)) {
-                    return $next($request);
-                }
+            if ($user->hasAnyPermission($permissionChecks)) {
+                return $next($request);
             }
         }
 
