@@ -61,8 +61,8 @@ class K36ImportRackStockTest extends TestCase
 
     public function test_template_has_rack_and_initial_stock_columns_per_warehouse_by_code(): void
     {
-        $csv = $this->get(route('warehouse.import-template'))->assertOk()->getContent();
-        $h = explode(';', trim($csv));
+        $csv = $this->get(route('warehouse.import-template', ['format' => 'csv']))->assertOk()->getContent();
+        $h = explode(';', trim(explode("\n", ltrim($csv, "\xEF\xBB\xBF"))[0]));
         $this->assertContains('RAK ZA-A', $h);
         $this->assertContains('STOK AWAL ZA-B', $h);
         $this->assertLessThan(array_search('RAK ZA-B', $h), array_search('RAK ZA-A', $h));

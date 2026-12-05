@@ -415,6 +415,9 @@ function calcRow(productId) {
     document.getElementById('costbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
     document.getElementById('ownerbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
     if (diff > 0.001) fillOwnerSelect(productId);
+    // K102c: HPP satuan terisi harga HET dulu (bisa diubah); tanpa HET tetap kosong seperti sebelumnya.
+    const het = parseFloat(products.find(p => p.id == productId)?.het_price) || 0, ci = document.getElementById('cost_' + productId), cc = counted.get(productId);
+    if (diff > 0.001 && ci && cc && !(cc.cost > 0) && het > 0) { cc.cost = het; ci.value = het; }
 
     const diffCell = document.getElementById('diff_' + productId);
     const statusCell = document.getElementById('status_' + productId);
