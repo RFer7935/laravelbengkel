@@ -211,7 +211,7 @@
                         </button>
                     </div>
                     <div class="overflow-x-auto">
-                        <table data-paginate class="w-full text-left text-sm text-slate-600"
+                        <table class="w-full text-left text-sm text-slate-600"
                                data-readonly-table="Breakdown stok per-gudang (kolom per gudang dibangun dari data, Total, Status) -- semuanya angka hasil hitung dari stock_batches, tidak ada kolom SKU/nama/kategori/brand/harga di tabel ini (beda dari warehouse/stock-report yang memang produk asli).">
                             <thead>
                                 <tr id="stok-head-row" class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase">
@@ -226,6 +226,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <div id="stok-pager" class="hidden flex flex-wrap items-center justify-between gap-2 px-6 py-4 text-xs text-slate-500 border-t border-slate-100"></div>
                 </div>
             </div>
 
@@ -414,8 +415,12 @@
 
     <!-- JS Report Engine: All 4 tabs load from real DB API -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/server-pager.js') }}?v={{ filemtime(public_path('js/server-pager.js')) }}"></script>
     <script>
         let currentTab = "laba-rugi";
+        // K99b: stok aktual dimuat per halaman dari server; cari + stok kritis juga di server.
+        let stokPage = 1, stokOffset = 0, stokTimer = null;
+        const stokPager = ServerPager.mount(document.getElementById('stok-pager'), n => { stokPage = n; loadStokTable(); });
         let stockData = null; // cached stock data for search
         let stockEntities = []; // daftar gudang dari /api/reports/stock-actual (nama & jumlah ikut data)
 
@@ -692,15 +697,22 @@
             tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>`;
 
             try {
-                const res = await fetch('/api/reports/stock-actual');
+                const sp = new URLSearchParams({ page: stokPage, per_page: 50 });
+                const sq = (document.getElementById('stok-search')?.value || '').trim();
+                if (sq) sp.set('q', sq);
+                if (document.getElementById('filter-low-stock')?.checked) sp.set('low', '1');
+                const res = await fetch('/api/reports/stock-actual?' + sp);
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
+                if (data.meta && data.meta.last_page && stokPage > data.meta.last_page) { stokPage = data.meta.last_page; return loadStokTable(); }
+                stokOffset = data.meta ? (data.meta.from || 1) - 1 : 0;
+                stokPager.update(data.meta, 'produk');
                 stockData = data.products || [];
                 stockEntities = Array.isArray(data.entities) && data.entities.length
                     ? data.entities
                     : ((stockData[0] && stockData[0].by_entity) || []).map(b => ({ id: b.entity_id, name: b.entity_name }));
                 renderStockHeader();
-                renderStockTable();
+                drawStockTable();
             } catch (e) {
                 tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-rose-500">Gagal memuat data stok</td></tr>`;
                 console.error('Load stok fail:', e);
@@ -723,20 +735,17 @@
             });
         }
 
+        // Dipanggil pencarian/kotak "Hanya Stok Kritis": saring di server (tertunda 300 ms), kembali ke halaman 1.
         window.renderStockTable = function() {
+            clearTimeout(stokTimer);
+            stokTimer = setTimeout(() => { stokPage = 1; loadStokTable(); }, 300);
+        };
+
+        function drawStockTable() {
             const tbody = document.getElementById('stok-table-body');
             if (!tbody || !stockData) return;
 
-            const search = (document.getElementById('stok-search')?.value || '').toLowerCase();
-            const lowStockOnly = document.getElementById('filter-low-stock')?.checked || false;
-
-            let filtered = stockData;
-            if (search) {
-                filtered = filtered.filter(p => p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search));
-            }
-            if (lowStockOnly) {
-                filtered = filtered.filter(p => p.is_critical);
-            }
+            const filtered = stockData;
 
             if (filtered.length === 0) {
                 tbody.innerHTML = `<tr data-tp-ignore><td colspan="${stockColspan()}" class="px-6 py-10 text-center text-slate-400">Tidak ada data stok ditemukan</td></tr>`;

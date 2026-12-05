@@ -68,7 +68,7 @@
                 <!-- Data Table -->
                 <div id="data-container" class="hidden">
                     <div class="overflow-x-auto">
-                        <table data-paginate class="w-full text-sm" data-readonly-table="Tabel cek stok untuk pegawai - hanya menampilkan kuantitas stok. Read-only; tidak ada data HPP, harga modal, atau harga jual yang pernah ditampilkan.">
+                        <table class="w-full text-sm" data-readonly-table="Tabel cek stok untuk pegawai - hanya menampilkan kuantitas stok. Read-only; tidak ada data HPP, harga modal, atau harga jual yang pernah ditampilkan.">
                             <thead>
                                 <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                     <th class="text-left py-3 px-2">Produk</th>
@@ -86,6 +86,8 @@
                         </table>
                     </div>
 
+                    <div id="stok-pager" class="hidden flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-slate-500"></div>
+
                     <!-- Entity Breakdown (collapsible per product) -->
                     <div id="entity-breakdown" class="mt-4 border-t border-slate-100 pt-4"></div>
                 </div>
@@ -94,23 +96,17 @@
         </main>
     </div>
 
+    <script src="{{ asset('js/server-pager.js') }}?v={{ filemtime(public_path('js/server-pager.js')) }}"></script>
     <script>
+        // K99b: stok dimuat per halaman dari server; pencarian juga di server (tertunda 300 ms).
+        let stokPage = 1, stokTimer = null;
+        const stokPager = ServerPager.mount(document.getElementById('stok-pager'), n => { stokPage = n; loadStok(); });
         document.addEventListener('DOMContentLoaded', function () {
             const searchInput = document.getElementById('stok-search');
             if (searchInput) {
                 searchInput.addEventListener('input', function () {
-                    const query = this.value.toLowerCase().trim();
-                    const tbody = document.getElementById('stok-table-body');
-                    const rows = tbody.querySelectorAll('tr');
-                    rows.forEach(row => {
-                        const name = row.querySelector('td:first-child')?.textContent.toLowerCase() || '';
-                        const sku = row.querySelector('td:nth-child(2)')?.textContent.toLowerCase() || '';
-                        if (name.includes(query) || sku.includes(query)) {
-                            row.classList.remove('hidden');
-                        } else {
-                            row.classList.add('hidden');
-                        }
-                    });
+                    clearTimeout(stokTimer);
+                    stokTimer = setTimeout(() => { stokPage = 1; loadStok(); }, 300);
                 });
             }
             loadStok();
@@ -124,9 +120,14 @@
             const tbody = document.getElementById('stok-table-body');
             const breakdown = document.getElementById('entity-breakdown');
 
+            empty.classList.add('hidden');
             try {
-                const res = await fetch('/api/reports/stock-actual');
+                const sp = new URLSearchParams({ page: stokPage, per_page: 50 });
+                const sq = (document.getElementById('stok-search')?.value || '').trim();
+                if (sq) sp.set('q', sq);
+                const res = await fetch('/api/reports/stock-actual?' + sp);
                 const data = await res.json();
+                stokPager.update(data.meta, 'produk');
                 const products = (data && Array.isArray(data.products)) ? data.products : [];
                 const entities = (data && Array.isArray(data.entities)) ? data.entities : [];
 
@@ -135,7 +136,7 @@
                 if (products.length === 0) {
                      tbody.innerHTML = '';
                      empty.classList.remove('hidden');
-                     document.getElementById('stok-search')?.classList.add('hidden');
+                     if (!sq) document.getElementById('stok-search')?.classList.add('hidden'); // ada kata kunci: kotak cari tetap ada
                      return;
                 }
 
