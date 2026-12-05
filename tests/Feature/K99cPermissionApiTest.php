@@ -109,8 +109,10 @@ class K99cPermissionApiTest extends TestCase
         $this->postJson('/api/warehouse/stock-adjust', ['product_id' => $p->id, 'warehouse_id' => $this->wh->id, 'new_quantity' => 1])->assertForbidden();
         $this->postJson('/api/warehouse/active-entity', ['warehouse_id' => $this->wh->id])->assertForbidden();
         $this->postJson('/api/categories', ['name' => 'Baru'])->assertForbidden();
-        $this->putJson('/api/brands/1', ['name' => 'X'])->assertForbidden();
-        $this->deleteJson('/api/units/1')->assertForbidden();
+        // id nyata: route-model binding berjalan sebelum EnsureRole (id fiktif = 404)
+        $brand = Brand::create(['name' => 'Merk Uji']);
+        $this->putJson('/api/brands/' . $brand->id, ['name' => 'X'])->assertForbidden();
+        $this->deleteJson('/api/units/' . $this->unit->id)->assertForbidden();
     }
 
     public function test_pegawai_tidak_pernah_membaca_data_gudang(): void
