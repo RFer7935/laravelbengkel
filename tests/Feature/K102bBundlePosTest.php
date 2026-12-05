@@ -167,7 +167,12 @@ class K102bBundlePosTest extends TestCase
 
     public function test_edit_bon_keeps_bundle_grouping(): void
     {
-        $saleId = $this->sell($this->bundleItems(1))->json('data.id');
+        // Total naik (1 -> 2 paket) = bon jadi belum lunas, yang mewajibkan pelanggan terdaftar (credit_bon_requires_customer).
+        $cust = \App\Models\Customer::create(['name' => 'Budi', 'phone' => '0811', 'price_tier' => 1]);
+        $saleId = $this->actingAs($this->kasir())->postJson('/api/sales', [
+            'mode' => 'purchase', 'tax_mode' => 'none', 'items' => $this->bundleItems(1), 'customer_id' => $cust->id,
+            'payment_method' => 'cash', 'cash_received' => 10000000, 'bon_status' => 'lunas',
+        ])->assertCreated()->json('data.id');
 
         $admin = User::factory()->create(['role_id' => Role::where('name', 'super_admin')->first()->id, 'is_active' => true]);
         $this->actingAs($admin)->putJson("/api/sales/{$saleId}/items", [
@@ -189,6 +194,11 @@ class K102bBundlePosTest extends TestCase
         $this->assertSame(['BNDL-1'], array_column($only, 'sku'));
         $this->assertTrue($only[0]['is_bundle']);
         $this->assertCount(2, $only[0]['bundle']['components']);
+
+        $byType = $this->getJson('/api/products?product_type=bundle&per_page=50')->assertOk()->json('data');
+        $this->assertSame(['BNDL-1'], array_column($byType, 'sku'));
+        $notBundle = $this->getJson('/api/products?product_type=product&per_page=50')->assertOk()->json('data');
+        $this->assertNotContains('BNDL-1', array_column($notBundle, 'sku'));
 
         $plain = $this->getJson('/api/products?product_type=product&bundle=0&per_page=50')->assertOk()->json('data');
         $this->assertNotContains('BNDL-1', array_column($plain, 'sku'));

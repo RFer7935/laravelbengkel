@@ -3821,11 +3821,9 @@ class WarehouseController extends Controller
         $rows = [$headers, $barang, $nonInv];
 
         if (strtolower((string) $request->query('format')) === 'csv') {
-            $h = fopen('php://temp', 'r+');
-            foreach ($rows as $r) fputcsv($h, $r, ';', '"', '');
-            rewind($h);
-            $csv = "\xEF\xBB\xBF" . str_replace("\r\n", "\n", stream_get_contents($h));
-            fclose($h);
+            // Bukan fputcsv: itu mengutip setiap sel berspasi ("KODE ITEM"), sehingga baris judul tak polos; kutip hanya bila perlu.
+            $q = fn($v) => preg_match('/[;"\r\n]/', (string) $v) ? '"' . str_replace('"', '""', (string) $v) . '"' : (string) $v;
+            $csv = "\xEF\xBB\xBF" . implode("\n", array_map(fn($r) => implode(';', array_map($q, $r)), $rows)) . "\n";
             return response($csv, 200, [
                 'Content-Type' => 'text/csv; charset=utf-8',
                 'Content-Disposition' => 'attachment; filename="template_master_produk.csv"',
