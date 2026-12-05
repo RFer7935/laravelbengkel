@@ -205,8 +205,16 @@ class CatalogController extends Controller
 
         // K100b: tab Produk / Non-Inventaris (jasa memang tak pernah masuk katalog); kosong = keduanya.
         if ($request->filled('product_type')) {
-            $request->validate(['product_type' => 'in:product,non_inventory']);
-            $query->where('product_type', $request->input('product_type'));
+            $request->validate(['product_type' => 'in:product,non_inventory,bundle']);
+            // K102a: tab Bundling = produk punya baris bundles; tab Produk tidak memuat paket.
+            if ($request->input('product_type') === 'bundle') {
+                $query->where('product_type', 'product')->bundles();
+            } else {
+                $query->where('product_type', $request->input('product_type'));
+                if ($request->input('product_type') === 'product') {
+                    $query->notBundle();
+                }
+            }
         }
 
         // K55: Gudang = hanya produk yang punya stok di gudang itu; Supplier = pernah dipasok

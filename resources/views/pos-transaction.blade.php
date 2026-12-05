@@ -908,6 +908,7 @@
                     price_code: p.price_code || '',
                     is_tax_exempt: !!p.is_tax_exempt,
                     isBundle: !!p.is_bundle,
+                    bundleDetail: Array.isArray(p.bundle_detail) ? p.bundle_detail : [], // K102a: komponen paket (Detail Produk)
                     isService: p.product_type === 'service',
                     isNonInv: p.product_type === 'non_inventory', // K98a: baut/mur/skrup, tanpa cek stok
                     noStock: p.product_type === 'service' || p.product_type === 'non_inventory',
@@ -2577,12 +2578,32 @@
                 </div>
                 ${p.noStock ? `<div class="mt-4 text-xs font-bold text-indigo-600">${p.isNonInv ? 'Non-inventaris (tanpa stok)' : 'Jasa (tanpa stok)'}</div>` : `
                 <div class="mt-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                    <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">TOTAL: ${escHtml(p.stock)} ${escHtml(p.unit)}</div>
+                    <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">${p.isBundle ? 'TERSEDIA: ' + escHtml(p.stock) + ' paket' : 'TOTAL: ' + escHtml(p.stock) + ' ' + escHtml(p.unit)}</div>
                     ${wh || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
                 </div>`}
                 ${p.motor ? ppmRow('Cocok untuk motor', escHtml(p.motor)).replace('<div>', '<div class="mt-4">') : ''}
                 ${p.alias ? ppmRow('Alias', escHtml(p.alias)).replace('<div>', '<div class="mt-3">') : ''}
-                ${p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : ''}`;
+                ${p.isBundle ? bundleComponentsTable(p.bundleDetail) : (p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : '')}`;
+        }
+        // K102a: Keterangan paket bundling = daftar komponen penyusun (barcode, nama, merk, rak, stok, HET, harga jual, qty).
+        function bundleComponentsTable(rows) {
+            if (!rows || !rows.length) return ppmRow('Keterangan', 'Paket bundling belum punya komponen.').replace('<div>', '<div class="mt-3">');
+            const th = (t, r) => `<th class="px-2 py-1.5 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
+            const num = v => (v === null || v === undefined) ? '-' : escHtml(fmtQty(v));
+            const rp = v => (v === null || v === undefined) ? '-' : rpPlain(v);
+            return `<div class="mt-4"><span class="text-slate-400 block text-[10px] font-bold uppercase mb-1">Komponen penyusun</span>
+                <div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Daftar komponen paket: baris hanya baca.">
+                    <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Barcode')}${th('Nama')}${th('Merk')}${th('Rak')}${th('Stok', true)}${th('HET', true)}${th('Harga Jual', true)}${th('Qty/Paket', true)}</tr></thead>
+                    <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr>
+                        <td class="px-2 py-1.5 font-mono text-slate-500">${escHtml(c.barcode || '-')}</td>
+                        <td class="px-2 py-1.5 font-bold text-slate-800">${escHtml(c.name || '-')}</td>
+                        <td class="px-2 py-1.5">${escHtml(c.brand || '-')}</td>
+                        <td class="px-2 py-1.5">${escHtml(c.rack || '-')}</td>
+                        <td class="px-2 py-1.5 text-right">${num(c.stock)}</td>
+                        <td class="px-2 py-1.5 text-right">${rp(c.het_price)}</td>
+                        <td class="px-2 py-1.5 text-right">${rp(c.price)}</td>
+                        <td class="px-2 py-1.5 text-right font-bold">${num(c.quantity)}</td></tr>`).join('')}</tbody>
+                </table></div></div>`;
         }
 
         async function fetchPosStockCard(id, whId, from, to) {

@@ -1431,7 +1431,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         grid.innerHTML = bundles.map(b => {
             const compHtml = (b.components || []).map(c => {
                 const name = c.component_product?.name || 'Produk #' + c.component_product_id;
-                return `<div class="flex items-center justify-between py-1.5 text-xs"><span class="text-slate-700">${name}</span><span class="font-bold text-slate-500">${c.quantity}x</span></div>`;
+                return `<div class="flex items-center justify-between py-1.5 text-xs"><span class="text-slate-700">${name}</span><span class="font-bold text-slate-500">${parseFloat(c.quantity)}&times;</span></div>`;
             }).join('');
 
             const totalPrice = b.product?.price_tier_1 || 0;

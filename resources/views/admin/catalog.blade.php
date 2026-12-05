@@ -159,10 +159,11 @@
 
             <!-- Preview Table -->
             <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
-                <!-- K100b: tab Produk / Non-Inventaris (jasa tidak masuk katalog); PDF/Excel mengikuti tab aktif -->
+                <!-- K100b: tab Produk / Non-Inventaris / Bundling (jasa tidak masuk katalog); PDF/Excel mengikuti tab aktif -->
                 <div id="catalog-type-tabs" class="flex flex-wrap gap-1.5 mb-4">
                     <button type="button" data-ptype="product" onclick="setCatalogType('product')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Produk</button>
                     <button type="button" data-ptype="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Non-Inventaris</button>
+                    <button type="button" data-ptype="bundle" onclick="setCatalogType('bundle')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Bundling</button>
                 </div>
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-bold text-slate-800">Preview Katalog</h3>
