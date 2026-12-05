@@ -647,7 +647,8 @@ class ProductController extends Controller
             if (isset($data['bundle']) && $data['bundle'] && !empty($data['bundle']['components'])) {
                 $minStock = null;
                 foreach ($data['bundle']['components'] as $component) {
-                    if (isset($component['component_product'])) {
+                    // K98a: komponen Non-Inventaris tidak membatasi stok paket
+                    if (isset($component['component_product']) && ($component['component_product']['product_type'] ?? '') !== 'non_inventory') {
                         $compStock = (float) ($component['component_product']['total_stock'] ?? 0);
                         $qtyNeeded = (float) ($component['quantity'] ?? 1);
                         if ($qtyNeeded > 0) {

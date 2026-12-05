@@ -575,7 +575,7 @@ class WarehouseController extends Controller
     private function assertStocked(?Product $product): void
     {
         if ($product?->isNonInventory()) {
-            throw ValidationException::withMessages(['product_id' => "'{$product->name}' adalah barang Non-Inventaris (tanpa stok)."]);
+            throw ValidationException::withMessages(['stock' => "'{$product->name}' adalah barang Non-Inventaris (tanpa stok)."]);
         }
     }
 
