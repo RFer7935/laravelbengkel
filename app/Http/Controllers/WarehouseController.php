@@ -1393,6 +1393,42 @@ class WarehouseController extends Controller
         ]);
     }
 
+    // ── GET: Template file Import Stock Opname (K101b) — header persis yang dikenali importOpnamePreview ──
+    public function opnameImportTemplate()
+    {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $book->getActiveSheet()->setTitle('Template');
+        $sheet->fromArray([
+            ['SKU / Barcode', 'Stok Fisik', 'Catatan'],
+            ['SKU-CONTOH-001', 10, 'Contoh: hasil hitung rak A'],
+            ['8991234567890', 0, ''],
+        ]);
+        // SKU/barcode berupa teks agar angka nol di depan dan barcode panjang tidak rusak saat diedit.
+        $sheet->getStyle('A2:A3')->getNumberFormat()->setFormatCode('@');
+        $sheet->setCellValueExplicit('A3', '8991234567890', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        foreach (['A' => 24, 'B' => 14, 'C' => 36] as $col => $w) $sheet->getColumnDimension($col)->setWidth($w);
+        $sheet->getStyle('A1:C1')->getFont()->setBold(true);
+
+        $help = $book->createSheet()->setTitle('Petunjuk');
+        $help->fromArray([
+            ['Petunjuk Import Stock Opname'],
+            ['1. Isi sheet "Template": satu baris per barang. Hapus baris contoh sebelum mengunggah.'],
+            ['2. Kolom "SKU / Barcode": kode item atau barcode barang (wajib).'],
+            ['3. Kolom "Stok Fisik": hasil hitung fisik, angka tidak negatif (wajib).'],
+            ['4. Kolom "Catatan": keterangan selisih (boleh kosong).'],
+            ['5. Jangan ubah judul kolom baris pertama. Simpan sebagai .xlsx atau .csv lalu unggah di Import Excel Opname.'],
+        ]);
+        $help->getColumnDimension('A')->setWidth(100);
+        $help->getStyle('A1')->getFont()->setBold(true);
+        $book->setActiveSheetIndex(0);
+
+        $path = tempnam(sys_get_temp_dir(), 'opname_tpl_');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+        return response()->download($path, 'template_stock_opname.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
     // ── POST: Preview Import Stock Opname (Revisi #37) ──
     public function importOpnamePreview(Request $request)
     {

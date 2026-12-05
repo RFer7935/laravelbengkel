@@ -188,7 +188,8 @@
                         Pratinjau File
                     </button>
                 </div>
-                <p class="text-[11px] text-slate-400">Format Kolom minimal: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">SKU / Barcode</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Stok Fisik</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Catatan (opsional)</code></p>
+                <p class="text-[11px] text-slate-400">Format Kolom minimal: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">SKU / Barcode</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Stok Fisik</code> | <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Catatan (opsional)</code>
+                    &middot; <a href="{{ route('warehouse.opname-import-template') }}" class="font-bold text-emerald-700 hover:underline max-lg:inline-flex max-lg:items-center max-lg:min-h-8">Download Template</a></p>
             </div>
 
             <!-- Pratinjau Table Result -->

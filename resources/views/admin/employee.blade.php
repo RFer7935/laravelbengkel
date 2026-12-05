@@ -100,19 +100,20 @@
                                 Salin Baris Terpilih
                             </button>
                         </div>
+                        <style>th[data-sort]{cursor:pointer}th[data-sort]:hover{color:#047857}th[data-sort].sort-asc::after{content:" \25B2"}th[data-sort].sort-desc::after{content:" \25BC"}</style>
                         <div class="overflow-x-auto">
                             <table data-paginate class="w-full border-collapse text-left text-sm text-slate-600" data-editable data-resource="/api/employees">
                                 <thead>
                                     <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                         <th class="px-2 py-1.5 w-8" data-readonly><input type="checkbox" id="employee-select-all" onchange="toggleSelectAllEmployeeRows(this)"></th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama Staf</th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
-                                        <th class="px-2 py-1.5 min-w-0 truncate" data-field="user_id" data-type="select" data-options="employeeUserOptions">Akun Login</th>
-                                        <th class="px-2 py-1.5 text-right" data-field="base_salary" data-type="number" data-money>Gaji Pokok</th>
-                                        <th class="px-2 py-1.5 text-center" data-field="commission_percent" data-type="number">Komisi</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-sort="name" data-field="name" data-type="text">Nama Staf</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-sort="position" data-field="position" data-type="select" data-options="employeePositionOptions">Jabatan</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-sort="username" data-field="user_id" data-type="select" data-options="employeeUserOptions">Akun Login</th>
+                                        <th class="px-2 py-1.5 text-right" data-sort="base_salary" data-field="base_salary" data-type="number" data-money>Gaji Pokok</th>
+                                        <th class="px-2 py-1.5 text-center" data-sort="commission_percent" data-field="commission_percent" data-type="number">Komisi</th>
                                         <th class="px-2 py-1.5 text-center" data-readonly>Absensi</th>
-                                        <th class="px-2 py-1.5 text-center" data-readonly>Kasbon</th>
-                                        <th class="px-2 py-1.5 text-right" data-readonly>Gaji Lalu</th>
+                                        <th class="px-2 py-1.5 text-center" data-sort="total_kasbon" data-readonly>Kasbon</th>
+                                        <th class="px-2 py-1.5 text-right" data-sort="last_pay" data-readonly>Gaji Lalu</th>
                                         <th class="px-2 py-1.5 text-center min-w-[80px]" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
@@ -500,6 +501,7 @@
      <!-- JS Logic -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script src="{{ asset('js/kasbon-actions.js') }}?v={{ filemtime(public_path('js/kasbon-actions.js')) }}"></script>
+    <script src="{{ asset('js/employee-sort.js') }}?v={{ filemtime(public_path('js/employee-sort.js')) }}"></script>
     <script>
         let employeesData = {};
         let selectedEmployee = "";
@@ -551,8 +553,42 @@
             }
         };
 
+        // ========== Urutkan (K101b): klik judul kolom; bawaan = Jabatan lalu Nama; pilihan terakhir diingat ==========
+        const SORT_KEY = 'employee_sort';
+        let staffSort = (() => { try { return JSON.parse(localStorage.getItem(SORT_KEY)) || null; } catch (e) { return null; } })();
+        const sortValue = (e, k) => k === 'last_pay' ? (e.last_payroll ? e.last_payroll.net_salary : -1)
+            : k === 'total_kasbon' ? Number(e.total_kasbon || 0)
+            : ['base_salary', 'commission_percent'].includes(k) ? Number(e[k] || 0) : String(e[k] || '');
+        function sortEmployees(list) {
+            if (!staffSort) return [...list].sort(EmployeeSort.byPosition);
+            const m = staffSort.dir === 'desc' ? -1 : 1;
+            return [...list].sort((a, b) => {
+                const x = sortValue(a, staffSort.key), y = sortValue(b, staffSort.key);
+                const c = typeof x === 'number' ? x - y : EmployeeSort.text(x, y);
+                return c * m || EmployeeSort.byPosition(a, b);
+            });
+        }
+        function paintStaffSort() {
+            document.getElementById('employee-table-body').closest('table').querySelectorAll('th[data-sort]').forEach(th => {
+                th.classList.toggle('sort-asc', !!staffSort && th.dataset.sort === staffSort.key && staffSort.dir === 'asc');
+                th.classList.toggle('sort-desc', !!staffSort && th.dataset.sort === staffSort.key && staffSort.dir === 'desc');
+            });
+        }
+        let lastEmployees = [];
+        document.getElementById('employee-table-body').closest('table').querySelector('thead').addEventListener('click', (e) => {
+            const th = e.target.closest('th[data-sort]');
+            if (!th) return;
+            const key = th.dataset.sort;
+            staffSort = { key, dir: staffSort && staffSort.key === key && staffSort.dir === 'asc' ? 'desc' : 'asc' };
+            localStorage.setItem(SORT_KEY, JSON.stringify(staffSort));
+            renderTable(lastEmployees);
+        });
+
         // ========== Render Table ==========
         function renderTable(employees) {
+            lastEmployees = employees;
+            employees = sortEmployees(employees);
+            paintStaffSort();
             const tbody = document.getElementById('employee-table-body');
             const select = document.getElementById('payroll-emp-select');
             select.innerHTML = '<option value="" disabled selected>Pilih Pegawai...</option>';

@@ -114,6 +114,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::middleware('role:permission:module_gudang')->prefix('api/warehouse')->group(function () {
             Route::post('/active-entity',  [\App\Http\Controllers\WarehouseController::class, 'setActiveEntity']);
+            Route::get('/stock-opname/import-template', [\App\Http\Controllers\WarehouseController::class, 'opnameImportTemplate'])->name('warehouse.opname-import-template');
             Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
             Route::middleware('role:permission:ubah_bon_masuk')->patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']); // K92c: gate ubah_bon_masuk
