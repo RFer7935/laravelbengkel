@@ -106,7 +106,7 @@
                     <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
                         <!-- Search -->
                         <div class="relative max-w-full">
-                            <input type="text" id="search-input" placeholder="Cari produk atau SKU..." oninput="filterTable()"
+                            <input type="text" id="search-input" placeholder="Cari produk atau SKU..." oninput="onReportSearch()"
                                 class="w-56 max-w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -135,7 +135,7 @@
 
 <!-- Table -->
                 <div class="overflow-x-auto" id="section_stock_list">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-paginate
+                    <table class="w-full border-collapse text-left text-xs text-slate-600"
                            data-editable data-resource="/api/products">
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
@@ -162,6 +162,7 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="report-pager" class="hidden flex flex-wrap items-center justify-between gap-2 px-6 py-4 text-xs text-slate-500 border-t border-slate-100"></div>
 
                 <!-- Kartu Stok View (Revisi #36, #41) -->
                 <div id="section_stock_card" class="p-6 space-y-6 hidden border-t border-slate-100 bg-slate-50/30">
@@ -169,9 +170,9 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Produk</label>
-                                <select id="card_product_id" data-searchable onchange="loadStockCard()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
-                                    <option value="">-- Pilih Produk --</option>
-                                </select>
+                                <!-- K99b: pilih produk lewat pencarian server (bukan 15 rb opsi dropdown) -->
+                                <div id="card_product_picker"></div>
+                                <input type="hidden" id="card_product_id" value="">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Gudang</label>
@@ -260,8 +261,14 @@
         </div>
     </div>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
+    <script src="{{ asset('js/server-pager.js') }}?v={{ filemtime(public_path('js/server-pager.js')) }}"></script>
     <script>
         let reportData = [];
+        // K99b: daftar stok dimuat per halaman dari server; cari/stok menipis juga di server.
+        let reportPage = 1, reportOffset = 0, reportTimer = null, reportSeq = 0, reportFirstLoad = true;
+        const REPORT_PER_PAGE = 50;
+        const reportPager = ServerPager.mount(document.getElementById('report-pager'), n => { reportPage = n; loadReport(); });
         let srCategories = [];
         let srBrands = [];
         let srRacks = [];
@@ -335,21 +342,33 @@
 
         // ── Load data ──
         async function loadReport() {
+            const my = ++reportSeq;
             try {
+                const qv = document.getElementById('search-input').value.trim();
+                const params = new URLSearchParams({ page: reportPage, per_page: REPORT_PER_PAGE });
+                if (qv) params.set('q', qv);
+                if (document.getElementById('low-stock-filter').checked) params.set('low', '1');
+                // Daftar pilihan (jenis/merek/rak/gudang aktif) cukup dimuat sekali.
                 const [res, catRes, brandRes, rackRes, whRes] = await Promise.all([
-                    fetch('/api/warehouse/stock-report'),
-                    fetch('/api/categories'),
-                    fetch('/api/brands'),
-                    fetch('/api/warehouse/rack-locations'),
-                    fetch('/api/warehouse/active-entity'),
+                    fetch('/api/warehouse/stock-report?' + params),
+                    reportFirstLoad ? fetch('/api/categories') : null,
+                    reportFirstLoad ? fetch('/api/brands') : null,
+                    reportFirstLoad ? fetch('/api/warehouse/rack-locations') : null,
+                    reportFirstLoad ? fetch('/api/warehouse/active-entity') : null,
                 ]);
                 const json = await res.json();
+                if (my !== reportSeq) return;
+                if (reportFirstLoad) {
+                    srCategories = await catRes.json();
+                    srBrands = await brandRes.json();
+                    srRacks = await rackRes.json();
+                    srActiveWarehouseId = (await whRes.json()).warehouse_id ?? null;
+                    registerStockReportOptions();
+                }
+                const meta = json.meta;
+                if (meta.last_page && reportPage > meta.last_page) { reportPage = meta.last_page; return loadReport(); }
                 reportData = json.products;
-                srCategories = await catRes.json();
-                srBrands = await brandRes.json();
-                srRacks = await rackRes.json();
-                srActiveWarehouseId = (await whRes.json()).warehouse_id ?? null;
-                registerStockReportOptions();
+                reportOffset = (meta.from || 1) - 1;
 
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
@@ -358,17 +377,22 @@
                 document.getElementById('sum-total-value-sell').textContent = 'Rp ' + Math.round(json.summary.total_value_sell).toLocaleString('id-ID');
                 document.getElementById('sum-low-stock').textContent = json.summary.low_stock;
 
-                filterTable(); // D7: terapkan ketikan/filter yang sudah ada saat data tiba, jangan timpa
+                renderTable(reportData);
+                reportPager.update(meta, 'produk');
+                document.getElementById('filter-count').textContent = meta.total ? meta.total + ' produk' : '';
 
-                // K96a: tautan dari dashboard gudang: ?tab=kartu&product_id=ID membuka Kartu Stok produk itu.
-                const qs = new URLSearchParams(location.search);
-                if (qs.get('tab') === 'kartu') {
-                    switchView('card');
-                    const pid = qs.get('product_id');
-                    if (pid && reportData.some(p => String(p.id) === pid)) {
-                        const sel = document.getElementById('card_product_id');
-                        sel.value = pid;
-                        sel.dispatchEvent(new Event('change', { bubbles: true })); // memuat kartu + menyegarkan kotak cari
+                if (reportFirstLoad) {
+                    reportFirstLoad = false;
+                    // K96a: tautan dari dashboard gudang: ?tab=kartu&product_id=ID membuka Kartu Stok produk itu.
+                    const qs = new URLSearchParams(location.search);
+                    if (qs.get('tab') === 'kartu') {
+                        switchView('card');
+                        const pid = qs.get('product_id');
+                        if (pid) {
+                            const r = await fetch('/api/warehouse/products?ids[]=' + encodeURIComponent(pid), { headers: { 'Accept': 'application/json' } });
+                            const found = r.ok ? ((await r.json())[0] || null) : null;
+                            if (found) ensureCardPicker().set(found); // memuat kartu stok produk itu
+                        }
                     }
                 }
             } catch (e) {
@@ -386,8 +410,6 @@
                 return;
             }
 
-            document.getElementById('filter-count').textContent = data.length + ' produk';
-
             tbody.innerHTML = data.map((p, i) => {
                 const stok = p.stock ?? 0;
                 const minStok = p.min_stock ?? 0;
@@ -397,7 +419,7 @@
                 const rowClass = isLow ? 'bg-amber-50/30' : '';
 
                 return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}" data-id="${p.id}">
-                    <td class="px-5 py-3 text-slate-400">${i + 1}</td>
+                    <td class="px-5 py-3 text-slate-400">${reportOffset + i + 1}</td>
                     <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-field="sku" data-value="${p.sku || ''}">${p.sku || '-'}</td>
                     <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-readonly>${escHtml(p.barcode || '-')}</td>
                     <td class="px-5 py-3 font-semibold text-slate-700" data-field="name" data-value="${escHtml(p.name)}">${escHtml(p.name)}</td>
@@ -419,8 +441,9 @@
                 </tr>`;
             }).join('');
 
+            const byId = new Map(data.map(x => [x.id, x]));
             tbody.querySelectorAll('tr[data-product-id]').forEach(tr => {
-                const p = data.find(x => x.id === Number(tr.dataset.productId));
+                const p = byId.get(Number(tr.dataset.productId));
                 if (p) wireStockReportStockEditor(tr, p);
             });
         }
@@ -565,69 +588,23 @@
             tr.classList.toggle('bg-amber-50/30', minStok > 0 && stok <= minStok);
         }
 
-        // ── Filter ──
+        // ── Filter (server) ──
+        function onReportSearch() {
+            clearTimeout(reportTimer);
+            reportTimer = setTimeout(filterTable, 300);
+        }
         function filterTable() {
-            const q = document.getElementById('search-input').value.toLowerCase().trim();
-            const lowOnly = document.getElementById('low-stock-filter').checked;
-
-            let filtered = reportData;
-
-            if (q) {
-                filtered = filtered.filter(p =>
-                    (p.name && p.name.toLowerCase().includes(q)) ||
-                    (p.sku && p.sku.toLowerCase().includes(q)) ||
-                    (p.barcode && p.barcode.toLowerCase().includes(q)) ||
-                    (p.category && p.category.toLowerCase().includes(q)) ||
-                    (p.brand && p.brand.toLowerCase().includes(q))
-                );
-            }
-
-            if (lowOnly) {
-                filtered = filtered.filter(p => {
-                    const stok = p.stock ?? 0;
-                    const minStok = p.min_stock ?? 0;
-                    return minStok > 0 && stok <= minStok;
-                });
-            }
-
-            renderTable(filtered);
+            reportPage = 1;
+            loadReport();
         }
 
-        // ── Export CSV ──
+        // ── Export CSV (stream dari server, semua produk sesuai filter) ──
         function exportCsv() {
-            const rows = [['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']];
-            reportData.forEach(p => {
-                const stok = p.stock ?? 0;
-                const minStok = p.min_stock ?? 0;
-                const isLow = minStok > 0 && stok <= minStok;
-                let status = 'Tersedia';
-                if (stok === 0) status = 'Kosong';
-                else if (isLow) status = 'Menipis';
-                rows.push([
-                    p.sku || '',
-                    p.barcode || '',
-                    p.name,
-                    p.category,
-                    p.brand,
-                    Math.round(stok),
-                    minStok,
-                    p.hpp ?? '',
-                    p.het_price ?? '',
-                    p.price,
-                    Math.round(stok * p.price),
-                    p.rack,
-                    status
-                ]);
-            });
-
-            const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
-            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'laporan-stok-' + new Date(Date.now() + 7*60*60*1000).toISOString().slice(0, 10) + '.csv';
-            a.click();
-            URL.revokeObjectURL(url);
+            const params = new URLSearchParams();
+            const qv = document.getElementById('search-input').value.trim();
+            if (qv) params.set('q', qv);
+            if (document.getElementById('low-stock-filter').checked) params.set('low', '1');
+            window.location.href = '/api/warehouse/stock-report-csv?' + params;
         }
 
         // ── Helpers ──
@@ -644,12 +621,13 @@
             const btnList = document.getElementById('tab_btn_list');
             const btnCard = document.getElementById('tab_btn_card');
 
+            document.getElementById('report-pager').style.display = view === 'card' ? 'none' : '';
             if (view === 'card') {
                 listSec.classList.add('hidden');
                 cardSec.classList.remove('hidden');
                 btnCard.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
                 btnList.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
-                populateProductSelect();
+                ensureCardPicker();
                 populateWarehouseSelect();
             } else {
                 cardSec.classList.add('hidden');
@@ -659,18 +637,15 @@
             }
         }
 
-        function populateProductSelect() {
-            const select = document.getElementById('card_product_id');
-            const currentVal = select.value;
-            select.innerHTML = '<option value="">-- Pilih Produk --</option>';
-
-            reportData.forEach(p => {
-                const opt = document.createElement('option');
-                opt.value = p.id;
-                opt.textContent = `${p.name} (${p.sku || '-'})`;
-                if (p.id == currentVal) opt.selected = true;
-                select.appendChild(opt);
-            });
+        // K99b: pemilih produk Kartu Stok = pencarian server (ProductPicker), bukan dropdown 15 rb produk.
+        let cardPicker = null;
+        function ensureCardPicker() {
+            if (!cardPicker) {
+                cardPicker = ProductPicker.mount(document.getElementById('card_product_picker'), {
+                    onChange: p => { document.getElementById('card_product_id').value = p ? p.id : ''; loadStockCard(); },
+                });
+            }
+            return cardPicker;
         }
 
         async function populateWarehouseSelect() {
@@ -694,8 +669,8 @@
 
         function viewProductStockCard(productId) {
             switchView('card');
-            document.getElementById('card_product_id').value = productId;
-            loadStockCard();
+            const row = reportData.find(x => x.id === Number(productId));
+            ensureCardPicker().set({ id: Number(productId), name: row ? row.name : 'Produk #' + productId, sku: row ? row.sku : '' });
         }
 
         async function loadStockCard() {
@@ -801,6 +776,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', loadReport);
+        // D7: pencarian/filter dikerjakan server pada filterTable(); ketikan yang sudah ada tidak ditimpa.
     </script>
 
 </body>

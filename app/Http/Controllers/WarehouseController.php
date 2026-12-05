@@ -2072,69 +2072,142 @@ class WarehouseController extends Controller
     }
 
     // ── GET: stock report ──
-    public function getStockReport()
+    // K99b: satu halaman dari server (page, per_page maks 100, q, low=1). Ringkasan kartu = satu query agregat
+    // atas SELURUH produk (bukan hanya halaman ini). Dulu: 15 rb produk + relasi dimuat & dikirim sekaligus.
+    public function getStockReport(Request $request)
     {
         $activeWarehouseId = $this->activeWarehouseId();
+        $base = $this->stockReportQuery($request, $activeWarehouseId);
 
-        // C31/D8: Pre-compute Σ(qty_remaining × unit_cost) per product for cost value
-        $costQuery = StockBatch::selectRaw('product_id, COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as cost_total, COALESCE(SUM(quantity_remaining), 0) as qty_total');
-        if ($activeWarehouseId) {
-            $costQuery->where('warehouse_id', $activeWarehouseId);
-        }
-        $costBatches = $costQuery->groupBy('product_id')->get()->keyBy('product_id');
+        $summary = $request->input('summary') === '0' ? null : $this->stockReportSummary($activeWarehouseId);
+
+        $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
+        $page = $base->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
+            ->orderBy('products.name')->orderBy('products.id')
+            ->paginate($perPage);
 
         $canHpp = Product::hppVisibleTo(auth()->user());
-        $products = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes', 'racks.rack:id,code', 'racks.warehouse:id,code'])
-            ->where('product_type', 'product')
-            ->orderBy('name')
-            ->get()
-            ->map(function ($p) use ($activeWarehouseId, $costBatches, $canHpp) {
-                // D7: stok dari agregat $costBatches (sudah per gudang aktif) -> tanpa query per produk.
-                $stock = (float) ($costBatches[$p->id]->qty_total ?? 0);
-
-                $costTotal = 0.0;
-                if (isset($costBatches[$p->id])) {
-                    $costTotal = (float) $costBatches[$p->id]->cost_total;
-                }
-
-                return [
-                    'id'               => $p->id,
-                    'sku'              => $p->sku,
-                    'barcode'          => $p->barcodes->pluck('barcode')->join('; '),
-                    'name'             => $p->name,
-                    'category'         => $p->category?->name ?? '-',
-                    'category_id'      => $p->category_id,
-                    'brand'            => $p->brand?->name ?? '-',
-                    'brand_id'         => $p->brand_id,
-                    'unit'             => $p->baseUnit?->abbreviation ?? 'Pcs',
-                    'stock'            => $stock,
-                    'min_stock'        => $p->min_stock_threshold ?? 0,
-                    'price'            => (float) ($p->price_tier_1 ?? 0),
-                    'het_price'        => $p->het_price !== null ? (float) $p->het_price : null, // K74
-                    // K40: rak per gudang (product_racks). Gudang aktif -> rak gudang itu; semua gudang -> daftar "WH-A: RE-1 · WH-B: RU-4".
-                    'rack'             => $activeWarehouseId
-                        ? ($p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack?->code ?? '-')
-                        : ($p->racks->sortBy(fn($r) => $r->warehouse?->code)->map(fn($r) => ($r->warehouse?->code ?? '?') . ': ' . ($r->rack?->code ?? '-'))->join(' · ') ?: '-'),
-                    'rack_location_id' => $activeWarehouseId ? $p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack_location_id : null,
-                    // C31/D8: both cost and selling value
-                    'cost_value'       => round($costTotal, 2),
-                    'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),
-                ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []); // K74: modal asli hanya peran berhak
-            });
-
-        $summary = [
-            'total_products' => $products->count(),
-            'total_stock'    => $products->sum('stock'),
-            // C31/D8: both cost and selling value in summary
-            'total_value_cost'  => round($products->sum('cost_value'), 2),
-            'total_value_sell'  => round($products->sum('sell_value'), 2),
-            'low_stock'      => $products->filter(fn($p) => $p['stock'] <= $p['min_stock'] && $p['min_stock'] > 0)->count(),
-        ];
+        $products = $page->getCollection()->map(fn ($p) => $this->stockReportRow($p, $activeWarehouseId, $canHpp))->values();
 
         return response()->json([
             'products' => $products,
             'summary'  => $summary,
+            'meta'     => [
+                'current_page' => $page->currentPage(),
+                'last_page'    => $page->lastPage(),
+                'per_page'     => $page->perPage(),
+                'from'         => $page->firstItem(),
+                'to'           => $page->lastItem(),
+                'total'        => $page->total(),
+            ],
         ]);
+    }
+
+    // ── GET: stock report as CSV (stream, dibaca per 1000 produk) ──
+    public function exportStockReportCsv(Request $request)
+    {
+        $activeWarehouseId = $this->activeWarehouseId();
+        $canHpp = Product::hppVisibleTo(auth()->user());
+        $query = $this->stockReportQuery($request, $activeWarehouseId)
+            ->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
+            ->orderBy('products.name')->orderBy('products.id');
+
+        return response()->streamDownload(function () use ($query, $activeWarehouseId, $canHpp) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']);
+            $query->chunk(1000, function ($chunk) use ($out, $activeWarehouseId, $canHpp) {
+                foreach ($chunk as $p) {
+                    $r = $this->stockReportRow($p, $activeWarehouseId, $canHpp);
+                    $stok = $r['stock'];
+                    $status = $stok == 0 ? 'Kosong' : (($r['min_stock'] > 0 && $stok <= $r['min_stock']) ? 'Menipis' : 'Tersedia');
+                    fputcsv($out, [
+                        $r['sku'] ?? '', $r['barcode'], $r['name'], $r['category'], $r['brand'], round($stok), $r['min_stock'],
+                        $r['hpp'] ?? '', $r['het_price'] ?? '', $r['price'], round($stok * $r['price']), $r['rack'], $status,
+                    ]);
+                }
+            });
+            fclose($out);
+        }, 'laporan-stok-' . now()->format('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Produk fisik + agregat stok/nilai per produk (satu join), dengan filter q (cari server) dan low=1. */
+    private function stockReportQuery(Request $request, ?int $activeWarehouseId)
+    {
+        // C31/D8: Σ(qty_remaining × unit_cost) per produk; gudang aktif membatasi batch.
+        $agg = StockBatch::query()
+            ->selectRaw('product_id, COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)), 0) as cost_total, COALESCE(SUM(quantity_remaining), 0) as qty_total')
+            ->when($activeWarehouseId, fn ($q) => $q->where('warehouse_id', $activeWarehouseId))
+            ->groupBy('product_id');
+
+        $q = Product::query()
+            ->leftJoinSub($agg, 'sb', 'sb.product_id', '=', 'products.id')
+            ->select('products.*', DB::raw('COALESCE(sb.qty_total, 0) as stock_qty'), DB::raw('COALESCE(sb.cost_total, 0) as stock_cost'))
+            ->where('products.product_type', 'product');
+
+        if ($request->filled('q')) {
+            $q->search((string) $request->input('q'));
+        }
+        if ($request->boolean('low')) {
+            $q->whereRaw('products.min_stock_threshold > 0 AND COALESCE(sb.qty_total, 0) <= products.min_stock_threshold');
+        }
+
+        return $q;
+    }
+
+    /** Kartu ringkasan laporan stok: satu query agregat atas semua produk fisik (tidak terpengaruh q/low). */
+    private function stockReportSummary(?int $activeWarehouseId): array
+    {
+        $agg = StockBatch::query()
+            ->selectRaw('product_id, SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as cost_total, SUM(quantity_remaining) as qty_total')
+            ->when($activeWarehouseId, fn ($q) => $q->where('warehouse_id', $activeWarehouseId))
+            ->groupBy('product_id');
+
+        $r = DB::table('products')
+            ->leftJoinSub($agg, 'sb', 'sb.product_id', '=', 'products.id')
+            ->where('products.product_type', 'product')
+            ->selectRaw('COUNT(*) as total_products, COALESCE(SUM(sb.qty_total), 0) as total_stock,'
+                . ' COALESCE(SUM(ROUND(COALESCE(sb.cost_total, 0), 2)), 0) as total_cost,'
+                . ' COALESCE(SUM(ROUND(COALESCE(sb.qty_total, 0) * COALESCE(products.price_tier_1, 0), 2)), 0) as total_sell,'
+                . ' COALESCE(SUM(products.min_stock_threshold > 0 AND COALESCE(sb.qty_total, 0) <= products.min_stock_threshold), 0) as low_stock')
+            ->first();
+
+        return [
+            'total_products'   => (int) $r->total_products,
+            'total_stock'      => (float) $r->total_stock,
+            'total_value_cost' => round((float) $r->total_cost, 2),
+            'total_value_sell' => round((float) $r->total_sell, 2),
+            'low_stock'        => (int) $r->low_stock,
+        ];
+    }
+
+    private function stockReportRow($p, ?int $activeWarehouseId, bool $canHpp): array
+    {
+        $stock = (float) $p->stock_qty;
+
+        return [
+            'id'               => $p->id,
+            'sku'              => $p->sku,
+            'barcode'          => $p->barcodes->pluck('barcode')->join('; '),
+            'name'             => $p->name,
+            'category'         => $p->category?->name ?? '-',
+            'category_id'      => $p->category_id,
+            'brand'            => $p->brand?->name ?? '-',
+            'brand_id'         => $p->brand_id,
+            'unit'             => $p->baseUnit?->abbreviation ?? 'Pcs',
+            'stock'            => $stock,
+            'min_stock'        => $p->min_stock_threshold ?? 0,
+            'price'            => (float) ($p->price_tier_1 ?? 0),
+            'het_price'        => $p->het_price !== null ? (float) $p->het_price : null, // K74
+            // K40: rak per gudang (product_racks). Gudang aktif -> rak gudang itu; semua gudang -> daftar "WH-A: RE-1 · WH-B: RU-4".
+            'rack'             => $activeWarehouseId
+                ? ($p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack?->code ?? '-')
+                : ($p->racks->sortBy(fn($r) => $r->warehouse?->code)->map(fn($r) => ($r->warehouse?->code ?? '?') . ': ' . ($r->rack?->code ?? '-'))->join(' · ') ?: '-'),
+            'rack_location_id' => $activeWarehouseId ? $p->racks->firstWhere('warehouse_id', $activeWarehouseId)?->rack_location_id : null,
+            // C31/D8: both cost and selling value
+            'cost_value'       => round((float) $p->stock_cost, 2),
+            'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),
+        ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []); // K74: modal asli hanya peran berhak
     }
 
     // ── GET: dashboard stats ──
