@@ -41,14 +41,14 @@ class SaleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product', 'items.itemBatches'])
+        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product:id,name']) // K99b: itemBatches tidak dipakai daftar
             ->selectRaw(
                 '*, COALESCE((SELECT SUM(ri.quantity_returned)
                     FROM returns r
                     JOIN return_items ri ON ri.return_id = r.id
                     WHERE r.sale_id = sales.id), 0) AS total_returned_qty'
             )
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')->orderByDesc('id');
 
         if ($request->filled('date')) {
             $query->whereDate('created_at', $request->input('date'));
@@ -117,7 +117,18 @@ class SaleController extends Controller
             ]);
         }
 
-        $sales = $query->get()->map(function ($sale) {
+        // K99b: dengan ?page / ?per_page daftar dipaginasi di server (maks 100/halaman); badan tetap array,
+        // total di header X-Total / X-Last-Page. Tanpa keduanya perilaku lama (semua baris sesuai filter).
+        $paged = $request->filled('page') || $request->filled('per_page');
+        if ($paged) {
+            $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
+            $pg = $query->paginate($perPage);
+            $rows = $pg->getCollection();
+        } else {
+            $rows = $query->get();
+        }
+
+        $sales = $rows->map(function ($sale) {
             $items = $sale->items->map(function ($item) {
                 return [
                     'id' => $item->id,
@@ -168,7 +179,12 @@ class SaleController extends Controller
             ];
         });
 
-        return response()->json($sales);
+        $resp = response()->json($sales);
+        if ($paged) {
+            $resp->header('X-Total', $pg->total())->header('X-Last-Page', $pg->lastPage());
+        }
+
+        return $resp;
     }
 
     /**
