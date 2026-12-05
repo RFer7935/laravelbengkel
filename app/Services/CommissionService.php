@@ -10,7 +10,7 @@ class CommissionService
 {
     /**
      * Calculate commission for an employee for a given month.
-     * D3: commission = service_fee × commission_percent / 100
+     * D3: commission = pendapatan jasa (service_fee lama + item Jasa) × commission_percent / 100
      * Sum over completed sales where mechanic_id = employee, in the payroll month.
      */
     public function forMonth(Employee $employee, string $month): float
@@ -22,7 +22,7 @@ class CommissionService
             ->where('status', Sale::STATUS_COMPLETED)
             ->whereYear('created_at', $year)
             ->whereMonth('created_at', $monthNum)
-            ->sum('service_fee');
+            ->sum(DB::raw(Sale::serviceRevenueSql('sales'))); // K100a: Biaya Jasa lama + item Jasa
 
         $commission = $totalServiceFee * $employee->commission_percent / 100;
 
