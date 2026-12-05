@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.08',
+        'date' => '2026-12-06',
+        'items' => [
+            'Daftar Staf bisa diurutkan per kolom (klik judul kolom).',
+            'Daftar Kehadiran diurutkan berdasarkan jabatan.',
+            'Import Stock Opname: tombol Download Template.',
+            'Backup: tombol Pulihkan dari file di komputer (file .sql/.sql.gz hasil backup aplikasi), dengan backup otomatis sebelum memulihkan.',
+            'Bayar Piutang tidak lagi gagal dengan pesan "CSRF token mismatch".',
+        ],
+    ],
+    [
         'version' => 'v2026.12.07',
         'date' => '2026-12-06',
         'items' => [

@@ -47,8 +47,14 @@
                                 <h3 class="text-lg font-bold text-slate-800">Daftar Kehadiran Staf</h3>
                                 <p class="text-slate-400 text-xs mt-0.5">Atur status kehadiran masing-masing pegawai & kasir hari ini.</p>
                             </div>
-                             <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full" id="attendance-target-label">
-                                 Target: -
+                             <span class="flex items-center gap-2">
+                                 <select id="attendance-sort" onchange="arrangeAttendance(this.value)" class="text-xs border border-slate-200 rounded-lg px-2 py-1 text-slate-600 bg-white">
+                                     <option value="position">Urut: Jabatan</option>
+                                     <option value="name">Urut: Nama</option>
+                                 </select>
+                                 <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full" id="attendance-target-label">
+                                     Target: -
+                                 </span>
                              </span>
                         </div>
 
@@ -157,6 +163,7 @@
     <!-- JS Logic: Attendance + Kasbon from DB -->
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script src="{{ asset('js/kasbon-actions.js') }}?v={{ filemtime(public_path('js/kasbon-actions.js')) }}"></script>
+    <script src="{{ asset('js/employee-sort.js') }}?v={{ filemtime(public_path('js/employee-sort.js')) }}"></script>
     <script>
         let presentCount = 0, totalStaf = 0, totalKasbonPending = 0;
         let employees = [];
@@ -252,6 +259,27 @@
             return div;
         }
 
+        // K101b: urut Jabatan (bawaan, dengan judul grup) atau Nama. Baris hanya dipindah, bukan dibuat ulang,
+        // jadi status yang sudah dipilih tetap; saveAttendance membaca data-id tiap baris.
+        window.arrangeAttendance = function (mode) {
+            const list = document.getElementById('attendance-list');
+            list.querySelectorAll('.att-group').forEach(h => h.remove());
+            const rows = {};
+            list.querySelectorAll(':scope > div[data-id]').forEach(r => { rows[r.dataset.id] = r; });
+            const sorted = [...employees].sort(mode === 'name' ? (a, b) => EmployeeSort.text(a.name, b.name) : EmployeeSort.byPosition);
+            let prev = null;
+            sorted.forEach(emp => {
+                if (mode !== 'name' && emp.position !== prev) {
+                    prev = emp.position;
+                    const h = document.createElement('h5');
+                    h.className = 'att-group pt-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400';
+                    h.textContent = emp.position || 'Lainnya';
+                    list.appendChild(h);
+                }
+                if (rows[emp.id]) list.appendChild(rows[emp.id]);
+            });
+        };
+
         async function loadEmployees() {
             try {
                 const res = await fetch('/api/employees');
@@ -273,6 +301,7 @@
                     f.textContent = emp.name;
                     document.getElementById('kasbon-filter-pegawai').appendChild(f);
                 });
+                window.arrangeAttendance(document.getElementById('attendance-sort').value);
                 window.updateAttendanceStateLabel();
             } catch (e) {
                 console.error('Load employees fail:', e);
