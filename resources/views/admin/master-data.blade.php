@@ -506,6 +506,13 @@
                           class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring tabel langsung: nama, SKU, barcode, keterangan, kata kunci, atau persamaan.</span>
                 </div>
 
+                <!-- K100b: daftar dibagi Produk / Jasa / Non-Inventaris (server-side product_type) -->
+                <div id="product-type-tabs" class="flex flex-wrap gap-1.5">
+                    <button type="button" data-ptype="product" onclick="setProductType('product')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Produk <span class="ptype-count font-semibold opacity-70"></span></button>
+                    <button type="button" data-ptype="service" onclick="setProductType('service')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Jasa <span class="ptype-count font-semibold opacity-70"></span></button>
+                    <button type="button" data-ptype="non_inventory" onclick="setProductType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Non-Inventaris <span class="ptype-count font-semibold opacity-70"></span></button>
+                </div>
+
                 <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="product-filter-category" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
@@ -1265,8 +1272,9 @@
         let productPage = 1;
         const PRODUCT_PAGE_SIZE = 50;
         let productSort = { sort: '', dir: 'asc' };
+        let productType = 'product'; // K100b: tab aktif
         function productQuery() {
-            const p = new URLSearchParams({ per_page: PRODUCT_PAGE_SIZE, page: productPage });
+            const p = new URLSearchParams({ per_page: PRODUCT_PAGE_SIZE, page: productPage, product_type: productType, counts: 1 });
             const c = document.getElementById('product-filter-category').value;
             const b = document.getElementById('product-filter-brand').value;
             if (c) p.set('category_id', c);
@@ -1280,6 +1288,22 @@
                 th.classList.toggle('sort-asc', th.dataset.sort === productSort.sort && productSort.dir === 'asc');
                 th.classList.toggle('sort-desc', th.dataset.sort === productSort.sort && productSort.dir === 'desc');
             });
+        }
+        function paintProductTypeTabs(counts) {
+            document.querySelectorAll('#product-type-tabs [data-ptype]').forEach(b => {
+                const on = b.dataset.ptype === productType;
+                b.className = 'px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (on
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+                if (counts) b.querySelector('.ptype-count').textContent = '(' + (counts[b.dataset.ptype] ?? 0).toLocaleString('id-ID') + ')';
+            });
+        }
+        function setProductType(t) {
+            if (t === productType) return;
+            productType = t;
+            productPage = 1;
+            paintProductTypeTabs();
+            loadProducts();
         }
         function applyProductFilter() { productPage = 1; loadProducts(); }
         function resetProductFilter() {
@@ -1313,6 +1337,7 @@
             const json = await res.json();
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
             products = json.data || [];
+            paintProductTypeTabs(json.type_counts);
             products.__wasFullList = true;
             renderProductTable();
             renderProductPager(json);
@@ -1445,7 +1470,11 @@
             originalBarcodes = [];
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
-            if (!card.classList.contains('hidden')) refreshRackOptions();
+            if (!card.classList.contains('hidden')) {
+                refreshRackOptions();
+                document.getElementById('prod-type').value = productType; // K100b: tipe awal = tab aktif
+                toggleProdType();
+            }
             if (card.classList.contains('hidden')) {
                 const form = card.querySelector('form');
                 if (form) form.reset();
@@ -2689,6 +2718,7 @@
             ).join('');
         }
 
+        // K100b: faktor dari server berupa decimal(15,6) "3.000000"; Number() membuang nol di belakang (3, atau 2.5 bila memang pecahan).
         function addUnitConversionRow(fromUnitId, toUnitId, factor) {
             const container = document.getElementById('unit-conversion-rows');
             const rowId = 'ucrow-' + (unitConversionCounter++);
@@ -2698,7 +2728,7 @@
             row.innerHTML = `
                 <select class="uc-from flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(fromUnitId)}</select>
                 <span class="text-slate-400 text-xs font-bold">=</span>
-                <input type="number" step="any" min="0.000001" placeholder="Faktor" class="uc-factor w-24 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600" value="${factor ?? ''}">
+                <input type="number" step="any" min="0.000001" placeholder="Faktor" class="uc-factor w-24 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600" value="${factor === undefined || factor === null || factor === '' ? '' : Number(factor)}">
                 <select class="uc-to flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-600">${unitOptionsHtml(toUnitId)}</select>
                 <button type="button" onclick="document.getElementById('${rowId}').remove()" class="text-rose-600 hover:text-rose-800 text-xs font-bold px-2 cursor-pointer">Hapus</button>`;
             container.appendChild(row);

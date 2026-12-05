@@ -159,6 +159,11 @@
 
             <!-- Preview Table -->
             <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                <!-- K100b: tab Produk / Non-Inventaris (jasa tidak masuk katalog); PDF/Excel mengikuti tab aktif -->
+                <div id="catalog-type-tabs" class="flex flex-wrap gap-1.5 mb-4">
+                    <button type="button" data-ptype="product" onclick="setCatalogType('product')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Produk</button>
+                    <button type="button" data-ptype="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Non-Inventaris</button>
+                </div>
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-bold text-slate-800">Preview Katalog</h3>
                     <div class="flex items-center gap-3">
@@ -230,6 +235,7 @@
             const address = document.getElementById('bengkel-address').value;
             const phone = document.getElementById('bengkel-phone').value;
 
+            params.append('product_type', catalogType);
             if (cat) params.append('category_id', cat);
             if (brand) params.append('brand_id', brand);
             const wh = document.getElementById('filter-warehouse').value;
@@ -437,6 +443,22 @@
                 }
             });
         }
+
+        let catalogType = 'product';
+        function paintCatalogTypeTabs() {
+            document.querySelectorAll('#catalog-type-tabs [data-ptype]').forEach(b => {
+                b.className = 'px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (b.dataset.ptype === catalogType
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+            });
+        }
+        window.setCatalogType = function (t) {
+            if (t === catalogType) return;
+            catalogType = t;
+            paintCatalogTypeTabs();
+            previewCatalog();
+        };
+        paintCatalogTypeTabs();
 
         window.previewCatalog = function () {
             closeSearchDropdown();

@@ -203,6 +203,12 @@ class CatalogController extends Controller
             $query->where('brand_id', $request->brand_id);
         }
 
+        // K100b: tab Produk / Non-Inventaris (jasa memang tak pernah masuk katalog); kosong = keduanya.
+        if ($request->filled('product_type')) {
+            $request->validate(['product_type' => 'in:product,non_inventory']);
+            $query->where('product_type', $request->input('product_type'));
+        }
+
         // K55: Gudang = hanya produk yang punya stok di gudang itu; Supplier = pernah dipasok
         // (tabel product_suppliers atau batch stok bersupplier itu).
         $warehouseId = $request->filled('warehouse_id') ? (int) $request->input('warehouse_id') : null;
