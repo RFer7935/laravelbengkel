@@ -64,6 +64,17 @@ class Sale extends Model
         'voided_at' => 'datetime',
     ];
 
+    /**
+     * K100a: pendapatan jasa satu bon = Biaya Jasa manual (bon lama) + subtotal item produk Jasa (bon baru).
+     * Dasar komisi montir / papan peringkat; $alias = alias tabel sales pada query pemanggil.
+     */
+    public static function serviceRevenueSql(string $alias = 'sales'): string
+    {
+        return "({$alias}.service_fee + COALESCE((SELECT SUM(si.subtotal) FROM sale_items si"
+            . " JOIN products sp ON sp.id = si.product_id AND sp.product_type = 'service'"
+            . " WHERE si.sale_id = {$alias}.id), 0))";
+    }
+
     // Mode constants
     public const MODE_PURCHASE = 'purchase';
     public const MODE_INSTALL  = 'install';

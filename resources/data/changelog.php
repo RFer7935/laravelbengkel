@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.07',
+        'date' => '2026-12-06',
+        'items' => [
+            'Kasir: jumlah barang di keranjang bisa diketik langsung.',
+            'Kasir: katalog dibagi tab Produk / Jasa / Non-Inventaris.',
+            'Kasir: kolom Biaya Jasa manual dihapus; jasa dimasukkan sebagai item Jasa di keranjang (PPN jasa tetap bisa diatur per transaksi).',
+            'Daftar barang di Master Data (dan Katalog) dibagi tab Produk / Jasa / Non-Inventaris; pilihan Supplier di Tambah Bon bisa diketik untuk mencari.',
+            'Hak Akses: saklar baru "Lihat Kartu Stok" untuk tiap peran.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.06',
         'date' => '2026-12-06',
         'items' => [

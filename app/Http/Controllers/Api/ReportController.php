@@ -245,6 +245,7 @@ class ReportController extends Controller
             ? Carbon::parse($request->input('to'))->endOfDay()
             : now()->copy()->endOfDay();
 
+        $svc = Sale::serviceRevenueSql('s'); // K100a: Biaya Jasa lama + item Jasa
         $rows = DB::table('employees as e')
             ->join('sales as s', 's.mechanic_id', '=', 'e.id')
             ->where('s.status', Sale::STATUS_COMPLETED)
@@ -253,10 +254,10 @@ class ReportController extends Controller
                 'e.id as employee_id',
                 'e.name',
                 DB::raw('COUNT(s.id) as vehicles'),
-                DB::raw('COALESCE(SUM(s.service_fee), 0) as service_revenue'),
+                DB::raw("COALESCE(SUM({$svc}), 0) as service_revenue"),
                 DB::raw('COALESCE(SUM(s.grand_total), 0) as total_revenue'),
                 'e.commission_percent',
-                DB::raw('COALESCE(SUM(s.service_fee), 0) * e.commission_percent / 100 as commission_amount_raw'),
+                DB::raw("COALESCE(SUM({$svc}), 0) * e.commission_percent / 100 as commission_amount_raw"),
             )
             ->groupBy('e.id', 'e.name', 'e.commission_percent')
             ->orderByDesc('total_revenue')
