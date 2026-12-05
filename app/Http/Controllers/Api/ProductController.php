@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductBarcode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
@@ -31,11 +32,8 @@ class ProductController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $request->validate(['product_type' => 'nullable|in:product,service,non_inventory']);
         $query = Product::with(self::MASTER_RELATIONS);
-
-        if ($request->has('product_type')) {
-            $query->where('product_type', $request->input('product_type'));
-        }
 
         if ($request->has('category_id')) {
             $query->where('category_id', $request->input('category_id'));
@@ -55,6 +53,17 @@ class ProductController extends Controller
 
         if ($request->filled('q')) {
             $query->search((string) $request->input('q'));
+        }
+
+        // K100b: jumlah per tab Produk/Jasa/Non-Inventaris (ikut filter lain, bukan filter tipe), satu query grup.
+        $typeCounts = null;
+        if ($request->boolean('counts')) {
+            $typeCounts = array_merge(['product' => 0, 'service' => 0, 'non_inventory' => 0],
+                $query->toBase()->reorder()->select('product_type', DB::raw('count(*) as c'))
+                    ->groupBy('product_type')->pluck('c', 'product_type')->map(fn ($c) => (int) $c)->all());
+        }
+        if ($request->filled('product_type')) {
+            $query->where('product_type', $request->input('product_type'));
         }
 
         // K31: never return the whole catalog (15k+ rows); always one page.
@@ -77,7 +86,7 @@ class ProductController extends Controller
             Product::$pageCtx = null;
         }
 
-        return response()->json($page);
+        return response()->json($typeCounts === null ? $page : array_merge($page->toArray(), ['type_counts' => $typeCounts]));
     }
 
     /** Category names for the POS filter pills (kasir cannot read /api/categories). */
