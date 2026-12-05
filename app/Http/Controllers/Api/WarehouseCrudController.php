@@ -13,7 +13,7 @@ class WarehouseCrudController extends Controller
     {
         // ?active=1: dipakai semua pemilih lokasi; daftar penuh hanya untuk Pengaturan -> Gudang.
         return response()->json(
-            Warehouse::with(['entity:id,name', 'rackLocations:id,code,warehouse_id'])
+            Warehouse::with('entity:id,name') // K99c: tanpa memuat ribuan rak per gudang (tak ada layar yang memakainya)
                 ->when($request->boolean('active'), fn($q) => $q->where('is_active', true))
                 ->orderBy('code')->get()
         );

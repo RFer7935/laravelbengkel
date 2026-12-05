@@ -78,6 +78,16 @@ class User extends Authenticatable
             ->exists();
     }
 
+    /** K99c: satu query untuk beberapa izin sekaligus (middleware `role:permission:a,permission:b,...`). */
+    public function hasAnyPermission(array $permissions): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->role && $this->role->permissions()->whereIn('name', $permissions)->exists();
+    }
+
     /**
      * Get all permission names for this user's role.
      */

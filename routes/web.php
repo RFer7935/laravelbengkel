@@ -86,12 +86,12 @@ Route::middleware(['auth'])->group(function () {
     });
 
 // ═════ M6 Warehouse API ═════
-        Route::middleware('role:permission:module_gudang')->prefix('api/warehouse')->group(function () {
+        // K99c: bacaan data gudang terbuka untuk setiap modul yang memakainya (halaman tak lagi 'Gagal memuat data'); tulis tetap module_gudang di bawah.
+        Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->prefix('api/warehouse')->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
             Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
             Route::get('/active-entity',   [\App\Http\Controllers\WarehouseController::class, 'getActiveEntity']);
-            Route::post('/active-entity',  [\App\Http\Controllers\WarehouseController::class, 'setActiveEntity']);
             Route::get('/rack-locations',  [\App\Http\Controllers\WarehouseController::class, 'getRackLocations']);
             Route::get('/rack-history',    [\App\Http\Controllers\WarehouseController::class, 'getRackHistory']);
             Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);
@@ -100,27 +100,32 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/stock-report-csv', [\App\Http\Controllers\WarehouseController::class, 'exportStockReportCsv']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
             Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard']);
+            Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
+            Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
+            Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
+            Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
+            Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
+            Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
+            Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
+            Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
+            Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
+            Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
+        });
+
+        Route::middleware('role:permission:module_gudang')->prefix('api/warehouse')->group(function () {
+            Route::post('/active-entity',  [\App\Http\Controllers\WarehouseController::class, 'setActiveEntity']);
             Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);
             Route::post('/receiving',      [\App\Http\Controllers\WarehouseController::class, 'storeReceiving']);
-            Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
             Route::middleware('role:permission:ubah_bon_masuk')->patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']); // K92c: gate ubah_bon_masuk
             // K92c: ubah bon masuk + foto bon
             Route::middleware('role:permission:ubah_bon_masuk')->put('/receiving/{receiving}', [\App\Http\Controllers\ReceivingEditController::class, 'update']);
             Route::post('/receiving/{receiving}/attachments', [\App\Http\Controllers\ReceivingEditController::class, 'uploadAttachments']);
             Route::middleware('role:permission:ubah_bon_masuk')->delete('/receiving-attachment/{attachment}', [\App\Http\Controllers\ReceivingEditController::class, 'deleteAttachment']);
-            Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
-            Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
-            Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);
             Route::post('/stock-opname',   [\App\Http\Controllers\WarehouseController::class, 'storeStockOpname']);
-            Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
-            Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
             Route::patch('/stock-opname-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateStockOpnameItem'])->middleware('role:permission:batal_opname'); // K92e
             // ═════ M9 Warehouse Enhanced ═════
-            Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
-            Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
             Route::post('/product-notes',  [\App\Http\Controllers\WarehouseController::class, 'storeProductNote']);
-            Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
             Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
@@ -137,7 +142,6 @@ Route::middleware(['auth'])->group(function () {
             Route::middleware('role:permission:module_master_data')->post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
             // D14: Resolve barcode clashes from import
             Route::middleware('role:permission:module_master_data')->post('/import-excel-clashes', [\App\Http\Controllers\WarehouseController::class, 'resolveBarcodeClashes']);
-            Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
             Route::post('/supplier-payments', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'store']);
         });
     });
@@ -295,20 +299,26 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // K95a: entitas pembukuan (pemilik/ABC/saldo awal) untuk picker; legacy tidak ikut.
     Route::get('entities/bookable', [\App\Http\Controllers\Admin\EntityController::class, 'bookable']);
     // Master Data (admin/master-data = super_admin, gudang)
-    Route::middleware('role:permission:module_master_data')->group(function () {
-        Route::apiResource('warehouses', \App\Http\Controllers\Api\WarehouseCrudController::class);
+    // K99c: daftar/detail (GET) terbuka untuk semua modul gudang/master; ubah/hapus tetap module_master_data.
+    $lookups = [
+        'warehouses' => 'WarehouseCrudController', 'categories' => 'CategoryController', 'brands' => 'BrandController',
+        'motorcycle-types' => 'MotorcycleTypeController', 'rack-locations' => 'RackLocationController',
+        'suppliers' => 'SupplierController', 'units' => 'UnitController', 'bundles' => 'BundleController',
+    ];
+    Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->group(function () use ($lookups) {
+        foreach ($lookups as $uri => $ctl) {
+            Route::apiResource($uri, '\\App\\Http\\Controllers\\Api\\' . $ctl)->only(['index', 'show']);
+        }
+    });
+    Route::middleware('role:permission:module_master_data')->group(function () use ($lookups) {
         Route::delete('lookups/{type}', [\App\Http\Controllers\Api\LookupBulkController::class, 'destroyAll'])->whereIn('type', ['categories', 'brands', 'units']);
-        Route::apiResource('categories', \App\Http\Controllers\Api\CategoryController::class);
-        Route::apiResource('brands', \App\Http\Controllers\Api\BrandController::class);
-        Route::apiResource('motorcycle-types', \App\Http\Controllers\Api\MotorcycleTypeController::class);
-        Route::apiResource('rack-locations', \App\Http\Controllers\Api\RackLocationController::class);
-        Route::apiResource('suppliers', \App\Http\Controllers\Api\SupplierController::class);
-        Route::apiResource('units', \App\Http\Controllers\Api\UnitController::class);
-        Route::apiResource('bundles', \App\Http\Controllers\Api\BundleController::class);
+        foreach ($lookups as $uri => $ctl) {
+            Route::apiResource($uri, '\\App\\Http\\Controllers\\Api\\' . $ctl)->except(['index', 'show']);
+        }
     });
 
     // Products — GET routes for POS/catalog/warehouse read (kasir, gudang, pegawai)
-    Route::middleware('role:permission:module_produk')->group(function () {
+    Route::middleware(str_replace('role:', 'role:permission:module_produk,', \App\Http\Middleware\EnsureRole::READ_GUDANG))->group(function () {
         Route::get('products', [\App\Http\Controllers\Api\ProductController::class, 'index']);
         Route::get('products/categories', [\App\Http\Controllers\Api\ProductController::class, 'categoryNames']);
         Route::get('products/search', [\App\Http\Controllers\Api\ProductController::class, 'search']);
@@ -335,7 +345,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
 
     // ===== M1 & POS: Transaction & FIFO =====
     // Sales index/show → pos-transaction, dashboard-cashier, pegawai/riwayat, pegawai/antrean
-    Route::middleware('role:permission:module_pos,permission:module_antrean')->group(function () {
+    Route::middleware('role:permission:module_pos,permission:module_antrean,permission:module_dashboard_kasir')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
     });
