@@ -939,10 +939,8 @@
         let posCategoryNames = [];
 
         function catalogUrl(page) {
-            // K102b: tab Bundling = hanya paket (bundle=1); tab Produk tanpa paket (bundle=0)
-            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1 });
-            if (catalogType === 'bundle') u.set('bundle', 1);
-            else { u.set('product_type', catalogType); if (catalogType === 'product') u.set('bundle', 0); }
+            // K102a: product_type = product|service|non_inventory|bundle; 'product' sudah tanpa paket, 'bundle' hanya paket.
+            const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1, product_type: catalogType });
             if (searchQuery) u.set('q', searchQuery);
             if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
             return '/api/products?' + u;
