@@ -100,13 +100,16 @@
 </script>
 
 <script>
-    // F-04: Central fetch wrapper — add Accept: application/json for same-origin requests
-    // that don't already carry an Accept header. This prevents Laravel from returning
-    // 302 + HTML on validation failures (which causes "Unexpected token '<'" parse errors).
-    // Does NOT touch cross-origin requests, does NOT override existing Accept.
-    // Never sets Content-Type (browser sets multipart for FormData automatically).
+    // Pembungkus fetch pusat untuk permintaan same-origin:
+    // - F-04: tambah Accept: application/json bila belum ada (cegah 302 + HTML saat validasi gagal).
+    // - K101c: kirim X-CSRF-TOKEN (dari <meta name="csrf-token">) pada POST/PUT/PATCH/DELETE bila belum ada,
+    //   supaya halaman yang lupa menyertakannya (mis. Bayar Piutang) tidak kena "CSRF token mismatch".
+    // - K101c: bila tetap 419 (sesi/token kedaluwarsa), ambil token baru lalu minta pengguna menekan tombol sekali lagi.
+    //   TIDAK mengulang otomatis: pembayaran/transaksi tidak boleh terkirim dua kali.
+    // Tidak menyentuh permintaan lintas-origin; Content-Type tidak diatur (FormData otomatis multipart).
     (function() {
         const originalFetch = window.fetch;
+        const csrfMeta = () => document.querySelector('meta[name="csrf-token"]');
         window.fetch = function(input, init) {
             const url = typeof input === 'string' ? input : (input instanceof Request ? input.url : '');
             // Same-origin: relative URLs OR absolute URLs on same origin
@@ -114,26 +117,44 @@
                 !/^https?:\/\//i.test(url) ||
                 (window.location.origin && url.startsWith(window.location.origin))
             );
+            let mutating = false;
 
             if (sameOrigin) {
                 init = init || {};
-                const headers = init.headers;
+                const method = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+                mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+                const extra = {};
+                const names = (h) => h instanceof Headers ? Array.from(h.keys()) : Object.keys(h || {});
+                const has = (n) => names(init.headers).some(k => k.toLowerCase() === n);
 
-                if (headers instanceof Headers) {
-                    if (!headers.has('Accept')) {
-                        headers.set('Accept', 'application/json');
-                    }
-                } else if (headers && typeof headers === 'object') {
-                    const hasAccept = Object.keys(headers).some(k => k.toLowerCase() === 'accept');
-                    if (!hasAccept) {
-                        init.headers = Object.assign({}, headers, { 'Accept': 'application/json' });
-                    }
-                } else {
-                    init.headers = { 'Accept': 'application/json' };
+                if (!has('accept')) extra['Accept'] = 'application/json';
+                if (mutating && !has('x-csrf-token') && csrfMeta()) extra['X-CSRF-TOKEN'] = csrfMeta().content;
+
+                if (init.headers instanceof Headers) {
+                    Object.keys(extra).forEach(k => init.headers.set(k, extra[k]));
+                } else if (Object.keys(extra).length) {
+                    init.headers = Object.assign({}, init.headers || {}, extra);
                 }
             }
 
-            return originalFetch(input, init);
+            const p = originalFetch(input, init);
+            if (!mutating) return p;
+            return p.then(async (res) => {
+                if (res.status !== 419) return res;
+                let message = 'Sesi berakhir. Muat ulang halaman lalu masuk lagi.';
+                try {
+                    const t = await originalFetch('/csrf-token', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                    const j = t.ok ? await t.json() : null;
+                    if (j && j.token) {
+                        if (csrfMeta()) csrfMeta().content = j.token;
+                        if (window.BengkelPro) window.BengkelPro.csrfToken = j.token;
+                        message = 'Sesi diperbarui. Silakan tekan tombolnya sekali lagi.';
+                    }
+                } catch (e) { /* tetap pakai pesan sesi berakhir */ }
+                return new Response(JSON.stringify({ success: false, message: message }), {
+                    status: 419, headers: { 'Content-Type': 'application/json' }
+                });
+            });
         };
     })();
 </script>

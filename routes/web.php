@@ -15,6 +15,9 @@ Route::get('/choose-role', function () {
 })->name('choose-role');
 
 Route::middleware(['auth'])->group(function () {
+    // K101c: token CSRF segar untuk pembungkus fetch (public footer-scripts) saat respons 419.
+    Route::get('/csrf-token', fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'));
+
     Route::middleware('role:permission:module_dashboard_admin')->group(function () {
         Route::get('/dashboard-admin', function () {
             return view('dashboard-admin');
