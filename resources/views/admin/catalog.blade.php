@@ -3,7 +3,7 @@
 @php $PT = \App\Support\PriceTiers::all(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
-    @include('partials.sidebar-admin', ['active' => 'katalog'])
+    @include('partials.sidebar-universal', ['active' => 'katalog'])
 
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         @include('partials.header-admin')

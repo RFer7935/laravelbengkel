@@ -95,6 +95,21 @@ class User extends Authenticatable
     }
 
     /**
+     * K99a: nama modul (hak akses) peran ini, satu query per request untuk semua sidebar.
+     * Kunci cache di objek Request (bukan di instance User) agar tes/permintaan berikutnya tidak basi.
+     */
+    public function moduleNames(): array
+    {
+        $attrs = request()->attributes;
+        $key = 'module_names.'.$this->getKey();
+        if (! $attrs->has($key)) {
+            $attrs->set($key, $this->getPermissionNames());
+        }
+
+        return $attrs->get($key);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

@@ -1,7 +1,7 @@
 @include('partials.head', ['title' => 'Cek Stok - Bengkel Pro'])
 
 <body class="h-full bg-slate-50 flex overflow-hidden">
-    @include('partials.sidebar-pegawai', ['active' => 'stok'])
+    @include('partials.sidebar-universal', ['active' => 'stok'])
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
         @include('partials.header-pegawai', ['title' => 'Cek Stok'])
         <main class="flex-1 overflow-y-auto bg-slate-50 flex items-start min-h-0 relative">

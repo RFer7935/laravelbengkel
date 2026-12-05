@@ -11,7 +11,7 @@
 <div data-sidebar-backdrop
     class="lg:hidden fixed inset-0 bg-black/40 z-30 hidden"></div>
 
-<aside data-sidebar
+<aside data-sidebar="pegawai"
     class="bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-dvh land:p-3
            fixed inset-y-0 left-0 -translate-x-full z-40 w-64 transition-transform duration-300 ease-in-out
            lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
@@ -23,48 +23,8 @@
         </div>
 
         <!-- Sidebar Navigation Menu -->
-        @php
-            $userModules = auth()->user() && auth()->user()->role
-                ? auth()->user()->role->permissions()->pluck('name')->toArray()
-                : [];
-            $isSuperAdmin = auth()->user() && auth()->user()->isSuperAdmin();
-        @endphp
         <nav class="sidebar-nav space-y-1.5 flex-1 min-h-0 overflow-y-auto">
-            <!-- 1. Beranda -->
-            <a href="{{ route('dashboard.pegawai') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'dasbor' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
-                </svg>
-                <span class="text-sm font-medium">Beranda</span>
-            </a>
-
-            <!-- 2. Antrean Servis -->
-            @if($isSuperAdmin || in_array('module_antrean', $userModules))
-                <a href="{{ route('pegawai.antrean') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'antrean' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v4l2 2" />
-                    </svg>
-                    <span class="text-sm font-medium">Antrean Servis</span>
-                </a>
-            @endif
-
-            <!-- 3. Riwayat Pengerjaan -->
-            <a href="{{ route('pegawai.riwayat') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'riwayat' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7.59a2 2 0 0 1 1.41.59l4.41 4.41A2 2 0 0 1 19 10.41V19a2 2 0 0 1-2 2Z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 11h6M9 15h6M9 7h6" />
-                </svg>
-                <span class="text-sm font-medium">Riwayat Pengerjaan</span>
-            </a>
-
-            <!-- 4. Cek Stok -->
-            <a href="{{ route('pegawai.stok') }}" class="flex items-center gap-3 px-4 py-3 {{ ($active ?? '') === 'stok' ? 'bg-white/15 text-white font-bold' : 'text-emerald-50/80 hover:text-white hover:bg-white/5' }} rounded-xl transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.14-4.65A7.5 7.5 0 1 1 10.5 3a7.5 7.5 0 0 1 7.5 7.5Z" />
-                </svg>
-                <span class="text-sm font-medium">Cek Stok</span>
-            </a>
+            @include('partials.sidebar-items', ['sidebarRole' => 'pegawai'])
         </nav>
     </div>
 

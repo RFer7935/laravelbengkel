@@ -196,7 +196,7 @@ class PermissionEnforcementTest extends TestCase
             ->get('/dashboard-cashier');
         $response->assertStatus(200);
         $response->assertDontSee(route('admin.master-data'), false);
-        $response->assertSee('Inventaris', false);
+        $response->assertDontSee('Inventaris', false); // K99a: menu tanpa hak akses tidak ditampilkan (bukan lagi gembok)
 
         // Kasir has module_produk → product API accessible
         $permProduk = \App\Models\Permission::where('name', 'module_produk')->first();

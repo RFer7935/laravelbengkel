@@ -11,7 +11,7 @@
 <div data-sidebar-backdrop
     class="lg:hidden fixed inset-0 bg-black/40 z-30 hidden"></div>
 
-<aside data-sidebar
+<aside data-sidebar="admin"
     class="bg-[#13B077] flex flex-col justify-between p-6 text-white shrink-0 h-dvh land:p-3
            fixed inset-y-0 left-0 -translate-x-full z-40 w-64 transition-transform duration-300 ease-in-out
            lg:sticky lg:top-0 lg:translate-x-0 lg:w-72 lg:z-20 lg:h-screen">
