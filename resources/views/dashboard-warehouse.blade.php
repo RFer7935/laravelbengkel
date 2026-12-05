@@ -464,6 +464,7 @@
     <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+    const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
     const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false); // K92i: PATCH receiving-item butuh ubah_bon_masuk
     // ══════════════════════════════════════════════
     //  STATE
@@ -673,7 +674,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
-                <td class="px-3 py-2 whitespace-nowrap"><a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a></td>
+                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}</td>
             </tr>`;
         }).join('');
         return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
@@ -764,8 +765,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             })}
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
-                <button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>
-                <a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>
+                ${CAN_STOCK_CARD ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
+                ${CAN_STOCK_CARD ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
             </div>
         </div>`;
     }

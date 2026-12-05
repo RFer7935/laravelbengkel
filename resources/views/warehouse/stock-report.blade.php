@@ -100,7 +100,9 @@
                         <!-- View Toggle: Daftar Stok vs Kartu Stok -->
                         <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
                             <button type="button" onclick="switchView('list')" id="tab_btn_list" class="px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all">Daftar Stok</button>
+                            @if(auth()->user()?->canViewStockCard())
                             <button type="button" onclick="switchView('card')" id="tab_btn_card" class="px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Kartu Stok (iPOS)</button>
+                            @endif
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
@@ -275,6 +277,7 @@
         // Hak ubah dokumen sumber (K92e membuat izinnya; tombol Ubah disembunyikan bila tidak punya)
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
         const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
+        const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
         const CAN_POS = @json(auth()->user()?->hasPermission('module_pos') ?? false); // Ubah bon penjualan = deep link ke POS, perlu akses POS
         let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
 
@@ -385,7 +388,7 @@
                     reportFirstLoad = false;
                     // K96a: tautan dari dashboard gudang: ?tab=kartu&product_id=ID membuka Kartu Stok produk itu.
                     const qs = new URLSearchParams(location.search);
-                    if (qs.get('tab') === 'kartu') {
+                    if (CAN_STOCK_CARD && qs.get('tab') === 'kartu') {
                         switchView('card');
                         const pid = qs.get('product_id');
                         if (pid) {
@@ -434,9 +437,9 @@
                     <td class="px-5 py-3 text-slate-500" ${srActiveWarehouseId ? `data-field="active_rack_location_id" data-value="${p.rack_location_id ?? ''}"` : 'data-readonly'}>${escHtml(p.rack)}</td>
                     <td class="px-5 py-3 text-center" data-status-badge>${statusBadge(stok, minStok)}</td>
                     <td class="px-5 py-3 text-center">
-                        <button type="button" onclick="viewProductStockCard(${p.id})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-bold transition-all cursor-pointer">
+                        ${CAN_STOCK_CARD ? `<button type="button" onclick="viewProductStockCard(${p.id})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-bold transition-all cursor-pointer">
                             Kartu Stok
-                        </button>
+                        </button>` : ''}
                     </td>
                 </tr>`;
             }).join('');
@@ -620,6 +623,7 @@
             const cardSec = document.getElementById('section_stock_card');
             const btnList = document.getElementById('tab_btn_list');
             const btnCard = document.getElementById('tab_btn_card');
+            if (!CAN_STOCK_CARD) view = 'list'; // K100c: tanpa izin, tab Kartu Stok tidak ada
 
             document.getElementById('report-pager').style.display = view === 'card' ? 'none' : '';
             if (view === 'card') {
@@ -633,7 +637,7 @@
                 cardSec.classList.add('hidden');
                 listSec.classList.remove('hidden');
                 btnList.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg bg-white shadow-xs text-slate-800 transition-all';
-                btnCard.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
+                if (btnCard) btnCard.className = 'px-3 py-1 max-lg:min-h-8 max-lg:inline-flex max-lg:items-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all';
             }
         }
 
