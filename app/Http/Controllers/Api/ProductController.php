@@ -628,6 +628,9 @@ class ProductController extends Controller
         $myWarehouse = $request?->user()?->warehouse_id;
 
         return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse) {
+            // K99b: daftar tidak memakai rincian stok per gudang/satuan (stock_by_warehouse sudah ada); accessor-nya
+            // mahal (~6 ms/produk) dan hanya dibutuhkan endpoint detail.
+            $product->makeHidden('stock_breakdown');
             $data = $this->safeProduct($product, $request);
             $rows = $qtyMap->get($product->id, collect());
             $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;

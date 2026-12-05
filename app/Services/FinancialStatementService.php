@@ -343,16 +343,48 @@ class FinancialStatementService
             $query->where('code', 'like', $prefix . '-%');
         }
 
-        $total = 0.0;
-        foreach ($query->get() as $account) {
-            $balance = $this->getAccountBalance($account->code, $from, $to, $entityId);
-            // Use signed balance: debit−credit for expense, credit−debit for revenue.
-            // Negative balances on contra accounts (e.g. 5-2201 credit = stock surplus)
-            // reduce cost/revenue rather than being silently dropped.
-            $total += $balance;
+        // K99b: satu query agregat untuk semua akun terpilih (dulu 2 query per akun).
+        // Saldo bertanda: debit-kredit untuk beban, kredit-debit untuk pendapatan; akun kontra yang saldonya
+        // berlawanan mengurangi (tidak dibuang diam-diam).
+        return array_sum($this->balancesFor($query->get(), $from, $to, $entityId));
+    }
+
+    /**
+     * Saldo bertanda (arah normal akun = positif) untuk sekumpulan akun dengan SATU query.
+     * Filter identik dengan getAccountBalance, termasuk pengabaian jurnal Tutup Buku untuk akun laba-rugi (group >= 4).
+     *
+     * @return array<string,float> kode akun => saldo
+     */
+    protected function balancesFor($accounts, string $from, string $to, ?int $entityId = null): array
+    {
+        if ($accounts->isEmpty()) {
+            return [];
+        }
+        $lowGroupIds = $accounts->filter(fn ($a) => (int) $a->group_code < 4)->pluck('id')->all();
+
+        $sums = DB::table('journal_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->whereIn('journal_lines.account_id', $accounts->pluck('id')->all())
+            ->when($from, fn ($q) => $q->where('journal_entries.entry_date', '>=', $from))
+            ->when($to, fn ($q) => $q->where('journal_entries.entry_date', '<=', $to))
+            ->when($entityId, fn ($q) => $q->where('journal_entries.entity_id', $entityId))
+            ->when(! $this->includeClosing, fn ($q) => $q->where(fn ($w) => $w
+                ->whereNull('journal_entries.reference_type')
+                ->orWhere('journal_entries.reference_type', 'not like', 'year_close:%')
+                ->orWhereIn('journal_lines.account_id', $lowGroupIds)))
+            ->groupBy('journal_lines.account_id')
+            ->selectRaw('journal_lines.account_id as aid, COALESCE(SUM(journal_lines.debit), 0) as debit, COALESCE(SUM(journal_lines.credit), 0) as credit')
+            ->get()
+            ->keyBy('aid');
+
+        $out = [];
+        foreach ($accounts as $a) {
+            $d = (float) ($sums[$a->id]->debit ?? 0);
+            $c = (float) ($sums[$a->id]->credit ?? 0);
+            $out[$a->code] = $a->normal_balance === 'debit' ? $d - $c : $c - $d;
         }
 
-        return $total;
+        return $out;
     }
 
     /**
@@ -366,12 +398,7 @@ class FinancialStatementService
             ->where('is_active', true)
             ->get();
 
-        $total = 0.0;
-        foreach ($accounts as $account) {
-            $total += (float) $this->getAccountBalance($account->code, '1970-01-01', $from, $entityId);
-        }
-
-        return $total;
+        return array_sum($this->balancesFor($accounts, '1970-01-01', $from, $entityId));
     }
 
     /**
@@ -385,13 +412,7 @@ class FinancialStatementService
             ->where('is_active', true)
             ->get();
 
-        $total = 0.0;
-        foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($account->code, $from, $to, $entityId);
-            $total += (float) $balance;
-        }
-
-        return $total;
+        return array_sum($this->balancesFor($accounts, $from, $to, $entityId));
     }
 
     /**

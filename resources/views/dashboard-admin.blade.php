@@ -321,10 +321,19 @@
             setInterval(sendHeartbeat, 30000);
         });
 
+        // K99b: kartu angka dan daftar persetujuan memakai satu permintaan yang sama (dulu dua kali, bebannya berganda).
+        let dashStatsPromise = null;
+        function fetchDashboardStats() {
+            if (!dashStatsPromise) {
+                dashStatsPromise = fetch('/api/reports/dashboard-stats').then(r => r.json());
+                setTimeout(() => { dashStatsPromise = null; }, 3000);
+            }
+            return dashStatsPromise;
+        }
+
         async function loadDashboardStats() {
             try {
-                const res = await fetch('/api/reports/dashboard-stats');
-                const data = await res.json();
+                const data = await fetchDashboardStats();
 
                  document.getElementById('stat-omset').innerText = formatRp(data.omzet_bulan_ini || 0);
                  document.getElementById('stat-opex').innerText = formatRp(data.opex_bulan_ini || 0);
@@ -353,8 +362,7 @@
 
         async function loadApprovalFeed() {
             try {
-                const res = await fetch('/api/reports/dashboard-stats');
-                const data = await res.json();
+                const data = await fetchDashboardStats();
 
                 const feedEl = document.getElementById('approval-feed');
                 if (!feedEl) return;
