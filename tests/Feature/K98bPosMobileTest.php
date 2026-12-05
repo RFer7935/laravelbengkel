@@ -44,8 +44,9 @@ class K98bPosMobileTest extends TestCase
         $this->assertStringNotContainsString('APP_VERSION=${{ github.ref_name }}', $yml);
 
         $log = require resource_path('data/changelog.php');
-        $this->assertSame('v2026.12.05', $log[0]['version']);
-        $this->assertSame('2026-12-05', $log[0]['date']);
-        $this->assertContains('Tampilan kasir di HP: informasi pelanggan dan pembayaran dipindah ke atas.', $log[0]['items']);
+        // K99b menambah entri v2026.12.06 di atas; entri v2026.12.05 tetap ada di bawahnya.
+        $entry = collect($log)->firstWhere('version', 'v2026.12.05');
+        $this->assertSame('2026-12-05', $entry['date']);
+        $this->assertContains('Tampilan kasir di HP: informasi pelanggan dan pembayaran dipindah ke atas.', $entry['items']);
     }
 }

@@ -68,7 +68,7 @@
             $('[data-pp-next]').addEventListener('click', () => search(page + 1));
             $('[data-pp-clear]').addEventListener('click', () => setSelected(null));
 
-            return { get: () => selected, clear: () => { setSelected(null); q.value = ''; hideList(); } };
+            return { get: () => selected, set: setSelected, clear: () => { setSelected(null); q.value = ''; hideList(); } };
         },
     };
 })();

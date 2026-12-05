@@ -97,6 +97,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/receiving-history',[\App\Http\Controllers\WarehouseController::class, 'getReceivingHistory']);
             Route::get('/purchase-summary',[\App\Http\Controllers\WarehouseController::class, 'getPurchaseSummary']);
             Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
+            Route::get('/stock-report-csv', [\App\Http\Controllers\WarehouseController::class, 'exportStockReportCsv']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
             Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard']);
             Route::post('/stock-opname/import-preview', [\App\Http\Controllers\WarehouseController::class, 'importOpnamePreview']);

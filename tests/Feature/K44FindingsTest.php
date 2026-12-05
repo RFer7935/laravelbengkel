@@ -78,6 +78,6 @@ class K44FindingsTest extends K19StockMoveTest
         $this->assertStringContainsString('(tier nonaktif)', $html);
         $this->assertStringContainsString('PRICE_TIERS[tier] && !PRICE_TIERS[tier].active', $html);
         $sr = file_get_contents(resource_path('views/warehouse/stock-report.blade.php'));
-        $this->assertStringContainsString('filterTable(); // D7', $sr);
+        $this->assertStringContainsString('D7: pencarian/filter dikerjakan server', $sr); // K99b: filter pindah ke server
     }
 }

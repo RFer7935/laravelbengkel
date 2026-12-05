@@ -27,12 +27,28 @@ class CatalogController extends Controller
      */
     public function preview(Request $request): JsonResponse
     {
-        // K63: hanya daftar pilihan filter, tanpa memuat 15 rb+ produk
-        $products = $request->boolean('options_only') ? collect() : $this->getFilteredProducts($request);
+        // K63: hanya daftar pilihan filter, tanpa memuat 15 rb+ produk.
+        // K99b: pratinjau selalu satu halaman dari server (default 50, maks 100), stok satu query grup per halaman.
+        $page = null;
+        $products = collect();
+        if (! $request->boolean('options_only')) {
+            $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
+            $page = $this->filteredQuery($request)->paginate($perPage);
+            $products = $this->mapRows($page->getCollection(), $request);
+        }
 
         return response()->json([
             'products'   => $products,
-            'total'      => $products->count(),
+            'total'      => $page?->total() ?? 0,
+            'all_total'  => $page ? Product::where('product_type', '!=', 'service')->count() : 0,
+            'meta'       => $page ? [
+                'current_page' => $page->currentPage(),
+                'last_page'    => $page->lastPage(),
+                'per_page'     => $page->perPage(),
+                'from'         => $page->firstItem(),
+                'to'           => $page->lastItem(),
+                'total'        => $page->total(),
+            ] : null,
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands'     => Brand::orderBy('name')->get(['id', 'name']),
             'warehouses' => \App\Models\Warehouse::orderBy('code')->get(['id', 'name']),
@@ -171,14 +187,11 @@ class CatalogController extends Controller
     }
 
     /**
-     * Get filtered products for catalog.
+     * Query produk katalog dengan semua filter (K99b: stok menipis/ada stok jadi EXISTS di SQL, bukan hitung per produk).
      */
-    private function getFilteredProducts(Request $request)
+    private function filteredQuery(Request $request)
     {
-        $priceTier = (int) $request->input('price_tier', 1);
-        $priceField = 'price_tier_' . min(max($priceTier, 1), 4);
-
-        $query = Product::with(['category', 'brand', 'baseUnit', 'barcodes'])
+        $query = Product::with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode'])
             ->where('product_type', '!=', 'service')
             ->orderBy('name');
 
@@ -210,33 +223,55 @@ class CatalogController extends Controller
             $query->search($request->input('q'));
         }
 
-        $products = $query->get()->map(function ($p) use ($priceField, $priceTier, $warehouseId) {
-            $totalStock = StockBatch::where('product_id', $p->id)
-                ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
-                ->where('quantity_remaining', '>', 0)
-                ->sum('quantity_remaining');
-
-            return [
-                'id'          => $p->id,
-                'sku'         => $p->sku,
-                'barcode'     => $p->barcodes->pluck('barcode')->join('; '),
-                'name'        => $p->name,
-                'category'    => $p->category?->name ?? '-',
-                'category_id' => $p->category_id,
-                'brand'       => $p->brand?->name ?? '-',
-                'brand_id'    => $p->brand_id,
-                'unit'        => $p->baseUnit?->abbreviation ?? '-',
-                'price'       => (float) $p->{$priceField},
-                'price_tier'  => min(max($priceTier, 1), 4),
-                'stock'       => (float) $totalStock,
-            ];
-        });
-
-        // Filter in-stock only
+        // Hanya produk ber-stok (di gudang terpilih bila ada).
         if ($request->boolean('in_stock', false)) {
-            $products = $products->filter(fn ($p) => $p['stock'] > 0)->values();
+            $query->whereExists(fn ($e) => $e->selectRaw('1')->from('stock_batches')
+                ->whereColumn('stock_batches.product_id', 'products.id')
+                ->where('stock_batches.quantity_remaining', '>', 0)
+                ->when($warehouseId, fn ($q) => $q->where('stock_batches.warehouse_id', $warehouseId)));
         }
 
-        return $products;
+        return $query->orderBy('products.id');
+    }
+
+    /** Ubah koleksi produk (satu halaman / satu potongan) jadi baris katalog; stok = satu query grup. */
+    private function mapRows($products, Request $request)
+    {
+        $priceTier = (int) $request->input('price_tier', 1);
+        $priceField = 'price_tier_' . min(max($priceTier, 1), 4);
+        $warehouseId = $request->filled('warehouse_id') ? (int) $request->input('warehouse_id') : null;
+
+        $stock = StockBatch::whereIn('product_id', $products->pluck('id'))
+            ->where('quantity_remaining', '>', 0)
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->selectRaw('product_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id')
+            ->pluck('qty', 'product_id');
+
+        return $products->map(fn ($p) => [
+            'id'          => $p->id,
+            'sku'         => $p->sku,
+            'barcode'     => $p->barcodes->pluck('barcode')->join('; '),
+            'name'        => $p->name,
+            'category'    => $p->category?->name ?? '-',
+            'category_id' => $p->category_id,
+            'brand'       => $p->brand?->name ?? '-',
+            'brand_id'    => $p->brand_id,
+            'unit'        => $p->baseUnit?->abbreviation ?? '-',
+            'price'       => (float) $p->{$priceField},
+            'price_tier'  => min(max($priceTier, 1), 4),
+            'stock'       => (float) ($stock[$p->id] ?? 0),
+        ])->values();
+    }
+
+    /** Semua baris katalog untuk PDF/Excel, dibaca per 1000 produk agar memori tidak membengkak. */
+    private function getFilteredProducts(Request $request)
+    {
+        $rows = collect();
+        $this->filteredQuery($request)->chunk(1000, function ($chunk) use ($request, &$rows) {
+            $rows = $rows->concat($this->mapRows($chunk, $request));
+        });
+
+        return $rows->values();
     }
 }

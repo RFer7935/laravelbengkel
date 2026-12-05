@@ -377,27 +377,42 @@ class ReportController extends Controller
      * Stock on hand per product per entity.
      * Query stock_batches grouped by product + entity.
      */
-    public function stockActual(): JsonResponse
+    public function stockActual(Request $request): JsonResponse
     {
         $entities = Entity::bookable()->get(['id', 'name']);
+        $entityIds = $entities->pluck('id')->all();
 
-        $stocks = StockBatch::select(
-                'product_id',
-                'entity_id',
-                DB::raw('SUM(quantity_remaining) as total_qty')
-            )
+        // K99b: satu halaman dari server (per_page maks 100) + cari (q) + stok kritis (low=1).
+        // Dulu: seluruh produk (15 rb+) dikirim sekaligus dan disaring di browser.
+        $query = Product::query()
+            ->select('products.id', 'products.sku', 'products.name', 'products.min_stock_threshold')
+            ->whereNotIn('products.product_type', ['service', 'non_inventory']); // K51; K98a: Non-Inventaris tanpa stok
+
+        if ($request->filled('q')) {
+            $query->search((string) $request->input('q'));
+        }
+        if ($request->boolean('low')) {
+            $total = StockBatch::query()
+                ->selectRaw('product_id, SUM(quantity_remaining) as qty')
+                ->where('quantity_remaining', '>', 0)
+                ->whereIn('entity_id', $entityIds)
+                ->groupBy('product_id');
+            $query->leftJoinSub($total, 'sb', 'sb.product_id', '=', 'products.id')
+                ->whereRaw('products.min_stock_threshold > 0 AND COALESCE(sb.qty, 0) <= products.min_stock_threshold');
+        }
+
+        $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
+        $page = $query->orderBy('products.name')->orderBy('products.id')->paginate($perPage);
+
+        $stocks = StockBatch::select('product_id', 'entity_id', DB::raw('SUM(quantity_remaining) as total_qty'))
+            ->whereIn('product_id', $page->getCollection()->pluck('id'))
             ->where('quantity_remaining', '>', 0)
             ->groupBy('product_id', 'entity_id')
             ->get()
             ->groupBy('product_id');
 
-        $products = Product::select('id', 'sku', 'name', 'min_stock_threshold')
-            ->whereNotIn('product_type', ['service', 'non_inventory']) // K51; K98a: Non-Inventaris tanpa stok
-            ->orderBy('name')
-            ->get();
-
         $result = [];
-        foreach ($products as $p) {
+        foreach ($page->getCollection() as $p) {
             $byEntity = [];
             $totalQty = 0;
             foreach ($entities as $e) {
@@ -432,6 +447,14 @@ class ReportController extends Controller
         return response()->json([
             'products' => $result,
             'entities' => $entities,
+            'meta'     => [
+                'current_page' => $page->currentPage(),
+                'last_page'    => $page->lastPage(),
+                'per_page'     => $page->perPage(),
+                'from'         => $page->firstItem(),
+                'to'           => $page->lastItem(),
+                'total'        => $page->total(),
+            ],
         ]);
     }
 

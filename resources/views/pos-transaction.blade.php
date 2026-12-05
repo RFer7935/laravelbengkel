@@ -76,7 +76,7 @@
                 </div>
 
                 <div id="sales-history-table" class="overflow-x-auto">
-                    <table class="w-full text-xs whitespace-nowrap" data-editable data-resource="/api/sales" data-paginate>
+                    <table class="w-full text-xs whitespace-nowrap" data-editable data-resource="/api/sales">
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left pb-3 pr-3" data-readonly>No Transaksi</th>
@@ -96,6 +96,7 @@
                             <tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat data...</td></tr>
                         </tbody>
                     </table>
+                    <div id="sales-history-pager" class="hidden flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-slate-500"></div>
                 </div>
             </div>
         </div>
@@ -784,6 +785,7 @@
     <!-- JS POS Dynamic engine -->
     <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/server-pager.js') }}?v={{ filemtime(public_path('js/server-pager.js')) }}"></script>
     <script>
         let products = [];
         let customers = [];
@@ -1217,21 +1219,31 @@
         }
 
         // ── Load Riwayat Penjualan (periode + kata kunci; default hari ini) ──
-        function loadTodaySales() {
+        // K99b: riwayat dimuat per halaman dari server (X-Total/X-Last-Page), bukan semua bon periode sekaligus.
+        const salesHistoryPager = ServerPager.mount(document.getElementById('sales-history-pager'), n => loadTodaySales(n));
+        function loadTodaySales(page) {
+            page = (typeof page === 'number' && page > 0) ? page : 1;
             const fromEl = document.getElementById('hist-date-from');
             const toEl = document.getElementById('hist-date-to');
             if (!fromEl.value) fromEl.value = localToday();
             if (!toEl.value) toEl.value = fromEl.value;
-            const params = new URLSearchParams({ date_from: fromEl.value, date_to: toEl.value });
+            const params = new URLSearchParams({ date_from: fromEl.value, date_to: toEl.value, per_page: 50, page: page });
             const q = document.getElementById('hist-q').value.trim();
             if (q) params.set('q', q);
             const tbody = document.getElementById('sales-today-body');
             tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
 
+            let histMeta = null;
             fetch(`/api/sales?${params.toString()}`)
-                .then(r => r.json())
+                .then(r => {
+                    const total = parseInt(r.headers.get('X-Total') || '0', 10);
+                    const last = parseInt(r.headers.get('X-Last-Page') || '1', 10);
+                    histMeta = { current_page: page, last_page: last, from: total ? (page - 1) * 50 + 1 : 0, to: Math.min(page * 50, total), total: total };
+                    return r.json();
+                })
                 .then(sales => {
                     if (!Array.isArray(sales)) sales = (sales && sales.data) || [];
+                    salesHistoryPager.update(histMeta, 'transaksi');
                     if (sales.length === 0) {
                         tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Tidak ada transaksi pada periode ini</td></tr>';
                         return;

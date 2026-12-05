@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.06',
+        'date' => '2026-12-06',
+        'items' => [
+            'Halaman dengan data banyak (Master Data, Katalog, Laporan Stok / Kartu Stok, Stok Aktual, Riwayat Penjualan, Cek Stok Pegawai) kini memuat per halaman dan mencari di server, sehingga terbuka dalam hitungan detik meski barang belasan ribu.',
+            'Kartu Stok memilih barang lewat kotak pencarian (bukan daftar belasan ribu pilihan); Export CSV Laporan Stok tetap memuat semua barang sesuai filter.',
+            'Dashboard Admin, Laporan Keuangan, Neraca Saldo, dan daftar Piutang Pelanggan jauh lebih cepat (ratusan query digabung jadi beberapa query); indeks database ditambah untuk daftar barang, stok, penjualan, jurnal, dan log audit.',
+            'Sidebar selalu mengikuti peran dan hak akses pengguna: kasir/gudang yang membuka modul admin (mis. Kartu Stok) tetap melihat sidebar miliknya, menu tampil sesuai hak akses yang diatur admin.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.05',
         'date' => '2026-12-05',
         'items' => [

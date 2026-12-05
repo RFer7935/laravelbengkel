@@ -50,8 +50,11 @@ class LedgerBalanceService
         $totalDebit = 0.0;
         $totalCredit = 0.0;
 
+        // K99b: satu query agregat untuk semua akun (dulu satu query per akun = ratusan query per laporan).
+        $all = $this->sumLinesAllAccounts($from, $to, $entityId);
+
         foreach ($accounts as $account) {
-            $totals = $this->sumLinesForAccount($account->id, $from, $to, $entityId);
+            $totals = $all[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
 
             $isDebitNormal = $account->normal_balance === 'debit';
             $balance = $isDebitNormal
@@ -234,6 +237,21 @@ class LedgerBalanceService
         return $isDebitNormal
             ? ((float)$line->sum_debit - (float)$line->sum_credit)
             : ((float)$line->sum_credit - (float)$line->sum_debit);
+    }
+
+    /** Jumlah debit & credit SEMUA akun dalam rentang tanggal (filter sama dengan sumLinesForAccount), [account_id => [debit, credit]]. */
+    protected function sumLinesAllAccounts(?string $from, ?string $to, ?int $entityId): array
+    {
+        return DB::table('journal_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->when($from, fn ($q) => $q->where('journal_entries.entry_date', '>=', $from))
+            ->when($to, fn ($q) => $q->where('journal_entries.entry_date', '<', $to))
+            ->when($entityId, fn ($q) => $q->where('journal_entries.entity_id', $entityId))
+            ->groupBy('journal_lines.account_id')
+            ->selectRaw('journal_lines.account_id as aid, COALESCE(SUM(journal_lines.debit), 0) as debit, COALESCE(SUM(journal_lines.credit), 0) as credit')
+            ->get()
+            ->mapWithKeys(fn ($r) => [(int) $r->aid => ['debit' => (float) $r->debit, 'credit' => (float) $r->credit]])
+            ->all();
     }
 
     /**

@@ -86,8 +86,12 @@ class CustomerPaymentController extends Controller
 
         $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
 
-        $data = $sales->map(function ($sale) use ($kreditFilter, $kreditMethodFilter) {
-            $os = $this->paymentJournalService->outstandingFor($sale);
+        // K99b: pembayaran semua bon dimuat dengan satu query (dulu 3 query per bon).
+        $paymentsBySale = \App\Models\CustomerPayment::whereIn('sale_id', $sales->pluck('id'))
+            ->whereNull('voided_at')->get()->groupBy('sale_id');
+
+        $data = $sales->map(function ($sale) use ($kreditFilter, $kreditMethodFilter, $paymentsBySale) {
+            $os = $this->paymentJournalService->outstandingFor($sale, $paymentsBySale->get($sale->id, collect()));
             return [
                 'sale_id'             => $sale->id,
                 'invoice_number'      => $sale->invoice_number,

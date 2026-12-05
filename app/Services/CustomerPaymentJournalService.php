@@ -164,7 +164,7 @@ class CustomerPaymentJournalService
      *
      * Ordinary payments reduce the AR pool; card settlements reduce the card pool.
      */
-    public function outstandingFor(Sale $sale): array
+    public function outstandingFor(Sale $sale, ?\Illuminate\Support\Collection $preloadedPayments = null): array
     {
         $grandTotal  = (float) $sale->grand_total;
         $downPayment = (float) ($sale->down_payment ?? 0);
@@ -194,26 +194,21 @@ class CustomerPaymentJournalService
         $receivable = $arReceivable + $cardReceivable;
 
         // --- Payments: split into card settlements and ordinary ---
-        $payments = CustomerPayment::where('sale_id', $sale->id)
-            ->whereNull('voided_at')
-            ->orderBy('paid_at', 'desc')
-            ->get()
-            ->map(fn ($p) => [
-                'id'                 => $p->id,
-                'amount'             => (float) $p->amount,
-                'paid_at'            => $p->paid_at?->format('d/m/Y'),
-                'account_code'       => $p->account_code,
-                'is_card_settlement' => (bool) $p->is_card_settlement,
-                'notes'              => $p->notes,
-                'voided_at'          => $p->voided_at?->format('Y-m-d H:i'),
-            ]);
+        // K99b: daftar bon memuat pembayaran semua bon sekali ($preloadedPayments), bukan 3 query per bon.
+        $rows = $preloadedPayments ?? CustomerPayment::where('sale_id', $sale->id)->whereNull('voided_at')->get();
+        $rows = $rows->whereNull('voided_at')->sortByDesc('paid_at')->values();
+        $payments = $rows->map(fn ($p) => [
+            'id'                 => $p->id,
+            'amount'             => (float) $p->amount,
+            'paid_at'            => $p->paid_at?->format('d/m/Y'),
+            'account_code'       => $p->account_code,
+            'is_card_settlement' => (bool) $p->is_card_settlement,
+            'notes'              => $p->notes,
+            'voided_at'          => $p->voided_at?->format('Y-m-d H:i'),
+        ]);
 
-        $cardPaid   = (float) CustomerPayment::where('sale_id', $sale->id)
-            ->whereNull('voided_at')
-            ->where('is_card_settlement', true)->sum('amount');
-        $arPaid     = (float) CustomerPayment::where('sale_id', $sale->id)
-            ->whereNull('voided_at')
-            ->where('is_card_settlement', false)->sum('amount');
+        $cardPaid   = (float) $rows->where('is_card_settlement', true)->sum('amount');
+        $arPaid     = (float) $rows->where('is_card_settlement', false)->sum('amount');
 
         $cardOutstanding = max(0, $cardReceivable - $cardPaid);
         $arOutstanding   = max(0, $arReceivable - $arPaid);
