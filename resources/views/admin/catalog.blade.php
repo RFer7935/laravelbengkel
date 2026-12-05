@@ -171,7 +171,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table data-paginate class="w-full text-sm" data-editable data-resource="/api/products">
+                    <table class="w-full text-sm" data-editable data-resource="/api/products">
                         <thead>
                             <tr class="text-left text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="pb-3 pr-4" data-readonly>No</th>
@@ -197,17 +197,23 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="catalog-pager" class="hidden flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-slate-500"></div>
             </div>
 
         </div>
     </main>
 
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
+    <script src="{{ asset('js/server-pager.js') }}?v={{ filemtime(public_path('js/server-pager.js')) }}"></script>
     <script>
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
         let catalogProducts = {}; // id -> product row data, kept in sync with edits
         let catalogCategories = [];
         let catalogBrands = [];
+        // K99b: pratinjau dimuat per halaman dari server (15 rb+ produk); filter/cari/urut dikerjakan server.
+        let catalogPage = 1;
+        const CATALOG_PER_PAGE = 50;
+        const catalogPager = ServerPager.mount(document.getElementById('catalog-pager'), n => { catalogPage = n; loadCatalog(); });
 
         function formatRp(val) {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace('IDR', 'Rp');
@@ -338,14 +344,17 @@
         async function loadCatalog(opts) {
             opts = opts || {};
             try {
-                const res = await fetch('/api/catalog/preview?' + getFilterParams());
+                const res = await fetch('/api/catalog/preview?' + getFilterParams() + '&per_page=' + CATALOG_PER_PAGE + '&page=' + catalogPage);
                 const data = await res.json();
+                const meta = data.meta || { current_page: 1, last_page: 1, from: 0, to: 0, total: data.products.length };
+                if (meta.last_page && catalogPage > meta.last_page) { catalogPage = meta.last_page; return loadCatalog(opts); }
 
                 // Update stats
-                document.getElementById('stat-total-products').textContent = data.total;
-                document.getElementById('stat-filtered-products').textContent = data.products.length;
+                document.getElementById('stat-total-products').textContent = data.all_total ?? data.total;
+                document.getElementById('stat-filtered-products').textContent = data.total;
                 document.getElementById('stat-categories').textContent = data.categories.length;
-                document.getElementById('preview-count').textContent = data.products.length + ' produk ditemukan';
+                document.getElementById('preview-count').textContent = data.total + ' produk ditemukan';
+                catalogPager.update(meta, 'produk');
 
                 // Populate filter dropdowns (only first time)
                 const catSelect = document.getElementById('filter-category');
@@ -377,7 +386,7 @@
                 catalogBrands = data.brands;
 
                 // Render table (table render re-wires manual editors every time)
-                renderCatalogTable(data);
+                renderCatalogTable(data, (meta.from || 1) - 1);
 
                 if (opts.withDropdown) {
                     renderSearchDropdown(data.products, document.getElementById('filter-search').value.trim());
@@ -389,7 +398,8 @@
             }
         }
 
-        function renderCatalogTable(data) {
+        function renderCatalogTable(data, offset) {
+            offset = offset || 0;
             const tbody = document.getElementById('catalog-tbody');
             if (data.products.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Tidak ada produk yang sesuai filter.</td></tr>';
@@ -402,7 +412,7 @@
             tbody.innerHTML = data.products.map((p, i) => {
                 return `
                 <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}" data-id="${p.id}">
-                    <td class="py-2.5 pr-4 text-slate-400">${i + 1}</td>
+                    <td class="py-2.5 pr-4 text-slate-400">${offset + i + 1}</td>
                     <td class="py-2.5 pr-4 font-mono text-xs text-slate-600" data-field="sku">${p.sku}</td>
                     <td class="py-2.5 pr-4 font-mono text-xs text-slate-500">${escapeHtml(p.barcode || '-')}</td>
                     <td class="py-2.5 pr-4 font-medium text-slate-800" data-field="name">${p.name}</td>
@@ -430,6 +440,7 @@
 
         window.previewCatalog = function () {
             closeSearchDropdown();
+            catalogPage = 1;
             loadCatalog({ withDropdown: false });
         };
 
@@ -445,6 +456,7 @@
                     closeSearchDropdown();
                 }
                 searchDebounce = setTimeout(function () {
+                    catalogPage = 1;
                     loadCatalog({ withDropdown: term.trim().length > 0 });
                 }, 300);
             });

@@ -264,11 +264,14 @@ class ExportController extends Controller
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:R1');
 
+        // K99b: satu query grup untuk stok semua produk (dulu satu query per produk = 15 rb query).
+        $stockByProduct = StockBatch::where('quantity_remaining', '>', 0)
+            ->selectRaw('product_id, SUM(quantity_remaining) as qty')->groupBy('product_id')->pluck('qty', 'product_id');
         $products = Product::with(['category', 'brand', 'baseUnit', 'rackLocation', 'barcodes', 'aliases'])->orderBy('name')->get();
 
         $row = 2;
         foreach ($products as $i => $p) {
-            $totalStock = StockBatch::where('product_id', $p->id)->where('quantity_remaining', '>', 0)->sum('quantity_remaining');
+            $totalStock = $stockByProduct[$p->id] ?? 0;
             $barcodes = $p->barcodes->pluck('barcode')->join(', ');
             $aliasesList = $p->aliases->pluck('alias')->filter()->values();
             $hargaModalCode = $this->generateKodeHargaModal($p->hpp);
