@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\DatabaseRestoreService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -427,6 +428,69 @@ class BackupController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Database berhasil di-restore dari '{$filename}'.",
+        ]);
+    }
+
+    /**
+     * K101a: pulihkan database dari file di komputer pengguna.
+     * POST /api/backups/restore-upload  (multipart: file, confirm=PULIHKAN)
+     */
+    public function restoreUpload(Request $request, DatabaseRestoreService $svc): JsonResponse
+    {
+        $request->validate([
+            'file'    => ['required', 'file'],
+            'confirm' => ['required', 'in:PULIHKAN'],
+        ], ['confirm.in' => 'Ketik PULIHKAN untuk mengonfirmasi.']);
+
+        $file = $request->file('file');
+        $name = $file->getClientOriginalName();
+        $temp = null;
+
+        // Validasi dulu: berkas ditolak = database tidak disentuh sama sekali.
+        try {
+            $dump = $svc->prepare($file->getRealPath(), $name, $temp);
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        set_time_limit(0);
+        ignore_user_abort(true);
+        $pre = null;
+        $error = null;
+
+        try {
+            $pre = $svc->preBackup();
+            $svc->restore($dump);
+            $svc->postRestore();
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+        } finally {
+            if ($temp) {
+                @unlink($temp);
+            }
+        }
+
+        // Dicatat setelah pemulihan agar tidak ikut tertimpa tabel audit_logs lama.
+        try {
+            \App\Models\AuditLog::create([
+                'user_id' => auth()->id(), 'action' => $error ? 'restore_failed' : 'restore_success', 'module' => 'backup',
+                'subject_type' => 'System', 'new_values' => ['file' => $name, 'pre_backup' => $pre, 'error' => $error],
+                'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255),
+            ]);
+        } catch (\Throwable $e) {
+            // tabel audit mungkin belum cocok dengan skema backup lama
+        }
+
+        if ($error) {
+            return response()->json([
+                'success' => false, 'pre_backup' => $pre,
+                'message' => 'Pemulihan GAGAL: ' . $error . ($pre ? " Backup pengaman tersedia: {$pre}." : ''),
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true, 'pre_backup' => $pre,
+            'message' => "Database dipulihkan dari '{$name}'. Backup sebelum pemulihan: {$pre}. Silakan login ulang bila diminta.",
         ]);
     }
 

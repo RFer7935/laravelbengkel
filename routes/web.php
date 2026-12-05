@@ -534,6 +534,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('backups/download/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
         Route::get('backups/{filename}/download', [\App\Http\Controllers\Api\BackupController::class, 'download'])->where('filename', '.*');
         Route::delete('backups/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'destroy'])->where('filename', '.*');
+        Route::post('backups/restore-upload', [\App\Http\Controllers\Api\BackupController::class, 'restoreUpload']);
         Route::post('backups/restore/{filename}', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
         Route::post('backups/{filename}/restore', [\App\Http\Controllers\Api\BackupController::class, 'restore'])->where('filename', '.*');
 

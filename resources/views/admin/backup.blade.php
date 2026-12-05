@@ -89,6 +89,25 @@
                         </button>
                     </div>
 
+                    <!-- Pulihkan dari File (K101a) -->
+                    <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">Pulihkan dari File</h3>
+                                <p class="text-[11px] text-slate-400">File .sql / .sql.gz / Full Backup .zip dari komputer</p>
+                            </div>
+                        </div>
+                        <input type="file" id="restore-file-input" accept=".sql,.gz,.zip" class="hidden" onchange="restoreFromFile(this)">
+                        <button onclick="document.getElementById('restore-file-input').click()" id="btn-restore-file" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm cursor-pointer shadow-sm">
+                            Pilih File &amp; Pulihkan
+                        </button>
+                    </div>
+
                     <!-- Last Backup Info -->
                     <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm">
                         <div class="flex items-center gap-3 mb-3">
@@ -513,6 +532,50 @@
                 await SwalSuccess('Restore Berhasil', data.message);
             } catch (e) {
                 SwalError('Restore Gagal', e.message);
+            }
+        };
+
+        window.restoreFromFile = async function(input) {
+            const file = input.files[0];
+            input.value = '';
+            if (!file) return;
+            const ext = ['.sql.gz', '.sql', '.zip'].find(e => file.name.toLowerCase().endsWith(e));
+            if (!ext) { SwalError('Format tidak didukung', 'Gunakan file .sql, .sql.gz, atau Full Backup .zip.'); return; }
+
+            const r = await Swal.fire({
+                icon: 'warning',
+                title: 'Pulihkan dari file?',
+                html: `<div class="text-sm text-left">Semua data sekarang akan <b>DIGANTI</b> dengan isi file <b></b>. Data yang diinput setelah file itu dibuat akan HILANG.<br><br>Sistem membuat backup pengaman dulu (muncul di daftar dengan nama <i>sebelum-pulihkan</i>).<br><br>Ketik <b>PULIHKAN</b> untuk melanjutkan:</div>`,
+                input: 'text',
+                showCancelButton: true,
+                confirmButtonText: 'Pulihkan Sekarang',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#e11d48',
+                didOpen: () => { Swal.getHtmlContainer().querySelector('b:nth-of-type(2)').textContent = file.name; },
+                inputValidator: v => v === 'PULIHKAN' ? null : 'Ketik PULIHKAN persis (huruf besar).',
+            });
+            if (!r.isConfirmed) return;
+
+            Swal.fire({ title: 'Memulihkan...', text: 'Jangan tutup atau muat ulang halaman. Proses bisa beberapa menit.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('confirm', 'PULIHKAN');
+            try {
+                const res = await fetch('/api/backups/restore-upload', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: fd,
+                });
+                const data = await res.json().catch(() => ({ message: 'Server tidak membalas dengan benar (HTTP ' + res.status + ').' }));
+                if (res.ok && data.success) {
+                    await SwalSuccess('Pemulihan Berhasil', data.message);
+                    window.location.reload();
+                } else {
+                    SwalError('Pemulihan Gagal', data.message || 'Periksa file.');
+                    loadBackups();
+                }
+            } catch (e) {
+                SwalError('Pemulihan Gagal', 'Koneksi terputus: ' + e.message + '. Cek daftar backup lalu coba lagi.');
             }
         };
 
