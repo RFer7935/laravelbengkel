@@ -127,7 +127,8 @@ class ProductController extends Controller
             'racks' => 'nullable|array',
             'racks.*.warehouse_id' => 'required|exists:warehouses,id',
             'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
-            'product_type' => 'required|in:product,service',
+            'product_type' => 'required|in:product,service,non_inventory',
+            'owner_entity_id' => ['nullable', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K98a: hanya Non-Inventaris
             'price_tier_1' => 'required|numeric|min:0',
             'price_tier_2' => 'required|numeric|min:0',
             'price_tier_3' => 'required|numeric|min:0',
@@ -171,6 +172,9 @@ class ProductController extends Controller
         unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
 
         $validated['hpp_method'] = $validated['hpp_method'] ?? 'lifo';
+        // K98a: pemilik NPWP hanya berarti untuk Non-Inventaris; kosong = bon masuk terakhir, lalu MSY.
+        $validated['owner_entity_id'] = $validated['product_type'] === Product::TYPE_NON_INVENTORY
+            ? ($validated['owner_entity_id'] ?? Product::defaultOwnerEntityId(null)) : null;
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
         $validated['is_flagged_for_alert'] = $validated['is_flagged_for_alert'] ?? true;
 
@@ -327,7 +331,8 @@ class ProductController extends Controller
             'racks' => 'nullable|array',
             'racks.*.warehouse_id' => 'required|exists:warehouses,id',
             'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
-            'product_type' => 'sometimes|in:product,service',
+            'product_type' => 'sometimes|in:product,service,non_inventory',
+            'owner_entity_id' => ['sometimes', 'nullable', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')],
             'price_tier_1' => 'sometimes|numeric|min:0',
             'price_tier_2' => 'sometimes|numeric|min:0',
             'price_tier_3' => 'sometimes|numeric|min:0',
@@ -392,6 +397,17 @@ class ProductController extends Controller
         }
         if ($isOriginal !== null) {
             $validated['is_original'] = $isOriginal;
+        }
+
+        // K98a: pemilik hanya untuk Non-Inventaris; ganti tipe ke yang lain mengosongkannya.
+        $newType = $validated['product_type'] ?? $product->product_type;
+        if ($newType === Product::TYPE_NON_INVENTORY && $product->product_type !== $newType && (float) $product->total_stock > 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['product_type' => 'Stok barang ini masih ada. Nolkan stok lewat Stok Opname dulu sebelum diubah ke Non-Inventaris.']);
+        }
+        if ($newType !== Product::TYPE_NON_INVENTORY) {
+            $validated['owner_entity_id'] = null;
+        } elseif (empty($validated['owner_entity_id'] ?? $product->owner_entity_id)) {
+            $validated['owner_entity_id'] = Product::defaultOwnerEntityId($product->id);
         }
 
         $this->assertRacksValid($racks);

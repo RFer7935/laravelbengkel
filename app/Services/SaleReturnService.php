@@ -227,9 +227,10 @@ class SaleReturnService
                 $raw[$k]['tax'] = ($raw[$k]['tax'] ?? 0) + $itemTax * $taxShare;
                 $raw[$k]['hpp'] = ($raw[$k]['hpp'] ?? 0) + (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
             }
-            if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC
-                $raw[0]['sales'] = ($raw[0]['sales'] ?? 0) + $itemSalesValue;
-                $raw[0]['tax'] = ($raw[0]['tax'] ?? 0) + $itemTax;
+            if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC (Non-Inventaris K98a: milik pemilik produk, tanpa HPP)
+                $k0 = $this->ic->nonInventoryOwner($saleItem->product) ?? 0;
+                $raw[$k0]['sales'] = ($raw[$k0]['sales'] ?? 0) + $itemSalesValue;
+                $raw[$k0]['tax'] = ($raw[$k0]['tax'] ?? 0) + $itemTax;
                 if ($saleItem->product?->product_type === 'service') {
                     $svc['sales'] += $itemSalesValue;
                     $svc['tax'] += $itemTax;
@@ -365,7 +366,10 @@ class SaleReturnService
                 // Kembalikan stok ke batch asal
                 $this->returnStockToBatches($returnItem, $saleItem, $returnQty);
 
-                // Catat log stok fisik untuk retur konsumen
+                // Catat log stok fisik untuk retur konsumen (K98a: Non-Inventaris tidak punya stok fisik)
+                if ($saleItem->product?->isNonInventory()) {
+                    continue;
+                }
                 $warehouseId = \DB::table('return_item_batches as rib')
                     ->join('stock_batches as sb', 'rib.stock_batch_id', '=', 'sb.id')
                     ->where('rib.return_item_id', $returnItem->id)

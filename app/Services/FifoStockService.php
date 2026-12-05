@@ -36,14 +36,18 @@ class FifoStockService
      */
     public function materials(Product $product, float $quantity): array
     {
+        // K98a: Non-Inventaris tidak punya stok -> tidak ada yang dipotong (kosong).
+        if ($product->isNonInventory()) {
+            return [];
+        }
         $product->loadMissing(['bundle.components.componentProduct', 'serviceBom.material']);
 
         if ($product->product_type === 'product' && $product->bundle) {
-            return $product->bundle->components->filter(fn ($c) => $c->componentProduct)
+            return $product->bundle->components->filter(fn ($c) => $c->componentProduct && ! $c->componentProduct->isNonInventory())
                 ->map(fn ($c) => [$c->componentProduct, (float) $c->quantity * $quantity])->values()->all();
         }
         if ($product->product_type === 'service') {
-            return $product->serviceBom->filter(fn ($b) => $b->material)
+            return $product->serviceBom->filter(fn ($b) => $b->material && ! $b->material->isNonInventory())
                 ->map(fn ($b) => [$b->material, (float) $b->quantity * $quantity])->values()->all();
         }
 

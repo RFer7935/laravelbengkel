@@ -385,6 +385,7 @@ class ChartOfAccountsPdfSeeder extends Seeder
         foreach ([
             ['1-1260', 'PIUTANG ANTAR ENTITAS', 'asset', 'debit', '1-1200'],
             ['2-1400', 'UTANG ANTAR ENTITAS', 'liability', 'credit', '2-1100'],
+            ['5-1310', 'PEMBELIAN BARANG NON-INVENTARIS', 'expense', 'debit', '5-1000'], // K98a
         ] as [$code, $name, $type, $normal, $parentCode]) {
             $account = ChartOfAccount::updateOrCreate(
                 ['code' => $code, 'entity_id' => null],
