@@ -44,7 +44,7 @@ class K100bProductTypeTabsTest extends TestCase
         $this->assertCount(2, $r->json('data'));
         $this->assertSame(['product'], collect($r->json('data'))->pluck('product_type')->unique()->values()->all());
         // jumlah tab tidak ikut filter tipe
-        $this->assertSame(['product' => 5, 'service' => 3, 'non_inventory' => 2], $r->json('type_counts'));
+        $this->assertSame(['product' => 5, 'service' => 3, 'non_inventory' => 2, 'bundle' => 0], $r->json('type_counts'));
 
         $s = $this->actingAs($this->admin)->getJson('/api/products?product_type=service')->assertOk();
         $this->assertSame(3, $s->json('total'));

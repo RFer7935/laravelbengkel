@@ -37,6 +37,7 @@ class NotificationController extends Controller
             ->withSum('stockBatches as stock_sum', 'quantity_remaining')
             ->where('is_flagged_for_alert', true)
             ->where('min_stock_threshold', '>', 0) // T2: sama dengan laporan stok (min > 0)
+            ->notBundle() // K102a
             ->whereNotIn('product_type', ['service', 'non_inventory']) // K51: jasa tanpa stok; K98a: Non-Inventaris juga
             ->havingRaw('COALESCE(stock_sum, 0) <= min_stock_threshold')
             ->toBase()->get()

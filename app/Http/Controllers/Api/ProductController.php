@@ -25,6 +25,10 @@ class ProductController extends Controller
         'details.barcodes',
         'details',
         'bundle.components.componentProduct.stockBatches',
+        // K102a: kolom daftar komponen di Detail Produk paket (hanya terisi untuk baris paket)
+        'bundle.components.componentProduct.barcodes',
+        'bundle.components.componentProduct.brand',
+        'bundle.components.componentProduct.rackLocation',
     ];
 
     private const SORTABLE = ['sku', 'name', 'price_tier_1', 'price_tier_3', 'product_type', 'hpp_method',
@@ -32,7 +36,8 @@ class ProductController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['product_type' => 'nullable|in:product,service,non_inventory']);
+        // K102a: 'bundle' = tab Paket Bundling (produk bertipe product yang punya baris bundles); tab 'product' tidak memuatnya.
+        $request->validate(['product_type' => 'nullable|in:product,service,non_inventory,bundle']);
         $query = Product::with(self::MASTER_RELATIONS);
 
         if ($request->has('category_id')) {
@@ -55,15 +60,22 @@ class ProductController extends Controller
             $query->search((string) $request->input('q'));
         }
 
-        // K100b: jumlah per tab Produk/Jasa/Non-Inventaris (ikut filter lain, bukan filter tipe), satu query grup.
+        // K100b: jumlah per tab Produk/Jasa/Non-Inventaris/Bundling (ikut filter lain, bukan filter tipe).
         $typeCounts = null;
         if ($request->boolean('counts')) {
             $typeCounts = array_merge(['product' => 0, 'service' => 0, 'non_inventory' => 0],
                 $query->toBase()->reorder()->select('product_type', DB::raw('count(*) as c'))
                     ->groupBy('product_type')->pluck('c', 'product_type')->map(fn ($c) => (int) $c)->all());
+            $typeCounts['bundle'] = (clone $query)->bundles()->toBase()->reorder()->count();
+            $typeCounts['product'] = max(0, $typeCounts['product'] - $typeCounts['bundle']);
         }
-        if ($request->filled('product_type')) {
+        if ($request->input('product_type') === 'bundle') {
+            $query->bundles();
+        } elseif ($request->filled('product_type')) {
             $query->where('product_type', $request->input('product_type'));
+            if ($request->input('product_type') === 'product') {
+                $query->notBundle();
+            }
         }
 
         // K31: never return the whole catalog (15k+ rows); always one page.
@@ -121,7 +133,13 @@ class ProductController extends Controller
         $product->load(self::MASTER_RELATIONS);
         $product->load(['suppliers', 'bundle', 'serviceBom']);
 
-        return response()->json($this->safeProduct($product, $request));
+        $data = $this->safeProduct($product, $request);
+        if ($product->isBundle()) { // K102a: komponen + tersedia paket juga di detail satu produk
+            $wh = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name', 'is_active']);
+            $data = array_merge($data, $this->bundleExtras($product, $this->componentQtyMap(collect([$product])), $wh));
+        }
+
+        return response()->json($data);
     }
 
     public function store(Request $request): JsonResponse
@@ -635,8 +653,9 @@ class ProductController extends Controller
             ->groupBy('product_id', 'warehouse_id')->get()
             ->groupBy('product_id');
         $myWarehouse = $request?->user()?->warehouse_id;
+        $compQty = $this->componentQtyMap($products);
 
-        return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse) {
+        return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse, $compQty) {
             // K99b: daftar tidak memakai rincian stok per gudang/satuan (stock_by_warehouse sudah ada); accessor-nya
             // mahal (~6 ms/produk) dan hanya dibutuhkan endpoint detail.
             $product->makeHidden('stock_breakdown');
@@ -655,28 +674,85 @@ class ProductController extends Controller
             ])->filter(fn ($r) => $r['is_active'] || $r['qty'] > 0)->values()->all();
             // K95b: kasir menjual dari semua gudang (LIFO lintas gudang), jadi stok yang tampil gabungan.
             $data['saleable_stock'] = (float) $rows->sum('qty');
-            // Compute bundle stock if applicable
-            if (isset($data['bundle']) && $data['bundle'] && !empty($data['bundle']['components'])) {
-                $minStock = null;
-                foreach ($data['bundle']['components'] as $component) {
-                    // K98a: komponen Non-Inventaris tidak membatasi stok paket
-                    if (isset($component['component_product']) && ($component['component_product']['product_type'] ?? '') !== 'non_inventory') {
-                        $compStock = (float) ($component['component_product']['total_stock'] ?? 0);
-                        $qtyNeeded = (float) ($component['quantity'] ?? 1);
-                        if ($qtyNeeded > 0) {
-                            $possibleBundles = floor($compStock / $qtyNeeded);
-                            if ($minStock === null || $possibleBundles < $minStock) {
-                                $minStock = $possibleBundles;
-                            }
-                        }
-                    }
-                }
-                if ($minStock !== null) {
-                    $data['stock'] = (int) max(0, $minStock);
-                }
+            // K102a: paket tidak punya stok sendiri; tersedia/per gudang/rincian komponen dihitung dari komponen.
+            if ($product->isBundle()) {
+                $data = array_merge($data, $this->bundleExtras($product, $compQty, $warehouses));
             }
             return $data;
         })->toArray();
+    }
+
+    /** K102a: stok komponen semua paket di halaman ini per gudang, satu query grup: [product_id => [warehouse_id => qty]]. */
+    private function componentQtyMap($products): array
+    {
+        $ids = $products->filter(fn ($p) => $p->isBundle())
+            ->flatMap(fn ($p) => $p->bundle->components->pluck('component_product_id'))->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        return \App\Models\StockBatch::whereIn('product_id', $ids)->where('quantity_remaining', '>', 0)
+            ->selectRaw('product_id, warehouse_id, SUM(quantity_remaining) as qty')
+            ->groupBy('product_id', 'warehouse_id')->get()
+            ->groupBy('product_id')->map(fn ($rows) => $rows->pluck('qty', 'warehouse_id')->map(fn ($q) => (float) $q)->all())->all();
+    }
+
+    /**
+     * K102a: kontrak API untuk paket bundling (dipakai Detail Produk + POS).
+     * bundle_available = min(floor(stok komponen / qty per paket)); komponen Non-Inventaris/jasa tidak membatasi.
+     * saleable_stock/stock/total_stock/stock_by_warehouse ditimpa dengan angka turunan itu (bukan batch milik paket).
+     * bundle_detail = baris komponen: barcode, nama, merk, rak, stok, HET, harga jual, qty per paket.
+     */
+    private function bundleExtras(Product $product, array $compQty, $warehouses): array
+    {
+        $detail = [];
+        $avail = null;
+        $perWh = [];
+        foreach ($product->bundle->components as $c) {
+            $cp = $c->componentProduct;
+            if (! $cp) {
+                continue;
+            }
+            $need = (float) $c->quantity;
+            $stocked = ! in_array($cp->product_type, ['service', 'non_inventory'], true);
+            $byWh = $stocked ? ($compQty[$cp->id] ?? []) : [];
+            $total = (float) array_sum($byWh);
+            $detail[] = [
+                'product_id' => $cp->id,
+                'barcode' => $cp->barcodes->pluck('barcode')->join('; '),
+                'name' => $cp->name,
+                'sku' => $cp->sku,
+                'brand' => $cp->brand?->name,
+                'rack' => $cp->rackLocation?->code,
+                'stock' => $stocked ? $total : null,
+                'het_price' => $cp->het_price !== null ? (float) $cp->het_price : null,
+                'price' => (float) $cp->price_tier_1,
+                'quantity' => (float) $need,
+                'product_type' => $cp->product_type,
+            ];
+            if ($stocked && $need > 0) {
+                $avail = min($avail ?? PHP_INT_MAX, (int) floor($total / $need));
+                foreach ($warehouses as $w) {
+                    $perWh[$w->id] = min($perWh[$w->id] ?? PHP_INT_MAX, (int) floor(($byWh[$w->id] ?? 0) / $need));
+                }
+            }
+        }
+        $avail = (int) max(0, $avail ?? 0);
+
+        return [
+            'bundle_detail' => $detail,
+            'bundle_available' => $avail,
+            'saleable_stock' => (float) $avail,
+            'stock' => $avail,
+            'total_stock' => (float) $avail,
+            'stock_by_warehouse' => $warehouses->map(fn ($w) => [
+                'warehouse_id' => $w->id,
+                'name' => $w->name . ($w->is_active ? '' : ' (nonaktif)'),
+                'rack_code' => null,
+                'qty' => (float) max(0, $perWh[$w->id] ?? 0),
+                'is_active' => (bool) $w->is_active,
+            ])->filter(fn ($r) => $r['is_active'] || $r['qty'] > 0)->values()->all(),
+        ];
     }
 
     private function isSuperAdmin(?Request $request): bool

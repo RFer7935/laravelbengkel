@@ -13,6 +13,8 @@ class Bundle extends Model
 
     protected $fillable = ['product_id', 'name'];
 
+    protected $appends = ['het_total'];
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
@@ -21,6 +23,16 @@ class Bundle extends Model
     public function components(): HasMany
     {
         return $this->hasMany(BundleComponent::class);
+    }
+
+    /** K102a: HET paket = jumlah (HET komponen x qty); null bila komponen belum dimuat. Komponen tanpa HET dihitung 0. */
+    public function getHetTotalAttribute(): ?float
+    {
+        if (! $this->relationLoaded('components')) {
+            return null;
+        }
+
+        return round($this->components->sum(fn ($c) => (float) ($c->componentProduct?->het_price ?? 0) * (float) $c->quantity), 2);
     }
 
     /**

@@ -46,6 +46,27 @@ class Product extends Model
         return $this->product_type === self::TYPE_NON_INVENTORY;
     }
 
+    public const BUNDLE_NO_STOCK_MESSAGE = 'Paket bundling tidak punya stok sendiri; stok mengikuti komponennya.';
+
+    /**
+     * K102a: satu-satunya predikat paket bundling = ada baris `bundles` yang menunjuk produk ini
+     * (product_type tetap 'product'). Pakai scope bundles()/notBundle() untuk query, isBundle() untuk satu produk.
+     */
+    public function isBundle(): bool
+    {
+        return $this->relationLoaded('bundle') ? $this->bundle !== null : $this->bundle()->exists();
+    }
+
+    public function scopeBundles($query): void
+    {
+        $query->whereHas('bundle');
+    }
+
+    public function scopeNotBundle($query): void
+    {
+        $query->whereDoesntHave('bundle');
+    }
+
     /** K98a: pemilik default barang Non-Inventaris = Entitas Faktur bon masuk terakhir produk ini, kalau belum ada MSY. */
     public static function defaultOwnerEntityId(?int $productId): ?int
     {

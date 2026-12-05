@@ -506,11 +506,12 @@
                           class="mt-1 block text-[10px] text-slate-400">Ketik untuk menyaring tabel langsung: nama, SKU, barcode, keterangan, kata kunci, atau persamaan.</span>
                 </div>
 
-                <!-- K100b: daftar dibagi Produk / Jasa / Non-Inventaris (server-side product_type) -->
+                <!-- K100b/K102a: daftar dibagi Produk / Jasa / Non-Inventaris / Bundling (server-side product_type; paket tidak ikut tab Produk) -->
                 <div id="product-type-tabs" class="flex flex-wrap gap-1.5">
                     <button type="button" data-ptype="product" onclick="setProductType('product')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Produk <span class="ptype-count font-semibold opacity-70"></span></button>
                     <button type="button" data-ptype="service" onclick="setProductType('service')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Jasa <span class="ptype-count font-semibold opacity-70"></span></button>
                     <button type="button" data-ptype="non_inventory" onclick="setProductType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Non-Inventaris <span class="ptype-count font-semibold opacity-70"></span></button>
+                    <button type="button" data-ptype="bundle" onclick="setProductType('bundle')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Bundling <span class="ptype-count font-semibold opacity-70"></span></button>
                 </div>
 
                 <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
@@ -602,7 +603,7 @@
                     <!-- Left: Create Package form (Col Span 2) -->
                     <div class="xl:col-span-2">
                         <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
-                            <h3 class="text-lg font-bold text-slate-800 mb-6">Form Bundling Baru</h3>
+                            <h3 id="bundle-form-title" class="text-lg font-bold text-slate-800 mb-6">Form Bundling Baru</h3>
                             
                             <form onsubmit="saveBundling(event)" class="space-y-6">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -638,9 +639,12 @@
                                         <span class="text-slate-400 text-xs font-semibold">Harga Jual Paket (Bundled Price):</span>
                                         <span id="bundle-total" class="text-xl font-extrabold text-[#12A26A] block mt-1">Rp 0</span>
                                     </div>
-                                    <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2.5 px-6 rounded-xl flex items-center gap-1.5 transition-all text-sm cursor-pointer shadow-md">
-                                        <span>Simpan Paket Bundling</span>
-                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" id="bundle-cancel-edit" onclick="resetBundleForm()" class="hidden px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal Ubah</button>
+                                        <button type="submit" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2.5 px-6 rounded-xl flex items-center gap-1.5 transition-all text-sm cursor-pointer shadow-md">
+                                            <span id="bundle-submit-label">Simpan Paket Bundling</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
@@ -654,13 +658,14 @@
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                 <tr>
                                     <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
-                                    <th class="px-3 py-2 text-right font-mono" data-readonly>Harga</th>
+                                    <th class="px-3 py-2 text-right font-mono" data-readonly>HET</th>
+                                    <th class="px-3 py-2 text-right font-mono" data-readonly>Harga Jual</th>
                                     <th class="px-3 py-2" data-readonly>Komponen</th>
                                     <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="table-bundling-body">
-                                <tr><td colspan="4" class="py-3 text-slate-400">Memuat...</td></tr>
+                                <tr><td colspan="5" class="py-3 text-slate-400">Memuat...</td></tr>
                             </tbody>
                         </table>
                             </div>
@@ -2456,7 +2461,7 @@
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${rpVal(p.price_tier_1)}">${rpCell(p.price_tier_1)}</td>
                     ${tierCells}
                     <!-- 10. Tipe Item -->
-                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${productType === 'service' ? 'Jasa' : (productType === 'non_inventory' ? '<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Non-inventaris</span>' : 'Barang')}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${p.is_bundle ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">Paket</span>' : productType === 'service' ? 'Jasa' : (productType === 'non_inventory' ? '<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Non-inventaris</span>' : 'Barang')}</td>
                     <!-- 11. Sistem HPP -->
                     <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>LIFO</td>
                     <!-- 12. Stok Minimum -->
@@ -3078,7 +3083,7 @@
             const rows = Array.from(bundleSel.values());
             (results || []).forEach(p => {
                 if (bundleSel.has(p.id)) return;
-                if (p.product_type && p.product_type !== 'product') return;
+                if ((p.product_type && p.product_type !== 'product') || p.is_bundle) return; // K102a: paket tidak boleh jadi komponen paket
                 rows.push({ id: p.id, name: p.name, price: parseFloat(p.price_tier_1) || 0, qty: 1, checked: false });
             });
             if (!rows.length) {
@@ -3144,17 +3149,56 @@
             if (el) el.innerText = formatRp(total);
         }
 
+        // K102a: "1.0000" -> "1", "2.5000" -> "2.5"
+        function bundleQtyText(q) { const n = parseFloat(q); return isNaN(n) ? '1' : String(n); }
+
+        let editingBundleId = null;
+        function resetBundleForm() {
+            editingBundleId = null;
+            document.getElementById('bundle-name').value = '';
+            document.getElementById('bundle-sku').value = '';
+            document.getElementById('bundle-category').value = '';
+            bundleSel.clear();
+            document.getElementById('bundle-comp-search').value = '';
+            renderBundleGrid([]);
+            document.getElementById('bundle-total').innerText = 'Rp 0';
+            document.getElementById('bundle-form-title').textContent = 'Form Bundling Baru';
+            document.getElementById('bundle-submit-label').textContent = 'Simpan Paket Bundling';
+            document.getElementById('bundle-cancel-edit').classList.add('hidden');
+        }
+        function editBundle(id) {
+            const b = bundles.find(x => x.id == id);
+            if (!b) return;
+            resetBundleForm();
+            editingBundleId = b.id;
+            document.getElementById('bundle-name').value = b.name || '';
+            document.getElementById('bundle-sku').value = b.product?.sku || '';
+            document.getElementById('bundle-category').value = b.product?.category_id || '';
+            (b.components || []).forEach(c => {
+                const cp = c.component_product;
+                if (cp) bundleSel.set(cp.id, { id: cp.id, name: cp.name, price: parseFloat(cp.price_tier_1) || 0, qty: bundleQtyText(c.quantity) });
+            });
+            renderBundleGrid([]);
+            calculateBundleTotal();
+            document.getElementById('bundle-form-title').textContent = 'Ubah Paket Bundling';
+            document.getElementById('bundle-submit-label').textContent = 'Simpan Perubahan';
+            document.getElementById('bundle-cancel-edit').classList.remove('hidden');
+            document.getElementById('bundle-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
             if (!bundles || bundles.length === 0) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="4" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="5" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
                 return;
             }
             tbody.innerHTML = bundles.map(b => {
-                const compNames = (b.components || []).map(c =>
-                    c.component_product?.name || '?'
-                ).join(' + ');
+                const compNames = (b.components || []).map(c => {
+                    const q = bundleQtyText(c.quantity);
+                    return escapeHtml(c.component_product?.name || '?') + (q !== '1' ? ' &times; ' + q : '');
+                }).join(' + ');
                 const price = b.product?.price_tier_1 || 0;
+                const het = b.het_total;
                 const sku = b.product?.sku || '';
                 return `
                     <tr data-id="${b.id}">
@@ -3164,9 +3208,10 @@
                                 ${sku ? `<span class="text-[10px] text-slate-400 font-mono">(${sku})</span>` : ''}
                             </div>
                         </td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-600" data-readonly title="Jumlah HET komponen x qty">${het > 0 ? formatRp(het) : '-'}</td>
                         <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700" data-readonly>${formatRp(price)}</td>
                         <td class="px-3 py-2" data-readonly>${compNames || '-'}</td>
-                        <td class="px-2 py-2 text-center"><button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button></td>
+                        <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2">Ubah</button><button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button></td>
                     </tr>`;
             }).join('');
         }
@@ -3208,8 +3253,9 @@
                 components,
             };
 
-            const res = await fetch('/api/bundles', {
-                method: 'POST',
+            const wasEdit = editingBundleId;
+            const res = await fetch(wasEdit ? `/api/bundles/${wasEdit}` : '/api/bundles', {
+                method: wasEdit ? 'PUT' : 'POST',
                 headers: apiHeaders,
                 body: JSON.stringify(body),
             });
@@ -3218,13 +3264,8 @@
                 await loadBundles();
                 await loadProducts();
                 renderProductTable();
-                document.getElementById('bundle-name').value = '';
-                document.getElementById('bundle-sku').value = '';
-                bundleSel.clear();
-                document.getElementById('bundle-comp-search').value = '';
-                renderBundleGrid([]);
-                document.getElementById('bundle-total').innerText = 'Rp 0';
-                showToast(`Paket "${name}" berhasil terdaftar!`);
+                resetBundleForm();
+                showToast(wasEdit ? `Paket "${name}" berhasil diubah!` : `Paket "${name}" berhasil terdaftar!`);
             } else {
                 const err = await res.json();
                 showToast(err.message || 'Gagal menyimpan paket.');
@@ -3239,6 +3280,7 @@
                 headers: apiHeaders,
             });
             if (res.ok) {
+                if (editingBundleId == id) resetBundleForm();
                 await loadBundles();
                 await loadProducts();
                 renderProductTable();
