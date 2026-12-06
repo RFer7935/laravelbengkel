@@ -16,7 +16,7 @@ class DataResetService
     public const TRANSACTIONS = [
         'sales', 'sale_items', 'sale_item_batches', 'returns', 'return_items', 'return_item_batches',
         'goods_receivings', 'goods_receiving_items', 'receiving_attachments', 'goods_returns', 'goods_return_items',
-        'batch_movements', 'stock_batches', 'physical_stock_logs', 'stock_opnames', 'stock_opname_items',
+        'batch_movements', 'stock_batches', 'physical_stock_logs', 'stock_opnames', 'stock_opname_items', 'stock_documents', 'stock_document_items',
         'owner_settlements', 'closed_periods', 'intercompany_entries', 'journal_entries', 'journal_lines', 'expense_allocations', 'expenses', 'debts', 'debt_installments',
         'customer_payments', 'supplier_payments', 'kasbons', 'commissions', 'payrolls', 'attendances',
         'announcements', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens',
