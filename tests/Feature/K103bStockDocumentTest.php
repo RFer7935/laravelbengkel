@@ -76,12 +76,12 @@ class K103bStockDocumentTest extends TestCase
         ], $type === 'transfer' ? ['to_warehouse_id' => $this->wb->id] : [], $over);
     }
 
-    private function post(array $body)
+    private function postDoc(array $body)
     {
         return $this->actingAs($this->gudang)->postJson('/api/warehouse/stock-documents', $body);
     }
 
-    private function put(int $id, array $body)
+    private function putDoc(int $id, array $body)
     {
         return $this->actingAs($this->gudang)->putJson('/api/warehouse/stock-documents/' . $id, $body);
     }
@@ -104,7 +104,7 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $b = $this->product('Kampas B');
-        $res = $this->post($this->body('in', [
+        $res = $this->postDoc($this->body('in', [
             ['product_id' => $a->id, 'qty' => 5, 'unit_price' => 1000],
             ['product_id' => $b->id, 'qty' => 2, 'unit_price' => 2500],
             ['product_id' => $a->id, 'qty' => 1, 'unit_price' => 1200],
@@ -125,7 +125,7 @@ class K103bStockDocumentTest extends TestCase
         $this->assertAllJournalsBalanced();
 
         // nomor berikutnya di hari yang sama naik satu
-        $this->post($this->body('in', [['product_id' => $a->id, 'qty' => 1, 'unit_price' => 1000]]))->assertOk()
+        $this->postDoc($this->body('in', [['product_id' => $a->id, 'qty' => 1, 'unit_price' => 1000]]))->assertOk()
             ->assertJsonPath('number', 'MSK-20261206-002');
     }
 
@@ -137,7 +137,7 @@ class K103bStockDocumentTest extends TestCase
         $this->batch($a, $this->wa, 10, 2000, '2026-12-03'); // terbaru: dipotong dulu (LIFO)
         $this->batch($b, $this->wa, 4, 500, '2026-12-02');
 
-        $res = $this->post($this->body('out', [
+        $res = $this->postDoc($this->body('out', [
             ['product_id' => $a->id, 'qty' => 12],
             ['product_id' => $b->id, 'qty' => 4],
         ]))->assertOk();
@@ -158,7 +158,7 @@ class K103bStockDocumentTest extends TestCase
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01');
         $this->batch($b, $this->wa, 1, 1000, '2026-12-01');
 
-        $res = $this->post($this->body('out', [
+        $res = $this->postDoc($this->body('out', [
             ['product_id' => $a->id, 'qty' => 3],
             ['product_id' => $b->id, 'qty' => 5], // stok kurang
         ]))->assertStatus(422)->assertJsonPath('success', false);
@@ -176,7 +176,7 @@ class K103bStockDocumentTest extends TestCase
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 5, 1000, '2026-12-01');
 
-        $res = $this->post($this->body('out', [
+        $res = $this->postDoc($this->body('out', [
             ['product_id' => $a->id, 'qty' => 3],
             ['product_id' => $a->id, 'qty' => 3],
         ]))->assertStatus(422);
@@ -193,7 +193,7 @@ class K103bStockDocumentTest extends TestCase
         $non = $this->product('Baut');
         $non->update(['product_type' => 'non_inventory']);
 
-        $res = $this->post($this->body('in', [
+        $res = $this->postDoc($this->body('in', [
             ['product_id' => $a->id, 'qty' => 1, 'unit_price' => 100],
             ['product_id' => $bundle->id, 'qty' => 1, 'unit_price' => 100],
             ['product_id' => $non->id, 'qty' => 1, 'unit_price' => 100],
@@ -207,7 +207,7 @@ class K103bStockDocumentTest extends TestCase
     public function test_item_masuk_without_price_and_without_history_names_the_row(): void
     {
         $a = $this->product('Kampas A');
-        $res = $this->post($this->body('in', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
+        $res = $this->postDoc($this->body('in', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
         $this->assertSame('Harga beli wajib diisi.', $res->json('rows.0.message'));
     }
 
@@ -219,7 +219,7 @@ class K103bStockDocumentTest extends TestCase
         $this->batch($a, $this->wa, 5, 1500, '2026-12-02 09:00:00', $this->msy);
         $this->batch($b, $this->wa, 3, 700, '2026-11-25 10:00:00', $this->blm);
 
-        $res = $this->post($this->body('transfer', [
+        $res = $this->postDoc($this->body('transfer', [
             ['product_id' => $a->id, 'qty' => 7], // 5 @1500 (MSY) + 2 @1000 (BLM)
             ['product_id' => $b->id, 'qty' => 3],
         ]))->assertOk();
@@ -240,7 +240,7 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 5, 1000, '2026-12-01');
-        $this->post($this->body('transfer', [['product_id' => $a->id, 'qty' => 1]], ['to_warehouse_id' => $this->wa->id]))
+        $this->postDoc($this->body('transfer', [['product_id' => $a->id, 'qty' => 1]], ['to_warehouse_id' => $this->wa->id]))
             ->assertStatus(422)->assertJsonPath('message', 'Gudang asal dan tujuan tidak boleh sama.');
     }
 
@@ -248,11 +248,11 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01');
-        $id = $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
+        $id = $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
         $this->assertEquals(6, $this->stock($a, $this->wa));
         $this->assertEquals(4000, $this->net('5-2202'));
 
-        $this->put($id, $this->body('out', [['product_id' => $a->id, 'qty' => 2]], ['note' => 'diubah']))->assertOk();
+        $this->putDoc($id, $this->body('out', [['product_id' => $a->id, 'qty' => 2]], ['note' => 'diubah']))->assertOk();
 
         $this->assertEquals(8, $this->stock($a, $this->wa));
         $this->assertSame('diubah', StockDocument::find($id)->note);
@@ -269,9 +269,9 @@ class K103bStockDocumentTest extends TestCase
     public function test_edit_item_masuk_replaces_batches_and_journal(): void
     {
         $a = $this->product('Kampas A');
-        $id = $this->post($this->body('in', [['product_id' => $a->id, 'qty' => 5, 'unit_price' => 1000]], ['entity_id' => $this->blm->id]))->assertOk()->json('id');
+        $id = $this->postDoc($this->body('in', [['product_id' => $a->id, 'qty' => 5, 'unit_price' => 1000]], ['entity_id' => $this->blm->id]))->assertOk()->json('id');
 
-        $this->put($id, $this->body('in', [['product_id' => $a->id, 'qty' => 8, 'unit_price' => 1500]], ['entity_id' => $this->msy->id]))->assertOk();
+        $this->putDoc($id, $this->body('in', [['product_id' => $a->id, 'qty' => 8, 'unit_price' => 1500]], ['entity_id' => $this->msy->id]))->assertOk();
 
         $this->assertEquals(8, $this->stock($a, $this->wa));
         $this->assertSame(1, StockBatch::where('stock_document_id', $id)->count());
@@ -284,10 +284,10 @@ class K103bStockDocumentTest extends TestCase
     public function test_edit_item_masuk_is_refused_when_its_stock_was_already_consumed(): void
     {
         $a = $this->product('Kampas A');
-        $id = $this->post($this->body('in', [['product_id' => $a->id, 'qty' => 5, 'unit_price' => 1000]], ['entity_id' => $this->msy->id]))->assertOk()->json('id');
-        $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
+        $id = $this->postDoc($this->body('in', [['product_id' => $a->id, 'qty' => 5, 'unit_price' => 1000]], ['entity_id' => $this->msy->id]))->assertOk()->json('id');
+        $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
 
-        $res = $this->put($id, $this->body('in', [['product_id' => $a->id, 'qty' => 9, 'unit_price' => 1000]], ['entity_id' => $this->msy->id]))->assertStatus(422);
+        $res = $this->putDoc($id, $this->body('in', [['product_id' => $a->id, 'qty' => 9, 'unit_price' => 1000]], ['entity_id' => $this->msy->id]))->assertStatus(422);
         $this->assertStringContainsString("'Kampas A'", $res->json('message'));
         $this->assertStringContainsString('sudah terpakai', $res->json('message'));
         $this->assertEquals(3, $this->stock($a, $this->wa), 'stok tidak berubah');
@@ -299,9 +299,9 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01');
-        $id = $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
+        $id = $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
 
-        $this->put($id, $this->body('out', [['product_id' => $a->id, 'qty' => 50]]))->assertStatus(422)->assertJsonPath('rows.0.row', 0);
+        $this->putDoc($id, $this->body('out', [['product_id' => $a->id, 'qty' => 50]]))->assertStatus(422)->assertJsonPath('rows.0.row', 0);
 
         $this->assertEquals(6, $this->stock($a, $this->wa), 'pembalikan dibatalkan bersama transaksi');
         $this->assertEquals(4, (float) StockDocument::find($id)->items()->first()->qty);
@@ -312,19 +312,19 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01', $this->blm);
-        $id = $this->post($this->body('transfer', [['product_id' => $a->id, 'qty' => 6]]))->assertOk()->json('id');
+        $id = $this->postDoc($this->body('transfer', [['product_id' => $a->id, 'qty' => 6]]))->assertOk()->json('id');
         $this->assertEquals(4, $this->stock($a, $this->wa));
         $this->assertEquals(6, $this->stock($a, $this->wb));
 
-        $this->put($id, $this->body('transfer', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
+        $this->putDoc($id, $this->body('transfer', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
         $this->assertEquals(8, $this->stock($a, $this->wa));
         $this->assertEquals(2, $this->stock($a, $this->wb));
         $this->assertSame(1, StockBatch::where('stock_document_id', $id)->count());
         $this->assertSame(2, \App\Models\PhysicalStockLog::where('stock_document_id', $id)->count(), 'log transfer lama dihapus, log baru ada');
 
         // stok di gudang tujuan dipakai (Item Keluar dari B) -> dokumen transfer tak bisa dibalik
-        $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 1]], ['warehouse_id' => $this->wb->id]))->assertOk();
-        $this->put($id, $this->body('transfer', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
+        $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 1]], ['warehouse_id' => $this->wb->id]))->assertOk();
+        $this->putDoc($id, $this->body('transfer', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
         $this->assertEquals(8, $this->stock($a, $this->wa));
     }
 
@@ -332,14 +332,14 @@ class K103bStockDocumentTest extends TestCase
     {
         $a = $this->product('Kampas A');
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01');
-        $id = $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
+        $id = $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 4]]))->assertOk()->json('id');
 
         $this->actingAs($this->gudang)->postJson("/api/warehouse/stock-documents/{$id}/cancel")->assertOk();
         $this->assertEquals(10, $this->stock($a, $this->wa));
         $this->assertSame('cancelled', StockDocument::find($id)->status);
         $this->assertEquals(0, $this->net('5-2202'));
         $this->assertAllJournalsBalanced();
-        $this->put($id, $this->body('out', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
+        $this->putDoc($id, $this->body('out', [['product_id' => $a->id, 'qty' => 1]]))->assertStatus(422);
         $this->actingAs($this->gudang)->postJson("/api/warehouse/stock-documents/{$id}/cancel")->assertStatus(422);
     }
 
@@ -348,8 +348,8 @@ class K103bStockDocumentTest extends TestCase
         $a = $this->product('Kampas Depan');
         $b = $this->product('Oli Mesin');
         $this->batch($a, $this->wa, 10, 1000, '2026-12-01');
-        $in = $this->post($this->body('in', [['product_id' => $b->id, 'qty' => 3, 'unit_price' => 900]], ['entity_id' => $this->msy->id]))->assertOk()->json('id');
-        $this->post($this->body('out', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
+        $in = $this->postDoc($this->body('in', [['product_id' => $b->id, 'qty' => 3, 'unit_price' => 900]], ['entity_id' => $this->msy->id]))->assertOk()->json('id');
+        $this->postDoc($this->body('out', [['product_id' => $a->id, 'qty' => 2]]))->assertOk();
 
         $u = $this->actingAs($this->gudang);
         $this->assertSame(1, $u->getJson('/api/warehouse/stock-documents?type=in')->assertOk()->json('total'));
@@ -380,14 +380,14 @@ class K103bStockDocumentTest extends TestCase
             $p = $this->product('Barang ' . $i, 'SKU-' . $i);
             $items[] = ['product_id' => $p->id, 'qty' => $i % 7 + 1, 'unit_price' => 1000 + $i];
         }
-        $res = $this->post($this->body('in', $items, ['entity_id' => $this->msy->id]))->assertOk();
+        $res = $this->postDoc($this->body('in', $items, ['entity_id' => $this->msy->id]))->assertOk();
         $this->assertSame(300, StockBatch::where('stock_document_id', $res->json('id'))->count());
         $this->assertSame(300, StockDocument::find($res->json('id'))->items()->count());
         $expected = array_sum(array_map(fn ($it) => $it['qty'] * $it['unit_price'], $items));
         $this->assertEquals($expected, $this->net('1-2010'));
 
         $out = collect($items)->map(fn ($it) => ['product_id' => $it['product_id'], 'qty' => $it['qty']])->all();
-        $this->post($this->body('out', $out))->assertOk();
+        $this->postDoc($this->body('out', $out))->assertOk();
         $this->assertEquals(0, StockBatch::sum('quantity_remaining'));
         $this->assertEquals(0, $this->net('1-2010'));
         $this->assertAllJournalsBalanced();
