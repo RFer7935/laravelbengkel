@@ -684,7 +684,7 @@ class ProductController extends Controller
     }
 
     /** K102a: stok komponen semua paket di halaman ini per gudang, satu query grup: [product_id => [warehouse_id => qty]]. */
-    private function componentQtyMap($products): array
+    public function componentQtyMap($products): array
     {
         $ids = $products->filter(fn ($p) => $p->isBundle())
             ->flatMap(fn ($p) => $p->bundle->components->pluck('component_product_id'))->unique()->values();
@@ -704,7 +704,7 @@ class ProductController extends Controller
      * saleable_stock/stock/total_stock/stock_by_warehouse ditimpa dengan angka turunan itu (bukan batch milik paket).
      * bundle_detail = baris komponen: barcode, nama, merk, rak, stok, HET, harga jual, qty per paket.
      */
-    private function bundleExtras(Product $product, array $compQty, $warehouses): array
+    public function bundleExtras(Product $product, array $compQty, $warehouses): array
     {
         $detail = [];
         $avail = null;

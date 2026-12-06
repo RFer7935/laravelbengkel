@@ -2351,6 +2351,7 @@ class WarehouseController extends Controller
         $query = $request->get('q', '');
 
         $products = Product::with([
+                'bundle', // K103c: isBundle() tanpa query per baris
                 'category:id,name',
                 'brand:id,name',
                 'baseUnit:id,name,abbreviation',
@@ -2360,23 +2361,47 @@ class WarehouseController extends Controller
                     ->with('entity:id,name'),
                 'unitConversions.fromUnit:id,name,abbreviation',
                 'unitConversions.toUnit:id,name,abbreviation',
-            ])
-            ->where('product_type', 'product')
-            ->notBundle(); // K102a
+            ]);
+
+        // K103c: tab Produk/Jasa/Non-Inventaris/Bundling (bawaan product, tanpa paket = perilaku lama).
+        $type = in_array($request->input('product_type'), ['product', 'service', 'non_inventory', 'bundle'], true) ? $request->input('product_type') : 'product';
+        $typeCounts = null;
+        if ($request->boolean('counts')) {
+            $cq = Product::query();
+            if (!empty(trim($query))) {
+                $cq->search($query);
+            }
+            $typeCounts = array_merge(['product' => 0, 'service' => 0, 'non_inventory' => 0],
+                $cq->toBase()->reorder()->select('product_type', DB::raw('count(*) as c'))
+                    ->groupBy('product_type')->pluck('c', 'product_type')->map(fn ($c) => (int) $c)->all());
+            $typeCounts['bundle'] = (clone $cq)->bundles()->toBase()->reorder()->count();
+            $typeCounts['product'] = max(0, $typeCounts['product'] - $typeCounts['bundle']);
+        }
 
         if (!empty(trim($query))) {
             $products->search($query);
         }
-        if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog
+        if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog (jenis apa pun)
             $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
+        } elseif ($type === 'bundle') {
+            $products->bundles()->with(['bundle.components.componentProduct.barcodes', 'bundle.components.componentProduct.brand', 'bundle.components.componentProduct.rackLocation']);
+        } else {
+            $products->where('product_type', $type);
+            if ($type === 'product') {
+                $products->notBundle(); // K102a
+            }
         }
 
         $products = $products->orderBy('name')->limit(50)->get();
         // K46: stok+rak semua gudang tanpa query per produk.
         Product::preloadPageContext($products->pluck('id')->all());
         $canHpp = Product::hppVisibleTo($request->user());
+        // K103c: paket tidak punya stok sendiri; tersedia dihitung dari komponen (sama dengan /api/products).
+        $bundleCtl = app(\App\Http\Controllers\Api\ProductController::class);
+        $compQty = $bundleCtl->componentQtyMap($products);
+        $whs = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name', 'is_active']);
         try {
-            $products = $products->map(fn($p) => [
+            $products = $products->map(fn($p) => array_merge([
                 'id'               => $p->id,
                 'name'             => $p->name,
                 'sku'              => $p->sku,
@@ -2401,12 +2426,23 @@ class WarehouseController extends Controller
                 'stock_breakdown'  => $p->stock_breakdown,
                 'unit_conversions' => $p->unitConversions,
                 'notes'            => $p->notes,
-            ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []))->all(); // K74: modal asli hanya peran berhak
+                'product_type'     => $p->product_type,
+                'is_bundle'        => $p->isBundle(),
+            ], $p->isBundle() ? $this->bundleStockFields($p, $bundleCtl, $compQty, $whs) : [],
+              $canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []))->all(); // K74: modal asli hanya peran berhak
         } finally {
             Product::$pageCtx = null;
         }
 
-        return response()->json($products);
+        return response()->json($typeCounts === null ? $products : ['data' => $products, 'type_counts' => $typeCounts]);
+    }
+
+    /** K103c: paket = tersedia dari komponen, tanpa rincian stok/gudang sendiri. */
+    private function bundleStockFields(Product $p, $bundleCtl, array $compQty, $whs): array
+    {
+        $avail = $bundleCtl->bundleExtras($p, $compQty, $whs)['bundle_available'];
+
+        return ['bundle_available' => $avail, 'total_stock' => (float) $avail, 'stock_breakdown' => [], 'stock_per_entity' => []];
     }
 
     // ── GET: product notes ──

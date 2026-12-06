@@ -15,14 +15,14 @@ class BundleController extends Controller
 {
     public function index(): JsonResponse
     {
-        $bundles = Bundle::with(['product', 'components.componentProduct'])->get();
+        $bundles = Bundle::with(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand'])->get();
 
         return response()->json($bundles);
     }
 
     public function show(Bundle $bundle): JsonResponse
     {
-        return response()->json($bundle->load(['product', 'components.componentProduct']));
+        return response()->json($bundle->load(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand']));
     }
 
     /** K102a: paket tidak boleh berisi paket lain (stok turunan berantai tak terdefinisi). */
@@ -81,7 +81,7 @@ class BundleController extends Controller
             }
 
             // Calculate and set bundle prices
-            $bundle->load('components.componentProduct');
+            $bundle->load(['components.componentProduct.barcodes', 'components.componentProduct.brand']);
             $tiers = $bundle->calculatePrice();
 
             $product->update([
@@ -93,7 +93,7 @@ class BundleController extends Controller
             $product->rebuildSearchText();
             $product->save();
 
-            return response()->json($bundle->load(['product', 'components.componentProduct']), 201);
+            return response()->json($bundle->load(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand']), 201);
         });
     }
 
@@ -137,7 +137,7 @@ class BundleController extends Controller
                 }
 
                 // Recalculate prices
-                $bundle->load('components.componentProduct');
+                $bundle->load(['components.componentProduct.barcodes', 'components.componentProduct.brand']);
                 $tiers = $bundle->calculatePrice();
 
                 $bundle->product->update([
@@ -150,7 +150,7 @@ class BundleController extends Controller
                 $bundle->product->save();
             }
 
-            return response()->json($bundle->load(['product', 'components.componentProduct']));
+            return response()->json($bundle->load(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand']));
         });
     }
 

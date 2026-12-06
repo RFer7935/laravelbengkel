@@ -82,6 +82,13 @@
                         </div>
                         <button onclick="clearSearch()" class="px-4 py-3 text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Reset</button>
                     </div>
+                    <!-- K103c: jenis barang (jumlah mengikuti kata kunci) -->
+                    <div id="wh-type-tabs" class="flex flex-wrap gap-1.5 mt-3">
+                        <button type="button" data-ptype="product" onclick="setWhType('product')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Produk <span class="ptype-count font-semibold opacity-70"></span></button>
+                        <button type="button" data-ptype="service" onclick="setWhType('service')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Jasa <span class="ptype-count font-semibold opacity-70"></span></button>
+                        <button type="button" data-ptype="non_inventory" onclick="setWhType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Non-Inventaris <span class="ptype-count font-semibold opacity-70"></span></button>
+                        <button type="button" data-ptype="bundle" onclick="setWhType('bundle')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Bundling <span class="ptype-count font-semibold opacity-70"></span></button>
+                    </div>
                 </div>
 
                 <!-- Results Grid -->
@@ -567,6 +574,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             // ── Load history & render initial products ──
             try { activeWarehouseId = (await (await fetch('/api/warehouse/active-entity')).json()).warehouse_id ?? null; } catch (e) {}
             loadReceivingHistory();
+            paintWhTypeTabs();
             performSearch();
         } catch(e) { console.error('Init error:', e); }
     });
@@ -622,14 +630,41 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const container = document.getElementById('search-results');
         container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Memuat produk...</div>';
         try {
-            const res = await fetch('/api/warehouse/search-products?q=' + encodeURIComponent(q));
+            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&q=' + encodeURIComponent(q));
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
+            const body = await res.json();
+            const data = body.data || [];
+            paintWhTypeTabs(body.type_counts);
+            lastSearchData = data;
             if (!data.length) { container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Tidak ada produk ditemukan</div>'; return; }
             lastSearchData = data;
             renderProductResults();
         } catch(e) { container.innerHTML = '<div class="col-span-full text-center py-12 text-rose-500">Gagal memuat: ' + e.message + '</div>'; }
     };
+
+    // K103c: tab jenis barang; bawaan Produk.
+    let whType = 'product';
+    function paintWhTypeTabs(counts) {
+        document.querySelectorAll('#wh-type-tabs [data-ptype]').forEach(b => {
+            b.className = 'px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (b.dataset.ptype === whType
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+            if (counts) b.querySelector('.ptype-count').textContent = '(' + (counts[b.dataset.ptype] ?? 0).toLocaleString('id-ID') + ')';
+        });
+    }
+    window.setWhType = function(t) {
+        if (t === whType) return;
+        whType = t;
+        paintWhTypeTabs();
+        performSearch();
+    };
+    // Paket/jasa/non-inventaris tanpa stok sendiri: teks pengganti stok (null = barang biasa).
+    function nonStockText(p) {
+        if (p.is_bundle) return `Tersedia: ${p.bundle_available ?? 0} paket`;
+        if (p.product_type === 'service' || p.product_type === 'non_inventory') return 'Tanpa stok';
+        return null;
+    }
+    const isStocked = p => nonStockText(p) === null;
 
     // K38: tampilan Grid/List (pilihan diingat per perangkat).
     let lastSearchData = [];
@@ -670,11 +705,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
-                <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${stockChipsHtml(p)}${rackThumbsHtml(p) || ''}</div></td>
+                <td class="px-3 py-2">${isStocked(p) ? `<div class="flex flex-wrap gap-1">${stockChipsHtml(p)}${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
-                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}</td>
             </tr>`;
         }).join('');
         return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
@@ -754,7 +789,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             || `<div class="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766l.825-.246a4.5 4.5 0 0 1 5.347 5.347l-.246.825c-.14.468-.382.891-.766 1.208l-3.03 2.496m-5.834-4.834a3.75 3.75 0 0 0-4.088-3.924M6.75 6.75 1.5 12l5.25 5.25m-1.5-5.25h13.5"/></svg></div>`;
         const barcodes = p.barcodes || [];
         const shown = shownStock(p);
-        const stockLine = (activeWarehouseId != null && !(shown > 0))
+        const stockLine = !isStocked(p)
+            ? `<span class="font-bold text-slate-800">${nonStockText(p)}</span>`
+            : (activeWarehouseId != null && !(shown > 0))
             ? `<span class="font-bold text-rose-600">Habis di lokasi ini</span>${rackImgHtml}`
             : `<span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>${rackImgHtml}`;
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
@@ -765,8 +802,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             })}
             <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
-                ${CAN_STOCK_CARD ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
-                ${CAN_STOCK_CARD ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
+                ${CAN_STOCK_CARD && isStocked(p) ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
+                ${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
             </div>
         </div>`;
     }
