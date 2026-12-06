@@ -54,6 +54,14 @@
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kata Kunci</label>
                         <input type="text" id="hist-q" onkeydown="if(event.key==='Enter'){loadTodaySales();}" placeholder="No transaksi, pelanggan, plat nomor..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                     </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kasir</label>
+                        <select id="hist-cashier" onchange="loadTodaySales()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            @php $isKasirUser = auth()->user()?->hasRole('kasir') ?? false; @endphp
+                            <option value="me" @selected($isKasirUser)>Transaksi saya</option>
+                            <option value="all" @selected(! $isKasirUser)>Semua kasir</option>
+                        </select>
+                    </div>
                     <button type="button" onclick="loadTodaySales()" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-4 py-2 rounded-xl cursor-pointer">Cari</button>
                     <button type="button" onclick="resetHistoryFilter()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl cursor-pointer">Reset</button>
                 </div>
@@ -815,6 +823,7 @@
         const CURRENT_USER_NAME = "{{ auth()->user()->name ?? '' }}";
         const CURRENT_USER_ID = {{ (int) (auth()->id() ?? 0) }} || null;
         // K92b: hak ubah bon penjualan (Pengaturan > Hak Akses); tanpa hak, tombol Ubah tidak muncul
+        const IS_KASIR = @json(auth()->user()?->hasRole('kasir') ?? false); // K103a: default filter Riwayat = transaksi sendiri
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok (Riwayat membaca data yang sama)
 
@@ -1029,7 +1038,17 @@
             document.getElementById('hist-date-from').value = localToday();
             document.getElementById('hist-date-to').value = localToday();
             document.getElementById('hist-q').value = '';
+            document.getElementById('hist-cashier').value = IS_KASIR ? 'me' : 'all';
             loadTodaySales();
+        }
+        // K103a: isi pilihan kasir (daftar dari /api/pos/context), pertahankan pilihan yang sedang aktif.
+        function renderHistCashierSelect() {
+            const sel = document.getElementById('hist-cashier');
+            const cur = sel.value;
+            sel.innerHTML = '<option value="me">Transaksi saya</option><option value="all">Semua kasir</option>'
+                + cashierOptions.filter(c => String(c.id) !== String(CURRENT_USER_ID))
+                    .map(c => `<option value="${c.id}">${rcpEsc(c.name)}</option>`).join('');
+            sel.value = [...sel.options].some(o => o.value === cur) ? cur : (IS_KASIR ? 'me' : 'all');
         }
 
         // ── K56: tab Bon Pending (bon belum lunas; data dari API piutang yang sama dengan halaman Piutang) ──
@@ -1268,6 +1287,7 @@
             const params = new URLSearchParams({ date_from: fromEl.value, date_to: toEl.value, per_page: 50, page: page });
             const q = document.getElementById('hist-q').value.trim();
             if (q) params.set('q', q);
+            params.set('cashier_id', document.getElementById('hist-cashier').value);
             const tbody = document.getElementById('sales-today-body');
             tbody.innerHTML = '<tr data-tp-ignore><td colspan="11" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
 
@@ -1670,6 +1690,11 @@
             return item.unit_name && Number(item.unit_factor) > 1 ? `${fmtQty(item.display_quantity)} ${String(item.unit_name).toUpperCase()}` : fmtQty(item.quantity);
         }
         function cartQtyLabel(item) { return cartFactor(item) > 1 ? `${fmtQty(item.qty)} ${String(item.unitName || '').toUpperCase()}` : fmtQty(item.qty); }
+        // K103a: catatan bon di struk 58mm: hitam (bukan abu), dibungkus per baris, hanya bila ada isi.
+        function receiptNoteHtml(note) {
+            note = String(note ?? '').trim();
+            return note ? `<div style="margin-top:8px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere"><b>Catatan:</b> ${rcpEsc(note)}</div>` : '';
+        }
         function receiptPrintCss() {
             const c = RECEIPT_CFG;
             return `@page { size: ${c.paper_width}mm auto; margin: 0 }
@@ -1740,6 +1765,7 @@
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
                     ${bonStatus !== 'lunas' ? (() => { const pd = parseInt(document.getElementById('receipt-cash-paid').value) || parseInt(document.getElementById('pos-down-payment').value) || 0; return `<tr><td>Dibayar</td><td class="text-right">${formatRp(pd)}</td></tr><tr><td>Kurang</td><td class="text-right"><b>${formatRp(Math.max(0, recTotal - pd))}</b></td></tr>`; })() : ''}
                 </table>
+                ${document.getElementById('rec-notes-row').classList.contains('hidden') ? '' : receiptNoteHtml(document.getElementById('rec-notes').innerText)}
                 ${receiptFooterHtml()}
             </body></html>`);
             printWin.document.close();
@@ -1794,7 +1820,7 @@
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
-                ${sale.notes ? `<div style="margin-top:8px;font-size:10px;color:#666"><b>Catatan:</b> ${sale.notes}</div>` : ''}
+                ${receiptNoteHtml(sale.notes)}
                 ${receiptFooterHtml()}`;
         }
 
@@ -2141,6 +2167,7 @@
                     renderMechanicSelect();
                     if (ctx.user && ctx.user.id && !selectedCashierId) selectedCashierId = ctx.user.id;
                     renderCashierSelect();
+                    renderHistCashierSelect();
                     const loc = document.getElementById("pos-location-name");
                     if (loc) loc.textContent = (ctx.user && ctx.user.warehouse_name) || 'Semua lokasi';
                     window.POS_USER_WAREHOUSE_ID = (ctx.user && ctx.user.warehouse_id) || null;

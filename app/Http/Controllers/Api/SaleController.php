@@ -66,6 +66,14 @@ class SaleController extends Controller
             $query->where('status', $request->input('status'));
         }
 
+        // K103a: cashier_id=me (kasir login) | all (default) | <id kasir>; kolom yang sama dengan kolom Kasir di Riwayat.
+        $cashierFilter = (string) $request->input('cashier_id', 'all');
+        if ($cashierFilter === 'me') {
+            $query->where('cashier_id', $request->user()?->id ?? 0);
+        } elseif (ctype_digit($cashierFilter)) {
+            $query->where('cashier_id', (int) $cashierFilter);
+        }
+
         if ($request->filled('q')) {
             $like = '%' . addcslashes($request->input('q'), '%_\\') . '%';
             $query->where(fn ($w) => $w->where('invoice_number', 'like', $like)
