@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.10',
+        'date' => '2026-12-06',
+        'items' => [
+            'Riwayat Penjualan: kasir otomatis melihat transaksinya sendiri, ada filter untuk melihat semua kasir.',
+            'Struk: catatan bon ikut tercetak.',
+            'Item Masuk, Item Keluar dan Pindah Gudang: banyak barang sekaligus (daftar dulu baru simpan), ada riwayat dokumen dan bisa diubah.',
+            'Form Paket Bundling menampilkan barcode dan merk komponen; Dasbor Gudang punya tab Produk / Jasa / Non-Inventaris / Bundling.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.09',
         'date' => '2026-12-06',
         'items' => [
