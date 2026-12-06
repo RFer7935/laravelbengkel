@@ -25,6 +25,7 @@ class StockBatch extends Model
         'received_at',
         'discount_amount',
         'batch_code',
+        'stock_document_id',
     ];
 
     protected $casts = [
