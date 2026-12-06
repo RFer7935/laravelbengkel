@@ -104,7 +104,7 @@
                     </div>
 
                     <!-- Form Fields -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="mv-form-fields">
+                    <div class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="mv-form-fields">
                         <!-- Product -->
                         <div>
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Produk</label>
@@ -147,6 +147,10 @@
                         </div>
                     </div>
                 </div>
+                <!-- K103b: Item Masuk / Item Keluar / Pindah Gudang = dokumen berisi banyak barang (js/stock-document.js) -->
+                <div id="sd-in"></div>
+                <div id="sd-out" class="hidden"></div>
+                <div id="sd-transfer" class="hidden"></div>
             </div>
 
             <!-- ═══════════════════════════════════════ -->
@@ -462,6 +466,7 @@
 
     <script src="{{ asset('js/product-card.js') }}?v={{ filemtime(public_path('js/product-card.js')) }}"></script>
     <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
+    <script src="{{ asset('js/stock-document.js') }}?v={{ filemtime(public_path('js/stock-document.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
     const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
@@ -566,6 +571,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             // ── Load history & render initial products ──
             try { activeWarehouseId = (await (await fetch('/api/warehouse/active-entity')).json()).warehouse_id ?? null; } catch (e) {}
+            selectMovement('in'); // K103b: tab awal Item Masuk = dokumen (daftar barang), bukan formulir satu barang
             loadReceivingHistory();
             performSearch();
         } catch(e) { console.error('Init error:', e); }
@@ -892,6 +898,16 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
         document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;
+        // K103b: in/out/transfer = dokumen berisi banyak barang; formulir satu-barang lama hanya untuk Stock Opname.
+        document.getElementById('mv-form-fields').classList.toggle('hidden', type !== 'opname');
+        ['in', 'out', 'transfer'].forEach(t => {
+            const box = document.getElementById('sd-' + t);
+            box.classList.toggle('hidden', t !== type);
+            if (t === type && !box.dataset.mounted) {
+                box.dataset.mounted = '1';
+                StockDocument.mount(box, { type: t, defaultWarehouseId: () => (t === 'transfer' ? null : activeWarehouseId) });
+            }
+        });
     };
 
     window.submitStockMove = async function() {
