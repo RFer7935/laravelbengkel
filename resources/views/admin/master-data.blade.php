@@ -3078,13 +3078,16 @@
         const bundleSel = new Map();
         let bundleSearchTimer = null, bundleSearchSeq = 0;
 
+        // Barcode utama = yang pertama; '' bila belum punya (ditampilkan '-').
+        function bundleBarcode(p) { const b = (p.barcodes || [])[0]; return b ? (b.barcode || b) : ''; }
+
         function renderBundleGrid(results) {
             const grid = document.getElementById('bundle-component-grid');
             const rows = Array.from(bundleSel.values());
             (results || []).forEach(p => {
                 if (bundleSel.has(p.id)) return;
                 if ((p.product_type && p.product_type !== 'product') || p.is_bundle) return; // K102a: paket tidak boleh jadi komponen paket
-                rows.push({ id: p.id, name: p.name, price: parseFloat(p.price_tier_1) || 0, qty: 1, checked: false });
+                rows.push({ id: p.id, name: p.name, price: parseFloat(p.price_tier_1) || 0, qty: 1, checked: false, barcode: bundleBarcode(p), brand: p.brand?.name || '' });
             });
             if (!rows.length) {
                 grid.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Ketik nama atau kode produk untuk memilih komponen.</p>';
@@ -3093,11 +3096,12 @@
             grid.innerHTML = rows.map(p => `
                 <div class="flex items-center gap-2">
                     <input type="checkbox" id="comp-${p.id}" value="${p.name}"
-                        data-product-id="${p.id}" data-price="${p.price}" ${bundleSel.has(p.id) ? 'checked' : ''}
+                        data-product-id="${p.id}" data-price="${p.price}" data-barcode="${escapeHtmlProduct(p.barcode)}" data-brand="${escapeHtmlProduct(p.brand)}" ${bundleSel.has(p.id) ? 'checked' : ''}
                         class="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                         onchange="toggleBundleComp(${p.id})">
                     <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
                         ${p.name} (${formatRp(p.price)})
+                        <span class="block text-[10px] font-medium text-slate-500">Barcode: ${escapeHtmlProduct(p.barcode || '-')} &middot; Merk: ${escapeHtmlProduct(p.brand || '-')}</span>
                     </label>
                     <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="${p.qty}" min="0.01" step="any"
                         title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
@@ -3112,7 +3116,7 @@
             const qtyEl = document.getElementById('comp-qty-' + id);
             if (!cb) return;
             if (cb.checked) {
-                bundleSel.set(id, { id, name: cb.value, price: parseFloat(cb.dataset.price) || 0, qty: qtyEl ? qtyEl.value : 1 });
+                bundleSel.set(id, { id, name: cb.value, price: parseFloat(cb.dataset.price) || 0, qty: qtyEl ? qtyEl.value : 1, barcode: cb.dataset.barcode || '', brand: cb.dataset.brand || '' });
             } else if (!fromQty) {
                 bundleSel.delete(id);
             }
@@ -3176,7 +3180,7 @@
             document.getElementById('bundle-category').value = b.product?.category_id || '';
             (b.components || []).forEach(c => {
                 const cp = c.component_product;
-                if (cp) bundleSel.set(cp.id, { id: cp.id, name: cp.name, price: parseFloat(cp.price_tier_1) || 0, qty: bundleQtyText(c.quantity) });
+                if (cp) bundleSel.set(cp.id, { id: cp.id, name: cp.name, price: parseFloat(cp.price_tier_1) || 0, qty: bundleQtyText(c.quantity), barcode: bundleBarcode(cp), brand: cp.brand?.name || '' });
             });
             renderBundleGrid([]);
             calculateBundleTotal();
