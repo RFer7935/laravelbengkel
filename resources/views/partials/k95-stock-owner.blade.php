@@ -35,11 +35,11 @@ window.K95 = (function () {
 
     // Item masuk / stok lebih: pilih pemilik stok. Mengembalikan id entitas, atau null bila dibatalkan.
     // hasOpening true -> Saldo Awal terpilih bawaan; false -> wajib pilih pemilik.
-    async function askOwner(hasOpening, text) {
+    async function askOwner(hasOpening, text, preselect) { // preselect: id pemilik terpilih bawaan (ubah dokumen stok, K103b)
         const list = await entities();
         const opening = list.find(e => e.kind === 'opening');
         const opts = list.filter(e => e.kind === 'owner').concat(opening ? [opening] : []);
-        const sel = (hasOpening && opening) ? opening.id : '';
+        const sel = preselect || ((hasOpening && opening) ? opening.id : '');
         const r = await Swal.fire({
             title: 'Pemilik stok',
             html: '<div style="text-align:left;font-size:13px;margin-bottom:8px">' + esc(text || '') +

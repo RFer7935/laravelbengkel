@@ -214,7 +214,7 @@ class FifoStockService
      *
      * @return array{qty: float, value: float}
      */
-    public function exhaustOpeningBatches(int $productId, ?int $warehouseId = null): array
+    public function exhaustOpeningBatches(int $productId, ?int $warehouseId = null, $movementRef = null): array
     {
         $batches = StockBatch::where('product_id', $productId)
             ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
@@ -232,7 +232,7 @@ class FifoStockService
             $value += round($left * $hpp, 2);
             $batch->quantity_remaining = 0;
             $batch->save();
-            BatchMovement::record($batch, -$left, 'opening_exhausted');
+            BatchMovement::record($batch, -$left, 'opening_exhausted', $movementRef);
         }
 
         return ['qty' => $qty, 'value' => round($value, 2)];

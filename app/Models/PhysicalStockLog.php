@@ -20,6 +20,7 @@ class PhysicalStockLog extends Model
         'qty_after',
         'notes',
         'user_id',
+        'stock_document_id',
     ];
 
     protected $casts = [
@@ -62,7 +63,9 @@ class PhysicalStockLog extends Model
             $warehouseId = \App\Models\RackLocation::where('id', $data['rack_id'])->value('warehouse_id');
         }
 
-        return self::create([
+        return self::create(array_filter([
+            'stock_document_id' => $data['stock_document_id'] ?? null, // K103b: tanda dokumen stok (dibalik saat dokumen diubah)
+        ]) + [
             'product_id'     => $data['product_id'],
             'entity_id'      => $data['entity_id'] ?? null,
             'warehouse_id'   => $warehouseId,

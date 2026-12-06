@@ -9,78 +9,9 @@
 
         <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
-            <!-- Form transfer antar gudang (K37): stok milik gudang, bukan rak -->
-            <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-6">
-                <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-                    </svg>
-                    <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Pindahkan Stok ke Gudang Lain</h2>
-                </div>
-                <p class="text-xs text-slate-500">Stok gudang asal berkurang dan gudang tujuan bertambah saat itu juga. Total stok perusahaan tidak berubah dan tidak ada jurnal. Satuan: satuan dasar produk.</p>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="md:col-span-2">
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Pilih Suku Cadang</label>
-                        <div id="prod_picker"></div>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Asal</label>
-                        <select id="from_wh" data-searchable onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        <p id="info_stok_asal" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Gudang Tujuan</label>
-                        <select id="to_wh" data-searchable onchange="renderWhStock()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        <p id="info_stok_tujuan" class="mt-2 text-xs font-extrabold text-slate-500">Pilih produk terlebih dahulu</p>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Jumlah</label>
-                        <input type="number" id="qty" min="0" step="any" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Keterangan</label>
-                        <input type="text" id="alasan" maxlength="300" placeholder="Misal: Isi ulang etalase toko" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                    <a href="{{ route('dashboard.warehouse') }}" class="px-6 py-3 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-650 transition-all">Batal</a>
-                    <button type="button" onclick="submitTransfer()" class="bg-[#005D3F] hover:bg-[#004A32] text-white font-bold py-3 px-8 rounded-xl text-xs shadow-md shadow-emerald-950/10 hover:shadow-lg transition-all cursor-pointer">Transfer Item</button>
-                </div>
-            </div>
-
-            <!-- Riwayat transfer (paginasi server) -->
-            <div class="bg-white border border-slate-100 rounded-3xl shadow-[0_4px_20px_rgba(15,23,42,0.02)] overflow-hidden">
-                <div class="p-6 border-b border-slate-100">
-                    <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Riwayat Transfer Antar Gudang</h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-left text-xs text-slate-600" data-readonly-table="Riwayat transfer diambil dari log stok, bukan tabel data -- jejak audit tidak boleh diedit.">
-                        <thead>
-                            <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-6 py-4">Waktu</th>
-                                <th class="px-6 py-4">Suku Cadang</th>
-                                <th class="px-6 py-4">Dari Gudang</th>
-                                <th class="px-6 py-4">Ke Gudang</th>
-                                <th class="px-6 py-4">Jumlah</th>
-                                <th class="px-6 py-4">Keterangan</th>
-                                <th class="px-6 py-4">Petugas</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-50 font-medium" id="history_tbody">
-                            <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Memuat data...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="p-4 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs text-slate-500">
-                    <span id="hist_info"></span>
-                    <div class="flex gap-2">
-                        <button type="button" id="hist_prev" onclick="loadHistory(histPage - 1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40">Sebelumnya</button>
-                        <button type="button" id="hist_next" onclick="loadHistory(histPage + 1)" class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40">Berikutnya</button>
-                    </div>
-                </div>
-            </div>
+            <!-- K103b: Pindah Gudang = dokumen berisi banyak barang (daftar dulu, satu kali Simpan) + riwayat dokumen yang bisa diubah -->
+            <p class="text-xs text-slate-500">Stok gudang asal berkurang dan gudang tujuan bertambah saat dokumen disimpan. Total stok perusahaan tidak berubah dan tidak ada jurnal. Satuan: satuan dasar produk. Pemilik dan umur batch ikut pindah.</p>
+            <div id="sd-transfer"></div>
 
             <!-- Card: Daftar & Galeri Foto Lokasi Rak (Revisi #8 & #9) -->
             <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] space-y-4">
@@ -102,128 +33,11 @@
     </main>
 
     <script src="{{ asset('js/product-picker.js') }}?v={{ filemtime(public_path('js/product-picker.js')) }}"></script>
+    <script src="{{ asset('js/stock-document.js') }}?v={{ filemtime(public_path('js/stock-document.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
         let rackLocations = [];
-        let warehouses = [];
-        let selectedProduct = null;
-        let histPage = 1;
         const esc = v => String(v ?? '-').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-        // ── Pilih produk: ProductPicker (ketik -> daftar di bawah), bukan dropdown ──
-        function pickProduct(p) {
-            selectedProduct = p;
-            refreshWhStock();
-        }
-
-        // Stok produk di tiap gudang (realtime dari server), ditampilkan di bawah Gudang Asal dan Tujuan
-        let stockSeq = 0, whStock = {};
-        async function refreshWhStock() {
-            if (!selectedProduct) { whStock = {}; return renderWhStock(); }
-            const my = ++stockSeq;
-            document.getElementById('info_stok_asal').textContent = document.getElementById('info_stok_tujuan').textContent = 'Memuat stok...';
-            try {
-                const res = await fetch('/api/warehouse/product-warehouse-stock?product_id=' + selectedProduct.id, { headers: { 'Accept': 'application/json' } });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const rows = await res.json();
-                if (my !== stockSeq) return;
-                whStock = {};
-                rows.forEach(r => { whStock[r.warehouse_id] = r.stock; });
-                selectedProduct.unit_label = selectedProduct.base_unit || 'Pcs';
-                renderWhStock();
-            } catch (e) {
-                document.getElementById('info_stok_asal').textContent = document.getElementById('info_stok_tujuan').textContent = 'Gagal memuat stok';
-            }
-        }
-
-        function renderWhStock() {
-            const set = (infoId, selId) => {
-                const el = document.getElementById(infoId), wh = document.getElementById(selId).value;
-                if (!selectedProduct) { el.textContent = 'Pilih produk terlebih dahulu'; return null; }
-                if (!wh) { el.textContent = 'Pilih gudang untuk melihat stok'; return null; }
-                const v = whStock[wh] ?? 0;
-                el.textContent = 'Stok di gudang ini: ' + v + ' ' + (selectedProduct.unit_label || 'Pcs');
-                return v;
-            };
-            const src = set('info_stok_asal', 'from_wh');
-            set('info_stok_tujuan', 'to_wh');
-            if (selectedProduct) selectedProduct.src_stock = src;
-        }
-
-        async function loadWarehouses() {
-            try {
-                const res = await fetch('/api/warehouses?active=1', { headers: { 'Accept': 'application/json' } });
-                warehouses = await res.json();
-                const opts = warehouses.map(w => `<option value="${w.id}">${esc(w.name)}${w.code ? ' (' + esc(w.code) + ')' : ''}</option>`).join('');
-                document.getElementById('from_wh').innerHTML = '<option value="">-- Pilih gudang asal --</option>' + opts;
-                document.getElementById('to_wh').innerHTML = '<option value="">-- Pilih gudang tujuan --</option>' + opts;
-            } catch (e) { console.error('loadWarehouses:', e); }
-        }
-
-        async function loadHistory(page = 1) {
-            const tbody = document.getElementById('history_tbody');
-            try {
-                const res = await fetch('/api/warehouse/transfer-history?per_page=10&page=' + page, { headers: { 'Accept': 'application/json' } });
-                const d = await res.json();
-                histPage = d.current_page || 1;
-                if (!d.data || d.data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">Belum ada riwayat transfer</td></tr>';
-                } else {
-                    tbody.innerHTML = d.data.map(h => `<tr class="hover:bg-slate-50/40">
-                        <td class="px-6 py-4 text-slate-400 font-normal">${esc(h.created_at)}</td>
-                        <td class="px-6 py-4 text-slate-800 font-semibold">${esc(h.product_name)}</td>
-                        <td class="px-6 py-4 text-slate-500">${esc(h.from_name)}</td>
-                        <td class="px-6 py-4 text-emerald-800 font-bold">${esc(h.to_name)}</td>
-                        <td class="px-6 py-4">${esc(h.quantity)}</td>
-                        <td class="px-6 py-4 text-slate-500 font-normal">${esc(h.notes)}</td>
-                        <td class="px-6 py-4 text-slate-700">${esc(h.actor)}</td></tr>`).join('');
-                }
-                document.getElementById('hist_info').textContent = (d.total || 0) + ' transfer - halaman ' + histPage + ' dari ' + (d.last_page || 1);
-                document.getElementById('hist_prev').disabled = histPage <= 1;
-                document.getElementById('hist_next').disabled = histPage >= (d.last_page || 1);
-            } catch (e) { console.error('loadHistory:', e); }
-        }
-
-        async function submitTransfer() {
-            const from = document.getElementById('from_wh').value, to = document.getElementById('to_wh').value;
-            const qty = parseFloat(document.getElementById('qty').value);
-            if (!selectedProduct) return SwalError('Kesalahan', 'Pilih produk terlebih dahulu!');
-            if (!from || !to) return SwalError('Kesalahan', 'Pilih gudang asal dan gudang tujuan!');
-            if (from === to) return SwalError('Kesalahan', 'Gudang asal dan tujuan tidak boleh sama!');
-            if (!(qty > 0)) return SwalError('Kesalahan', 'Jumlah harus lebih dari 0!');
-            if (selectedProduct.src_stock != null && qty > selectedProduct.src_stock) {
-                return SwalError('Kesalahan', 'Jumlah melebihi stok gudang asal (' + selectedProduct.src_stock + ').');
-            }
-            const fromName = document.getElementById('from_wh').selectedOptions[0].textContent;
-            const toName = document.getElementById('to_wh').selectedOptions[0].textContent;
-            const ok = await SwalConfirm('Transfer item antar gudang?', `${qty} ${selectedProduct.unit_label || ''} ${selectedProduct.name}: ${fromName} -> ${toName}. Stok langsung berpindah.`, 'question', 'Transfer');
-            if (!ok) return;
-            try {
-                const res = await fetch('/api/warehouse/stock-move', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
-                    body: JSON.stringify({
-                        type: 'transfer', product_id: selectedProduct.id, quantity: qty,
-                        from_warehouse_id: parseInt(from), to_warehouse_id: parseInt(to),
-                        notes: document.getElementById('alasan').value.trim() || null,
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    SwalSuccess('Berhasil', 'Transfer item berhasil. Stok sudah berpindah.');
-                    document.getElementById('qty').value = '';
-                    document.getElementById('alasan').value = '';
-                    refreshWhStock();
-                    loadHistory(1);
-                } else {
-                    SwalError('Gagal', data.message || 'Kesalahan tidak diketahui');
-                }
-            } catch (e) {
-                console.error('submitTransfer:', e);
-                SwalError('Kesalahan', e.message);
-            }
-        }
 
         // ── Rack image fallback helper ──
         function rackImgFallback(img) {
@@ -272,10 +86,8 @@
 
 
         document.addEventListener('DOMContentLoaded', function() {
-            ProductPicker.mount(document.getElementById('prod_picker'), { perPage: 10, onChange: pickProduct });
-            loadWarehouses();
+            StockDocument.mount(document.getElementById('sd-transfer'), { type: 'transfer' });
             loadRackLocations();
-            loadHistory(1);
         });
     </script>
     @include('partials.footer-scripts')

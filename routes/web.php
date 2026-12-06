@@ -107,6 +107,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
             Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
+            // K103b: riwayat dokumen Item Masuk / Keluar / Pindah Gudang
+            Route::get('/stock-documents',  [\App\Http\Controllers\StockDocumentController::class, 'index']);
+            Route::get('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'show']);
             Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
             Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
@@ -131,6 +134,10 @@ Route::middleware(['auth'])->group(function () {
             // ═════ M9 Warehouse Enhanced ═════
             Route::post('/product-notes',  [\App\Http\Controllers\WarehouseController::class, 'storeProductNote']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
+            // K103b: simpan / ubah / batalkan dokumen stok (banyak barang sekaligus)
+            Route::post('/stock-documents', [\App\Http\Controllers\StockDocumentController::class, 'store']);
+            Route::put('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'update']);
+            Route::post('/stock-documents/{stockDocument}/cancel', [\App\Http\Controllers\StockDocumentController::class, 'cancel']);
             Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
             // K92d: barang bon CBD datang -> stok masuk

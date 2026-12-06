@@ -89,6 +89,7 @@ class K96aGudangTest extends TestCase
         $this->assertStringNotContainsString("setOpnameSort('rack')", $op);
 
         $tr = $this->actingAs($this->gudang)->get('/warehouse/transfer')->assertOk()->getContent();
-        $this->assertStringContainsString('id="prod_picker"', $tr);
+        $this->assertStringContainsString('id="sd-transfer"', $tr); // K103b: Pindah Gudang = dokumen; picker dipasang js/stock-document.js
+        $this->assertStringContainsString('js/stock-document.js', $tr);
     }
 }
