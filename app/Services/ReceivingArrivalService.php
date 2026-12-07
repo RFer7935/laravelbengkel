@@ -30,9 +30,9 @@ class ReceivingArrivalService
         int $baseUnitId,
         ?int $rackLocationId
     ): StockBatch {
-        // K95b: urutan LIFO mengikuti tanggal bon masuk (awal hari + jam input, agar bon sehari tetap berurutan).
-        $receivedAt = $receiving->received_date
-            ? $receiving->received_date->copy()->startOfDay()->setTimeFrom(now())
+        // K95b/K105a: urutan LIFO mengikuti Tanggal Barang Datang (awal hari + jam input, agar bon sehari tetap berurutan).
+        $receivedAt = $receiving->stockDate()
+            ? $receiving->stockDate()->copy()->startOfDay()->setTimeFrom(now())
             : now();
 
         $batch = StockBatch::create([
@@ -63,13 +63,15 @@ class ReceivingArrivalService
      *
      * @throws \DomainException bila bon bukan CBD / sudah datang.
      */
-    public function arrive(GoodsReceiving $receiving): GoodsReceiving
+    public function arrive(GoodsReceiving $receiving, $arrivalDate = null): GoodsReceiving
     {
         // lockForUpdate: dua klik bersamaan tidak boleh menggandakan stok.
         $receiving = GoodsReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
         if ($receiving->arrival_status !== 'in_transit') {
             throw new \DomainException('Barang bon ini sudah datang.');
         }
+        // K105a: tanggal datang dipilih pengguna (bawaan hari ini); dipakai batch stok dan jurnal kedatangan.
+        $receiving->arrival_date = $arrivalDate ?: now()->toDateString();
 
         foreach ($receiving->items()->with('product:id,base_unit_id,product_type')->get() as $item) {
             if ($item->product?->isNonInventory()) {

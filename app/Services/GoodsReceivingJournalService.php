@@ -54,16 +54,15 @@ class GoodsReceivingJournalService
         $nonInv = $this->nonInventoryValue($receiving, $totalUtang - $pajakNominal);
         $persediaanDebit = round($totalUtang - $pajakNominal - $nonInv, 2);
 
+        // K105a: barang sudah datang dibukukan di Tanggal Barang Datang; CBD yang masih di jalan memakai Tanggal Faktur.
+        $entryDate = ($receiving->arrival_status === 'in_transit' ? $receiving->received_date : $receiving->stockDate()) ?? $receiving->created_at;
+
         $entry = [
             'entity_id'       => $receiving->entity_id,
             'reference_type'  => GoodsReceiving::class,
             'reference_id'    => $receiving->id,
-            'entry_date'      => $receiving->received_date
-                ? $receiving->received_date->format('Y-m-d')
-                : $receiving->created_at->format('Y-m-d'),
-            'posting_period'  => $receiving->received_date
-                ? $receiving->received_date->format('Y-m')
-                : $receiving->created_at->format('Y-m'),
+            'entry_date'      => $entryDate->format('Y-m-d'),
+            'posting_period'  => $entryDate->format('Y-m'),
             'description'     => 'Penerimaan barang ' . $this->receiptNumber($receiving),
             'created_by'      => $this->resolveCreatedBy($receiving),
         ];
@@ -108,7 +107,7 @@ class GoodsReceivingJournalService
     {
         $amount = round((float) $receiving->total_akhir - (float) $receiving->pajak_nominal, 2);
         $amount = round($amount - $this->nonInventoryValue($receiving, $amount), 2); // K98a: Non-Inventaris sudah jadi biaya saat bon
-        $date = now();
+        $date = $receiving->arrival_date ?? now(); // K105a
 
         if ($amount <= 0) {
             return null;
