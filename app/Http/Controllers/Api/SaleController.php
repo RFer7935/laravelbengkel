@@ -425,7 +425,8 @@ class SaleController extends Controller
             'customer_id' => 'nullable|exists:customers,id',
             'customer_name' => 'nullable|string|max:255',
             'customer_phone' => 'nullable|string|max:50',
-            'mechanic_id' => 'nullable|exists:employees,id',
+            // K105d: montir yang sudah dinonaktifkan tidak bisa dipilih untuk transaksi baru (riwayat lama tetap).
+            'mechanic_id' => ['nullable', \Illuminate\Validation\Rule::exists('employees', 'id')->where('is_active', true)->whereNull('deleted_at')],
             'plate_number' => 'nullable|string|max:50',
             'motorcycle_type' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',

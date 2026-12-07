@@ -70,6 +70,12 @@ class LoginRequest extends FormRequest
 
         RateLimiter::hit($this->throttleKey());
 
+        // K105d: kata sandi benar tetapi akun dinonaktifkan: beri pesan jelas, bukan "salah sandi".
+        $off = \App\Models\User::where('username', $this->username)->where('is_active', false)->first();
+        if ($off && \Illuminate\Support\Facades\Hash::check($this->password, $off->password)) {
+            throw ValidationException::withMessages(['username' => 'Akun ini sudah dinonaktifkan. Hubungi admin.']);
+        }
+
         throw ValidationException::withMessages([
             'username' => __('auth.failed'),
         ]);
