@@ -7,21 +7,15 @@ use App\Models\RackLocation;
 use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RackLocationController extends Controller
 {
     // Tanpa page/per_page: semua rak (dipakai pemilih rak di banyak layar). K81: dengan page => paginasi + q + filter gudang.
     public function index(Request $request): JsonResponse
     {
-        $query = RackLocation::with('entity')->orderBy('code')->orderBy('id');
+        $query = $this->filtered($request)->with('entity')->orderBy('code')->orderBy('id');
 
-        if ($q = trim((string) $request->query('q'))) {
-            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-            $query->where(fn ($w) => $w->where('code', 'like', $like)->orWhere('description', 'like', $like));
-        }
-        if ($request->filled('warehouse_id')) {
-            $query->where('warehouse_id', $request->query('warehouse_id'));
-        }
         if ($request->filled('entity_id')) {
             $query->where('entity_id', $request->query('entity_id'));
         }
@@ -105,6 +99,51 @@ class RackLocationController extends Controller
         $rackLocation->delete();
 
         return response()->json(['message' => 'Lokasi rak berhasil dihapus.']);
+    }
+
+    // K105c: rak yang cocok dengan filter daftar (q + gudang), dipakai ringkasan dan Hapus Semua.
+    private function filtered(Request $request)
+    {
+        $query = RackLocation::query();
+        if ($q = trim((string) $request->input('q'))) {
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+            $query->where(fn ($w) => $w->where('code', 'like', $like)->orWhere('description', 'like', $like));
+        }
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->input('warehouse_id'));
+        }
+
+        return $query;
+    }
+
+    public function bulkSummary(Request $request): JsonResponse
+    {
+        $ids = $this->filtered($request)->pluck('id');
+        $products = DB::table('products')->whereIn('rack_location_id', $ids)->pluck('id')
+            ->merge(DB::table('product_racks')->whereIn('rack_location_id', $ids)->pluck('product_id'))->unique()->count();
+
+        return response()->json(['racks' => $ids->count(), 'products' => $products]);
+    }
+
+    public function destroyAll(Request $request): JsonResponse
+    {
+        $request->validate(['confirm' => 'required|in:HAPUS']);
+
+        $deleted = DB::transaction(function () use ($request) {
+            $ids = $this->filtered($request)->pluck('id');
+            foreach ($ids->chunk(500) as $chunk) {
+                DB::table('products')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
+                DB::table('product_racks')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
+                DB::table('goods_receiving_items')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
+                DB::table('physical_stock_logs')->whereIn('rack_id', $chunk)->update(['rack_id' => null]);
+                // per model agar tiap rak tercatat di audit log seperti hapus satuan
+                RackLocation::whereIn('id', $chunk)->get()->each->delete();
+            }
+
+            return $ids->count();
+        });
+
+        return response()->json(['deleted' => $deleted, 'message' => "$deleted lokasi rak dihapus."]);
     }
 
     private function resolveWarehouseForEntity(int $entityId): ?int
