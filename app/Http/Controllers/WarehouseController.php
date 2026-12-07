@@ -3656,7 +3656,13 @@ class WarehouseController extends Controller
             || ($ext === '' && in_array($file->getClientMimeType(), ['text/csv', 'text/plain'], true));
 
         if (!$isCsv) {
-            return \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath())->getActiveSheet()->toArray();
+            // K107: nilai MENTAH (bukan teks berformat '1,170,000'); bilangan bulat dijadikan int agar
+            // barcode/kode angka tetap berupa digit biasa. shortcut: desimal non-bulat 3 digit (1.234) dibaca ribuan, tak ada di template.
+            $raw = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath())->getActiveSheet()->toArray(null, true, false, false);
+            return array_map(fn ($row) => array_map(
+                fn ($c) => is_float($c) && $c == floor($c) && abs($c) < 1e15 ? (int) $c : $c,
+                $row
+            ), $raw);
         }
 
         $text = (string) file_get_contents($file->getRealPath());

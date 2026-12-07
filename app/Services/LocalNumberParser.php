@@ -15,6 +15,8 @@ class LocalNumberParser
      * - "211.000,50"   => 211000.5  (comma = decimal)
      * - "27,93"        => 27.93
      * - "1.234.567,89" => 1234567.89
+     * - "1,170,000"    => 1170000.0 (2+ commas, each later group 3 digits = thousands, Excel/English style)
+     * - "1,170,000.50" => 1170000.5 (dot after the last comma = decimal)
      * - "" / null / "-" => null
      * - leading/trailing whitespace is ignored ("  1.500 " => 1500.0)
      */
@@ -36,7 +38,10 @@ class LocalNumberParser
         $hasComma = str_contains($s, ',');
         $hasDot = str_contains($s, '.');
 
-        if ($hasComma && $hasDot) {
+        if ($hasComma && self::commaIsThousandsSeparator($s)) {
+            // K107: "1,170,000" / "1,170,000.50" => English style, drop the commas.
+            $s = str_replace(',', '', $s);
+        } elseif ($hasComma && $hasDot) {
             // "1.234.567,89" => drop thousands dots, comma becomes decimal.
             $s = str_replace('.', '', $s);
             $s = str_replace(',', '.', $s);
@@ -52,6 +57,16 @@ class LocalNumberParser
         }
 
         return self::validateFloat($s);
+    }
+
+    /**
+     * Commas are thousands separators only with 2+ commas, a first group of 1-3 digits and every
+     * later group exactly 3 digits; an optional ".dd" decimal may follow ("1,170,000.50").
+     * A single comma ("27,93", "63,000") stays decimal: that ambiguity is deliberate.
+     */
+    private static function commaIsThousandsSeparator(string $s): bool
+    {
+        return (bool) preg_match('/^-?\d{1,3}(,\d{3}){2,}(\.\d+)?$/', $s);
     }
 
     /**

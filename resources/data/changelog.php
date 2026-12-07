@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.13',
+        'date' => '2026-12-07',
+        'items' => [
+            'Impor Excel: harga yang diformat ribuan di Excel (mis. 1,170,000) sekarang terbaca benar; sebelumnya harga jutaan ditolak dan harga di bawah sejuta bisa terbaca 1000x lebih kecil.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.12',
         'date' => '2026-12-07',
         'items' => [
