@@ -19,6 +19,7 @@ class GoodsReceiving extends Model
         'supplier_id',
         'received_by',
         'received_date',
+        'arrival_date',
         'notes',
         'no_faktur',
         'pot_faktur',
@@ -36,6 +37,7 @@ class GoodsReceiving extends Model
 
     protected $casts = [
         'received_date'   => 'date',
+        'arrival_date'    => 'date',
         'arrived_at'      => 'datetime',
         'pot_faktur'      => 'decimal:2',
         'pajak_persen'    => 'decimal:2',
@@ -43,6 +45,12 @@ class GoodsReceiving extends Model
         'biaya_lain'      => 'decimal:2',
         'total_akhir'     => 'decimal:2',
     ];
+
+    /** Tanggal stok/jurnal persediaan: Tanggal Barang Datang, bon lama tanpa itu memakai Tanggal Faktur. */
+    public function stockDate(): ?\Illuminate\Support\Carbon
+    {
+        return $this->arrival_date ?? $this->received_date;
+    }
 
     public function entity(): BelongsTo
     {

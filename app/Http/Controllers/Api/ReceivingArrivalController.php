@@ -6,17 +6,19 @@ use App\Exceptions\JournalException;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceiving;
 use App\Services\ReceivingArrivalService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /** K92d: tombol "Barang sudah datang" pada bon masuk CBD. */
 class ReceivingArrivalController extends Controller
 {
-    public function arrive(GoodsReceiving $receiving, ReceivingArrivalService $service)
+    public function arrive(Request $request, GoodsReceiving $receiving, ReceivingArrivalService $service)
     {
+        $request->validate(['arrival_date' => 'nullable|date']); // K105a: Tanggal Barang Datang (bawaan hari ini)
         try {
             DB::beginTransaction();
-            $service->arrive($receiving);
+            $service->arrive($receiving, $request->input('arrival_date'));
             DB::commit();
 
             return response()->json([

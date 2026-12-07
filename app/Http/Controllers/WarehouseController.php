@@ -325,6 +325,7 @@ class WarehouseController extends Controller
             'entity_id'                          => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
             'warehouse_id'                       => ['nullable', \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('is_active', true)],
             'received_date'                      => 'required|date',
+            'arrival_date'                       => 'nullable|date', // K105a: Tanggal Barang Datang
             'items'                              => 'required|array|min:1',
             'items.*.product_id'                 => 'required|exists:products,id',
             'items.*.quantity'                   => 'required|numeric|min:0.0001',
@@ -435,6 +436,7 @@ class WarehouseController extends Controller
                 'warehouse_id'   => $warehouseId,
                 'received_by'      => Auth::id(),
                 'received_date'    => $request->received_date,
+                'arrival_date'     => $inTransit ? null : ($request->arrival_date ?: $request->received_date), // K105a
                 'notes'            => $request->notes,
                 'no_faktur'        => $request->no_faktur,
                 'pot_faktur'       => $potFaktur,
@@ -607,6 +609,7 @@ class WarehouseController extends Controller
             'entity_id'                => ['required', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur (pemilik NPWP) wajib
             'warehouse_id'               => ['nullable', \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('is_active', true)],
             'received_date'            => 'required|date',
+            'arrival_date'             => 'nullable|date', // K105a
             'items'                    => 'required|array|min:1',
             'items.*.product_id'       => 'required|exists:products,id',
             'items.*.quantity'         => 'required|numeric|min:0.0001',
@@ -730,6 +733,7 @@ class WarehouseController extends Controller
                 'warehouse_id'    => $warehouseId,
                 'received_by'     => Auth::id(),
                 'received_date'   => $request->received_date,
+                'arrival_date'    => $inTransit ? null : ($request->arrival_date ?: $request->received_date), // K105a
                 'notes'           => $request->notes,
                 'receipt_image'   => $receiptImagePath,
                 'no_faktur'       => $request->no_faktur,
@@ -1152,6 +1156,7 @@ class WarehouseController extends Controller
                 'entity_id'       => $receiving->entity_id,
                 'entity_name'     => $receiving->entity?->name,
                 'received_date'   => $receiving->received_date?->format('Y-m-d'),
+                'arrival_date'    => $receiving->arrival_date?->format('Y-m-d'), // K105a
                 'no_faktur'       => $receiving->no_faktur,
                 'notes'           => $receiving->notes,
                 'attachments'     => \App\Http\Controllers\ReceivingEditController::attachmentRows($receiving),
@@ -2092,6 +2097,7 @@ class WarehouseController extends Controller
             'supplier'       => $gr->supplier?->name ?? '-',
             'entity'         => $gr->entity?->name ?? '-',
             'received_date'  => $gr->received_date?->format('d/m/Y'),
+            'arrival_date'   => $gr->arrival_date?->format('d/m/Y'), // K105a
             'created_at'     => $gr->created_at->format('d/m/Y H:i'),
             'no_faktur'      => $gr->no_faktur,
             'notes'          => $gr->notes,

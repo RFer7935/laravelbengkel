@@ -29,16 +29,22 @@
                     <a href="{{ route('warehouse.receiving') }}" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-600 transition-all">Kembali ke Daftar</a>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Nomor Bon Pembelian</label>
                         <input type="text" id="no_bon" readonly
                             class="w-full bg-[#EFF2F6] border-0 rounded-xl px-4 py-3 text-sm font-extrabold text-slate-500 tracking-wider focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal</label>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal Faktur</label>
                         <input type="date" id="tgl_bon"
                             class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Tanggal Barang Datang</label>
+                        <input type="date" id="tgl_datang"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 disabled:bg-[#EFF2F6] disabled:text-slate-400">
+                        <p class="mt-1 text-[10px] text-slate-400">Stok dan jurnal persediaan memakai tanggal ini. Dikosongkan bila bon dipilih Belum datang (CBD).</p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Supplier</label>
@@ -428,6 +434,8 @@
                 generateReceiptNumber();
                 const tgl = document.getElementById('tgl_bon');
                 if (tgl && !tgl.value) tgl.value = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
+                const tglDatang = document.getElementById('tgl_datang');
+                if (tglDatang && !tglDatang.value) tglDatang.value = tgl.value; // K105a
 
                 // ── Init product details ──
                 await updateProductDetails();
@@ -1160,6 +1168,8 @@
                 document.title = 'Ubah Bon Masuk - Bengkel Pro';
                 document.getElementById('no_bon').value = r.receipt_number;
                 document.getElementById('tgl_bon').value = r.received_date || '';
+                document.getElementById('tgl_datang').value = r.arrival_date || ''; // K105a
+                document.getElementById('tgl_datang').disabled = r.arrival_status === 'in_transit';
                 document.getElementById('supplier_select').value = r.supplier_id;
                 document.getElementById('no_faktur').value = r.no_faktur || '';
                 document.getElementById('keterangan').value = r.notes || '';
@@ -1221,7 +1231,8 @@
 
             const receiptNumber = document.getElementById('no_bon').value;
             const tgl = document.getElementById('tgl_bon').value;
-            if (!tgl) { SwalError('Kesalahan', 'Isi tanggal bon!'); return; }
+            if (!tgl) { SwalError('Kesalahan', 'Isi Tanggal Faktur!'); return; }
+            const tglDatang = document.getElementById('tgl_datang').value;
             const tot = computeTotals();
 
             if (addedItems.some(i => !(i.qty > 0))) { SwalError('Kesalahan', 'Jumlah semua item harus lebih dari 0.'); return; }
@@ -1249,6 +1260,7 @@
                 if (!arrival.isConfirmed && !arrival.isDenied) return;
                 arrivalStatus = arrival.isConfirmed ? 'arrived' : 'in_transit';
             }
+            if (arrivalStatus !== 'in_transit' && !document.getElementById('tgl_datang').disabled && !tglDatang) { SwalError('Kesalahan', 'Isi Tanggal Barang Datang!'); return; }
 
             const btn = document.querySelector('button[onclick="submitPenerimaan()"]');
             btn.disabled = true;
@@ -1268,6 +1280,7 @@
                         warehouse_id: parseInt(warehouseId),
                         ...(entityId ? { entity_id: parseInt(entityId) } : {}),
                         received_date: tgl,
+                        ...(arrivalStatus === 'in_transit' || document.getElementById('tgl_datang').disabled ? {} : { arrival_date: tglDatang }),
                         ...(EDIT_ID ? {} : { arrival_status: arrivalStatus }),
                         notes: document.getElementById('keterangan')?.value || '',
                         tax_mode: tot.mode,

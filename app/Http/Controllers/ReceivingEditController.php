@@ -46,11 +46,15 @@ class ReceivingEditController extends Controller
         if ($b = \App\Models\ClosedPeriod::blocked($receiving->received_date)) { // K97a
             return $b;
         }
+        if ($request->filled('arrival_date') && ($b = \App\Models\ClosedPeriod::blocked($request->arrival_date))) { // K105a
+            return $b;
+        }
         $request->validate([
             'supplier_id'                     => 'required|exists:suppliers,id',
             'warehouse_id'                    => 'nullable|exists:warehouses,id',
             'entity_id'                       => ['nullable', Rule::exists('entities', 'id')->where('kind', 'owner')], // K95g: Entitas Faktur
             'received_date'                   => 'required|date',
+            'arrival_date'                    => 'nullable|date', // K105a
             'items'                           => 'required|array|min:1',
             'items.*.id'                      => 'nullable|integer',
             'items.*.product_id'              => 'required|exists:products,id',
@@ -79,7 +83,7 @@ class ReceivingEditController extends Controller
             if (($receiving->arrival_status ?? 'arrived') === 'in_transit') {
                 $this->fail('Bon ini masih dalam perjalanan. Ubah setelah barang tiba.');
             }
-            $old = $receiving->only(['supplier_id', 'warehouse_id', 'received_date', 'no_faktur', 'pot_faktur', 'biaya_lain', 'tax_mode', 'total_akhir']);
+            $old = $receiving->only(['supplier_id', 'warehouse_id', 'received_date', 'arrival_date', 'no_faktur', 'pot_faktur', 'biaya_lain', 'tax_mode', 'total_akhir']);
 
             $oldItems = $receiving->items()->orderBy('id')->get()->keyBy('id');
             // Pasangan item ↔ batch: item ke-n sebuah produk memakai batch ke-n produk itu (dibuat berurutan saat simpan).
@@ -206,6 +210,8 @@ class ReceivingEditController extends Controller
                 'warehouse_id'  => $warehouseId,
                 'entity_id'     => $entityId,
                 'received_date' => $request->received_date,
+                // K105a: bon yang barangnya belum datang tidak punya Tanggal Barang Datang; bila tak dikirim, tanggal lama dipertahankan.
+                'arrival_date'  => $receiving->arrival_status === 'in_transit' ? null : ($request->arrival_date ?: ($receiving->arrival_date?->toDateString() ?? $request->received_date)),
                 'notes'         => $request->notes,
                 'no_faktur'     => $request->no_faktur,
                 'pot_faktur'    => $potFaktur,
@@ -216,6 +222,15 @@ class ReceivingEditController extends Controller
                 'tax_mode'      => $taxMode,
                 'updated_by'    => Auth::id(),
             ]);
+
+            // K105a: Tanggal Barang Datang berubah -> batch dan mutasi masuk bon ini ikut pindah tanggal (jam asli dipertahankan).
+            if ($receiving->wasChanged('arrival_date') && $receiving->arrival_date) {
+                foreach (StockBatch::where('receiving_id', $receiving->id)->get() as $sb) {
+                    $sb->update(['received_at' => $sb->received_at->copy()->setDateFrom($receiving->arrival_date)]);
+                }
+                BatchMovement::where('type', 'in_receiving')->where('reference_type', GoodsReceiving::class)->where('reference_id', $receiving->id)
+                    ->get()->each(fn ($mv) => $mv->update(['moved_at' => $mv->moved_at->copy()->setDateFrom($receiving->arrival_date)]));
+            }
 
             // ── Pass 2: tulis item + batch dengan unit_cost teralokasi (sama dengan storeReceiving) ──
             $target = $totalAkhir - $pajakNominal;
@@ -314,7 +329,7 @@ class ReceivingEditController extends Controller
                 'old_values'   => json_encode($old),
                 'new_values'   => json_encode([
                     'supplier_id' => (int) $request->supplier_id, 'warehouse_id' => $warehouseId,
-                    'received_date' => $request->received_date, 'no_faktur' => $request->no_faktur,
+                    'received_date' => $request->received_date, 'arrival_date' => $receiving->arrival_date?->toDateString(), 'no_faktur' => $request->no_faktur,
                     'pot_faktur' => $potFaktur, 'biaya_lain' => $biayaLain, 'tax_mode' => $taxMode,
                     'total_akhir' => $totalAkhir, 'items' => count($rows),
                 ]),

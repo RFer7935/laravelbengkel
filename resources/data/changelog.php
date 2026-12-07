@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.11',
+        'date' => '2026-12-07',
+        'items' => [
+            'Penerimaan bon punya dua tanggal: Tanggal Faktur dan Tanggal Barang Datang (stok dan jurnal persediaan memakai tanggal barang datang).',
+            'Lokasi Rak Gudang: tombol Hapus Semua (ikut filter gudang) dan filter per gudang.',
+            'Gaji harian: tarif Senin-Sabtu dan Minggu per pegawai, gaji Minggu bisa dibayar tunai atau masuk rekap, uang makan harian yang diambil memotong gaji.',
+            'Pegawai bisa dinonaktifkan (sudah keluar): data dan riwayat tetap ada, tidak muncul lagi di absensi, akun login ikut dinonaktifkan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.10',
         'date' => '2026-12-06',
         'items' => [

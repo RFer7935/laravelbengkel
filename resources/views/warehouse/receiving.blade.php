@@ -60,7 +60,7 @@
                         <div class="flex gap-2">
                             <select id="hf_sort" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                                 <option value="receipt_number">No Transaksi</option>
-                                <option value="received_date" selected>Tanggal</option>
+                                <option value="received_date" selected>Tanggal Faktur</option>
                                 <option value="supplier">Supplier</option>
                                 <option value="no_faktur">No Faktur</option>
                                 <option value="total_akhir">Total</option>
@@ -79,7 +79,8 @@
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-4 py-4">No Transaksi</th>
-                                <th class="px-4 py-4">Tanggal</th>
+                                <th class="px-4 py-4">Tanggal Faktur</th>
+                                <th class="px-4 py-4">Tanggal Datang</th>
                                 <th class="px-4 py-4">Entitas Faktur</th>
                                 <th class="px-4 py-4">Gudang</th>
                                 <th class="px-4 py-4">Supplier</th>
@@ -94,7 +95,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="history_table">
-                            <tr data-tp-ignore><td colspan="13" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
+                            <tr data-tp-ignore><td colspan="14" class="px-6 py-8 text-center text-slate-400">Memuat riwayat...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -343,13 +344,14 @@
             const tbody = document.getElementById('history_table');
             document.getElementById('history_count').textContent = receivingHistory.length;
             if (!receivingHistory.length) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="13" class="px-6 py-8 text-center text-slate-400">Tidak ada bon masuk yang cocok dengan filter</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="14" class="px-6 py-8 text-center text-slate-400">Tidak ada bon masuk yang cocok dengan filter</td></tr>';
                 return;
             }
             tbody.innerHTML = receivingHistory.map(r => `
                 <tr class="hover:bg-slate-50/40 transition-colors" data-receiving-id="${r.id}">
                     <td class="px-4 py-3 text-slate-800 font-bold" id="h_receipt_${r.id}">${esc(r.receipt_number ?? '-')}</td>
                     <td class="px-4 py-3">${esc(r.received_date ?? '-')}</td>
+                    <td class="px-4 py-3">${esc(r.arrival_date ?? (r.arrival_status === 'in_transit' ? 'Belum datang' : '-'))}</td>
                     <td class="px-4 py-3">${esc(r.entity || '-')}</td>
                     <td class="px-4 py-3">${esc(r.warehouse || '-')}</td>
                     <td class="px-4 py-3">${esc(r.supplier || '-')}</td>
@@ -415,7 +417,10 @@
                 const d = await res.json();
                 const r = d.receiving || {};
                 document.getElementById('detail_modal_title').textContent = 'Detail Bon #' + (r.receipt_number ?? '');
+                const dmy = v => v ? v.split('-').reverse().join('/') : '-';
                 const meta = [
+                    ['Tanggal Faktur', dmy(r.received_date)],
+                    ['Tanggal Barang Datang', r.arrival_date ? dmy(r.arrival_date) : (r.arrival_status === 'in_transit' ? 'Belum datang' : '-')],
                     ['Entitas Faktur', r.entity_name || r.entity || '-'],
                     ['User Buat', r.created_by_name || '-'],
                     ['User Ubah', r.updated_by_name || '-'],
@@ -628,9 +633,13 @@
         // K92d: barang bon CBD datang -> stok masuk ke master data
         async function arriveReceiving(receivingId) {
             const r = receivingHistory.find(x => x.id == receivingId);
+            const today = new Date(Date.now() + 7*60*60*1000).toISOString().split('T')[0];
             const ok = await Swal.fire({
                 title: 'Barang sudah datang?',
-                text: `Stok bon ${r?.receipt_number ?? ''} akan langsung masuk ke master data.`,
+                html: `<p class="mb-3 text-sm">Stok bon ${esc(r?.receipt_number ?? '')} akan langsung masuk ke master data.</p>
+                    <label class="block text-xs font-bold mb-1" for="swal_tgl_datang">Tanggal Barang Datang</label>
+                    <input type="date" id="swal_tgl_datang" class="swal2-input" style="margin:0 auto" value="${today}">`,
+                preConfirm: () => { const v = document.getElementById('swal_tgl_datang').value; if (!v) { Swal.showValidationMessage('Isi Tanggal Barang Datang'); return false; } return v; },
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#10b981',
@@ -644,8 +653,10 @@
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
+                        'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    }
+                    },
+                    body: JSON.stringify({ arrival_date: ok.value })
                 });
                 const data = await res.json();
                 if (res.ok && data.success) {
