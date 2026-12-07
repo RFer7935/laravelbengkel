@@ -1080,7 +1080,7 @@
                     tbody.innerHTML = rows.map(r => `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50">
                             <td class="py-3 pr-3 font-bold text-slate-800">${esc(r.invoice_number)}</td>
-                            <td class="py-3 pr-3 text-slate-600">${esc(r.created_at)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(fmtTanggalJam(r.created_at))}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(r.customer_name)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
                             <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
@@ -1311,11 +1311,7 @@
                         style: 'currency', currency: 'IDR', minimumFractionDigits: 0
                     }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
                     const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-                    const fmtDate = v => {
-                        if (!v) return '-';
-                        const d = new Date(v);
-                        return isNaN(d) ? '-' : d.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-                    };
+                    const fmtDate = v => fmtTanggalJam(v);
 
                     todaySalesData = {};
                     sales.forEach(s => { todaySalesData[s.id] = s; });
@@ -1793,7 +1789,7 @@
                 <div style="text-align:center;margin-bottom:10px">
                     ${receiptHeadHtml()}
                     <p style="margin:2px 0">${sale.invoice_number || sale.id}</p>
-                    <p style="margin:2px 0">${new Date(sale.created_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })}</p>
+                    <p style="margin:2px 0">${fmtTanggalJam(sale.created_at)}</p>
                     <p style="margin:2px 0">${sale.cashier?.name || '-'}</p>
                 </div>
                 <table style="width:100%;border-collapse:collapse"><tbody>
@@ -2670,7 +2666,7 @@
             return `<div class="overflow-x-auto"><table class="w-full text-[11px] whitespace-nowrap" data-readonly-table="Modal kartu stok POS: baris hanya baca.">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">${th('Tanggal')}${th('Jenis')}${th('No. Dokumen')}${th('Gudang')}${th('Masuk', 1)}${th('Keluar', 1)}${th('Saldo', 1)}</tr></thead>
                 <tbody>${ledger.map(r => `<tr class="border-b border-slate-50 text-slate-700">
-                    <td class="px-2 py-1.5">${escHtml(String(r.date || '-').slice(0, 16))}</td>
+                    <td class="px-2 py-1.5">${escHtml(fmtTanggalJam(r.date))}</td>
                     <td class="px-2 py-1.5 font-bold">${escHtml(r.type || '-')}</td>
                     <td class="px-2 py-1.5 font-mono" style="white-space:normal">${escHtml(r.document_no || '-')}</td>
                     <td class="px-2 py-1.5">${escHtml(r.entity_name || '-')}</td>
@@ -3421,7 +3417,7 @@
             // P6: nomor invoice baru ada setelah disimpan server
             const invNumber = "Belum tersimpan";
             const now = new Date();
-            const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + " " + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB";
+            const dateStr = fmtTanggalJam(now) + " WIB";
 
             document.getElementById("rec-invoice").innerText = invNumber;
             document.getElementById("rec-date").innerText = dateStr;
@@ -4166,7 +4162,7 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <div class="text-xs font-bold text-slate-800">${s.invoice_number}</div>
-                                <div class="text-[10px] text-slate-500">${s.customer_name || 'Umum'} • ${s.created_at || ''}</div>
+                                <div class="text-[10px] text-slate-500">${s.customer_name || 'Umum'} • ${fmtTanggalJam(s.created_at) === '-' ? '' : fmtTanggalJam(s.created_at)}</div>
                             </div>
                             <div class="text-right">
                                 <div class="text-xs font-bold text-slate-800">${formatRupiah(s.grand_total)}</div>

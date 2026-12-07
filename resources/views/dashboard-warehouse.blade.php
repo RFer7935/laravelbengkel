@@ -1300,7 +1300,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const data = await res.json();
             const tbody = document.getElementById('tr-history-body');
             if (!Array.isArray(data) || !data.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="7" class="px-4 py-6 text-center text-slate-400">' + (qs ? 'Tidak ada penerimaan yang cocok dengan filter' : 'Belum ada penerimaan') + '</td></tr>'; return; }
-            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${r.received_date || r.created_at}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5">${r.warehouse || '-'}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5">${CAN_EDIT_RECEIVING ? `<button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button>` : '-'}</td></tr>`).join('');
+            tbody.innerHTML = data.map(r => `<tr class="hover:bg-slate-50/40"><td class="px-4 py-2.5 text-slate-400">${fmtTanggal(r.received_date || r.created_at)}</td><td class="px-4 py-2.5 font-semibold text-slate-700">${r.receipt_number}</td><td class="px-4 py-2.5">${r.supplier}</td><td class="px-4 py-2.5">${r.entity}</td><td class="px-4 py-2.5">${r.warehouse || '-'}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">Selesai</span></td><td class="px-4 py-2.5">${CAN_EDIT_RECEIVING ? `<button onclick="openReceivingCorrectionModal(${r.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Koreksi</button>` : '-'}</td></tr>`).join('');
         } catch(e) { document.getElementById('tr-history-body').innerHTML = '<tr data-tp-ignore><td colspan="7" class="px-4 py-6 text-center text-rose-500">Gagal memuat riwayat penerimaan</td></tr>'; }
     }
 
@@ -1619,7 +1619,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                             <div class="absolute -left-[25px] top-1 w-4 h-4 rounded-full bg-emerald-100 flex items-center justify-center text-[9px] font-bold border-2 border-white">↓</div>
                             <div class="pb-1">
                                 <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">
-                                    <span class="text-slate-700">${row.date || '-'}</span>
+                                    <span class="text-slate-700">${fmtTanggal(row.date)}</span>
                                     <span class="text-slate-500">·</span>
                                     <span class="text-emerald-700">${row.type || 'Masuk'}</span>
                                     <span class="text-slate-500 ml-auto">${row.entity_name || '-'}</span>

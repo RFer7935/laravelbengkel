@@ -38,7 +38,7 @@
     const KasbonActions = {
         statusBadge(k) {
             const [label, cls] = BADGE[k.status] || [k.status, 'bg-slate-50 text-slate-600 border-slate-100'];
-            const extra = k.status === 'lunas' && k.repaid_at ? ` ${esc(String(k.repaid_at).slice(0, 10))}` : '';
+            const extra = k.status === 'lunas' && k.repaid_at ? ` ${esc(fmtTanggal(k.repaid_at))}` : '';
             return `<span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wide ${cls}">${label}${extra}</span>`;
         },
 

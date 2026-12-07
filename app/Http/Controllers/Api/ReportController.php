@@ -581,7 +581,7 @@ class ReportController extends Controller
                     'amount' => (float) $e->amount,
                     'category' => $e->category,
                     'creator_name' => $e->creator->name ?? 'Tidak diketahui',
-                    'created_at' => $e->created_at->format('d M Y'),
+                    'created_at' => $e->created_at->format('d/m/Y'),
                     'link' => route('admin.expense'),
                 ];
             });
@@ -597,7 +597,7 @@ class ReportController extends Controller
                     'description' => 'Pengajuan Kasbon Pegawai',
                     'amount' => (float) $k->amount,
                     'employee_name' => $k->employee->name ?? 'Tidak diketahui',
-                    'created_at' => $k->created_at->format('d M Y'),
+                    'created_at' => $k->created_at->format('d/m/Y'),
                     'link' => route('admin.employee'),
                 ];
             });

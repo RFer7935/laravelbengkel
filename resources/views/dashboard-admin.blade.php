@@ -379,7 +379,7 @@
                     const amount = formatRp(item.amount || 0);
                     const what = escapeHtml(isExpense ? item.description : item.description);
                     const who = escapeHtml(isExpense ? (item.creator_name ?? 'Tidak diketahui') : (item.employee_name || item.creator_name || 'Tidak diketahui'));
-                    const date = escapeHtml(item.created_at || '');
+                    const date = escapeHtml(fmtTanggal(item.created_at) === '-' ? '' : fmtTanggal(item.created_at));
                     const link = escapeHtml(item.link || '#');
 
                     return `<a href="${link}" class="block p-3 bg-slate-50 border border-slate-100 rounded-2xl hover:border-emerald-200 hover:bg-emerald-50/10 transition-all">

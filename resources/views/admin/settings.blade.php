@@ -529,7 +529,7 @@
                              <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 tracking-wider uppercase"><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Waktu Dipasang</th></tr></thead>
                              <tbody class="divide-y divide-slate-100 font-medium">
                                  @forelse($riwayatPasang as $r)
-                                     <tr><td class="px-4 py-3 font-bold text-slate-800">{{ $r->version }}</td><td class="px-4 py-3">{{ \Illuminate\Support\Carbon::parse($r->installed_at)->format('d/m/Y H:i') }}</td></tr>
+                                     <tr><td class="px-4 py-3 font-bold text-slate-800">{{ $r->version }}</td><td class="px-4 py-3">{{ \App\Support\Tanggal::fmtJam($r->installed_at) }}</td></tr>
                                  @empty
                                      <tr><td colspan="2" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pemasangan.</td></tr>
                                  @endforelse
@@ -541,7 +541,7 @@
                          @foreach($changelog as $rilis)
                              <div>
                                  {{-- K98b: versi build manual berbentuk "v2026.12.04+3"; cocokkan bagian dasarnya dengan changelog --}}
-                                 <p class="text-sm font-bold text-slate-800">{{ $rilis['version'] }} <span class="text-[11px] font-medium text-slate-400">{{ \Illuminate\Support\Carbon::parse($rilis['date'])->format('d/m/Y') }}</span>@if($rilis['version'] === \Illuminate\Support\Str::before((string) config('app.version'), '+')) <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Terpasang</span>@endif</p>
+                                 <p class="text-sm font-bold text-slate-800">{{ $rilis['version'] }} <span class="text-[11px] font-medium text-slate-400">{{ \App\Support\Tanggal::fmt($rilis['date']) }}</span>@if($rilis['version'] === \Illuminate\Support\Str::before((string) config('app.version'), '+')) <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Terpasang</span>@endif</p>
                                  <ul class="list-disc pl-5 mt-1 text-xs text-slate-600 space-y-0.5">
                                      @foreach($rilis['items'] as $item)<li>{{ $item }}</li>@endforeach
                                  </ul>

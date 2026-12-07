@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.12',
+        'date' => '2026-12-07',
+        'items' => [
+            'Semua tanggal di aplikasi tampil dengan format dd/mm/yyyy (termasuk kolom isian tanggal, struk, laporan dan ekspor Excel).',
+        ],
+    ],
+    [
         'version' => 'v2026.12.11',
         'date' => '2026-12-07',
         'items' => [

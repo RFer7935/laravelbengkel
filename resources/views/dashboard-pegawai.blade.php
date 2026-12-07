@@ -324,8 +324,7 @@
 
                 tbody.innerHTML = rows.map(a => {
                     const date = a.date || a.check_in_time || a.created_at;
-                    const d = new Date(date);
-                    const formattedDate = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const formattedDate = fmtTanggal(date);
                     const checkIn = formatTime(a.check_in_time);
                     const checkOut = formatTime(a.check_out_time);
                     const status = a.status || 'Hadir';

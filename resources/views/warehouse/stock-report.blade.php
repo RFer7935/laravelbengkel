@@ -322,7 +322,7 @@
                 document.getElementById('sale-preview-body').innerHTML = `
                     <div class="grid grid-cols-2 gap-x-4 gap-y-1 mb-3">
                         <div><span class="text-slate-400">No Bon</span><div class="font-bold">${escHtml(s.invoice_number || String(s.id))}</div></div>
-                        <div><span class="text-slate-400">Tanggal</span><div class="font-bold">${escHtml(s.created_at || '-')}</div></div>
+                        <div><span class="text-slate-400">Tanggal</span><div class="font-bold">${escHtml(fmtTanggalJam(s.created_at))}</div></div>
                         <div><span class="text-slate-400">Pelanggan</span><div class="font-bold">${escHtml(s.customer_name || 'Umum')}</div></div>
                         <div><span class="text-slate-400">Status</span><div class="font-bold">${escHtml(statusLabel)}</div></div>
                     </div>
@@ -760,7 +760,7 @@
                     const outStr = row.qty_out > 0 ? `<span class="text-rose-600 font-bold">-${row.qty_out}</span>` : '-';
                     return `
                         <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="p-3 whitespace-nowrap text-slate-500">${row.date || '-'}</td>
+                            <td class="p-3 whitespace-nowrap text-slate-500">${fmtTanggalJam(row.date)}</td>
                             <td class="p-3 font-mono font-bold text-slate-700 whitespace-nowrap">${row.document_no || '-'}</td>
                             <td class="p-3 font-semibold text-slate-800">${row.type}</td>
                             <td class="p-3 text-slate-500">${row.entity_name}</td>

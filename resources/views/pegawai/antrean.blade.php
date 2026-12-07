@@ -119,11 +119,7 @@
                 }
 
                 tbody.innerHTML = sales.map(sale => {
-                    const date = sale.created_at ? new Date(sale.created_at).toLocaleDateString('id-ID', { 
-                        day: 'numeric', 
-                        month: 'short', 
-                        year: 'numeric' 
-                    }) : '-';
+                    const date = fmtTanggal(sale.created_at);
                     
                     const mechanicName = sale.mechanic_name 
                         ? sale.mechanic_name 

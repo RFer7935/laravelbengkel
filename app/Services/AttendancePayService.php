@@ -34,7 +34,7 @@ class AttendancePayService
         $month = substr($date, 0, 7);
         if (Payroll::where('employee_id', $emp->id)->where('period_month', $month)->where('status', 'paid')->exists()) {
             throw ValidationException::withMessages(['date' => [
-                "Absensi {$emp->name} tanggal {$date} sudah masuk gaji bulan {$month} yang sudah dibayar, jadi tidak bisa diubah atau dihapus.",
+                "Absensi {$emp->name} tanggal " . \App\Support\Tanggal::fmt($date) . " sudah masuk gaji bulan {$month} yang sudah dibayar, jadi tidak bisa diubah atau dihapus.",
             ]]);
         }
     }

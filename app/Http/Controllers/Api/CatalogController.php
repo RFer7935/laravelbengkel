@@ -77,7 +77,7 @@ class CatalogController extends Controller
             'bengkel_name' => $request->input('bengkel_name', 'BengkelPro'),
             'bengkel_address' => $request->input('bengkel_address', ''),
             'bengkel_phone'   => $request->input('bengkel_phone', ''),
-            'generated_at'    => now()->format('d F Y, H:i'),
+            'generated_at'    => \App\Support\Tanggal::fmtJam(now()),
             'filters'         => [
                 'category' => $request->category_id ? Category::find($request->category_id)?->name : 'Semua',
                 'brand'    => $request->brand_id ? Brand::find($request->brand_id)?->name : 'Semua',
@@ -118,7 +118,7 @@ class CatalogController extends Controller
         ]);
 
         // Info row
-        $sheet->setCellValue('A2', 'Dicetak: ' . now()->format('d F Y, H:i') . ' | Tier Harga: ' . $priceTier);
+        $sheet->setCellValue('A2', 'Dicetak: ' . \App\Support\Tanggal::fmtJam(now()) . ' | Tier Harga: ' . $priceTier);
         $sheet->mergeCells('A2:H2');
         $sheet->getStyle('A2')->applyFromArray([
             'font'      => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '666666']],

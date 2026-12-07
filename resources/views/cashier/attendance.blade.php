@@ -391,7 +391,7 @@
                         const pending = k.status === 'pending';
                         if (pending) kasbonPendingData[k.id] = k;
                         const empName = k.employee?.name || k.employee_name || '-';
-                        const timeStr = k.created_at ? new Date(k.created_at).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
+                        const timeStr = fmtTanggalJam(k.created_at);
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/30 transition-colors';
                         tr.dataset.id = k.id;

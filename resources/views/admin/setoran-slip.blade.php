@@ -26,7 +26,7 @@
         <div class="sub">No. STT/{{ $s->settlement_date->format('Ymd') }}/{{ str_pad($s->id, 3, '0', STR_PAD_LEFT) }}</div>
         @if($s->voided_at)<div class="void">DIBATALKAN</div>@endif
         <table>
-            <tr><td class="l">Tanggal</td><td>{{ $s->settlement_date->format('d/m/Y') }}</td></tr>
+            <tr><td class="l">Tanggal</td><td>{{ \App\Support\Tanggal::fmt($s->settlement_date) }}</td></tr>
             <tr><td class="l">Dari</td><td>{{ $s->fromEntity->name }}</td></tr>
             <tr><td class="l">Kepada</td><td><b>{{ $toLabel }}</b></td></tr>
             <tr><td class="l">Dari akun</td><td>{{ $s->cash_account_code === '1-1120' ? 'Transfer bank (1-1120)' : 'Kas tunai (1-1110)' }}</td></tr>

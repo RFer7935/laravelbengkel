@@ -531,7 +531,7 @@ async function loadOpnameHistory() {
 
         tbody.innerHTML = data.map(o => `
             <tr class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3">${o.opname_date}</td>
+                <td class="px-4 py-3">${fmtTanggal(o.opname_date)}</td>
                 <td class="px-4 py-3">${o.entity}</td>
                 <td class="px-4 py-3">${o.petugas}</td>
                 <td class="px-4 py-3">${o.items_count}</td>
@@ -593,7 +593,7 @@ window.openOpnameDetailModal = async function(opnameId) {
     try {
         const res = await fetch('/api/warehouse/stock-opname-history/' + opnameId);
         const data = await res.json();
-        document.getElementById('od-subtitle').textContent = `${data.opname.opname_date} · ${data.opname.entity} · ${data.opname.petugas}`;
+        document.getElementById('od-subtitle').textContent = `${fmtTanggal(data.opname.opname_date)} · ${data.opname.entity} · ${data.opname.petugas}`;
 
         if (!data.items.length) {
             body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada item</td></tr>';

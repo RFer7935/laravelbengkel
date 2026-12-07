@@ -335,7 +335,7 @@
                 if (!r.ok) throw new Error(d.message || 'HTTP ' + r.status);
                 tb.innerHTML = (d.data || []).length ? d.data.map(x => `<tr class="hover:bg-slate-50/50">
                     <td class="px-4 py-3 font-bold text-slate-800">${esc(x.number)}${x.status === 'cancelled' ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">BATAL</span>' : ''}${x.edited ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">DIUBAH</span>' : ''}</td>
-                    <td class="px-4 py-3">${esc(x.doc_date)}</td>
+                    <td class="px-4 py-3">${esc(fmtTanggal(x.doc_date))}</td>
                     <td class="px-4 py-3">${esc(x.warehouse)}${x.to_warehouse ? ' &rarr; <b class="text-emerald-800">' + esc(x.to_warehouse) + '</b>' : ''}</td>
                     <td class="px-4 py-3 text-right">${x.items_count}</td><td class="px-4 py-3 text-right">${fmt(x.total_qty)}</td>
                     <td class="px-4 py-3 text-slate-500">${esc(x.note || '-')}</td><td class="px-4 py-3">${esc(x.updated_by || x.created_by || '-')}</td>
@@ -366,12 +366,12 @@
             const d = r.data;
             const editable = d.status !== 'cancelled' && !d.blocked_reason;
             const head = `<div class="grid grid-cols-2 gap-x-6 gap-y-1 text-left text-xs mb-3">
-                <div><b>Nomor:</b> ${esc(d.number)}${d.status === 'cancelled' ? ' (BATAL)' : ''}</div><div><b>Tanggal:</b> ${esc(d.doc_date)}</div>
+                <div><b>Nomor:</b> ${esc(d.number)}${d.status === 'cancelled' ? ' (BATAL)' : ''}</div><div><b>Tanggal:</b> ${esc(fmtTanggal(d.doc_date))}</div>
                 <div><b>Gudang:</b> ${esc(d.warehouse)}${d.to_warehouse ? ' &rarr; ' + esc(d.to_warehouse) : ''}</div>
                 <div><b>${d.type === 'in' ? 'Pemilik stok' : 'Catatan'}:</b> ${esc(d.type === 'in' ? (d.entity || 'otomatis') : (d.note || '-'))}</div>
                 ${d.type === 'in' && d.note ? `<div class="col-span-2"><b>Catatan:</b> ${esc(d.note)}</div>` : ''}
-                <div><b>Dibuat:</b> ${esc(d.created_by || '-')} (${esc(d.created_at)})</div>
-                <div><b>Terakhir diubah:</b> ${esc(d.updated_by || '-')} (${esc(d.updated_at)})</div></div>
+                <div><b>Dibuat:</b> ${esc(d.created_by || '-')} (${esc(fmtTanggalJam(d.created_at))})</div>
+                <div><b>Terakhir diubah:</b> ${esc(d.updated_by || '-')} (${esc(fmtTanggalJam(d.updated_at))})</div></div>
                 ${d.blocked_reason ? `<div class="mb-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 text-left">${esc(d.blocked_reason)}</div>` : ''}`;
             const items = `<div class="text-left text-[10px] font-bold uppercase text-slate-400 mb-1">Barang (${d.items.length})</div>
                 <div class="max-h-60 overflow-auto border border-slate-100 rounded-lg mb-3"><table class="w-full text-left text-xs"><thead class="bg-slate-50 sticky top-0"><tr>

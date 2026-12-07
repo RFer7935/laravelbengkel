@@ -468,7 +468,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             const now = new Date();
             const dateEl = document.querySelector('.header-date-text');
-            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + fmtTanggal(now);
 
             // Load default tab (laba-rugi) and pegawai
             loadLabaRugi();
@@ -518,7 +518,7 @@
             if (periodEl) {
                 const p = data.period || {};
                 periodEl.innerText = p.from && p.to
-                    ? `Periode: ${p.from} — ${p.to}`
+                    ? `Periode: ${fmtTanggal(p.from)} — ${fmtTanggal(p.to)}`
                     : '';
             }
 
@@ -931,7 +931,7 @@
                     tr.className = 'hover:bg-slate-50/50 transition-colors';
                     tr.dataset.id = v.id;
                     tr.innerHTML = `
-                        <td class="px-6 py-4 text-xs text-slate-500 font-mono">${v.voided_at}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500 font-mono">${fmtTanggalJam(v.voided_at)}</td>
                         <td class="px-6 py-4 font-bold text-slate-800 font-mono text-xs">${v.invoice_number}</td>
                         <td class="px-6 py-4 text-slate-700">${v.cashier_name}</td>
                         <td class="px-6 py-4 text-xs text-slate-600 max-w-[200px]">${itemsHtml}</td>
@@ -1083,7 +1083,7 @@
                 } else {
                     entries.forEach(e => {
                         html += `<tr class="hover:bg-slate-50/50">
-                            <td class="px-4 py-3 text-xs text-slate-500">${e.date}</td>
+                            <td class="px-4 py-3 text-xs text-slate-500">${fmtTanggal(e.date)}</td>
                             <td class="px-4 py-3 text-xs font-mono font-bold text-slate-700">${e.reference}</td>
                             <td class="px-4 py-3 text-xs text-slate-600">${e.description}</td>
                             <td class="px-4 py-3 text-right text-xs font-bold ${e.debit > 0 ? 'text-rose-600' : 'text-slate-400'}">${e.debit > 0 ? formatRp(e.debit) : '-'}</td>

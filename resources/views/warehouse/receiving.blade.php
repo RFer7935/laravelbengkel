@@ -350,8 +350,8 @@
             tbody.innerHTML = receivingHistory.map(r => `
                 <tr class="hover:bg-slate-50/40 transition-colors" data-receiving-id="${r.id}">
                     <td class="px-4 py-3 text-slate-800 font-bold" id="h_receipt_${r.id}">${esc(r.receipt_number ?? '-')}</td>
-                    <td class="px-4 py-3">${esc(r.received_date ?? '-')}</td>
-                    <td class="px-4 py-3">${esc(r.arrival_date ?? (r.arrival_status === 'in_transit' ? 'Belum datang' : '-'))}</td>
+                    <td class="px-4 py-3">${esc(fmtTanggal(r.received_date))}</td>
+                    <td class="px-4 py-3">${esc(r.arrival_date ? fmtTanggal(r.arrival_date) : (r.arrival_status === 'in_transit' ? 'Belum datang' : '-'))}</td>
                     <td class="px-4 py-3">${esc(r.entity || '-')}</td>
                     <td class="px-4 py-3">${esc(r.warehouse || '-')}</td>
                     <td class="px-4 py-3">${esc(r.supplier || '-')}</td>

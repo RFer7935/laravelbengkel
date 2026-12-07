@@ -13,7 +13,7 @@
 
         <!-- DateTime badge -->
         <div class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200/40 whitespace-nowrap">
-            <span class="header-date-text">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d M Y | H:i') }} WIB</span>
+            <span class="header-date-text">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d/m/Y | H:i') }} WIB</span>
         </div>
     </div>
 </header>
@@ -72,7 +72,7 @@
 
     function updateHeaderDates() {
         const now = new Date();
-        const shortDateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const shortDateStr = fmtTanggal(now);
         const timeStr = now.toTimeString().substring(0, 5);
         dateTexts.forEach(el => {
             if (el.textContent.includes("|")) {

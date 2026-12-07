@@ -295,7 +295,7 @@
                     `;
                 } else {
                     data.history.forEach(h => {
-                        const date = new Date(h.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                        const date = fmtTanggal(h.created_at);
                         const total = formatRp(h.grand_total || h.total || 0);
                         html += `
                             <div class="p-4 bg-slate-50/70 border border-slate-100 rounded-2xl space-y-2 ${h.status === 'voided' ? 'opacity-60' : ''}">

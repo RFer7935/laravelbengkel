@@ -9,11 +9,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/date-input.js'])
 
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+    <script src="{{ asset('js/tanggal.js') }}?v={{ @filemtime(public_path('js/tanggal.js')) }}"></script>
     <script src="{{ asset('js/form-ux.js') }}?v={{ @filemtime(public_path('js/form-ux.js')) }}" defer></script>
 
     <style>

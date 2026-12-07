@@ -151,7 +151,7 @@ class AutoExportCommand extends Command
             $sheet->fromArray([
                 $i + 1,
                 $s->invoice_number,
-                $s->created_at->format('Y-m-d H:i'),
+                \App\Support\Tanggal::fmtJam($s->created_at),
                 $s->customer?->name ?? 'Umum',
                 $s->cashier?->name ?? '-',
                 $s->subtotal,
@@ -271,7 +271,7 @@ class AutoExportCommand extends Command
         foreach ($expenses as $i => $e) {
             $sheet->fromArray([
                 $i + 1,
-                $e->expense_date ?? $e->created_at->format('Y-m-d'),
+                \App\Support\Tanggal::fmt($e->expense_date ?? $e->created_at),
                 $e->description,
                 $e->category ?? '-',
                 $e->amount,

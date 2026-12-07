@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Support\Tanggal;
 use App\Models\Sale;
 use App\Models\Customer;
 use App\Models\Entity;
@@ -178,7 +179,7 @@ class ExportController extends Controller
         $spreadsheet->getProperties()
             ->setCreator('BengkelPro v2.0')
             ->setTitle('BengkelPro Data Export')
-            ->setDescription('Generated on ' . now()->format('Y-m-d H:i:s'));
+            ->setDescription('Generated on ' . Tanggal::fmtJam(now()));
 
         return $spreadsheet;
     }
@@ -319,7 +320,7 @@ class ExportController extends Controller
         $row = 2;
         foreach ($sales as $i => $s) {
             $sheet->fromArray([
-                $i + 1, $s->invoice_number, $s->created_at->format('Y-m-d H:i'),
+                $i + 1, $s->invoice_number, Tanggal::fmtJam($s->created_at), // teks dd/mm/yyyy HH:mm
                 $s->customer?->name ?? 'Umum', $s->cashier?->name ?? '-',
                 $s->subtotal, $s->discount_amount, $s->tax_amount, $s->grand_total,
                 $s->payment_method ?? 'cash', $s->status ?? 'completed',
@@ -425,7 +426,7 @@ class ExportController extends Controller
         $row = 2;
         foreach ($expenses as $i => $e) {
             $sheet->fromArray([
-                $i + 1, $e->expense_date ?? $e->created_at->format('Y-m-d'),
+                $i + 1, Tanggal::fmt($e->expense_date ?? $e->created_at), // teks dd/mm/yyyy
                 $e->description, $e->category ?? '-', $e->amount,
                 $e->allocation_type ?? '-', $e->status ?? '-', $e->creator?->name ?? '-',
             ], null, "A{$row}");

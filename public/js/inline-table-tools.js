@@ -318,8 +318,12 @@
         td.innerHTML = '';
         td.appendChild(input);
         if (window.FormUX) FormUX.init(input);
-        input.focus();
-        if (input.select) input.select();
+        // K106: input tanggal tampil dd/mm/yyyy (flatpickr). Dipasang sekarang (bukan lewat observer) supaya fokus/blur-nya benar.
+        if (opts.type === 'date' && window.DateInput) DateInput.enhance(input);
+        const fp = input.__fp || null;
+        const ctl = fp ? fp.altInput : input; // elemen yang benar-benar diketik/difokus
+        ctl.focus();
+        if (ctl.select) ctl.select();
 
         let settled = false;
 
@@ -379,7 +383,7 @@
             }
         }
 
-        input.addEventListener('keydown', function (e) {
+        ctl.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
                 // Enter: save and move down (Shift+Enter moves up)
@@ -393,11 +397,14 @@
                 finish(true, e.shiftKey ? -1 : 1);
             }
         });
-        input.addEventListener('blur', function () {
+        ctl.addEventListener('blur', function () {
             setTimeout(function () {
+                if (fp && fp.isOpen) return; // sedang memilih di kalender; onClose/change yang menyimpan
                 finish(true, 0);
             }, 0);
         });
+        // Pilih tanggal di kalender menutupnya -> simpan. Enter/Esc/Tab sudah ditangani keydown (yang jalan lebih dulu).
+        if (fp) fp.config.onClose.push(function () { setTimeout(function () { finish(true, 0); }, 0); });
         if (input.tagName === 'SELECT') {
             input.addEventListener('change', function () {
                 finish(true, 0);

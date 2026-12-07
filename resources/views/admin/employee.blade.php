@@ -1120,7 +1120,7 @@ window.loadPayrollStats = async function() {
                             </div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">Penggajian — ${item.period}</div>
-                                <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${item.paid_at ? new Date(item.paid_at).toLocaleDateString('id-ID') : '-'}${canReprint ? ' • <span class="text-indigo-600 font-semibold">Cetak ulang slip</span>' : ''}</div>
+                                <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${fmtTanggal(item.paid_at)}${canReprint ? ' • <span class="text-indigo-600 font-semibold">Cetak ulang slip</span>' : ''}</div>
                             </div>
                             <div class="text-right">
                                 <div class="text-sm font-extrabold text-indigo-600">${formatRp(item.amount)}</div>
@@ -1136,7 +1136,7 @@ window.loadPayrollStats = async function() {
                             </div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">Kasbon</div>
-                                <div class="text-[10px] text-slate-400">${item.reason || '-'} • ${new Date(item.created_at).toLocaleDateString('id-ID')}</div>
+                                <div class="text-[10px] text-slate-400">${item.reason || '-'} • ${fmtTanggal(item.created_at)}</div>
                             </div>
                             <div class="text-right">
                                 <div class="text-sm font-extrabold text-amber-600">${formatRp(item.amount)}</div>
@@ -1151,10 +1151,10 @@ window.loadPayrollStats = async function() {
                             <div class="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 text-lg">${icon}</div>
                             <div class="flex-1">
                                 <div class="text-xs font-bold text-slate-700">${label}</div>
-                                <div class="text-[10px] text-slate-400">${item.date} • ${item.notes || '-'}</div>
+                                <div class="text-[10px] text-slate-400">${fmtTanggal(item.date)} • ${item.notes || '-'}</div>
                             </div>
                             <div class="text-right">
-                                <div class="text-xs font-semibold ${item.status === 'Sakit' ? 'text-orange-500' : 'text-sky-500'}">${item.date}</div>
+                                <div class="text-xs font-semibold ${item.status === 'Sakit' ? 'text-orange-500' : 'text-sky-500'}">${fmtTanggal(item.date)}</div>
                             </div>
                         </div>`;
                 }
@@ -1207,7 +1207,7 @@ window.openSlipModal = async function() {
                   if (alreadyPaid && data.payroll_id && data.paid_at) {
                       const id = String(data.payroll_id).padStart(3, '0');
                       document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                      document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(data.paid_at).toLocaleDateString('id-ID')}`;
+                      document.getElementById('modal-slip-date').innerText = `Tanggal: ${fmtTanggal(data.paid_at)}`;
                       // Already paid → can print, cannot pay again
                       payBtn.disabled = true;
                       payBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -1282,7 +1282,7 @@ window.openSlipModal = async function() {
                 const payroll = resp.data;
                 const id = String(payroll.id).padStart(3, '0');
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at).toLocaleDateString('id-ID')}`;
+                document.getElementById('modal-slip-date').innerText = `Tanggal: ${fmtTanggal(payroll.paid_at)}`;
                 // Populate modal breakdown from payroll
                 document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
@@ -1350,7 +1350,7 @@ window.openSlipModal = async function() {
                 const payroll = existing;
                 const id = String(payroll.id).padStart(3, '0');
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
-                document.getElementById('modal-slip-date').innerText = `Tanggal: ${new Date(payroll.paid_at || payroll.created_at).toLocaleDateString('id-ID')}`;
+                document.getElementById('modal-slip-date').innerText = `Tanggal: ${fmtTanggal(payroll.paid_at || payroll.created_at)}`;
                 setSlipPeriod(month);
                 slipCtx = { empId, month };
                 document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
@@ -1433,7 +1433,7 @@ window.openSlipModal = async function() {
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="font-semibold text-slate-800">${escapeHtml(k.employee?.name || 'Kasbon')} - ${formatRp(k.amount)}</div>
-                            <div class="text-[10px] text-slate-500">${new Date(k.approved_at || k.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} &middot; ${escapeHtml(k.reason || 'Tanpa alasan')}</div>
+                            <div class="text-[10px] text-slate-500">${fmtTanggal(k.approved_at || k.created_at)} &middot; ${escapeHtml(k.reason || 'Tanpa alasan')}</div>
                         </div>
                         ${KasbonActions.statusBadge(k)}
                     </div>
@@ -1655,14 +1655,14 @@ window.openSlipModal = async function() {
                             ${installments.map(i => `
                                 <tr>
                                     <td class="py-2">${i.installment_number}</td>
-                                    <td class="py-2">${i.due_date}</td>
+                                    <td class="py-2">${fmtTanggal(i.due_date)}</td>
                                     <td class="py-2 text-right">${formatRp(i.amount)}</td>
                                     <td class="py-2 text-center">
                                         <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${i.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
                                             ${i.status === 'paid' ? 'Lunas' : 'Pending'}
                                         </span>
                                     </td>
-                                    <td class="py-2 text-[10px] text-slate-400">${i.paid_date || '-'}</td>
+                                    <td class="py-2 text-[10px] text-slate-400">${fmtTanggal(i.paid_date)}</td>
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -1814,7 +1814,7 @@ window.openSlipModal = async function() {
             const sunday = new Date(dateStr + 'T00:00:00').getDay() === 0;
             const f = 'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 mt-1';
             const r = await Swal.fire({
-                title: escapeHtml(emp.name) + ' - ' + dateStr,
+                title: escapeHtml(emp.name) + ' - ' + fmtTanggal(dateStr),
                 html: `<div class="text-left space-y-3 text-xs">
                     <label class="block font-semibold text-slate-500">Status
                         <select id="sw-att-status" class="${f}">${['Hadir', 'Izin', 'Sakit', 'Alfa'].map(x => `<option>${x}</option>`).join('')}</select></label>

@@ -165,7 +165,7 @@
                             <div class="font-bold text-slate-800">${r.invoice_number}</div>
                             <div class="text-sm text-slate-500 mt-1">
                                 <span class="block">Pelanggan: ${r.customer_name}</span>
-                                <span class="block">Tgl: ${r.created_at}</span>
+                                <span class="block">Tgl: ${fmtTanggalJam(r.created_at)}</span>
                             </div>
                             <div class="mt-2 flex gap-3 text-xs">
                                 <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">${r.bon_status}</span>

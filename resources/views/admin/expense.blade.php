@@ -267,15 +267,7 @@
             if (entEl) entEl.textContent = `${data.entity_count || 0} Entity Owner`;
         }
 
-        function formatDateDisplay(dateStr) {
-            if (!dateStr) return '';
-            const raw = String(dateStr).split(/[T ]/)[0];
-            const parts = raw.split('-');
-            if (parts.length !== 3) return dateStr;
-            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-            const [y, m, d] = parts;
-            return `${d} ${months[parseInt(m, 10) - 1] || m} ${y}`;
-        }
+        const formatDateDisplay = (dateStr) => dateStr ? fmtTanggal(dateStr) : '';
 
         async function renderOpex() {
             const tbody = document.getElementById("opex-table-body");
@@ -449,7 +441,7 @@
             const checked = document.querySelectorAll('#opex-table-body .expense-row-check:checked');
             const ids = Array.from(checked).map(cb => cb.closest('tr').dataset.expenseId);
             const rows = expenses.filter(exp => ids.includes(String(exp.id))).map(exp => [
-                exp.expense_date || exp.created_at || '', exp.description, exp.category,
+                fmtTanggal(exp.expense_date || exp.created_at), exp.description, exp.category,
                 allocationLabel(exp), exp.amount, exp.status,
             ]);
             TableRowTools.copyRowsTSV(

@@ -141,7 +141,7 @@
             const list = await res.json();
             document.getElementById('history').innerHTML = list.map(s => `
                 <tr class="${s.voided ? 'opacity-50 line-through' : ''}">
-                    <td class="px-4 py-3">${esc(s.date)}</td>
+                    <td class="px-4 py-3">${esc(fmtTanggal(s.date))}</td>
                     <td class="px-4 py-3 font-semibold">${esc(s.to)}</td>
                     <td class="px-4 py-3 text-right font-bold">${rp(s.amount)}</td>
                     <td class="px-4 py-3">${esc(s.cash_account_code)}</td>

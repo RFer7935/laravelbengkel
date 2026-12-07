@@ -41,8 +41,8 @@ class HeaderAndReceiptRealDataTest extends TestCase
         $failingDate = '25 Mei 2026';
         $failingDate2 = '24 Okt 2023';
 
-        $fullDateFormat = 'Jumat, 25 September 2026';
-        $compactDateFormat = '25 Sep 2026 | 14:30 WIB';
+        $fullDateFormat = 'Jumat, 25/09/2026';
+        $compactDateFormat = '25/09/2026 | 14:30 WIB';
 
         // === Dashboard Pegawai (header-pegawai → compact date only) ===
         $this->actingAs($this->getUserWithRole('pegawai'));

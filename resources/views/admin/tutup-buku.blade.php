@@ -106,9 +106,9 @@
             document.getElementById('history').innerHTML = d.history.map(h => `
                 <tr>
                     <td class="px-4 py-3 font-bold">${esc(h.year)}</td>
-                    <td class="px-4 py-3">${esc(h.closed_at || '-')}</td>
+                    <td class="px-4 py-3">${esc(fmtTanggalJam(h.closed_at))}</td>
                     <td class="px-4 py-3">${esc(h.closed_by || '-')}</td>
-                    <td class="px-4 py-3">${esc(h.reopened_at || '-')}</td>
+                    <td class="px-4 py-3">${esc(fmtTanggalJam(h.reopened_at))}</td>
                     <td class="px-4 py-3">${esc(h.reopened_by || '-')}</td>
                 </tr>`).join('') || '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada penutupan.</td></tr>';
         }

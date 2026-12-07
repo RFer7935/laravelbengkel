@@ -3408,7 +3408,7 @@
                                         <span class="text-xs font-bold text-slate-800">${n.user_name || 'System'}</span>
                                         <span class="text-[9px] font-bold px-1.5 py-0.2 rounded border ${roleBadge}">${n.role || 'user'}</span>
                                     </div>
-                                    <span class="text-[10px] text-slate-400 font-medium">${n.formatted_timestamp || n.created_at || ''}</span>
+                                    <span class="text-[10px] text-slate-400 font-medium">${n.formatted_timestamp || fmtTanggalJam(n.created_at)}</span>
                                 </div>
                                 <p class="text-xs text-slate-600 leading-relaxed">${n.note}</p>
                             </div>
@@ -3502,7 +3502,7 @@
                             <div class="flex-1 pb-5 min-w-0">
                                 <div class="flex items-center justify-between gap-2 mb-1">
                                     <span class="text-xs font-bold text-slate-800">${l.details || l.action || 'Aktivitas'}</span>
-                                    <span class="text-[10px] text-slate-400 font-medium whitespace-nowrap">${l.formatted_timestamp || l.created_at || ''}</span>
+                                    <span class="text-[10px] text-slate-400 font-medium whitespace-nowrap">${l.formatted_timestamp || fmtTanggalJam(l.created_at)}</span>
                                 </div>
                                 <div class="flex items-center gap-2 text-[11px] text-slate-500">
                                     <span>Aktor: <strong>${l.user_name || (l.user ? l.user.name : 'System')}</strong></span>

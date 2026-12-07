@@ -461,7 +461,7 @@
 
                 if (data.last_backup) {
                     const lastDate = new Date(data.last_backup);
-                    infoEl.textContent = lastDate.toLocaleString('id-ID');
+                    infoEl.textContent = fmtTanggalJam(lastDate);
 
                     const hoursSince = (Date.now() - lastDate.getTime()) / 3600000;
                     if (hoursSince < 6) {
@@ -488,7 +488,7 @@
                     <tr class="border-b border-slate-50 hover:bg-slate-50 transition-all">
                         <td class="py-3 pr-4 font-mono text-xs text-slate-600">${b.filename}</td>
                         <td class="py-3 pr-4 text-slate-600">${b.size_mb} MB</td>
-                        <td class="py-3 pr-4 text-slate-500">${b.created_at}</td>
+                        <td class="py-3 pr-4 text-slate-500">${fmtTanggalJam(b.created_at)}</td>
                         <td class="py-3 pr-4 text-slate-400">${b.age_hours}h ago</td>
                         <td class="py-3 text-right space-x-1">
                             <a href="/api/backups/${encodeURIComponent(b.filename)}/download" class="inline-block bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold px-3 py-1.5 rounded-lg text-xs transition-all">⬇</a>
@@ -604,7 +604,7 @@
                     <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-2.5">
                         <div>
                             <span class="font-mono text-xs text-slate-600">${f.filename}</span>
-                            <span class="text-[10px] text-slate-400 ml-2">${f.size_mb} MB · ${f.created_at}</span>
+                            <span class="text-[10px] text-slate-400 ml-2">${f.size_mb} MB · ${fmtTanggalJam(f.created_at)}</span>
                         </div>
                         <div class="flex gap-1">
                             <a href="/api/exports/${encodeURIComponent(f.filename)}/download" class="bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold px-2.5 py-1 rounded-lg text-xs transition-all">⬇</a>

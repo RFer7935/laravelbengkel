@@ -1,6 +1,6 @@
 <header class="bg-white border-b border-slate-100 px-4 sm:px-8 py-5 flex items-center justify-between gap-3 shrink-0">
     <div class="min-w-0 text-slate-600 font-semibold text-sm max-sm:text-xs leading-tight header-date-text">
-        {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d F Y') }}
+        {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d/m/Y') }}
     </div>
     <div>
         <span class="hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#006341] text-white text-[11px] font-bold tracking-wider uppercase shadow-inner">
@@ -31,8 +31,8 @@
 
     function updateHeaderDates() {
         const now = new Date();
-        const full = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        const compact = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const full = now.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + fmtTanggal(now);
+        const compact = fmtTanggal(now);
         const timeStr = now.toTimeString().substring(0, 5);
         els.forEach(el => {
             if (el.textContent.includes("|")) {

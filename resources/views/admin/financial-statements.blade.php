@@ -438,7 +438,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             const now = new Date();
             const dateEl = document.querySelector('.header-date-text');
-            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + fmtTanggal(now);
 
             // Set default date range (Asia/Jakarta timezone)
             const today = new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"}));

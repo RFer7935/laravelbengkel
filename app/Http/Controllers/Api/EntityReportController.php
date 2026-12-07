@@ -40,7 +40,7 @@ class EntityReportController extends Controller
         $rows = $this->service->flatten($this->service->mutation($filters));
         $abc = $this->service->abc($filters, $custom);
         $rows[] = [];
-        $rows[] = ['ENTITAS ABC', $filters['from'] . ' s/d ' . $filters['to']];
+        $rows[] = ['ENTITAS ABC', \App\Support\Tanggal::fmt($filters['from']) . ' s/d ' . \App\Support\Tanggal::fmt($filters['to'])];
         $rows[] = ['Kas masuk penjualan (tunai)', $abc['kas']['cash']];
         $rows[] = ['Kas masuk penjualan (bank/QRIS/debit)', $abc['kas']['bank']];
         $rows[] = ['Uang dikembalikan (retur, tunai)', $abc['kas']['refund_cash'] ?? 0];
