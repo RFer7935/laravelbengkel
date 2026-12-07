@@ -322,6 +322,9 @@ Route::middleware('auth')->prefix('api')->group(function () {
         }
     });
     Route::middleware('role:permission:module_master_data')->group(function () use ($lookups) {
+        // K105c: Hapus Semua lokasi rak (ikut filter gudang/cari); URI beda dari rack-locations/{id}.
+        Route::get('rack-locations-bulk', [\App\Http\Controllers\Api\RackLocationController::class, 'bulkSummary']);
+        Route::delete('rack-locations-bulk', [\App\Http\Controllers\Api\RackLocationController::class, 'destroyAll']);
         Route::delete('lookups/{type}', [\App\Http\Controllers\Api\LookupBulkController::class, 'destroyAll'])->whereIn('type', ['categories', 'brands', 'units']);
         foreach ($lookups as $uri => $ctl) {
             Route::apiResource($uri, '\\App\\Http\\Controllers\\Api\\' . $ctl)->except(['index', 'show']);

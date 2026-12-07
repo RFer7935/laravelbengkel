@@ -197,6 +197,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
+                                <button type="button" onclick="deleteAllRacks()" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus Semua</button>
                                 <span id="rak-total" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
                             <div class="flex flex-wrap gap-2">
@@ -1238,6 +1239,30 @@
                 `<button type="button" ${cur <= 1 ? 'disabled' : `onclick="goRakPage(${cur - 1})"`} class="${b}${cur <= 1 ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer'}">Sebelumnya</button>` +
                 `<span class="px-1 whitespace-nowrap">Hal. <b class="text-slate-700">${cur}</b> / ${last}</span>` +
                 `<button type="button" ${cur >= last ? 'disabled' : `onclick="goRakPage(${cur + 1})"`} class="${b}${cur >= last ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer'}">Berikutnya</button></div>`;
+        }
+        // K105c: Hapus Semua rak sesuai filter gudang + pencarian; harus ketik HAPUS.
+        async function deleteAllRacks() {
+            const p = new URLSearchParams();
+            if (rakQ) p.set('q', rakQ);
+            const wh = document.getElementById('rak-filter-wh');
+            if (wh && wh.value) p.set('warehouse_id', wh.value);
+            const sum = await (await fetch('/api/rack-locations-bulk?' + p, { headers: apiHeaders })).json();
+            if (!sum.racks) { showToast('Tidak ada lokasi rak untuk dihapus.', 'error'); return; }
+            const scope = (wh && wh.value ? 'gudang ' + wh.options[wh.selectedIndex].text : 'semua gudang') + (rakQ ? ' dengan pencarian "' + rakQ + '"' : '');
+            const r = await Swal.fire({
+                icon: 'warning', title: 'Hapus semua lokasi rak?',
+                html: `<b>${sum.racks}</b> lokasi rak (${escapeHtml(scope)}) akan dihapus.<br><b>${sum.products}</b> produk yang memakai rak ini akan kehilangan lokasi raknya.<br>Ketik <b>HAPUS</b> untuk melanjutkan.`,
+                input: 'text', showCancelButton: true, confirmButtonText: 'Hapus Semua', cancelButtonText: 'Batal', confirmButtonColor: '#e11d48',
+                preConfirm: v => (v || '').trim() === 'HAPUS' ? true : Swal.showValidationMessage('Ketik HAPUS persis.'),
+            });
+            if (!r.isConfirmed) return;
+            p.set('confirm', 'HAPUS');
+            const res = await fetch('/api/rack-locations-bulk?' + p, { method: 'DELETE', headers: apiHeaders });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) { showToast(json.message || 'Gagal menghapus lokasi rak.', 'error'); return; }
+            rakPage = 1;
+            await Promise.all([loadRackLocations(), loadRackTable()]);
+            showToast(json.message);
         }
         function goRakPage(n) { rakPage = n; loadRackTable(); }
         function onRakFilter() { rakPage = 1; loadRackTable(); }
