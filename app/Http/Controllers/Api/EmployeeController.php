@@ -7,9 +7,12 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -37,7 +40,7 @@ class EmployeeController extends Controller
         if (auth()->check() && auth()->user()->hasRole('pegawai')) {
             $employees = $employees->map(function ($emp) {
                 // Hide sensitive salary fields - use makeHidden which works for appended attrs too
-                $emp->makeHidden(['base_salary', 'commission_percent', 'total_kasbon', 'total_debt']);
+                $emp->makeHidden(['base_salary', 'commission_percent', 'total_kasbon', 'total_debt', 'daily_rate', 'sunday_rate', 'meal_allowance']);
                 return $emp;
             });
         }
@@ -70,11 +73,16 @@ class EmployeeController extends Controller
         $validated = $request->validate([
             'name'              => 'required|string|max:255',
             'position'          => 'required|string|max:255',
-            'base_salary'       => 'required|numeric|min:0',
+            'base_salary'       => [Rule::requiredIf(fn () => $request->input('salary_scheme') !== 'harian'), 'nullable', 'numeric', 'min:0'],
             'commission_percent'=> 'required|numeric|min:0|max:100',
             'is_active'         => 'boolean',
             'user_id'           => $this->userIdRule(),
-        ], $this->messages());
+        ] + $this->schemeRules($request), $this->messages());
+        $validated['base_salary'] ??= 0;
+        $validated['salary_scheme'] ??= 'bulanan';
+        foreach (['daily_rate', 'sunday_rate', 'meal_allowance'] as $k) {
+            $validated[$k] ??= 0;
+        }
 
         Employee::releaseTrashedUser($validated['user_id'] ?? null);
         $employee = Employee::create($validated);
@@ -90,7 +98,25 @@ class EmployeeController extends Controller
 
     private function messages(): array
     {
-        return ['user_id.unique' => 'Akun login ini sudah terhubung ke pegawai lain.'];
+        return [
+            'user_id.unique' => 'Akun login ini sudah terhubung ke pegawai lain.',
+            'daily_rate.required' => 'Tarif harian Senin-Sabtu wajib diisi untuk pegawai harian.',
+            'sunday_rate.required' => 'Tarif Minggu wajib diisi untuk pegawai harian.',
+        ];
+    }
+
+    // K105d: skema gaji. Tarif wajib hanya untuk 'harian'; pegawai bulanan tidak berubah.
+    private function schemeRules(Request $request, bool $partial = false): array
+    {
+        $harian = $request->input('salary_scheme') === 'harian';
+        $need = $partial ? 'sometimes' : ($harian ? 'required' : 'nullable');
+
+        return [
+            'salary_scheme'  => ($partial ? 'sometimes' : 'nullable') . '|in:bulanan,harian',
+            'daily_rate'     => $need . '|numeric|min:0',
+            'sunday_rate'    => $need . '|numeric|min:0',
+            'meal_allowance' => ($partial ? 'sometimes' : 'nullable') . '|numeric|min:0',
+        ];
     }
 
     public function show(Employee $employee): JsonResponse
@@ -111,10 +137,27 @@ class EmployeeController extends Controller
             'commission_percent'=> 'numeric|min:0|max:100',
             'is_active'         => 'boolean',
             'user_id'           => $this->userIdRule($employee->id),
-        ], $this->messages());
+        ] + $this->schemeRules($request, true), $this->messages());
+
+        // Pegawai harian wajib punya tarif: nilai akhir (kiriman atau yang tersimpan) tidak boleh kosong.
+        $scheme = $validated['salary_scheme'] ?? $employee->salary_scheme;
+        if ($scheme === 'harian' && ((float) ($validated['daily_rate'] ?? $employee->daily_rate) <= 0 || (float) ($validated['sunday_rate'] ?? $employee->sunday_rate) <= 0)) {
+            return response()->json(['message' => 'Tarif harian Senin-Sabtu dan tarif Minggu wajib diisi untuk pegawai harian.'], 422);
+        }
+
+        $switch = array_key_exists('is_active', $validated) && (bool) $validated['is_active'] !== (bool) $employee->is_active;
+        if ($switch && ! $validated['is_active'] && $employee->user_id && $employee->user_id === $request->user()?->id) {
+            return response()->json(['message' => 'Anda tidak bisa menonaktifkan pegawai yang terhubung ke akun Anda sendiri.'], 422);
+        }
 
         Employee::releaseTrashedUser($validated['user_id'] ?? null);
-        $employee->update($validated);
+        DB::transaction(function () use ($employee, $validated, $switch) {
+            $employee->update($validated);
+            // K105d: nonaktif/aktif ikut ke akun login; akun dan pegawai tidak pernah dihapus.
+            if ($switch && $employee->user_id) {
+                User::whereKey($employee->user_id)->update(['is_active' => (bool) $validated['is_active']]);
+            }
+        });
 
         return response()->json($employee);
     }
@@ -145,6 +188,7 @@ class EmployeeController extends Controller
     {
         $validated = $request->validate([
             'period' => 'in:weekly,monthly,yearly',
+            'status' => 'in:aktif,nonaktif,semua',
         ]);
         $period = $validated['period'] ?? 'monthly';
 
@@ -155,7 +199,11 @@ class EmployeeController extends Controller
             'yearly' => $now->copy()->startOfYear(),
         };
 
-        $employees = Employee::with('user:id,username')->where('is_active', true)->orderBy('name')->get();
+        // K105d: bawaan hanya pegawai aktif; 'nonaktif' / 'semua' untuk melihat yang sudah keluar.
+        $status = $validated['status'] ?? 'aktif';
+        $employees = Employee::with('user:id,username')
+            ->when($status !== 'semua', fn ($q) => $q->where('is_active', $status === 'aktif'))
+            ->orderBy('name')->get();
 
         $result = $employees->map(function ($emp) use ($dateFrom, $period) {
             $attendances = $emp->attendances()
@@ -183,6 +231,10 @@ class EmployeeController extends Controller
                 'name'              => $emp->name,
                 'position'          => $emp->position,
                 'base_salary'       => (float) $emp->base_salary,
+                'salary_scheme'     => $emp->salary_scheme,
+                'daily_rate'        => (float) $emp->daily_rate,
+                'sunday_rate'       => (float) $emp->sunday_rate,
+                'meal_allowance'    => (float) $emp->meal_allowance,
                 'commission_percent'=> (float) $emp->commission_percent,
                 'is_active'         => $emp->is_active,
                 'user_id'           => $emp->user_id,

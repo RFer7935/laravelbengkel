@@ -198,9 +198,17 @@
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
         }
 
+        // K105d: tanggal hari ini (WIB) dan apakah Minggu: pegawai harian punya pilihan gaji Minggu.
+        function todayJakarta() {
+            return new Date(Date.now() + (7 * 60 * 60 * 1000)).toISOString().split('T')[0];
+        }
+        const todayIsSunday = new Date(todayJakarta() + 'T00:00:00').getDay() === 0;
+
         function setStatus(employeeId, status) {
             const row = document.querySelector(`[data-id="${employeeId}"]`);
             if (!row) return;
+            const extra = document.getElementById(`harian-extra-${employeeId}`);
+            if (extra) extra.classList.toggle('hidden', status !== 'Hadir');
             const buttons = row.querySelectorAll('.status-btn');
             buttons.forEach(btn => {
                 const bs = btn.getAttribute('data-status');
@@ -249,11 +257,25 @@
                         <span class="text-xs text-slate-400 block mt-0.5">${emp.position || ''}</span>
                     </div>
                 </div>
+                <div class="flex flex-col gap-2 sm:items-end">
                  <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl w-fit">
                     ${['Hadir','Izin','Sakit','Alfa'].map(s => `
                         <button onclick="window.setStatus(${emp.id}, '${s}')" class="status-btn px-3 py-1.5 max-lg:min-h-8 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all" data-status="${s}">${s}</button>
                     `).join('')}
                     <span id="status-label-${emp.id}" class="text-[10px] font-semibold text-slate-400">Belum diisi</span>
+                </div>
+                ${emp.salary_scheme === 'harian' ? `
+                <div id="harian-extra-${emp.id}" class="hidden flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="meal-${emp.id}" class="w-4 h-4 rounded border-slate-300">
+                        <span>Ambil uang makan (${formatRp(emp.meal_allowance)})</span>
+                    </label>
+                    ${todayIsSunday ? `
+                    <select id="sunpay-${emp.id}" aria-label="Gaji Minggu ${emp.name}" class="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs">
+                        <option value="rekap">Gaji Minggu: masuk rekap</option>
+                        <option value="tunai">Gaji Minggu: dibayar tunai</option>
+                    </select>` : ''}
+                </div>` : ''}
                 </div>
             `;
             return div;
@@ -282,7 +304,7 @@
 
         async function loadEmployees() {
             try {
-                const res = await fetch('/api/employees');
+                const res = await fetch('/api/employees?is_active=1');
                 employees = await res.json();
                 const list = document.getElementById('attendance-list');
                 list.innerHTML = '';
@@ -322,6 +344,10 @@
                     data.forEach(a => {
                         if (a.employee_id) {
                             window.setStatus(a.employee_id, a.status);
+                            const meal = document.getElementById(`meal-${a.employee_id}`);
+                            if (meal) meal.checked = !!a.meal_taken;
+                            const sun = document.getElementById(`sunpay-${a.employee_id}`);
+                            if (sun && a.sunday_pay_mode) sun.value = a.sunday_pay_mode;
                         }
                     });
                 } else {
@@ -432,7 +458,15 @@
                     return;
                 }
                 const status = active.getAttribute('data-status');
-                records.push({ employee_id: eid, status });
+                const rec = { employee_id: eid, status };
+                // pegawai harian yang hadir: uang makan + (Minggu) cara bayar gaji
+                const meal = document.getElementById(`meal-${eid}`);
+                if (meal) {
+                    rec.meal_taken = status === 'Hadir' && meal.checked;
+                    const sun = document.getElementById(`sunpay-${eid}`);
+                    if (sun && status === 'Hadir') rec.sunday_pay_mode = sun.value;
+                }
+                records.push(rec);
             });
 
             // Use local Jakarta date (Asia/Jakarta, UTC+7) — toISOString uses UTC which

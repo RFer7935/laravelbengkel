@@ -442,9 +442,9 @@ class ExportController extends Controller
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Payroll');
 
-        $headers = ['No', 'Periode', 'Pegawai', 'Gaji Pokok', 'Komisi', 'Potongan Kasbon', 'Potongan Hutang', 'Net Salary', 'Status'];
+        $headers = ['No', 'Periode', 'Pegawai', 'Gaji Pokok', 'Komisi', 'Potongan Kasbon', 'Potongan Hutang', 'Net Salary', 'Status', 'Potongan Uang Makan'];
         $sheet->fromArray($headers, null, 'A1');
-        $this->applyHeaderStyle($sheet, 'A1:I1');
+        $this->applyHeaderStyle($sheet, 'A1:J1');
 
         $payrolls = Payroll::with('employee')->orderByDesc('period_month')->get();
 
@@ -454,12 +454,12 @@ class ExportController extends Controller
                 $i + 1, $p->period_month, $p->employee?->name ?? '-',
                 $p->base_salary, $p->commission_amount,
                 $p->kasbon_deduction, $p->debt_deduction, $p->net_salary,
-                $p->status ?? '-',
+                $p->status ?? '-', $p->meal_deduction,
             ], null, "A{$row}");
             $row++;
         }
 
-        foreach (range('A', 'I') as $col) {
+        foreach (range('A', 'J') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }

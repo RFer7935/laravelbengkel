@@ -26,6 +26,8 @@ class Payroll extends Model
         'paid_by',
         'payer_entity_id',
         'payer_auto_pool',
+        'meal_deduction',
+        'daily_breakdown',
     ];
 
     protected $casts = [
@@ -37,6 +39,8 @@ class Payroll extends Model
         'pph21_amount' => 'decimal:2',
         'bonus' => 'decimal:2',
         'paid_at' => 'datetime',
+        'meal_deduction' => 'decimal:2',
+        'daily_breakdown' => 'array',
     ];
 
     public function employee(): BelongsTo
