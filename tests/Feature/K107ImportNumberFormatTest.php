@@ -74,6 +74,8 @@ class K107ImportNumberFormatTest extends TestCase
     {
         $product = Product::create([
             'sku' => 'OP-1', 'name' => 'Item Opname', 'base_unit_id' => Unit::first()->id,
+            'category_id' => \App\Models\Category::firstOrCreate(['name' => 'Sparepart'])->id,
+            'brand_id' => \App\Models\Brand::firstOrCreate(['name' => 'Honda'])->id,
             'product_type' => 'product', 'price_tier_1' => 1000,
         ]);
         $book = new Spreadsheet();
