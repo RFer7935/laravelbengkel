@@ -584,7 +584,7 @@
                 const res = await fetch('/api/employees/summary?period=' + currentPeriod + '&status=' + document.getElementById('emp-status-filter').value, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal');
                 const data = await res.json();
-                document.getElementById('period-label').textContent = 'sejak ' + data.date_from;
+                document.getElementById('period-label').textContent = 'sejak ' + fmtTanggal(data.date_from);
                 renderTable(data.employees);
             } catch (err) {
                 showToast('Gagal muat data: ' + err.message);

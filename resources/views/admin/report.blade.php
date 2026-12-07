@@ -823,6 +823,13 @@
         }
 
         // ══════════ Sales Recap (M9-4) ══════════
+        // day: YYYY-MM-DD -> dd/mm/yyyy; month: YYYY-MM -> nama bulan; week ("Week 2026-49") apa adanya.
+        function recapPeriodLabel(p, group) {
+            if (group === 'day') return fmtTanggal(p);
+            const m = group === 'month' && /^(\d{4})-(\d{2})$/.exec(String(p));
+            return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : p;
+        }
+
         async function loadSalesRecap() {
             const tbody = document.getElementById('sales-recap-body');
             if (!tbody) return;
@@ -850,7 +857,7 @@
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/50 transition-colors';
                     tr.innerHTML = `
-                        <td class="px-6 py-3 font-mono text-xs text-slate-500">${r.period}</td>
+                        <td class="px-6 py-3 font-mono text-xs text-slate-500">${recapPeriodLabel(r.period, group)}</td>
                         <td class="px-6 py-3 text-right">${r.transactions}</td>
                         <td class="px-6 py-3 text-right">${formatRp(r.gross)}</td>
                         <td class="px-6 py-3 text-right text-slate-600">-${formatRp(r.discount)}</td>
