@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Debt;
 use App\Models\Entity;
 use App\Models\JournalEntry;
@@ -31,7 +32,14 @@ use App\Exceptions\JournalException;
  *         Cr 1-1230 PIUTANG KARYAWAN = kasbon_deduction + debt_deduction (if > 0)
  *         Cr 2-4130 HUTANG PPh 21   = pph21_amount (if > 0)
  *
- * Invarian: base + commission + bonus = net + (kasbon_deduction + debt_deduction + pph21_amount).
+ * - K105d: payroll pegawai harian: base_salary = upah harian (Sen-Sab + Minggu rekap); uang makan yang sudah diambil
+ *   (meal_deduction) ikut melunasi 1-1230 seperti kasbon.
+ *
+ * - K105d: absensi pegawai harian (AttendancePayService):
+ *     Minggu dibayar tunai : Dr 6-3001 BIAYA GAJI / Cr 1-1110 KAS KECIL   (reference_type attendance_sunday)
+ *     uang makan diambil   : Dr 1-1230 PIUTANG KARYAWAN / Cr 1-1110 KAS KECIL (reference_type attendance_meal)
+ *
+ * Invarian: base + commission + bonus = net + (kasbon_deduction + debt_deduction + meal_deduction + pph21_amount).
  * Idempoten: satu referensi hanya boleh punya SATU jurnal.
  *
  * @package App\Services
@@ -79,6 +87,29 @@ class PayrollJournalService
             'Kas keluar kasbon ' . $this->kasbonLabel($kasbon), $i++);
 
         return $this->journalService->createEntry($entry, $lines);
+    }
+
+    /**
+     * K105d: kas keluar saat absensi pegawai harian (gaji Minggu tunai atau uang makan), di ABC seperti kasbon.
+     *
+     * @throws JournalException
+     */
+    public function forAttendanceCash(Attendance $att, string $referenceType, float $amount, string $debitCode, string $label): JournalEntry
+    {
+        $entry = [
+            'entity_id'      => Entity::abc()->id,
+            'reference_type' => $referenceType,
+            'reference_id'   => $att->id,
+            'entry_date'     => $this->formatDate($att->date),
+            'posting_period' => $this->postingPeriodFrom($att->date),
+            'description'    => $label . ' absensi ID ' . $att->id,
+            'created_by'     => auth()->id(),
+        ];
+
+        return $this->journalService->createEntry($entry, [
+            $this->dLine($debitCode, $amount, $label . ' absensi ID ' . $att->id, 1),
+            $this->cLine('1-1110', $amount, 'Kas keluar ' . strtolower($label) . ' absensi ID ' . $att->id, 2),
+        ]);
     }
 
     /**
@@ -213,6 +244,7 @@ class PayrollJournalService
         $debtDed       = (float) $payroll->debt_deduction;
         $pph21Amount   = (float) $payroll->pph21_amount;
         $bonus         = (float) $payroll->bonus;
+        $mealDed       = (float) $payroll->meal_deduction;
 
         // entry_date = paid_at date
         $paidAt = $payroll->paid_at;
@@ -232,9 +264,11 @@ class PayrollJournalService
         $lines = [];
         $i = 1;
 
-        // Dr: Biaya Gaji Pegawai
-        $lines[] = $this->dLine('6-3001', $baseSalary,
-            'Gaji pokok ' . $this->payrollLabel($payroll), $i++);
+        // Dr: Biaya Gaji Pegawai (pegawai harian tanpa hari hadir bisa bernilai 0)
+        if ($baseSalary > 0) {
+            $lines[] = $this->dLine('6-3001', $baseSalary,
+                'Gaji pokok ' . $this->payrollLabel($payroll), $i++);
+        }
 
         // Dr: Biaya Komisi (hanya jika > 0)
         if ($commission > 0) {
@@ -259,8 +293,8 @@ class PayrollJournalService
                 'Net gaji ' . $this->payrollLabel($payroll), $i++);
         }
 
-        // Cr: Piutang Karyawan = kasbon_deduction + debt_deduction (hanya jika > 0)
-        $totalDeduction = $kasbonDed + $debtDed;
+        // Cr: Piutang Karyawan = kasbon_deduction + debt_deduction + uang makan harian (hanya jika > 0)
+        $totalDeduction = $kasbonDed + $debtDed + $mealDed;
         if ($totalDeduction > 0) {
             $memo = [];
             if ($kasbonDed > 0) {
@@ -269,8 +303,11 @@ class PayrollJournalService
             if ($debtDed > 0) {
                 $memo[] = 'hutang ' . $debtDed;
             }
+            if ($mealDed > 0) {
+                $memo[] = 'uang makan ' . $mealDed;
+            }
             $lines[] = $this->cLine('1-1230', $totalDeduction,
-                'Pokok kasbon/hutang ' . $this->payrollLabel($payroll) . ' (' . implode(', ', $memo) . ')', $i++);
+                'Pokok kasbon/hutang/uang makan ' . $this->payrollLabel($payroll) . ' (' . implode(', ', $memo) . ')', $i++);
         }
 
         // Cr: HUTANG PPh 21 (hanya jika > 0)

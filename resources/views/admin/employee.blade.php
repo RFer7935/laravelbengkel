@@ -45,12 +45,19 @@
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                         <div class="flex flex-wrap gap-3 justify-between items-center mb-6">
                             <h3 class="text-lg font-bold text-slate-800">Daftar Staf Bengkel</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                            <select id="emp-status-filter" onchange="loadSummary(currentPeriod)" aria-label="Filter status pegawai" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600">
+                                <option value="aktif" selected>Aktif</option>
+                                <option value="nonaktif">Nonaktif</option>
+                                <option value="semua">Semua</option>
+                            </select>
                             <button onclick="toggleEmployeeForm()" class="bg-[#12A26A] hover:bg-[#0e7d51] text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                 </svg>
                                 <span>Tambah Pegawai</span>
                             </button>
+                            </div>
                         </div>
 
                         <!-- Add Employee Form (Collapsible) -->
@@ -72,8 +79,29 @@
                                     </select>
                                 </div>
                                 <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Skema Gaji</label>
+                                    <select id="emp-scheme" onchange="toggleSchemeFields()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                        <option value="bulanan">Bulanan (gaji pokok)</option>
+                                        <option value="harian">Harian (tarif per hari)</option>
+                                    </select>
+                                </div>
+                                <div id="emp-monthly-field">
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gaji Pokok (Rp)</label>
                                     <input type="text" inputmode="numeric" data-rupiah id="emp-salary" placeholder="Contoh: 3000000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                </div>
+                                <div id="emp-harian-fields" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tarif Senin-Sabtu (Rp/hari)</label>
+                                        <input type="text" inputmode="numeric" data-rupiah id="emp-daily" placeholder="Contoh: 100000" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tarif Minggu (Rp/hari)</label>
+                                        <input type="text" inputmode="numeric" data-rupiah id="emp-sunday" placeholder="Contoh: 130000" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Uang Makan (Rp/hari)</label>
+                                        <input type="text" inputmode="numeric" data-rupiah id="emp-meal" placeholder="Contoh: 15000" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    </div>
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Komisi Jasa (%)</label>
@@ -152,6 +180,7 @@
                                     <span class="text-slate-400 font-semibold">Gaji Pokok:</span>
                                     <span id="calc-base" class="text-slate-800 font-bold">Rp 0</span>
                                 </div>
+                                <div id="calc-daily-detail" class="hidden space-y-1 pl-3 text-[11px] text-slate-500"></div>
                                 <div class="flex justify-between">
                                     <span class="text-slate-400 font-semibold">Komisi Servis:</span>
                                     <span id="calc-commission" class="text-emerald-600 font-bold">Rp 0</span>
@@ -167,6 +196,10 @@
                                   <div class="flex justify-between">
                                       <span class="text-slate-400 font-semibold">Potongan Cicilan Utang:</span>
                                       <span id="calc-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                                  </div>
+                                  <div id="calc-meal-row" class="hidden flex justify-between">
+                                      <span class="text-slate-400 font-semibold">Potongan Uang Makan:</span>
+                                      <span id="calc-meal" class="text-rose-500 font-bold">-Rp 0</span>
                                   </div>
                                   <div id="pph21-switch-row" class="flex justify-between items-center pt-2">
                                       <label class="flex items-center gap-2 text-slate-400 font-semibold">
@@ -374,6 +407,7 @@
                             <span class="text-slate-500">Gaji Pokok (Base Salary)</span>
                             <span id="modal-base-salary" class="text-slate-700 font-bold">Rp 0</span>
                         </div>
+                        <div id="modal-daily-detail" class="hidden space-y-1 pl-3 text-[11px] text-slate-500"></div>
                         <div class="flex justify-between">
                             <span class="text-slate-500">Komisi Servis & Jasa</span>
                             <span id="modal-commission" class="text-emerald-600 font-bold">Rp 0</span>
@@ -395,6 +429,10 @@
                           <div class="flex justify-between">
                               <span class="text-slate-500">Potongan Cicilan Utang</span>
                               <span id="modal-debt" class="text-rose-500 font-bold">-Rp 0</span>
+                          </div>
+                          <div id="modal-meal-row" class="hidden flex justify-between">
+                              <span class="text-slate-500">Potongan Uang Makan Diambil</span>
+                              <span id="modal-meal" class="text-rose-500 font-bold">-Rp 0</span>
                           </div>
                           <div id="modal-pph21-row" class="hidden flex justify-between">
                               <span class="text-slate-500">Potongan PPh 21</span>
@@ -543,7 +581,7 @@
             }
 
             try {
-                const res = await fetch('/api/employees/summary?period=' + currentPeriod, { headers: csrfHeaders() });
+                const res = await fetch('/api/employees/summary?period=' + currentPeriod + '&status=' + document.getElementById('emp-status-filter').value, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal');
                 const data = await res.json();
                 document.getElementById('period-label').textContent = 'sejak ' + data.date_from;
@@ -614,8 +652,14 @@
                 const alfoColor = att.Alfa > 0 ? 'text-rose-500' : 'text-slate-300';
                 const attendansCompact = `<span class="${hadirColor}">H ${att.Hadir}</span> · <span class="${izinColor}">I ${att.Izin}</span> · <span class="${sakitColor}">S ${att.Sakit}</span> · <span class="${alfoColor}">A ${att.Alfa}</span>`;
 
+                const harian = emp.salary_scheme === 'harian';
+                const inactive = emp.is_active === false || emp.is_active === 0;
+                // pegawai harian: tarif tampil sebagai teks (diubah lewat "Atur Gaji"), bukan sel gaji bulanan yang bisa diedit
+                const salaryCell = harian
+                    ? `<td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold">Harian ${formatRp(emp.daily_rate)}<span class="block text-[10px] text-slate-400 font-normal">Minggu ${formatRp(emp.sunday_rate)} · makan ${formatRp(emp.meal_allowance)}</span></td>`
+                    : `<td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>`;
                 const tr = document.createElement('tr');
-                tr.className = "hover:bg-slate-50/30 transition-colors cursor-pointer";
+                tr.className = "hover:bg-slate-50/30 transition-colors cursor-pointer" + (inactive ? ' opacity-60' : '');
                 tr.dataset.empId = emp.id;
                 tr.dataset.id = emp.id;
                 tr.onclick = (e) => {
@@ -628,13 +672,18 @@
                     <td class="px-2 py-3 text-slate-800 font-semibold text-sm min-w-0 truncate" data-field="name">${emp.name}</td>
                     <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="position">${emp.position}</td>
                     <td class="px-2 py-3 text-slate-500 text-xs min-w-0 truncate" data-field="user_id" data-value="${emp.user_id ?? ''}">${emp.username ? escapeHtml(emp.username) : '<span class="text-slate-300">-</span>'}</td>
-                    <td class="px-2 py-3 text-right text-slate-800 text-xs font-semibold" data-field="base_salary" data-value="${emp.base_salary}">${formatRp(emp.base_salary)}</td>
+                    ${salaryCell}
                     <td class="px-2 py-3 text-center text-emerald-600 font-bold text-xs" data-field="commission_percent" data-value="${emp.commission_percent}">${emp.commission_percent}%</td>
                     <td class="px-2 py-3 text-center text-xs font-bold whitespace-nowrap min-w-[160px]">${attendansCompact}</td>
                     <td class="px-2 py-3 text-center text-xs">${kasbonBadge}</td>
                     <td class="px-2 py-3 text-right text-xs">${lastPay}</td>
-                    <td class="px-2 py-3 text-center text-xs whitespace-nowrap min-w-[80px] employee-row-actions">
-                        <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>
+                    <td class="px-2 py-3 text-center text-xs min-w-[80px] employee-row-actions">
+                        ${inactive ? '<span class="block mb-1 text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 w-fit mx-auto">Nonaktif</span>' : ''}
+                        <div class="flex flex-wrap justify-center gap-x-2 gap-y-1">
+                            <button onclick="event.stopPropagation(); openSalaryEditor(${emp.id})" class="text-emerald-700 hover:underline max-lg:min-h-8 max-lg:px-2">Atur Gaji</button>
+                            <button onclick="event.stopPropagation(); setEmployeeActive(${emp.id}, ${inactive ? 'true' : 'false'})" class="${inactive ? 'text-emerald-600' : 'text-amber-600'} hover:underline max-lg:min-h-8 max-lg:px-2">${inactive ? 'Aktifkan Kembali' : 'Nonaktifkan'}</button>
+                            <button onclick="event.stopPropagation(); deleteEmployee(${emp.id})" class="text-rose-500 hover:text-rose-700 hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>
+                        </div>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -744,15 +793,23 @@
             e.preventDefault();
             const name = document.getElementById('emp-name').value.trim();
             const position = document.getElementById('emp-role').value;
-            const base_salary = parseInt(document.getElementById('emp-salary').value);
+            const salary_scheme = document.getElementById('emp-scheme').value;
+            const harian = salary_scheme === 'harian';
+            const base_salary = harian ? 0 : parseInt(document.getElementById('emp-salary').value);
             const commission_percent = parseInt(document.getElementById('emp-commission').value);
             const user_id = document.getElementById('emp-user').value || null;
+            const rates = harian ? {
+                daily_rate: parseInt(document.getElementById('emp-daily').value) || 0,
+                sunday_rate: parseInt(document.getElementById('emp-sunday').value) || 0,
+                meal_allowance: parseInt(document.getElementById('emp-meal').value) || 0,
+            } : {};
             if (!name || isNaN(base_salary) || isNaN(commission_percent)) return;
+            if (harian && (!rates.daily_rate || !rates.sunday_rate)) { showToast('Isi tarif Senin-Sabtu dan tarif Minggu.'); return; }
             try {
                 const res = await fetch('/api/employees', {
                     method: 'POST',
                     headers: csrfHeaders(),
-                    body: JSON.stringify({ name, position, base_salary, commission_percent, user_id, is_active: true })
+                    body: JSON.stringify({ name, position, base_salary, commission_percent, user_id, is_active: true, salary_scheme, ...rates })
                 });
                 if (!res.ok) {
                     const errData = await res.json();
@@ -762,6 +819,9 @@
                 document.getElementById('emp-name').value = '';
                 document.getElementById('emp-salary').value = '';
                 document.getElementById('emp-commission').value = '';
+                ['emp-daily', 'emp-sunday', 'emp-meal'].forEach(id => { document.getElementById(id).value = ''; });
+                document.getElementById('emp-scheme').value = 'bulanan';
+                toggleSchemeFields();
                 toggleEmployeeForm();
                 loadUsersForLink();
                 loadSummary(currentPeriod);
@@ -769,6 +829,121 @@
                 showToast('Gagal: ' + err.message);
             }
         };
+
+        // ========== Skema gaji (K105d) ==========
+        window.toggleSchemeFields = function() {
+            const harian = document.getElementById('emp-scheme').value === 'harian';
+            document.getElementById('emp-harian-fields').classList.toggle('hidden', !harian);
+            document.getElementById('emp-monthly-field').classList.toggle('hidden', harian);
+            document.getElementById('emp-salary').required = !harian;
+        };
+
+        // Atur skema + tarif pegawai yang sudah ada (Bulanan / Harian).
+        window.openSalaryEditor = async function(id) {
+            const emp = employeesData[id];
+            if (!emp) return;
+            const inp = 'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-700';
+            const r = await Swal.fire({
+                title: 'Atur Gaji ' + escapeHtml(emp.name),
+                html: `<div class="text-left space-y-3 text-xs">
+                    <label class="block font-semibold text-slate-500">Skema Gaji
+                        <select id="sw-scheme" class="${inp} mt-1"><option value="bulanan">Bulanan (gaji pokok)</option><option value="harian">Harian (tarif per hari)</option></select></label>
+                    <div id="sw-monthly"><label class="block font-semibold text-slate-500">Gaji Pokok (Rp)
+                        <input type="text" inputmode="numeric" data-rupiah id="sw-base" class="${inp} mt-1"></label></div>
+                    <div id="sw-harian" class="space-y-3 hidden">
+                        <label class="block font-semibold text-slate-500">Tarif Senin-Sabtu (Rp/hari)
+                            <input type="text" inputmode="numeric" data-rupiah id="sw-daily" class="${inp} mt-1"></label>
+                        <label class="block font-semibold text-slate-500">Tarif Minggu (Rp/hari)
+                            <input type="text" inputmode="numeric" data-rupiah id="sw-sunday" class="${inp} mt-1"></label>
+                        <label class="block font-semibold text-slate-500">Uang Makan (Rp/hari)
+                            <input type="text" inputmode="numeric" data-rupiah id="sw-meal" class="${inp} mt-1"></label>
+                    </div></div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#12A26A',
+                didOpen: () => {
+                    const sel = document.getElementById('sw-scheme');
+                    const sync = () => {
+                        const h = sel.value === 'harian';
+                        document.getElementById('sw-harian').classList.toggle('hidden', !h);
+                        document.getElementById('sw-monthly').classList.toggle('hidden', h);
+                    };
+                    sel.value = emp.salary_scheme === 'harian' ? 'harian' : 'bulanan';
+                    document.getElementById('sw-base').value = Math.round(emp.base_salary || 0);
+                    document.getElementById('sw-daily').value = Math.round(emp.daily_rate || 0);
+                    document.getElementById('sw-sunday').value = Math.round(emp.sunday_rate || 0);
+                    document.getElementById('sw-meal').value = Math.round(emp.meal_allowance || 0);
+                    sel.onchange = sync;
+                    sync();
+                },
+                preConfirm: () => {
+                    const harian = document.getElementById('sw-scheme').value === 'harian';
+                    const num = (i) => parseInt(document.getElementById(i).value) || 0;
+                    if (harian && (!num('sw-daily') || !num('sw-sunday'))) {
+                        Swal.showValidationMessage('Isi tarif Senin-Sabtu dan tarif Minggu.');
+                        return false;
+                    }
+                    return harian
+                        ? { salary_scheme: 'harian', daily_rate: num('sw-daily'), sunday_rate: num('sw-sunday'), meal_allowance: num('sw-meal') }
+                        : { salary_scheme: 'bulanan', base_salary: num('sw-base') };
+                },
+            });
+            if (!r.isConfirmed) return;
+            try {
+                const res = await fetch(`/api/employees/${id}`, { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify(r.value) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || Object.values(data.errors || {}).flat().join(', '));
+                showToast('Skema gaji disimpan.');
+                loadSummary(currentPeriod);
+            } catch (err) {
+                showToast('Gagal: ' + err.message);
+            }
+        };
+
+        // Nonaktifkan / aktifkan kembali pegawai (data & riwayat tetap; akun login ikut).
+        window.setEmployeeActive = async function(id, active) {
+            const emp = employeesData[id];
+            const name = emp ? emp.name : 'pegawai ini';
+            const ok = active
+                ? await SwalConfirm('Aktifkan Kembali?', `${name} akan muncul lagi di absensi dan pilihan montir, dan akun loginnya diaktifkan kembali.`, 'question', 'Aktifkan')
+                : await SwalConfirm('Nonaktifkan Pegawai?', `${name} tidak akan muncul lagi di absensi dan pilihan montir, dan akun loginnya ikut dinonaktifkan. Data dan riwayat (bon, komisi, gaji) tetap tersimpan.`, 'warning', 'Nonaktifkan', true);
+            if (!ok) return;
+            try {
+                const res = await fetch(`/api/employees/${id}`, { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify({ is_active: active }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || Object.values(data.errors || {}).flat().join(', '));
+                showToast(active ? `${name} diaktifkan kembali.` : `${name} dinonaktifkan.`);
+                loadUsersForLink();
+                loadSummary(currentPeriod);
+                loadAttendanceEmployees();
+                loadAttendanceCalendar();
+            } catch (err) {
+                showToast('Gagal: ' + err.message);
+            }
+        };
+
+        // Rincian gaji harian + potongan uang makan; prefix 'calc' = kalkulator, 'modal' = slip.
+        function dailyDetailHtml(b) {
+            if (!b) return '';
+            const row = (label, days, amount, cls) => {
+                const d = Number(days) || 0, a = Number(amount) || 0;
+                const rate = d > 0 ? ` x ${formatRp(a / d)}` : '';
+                return `<div class="flex justify-between ${cls || ''}"><span>${label}: ${d} hari${rate}</span><span>${formatRp(a)}</span></div>`;
+            };
+            return row('Hari biasa (Sen-Sab)', b.weekday_days, b.weekday_amount)
+                + row('Minggu masuk rekap', b.sunday_rekap_days, b.sunday_rekap_amount)
+                + row('Minggu dibayar tunai (sudah dibayar, info)', b.sunday_tunai_days, b.sunday_tunai_amount, 'italic text-slate-400')
+                + `<div class="flex justify-between"><span>Uang makan diambil: ${Number(b.meal_days) || 0} hari</span><span>${formatRp(b.meal_deduction)}</span></div>`;
+        }
+        function paintDaily(prefix, d) {
+            const box = document.getElementById(prefix + '-daily-detail');
+            box.innerHTML = dailyDetailHtml(d.daily_breakdown);
+            box.classList.toggle('hidden', !d.daily_breakdown);
+            const meal = parseFloat(d.meal_deduction) || 0;
+            document.getElementById(prefix + '-meal').innerText = meal > 0 ? `-${formatRp(meal)}` : 'Rp 0';
+            document.getElementById(prefix + '-meal-row').classList.toggle('hidden', !(meal > 0));
+        }
 
         // ========== Delete Employee ==========
         window.deleteEmployee = async function(id) {
@@ -857,6 +1032,7 @@ window.loadPayrollStats = async function() {
                 document.getElementById('calc-commission').innerText = formatRp(data.commission_amount);
                  document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
                  document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 paintDaily('calc', data);
                  // Show PPh 21 deduction row if amount present
                  const pph21Row = document.getElementById('pph21-deduction-row');
                  const pph21Cell = document.getElementById('calc-pph21');
@@ -905,7 +1081,7 @@ window.loadPayrollStats = async function() {
             const emp = employeesData[empId];
             if (!emp) return;
             document.getElementById('timeline-emp-name').textContent = emp.name;
-            document.getElementById('timeline-emp-role').textContent = emp.position + ' • Gaji Pokok ' + formatRp(emp.base_salary);
+            document.getElementById('timeline-emp-role').textContent = emp.position + (emp.salary_scheme === 'harian' ? ' • Harian ' + formatRp(emp.daily_rate) + ' (Minggu ' + formatRp(emp.sunday_rate) + ')' : ' • Gaji Pokok ' + formatRp(emp.base_salary));
             document.getElementById('timeline-modal').classList.remove('hidden');
 
             const container = document.getElementById('timeline-content');
@@ -1009,6 +1185,7 @@ window.openSlipModal = async function() {
                  document.getElementById('modal-commission').innerText = formatRp(data.commission_amount);
                  document.getElementById('modal-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
                  document.getElementById('modal-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                 paintDaily('modal', data);
                  setSlipBonus(data.bonus);
                  document.getElementById('modal-net-salary').innerText = formatRp(data.net_salary);
                  document.getElementById('modal-emp-sign').innerText = emp.name;
@@ -1111,6 +1288,7 @@ window.openSlipModal = async function() {
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
                 document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                paintDaily('modal', payroll);
                 setSlipBonus(parseFloat(payroll.bonus));
                 document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
                 if (payroll.employee) {
@@ -1179,6 +1357,7 @@ window.openSlipModal = async function() {
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
                 document.getElementById('modal-debt').innerText = payroll.debt_deduction > 0 ? `-${formatRp(payroll.debt_deduction)}` : "Rp 0";
+                paintDaily('modal', payroll);
                 setSlipBonus(parseFloat(payroll.bonus));
                 document.getElementById('modal-net-salary').innerText = formatRp(payroll.net_salary);
                 if (payroll.employee) {
@@ -1501,6 +1680,8 @@ window.openSlipModal = async function() {
         // ========== Attendance Calendar ==========
         let attendanceCurrentMonth = new Date();
         let attendanceExtras = { kasbons: [], payday: null };
+        let attendanceEmployees = {};
+        let attendanceMapCache = {};
 
         async function savePayday() {
             const v = document.getElementById('payday-input').value;
@@ -1519,8 +1700,10 @@ window.openSlipModal = async function() {
             try {
                 const res = await fetch('/api/employees?is_active=1', { headers: csrfHeaders() });
                 const employees = await res.json();
+                attendanceEmployees = {};
                 select.innerHTML = '<option value="">Semua Pegawai</option>';
                 employees.forEach(e => {
+                    attendanceEmployees[e.id] = e;
                     const opt = document.createElement('option');
                     opt.value = e.id;
                     opt.textContent = `${e.name} (${e.position})`;
@@ -1566,6 +1749,7 @@ window.openSlipModal = async function() {
             const grid = document.getElementById('attendance-calendar-days');
             const label = document.getElementById('calendar-month-year');
 
+            attendanceMapCache = attendanceMap;
             const now = attendanceCurrentMonth;
             const year = now.getFullYear();
             const month = now.getMonth();
@@ -1614,11 +1798,71 @@ window.openSlipModal = async function() {
                 const tip = [kb.length ? 'Kasbon: ' + kbTip : '', isPayday ? 'Tanggal gajian' : ''].filter(Boolean).join(' | ');
                 const ring = isPayday ? ' ring-2 ring-inset ring-sky-500' : '';
                 const dot = kb.length ? `<span class="absolute bottom-0 inset-x-0 flex items-center justify-center gap-0.5 text-[7px] leading-none pb-0.5 font-bold text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${kbTotal >= 1000 ? Math.round(kbTotal / 1000) + 'rb' : kbTotal}</span>` : '';
-                html += `<div class="${bg}${ring} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${escapeHtml(tip)}" onclick="showToast(this.title)"` : ''}><span class="absolute top-0.5 text-[7px]">${statusText}</span>${isPayday ? '<span class="absolute top-0.5 right-1 text-[7px] font-bold text-sky-600">Gaji</span>' : ''}<span class="${kb.length ? '-mt-1.5' : 'self-end pb-0.5'}">${d}</span>${dot}</div>`;
+                html += `<div class="${bg}${ring} border-b border-slate-50 aspect-square flex items-center justify-center cursor-pointer transition-colors relative" ${tip ? `title="${escapeHtml(tip)}"` : ''} ${document.getElementById('attendance-emp-select').value ? `onclick="editAttendanceDay('${dateStr}')"` : (tip ? 'onclick="showToast(this.title)"' : '')}><span class="absolute top-0.5 text-[7px]">${statusText}</span>${isPayday ? '<span class="absolute top-0.5 right-1 text-[7px] font-bold text-sky-600">Gaji</span>' : ''}<span class="${kb.length ? '-mt-1.5' : 'self-end pb-0.5'}">${d}</span>${dot}</div>`;
             }
 
             grid.innerHTML = html;
         }
+
+        // K105d: ubah/hapus absensi satu pegawai dari kalender (pilih pegawai dulu); pegawai harian: uang makan + gaji Minggu.
+        window.editAttendanceDay = async function(dateStr) {
+            const empId = document.getElementById('attendance-emp-select').value;
+            const emp = attendanceEmployees[empId];
+            if (!emp) return;
+            const rec = attendanceMapCache[dateStr];
+            const harian = emp.salary_scheme === 'harian';
+            const sunday = new Date(dateStr + 'T00:00:00').getDay() === 0;
+            const f = 'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 mt-1';
+            const r = await Swal.fire({
+                title: escapeHtml(emp.name) + ' - ' + dateStr,
+                html: `<div class="text-left space-y-3 text-xs">
+                    <label class="block font-semibold text-slate-500">Status
+                        <select id="sw-att-status" class="${f}">${['Hadir', 'Izin', 'Sakit', 'Alfa'].map(x => `<option>${x}</option>`).join('')}</select></label>
+                    ${harian ? `<label id="sw-att-meal-wrap" class="flex items-center gap-2 font-semibold text-slate-600"><input type="checkbox" id="sw-att-meal"> Ambil uang makan (${formatRp(emp.meal_allowance)}, dipotong saat gajian)</label>` : ''}
+                    ${harian && sunday ? `<label id="sw-att-sun-wrap" class="block font-semibold text-slate-500">Gaji Minggu
+                        <select id="sw-att-sun" class="${f}"><option value="rekap">Masuk rekap (dibayar saat gajian)</option><option value="tunai">Dibayar tunai hari ini</option></select></label>` : ''}
+                </div>`,
+                showCancelButton: true,
+                showDenyButton: !!rec,
+                denyButtonText: 'Hapus Absensi',
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#12A26A',
+                didOpen: () => {
+                    const st = document.getElementById('sw-att-status');
+                    st.value = rec ? rec.status : 'Hadir';
+                    const sync = () => ['sw-att-meal-wrap', 'sw-att-sun-wrap'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.style.display = st.value === 'Hadir' ? '' : 'none';
+                    });
+                    st.onchange = sync;
+                    sync();
+                    if (rec && document.getElementById('sw-att-meal')) document.getElementById('sw-att-meal').checked = !!rec.meal_taken;
+                    if (rec && rec.sunday_pay_mode && document.getElementById('sw-att-sun')) document.getElementById('sw-att-sun').value = rec.sunday_pay_mode;
+                },
+                preConfirm: () => {
+                    const body = { employee_id: parseInt(empId), date: dateStr, status: document.getElementById('sw-att-status').value };
+                    if (harian && body.status === 'Hadir') {
+                        body.meal_taken = document.getElementById('sw-att-meal').checked;
+                        if (sunday) body.sunday_pay_mode = document.getElementById('sw-att-sun').value;
+                    }
+                    return body;
+                },
+            });
+            if (!r.isConfirmed && !r.isDenied) return;
+            try {
+                const res = r.isDenied
+                    ? await fetch(`/api/attendances/${rec.id}`, { method: 'DELETE', headers: csrfHeaders() })
+                    : await fetch('/api/attendances', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify(r.value) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || Object.values(data.errors || {}).flat().join(', '));
+                showToast(r.isDenied ? 'Absensi dihapus.' : 'Absensi disimpan.');
+                loadAttendanceCalendar();
+                loadSummary(currentPeriod);
+            } catch (err) {
+                showToast('Gagal: ' + err.message);
+            }
+        };
 
         document.getElementById('calendar-prev').addEventListener('click', () => {
             attendanceCurrentMonth.setMonth(attendanceCurrentMonth.getMonth() - 1);

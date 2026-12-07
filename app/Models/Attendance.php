@@ -18,12 +18,19 @@ class Attendance extends Model
         'check_out_time',
         'notes',
         'recorded_by',
+        'day_rate',
+        'meal_taken',
+        'meal_amount',
+        'sunday_pay_mode',
     ];
 
     protected $casts = [
         'date' => 'date:Y-m-d',
         'check_in_time' => 'datetime:H:i',
         'check_out_time' => 'datetime:H:i',
+        'day_rate' => 'decimal:2',
+        'meal_taken' => 'boolean',
+        'meal_amount' => 'decimal:2',
     ];
 
     public const STATUSES = ['Hadir', 'Izin', 'Sakit', 'Alfa'];

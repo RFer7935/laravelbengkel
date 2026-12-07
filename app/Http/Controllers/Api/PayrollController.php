@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Kasbon;
 use App\Models\Payroll;
 use App\Models\Setting;
+use App\Services\AttendancePayService;
 use App\Services\CommissionService;
 use App\Services\PayrollJournalService;
 use App\Exceptions\JournalException;
@@ -21,6 +22,7 @@ class PayrollController extends Controller
     public function __construct(
         protected CommissionService $commissionService,
         protected PayrollJournalService $journalService,
+        protected AttendancePayService $attendancePay,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -78,7 +80,10 @@ class PayrollController extends Controller
             }
         }
 
-        return [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year];
+        // K105d: pegawai harian: gaji pokok = upah hari hadir bulan itu, uang makan yang diambil dipotong. Bulanan: null.
+        $daily = $employee->isHarian() ? $this->attendancePay->monthSummary($employee, $month) : null;
+
+        return [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily];
     }
 
     /**
@@ -111,12 +116,14 @@ class PayrollController extends Controller
 
         if ($existing) {
             return response()->json([
-                'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent']),
+                'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent', 'salary_scheme']),
                 'period_month'       => $month,
                 'base_salary'        => (float) $existing->base_salary,
                 'commission_amount'  => (float) $existing->commission_amount,
                 'kasbon_deduction'   => (float) $existing->kasbon_deduction,
                 'debt_deduction'     => (float) $existing->debt_deduction,
+                'meal_deduction'     => (float) $existing->meal_deduction,
+                'daily_breakdown'    => $existing->daily_breakdown,
                 'pph21_amount'       => (float) $existing->pph21_amount,
                 'bonus'              => (float) $existing->bonus,
                 'net_salary'         => (float) $existing->net_salary,
@@ -126,21 +133,25 @@ class PayrollController extends Controller
             ]);
         }
 
-        [$commissionTotal, $kasbonTotal, $debtDeduction] = $this->calculateComponents($employee, $month);
+        [$commissionTotal, $kasbonTotal, $debtDeduction, , , , $daily] = $this->calculateComponents($employee, $month);
 
         $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
 
         $bonus = (float) ($validated['bonus'] ?? 0);
 
-        $netSalary = $employee->base_salary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $pph21Amount;
+        $baseSalary = $daily ? $daily['gross'] : (float) $employee->base_salary;
+        $mealDeduction = (float) ($daily['meal_deduction'] ?? 0);
+        $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $mealDeduction - $pph21Amount;
 
         return response()->json([
-            'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent']),
+            'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent', 'salary_scheme']),
             'period_month'       => $month,
-            'base_salary'        => (float) $employee->base_salary,
+            'base_salary'        => $baseSalary,
             'commission_amount'  => (float) $commissionTotal,
             'kasbon_deduction'   => (float) $kasbonTotal,
             'debt_deduction'     => (float) $debtDeduction,
+            'meal_deduction'     => $mealDeduction,
+            'daily_breakdown'    => $daily,
             'pph21_amount'       => $pph21Amount,
             'bonus'              => $bonus,
             'net_salary'         => max(0, (float) $netSalary),
@@ -176,29 +187,38 @@ class PayrollController extends Controller
             return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
         }
 
+        // K105d: pegawai nonaktif masih boleh digaji untuk bulan berjalan/lalu (gaji terakhir), tidak untuk bulan depan.
+        if (! $employee->is_active && $month > now()->format('Y-m')) {
+            return response()->json(['message' => "{$employee->name} sudah dinonaktifkan, gaji bulan depan tidak bisa dibuat."], 422);
+        }
+
         try {
             return DB::transaction(function () use ($employee, $month, $existing, $validated) {
-                [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year] =
+                [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily] =
                     $this->calculateComponents($employee, $month);
 
                 $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
 
                 $bonus = (float) ($validated['bonus'] ?? 0);
 
-                $netSalary = $employee->base_salary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $pph21Amount;
+                $baseSalary = $daily ? $daily['gross'] : $employee->base_salary;
+                $mealDeduction = (float) ($daily['meal_deduction'] ?? 0);
+                $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $mealDeduction - $pph21Amount;
 
                 // Reject if deductions exceed gross — return 422 with clear message
                 if ($netSalary < 0) {
                     return response()->json([
-                        'message' => 'Total potongan (kasbon + cicilan + PPh 21) melebihi gaji bruto (termasuk bonus).',
+                        'message' => 'Total potongan (kasbon + cicilan + uang makan + PPh 21) melebihi gaji bruto (termasuk bonus).',
                     ], 422);
                 }
 
                 $payload = [
-                    'base_salary'       => $employee->base_salary,
+                    'base_salary'       => $baseSalary,
                     'commission_amount' => $commissionTotal,
                     'kasbon_deduction'  => $kasbonTotal,
                     'debt_deduction'    => $debtDeduction,
+                    'meal_deduction'    => $mealDeduction,
+                    'daily_breakdown'   => $daily,
                     'pph21_amount'      => $pph21Amount,
                     'bonus'             => $bonus,
                     'net_salary'        => $netSalary,

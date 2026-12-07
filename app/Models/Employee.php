@@ -19,6 +19,10 @@ class Employee extends Model
         'commission_percent',
         'is_active',
         'user_id',
+        'salary_scheme',
+        'daily_rate',
+        'sunday_rate',
+        'meal_allowance',
     ];
 
     // Indeks unik user_id ikut menghitung baris terhapus; lepas akun dari pegawai terhapus sebelum dipakai lagi.
@@ -33,7 +37,15 @@ class Employee extends Model
         'base_salary' => 'decimal:2',
         'commission_percent' => 'decimal:2',
         'is_active' => 'boolean',
+        'daily_rate' => 'decimal:2',
+        'sunday_rate' => 'decimal:2',
+        'meal_allowance' => 'decimal:2',
     ];
+
+    public function isHarian(): bool
+    {
+        return $this->salary_scheme === 'harian';
+    }
 
     // ponytail: appends = 2 query ekstra per baris (total_kasbon, total_debt);
     // optimalkan dengan agregat + map di EmployeeController@index saat pegawai > 200
