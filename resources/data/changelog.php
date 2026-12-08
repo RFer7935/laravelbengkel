@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.18',
+        'date' => '2026-12-08',
+        'items' => [
+            'Paket Bundling: kategori yang tampil saat ubah atau tambah paket sekarang selalu sesuai paketnya.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.17',
         'date' => '2026-12-08',
         'items' => [

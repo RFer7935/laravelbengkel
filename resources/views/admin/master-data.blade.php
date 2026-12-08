@@ -1475,6 +1475,11 @@
         }
 
         // K113: nilai <select> diisi lewat kode tidak memicu change, jadi teks kotak pencarian harus disegarkan manual.
+        // K114: sama untuk kategori paket bundling.
+        function refreshBundleCategory() {
+            const el = document.getElementById('bundle-category');
+            if (el && el.__searchableRefresh) el.__searchableRefresh();
+        }
         function refreshProductSelects() {
             ['prod-category', 'prod-brand', 'prod-unit'].forEach(id => {
                 const el = document.getElementById(id);
@@ -3113,6 +3118,7 @@
             if (bundleCatSelect && bundleCatSelect.options.length <= 1) {
                 bundleCatSelect.innerHTML = '<option value="">Pilih Kategori...</option>' +
                     categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                refreshBundleCategory();
             }
 
             renderBundleGrid([]);
@@ -3213,6 +3219,7 @@
             document.getElementById('bundle-name').value = '';
             document.getElementById('bundle-sku').value = '';
             document.getElementById('bundle-category').value = '';
+            refreshBundleCategory();
             bundleSel.clear();
             document.getElementById('bundle-comp-search').value = '';
             renderBundleGrid([]);
@@ -3229,6 +3236,7 @@
             document.getElementById('bundle-name').value = b.name || '';
             document.getElementById('bundle-sku').value = b.product?.sku || '';
             document.getElementById('bundle-category').value = b.product?.category_id || '';
+            refreshBundleCategory();
             (b.components || []).forEach(c => {
                 const cp = c.component_product;
                 if (cp) bundleSel.set(cp.id, { id: cp.id, name: cp.name, price: parseFloat(cp.price_tier_1) || 0, qty: bundleQtyText(c.quantity), barcode: bundleBarcode(cp), brand: cp.brand?.name || '' });
