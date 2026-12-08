@@ -59,6 +59,11 @@ class PermissionSeeder extends Seeder
             // K109: akses Item Masuk / Item Keluar untuk kasir; bawaan mati (hanya super_admin lewat sync semua izin)
             ['name' => 'item_masuk',               'label' => 'Item Masuk (tanpa faktur)',            'group' => 'Akses Tambahan Kasir'],
             ['name' => 'item_keluar',              'label' => 'Item Keluar',                          'group' => 'Akses Tambahan Kasir'],
+
+            // tambah item ke bon langganan aktif; bawaan kasir ON
+            ['name' => 'bon_langganan',            'label' => 'Tambah Item ke Bon Langganan Aktif',   'group' => 'Akses Tambahan Kasir'],
+            // duplikasi/tambah item baru; bawaan kasir + gudang ON
+            ['name' => 'tambah_item_baru',         'label' => 'Tambah Item Baru (Duplikasi Item)',    'group' => 'Akses Tambahan Kasir'],
         ];
 
         foreach ($permissions as $perm) {
@@ -86,6 +91,7 @@ class PermissionSeeder extends Seeder
                 'module_karyawan',
                 'module_produk',
                 'module_pajak_baca',
+                'bon_langganan', // kasir default bisa menambah ke bon langganan aktif
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }

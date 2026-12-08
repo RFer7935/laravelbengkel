@@ -303,7 +303,7 @@
 
                 <!-- Product Form (Collapsible) -->
                 <div id="add-product-card" class="hidden p-6 bg-white border border-slate-100 rounded-3xl shadow-sm space-y-6">
-                    <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide border-b border-slate-100 pb-3">Form Produk & Matriks Harga</h4>
+                    <h4 id="product-form-title" class="text-sm font-bold text-slate-800 uppercase tracking-wide border-b border-slate-100 pb-3">Form Produk & Matriks Harga</h4>
                     <form onsubmit="saveProduct(event)" class="space-y-6">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
                             <!-- Nama -->
@@ -1511,6 +1511,8 @@
         function toggleProductForm() {
             editId = null;
             originalBarcodes = [];
+            duplicateSource = null;
+            setProductFormTitle();
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
             if (!card.classList.contains('hidden')) {
@@ -2518,6 +2520,7 @@
                     <td class="px-4 py-3 text-center text-xs">
                         <div class="flex flex-col gap-1 items-center product-row-actions">
                             <button onclick="editProduct(${p.id})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-3">Ubah</button>
+                            <button onclick="duplicateProduct(${p.id})" class="text-sky-600 hover:text-sky-800 font-bold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-3">Duplikasi</button>
                             <button onclick="openLogModal(${p.id})" class="text-amber-600 hover:text-amber-800 font-medium hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-3">Log</button>
                             <button onclick="deleteProduct(${p.id})" class="text-rose-600 hover:text-rose-800 font-medium hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-3">Hapus</button>
                         </div>
@@ -2733,6 +2736,7 @@
                     <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
                         <button onclick="goEditProductInTable(${p.id})" class="text-[10px] font-bold text-sky-600 hover:underline cursor-pointer" title="Buka tabel dan mulai edit nama di tempat">Edit di Tabel</button>
                         <button onclick="editProduct(${p.id})" class="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer">Ubah</button>
+                        <button onclick="duplicateProduct(${p.id})" class="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer">Duplikasi</button>
                     </div>`;
                 card.querySelector('[data-img-preview]').addEventListener('click', function () {
                     openImagePreviewModal(imgSrc, p.name);
@@ -2811,6 +2815,43 @@
 
         let editId = null;
         let originalBarcodes = [];
+        // mode duplikasi item — { id, name, snapshot } saat form diisi dari item asal.
+        let duplicateSource = null;
+        const PRODUCT_FORM_TITLE_DEFAULT = 'Form Produk & Matriks Harga';
+        function setProductFormTitle(t) {
+            const el = document.getElementById('product-form-title');
+            if (el) el.textContent = t || PRODUCT_FORM_TITLE_DEFAULT;
+        }
+
+        // duplikasi item (ala iPOS "Duplikasi") — prefill form item baru dari item A.
+        // sku & barcode dikosongkan (sku kosong = auto-generate, barcode wajib diisi baru),
+        // simpan tetap POST /api/products; guard "identik" dicek di saveProduct.
+        async function duplicateProduct(id) {
+            let p = products.find(prod => prod.id == id);
+            if (!p) {
+                try {
+                    const r = await fetch(`/api/products/${id}`, { headers: { 'Accept': 'application/json' } });
+                    if (r.ok) p = await r.json();
+                } catch (e) { /* jatuh ke null */ }
+            }
+            if (!p) return;
+            await editProduct(id); // prefill semua field dari item A
+
+            editId = null; // tetap mode create: simpan = POST
+            originalBarcodes = [];
+            document.getElementById('prod-sku').value = '';
+            document.getElementById('prod-barcode-0').value = '';
+            document.querySelectorAll('#barcode-list .barcode-input').forEach(el => { el.value = ''; });
+            const imageInput = document.getElementById('prod-image');
+            if (imageInput) imageInput.value = '';
+            document.getElementById('prod-image-preview').innerHTML = p.image_url
+                ? `<img src="${escapeHtml(p.image_url)}" alt="" class="w-16 h-16 object-cover rounded-lg border border-slate-200">`
+                : '';
+
+            duplicateSource = { id: p.id, name: p.name, imagePath: p.image_path || null, snapshot: JSON.stringify(collectProductPayload().body) };
+            setProductFormTitle('Duplikasi Item: ' + (p.name || ''));
+            showToast('Data item "' + (p.name || '') + '" disalin. Ubah minimal satu data (sku/barcode/nama) sebelum menyimpan.');
+        }
 
         // K51: jasa tidak punya stok -> sembunyikan rak/stok minimum
         function toggleProdType() {
@@ -2843,6 +2884,8 @@
 
             editId = id;
             originalBarcodes = [];
+            duplicateSource = null; // keluar dari mode duplikasi bila pernah aktif
+            setProductFormTitle();
 
             document.getElementById('prod-name').value = p.name || '';
             document.getElementById('prod-sku').value = p.sku || '';
@@ -2924,8 +2967,8 @@
             card.scrollIntoView({ behavior: 'smooth' });
         }
 
-        async function saveProduct(e) {
-            e.preventDefault();
+        // kumpulkan seluruh nilai form produk -> payload (dipakai saveProduct & snapshot duplikasi).
+        function collectProductPayload() {
             const isEdit = !!editId;
             const name = document.getElementById('prod-name').value;
             const sku = document.getElementById('prod-sku').value || null;
@@ -2968,13 +3011,6 @@
             const minStock = document.getElementById('prod-min-stock').value;
             const isAlertFlagged = document.getElementById('prod-alert-flag').checked;
 
-            const unitConversions = collectUnitConversionRows();
-            const ucError = validateUnitConversionRows(unitConversions);
-            if (ucError) {
-                SwalError('Kesalahan Konversi Satuan', ucError);
-                return;
-            }
-
             const productType = document.getElementById('prod-type').value;
             const isJasa = productType !== 'product'; // jasa & Non-Inventaris: tanpa rak/stok minimum
 
@@ -2998,7 +3034,7 @@
                 is_flagged_for_alert: (isAlertFlagged && !isJasa) ? '1' : '0',
                 specification: specification || null,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
-                unit_conversions: unitConversions,
+                unit_conversions: collectUnitConversionRows(),
             };
 
             // HPP (angka sensitif) hanya dikirim untuk peran super_admin —
@@ -3016,9 +3052,34 @@
                 body.barcodes = barcodes;
             }
 
+            const imageFile = document.getElementById('prod-image')?.files[0];
+            return { isEdit, name, barcodes, body, imageFile };
+        }
+
+        async function saveProduct(e) {
+            e.preventDefault();
+            const { isEdit, name, barcodes, body, imageFile } = collectProductPayload();
+
+            const unitConversions = body.unit_conversions;
+            const ucError = validateUnitConversionRows(unitConversions);
+            if (ucError) {
+                SwalError('Kesalahan Konversi Satuan', ucError);
+                return;
+            }
+
+            // mode duplikasi — tolak simpan bila data masih 100% sama dengan item asal.
+            if (duplicateSource && JSON.stringify(body) === duplicateSource.snapshot) {
+                SwalError('Data Identik', 'Data masih sama persis dengan item asal (' + duplicateSource.name + '). Ubah minimal satu data (mis. nama, barcode, atau harga) sebelum menyimpan.');
+                return;
+            }
+
+            // gambar item asal dipakai ulang via path (tanpa upload ulang) bila tidak ada file baru.
+            if (duplicateSource && !imageFile && duplicateSource.imagePath) {
+                body.image_path = duplicateSource.imagePath;
+            }
+
             const url = editId ? `/api/products/${editId}` : '/api/products';
             const method = editId ? 'PUT' : 'POST';
-            const imageFile = document.getElementById('prod-image')?.files[0];
 
             let fetchOpts;
             if (imageFile) {

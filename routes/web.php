@@ -362,9 +362,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('products/{product}/barcodes', [\App\Http\Controllers\Api\ProductController::class, 'indexBarcodes']);
     });
 
-    // Products — POST/PUT/PATCH/DELETE + barcode writes = master data (super_admin, gudang)
+    // create produk — gudang (module_master_data) ATAU kasir ber-saklar tambah_item_baru.
+    // Di luar group: middleware group berjalan AND, bukan OR, dengan middleware per-route.
+    Route::post('products', [\App\Http\Controllers\Api\ProductController::class, 'store'])
+        ->middleware('role:permission:module_master_data,permission:tambah_item_baru');
+
+    // Products — PUT/PATCH/DELETE + barcode writes = master data (super_admin, gudang)
     Route::middleware('role:permission:module_master_data')->group(function () {
-        Route::post('products', [\App\Http\Controllers\Api\ProductController::class, 'store']);
         Route::put('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
         Route::patch('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'update']);
         Route::delete('products/{product}', [\App\Http\Controllers\Api\ProductController::class, 'destroy']);
@@ -397,6 +401,8 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
     Route::put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update'])->middleware('role:permission:module_pos');
     Route::put('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'updateItems'])->middleware('role:permission:ubah_bon_penjualan'); // K92b
+    // bon langganan — APPEND item ke bon aktif pelanggan (append-only, tidak me-recreate item lama)
+    Route::post('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'appendItems'])->middleware('role:permission:bon_langganan');
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos,permission:module_antrean');
 
     // ===== B4: Customer Receivable Settlement =====

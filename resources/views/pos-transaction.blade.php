@@ -67,12 +67,19 @@
                 </div>
 
                 <div id="pending-bon-section" class="hidden overflow-x-auto">
+                    <!-- filter daftar tagihan per tanggal jatuh tempo -->
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Jatuh tempo</label>
+                        <input type="date" id="pending-due-filter" onchange="loadPendingBons()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                        <button type="button" onclick="document.getElementById('pending-due-filter').value=''; loadPendingBons()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl cursor-pointer">Reset</button>
+                    </div>
                     <table class="w-full text-xs whitespace-nowrap">
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-left pb-3 pr-3">No Bon</th>
                                 <th class="text-left pb-3 pr-3">Tanggal</th>
                                 <th class="text-left pb-3 pr-3">Pelanggan</th>
+                                <th class="text-left pb-3 pr-3">Jatuh Tempo</th>
                                 <th class="text-right pb-3 pr-3">Total</th>
                                 <th class="text-right pb-3 pr-3">Dibayar</th>
                                 <th class="text-right pb-3 pr-3">Sisa</th>
@@ -119,6 +126,16 @@
                     <p class="text-[11px] text-amber-700">Ubah isi keranjang, lalu tekan Bayar / F9 untuk menyimpan. Isi bon lama akan diganti; pembayaran yang sudah masuk tetap.</p>
                 </div>
                 <button type="button" onclick="cancelEditSale()" class="shrink-0 text-xs font-bold text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 px-4 py-2 rounded-xl cursor-pointer max-lg:min-h-8">Batal</button>
+            </div>
+        </div>
+        <!-- banner Mode Tambah ke Bon Langganan Aktif -->
+        <div id="append-bon-banner" class="hidden px-4 sm:px-8 pt-4 sm:pt-6">
+            <div class="bg-sky-50 border border-sky-300 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-extrabold text-sky-800 break-words">Mode Tambah Bon Langganan <span id="append-bon-invoice"></span></p>
+                    <p class="text-[11px] text-sky-700">Item keranjang akan ditambahkan ke bon aktif pelanggan ini saat Bayar/F9. Tanggal pengambilan &amp; jatuh tempo ditanya saat simpan.</p>
+                </div>
+                <button type="button" onclick="cancelAppendBon()" class="shrink-0 text-xs font-bold text-sky-800 bg-white border border-sky-300 hover:bg-sky-100 px-4 py-2 rounded-xl cursor-pointer max-lg:min-h-8">Batal</button>
             </div>
         </div>
         <!-- TOP BAR: order tab, kasir, montir, grand total -->
@@ -634,6 +651,10 @@
                                 <span id="rec-bon-status" class="hidden">Lunas</span>
                             </span>
                         </div>
+                        <div class="flex justify-between items-center" id="rec-due-row" style="display:none">
+                            <span>Jatuh Tempo:</span>
+                            <input type="date" id="rec-due-date" class="w-32 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-600">
+                        </div>
                         <div class="flex justify-between items-center" id="rec-dp-row">
                             <span>Uang Muka:</span>
                             <span id="rec-down-payment" class="font-bold text-slate-800">Rp0</span>
@@ -777,6 +798,8 @@
     })();
     </script>
 
+    <!-- SweetAlert duplikasi item harus di atas modal Detail Produk (z-9990) -->
+    <style>.swal-pos-top { z-index: 10000 !important; }</style>
     <!-- K96b: modal Detail / Riwayat / Kartu Stok produk (kasir tidak punya akses halaman gudang) -->
     <div id="pos-product-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closePosProductModal()">
         <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
@@ -825,6 +848,8 @@
         // K92b: hak ubah bon penjualan (Pengaturan > Hak Akses); tanpa hak, tombol Ubah tidak muncul
         const IS_KASIR = @json(auth()->user()?->hasRole('kasir') ?? false); // K103a: default filter Riwayat = transaksi sendiri
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
+        // hak tambah item baru (duplikasi item) dari Detail Produk POS
+        const CAN_TAMBAH_ITEM = @json(auth()->user()?->hasPermission('tambah_item_baru') ?? false);
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok (Riwayat membaca data yang sama)
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
@@ -1066,13 +1091,15 @@
         }
         function loadPendingBons() {
             const tbody = document.getElementById('pending-bon-body');
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
-            fetch('/api/customer-payments?_=' + Date.now())
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            const dueEl = document.getElementById('pending-due-filter');
+            const dueParam = dueEl && dueEl.value ? `&due_date=${dueEl.value}` : ''; // saring per jatuh tempo
+            fetch('/api/customer-payments?_=' + Date.now() + dueParam)
                 .then(r => r.json())
                 .then(res => {
                     const rows = ((res && res.data) || []).filter(r => ['pending', 'dp', 'hutang'].includes(r.bon_status) && r.ar_outstanding > 0.01);
                     if (!rows.length) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Tidak ada bon pending</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400">Tidak ada bon pending</td></tr>';
                         return;
                     }
                     const rp = v => 'Rp' + Math.round(v).toLocaleString('id-ID');
@@ -1082,13 +1109,14 @@
                             <td class="py-3 pr-3 font-bold text-slate-800">${esc(r.invoice_number)}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(fmtTanggalJam(r.created_at))}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(r.customer_name)}</td>
+                            <td class="py-3 pr-3 ${r.due_date ? 'text-amber-700 font-bold' : 'text-slate-300'}">${esc(r.due_date || '-')}</td>
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
                             <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-rose-600">${rp(r.ar_outstanding)}</td>
                             <td class="py-3 text-right whitespace-nowrap">${CAN_EDIT_SALE ? `<button type="button" onclick="startEditSale(${r.sale_id})" class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8">Ubah</button>` : ''}<button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
                         </tr>`).join('');
                 })
-                .catch(() => { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
+                .catch(() => { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
         }
         function openPendingPay(saleId, invoice, outstanding) {
             pendingPaySaleId = saleId;
@@ -1195,6 +1223,7 @@
                     discountType: 'fixed',
                     customPrintName: it.custom_print_name || '',
                     note: it.note || '',
+                    pickupDate: it.pickup_date || '', // bawa tanggal pengambilan lama ke keranjang Ubah Bon
                 };
             });
             if (window.POS) window.POS.cart = cart;
@@ -1217,6 +1246,113 @@
             if (typeof window.closeTab === 'function') window.closeTab(tabId);
             showView('riwayat');
             showToast('Ubah bon dibatalkan.');
+        }
+
+        // ── bon langganan — lanjut ke bon aktif pelanggan (append-only) ──
+        // Keranjang tab aktif akan ditambahkan ke bon itu lewat POST /api/sales/{id}/items.
+        let appendBon = null; // { id, invoice, tabId }
+        function isAppendActive() {
+            return !!appendBon && typeof window.getActiveTabId === 'function' && window.getActiveTabId() === appendBon.tabId;
+        }
+        function refreshAppendBanner() {
+            const b = document.getElementById('append-bon-banner');
+            if (!b) return;
+            b.classList.toggle('hidden', !isAppendActive());
+            if (appendBon) document.getElementById('append-bon-invoice').textContent = appendBon.invoice || '';
+        }
+        function cancelAppendBon() {
+            appendBon = null;
+            refreshAppendBanner();
+            showToast('Mode tambah bon langganan dibatalkan.');
+        }
+        async function offerOpenBon(c) {
+            if (isAppendActive() || isEditingSale() || cart.length > 0) return; // jangan ganggu keranjang berisi / mode ubah
+            if (!window.Swal) return;
+            let rows = [];
+            try {
+                const r = await fetch(`/api/sales?open_bon=1&customer_id=${c.id}`, { headers: { 'Accept': 'application/json' } });
+                if (r.ok) rows = await r.json() || [];
+            } catch (e) { return; }
+            if (!Array.isArray(rows) || !rows.length) return;
+            let bon = rows[0];
+            try { // K60: sisa tagihan terkini dari detail bon (sudah termasuk pelunasan)
+                const r2 = await fetch(`/api/sales/${bon.id}`, { headers: { 'Accept': 'application/json' } });
+                if (r2.ok) { const d = await r2.json(); if (d && d.outstanding != null) bon = d; }
+            } catch (e) { /* pakai data ringkas */ }
+            const sisa = bon.outstanding != null ? bon.outstanding : (bon.grand_total - (bon.down_payment || 0));
+            const rp = v => 'Rp' + Math.round(v || 0).toLocaleString('id-ID');
+            const res = await Swal.fire({
+                icon: 'question',
+                title: 'Bon langganan aktif',
+                html: `<div class="text-sm">${bon.invoice_number}<br>Pelanggan masih punya bon belum lunas (sisa <b>${rp(sisa)}</b>${bon.due_date ? ', jatuh tempo ' + fmtPickupDate(bon.due_date) : ''}).<br>Lanjutkan ke bon itu?</div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Lanjut ke Bon Ini',
+                cancelButtonText: 'Bon Baru',
+                confirmButtonColor: '#005D3F',
+            });
+            if (!res.isConfirmed) return;
+            appendBon = { id: bon.id, invoice: bon.invoice_number, tabId: window.getActiveTabId() };
+            refreshAppendBanner();
+        }
+
+        async function submitAppendItems() {
+            if (!isAppendActive() || cart.length === 0) return;
+            const res = await Swal.fire({
+                title: 'Tambah ke bon ' + appendBon.invoice + '?',
+                html: `<div class="text-sm space-y-2">
+                    <div>Keranjang: <b>${cart.length} baris</b>. Item akan menambah total tagihan bon aktif.</div>
+                    <label class="block text-left">Tanggal pengambilan<br><input type="date" id="append-pickup-date" value="${localToday()}" class="mt-1 border rounded px-2 py-1 text-xs"></label>
+                    <label class="block text-left">Tanggal jatuh tempo <span class="text-slate-400">(opsional)</span><br><input type="date" id="append-due-date" class="mt-1 border rounded px-2 py-1 text-xs"></label>
+                </div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Tambah ke Bon',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#005D3F',
+                preConfirm: () => ({
+                    pickup: document.getElementById('append-pickup-date').value,
+                    due: document.getElementById('append-due-date').value,
+                }),
+            });
+            if (!res.isConfirmed) return;
+            const pickup = res.value.pickup || localToday();
+            const payload = {
+                due_date: res.value.due || null,
+                items: cart.map(item => ({
+                    product_id: item.product.id,
+                    quantity: item.qty,
+                    ...(cartFactor(item) > 1 ? { unit_id: item.unitId } : {}),
+                    price_tier_used: activeTier,
+                    discount_amount: item.discount,
+                    discount_type: item.discountType || 'fixed',
+                    custom_print_name: item.customPrintName || item.product.name,
+                    note: item.note || null,
+                    pickup_date: pickup, // satu kunjungan = satu tanggal pengambilan
+                    ...(item.priceEdited ? { unit_price: item.price } : {}),
+                    ...bundlePayload(item),
+                })),
+            };
+            fetch(`/api/sales/${appendBon.id}/items`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify(payload),
+            })
+            .then(r => r.json().then(json => { if (!r.ok) throw { status: r.status, json }; return json; }))
+            .then(json => {
+                appendBon = null;
+                refreshAppendBanner();
+                cart = [];
+                renderCart();
+                closeReceiptModal();
+                resetHistoryFilter();
+                loadPosData(true);
+                showSavedSaleDialog(json.data ? json.data.id : null, json.data ? json.data.invoice_number : '');
+            })
+            .catch(err => {
+                console.error('Tambah ke bon gagal:', err);
+                const json = err?.json;
+                const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal menambah item ke bon langganan!';
+                showToast(msg);
+            });
         }
 
         async function saveEditedSale() {
@@ -1243,6 +1379,7 @@
                     discount_type: item.discountType || 'fixed',
                     custom_print_name: item.customPrintName || item.product.name,
                     note: item.note || null,
+                    pickup_date: item.pickupDate || null, // tanggal pengambilan lama dikirim balik (tidak boleh hilang)
                     ...bundlePayload(item),
                 })),
                 tax_mode: taxMode,
@@ -1633,6 +1770,7 @@
             document.getElementById("rec-cash-paid-row").classList.toggle("hidden", !showPaid);
             document.getElementById("rec-change-row").classList.toggle("hidden", !(isTunai && v === 'lunas'));
             document.getElementById("rec-dp-row").classList.add("hidden");
+            document.getElementById("rec-due-row").style.display = v === 'pending' ? 'flex' : 'none'; // jatuh tempo bon langganan
             document.getElementById("rec-balance-row").classList.toggle("hidden", v !== 'pending');
             document.getElementById("receipt-cash-paid").value = v === 'pending' ? 0 : total;
             calculateReceiptChange();
@@ -1655,6 +1793,13 @@
             document.getElementById('receipt-sim-head').innerHTML = receiptHeadHtml();
             document.getElementById('receipt-sim-foot').innerHTML = receiptFooterHtml();
         }
+        // tanggal bon dari API berformat ISO-UTC (T17:00Z = tengah malam WIB); konversi ke Y-m-d zona lokal.
+        function fmtPickupDate(v) {
+            if (!v) return null;
+            const d = new Date(v);
+            return isNaN(d) ? String(v).slice(0, 10)
+                : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
         // K92a: bon di layar/A4: Gambar | No | Barcode | Nama barang | QTY | Harga Satuan | Total. Baris = {img, barcode, name, qty, price, discount, total} (angka mentah).
         function screenBonTable(rows) {
             const rp = v => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(v || 0);
@@ -1664,7 +1809,13 @@
             // K92i D2: di bawah sm (640px) kolom Gambar/Barcode disembunyikan, barcode pindah jadi teks kecil di bawah nama.
             return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}.bon-tbl th,.bon-tbl td{padding:4px 3px !important;font-size:10.5px}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
                 <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
-                <tbody>${(() => { let n = 0; return rows.map(r => r.head
+                <tbody>${(() => { let n = 0; let lastPickup = null; return rows.map(r => {
+                    // header tanggal pengambilan (bon langganan) sebelum baris tanggal yang berubah
+                    const sep = (!r.head && r.pickupDate && r.pickupDate !== lastPickup)
+                        ? `<tr style="background:#f0f9ff"><td colspan="7" style="padding:3px 6px;font-weight:bold;font-size:10px;color:#0369a1">Ambil: ${rcpEsc(r.pickupDate)}</td></tr>`
+                        : '';
+                    if (r.pickupDate) lastPickup = r.pickupDate;
+                    return sep + (r.head
                     // K102b: kepala paket bundling (Nama Paket | QTY | Harga | Total); komponen di bawahnya menjorok tanpa nomor
                     ? `<tr style="background:#ecfdf5">${td('', 0, 'bon-lg')}${td(++n)}${td('', 0, 'bon-lg')}${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span><div style="font-size:9px;color:#047857">PAKET BUNDLING</div>`)}${td(fmtQty(r.qty) + ' paket', 1)}${td(rp(r.price), 1)}${td(`<b>${rp(r.total)}</b>`, 1)}</tr>`
                     : `<tr>
@@ -1675,7 +1826,7 @@
                     ${td(fmtQty(r.qty) + (r.unit ? ' ' + rcpEsc(r.unit) : ''), 1)}
                     ${td(rp(r.price), 1)}
                     ${td(`<b${r.indent ? ' style="font-weight:normal;color:#475569"' : ''}>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
-                </tr>`).join(''); })()}</tbody></table>`;
+                </tr>`); }).join(''); })()}</tbody></table>`;
         }
         // D6: qty tanpa desimal tak berguna (1.0000 -> 1, 1.5 -> 1,5)
         // K96f: kode rak yang sudah berawalan "Rak" tidak diberi awalan lagi ("Rak B-1", bukan "Rak Rak B-1")
@@ -1777,13 +1928,20 @@
         // screen=true (preview di layar) -> tabel 7 kolom; tanpa flag = struk thermal ringkas (dipakai cetak, jangan diubah).
         function buildSaleReceiptHtml(sale, screen = false) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
-            const itemsHtml = saleBonLines(sale.items).map(l => l.head ? `
+            // item dikelompokkan per tanggal pengambilan (bon langganan 1-3 halaman tetap terbaca per kunjungan).
+            let lastPickup = null;
+            const itemsHtml = saleBonLines(sale.items).map(l => {
+                const d = l.head ? null : fmtPickupDate(l.item.pickup_date);
+                const sep = (d && d !== lastPickup) ? `<tr><td colspan="2" style="font-weight:bold;font-size:10px;padding-top:4px">Ambil: ${rcpEsc(d)}</td></tr>` : '';
+                if (d) lastPickup = d;
+                return sep + (l.head ? `
                 <tr><td colspan="2"><b>PAKET: ${rcpEsc(l.name)}</b></td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(l.qty)} paket</td><td class="text-right"><b>${formatRp(l.total)}</b></td></tr>
             ` : (item => `
                 <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${saleItemQtyLabel(item)} x ${formatRp(item.unit_name ? item.display_unit_price : item.unit_price)}</td><td class="text-right">${formatRp(item.unit_name ? item.display_unit_price * item.display_quantity : item.unit_price * item.quantity)}</td></tr>
-            `)(l.item)).join('');
+            `)(l.item));
+            }).join('');
             const bonLabels = { lunas: 'Lunas', dp: 'DP / Kurang Bayar', hutang: 'Hutang', pending: 'Pending' };
             return `
                 <div style="text-align:center;margin-bottom:10px">
@@ -1804,6 +1962,7 @@
                     img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
                     qty: it.unit_name ? it.display_quantity : it.quantity, unit: it.unit_name ? String(it.unit_name).toUpperCase() : '',
                     price: Number(it.unit_name ? it.display_unit_price : it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
+                    pickupDate: fmtPickupDate(it.pickup_date),
                 }))(l.item)))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table style="width:100%;border-collapse:collapse"><tbody>
@@ -1814,6 +1973,7 @@
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     <tr><td>Metode</td><td style="text-align:right">${Array.isArray(sale.split_payments) && sale.split_payments.length ? sale.split_payments.map(s => ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method).join(' + ') : ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' }[sale.payment_method] || sale.payment_method || '-')}</td></tr>
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
+                    ${sale.bon_status && sale.bon_status !== 'lunas' && sale.due_date ? `<tr><td>Jatuh Tempo</td><td style="text-align:right">${rcpEsc(fmtPickupDate(sale.due_date))}</td></tr>` : ''}
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
                 ${receiptNoteHtml(sale.notes)}
@@ -2070,8 +2230,11 @@
             // Close dropdown
             document.getElementById('customer-dropdown').classList.add('hidden');
             document.getElementById('pos-customer-search').value = '';
-            
+
             showToast(`Pelanggan: ${c.name} (${TIER_LABEL[c.tier] || ''})`);
+
+            // pelanggan punya bon aktif? Tawarkan lanjut ke bon itu (bon langganan).
+            offerOpenBon(c);
         }
 
         function clearCustomer() {
@@ -2628,7 +2791,90 @@
                 </div>`}
                 ${p.motor ? ppmRow('Cocok untuk motor', escHtml(p.motor)).replace('<div>', '<div class="mt-4">') : ''}
                 ${p.alias ? ppmRow('Alias', escHtml(p.alias)).replace('<div>', '<div class="mt-3">') : ''}
-                ${p.isBundle ? bundleComponentsTable(p.bundleDetail) : (p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : '')}`;
+                ${p.isBundle ? bundleComponentsTable(p.bundleDetail) : (p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : '')}
+                ${CAN_TAMBAH_ITEM && !p.isBundle ? `<button type="button" onclick="duplicateProductPos(${id})" class="mt-5 w-full bg-sky-50 border border-sky-300 hover:bg-sky-100 text-sky-800 text-xs font-bold py-2.5 rounded-xl cursor-pointer">Duplikasi Item Baru</button>` : ''}`;
+        }
+        // duplikasi item dari Detail Produk POS (kasir ber-saklar tambah_item_baru).
+        // Semua data item A disalin; yang wajib diganti: nama + barcode baru.
+        async function duplicateProductPos(id) {
+            if (!CAN_TAMBAH_ITEM) { showToast('Anda tidak punya hak tambah item baru.'); return; }
+            let full;
+            try {
+                const r = await fetch(`/api/products/${id}`, { headers: { 'Accept': 'application/json' } });
+                if (!r.ok) throw new Error('http ' + r.status);
+                full = await r.json();
+            } catch (e) { showToast('Gagal memuat data produk'); return; }
+
+            const res = await Swal.fire({
+                title: 'Duplikasi Item',
+                html: `<div class="text-sm text-left space-y-2">
+                    <div class="text-[11px] text-slate-500">Seluruh data item asal disalin (kategori, satuan, harga, konversi, alias). Wajib diganti: nama &amp; barcode.</div>
+                    <label class="block">Nama item<br><input id="dup-name" value="${escHtml(full.name || '')}" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
+                    <label class="block">SKU <span class="text-slate-400">(kosong = otomatis)</span><br><input id="dup-sku" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
+                    <label class="block">Barcode <b class="text-rose-500">*</b><br><input id="dup-barcode" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
+                </div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan Item Baru',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#005D3F',
+                customClass: { container: 'swal-pos-top' }, // di atas modal Detail Produk (z-9990)
+                preConfirm: () => ({
+                    name: document.getElementById('dup-name').value.trim(),
+                    sku: document.getElementById('dup-sku').value.trim(),
+                    barcode: document.getElementById('dup-barcode').value.trim(),
+                }),
+            });
+            if (!res.isConfirmed) return;
+            const v = res.value;
+            if (!v.name) { showToast('Nama item wajib diisi.'); return; }
+            if (!v.barcode) { showToast('Barcode baru wajib diisi (item asal tidak boleh disalin persis).'); return; }
+
+            const body = {
+                name: v.name,
+                sku: v.sku || undefined,
+                barcodes: [v.barcode],
+                category_id: full.category_id,
+                brand_id: full.brand_id,
+                base_unit_id: full.base_unit_id,
+                rack_location_id: full.rack_location_id || null,
+                racks: (full.racks || []).map(r => ({ warehouse_id: r.warehouse_id, rack_location_id: r.rack_location_id })),
+                product_type: full.product_type || 'product',
+                owner_entity_id: full.owner_entity_id || null,
+                price_tier_1: full.price_tier_1 || 0,
+                price_tier_2: full.price_tier_2 || 0,
+                price_tier_3: full.price_tier_3 || 0,
+                price_tier_4: full.price_tier_4 || 0,
+                het_price: full.het_price || null,
+                min_stock_threshold: full.min_stock_threshold || 0,
+                is_flagged_for_alert: full.is_flagged_for_alert ? 1 : 0,
+                is_original: full.is_original || false,
+                is_sellable: full.is_sellable !== false,
+                specification: full.specification || null,
+                notes: full.notes || null,
+                aliases: (full.aliases || []).map(a => a.alias),
+                unit_conversions: (full.unit_conversions || []).map(uc => ({ from_unit_id: uc.from_unit_id, to_unit_id: uc.to_unit_id, conversion_factor: uc.conversion_factor })),
+                motorcycle_type_ids: (full.motorcycle_types || []).map(m => m.id),
+                image_path: full.image_path || null, // file fisik dipakai ulang, tanpa upload ulang
+            };
+            if (full.hpp) body.hpp = parseFloat(full.hpp);
+
+            fetch('/api/products', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify(body),
+            })
+            .then(r => r.json().then(json => { if (!r.ok) throw { status: r.status, json }; return json; }))
+            .then(json => {
+                closePosProductModal();
+                loadPosData(true);
+                showToast('Item baru "' + json.data.name + '" (sku ' + (json.data.sku || '-') + ') tersimpan.');
+            })
+            .catch(err => {
+                console.error('Duplikasi item gagal:', err);
+                const json = err?.json;
+                const msg = json?.message || (json?.errors ? Object.values(json.errors)[0]?.[0] : '') || 'Gagal menyimpan item baru!';
+                showToast(msg);
+            });
         }
         // K102a: Keterangan paket bundling = daftar komponen penyusun (barcode, nama, merk, rak, stok, HET, harga jual, qty).
         function bundleComponentsTable(rows) {
@@ -3385,6 +3631,7 @@
 
         async function processCheckout() {
             if (isEditingSale()) { saveEditedSale(); return; } // K92b: Mode Ubah Bon menyimpan lewat PUT, bukan bon baru
+            if (isAppendActive()) { submitAppendItems(); return; } // Mode Tambah Bon Langganan lewat POST append, tanpa pembayaran
             if (cart.length === 0) {
                 showToast("Keranjang belanja masih kosong!");
                 return;
@@ -3620,6 +3867,7 @@
                 ...bundlePayload(item),
             }));
 
+            const dueDateEl = document.getElementById('rec-due-date');
             const payload = {
                 mode: currentMode,
                 // K100a: tanpa service_fee/service_name; jasa = item Jasa di keranjang. Saklar PPN jasa berlaku untuk item itu.
@@ -3635,6 +3883,8 @@
                 cash_received: paid,
                 bon_status: bonStatus,
                 down_payment: downPayment,
+                // jatuh tempo bon langganan (diisi saat Pending dipilih)
+                due_date: (bonStatus === 'pending' && dueDateEl && dueDateEl.value) ? dueDateEl.value : null,
                 notes: notes,
                 mechanic_id: selectedMechanic ? selectedMechanic.id : null,
                 cashier_id: selectedCashierId ? Number(selectedCashierId) : null,
@@ -4020,6 +4270,7 @@
                     box.appendChild(addBtn);
                 }
                 if (typeof refreshEditBanner === "function") refreshEditBanner(); // K92b
+                if (typeof refreshAppendBanner === "function") refreshAppendBanner();
             }
 
             _load();
@@ -4092,6 +4343,7 @@
         loadPosContext();
         showView(location.hash === '#transaksi' ? 'transaksi' : 'riwayat');
         refreshEditBanner();
+        refreshAppendBanner();
 
         // K92b: tautan dalam: ?view=history&sale={id} (buka detail bon) dan ?edit_sale={id} (mode ubah bon)
         (function () {

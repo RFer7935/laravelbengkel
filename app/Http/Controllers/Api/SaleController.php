@@ -66,6 +66,25 @@ class SaleController extends Controller
             $query->where('status', $request->input('status'));
         }
 
+        // bon langganan — cari bon aktif pelanggan & saring daftar tagihan per jatuh tempo.
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', (int) $request->input('customer_id'));
+        }
+        if ($request->boolean('open_bon')) {
+            $query->where('status', Sale::STATUS_COMPLETED)
+                ->whereNotIn('bon_status', ['lunas'])
+                ->whereIn('mode', [Sale::MODE_PURCHASE]);
+        }
+        if ($request->filled('due_date')) {
+            $query->whereDate('due_date', $request->input('due_date'));
+        }
+        if ($request->filled('due_from')) {
+            $query->whereDate('due_date', '>=', $request->input('due_from'));
+        }
+        if ($request->filled('due_to')) {
+            $query->whereDate('due_date', '<=', $request->input('due_to'));
+        }
+
         // K103a: cashier_id=me (kasir login) | all (default) | <id kasir>; kolom yang sama dengan kolom Kasir di Riwayat.
         $cashierFilter = (string) $request->input('cashier_id', 'all');
         if ($cashierFilter === 'me') {
@@ -154,6 +173,7 @@ class SaleController extends Controller
                     'bundle_group' => $item->bundle_group, // K102b
                     'bundle_name' => $item->bundle_name,
                     'bundle_qty' => $item->bundle_qty !== null ? (float) $item->bundle_qty : null,
+                    'pickup_date' => $item->pickup_date?->format('Y-m-d'),
                 ];
             });
             return [
@@ -179,6 +199,7 @@ class SaleController extends Controller
                 'change_amount' => (float) $sale->change_amount,
                 'status' => $sale->status,
                 'bon_status' => $sale->bon_status,
+                'due_date' => $sale->due_date?->format('Y-m-d'),
                 'down_payment' => (float) $sale->down_payment,
                 'notes' => $sale->notes,
                 'split_payments' => $sale->split_payments,
@@ -444,6 +465,8 @@ class SaleController extends Controller
             'items.*.bundle_product_id' => 'nullable|integer|exists:products,id',
             'items.*.bundle_name' => 'nullable|string|max:255',
             'items.*.bundle_qty' => 'nullable|numeric|min:0.0001',
+            'items.*.pickup_date' => 'nullable|date|before_or_equal:today', // tanggal pengambilan per item
+            'due_date' => 'nullable|date', // jatuh tempo / rencana bayar bon langganan
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'mode' => 'nullable|in:purchase,install',
@@ -600,6 +623,7 @@ class SaleController extends Controller
                         'tax_amount' => round($itemTaxAmount, 2),
                         'tax_rate' => $itemTaxRate,
                         'sort_order' => $item['sort_order'] ?? $index,
+                        'pickup_date' => $item['pickup_date'] ?? now()->toDateString(),
                     ] + $this->bundleCols($item);
                 }
 
@@ -812,6 +836,7 @@ class SaleController extends Controller
                     'service_tax_amount' => $serviceTax,
                     'status' => $saleStatus,
                     'bon_status' => $validated['bon_status'] ?? 'lunas',
+                    'due_date' => $validated['due_date'] ?? null,
                     'down_payment' => $validated['down_payment'] ?? 0,
                     'notes' => $validated['notes'] ?? null,
                     'split_payments' => $validated['split_payments'] ?? null,
@@ -1108,6 +1133,184 @@ class SaleController extends Controller
      * PPN, diskon). Pembayaran yang sudah masuk tetap; total baru > terbayar -> bon jadi pending.
      * Dibatasi: bon selesai (completed) mode beli langsung, bukan kartu kredit, belum diretur.
      */
+    /**
+     * bon langganan — TAMBAH item ke bon aktif pelanggan (append-only).
+     * Tidak menyentuh item lama (tanggal pengambilan aman), stok langsung berkurang,
+     * total + PPN dihitung ulang, jurnal di-post ulang, semuanya dalam satu transaksi.
+     */
+    public function appendItems(Request $request, Sale $sale): JsonResponse
+    {
+        if ($b = \App\Models\ClosedPeriod::blocked($sale->created_at)) { // K97a
+            return $b;
+        }
+        $validated = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.unit_id' => 'nullable|integer|exists:units,id',
+            'items.*.unit_price' => 'nullable|numeric|min:0',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:fixed,percentage',
+            'items.*.custom_print_name' => 'nullable|string|max:255',
+            'items.*.price_tier_used' => 'nullable|integer|between:1,4',
+            'items.*.note' => 'nullable|string|max:500',
+            'items.*.bundle_group' => 'nullable|string|max:40',
+            'items.*.bundle_product_id' => 'nullable|integer|exists:products,id',
+            'items.*.bundle_name' => 'nullable|string|max:255',
+            'items.*.bundle_qty' => 'nullable|numeric|min:0.0001',
+            'items.*.pickup_date' => 'nullable|date|before_or_equal:today',
+            'due_date' => 'nullable|date', // boleh diarahkan/diubah saat menambah item
+        ]);
+
+        $fail = fn (string $msg, string $code) => response()->json(['message' => $msg, 'error_code' => $code], 422);
+
+        if ($sale->status !== Sale::STATUS_COMPLETED || $sale->mode !== Sale::MODE_PURCHASE) {
+            return $fail('Hanya bon penjualan beli langsung yang bisa ditambah item.', 'sale_not_appendable');
+        }
+        if ($sale->payment_method === 'kredit'
+            || collect($sale->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
+            return $fail('Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable');
+        }
+        if ($sale->bon_status === 'lunas') {
+            return $fail('Bon ini sudah lunas. Buat bon baru untuk pelanggan ini.', 'bon_lunas');
+        }
+
+        try {
+            return DB::transaction(function () use ($validated, $request, $sale, $fail) {
+                $sale = Sale::lockForUpdate()->findOrFail($sale->id);
+                if ($sale->bon_status === 'lunas') { // cek ulang setelah lock
+                    return $fail('Bon ini sudah lunas. Buat bon baru untuk pelanggan ini.', 'bon_lunas');
+                }
+
+                $taxRate = (float) $sale->tax_rate > 0 ? (float) $sale->tax_rate : (float) Setting::get('tax_rate', 11);
+                $taxMode = $sale->tax_mode ?? 'exclude';
+                $serviceTaxable = (bool) $sale->service_taxable;
+                $customerTier = $sale->customer_id ? (($c = Customer::find($sale->customer_id)) ? (int) $c->price_tier : null) : null;
+
+                $subtotal = 0;
+                $taxableBase = 0;
+                $itemsData = [];
+                // K97c: simulasi bagian PKP untuk baris baru (stok bon lama tetap terpakai, tanpa kredit).
+                $pkpShares = $this->pkpShares($validated['items'], [], true);
+                $serviceShare = $pkpShares ? app(PkpService::class)->serviceShare() : 1.0;
+                foreach ($validated['items'] as $index => $item) {
+                    $product = Product::findOrFail($item['product_id']);
+                    $tier = $customerTier ?? ($item['price_tier_used'] ?? 1);
+                    $tier = \App\Support\PriceTiers::effective((int) $tier);
+                    [$factor, $unitCols] = $this->saleUnitFor($product, $item, $index);
+                    $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : (float) $product->{'price_tier_' . $tier} * $factor;
+
+                    $lineTotal = $item['quantity'] * $unitPrice;
+                    $itemDiscount = 0;
+                    if (!empty($item['discount_amount']) && $item['discount_amount'] > 0) {
+                        $itemDiscount = ($item['discount_type'] ?? 'fixed') === 'percentage'
+                            ? $lineTotal * ($item['discount_amount'] / 100)
+                            : $item['discount_amount'];
+                    }
+                    $itemDiscount = min($itemDiscount, $lineTotal);
+                    $itemSubtotal = $lineTotal - $itemDiscount;
+                    $subtotal += $itemSubtotal;
+
+                    $isExempt = $product->is_tax_exempt
+                        || ($product->product_type === 'service' && !$serviceTaxable);
+                    $itemTaxRate = ($taxMode === 'none' || $isExempt) ? 0 : $taxRate;
+                    $pkpBase = round($itemSubtotal * ($pkpShares[$index] ?? 1.0), 2);
+                    $itemTax = $taxMode === 'include'
+                        ? $pkpBase * ($itemTaxRate / (100 + $itemTaxRate))
+                        : $pkpBase * ($itemTaxRate / 100);
+                    if ($itemTaxRate > 0) {
+                        $taxableBase += $pkpBase;
+                    }
+
+                    $itemsData[] = $unitCols + [
+                        'product_id' => $item['product_id'],
+                        'quantity' => round($item['quantity'] * $factor, 4),
+                        'unit_price' => round($unitPrice / $factor, 2),
+                        'discount_amount' => round($itemDiscount, 2),
+                        'discount_type' => 'fixed',
+                        'custom_print_name' => $item['custom_print_name'] ?? null,
+                        'note' => $item['note'] ?? null,
+                        'price_tier_used' => $tier,
+                        'is_damaged' => false,
+                        'subtotal' => $itemSubtotal,
+                        'tax_amount' => round($itemTax, 2),
+                        'tax_rate' => $itemTaxRate,
+                        'sort_order' => $sale->items()->count() + $index, // urut lanjut di bon panjang
+                        'pickup_date' => $item['pickup_date'] ?? now()->toDateString(),
+                    ] + $this->bundleCols($item);
+                }
+
+                $taxAmount = round($taxMode === 'include'
+                    ? $taxableBase * ($taxRate / (100 + $taxRate))
+                    : $taxableBase * ($taxRate / 100), 2);
+                // exclude/none: total bertambah = subtotal baru + PPN baru; include: PPN sudah di dalam harga.
+                $newTotal = round($subtotal + ($taxMode === 'exclude' ? $taxAmount : 0), 2);
+
+                // Snapshot KUNCI sebelum item baru masuk (untuk AuditLog).
+                $oldSnapshot = [
+                    'grand_total' => (float) $sale->grand_total,
+                    'due_date' => $sale->due_date?->format('Y-m-d'),
+                    'bon_status' => $sale->bon_status,
+                    'items' => $sale->items()->get()->map(fn ($i) => [
+                        'product_id' => $i->product_id, 'quantity' => (float) $i->quantity,
+                        'unit_price' => (float) $i->unit_price, 'subtotal' => (float) $i->subtotal,
+                        'pickup_date' => $i->pickup_date?->format('Y-m-d'),
+                    ])->all(),
+                ];
+
+                foreach ($itemsData as $itemData) {
+                    $saleItem = $sale->items()->create($itemData);
+                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem);
+                }
+
+                $sale->update([
+                    'subtotal' => round((float) $sale->subtotal + $subtotal, 2),
+                    'tax_amount' => round((float) $sale->tax_amount + $taxAmount, 2),
+                    'grand_total' => round((float) $sale->grand_total + $newTotal, 2),
+                    'due_date' => $validated['due_date'] ?? $sale->due_date,
+                ]);
+
+                // Jurnal di-post ulang untuk total baru (pola sama dengan updateItems).
+                $this->journalService->supersedeForEdit($sale);
+                $this->journalService->createForCompletedSale($sale->fresh());
+
+                \App\Models\AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => 'update',
+                    'module' => 'bon_langganan',
+                    'subject_type' => Sale::class,
+                    'subject_id' => $sale->id,
+                    'old_values' => $oldSnapshot,
+                    'new_values' => [
+                        'grand_total' => $sale->fresh()->grand_total,
+                        'due_date' => $sale->fresh()->due_date?->format('Y-m-d'),
+                        'items' => collect($itemsData)->map(fn ($i) => collect($i)->only(['product_id', 'quantity', 'unit_price', 'subtotal', 'pickup_date'])->all())->all(),
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+                ]);
+
+                $sale = $sale->fresh(['items.product']);
+                return response()->json([
+                    'message' => 'Item ditambahkan ke bon langganan.',
+                    'data' => $sale,
+                    'outstanding' => (float) $this->paymentJournalService->outstandingFor($sale)['outstanding'],
+                ]);
+            });
+        } catch (JournalException $e) {
+            return response()->json([
+                'message' => 'Perubahan bon dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details' => $e->getMessage(),
+            ], 500);
+        } catch (\RuntimeException $e) {
+            if (str_contains($e->getMessage(), 'tidak mencukupi') || str_contains($e->getMessage(), 'tidak cukup.')) {
+                return response()->json(['message' => $e->getMessage(), 'error_code' => 'insufficient_stock'], 422);
+            }
+            throw $e;
+        }
+    }
+
     public function updateItems(Request $request, Sale $sale): JsonResponse
     {
         if ($b = \App\Models\ClosedPeriod::blocked($sale->created_at)) { // K97a
@@ -1129,6 +1332,7 @@ class SaleController extends Controller
             'items.*.bundle_product_id' => 'nullable|integer|exists:products,id',
             'items.*.bundle_name' => 'nullable|string|max:255',
             'items.*.bundle_qty' => 'nullable|numeric|min:0.0001',
+            'items.*.pickup_date' => 'nullable|date', // tanggal lama dikirim balik agar tidak hilang saat full-edit
             'discount_amount' => 'nullable|numeric|min:0',
             'discount_type' => 'nullable|in:fixed,percentage',
             'tax_mode' => 'nullable|in:include,exclude,none',
@@ -1190,6 +1394,10 @@ class SaleController extends Controller
                 }
                 $pkpShares = $this->pkpShares($validated['items'], $credit, true);
                 $serviceShare = $pkpShares ? app(PkpService::class)->serviceShare() : 1.0;
+                // posisi tanggal pengambilan item lama dipetakan by product_id+qty agar tidak tertimpa saat re-create.
+                $oldItemDates = collect($sale->items)
+                    ->mapWithKeys(fn ($i) => [$i->product_id . ':' . (string) $i->quantity => $i->pickup_date?->format('Y-m-d')])
+                    ->all();
                 foreach ($validated['items'] as $index => $item) {
                     $product = Product::findOrFail($item['product_id']);
                     $tier = $customerTier ?? ($item['price_tier_used'] ?? 1);
@@ -1234,6 +1442,7 @@ class SaleController extends Controller
                         'tax_amount' => round($itemTax, 2),
                         'tax_rate' => $itemTaxRate,
                         'sort_order' => $item['sort_order'] ?? $index,
+                        'pickup_date' => $item['pickup_date'] ?? ($oldItemDates[$item['product_id'] . ':' . (string) $item['quantity']] ?? now()->toDateString()), // tanggal lama dipertahankan
                     ] + $this->bundleCols($item);
                 }
 

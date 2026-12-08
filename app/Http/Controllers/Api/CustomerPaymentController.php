@@ -84,6 +84,17 @@ class CustomerPaymentController extends Controller
             });
         }
 
+        // saring daftar tagihan per tanggal jatuh tempo bon langganan.
+        if ($due = $request->query('due_date')) {
+            $query->whereDate('due_date', $due);
+        }
+        if ($dueFrom = $request->query('due_from')) {
+            $query->whereDate('due_date', '>=', $dueFrom);
+        }
+        if ($dueTo = $request->query('due_to')) {
+            $query->whereDate('due_date', '<=', $dueTo);
+        }
+
         $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
 
         // K99b: pembayaran semua bon dimuat dengan satu query (dulu 3 query per bon).
@@ -111,6 +122,7 @@ class CustomerPaymentController extends Controller
                 'has_card_outstanding'=> $os['card_outstanding'] > 0.01,
                 'remaining'           => (float) $os['outstanding'],
                 'created_at'          => $sale->created_at?->format('d/m/Y H:i'),
+                'due_date'            => $sale->due_date?->format('Y-m-d'),
                 'age_days'            => \Carbon\Carbon::parse($sale->created_at)->diffInDays(now()),
             ];
         })->filter(function ($item) {
