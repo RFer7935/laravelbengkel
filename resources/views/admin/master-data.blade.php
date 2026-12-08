@@ -1468,7 +1468,18 @@
 
             // Unit dropdown
             const unitSelect = document.getElementById('prod-unit');
-            unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${u.name === 'Pcs' ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
+            // K113: satuan bawaan = PCS (nama/singkatan, abaikan huruf besar-kecil); tak ada -> satuan pertama
+            const pcsUnit = units.find(u => [u.name, u.abbreviation].some(x => String(x || '').trim().toLowerCase() === 'pcs'));
+            unitSelect.innerHTML = units.map(u => `<option value="${u.id}" ${pcsUnit && u.id === pcsUnit.id ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`).join('');
+            refreshProductSelects();
+        }
+
+        // K113: nilai <select> diisi lewat kode tidak memicu change, jadi teks kotak pencarian harus disegarkan manual.
+        function refreshProductSelects() {
+            ['prod-category', 'prod-brand', 'prod-unit'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.__searchableRefresh) el.__searchableRefresh();
+            });
         }
 
         // T3 (K55): rak & gudang dimuat ulang tiap form produk dibuka, jadi rak yang baru dibuat langsung tampil.
@@ -1524,6 +1535,7 @@
                 toggleProdType();
                 resetUnitConversionRows();
             }
+            refreshProductSelects();
         }
 
          // ========== TAB 1: Lookup Lists ==========
@@ -2878,6 +2890,7 @@
                 sel.value = pr && pr.rack_location_id ? String(pr.rack_location_id) : '';
             });
             document.getElementById('prod-unit').value = p.base_unit_id || (p.base_unit ? p.base_unit.id : '');
+            refreshProductSelects();
             if (p.aliases && p.aliases.length > 0) {
                 document.getElementById('prod-alias').value = p.aliases.map(a => a.alias).join(', ');
             } else {

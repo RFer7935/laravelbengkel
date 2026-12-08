@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.17',
+        'date' => '2026-12-08',
+        'items' => [
+            'Pilihan satuan (dan pilihan lain yang bisa dicari) sekarang menampilkan semua pilihan saat diklik, bukan hanya pilihan yang sedang terpilih; ganti satuan saat ubah item tersimpan benar; satuan bawaan item baru PCS.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.16',
         'date' => '2026-12-08',
         'items' => [

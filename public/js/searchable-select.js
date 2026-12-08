@@ -183,8 +183,22 @@
             renderList(items);
         }
 
-        input.addEventListener('focus', function () {
-            search(input.value);
+        // On open show the FULL list (not filtered by the current label), keep the
+        // current option highlighted and select the text so typing replaces it.
+        async function openAll() {
+            await search(opts.fetchRemote ? input.value : '');
+            const idx = currentOptions.findIndex((o) => String(o.value) === String(select.value));
+            if (idx >= 0) {
+                highlighted = idx;
+                updateHighlight(list.querySelectorAll('li[data-idx]'));
+            }
+            input.select();
+        }
+
+        input.addEventListener('focus', openAll);
+        // Focus does not fire again when the list was closed (Escape/pick) while still focused.
+        input.addEventListener('click', function () {
+            if (list.classList.contains('hidden')) openAll();
         });
 
         input.addEventListener('input', function () {
