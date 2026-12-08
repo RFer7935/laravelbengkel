@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.19',
+        'date' => '2026-12-09',
+        'items' => [
+            'Duplikasi Item: salin produk dari Data Master atau kasir (kasir perlu izin Tambah Item Baru); SKU dan barcode wajib diganti.',
+            'Bon Langganan: tanggal jatuh tempo bebas, tanggal ambil per barang, tambah barang ke bon pelanggan yang belum lunas, nota dikelompokkan per tanggal (izin Bon Langganan).',
+        ],
+    ],
+    [
         'version' => 'v2026.12.18',
         'date' => '2026-12-08',
         'items' => [

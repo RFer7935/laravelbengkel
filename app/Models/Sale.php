@@ -88,6 +88,40 @@ class Sale extends Model
     public const STATUS_CANCELLED   = 'cancelled';
     public const STATUS_VOIDED      = 'voided';
 
+    /** Status bon yang masih punya sisa tagihan. NULL/lunas = sudah lunas (jurnal juga menganggap NULL = lunas). */
+    public const OPEN_BON_STATUSES = ['pending', 'hutang', 'dp'];
+
+    /** Bon pelanggan yang masih terbuka (belum lunas) dan boleh ditambah item (bon langganan). */
+    public function scopeOpenBon($query)
+    {
+        return $query->where('status', self::STATUS_COMPLETED)
+            ->where('mode', self::MODE_PURCHASE)
+            ->whereIn('bon_status', self::OPEN_BON_STATUSES);
+    }
+
+    /** Alasan bon ini tidak boleh ditambah item: [pesan, error_code], atau null bila boleh. */
+    public function appendBlock(): ?array
+    {
+        if ($this->status === self::STATUS_VOIDED || $this->status === self::STATUS_CANCELLED) {
+            return ['Bon ini sudah dibatalkan/void, tidak bisa ditambah barang.', 'sale_voided'];
+        }
+        if ($this->status !== self::STATUS_COMPLETED || $this->mode !== self::MODE_PURCHASE) {
+            return ['Hanya bon penjualan beli langsung yang sudah selesai yang bisa ditambah barang.', 'sale_not_appendable'];
+        }
+        if ($this->payment_method === 'kredit'
+            || collect($this->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
+            return ['Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable'];
+        }
+        if (! in_array($this->bon_status, self::OPEN_BON_STATUSES, true)) {
+            return ['Hanya bon yang belum lunas (Pending/Hutang/DP) yang bisa ditambah barang. Buat bon baru untuk transaksi ini.', 'bon_not_open'];
+        }
+        if (($this->discount_type ?? 'fixed') === 'percentage' && (float) $this->discount_amount > 0) {
+            return ['Bon dengan diskon persen tidak bisa ditambah barang. Buat bon baru.', 'bon_percentage_discount'];
+        }
+
+        return null;
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class)->withDefault([

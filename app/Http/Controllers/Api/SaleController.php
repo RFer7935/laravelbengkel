@@ -71,9 +71,7 @@ class SaleController extends Controller
             $query->where('customer_id', (int) $request->input('customer_id'));
         }
         if ($request->boolean('open_bon')) {
-            $query->where('status', Sale::STATUS_COMPLETED)
-                ->whereNotIn('bon_status', ['lunas'])
-                ->whereIn('mode', [Sale::MODE_PURCHASE]);
+            $query->openBon();
         }
         if ($request->filled('due_date')) {
             $query->whereDate('due_date', $request->input('due_date'));
@@ -1164,22 +1162,15 @@ class SaleController extends Controller
 
         $fail = fn (string $msg, string $code) => response()->json(['message' => $msg, 'error_code' => $code], 422);
 
-        if ($sale->status !== Sale::STATUS_COMPLETED || $sale->mode !== Sale::MODE_PURCHASE) {
-            return $fail('Hanya bon penjualan beli langsung yang bisa ditambah item.', 'sale_not_appendable');
-        }
-        if ($sale->payment_method === 'kredit'
-            || collect($sale->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
-            return $fail('Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable');
-        }
-        if ($sale->bon_status === 'lunas') {
-            return $fail('Bon ini sudah lunas. Buat bon baru untuk pelanggan ini.', 'bon_lunas');
+        if ($block = $sale->appendBlock()) {
+            return $fail(...$block);
         }
 
         try {
             return DB::transaction(function () use ($validated, $request, $sale, $fail) {
                 $sale = Sale::lockForUpdate()->findOrFail($sale->id);
-                if ($sale->bon_status === 'lunas') { // cek ulang setelah lock
-                    return $fail('Bon ini sudah lunas. Buat bon baru untuk pelanggan ini.', 'bon_lunas');
+                if ($block = $sale->appendBlock()) { // cek ulang setelah lock
+                    return $fail(...$block);
                 }
 
                 $taxRate = (float) $sale->tax_rate > 0 ? (float) $sale->tax_rate : (float) Setting::get('tax_rate', 11);

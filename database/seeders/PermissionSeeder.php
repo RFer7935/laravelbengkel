@@ -92,6 +92,7 @@ class PermissionSeeder extends Seeder
                 'module_produk',
                 'module_pajak_baca',
                 'bon_langganan', // kasir default bisa menambah ke bon langganan aktif
+                'tambah_item_baru', // sama dengan migrasi: kasir + gudang bawaan ON
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }
@@ -110,6 +111,7 @@ class PermissionSeeder extends Seeder
                 'module_master_data',
                 'module_produk',
                 'module_pajak_baca',
+                'tambah_item_baru',
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }

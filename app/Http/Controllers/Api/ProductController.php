@@ -143,8 +143,20 @@ class ProductController extends Controller
         return response()->json($data);
     }
 
+    /** Barcode kosong/spasi dibuang sebelum validasi: kolom barcode NOT NULL + unique, baris kosong tidak boleh gagal. */
+    private function cleanBarcodes(Request $request): void
+    {
+        if (is_array($request->input('barcodes'))) {
+            $request->merge(['barcodes' => array_values(array_filter(
+                array_map(fn ($b) => is_scalar($b) ? trim((string) $b) : $b, $request->input('barcodes')),
+                fn ($b) => $b !== '' && $b !== null
+            ))]);
+        }
+    }
+
     public function store(Request $request): JsonResponse
     {
+        $this->cleanBarcodes($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'sku' => 'nullable|string|max:100|unique:products,sku',
@@ -174,7 +186,7 @@ class ProductController extends Controller
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             // barcode unik (global, tabel product_barcodes) + tak boleh dobel dalam satu submit.
-            'barcodes.*' => ['nullable', 'string', 'max:255', 'distinct', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')],
+            'barcodes.*' => ['string', 'max:255', 'distinct:ignore_case', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')],
             'aliases' => 'nullable|array',
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',
@@ -348,6 +360,7 @@ class ProductController extends Controller
             $request->merge(['barcodes' => []]);
         }
 
+        $this->cleanBarcodes($request);
         $validated = $request->validate([
              'name' => 'sometimes|string|max:255',
              'title' => 'sometimes|nullable|string|max:255',
@@ -380,7 +393,7 @@ class ProductController extends Controller
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
             // barcode unik; barcode milik produk yang sama diabaikan (tidak dianggap bentrok).
-            'barcodes.*' => ['nullable', 'string', 'max:255', 'distinct', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id')],
+            'barcodes.*' => ['string', 'max:255', 'distinct:ignore_case', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id')],
             'aliases' => 'nullable|array',
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',
