@@ -13,6 +13,7 @@ class SaleItem extends Model
         'product_id',
         'custom_print_name',
         'note',
+        'pickup_date', // tanggal pengambilan per item (bon langganan)
         'quantity',
         'unit_id',
         'unit_factor',
@@ -40,6 +41,7 @@ class SaleItem extends Model
         'subtotal' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
+        'pickup_date' => 'date:Y-m-d',
         'is_damaged' => 'boolean',
     ];
 

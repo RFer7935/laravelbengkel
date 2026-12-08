@@ -173,7 +173,8 @@ class ProductController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
-            'barcodes.*' => 'string|max:255',
+            // barcode unik (global, tabel product_barcodes) + tak boleh dobel dalam satu submit.
+            'barcodes.*' => ['nullable', 'string', 'max:255', 'distinct', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')],
             'aliases' => 'nullable|array',
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',
@@ -378,7 +379,8 @@ class ProductController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'barcodes' => 'nullable|array',
-            'barcodes.*' => 'string|max:255',
+            // barcode unik; barcode milik produk yang sama diabaikan (tidak dianggap bentrok).
+            'barcodes.*' => ['nullable', 'string', 'max:255', 'distinct', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id')],
             'aliases' => 'nullable|array',
             'aliases.*' => 'string|max:255',
             'motorcycle_type_ids' => 'nullable|array',

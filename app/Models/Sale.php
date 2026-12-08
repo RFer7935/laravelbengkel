@@ -33,6 +33,7 @@ class Sale extends Model
         'change_amount',
         'status',
         'bon_status',
+        'due_date', // bon langganan — tanggal jatuh tempo / rencana bayar
         'mode',
         'service_fee',
         'service_name',
@@ -61,6 +62,7 @@ class Sale extends Model
         'change_amount' => 'decimal:2',
         'down_payment' => 'decimal:2',
         'split_payments' => 'array',
+        'due_date' => 'date:Y-m-d',
         'voided_at' => 'datetime',
     ];
 
