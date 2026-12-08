@@ -3482,14 +3482,20 @@ class WarehouseController extends Controller
                 $berhasilRows += $groupRowCount;
             } catch (\Throwable $e) {
                 DB::rollBack();
-                Log::error('importExcel group failed', ['sku' => $sku, 'error' => $e->getMessage()]);
+                Log::error('importExcel group failed', [
+                    'sku' => $sku,
+                    'error' => $e->getMessage(),
+                    'class' => get_class($e),
+                    'at' => $e->getFile() . ':' . $e->getLine(),
+                ]);
+                $alasan = $this->importFailureReason($e);
                 $gagalRows += $groupRowCount;
                 foreach ($itemRows as $er) {
                     $errors[] = [
                         'baris' => $er['row_number'] ?? null,
                         'kode_item' => $sku,
                         'nama' => $er['nama_item'] ?? ($first['nama_item'] ?? ''),
-                        'alasan' => $e instanceof \DomainException ? $e->getMessage() : 'Gagal memproses baris ini. Periksa data lalu coba lagi.',
+                        'alasan' => $alasan,
                     ];
                 }
             }
@@ -4637,5 +4643,21 @@ class WarehouseController extends Controller
             ->value('entity_id')
             ?? Entity::where('code', 'MSY')->value('id')
             ?? throw new \RuntimeException('Entitas pemilik MSY tidak ditemukan; jalankan migrasi.');
+    }
+
+    /** Alasan gagal untuk baris impor: pesan asli, tanpa SQL/nilai ikatan, dipotong ~200 karakter. */
+    private function importFailureReason(\Throwable $e): string
+    {
+        if ($e instanceof \DomainException) {
+            return $e->getMessage();
+        }
+
+        if ($e instanceof \Illuminate\Database\QueryException) {
+            $detail = $e->errorInfo[2] ?? preg_replace('/\s*\(Connection:.*$/s', '', $e->getMessage());
+        } else {
+            $detail = class_basename($e) . ': ' . $e->getMessage();
+        }
+
+        return 'Gagal memproses baris ini: ' . mb_strimwidth((string) $detail, 0, 200, '…');
     }
 }

@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.16',
+        'date' => '2026-12-08',
+        'items' => [
+            'Impor Excel: bila ada baris yang gagal, alasan aslinya sekarang ikut ditampilkan (sebelumnya hanya \'Gagal memproses baris ini\'), supaya penyebabnya bisa langsung diketahui.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.15',
         'date' => '2026-12-08',
         'items' => [
