@@ -76,6 +76,11 @@ Route::middleware(['auth'])->group(function () {
         Route::redirect('/warehouse/rack', '/warehouse/transfer')->name('warehouse.rack');
     });
 
+    // K109: Item Masuk / Keluar untuk kasir (saklar di Hak Akses); form dokumen stok yang sama dengan gudang.
+    Route::middleware('role:permission:item_masuk,permission:item_keluar')->get('/warehouse/item-stok', function () {
+        return view('warehouse.item-stok');
+    })->name('warehouse.item-stok');
+
     Route::middleware('role:permission:module_stok_opname')->group(function () {
         Route::get('/warehouse/stock-opname', function () {
             return view('warehouse.stock-opname');
@@ -90,8 +95,14 @@ Route::middleware(['auth'])->group(function () {
 
 // ═════ M6 Warehouse API ═════
         // K99c: bacaan data gudang terbuka untuk setiap modul yang memakainya (halaman tak lagi 'Gagal memuat data'); tulis tetap module_gudang di bawah.
-        Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->prefix('api/warehouse')->group(function () {
+        // K109: bacaan yang dipakai formulir Item Masuk/Keluar juga terbuka untuk izin item_masuk/item_keluar (jenis dokumen disaring di StockDocumentController).
+        Route::middleware(\App\Http\Middleware\EnsureRole::READ_STOK_ITEM)->prefix('api/warehouse')->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
+            Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
+            Route::get('/stock-documents',  [\App\Http\Controllers\StockDocumentController::class, 'index']);
+            Route::get('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'show']);
+        });
+        Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->prefix('api/warehouse')->group(function () {
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
             Route::get('/entities',        [\App\Http\Controllers\WarehouseController::class, 'getEntities']);
             Route::get('/active-entity',   [\App\Http\Controllers\WarehouseController::class, 'getActiveEntity']);
@@ -108,14 +119,18 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
             // K103b: riwayat dokumen Item Masuk / Keluar / Pindah Gudang
-            Route::get('/stock-documents',  [\App\Http\Controllers\StockDocumentController::class, 'index']);
-            Route::get('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'show']);
             Route::get('/stock-opname-history',      [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameHistory']);
             Route::get('/stock-opname-history/{opname}', [\App\Http\Controllers\WarehouseController::class, 'getStockOpnameDetail']);
-            Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
             Route::get('/product-notes',   [\App\Http\Controllers\WarehouseController::class, 'getProductNotes']);
             Route::get('/product-stock-detail', [\App\Http\Controllers\WarehouseController::class, 'getProductStockDetail']);
             Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
+        });
+
+        // K109: simpan/ubah/batal dokumen stok; jenis (in/out/transfer) ditegakkan di StockDocumentController per izin.
+        Route::middleware('role:permission:module_gudang,permission:item_masuk,permission:item_keluar')->prefix('api/warehouse')->group(function () {
+            Route::post('/stock-documents', [\App\Http\Controllers\StockDocumentController::class, 'store']);
+            Route::put('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'update']);
+            Route::post('/stock-documents/{stockDocument}/cancel', [\App\Http\Controllers\StockDocumentController::class, 'cancel']);
         });
 
         Route::middleware('role:permission:module_gudang')->prefix('api/warehouse')->group(function () {
@@ -135,9 +150,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/product-notes',  [\App\Http\Controllers\WarehouseController::class, 'storeProductNote']);
             Route::post('/stock-move',     [\App\Http\Controllers\WarehouseController::class, 'storeStockMove']);
             // K103b: simpan / ubah / batalkan dokumen stok (banyak barang sekaligus)
-            Route::post('/stock-documents', [\App\Http\Controllers\StockDocumentController::class, 'store']);
-            Route::put('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'update']);
-            Route::post('/stock-documents/{stockDocument}/cancel', [\App\Http\Controllers\StockDocumentController::class, 'cancel']);
             Route::post('/stock-adjust',   [\App\Http\Controllers\WarehouseController::class, 'adjustStock']);
             Route::post('/receiving-batch', [\App\Http\Controllers\WarehouseController::class, 'storeReceivingBatch']);
             // K92d: barang bon CBD datang -> stok masuk
@@ -317,9 +329,13 @@ Route::middleware('auth')->prefix('api')->group(function () {
         'suppliers' => 'SupplierController', 'units' => 'UnitController', 'bundles' => 'BundleController',
     ];
     Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->group(function () use ($lookups) {
-        foreach ($lookups as $uri => $ctl) {
+        foreach (array_diff_key($lookups, ['warehouses' => 1]) as $uri => $ctl) {
             Route::apiResource($uri, '\\App\\Http\\Controllers\\Api\\' . $ctl)->only(['index', 'show']);
         }
+    });
+    // K109: daftar gudang juga dibaca formulir Item Masuk/Keluar kasir.
+    Route::middleware(\App\Http\Middleware\EnsureRole::READ_STOK_ITEM)->group(function () use ($lookups) {
+        Route::apiResource('warehouses', '\\App\\Http\\Controllers\\Api\\' . $lookups['warehouses'])->only(['index', 'show']);
     });
     Route::middleware('role:permission:module_master_data')->group(function () use ($lookups) {
         // K105c: Hapus Semua lokasi rak (ikut filter gudang/cari); URI beda dari rack-locations/{id}.

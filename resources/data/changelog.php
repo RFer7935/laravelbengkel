@@ -7,6 +7,7 @@ return [
         'date' => '2026-12-08',
         'items' => [
             'Master Data › Referensi Lookup: daftar Merk, Satuan, dan Tipe Motor tampil penuh (tidak terpotong lagi) dan punya halaman (paginasi) sendiri per kartu.',
+            'Hak akses baru Item Masuk dan Item Keluar: bisa dinyalakan untuk kasir di Peran & Hak Akses (bawaan mati).',
         ],
     ],
     [

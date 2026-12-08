@@ -52,6 +52,10 @@ class PermissionSeeder extends Seeder
 
             // K100c: saklar lihat Kartu Stok; default kasir + gudang (perilaku lama), pegawai tidak
             ['name' => 'lihat_kartu_stok',         'label' => 'Lihat Kartu Stok',                     'group' => 'Hak Ubah & Batal'],
+
+            // K109: akses Item Masuk / Item Keluar untuk kasir; bawaan mati (hanya super_admin lewat sync semua izin)
+            ['name' => 'item_masuk',               'label' => 'Item Masuk (tanpa faktur)',            'group' => 'Akses Tambahan Kasir'],
+            ['name' => 'item_keluar',              'label' => 'Item Keluar',                          'group' => 'Akses Tambahan Kasir'],
         ];
 
         foreach ($permissions as $perm) {

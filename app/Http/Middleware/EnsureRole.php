@@ -15,6 +15,9 @@ class EnsureRole
     public const READ_GUDANG = 'role:permission:module_gudang,permission:module_laporan_stok,permission:module_stok_opname,'
         . 'permission:module_rak,permission:module_penerimaan,permission:module_dashboard_gudang,permission:module_master_data';
 
+    /** K109: READ_GUDANG + izin Item Masuk/Keluar (kasir) untuk bacaan yang dipakai formulir Item Masuk/Keluar saja. */
+    public const READ_STOK_ITEM = self::READ_GUDANG . ',permission:item_masuk,permission:item_keluar';
+
     /**
      * Handle role and/or permission checks.
      *

@@ -43,6 +43,29 @@ class StockDocumentController extends Controller
         ];
     }
 
+    /**
+     * K109: jenis dokumen yang boleh disentuh pengguna. module_gudang (dan super_admin) = semua;
+     * kasir hanya jenis yang izinnya dinyalakan admin (item_masuk -> in, item_keluar -> out). Pindah gudang tidak pernah.
+     */
+    private function allowedTypes(): array
+    {
+        $names = Auth::user()->moduleNames();
+        if (in_array('module_gudang', $names, true)) {
+            return array_keys(StockDocument::TYPES);
+        }
+
+        return array_values(array_filter(['in', 'out'], fn ($t) => in_array('item_' . ($t === 'in' ? 'masuk' : 'keluar'), $names, true)));
+    }
+
+    /** $edit: ubah/batal Item Keluar oleh non-gudang tetap butuh izin ubah_item_keluar. */
+    private function authorizeType(?string $type, bool $edit = false): void
+    {
+        abort_unless(in_array($type, $this->allowedTypes(), true), 403, 'Anda tidak memiliki akses ke jenis dokumen ini.');
+        if ($edit && $type === 'out' && !in_array('module_gudang', Auth::user()->moduleNames(), true)) {
+            abort_unless(Auth::user()->hasPermission('ubah_item_keluar'), 403, 'Anda tidak boleh mengubah atau membatalkan Item Keluar.');
+        }
+    }
+
     // ── GET: riwayat dokumen (paginasi server) ──
     public function index(Request $request): JsonResponse
     {
@@ -50,6 +73,7 @@ class StockDocumentController extends Controller
         $q = StockDocument::query()
             ->with(['warehouse:id,name', 'toWarehouse:id,name', 'creator:id,name', 'updater:id,name'])
             ->withCount('items')->withSum('items', 'qty')
+            ->whereIn('type', $this->allowedTypes())
             ->when($request->filled('type'), fn ($w) => $w->where('type', $request->input('type')))
             ->when($request->filled('date_from'), fn ($w) => $w->where('doc_date', '>=', $request->input('date_from')))
             ->when($request->filled('date_to'), fn ($w) => $w->where('doc_date', '<=', $request->input('date_to')))
@@ -79,6 +103,7 @@ class StockDocumentController extends Controller
     // ── GET: detail dokumen + riwayat batch ──
     public function show(StockDocument $stockDocument): JsonResponse
     {
+        $this->authorizeType($stockDocument->type);
         $d = $stockDocument->load(['warehouse:id,name', 'toWarehouse:id,name', 'entity:id,name', 'creator:id,name', 'updater:id,name', 'canceller']);
         $items = StockDocumentItem::where('stock_document_id', $d->id)->orderBy('sort_order')->orderBy('id')
             ->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name,abbreviation'])->get();
@@ -115,6 +140,7 @@ class StockDocumentController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->authorizeType($request->input('type'));
         $data = $request->validate($this->rules(true));
 
         return $this->run(fn () => $this->service->create($data, Auth::id()), 'Dokumen stok disimpan.');
@@ -122,6 +148,7 @@ class StockDocumentController extends Controller
 
     public function update(Request $request, StockDocument $stockDocument): JsonResponse
     {
+        $this->authorizeType($stockDocument->type, true);
         $data = $request->validate($this->rules(false));
 
         return $this->run(fn () => $this->service->update($stockDocument, $data, Auth::id()), 'Dokumen stok diubah.');
@@ -129,6 +156,8 @@ class StockDocumentController extends Controller
 
     public function cancel(StockDocument $stockDocument): JsonResponse
     {
+        $this->authorizeType($stockDocument->type, true);
+
         return $this->run(fn () => $this->service->cancel($stockDocument, Auth::id()), 'Dokumen stok dibatalkan.');
     }
 
