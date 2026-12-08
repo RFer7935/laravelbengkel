@@ -1109,7 +1109,7 @@
                             <td class="py-3 pr-3 font-bold text-slate-800">${esc(r.invoice_number)}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(fmtTanggalJam(r.created_at))}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(r.customer_name)}</td>
-                            <td class="py-3 pr-3 ${r.due_date ? 'text-amber-700 font-bold' : 'text-slate-300'}">${esc(r.due_date || '-')}</td>
+                            <td class="py-3 pr-3 ${r.due_date ? 'text-amber-700 font-bold' : 'text-slate-300'}">${esc(fmtTanggal(r.due_date))}</td>
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
                             <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-rose-600">${rp(r.ar_outstanding)}</td>
@@ -1284,7 +1284,7 @@
             const res = await Swal.fire({
                 icon: 'question',
                 title: 'Bon langganan aktif',
-                html: `<div class="text-sm">${bon.invoice_number}<br>Pelanggan masih punya bon belum lunas (sisa <b>${rp(sisa)}</b>${bon.due_date ? ', jatuh tempo ' + fmtPickupDate(bon.due_date) : ''}).<br>Lanjutkan ke bon itu?</div>`,
+                html: `<div class="text-sm">${bon.invoice_number}<br>Pelanggan masih punya bon belum lunas (sisa <b>${rp(sisa)}</b>${bon.due_date ? ', jatuh tempo ' + fmtTanggal(bon.due_date) : ''}).<br>Lanjutkan ke bon itu?</div>`,
                 showCancelButton: true,
                 confirmButtonText: 'Lanjut ke Bon Ini',
                 cancelButtonText: 'Bon Baru',
@@ -1301,17 +1301,21 @@
                 title: 'Tambah ke bon ' + appendBon.invoice + '?',
                 html: `<div class="text-sm space-y-2">
                     <div>Keranjang: <b>${cart.length} baris</b>. Item akan menambah total tagihan bon aktif.</div>
-                    <label class="block text-left">Tanggal pengambilan<br><input type="date" id="append-pickup-date" value="${localToday()}" class="mt-1 border rounded px-2 py-1 text-xs"></label>
+                    <label class="block text-left">Tanggal pengambilan<br><input type="date" id="append-pickup-date" value="${localToday()}" max="${localToday()}" class="mt-1 border rounded px-2 py-1 text-xs"></label>
                     <label class="block text-left">Tanggal jatuh tempo <span class="text-slate-400">(opsional)</span><br><input type="date" id="append-due-date" class="mt-1 border rounded px-2 py-1 text-xs"></label>
                 </div>`,
                 showCancelButton: true,
                 confirmButtonText: 'Tambah ke Bon',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#005D3F',
-                preConfirm: () => ({
-                    pickup: document.getElementById('append-pickup-date').value,
-                    due: document.getElementById('append-due-date').value,
-                }),
+                preConfirm: () => {
+                    const pickup = document.getElementById('append-pickup-date').value;
+                    if (pickup > localToday()) { // server menolak tanggal pengambilan di masa depan
+                        Swal.showValidationMessage('Tanggal pengambilan tidak boleh melewati hari ini.');
+                        return false;
+                    }
+                    return { pickup, due: document.getElementById('append-due-date').value };
+                },
             });
             if (!res.isConfirmed) return;
             const pickup = res.value.pickup || localToday();
@@ -1812,7 +1816,7 @@
                 <tbody>${(() => { let n = 0; let lastPickup = null; return rows.map(r => {
                     // header tanggal pengambilan (bon langganan) sebelum baris tanggal yang berubah
                     const sep = (!r.head && r.pickupDate && r.pickupDate !== lastPickup)
-                        ? `<tr style="background:#f0f9ff"><td colspan="7" style="padding:3px 6px;font-weight:bold;font-size:10px;color:#0369a1">Ambil: ${rcpEsc(r.pickupDate)}</td></tr>`
+                        ? `<tr style="background:#f0f9ff"><td colspan="7" style="padding:3px 6px;font-weight:bold;font-size:10px;color:#0369a1">Ambil: ${rcpEsc(fmtTanggal(r.pickupDate))}</td></tr>`
                         : '';
                     if (r.pickupDate) lastPickup = r.pickupDate;
                     return sep + (r.head
@@ -1932,7 +1936,7 @@
             let lastPickup = null;
             const itemsHtml = saleBonLines(sale.items).map(l => {
                 const d = l.head ? null : fmtPickupDate(l.item.pickup_date);
-                const sep = (d && d !== lastPickup) ? `<tr><td colspan="2" style="font-weight:bold;font-size:10px;padding-top:4px">Ambil: ${rcpEsc(d)}</td></tr>` : '';
+                const sep = (d && d !== lastPickup) ? `<tr><td colspan="2" style="font-weight:bold;font-size:10px;padding-top:4px">Ambil: ${rcpEsc(fmtTanggal(d))}</td></tr>` : '';
                 if (d) lastPickup = d;
                 return sep + (l.head ? `
                 <tr><td colspan="2"><b>PAKET: ${rcpEsc(l.name)}</b></td></tr>
@@ -1973,7 +1977,7 @@
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     <tr><td>Metode</td><td style="text-align:right">${Array.isArray(sale.split_payments) && sale.split_payments.length ? sale.split_payments.map(s => ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method).join(' + ') : ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' }[sale.payment_method] || sale.payment_method || '-')}</td></tr>
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
-                    ${sale.bon_status && sale.bon_status !== 'lunas' && sale.due_date ? `<tr><td>Jatuh Tempo</td><td style="text-align:right">${rcpEsc(fmtPickupDate(sale.due_date))}</td></tr>` : ''}
+                    ${sale.bon_status && sale.bon_status !== 'lunas' && sale.due_date ? `<tr><td>Jatuh Tempo</td><td style="text-align:right">${rcpEsc(fmtTanggal(sale.due_date))}</td></tr>` : ''}
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
                 ${receiptNoteHtml(sale.notes)}
