@@ -156,9 +156,13 @@
                                 <button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
-                            <ul id="list-brand" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+                            <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-xs font-semibold text-slate-600" data-paginate data-page-size="10">
+                                <tbody id="list-brand" class="divide-y divide-slate-50">
+                                    <tr><td colspan="2" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                            </div>
                         </div>
                         <button onclick="openBrandAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Merk / Brand Baru</button>
                     </div>
@@ -171,9 +175,13 @@
                                 <button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
-                            <ul id="list-unit" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+                            <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-xs font-semibold text-slate-600" data-paginate data-page-size="10">
+                                <tbody id="list-unit" class="divide-y divide-slate-50">
+                                    <tr><td colspan="2" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                            </div>
                         </div>
                         <button onclick="openUnitAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Satuan Baru</button>
                     </div>
@@ -185,9 +193,13 @@
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Tipe Motor</h4>
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
-                            <ul id="list-motorcycle-type" class="divide-y divide-slate-50 text-xs font-semibold text-slate-600 max-h-40 overflow-y-auto">
-                                <li class="py-2.5 text-slate-400">Memuat...</li>
-                            </ul>
+                            <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-xs font-semibold text-slate-600" data-paginate data-page-size="10">
+                                <tbody id="list-motorcycle-type" class="divide-y divide-slate-50">
+                                    <tr><td colspan="2" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                            </div>
                         </div>
                         <button onclick="openMotorcycleTypeAddModal()" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all text-center cursor-pointer">+ Tambah Tipe Motor Baru</button>
                     </div>
@@ -1582,14 +1594,14 @@
                     editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 }
                 const entityName = (listId === 'list-rak' && item.entity) ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity.name})</span>` : '';
-                return `<li class="py-2.5 flex justify-between items-center">
-                    <span class="break-words min-w-0 max-w-[170px]">${item[field]}${entityName}</span>
-                    <div class="flex items-center gap-1.5 max-lg:gap-3">
+                return `<tr>
+                    <td class="py-2.5 break-words min-w-0">${item[field]}${entityName}</td>
+                    <td class="py-2.5"><div class="flex items-center justify-end gap-1.5 max-lg:gap-3">
                         ${imgHtml}
                         ${editHtml}
                         <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus</button>
-                    </div>
-                </li>`;
+                    </div></td>
+                </tr>`;
             }).join('');
             // Update count
             const parent = list.closest('.space-y-4');

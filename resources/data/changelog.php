@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.14',
+        'date' => '2026-12-08',
+        'items' => [
+            'Master Data › Referensi Lookup: daftar Merk, Satuan, dan Tipe Motor tampil penuh (tidak terpotong lagi) dan punya halaman (paginasi) sendiri per kartu.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.13',
         'date' => '2026-12-07',
         'items' => [
