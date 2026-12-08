@@ -1,6 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
-@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); $canDelRef = auth()->user()->hasAnyPermission(['hapus_data_referensi']); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -127,7 +127,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Kategori Barang</h4>
-                                <button type="button" onclick="deleteAllLookup('categories', 'Kategori')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>
+                                @if($canDelRef)<button type="button" onclick="deleteAllLookup('categories', 'Kategori')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>@endif
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -153,7 +153,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Merk / Brand Produk</h4>
-                                <button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>
+                                @if($canDelRef)<button type="button" onclick="deleteAllLookup('brands', 'Merk')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>@endif
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -172,7 +172,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Satuan Barang (Units)</h4>
-                                <button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>
+                                @if($canDelRef)<button type="button" onclick="deleteAllLookup('units', 'Satuan')" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus semua</button>@endif
                                 <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 0</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -209,7 +209,7 @@
                         <div class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Lokasi Rak Gudang</h4>
-                                <button type="button" onclick="deleteAllRacks()" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus Semua</button>
+                                @if($canDelRef)<button type="button" onclick="deleteAllRacks()" class="ml-auto mr-2 text-rose-500 hover:text-rose-700 text-[10px] font-bold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus Semua</button>@endif
                                 <span id="rak-total" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">Total: 4</span>
                             </div>
                             <div class="flex flex-wrap gap-2">
@@ -1143,6 +1143,7 @@
     <script>
         const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
         const CAN_SEE_HPP = @json($canSeeHpp); // K74: kolom Harga Modal
+        const CAN_DEL_REF = @json($canDelRef); // K110: izin Hapus Data Referensi (lookup & rak)
         // CSRF token for all AJAX calls
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const apiHeaders = {
@@ -1259,11 +1260,11 @@
             const wh = document.getElementById('rak-filter-wh');
             if (wh && wh.value) p.set('warehouse_id', wh.value);
             const sum = await (await fetch('/api/rack-locations-bulk?' + p, { headers: apiHeaders })).json();
-            if (!sum.racks) { showToast('Tidak ada lokasi rak untuk dihapus.', 'error'); return; }
+            if (!sum.empty) { showToast(sum.racks ? 'Semua ' + sum.racks + ' rak masih dipakai barang, tidak ada yang dihapus.' : 'Tidak ada lokasi rak untuk dihapus.', 'error'); return; }
             const scope = (wh && wh.value ? 'gudang ' + wh.options[wh.selectedIndex].text : 'semua gudang') + (rakQ ? ' dengan pencarian "' + rakQ + '"' : '');
             const r = await Swal.fire({
                 icon: 'warning', title: 'Hapus semua lokasi rak?',
-                html: `<b>${sum.racks}</b> lokasi rak (${escapeHtml(scope)}) akan dihapus.<br><b>${sum.products}</b> produk yang memakai rak ini akan kehilangan lokasi raknya.<br>Ketik <b>HAPUS</b> untuk melanjutkan.`,
+                html: `<b>${sum.empty}</b> rak kosong (${escapeHtml(scope)}) akan dihapus.<br><b>${sum.used}</b> rak masih dipakai barang dan dilewati.<br>Ketik <b>HAPUS</b> untuk melanjutkan.`,
                 input: 'text', showCancelButton: true, confirmButtonText: 'Hapus Semua', cancelButtonText: 'Batal', confirmButtonColor: '#e11d48',
                 preConfirm: v => (v || '').trim() === 'HAPUS' ? true : Swal.showValidationMessage('Ketik HAPUS persis.'),
             });
@@ -1599,7 +1600,7 @@
                     <td class="py-2.5"><div class="flex items-center justify-end gap-1.5 max-lg:gap-3">
                         ${imgHtml}
                         ${editHtml}
-                        <button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus</button>
+                        ${CAN_DEL_REF ? `<button onclick="deleteLookup('${listId}', ${item.id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 cursor-pointer">Hapus</button>` : ''}
                     </div></td>
                 </tr>`;
             }).join('');
@@ -1620,7 +1621,7 @@
                     return `<tr data-id="${id}">
                         <td data-field="name" data-value="${item.name || ''}">${item.name || '-'}</td>
                         <td data-field="description" data-value="${item.description ?? ''}">${item.description || '-'}</td>
-                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button><button onclick="deleteLookup('list-kategori', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openCategoryEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteLookup('list-kategori', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>` : ''}</div></td>
                     </tr>`;
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
@@ -1637,7 +1638,7 @@
                                 <div class="text-slate-400 mt-0.5">${photoBtn}</div>
                             </div>
                         </td>
-                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button><button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>` : ''}</div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
                     const nameText = item.name || '-';
@@ -1653,7 +1654,7 @@
                                 <div class="text-slate-400 text-[11px] truncate mt-0.5">${addressText}</div>
                             </div>
                         </td>
-                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button><button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button></div></td>
+                        <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>` : ''}</div></td>
                     </tr>`;
                 }
                 return '';
@@ -3252,7 +3253,7 @@
                         <td class="px-3 py-2 text-right font-mono text-slate-600" data-readonly title="Jumlah HET komponen x qty">${het > 0 ? formatRp(het) : '-'}</td>
                         <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700" data-readonly>${formatRp(price)}</td>
                         <td class="px-3 py-2" data-readonly>${compNames || '-'}</td>
-                        <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2">Ubah</button><button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button></td>
+                        <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button>` : ''}</td>
                     </tr>`;
             }).join('');
         }

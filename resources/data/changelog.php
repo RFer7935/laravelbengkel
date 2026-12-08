@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.15',
+        'date' => '2026-12-08',
+        'items' => [
+            'Lokasi Rak › Hapus Semua sekarang hanya menghapus rak kosong; rak yang masih dipakai barang dilewati.',
+            'Hak akses baru Hapus Data Referensi (lookup & rak): bawaan hanya admin, bisa dinyalakan per peran di Hak Akses.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.14',
         'date' => '2026-12-08',
         'items' => [

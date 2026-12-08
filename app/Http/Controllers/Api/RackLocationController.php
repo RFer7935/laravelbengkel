@@ -116,34 +116,49 @@ class RackLocationController extends Controller
         return $query;
     }
 
+    // K110: id rak (dalam filter) yang TIDAK dipakai produk mana pun; rak terpakai dilewati.
+    private function emptyIds($ids)
+    {
+        $used = collect();
+        foreach ($ids->chunk(500) as $chunk) {
+            $used = $used->merge(DB::table('products')->whereIn('rack_location_id', $chunk)->pluck('rack_location_id'))
+                ->merge(DB::table('product_racks')->whereIn('rack_location_id', $chunk)->pluck('rack_location_id'));
+        }
+
+        return $ids->diff($used->unique())->values();
+    }
+
     public function bulkSummary(Request $request): JsonResponse
     {
         $ids = $this->filtered($request)->pluck('id');
-        $products = DB::table('products')->whereIn('rack_location_id', $ids)->pluck('id')
-            ->merge(DB::table('product_racks')->whereIn('rack_location_id', $ids)->pluck('product_id'))->unique()->count();
+        $empty = $this->emptyIds($ids)->count();
 
-        return response()->json(['racks' => $ids->count(), 'products' => $products]);
+        return response()->json(['racks' => $ids->count(), 'empty' => $empty, 'used' => $ids->count() - $empty]);
     }
 
     public function destroyAll(Request $request): JsonResponse
     {
         $request->validate(['confirm' => 'required|in:HAPUS']);
 
-        $deleted = DB::transaction(function () use ($request) {
+        [$deleted, $skipped] = DB::transaction(function () use ($request) {
             $ids = $this->filtered($request)->pluck('id');
-            foreach ($ids->chunk(500) as $chunk) {
-                DB::table('products')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
-                DB::table('product_racks')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
+            $empty = $this->emptyIds($ids);
+            foreach ($empty->chunk(500) as $chunk) {
+                // riwayat saja (bukan penempatan barang); produk tak pernah disentuh
                 DB::table('goods_receiving_items')->whereIn('rack_location_id', $chunk)->update(['rack_location_id' => null]);
                 DB::table('physical_stock_logs')->whereIn('rack_id', $chunk)->update(['rack_id' => null]);
                 // per model agar tiap rak tercatat di audit log seperti hapus satuan
                 RackLocation::whereIn('id', $chunk)->get()->each->delete();
             }
 
-            return $ids->count();
+            return [$empty->count(), $ids->count() - $empty->count()];
         });
 
-        return response()->json(['deleted' => $deleted, 'message' => "$deleted lokasi rak dihapus."]);
+        return response()->json([
+            'deleted' => $deleted,
+            'skipped' => $skipped,
+            'message' => "$deleted rak kosong dihapus, $skipped rak masih dipakai barang dilewati.",
+        ]);
     }
 
     private function resolveWarehouseForEntity(int $entityId): ?int
