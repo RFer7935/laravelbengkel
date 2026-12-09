@@ -54,7 +54,14 @@ class StockDocumentController extends Controller
             return array_keys(StockDocument::TYPES);
         }
 
-        return array_values(array_filter(['in', 'out'], fn ($t) => in_array('item_' . ($t === 'in' ? 'masuk' : 'keluar'), $names, true)));
+        $types = array_values(array_filter(['in', 'out'], fn ($t) => in_array('item_' . ($t === 'in' ? 'masuk' : 'keluar'), $names, true)));
+
+        // saklar transfer_stok: kasir/admin non-gudang boleh Pindah Gudang.
+        if (Auth::user()->hasPermission('transfer_stok')) {
+            $types[] = 'transfer';
+        }
+
+        return $types;
     }
 
     /** $edit: ubah/batal Item Keluar oleh non-gudang tetap butuh izin ubah_item_keluar. */
