@@ -65,6 +65,9 @@ class SaleController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
+        if ($request->filled('mode')) {
+            $query->where('mode', $request->input('mode'));
+        }
 
         // bon langganan — cari bon aktif pelanggan & saring daftar tagihan per jatuh tempo.
         if ($request->filled('customer_id')) {
@@ -1164,6 +1167,12 @@ class SaleController extends Controller
 
         if ($block = $sale->appendBlock()) {
             return $fail(...$block);
+        }
+
+        // Bon pengerjaan (install) = izin bon_pengerjaan; bon tempo (purchase) = izin bon_langganan.
+        $neededPerm = $sale->mode === Sale::MODE_INSTALL ? 'bon_pengerjaan' : 'bon_langganan';
+        if (! $request->user()->hasPermission($neededPerm)) {
+            return $fail('Anda tidak punya izin menambah item ke bon ini.', 'forbidden');
         }
 
         try {
