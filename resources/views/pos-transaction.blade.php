@@ -38,6 +38,7 @@
                 <div class="flex items-center gap-2 mb-4">
                     <button type="button" id="hist-tab-all" onclick="setHistTab('all')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-emerald-700 text-white">Semua Transaksi</button>
                     <button type="button" id="hist-tab-pending" onclick="setHistTab('pending')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-slate-100 text-slate-600">Bon Pending</button>
+                    <button type="button" id="hist-tab-kerja" onclick="setHistTab('kerja')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-slate-100 text-slate-600">Pengerjaan</button>
                 </div>
 
                 <!-- Filter: Periode + Kata kunci -->
@@ -90,6 +91,22 @@
                     </table>
                 </div>
 
+                <div id="pengerjaan-section" class="hidden overflow-x-auto">
+                    <table class="w-full text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-3">No Bon</th>
+                                <th class="text-left pb-3 pr-3">Masuk</th>
+                                <th class="text-left pb-3 pr-3">Motor</th>
+                                <th class="text-left pb-3 pr-3">Montir</th>
+                                <th class="text-right pb-3 pr-3">Estimasi Total</th>
+                                <th class="text-right pb-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pengerjaan-body"></tbody>
+                    </table>
+                </div>
+
                 <div id="sales-history-table" class="overflow-x-auto">
                     <table class="w-full text-xs whitespace-nowrap" data-editable data-resource="/api/sales">
                         <thead>
@@ -132,7 +149,7 @@
         <div id="append-bon-banner" class="hidden px-4 sm:px-8 pt-4 sm:pt-6">
             <div class="bg-sky-50 border border-sky-300 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
                 <div class="flex-1 min-w-0">
-                    <p class="text-xs font-extrabold text-sky-800 break-words">Mode Tambah Bon Langganan <span id="append-bon-invoice"></span></p>
+                    <p class="text-xs font-extrabold text-sky-800 break-words">Mode Tambah Bon <span id="append-bon-type">Langganan</span> <span id="append-bon-invoice"></span></p>
                     <p class="text-[11px] text-sky-700">Item keranjang akan ditambahkan ke bon aktif pelanggan ini saat Bayar/F9. Tanggal pengambilan &amp; jatuh tempo ditanya saat simpan.</p>
                 </div>
                 <button type="button" onclick="cancelAppendBon()" class="shrink-0 text-xs font-bold text-sky-800 bg-white border border-sky-300 hover:bg-sky-100 px-4 py-2 rounded-xl cursor-pointer max-lg:min-h-8">Batal</button>
@@ -850,6 +867,8 @@
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
         // hak tambah item baru (duplikasi item) dari Detail Produk POS
         const CAN_TAMBAH_ITEM = @json(auth()->user()?->hasPermission('tambah_item_baru') ?? false);
+        // hak tambah/ubah item bon pengerjaan (motor masih dikerjakan)
+        const CAN_BON_PENGERJAAN = @json(auth()->user()?->hasPermission('bon_pengerjaan') ?? false);
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok (Riwayat membaca data yang sama)
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
@@ -1080,14 +1099,79 @@
         let pendingPaySaleId = null;
         function setHistTab(t) {
             const pending = t === 'pending';
+            const kerja = t === 'kerja';
             const on = "px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-emerald-700 text-white";
             const off = "px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer bg-slate-100 text-slate-600";
-            document.getElementById('hist-tab-all').className = pending ? off : on;
+            document.getElementById('hist-tab-all').className = (pending || kerja) ? off : on;
             document.getElementById('hist-tab-pending').className = pending ? on : off;
-            document.getElementById('hist-filter-bar').classList.toggle('hidden', pending);
-            document.getElementById('sales-history-table').classList.toggle('hidden', pending);
+            document.getElementById('hist-tab-kerja').className = kerja ? on : off;
+            document.getElementById('hist-filter-bar').classList.toggle('hidden', pending || kerja);
+            document.getElementById('sales-history-table').classList.toggle('hidden', pending || kerja);
             document.getElementById('pending-bon-section').classList.toggle('hidden', !pending);
+            document.getElementById('pengerjaan-section').classList.toggle('hidden', !kerja);
             if (pending) loadPendingBons();
+            if (kerja) loadPengerjaanBons();
+        }
+        // tab Pengerjaan: motor yang masih dikerjakan (mode install, in_progress) — tambah item atau tutup.
+        function loadPengerjaanBons() {
+            const tbody = document.getElementById('pengerjaan-body');
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            fetch('/api/sales?mode=install&status=in_progress&_=' + Date.now(), { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(rows => {
+                    if (!Array.isArray(rows) || !rows.length) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Tidak ada motor yang sedang dikerjakan</td></tr>';
+                        return;
+                    }
+                    const rp = v => 'Rp' + Math.round(v || 0).toLocaleString('id-ID');
+                    const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+                    tbody.innerHTML = rows.map(s => `
+                        <tr class="border-b border-slate-50 hover:bg-slate-50/50">
+                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number)}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(fmtTanggalJam(s.created_at))}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc((s.plate_number || '-') + (s.motorcycle_type ? ' · ' + s.motorcycle_type : ''))}</td>
+                            <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || '-')}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(s.grand_total)}</td>
+                            <td class="py-3 text-right whitespace-nowrap">
+                                ${CAN_BON_PENGERJAAN ? `<button type="button" onclick="startAppendPengerjaan(${s.id}, '${esc(s.invoice_number)}')" class="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8">Tambah Item</button>` : ''}
+                                ${CAN_EDIT_SALE ? `<button type="button" onclick="closePengerjaan(${s.id}, '${esc(s.invoice_number)}')" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer max-lg:min-h-8">Tutup</button>` : ''}
+                            </td>
+                        </tr>`).join('');
+                })
+                .catch(() => { tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
+        }
+        function startAppendPengerjaan(id, invoice) {
+            if (isEditingSale()) { showToast('Selesaikan dulu mode Ubah Bon.'); return; }
+            if (cart.length > 0) { showToast('Keranjang tab ini masih berisi. Kosongkan atau pindah tab dulu.'); return; }
+            appendBon = { id, invoice, tabId: window.getActiveTabId(), type: 'pengerjaan' };
+            refreshAppendBanner();
+            setHistTab('all');
+            showToast('Keranjang baru akan ditambahkan ke bon pengerjaan ' + invoice + '.');
+        }
+        async function closePengerjaan(id, invoice) {
+            if (!window.Swal) { showToast('Konfirmasi tidak tersedia.'); return; }
+            const res = await Swal.fire({
+                icon: 'question',
+                title: 'Tutup bon ' + invoice + '?',
+                html: '<div class="text-sm">Pengerjaan selesai. Bon menjadi tagihan yang bisa dilunasi (stok sudah tercatat keluar saat item diinput).</div>',
+                showCancelButton: true,
+                confirmButtonText: 'Tutup Pengerjaan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#005D3F',
+            });
+            if (!res.isConfirmed) return;
+            fetch(`/api/sales/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify({ status: 'completed' }),
+            })
+            .then(r => r.json().then(json => { if (!r.ok) throw json; return json; }))
+            .then(json => {
+                showToast(json.message || 'Pengerjaan ditutup.');
+                loadPengerjaanBons();
+                loadTodaySales();
+            })
+            .catch(err => showToast(err?.message || 'Gagal menutup pengerjaan'));
         }
         function loadPendingBons() {
             const tbody = document.getElementById('pending-bon-body');
@@ -1258,12 +1342,16 @@
             const b = document.getElementById('append-bon-banner');
             if (!b) return;
             b.classList.toggle('hidden', !isAppendActive());
-            if (appendBon) document.getElementById('append-bon-invoice').textContent = appendBon.invoice || '';
+            if (appendBon) {
+                document.getElementById('append-bon-invoice').textContent = appendBon.invoice || '';
+                const t = document.getElementById('append-bon-type');
+                if (t) t.textContent = appendBon.type === 'pengerjaan' ? 'Pengerjaan' : 'Langganan';
+            }
         }
         function cancelAppendBon() {
             appendBon = null;
             refreshAppendBanner();
-            showToast('Mode tambah bon langganan dibatalkan.');
+            showToast('Mode tambah bon dibatalkan.');
         }
         async function offerOpenBon(c) {
             if (isAppendActive() || isEditingSale() || cart.length > 0) return; // jangan ganggu keranjang berisi / mode ubah
@@ -1291,7 +1379,7 @@
                 confirmButtonColor: '#005D3F',
             });
             if (!res.isConfirmed) return;
-            appendBon = { id: bon.id, invoice: bon.invoice_number, tabId: window.getActiveTabId() };
+            appendBon = { id: bon.id, invoice: bon.invoice_number, tabId: window.getActiveTabId(), type: 'tempo' };
             refreshAppendBanner();
         }
 
@@ -1942,7 +2030,7 @@
                 <tr><td colspan="2"><b>PAKET: ${rcpEsc(l.name)}</b></td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(l.qty)} paket</td><td class="text-right"><b>${formatRp(l.total)}</b></td></tr>
             ` : (item => `
-                <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
+                <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}${(item.product?.het_price ?? item.product?.hetPrice) ? ` <span style="font-size:9px;color:#666">(HET ${formatRp(item.product?.het_price ?? item.product?.hetPrice)})</span>` : ''}</td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${saleItemQtyLabel(item)} x ${formatRp(item.unit_name ? item.display_unit_price : item.unit_price)}</td><td class="text-right">${formatRp(item.unit_name ? item.display_unit_price * item.display_quantity : item.unit_price * item.quantity)}</td></tr>
             `)(l.item));
             }).join('');
@@ -3224,7 +3312,7 @@
                         </div>
                     </div>
 
-                    ${item.product.hetPrice ? `<div class="pl-13 text-[10px] text-slate-400 font-semibold">HET: ${formatRp(item.product.hetPrice)}</div>` : ''}
+                    ${item.product.hetPrice ? `<div class="flex justify-end pl-13 text-[10px] text-slate-400 font-semibold">HET: ${escHtml(rpPlain(item.product.hetPrice))}</div>` : ''}
 
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">

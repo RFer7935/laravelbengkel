@@ -64,6 +64,10 @@ class PermissionSeeder extends Seeder
             ['name' => 'bon_langganan',            'label' => 'Tambah Item ke Bon Langganan Aktif',   'group' => 'Akses Tambahan Kasir'],
             // duplikasi/tambah item baru; bawaan kasir + gudang ON
             ['name' => 'tambah_item_baru',         'label' => 'Tambah Item Baru (Duplikasi Item)',    'group' => 'Akses Tambahan Kasir'],
+            // tambah/edit item bon pengerjaan (motor masih dikerjakan); bawaan kasir ON
+            ['name' => 'bon_pengerjaan',           'label' => 'Tambah/Edit Item Bon Pengerjaan',      'group' => 'Akses Tambahan Kasir'],
+            // transfer item antar gudang untuk kasir; bawaan MATI
+            ['name' => 'transfer_stok',            'label' => 'Transfer Item Antar Gudang',           'group' => 'Akses Tambahan Kasir'],
         ];
 
         foreach ($permissions as $perm) {
@@ -93,6 +97,8 @@ class PermissionSeeder extends Seeder
                 'module_pajak_baca',
                 'bon_langganan', // kasir default bisa menambah ke bon langganan aktif
                 'tambah_item_baru', // sama dengan migrasi: kasir + gudang bawaan ON
+                'bon_pengerjaan', // kasir default bisa menambah/mengubah item bon pengerjaan
+                // transfer_stok sengaja tidak di sini: bawaan MATI, hanya super_admin lewat sync semua izin
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }

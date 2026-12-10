@@ -105,7 +105,12 @@ class Sale extends Model
         if ($this->status === self::STATUS_VOIDED || $this->status === self::STATUS_CANCELLED) {
             return ['Bon ini sudah dibatalkan/void, tidak bisa ditambah barang.', 'sale_voided'];
         }
-        if ($this->status !== self::STATUS_COMPLETED || $this->mode !== self::MODE_PURCHASE) {
+        // Bon pengerjaan: terbuka selama masih dikerjakan (in_progress); tempo: selesai tapi belum lunas.
+        if ($this->mode === self::MODE_INSTALL) {
+            if ($this->status !== self::STATUS_IN_PROGRESS) {
+                return ['Bon pengerjaan sudah ditutup, tidak bisa ditambah barang.', 'bon_not_open'];
+            }
+        } elseif ($this->status !== self::STATUS_COMPLETED || $this->mode !== self::MODE_PURCHASE) {
             return ['Hanya bon penjualan beli langsung yang sudah selesai yang bisa ditambah barang.', 'sale_not_appendable'];
         }
         if ($this->payment_method === 'kredit'

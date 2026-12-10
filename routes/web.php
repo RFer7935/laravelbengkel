@@ -69,7 +69,7 @@ Route::middleware(['auth'])->group(function () {
         })->name('warehouse.receiving.create');
     });
 
-    Route::middleware('role:permission:module_rak')->group(function () {
+    Route::middleware('role:permission:module_rak,permission:transfer_stok')->group(function () {
         Route::get('/warehouse/transfer', function () {
             return view('warehouse.transfer');
         })->name('warehouse.transfer');
@@ -126,8 +126,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/receivings/{receiving}/outstanding', [\App\Http\Controllers\Api\SupplierPaymentController::class, 'outstanding']);
         });
 
-        // K109: simpan/ubah/batal dokumen stok; jenis (in/out/transfer) ditegakkan di StockDocumentController per izin.
-        Route::middleware('role:permission:module_gudang,permission:item_masuk,permission:item_keluar')->prefix('api/warehouse')->group(function () {
+        // simpan/ubah/batal dokumen stok; jenis (in/out/transfer) ditegakkan di StockDocumentController per izin.
+        // transfer_stok = saklar kasir untuk Pindah Gudang (per-route OR, bukan AND dengan group).
+        Route::middleware('role:permission:module_gudang,permission:item_masuk,permission:item_keluar,permission:transfer_stok')->prefix('api/warehouse')->group(function () {
             Route::post('/stock-documents', [\App\Http\Controllers\StockDocumentController::class, 'store']);
             Route::put('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'update']);
             Route::post('/stock-documents/{stockDocument}/cancel', [\App\Http\Controllers\StockDocumentController::class, 'cancel']);
