@@ -3224,6 +3224,8 @@
                         </div>
                     </div>
 
+                    ${item.product.hetPrice ? `<div class="pl-13 text-[10px] text-slate-400 font-semibold">HET: ${formatRp(item.product.hetPrice)}</div>` : ''}
+
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
