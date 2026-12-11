@@ -99,6 +99,7 @@ class K120StockCardTest extends TestCase
             // 'event_type' => <ekspresi sebaris>
             if (preg_match_all("/'event_type'\\s*=>\\s*([^\\n]+)/", $src, $m)) {
                 foreach ($m[1] as $expr) {
+                    $expr = preg_replace("/,\\s*'[a-z_]+'\\s*=>.*/", '', $expr); // buang kolom berikutnya di baris yang sama
                     preg_match_all("/'([a-z]+(?:_[a-z]+)+)'/", $expr, $q);
                     $found = array_merge($found, $q[1]);
                 }
@@ -116,7 +117,7 @@ class K120StockCardTest extends TestCase
                 $found = array_merge($found, ['stock_move_in', 'stock_move_out']);
             }
         }
-        $found = array_values(array_unique($found));
+        $found = array_values(array_diff(array_unique($found), ['event_type'])); // 'event_type' = kunci array di PhysicalStockLog::record, bukan nilai
         $this->assertContains('stock_move_out', $found, 'pemindai tidak menemukan event yang pasti ada');
         $this->assertContains('transfer_in', $found);
         $this->assertContains('adjust_shortage', $found);
