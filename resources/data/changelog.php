@@ -14,6 +14,8 @@ return [
             'Semua potong stok (kasir, bon, pengerjaan, item keluar, opname, transfer, paket) dijamin LIFO dan dijaga tes otomatis; tulisan FIFO yang tersisa diganti LIFO.',
             'Bon Pengerjaan: tombol "Ubah / Tambah Item" menampilkan barang yang sudah ada dan bisa ubah jumlah, hapus, atau tambah selama dikerjakan; bon pengerjaan yang sudah ditutup juga bisa diubah. Tombol Ubah hanya muncul bila bon memang bisa diubah.',
             'Penerimaan Barang: tambah supplier baru langsung dari formulir, kolom Kode diganti Barcode, kolom Nama lebih lebar dan kolom potongan lebih ringkas.',
+            'Kartu stok: barang masuk tanpa faktur tampil sebagai "Item Masuk" dengan nomor dokumennya (MSK-...), bukan "Opname Surplus".',
+            'Ubah Bon: nama pelanggan yang diketik di layar ubah sekarang ikut tersimpan bila bon jadi belum lunas; montir dan jenis bon tampil sesuai bon dan tidak berubah saat diubah.',
         ],
     ],
     [
