@@ -8,7 +8,7 @@ return [
         'items' => [
             'Bon jenis Pengerjaan: untuk motor yang sedang dikerjakan montir, barang bisa ditambah selama pengerjaan dan bon ditutup jadi tagihan setelah selesai.',
             'Kasir bisa diberi izin Transfer Item Antar Gudang di Hak Akses (bawaan mati).',
-            'Harga HET tampil di keranjang kasir.',
+            'Harga HET tampil di keranjang kasir saja, tidak tercetak di nota maupun pratinjau nota.',
             'Nomor jurnal tidak macet lagi setelah 10.000, sehingga impor master dengan stok awal bisa selesai sampai habis. Nomor dokumen Item Masuk/Keluar/Pindah Gudang juga tidak macet setelah 999 dokumen sehari.',
             'Impor master: baris tanpa KODE ITEM dicocokkan dulu ke produk yang sudah ada (barcode, lalu nama persis) sehingga impor ulang tidak membuat produk dobel; bila barcode milik dua produk berbeda, baris dilewati dan diberi catatan di pratinjau.',
             'Impor master: stok awal dari baris varian atau barcode sama sekarang dijumlah, tidak ada yang terlewat, dan pratinjau memberi peringatan bila baris beda nama digabung ke satu produk.',
