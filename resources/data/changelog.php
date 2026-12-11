@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.20',
+        'date' => '2026-12-11',
+        'items' => [
+            'Bon jenis Pengerjaan: untuk motor yang sedang dikerjakan montir, barang bisa ditambah selama pengerjaan dan bon ditutup jadi tagihan setelah selesai.',
+            'Kasir bisa diberi izin Transfer Item Antar Gudang di Hak Akses (bawaan mati).',
+            'Harga HET tampil di keranjang kasir, tapi tidak dicetak di nota dan tidak tampil di pratinjau nota.',
+            'Nomor jurnal tidak macet lagi setelah 10.000, sehingga impor master dengan stok awal bisa selesai sampai habis. Nomor dokumen Item Masuk/Keluar/Pindah Gudang juga tidak macet setelah 999 dokumen sehari.',
+            'Hasil impor master sekarang menampilkan jumlah stok awal beserta total unitnya (juga di pratinjau sebelum impor).',
+        ],
+    ],
+    [
         'version' => 'v2026.12.19',
         'date' => '2026-12-09',
         'items' => [

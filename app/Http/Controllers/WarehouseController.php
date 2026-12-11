@@ -3157,6 +3157,8 @@ class WarehouseController extends Controller
             'rak_baru'          => $analysis['rak_baru'],
             'stok_awal_baris'   => $analysis['stok_awal_baris'],
             'stok_awal_sudah_ada' => $analysis['stok_awal_sudah_ada'],
+            'stok_awal_qty'     => $analysis['stok_awal_qty'],
+            'stok_awal_qty_sudah_ada' => $analysis['stok_awal_qty_sudah_ada'],
             'stok_awal_tanpa_modal' => $analysis['stok_awal_tanpa_modal'],
             'kode_otomatis'     => count(array_unique(array_column(array_filter($rows, fn($r) => $r['kode_otomatis']), 'kode_item'))),
             'jumlah_barang'     => count(array_filter($ordered, fn($g) => ($g['rows'][0]['tipe_item'] ?? 'product') !== 'service')),
@@ -3237,7 +3239,8 @@ class WarehouseController extends Controller
         }
 
         $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'varian_baru' => 0, 'varian_diperbarui' => 0,
-            'rak_diatur' => 0, 'stok_awal_dibuat' => 0, 'stok_awal_dilewati' => 0, 'stok_awal_tanpa_modal' => 0];
+            'rak_diatur' => 0, 'stok_awal_dibuat' => 0, 'stok_awal_dilewati' => 0, 'stok_awal_tanpa_modal' => 0,
+            'stok_awal_qty' => 0.0, 'stok_awal_qty_dilewati' => 0.0];
         $clashes = [];
         $errors = [];
         $processedRows = 0;
@@ -3253,6 +3256,7 @@ class WarehouseController extends Controller
 
             try {
                 DB::beginTransaction();
+                $g = ['dibuat' => 0, 'dilewati' => 0, 'tanpa_modal' => 0, 'qty' => 0.0, 'qty_dilewati' => 0.0]; // digabung ke $stats hanya bila grup commit
 
                 // Resolve category (jenis)
                 $categoryId = $this->resolveCategoryId($first['jenis']);
@@ -3439,7 +3443,8 @@ class WarehouseController extends Controller
                     if ($first['tipe_item'] !== 'product') break; // K51: jasa tidak punya stok; K98a: Non-Inventaris juga
                     if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
                     if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
-                        $stats['stok_awal_dilewati']++;
+                        $g['dilewati']++;
+                        $g['qty_dilewati'] += (float) $qty;
                         continue;
                     }
                     $cost = (float) ($first['harga_modal'] ?? 0);
@@ -3451,8 +3456,9 @@ class WarehouseController extends Controller
                     if ($resp->getStatusCode() >= 400) {
                         throw new \DomainException('Stok awal gagal: ' . ($resp->getData()->message ?? 'tidak diketahui'));
                     }
-                    $stats['stok_awal_dibuat']++;
-                    if ($cost <= 0) $stats['stok_awal_tanpa_modal']++;
+                    $g['dibuat']++;
+                    $g['qty'] += (float) $qty;
+                    if ($cost <= 0) $g['tanpa_modal']++;
                 }
 
                 // Sync aliases (persamaan) from first row - split comma/;/newline, tiap alias sendiri
@@ -3479,6 +3485,11 @@ class WarehouseController extends Controller
                 $product->saveQuietly();
 
                 DB::commit();
+                $stats['stok_awal_dibuat'] += $g['dibuat'];
+                $stats['stok_awal_dilewati'] += $g['dilewati'];
+                $stats['stok_awal_tanpa_modal'] += $g['tanpa_modal'];
+                $stats['stok_awal_qty'] += $g['qty'];
+                $stats['stok_awal_qty_dilewati'] += $g['qty_dilewati'];
                 $berhasilRows += $groupRowCount;
             } catch (\Throwable $e) {
                 DB::rollBack();
@@ -3520,6 +3531,8 @@ class WarehouseController extends Controller
             'stok_awal_dibuat' => $stats['stok_awal_dibuat'],
             'stok_awal_dilewati' => $stats['stok_awal_dilewati'],
             'stok_awal_tanpa_modal' => $stats['stok_awal_tanpa_modal'],
+            'stok_awal_qty' => $stats['stok_awal_qty'],
+            'stok_awal_qty_dilewati' => $stats['stok_awal_qty_dilewati'],
         ];
 
         if ($done) {
@@ -3537,7 +3550,7 @@ class WarehouseController extends Controller
             ? "Impor selesai: {$summary['produk_baru']} produk baru, {$summary['produk_diperbarui']} diperbarui, {$summary['berhasil']} baris berhasil, {$summary['gagal']} baris gagal"
               . ($clashes ? ", " . count($clashes) . " barcode bertindih" : "")
               . ($stats['rak_diatur'] ? ", {$stats['rak_diatur']} rak diatur" : "")
-              . ($stats['stok_awal_dibuat'] ? ", {$stats['stok_awal_dibuat']} stok awal dibuat" : "")
+              . ($stats['stok_awal_dibuat'] ? ", {$stats['stok_awal_dibuat']} stok awal dibuat (total " . (float) $stats['stok_awal_qty'] . " unit)" : "")
               . ($stats['stok_awal_tanpa_modal'] ? " (peringatan: {$stats['stok_awal_tanpa_modal']} stok awal tanpa harga modal)" : "")
             : "Memproses... {$processedGroups}/{$totalGroups} grup";
 
@@ -4335,7 +4348,7 @@ class WarehouseController extends Controller
 
         // K36: hitung penugasan rak & stok awal (per produk, dari baris pertama; sama seperti saat impor)
         $whs = $this->importWarehouses();
-        $rakDiatur = 0; $stokBaris = 0; $stokTanpaModal = 0; $stokSudahAda = 0; $rakBaru = [];
+        $rakDiatur = 0; $stokBaris = 0; $stokTanpaModal = 0; $stokSudahAda = 0; $stokQty = 0.0; $stokQtySudahAda = 0.0; $rakBaru = [];
         $stokWanted = [];
         $rakCodes = [];
         foreach ($groups as $sku => $itemRows) {
@@ -4357,7 +4370,8 @@ class WarehouseController extends Controller
                 if ($f['tipe_item'] !== 'product') break; // K51: jasa tanpa stok; K98a: Non-Inventaris juga
                 if ($q !== null && $q > 0 && isset($whs[$c])) {
                     $stokBaris++;
-                    $stokWanted[$sku][] = $whs[$c]->id;
+                    $stokWanted[$sku][$whs[$c]->id] = (float) $q;
+                    $stokQty += (float) $q;
                     if (($f['harga_modal'] ?? 0) <= 0) $stokTanpaModal++;
                 }
             }
@@ -4366,7 +4380,10 @@ class WarehouseController extends Controller
             $have = \App\Models\StockBatch::join('products', 'products.id', '=', 'stock_batches.product_id')
                 ->whereIn('products.sku', array_keys($stokWanted))->select('products.sku', 'stock_batches.warehouse_id')->distinct()->get();
             foreach ($have as $h) {
-                if (in_array((int) $h->warehouse_id, $stokWanted[$h->sku] ?? [])) $stokSudahAda++;
+                if (isset($stokWanted[$h->sku][(int) $h->warehouse_id])) {
+                    $stokSudahAda++;
+                    $stokQtySudahAda += $stokWanted[$h->sku][(int) $h->warehouse_id];
+                }
             }
         }
         if ($stokTanpaModal) {
@@ -4379,6 +4396,8 @@ class WarehouseController extends Controller
             'rak_baru'          => count($rakBaru),
             'stok_awal_baris'   => $stokBaris,
             'stok_awal_sudah_ada' => $stokSudahAda,
+            'stok_awal_qty'     => $stokQty,
+            'stok_awal_qty_sudah_ada' => $stokQtySudahAda,
             'stok_awal_tanpa_modal' => $stokTanpaModal,
             'masalah'           => $masalah,
             'produk_baru'       => $produkBaru,

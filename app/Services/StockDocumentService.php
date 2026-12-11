@@ -172,7 +172,7 @@ class StockDocumentService
     private function nextNumber(string $type, string $date): string
     {
         $prefix = StockDocument::PREFIX[$type] . '-' . Carbon::parse($date)->format('Ymd') . '-';
-        $last = StockDocument::where('number', 'like', $prefix . '%')->orderByDesc('number')->value('number');
+        $last = StockDocument::where('number', 'like', $prefix . '%')->orderByRaw('LENGTH(number) DESC')->orderByDesc('number')->value('number'); // numerik, bukan urut string
         $seq = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
 
         return $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);

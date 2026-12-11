@@ -2030,7 +2030,7 @@
                 <tr><td colspan="2"><b>PAKET: ${rcpEsc(l.name)}</b></td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${fmtQty(l.qty)} paket</td><td class="text-right"><b>${formatRp(l.total)}</b></td></tr>
             ` : (item => `
-                <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}${(item.product?.het_price ?? item.product?.hetPrice) ? ` <span style="font-size:9px;color:#666">(HET ${formatRp(item.product?.het_price ?? item.product?.hetPrice)})</span>` : ''}</td></tr>
+                <tr><td colspan="2">${l.indent ? '&nbsp;&nbsp;- ' : ''}${item.custom_print_name || item.product_name || item.product?.name || 'Produk'}</td></tr>
                 <tr><td class="rec-nw" style="font-size:10px;color:#666">${saleItemQtyLabel(item)} x ${formatRp(item.unit_name ? item.display_unit_price : item.unit_price)}</td><td class="text-right">${formatRp(item.unit_name ? item.display_unit_price * item.display_quantity : item.unit_price * item.quantity)}</td></tr>
             `)(l.item));
             }).join('');

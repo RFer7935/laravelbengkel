@@ -227,6 +227,7 @@ class JournalService
         $prefix     = 'JRN-' . $basePeriod . '-';
 
         $latest = JournalEntry::where('entry_number', 'like', $prefix . '%')
+            ->orderByRaw('LENGTH(entry_number) DESC') // urut string salah di 10000 (9999 > 10000)
             ->orderBy('entry_number', 'desc')
             ->value('entry_number');
 
