@@ -15,7 +15,7 @@
             <div class="flex justify-between items-center">
                 <div>
                     <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Pelaporan & Analitik</h2>
-                    <p class="text-slate-500 text-sm mt-1">Pantau kinerja finansial multi-entitas, kondisi stok FIFO, komisi pegawai, dan transaksi dibatalkan.</p>
+                    <p class="text-slate-500 text-sm mt-1">Pantau kinerja finansial multi-entitas, kondisi stok (LIFO), komisi pegawai, dan transaksi dibatalkan.</p>
                 </div>
             </div>
 
@@ -68,7 +68,7 @@
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Tabel Laba Rugi Konsolidasi</h3>
                         <div class="flex flex-wrap items-center gap-3">
-                            <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side FIFO</span>
+                            <span class="text-xs text-slate-400 font-semibold">Dihitung otomatis berdasarkan Client-side LIFO</span>
                             <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('labarugi-table')).then(() => showToast('Tabel disalin (format TSV).'))"
                                 class="px-3 py-1.5 max-sm:py-2.5 max-lg:min-h-8 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                                 Salin Tabel

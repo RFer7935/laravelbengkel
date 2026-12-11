@@ -2520,7 +2520,7 @@
                     <!-- 10. Tipe Item -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="product_type" data-value="${productType}">${p.is_bundle ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">Paket</span>' : productType === 'service' ? 'Jasa' : (productType === 'non_inventory' ? '<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Non-inventaris</span>' : 'Barang')}</td>
                     <!-- 11. Sistem HPP -->
-                    <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>LIFO</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 text-center font-mono font-semibold text-slate-600" data-field="hpp_method" data-readonly>${String(hppMethod).toUpperCase()}</td>
                     <!-- 12. Stok Minimum -->
                     <td class="px-4 py-3 text-center font-mono text-xs" data-field="min_stock_threshold" data-value="${minStock}">${minStock}</td>
                     <!-- 13. Pantau Stok Minimum (is_flagged_for_alert) -->
@@ -2659,7 +2659,7 @@
                     Math.round(parseFloat(p.price_tier_1) || 0),
                     ...[2, 3, 4].filter(n => PRICE_TIERS[n].active).map(n => Math.round(parseFloat(p['price_tier_' + n]) || 0)),
                     p.product_type || '',
-                    'LIFO',
+                    String(p.hpp_method || 'lifo').toUpperCase(),
                     p.min_stock_threshold || 0,
                     p.is_flagged_for_alert ? 1 : 0,
                     p.is_sellable ? 'Dijual' : 'Tidak Dijual',
