@@ -3,6 +3,20 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.21',
+        'date' => '2026-12-11',
+        'items' => [
+            'Full Backup Zip tidak lagi gagal "Server Error" pada data besar; backup database sekarang hemat memori. Bila backup gagal, layar menampilkan penyebab sebenarnya.',
+            'Pulihkan backup besar (.sql.gz atau Full Backup zip) tidak lagi kehabisan memori, selalu membuat backup pengaman dulu, dan menampilkan "Restore Gagal" beserta penyebabnya bila gagal.',
+            'Kartu stok sekarang mencatat Item Keluar, penyesuaian stok, Saldo Awal yang dinolkan, dan bon yang di-void, sehingga saldo kartu sama dengan stok fisik.',
+            'Pilihan Saldo Awal saat item keluar / opname: bawaan "potong stok 2027 dulu, Saldo Awal paling akhir" (LIFO), atau "Saldo Awal sudah habis".',
+            'Faktur CBD yang barangnya belum datang tampil di kartu stok sebagai "Dalam Perjalanan" tanpa mengubah saldo.',
+            'Semua potong stok (kasir, bon, pengerjaan, item keluar, opname, transfer, paket) dijamin LIFO dan dijaga tes otomatis; tulisan FIFO yang tersisa diganti LIFO.',
+            'Bon Pengerjaan: tombol "Ubah / Tambah Item" menampilkan barang yang sudah ada dan bisa ubah jumlah, hapus, atau tambah selama dikerjakan; bon pengerjaan yang sudah ditutup juga bisa diubah. Tombol Ubah hanya muncul bila bon memang bisa diubah.',
+            'Penerimaan Barang: tambah supplier baru langsung dari formulir, kolom Kode diganti Barcode, kolom Nama lebih lebar dan kolom potongan lebih ringkas.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.20',
         'date' => '2026-12-11',
         'items' => [
