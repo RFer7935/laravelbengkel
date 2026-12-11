@@ -182,6 +182,27 @@ class K120StockCardTest extends TestCase
         $this->assertReconciled($card, 4);
     }
 
+    public function test_item_masuk_document_is_labelled_with_its_number_not_opname(): void
+    {
+        $this->doc('in', [['product_id' => $this->p->id, 'qty' => 2, 'unit_price' => 1000]], ['entity_id' => $this->msy->id, 'note' => 'titipan'])->assertOk();
+        $number = \App\Models\StockDocument::firstOrFail()->number;
+
+        $row = collect($this->card($this->wa)['ledger'])->firstWhere('type', 'Item Masuk');
+        $this->assertNotNull($row, 'baris dokumen Item Masuk harus berlabel Item Masuk');
+        $this->assertSame($number, $row['document_no']);
+        $this->assertStringContainsString('titipan', $row['description']);
+        $this->assertStringNotContainsString('Opname', $row['type']);
+    }
+
+    public function test_batch_without_source_is_stok_masuk_and_opname_surplus_is_opname_lebih(): void
+    {
+        $this->batch($this->msy, $this->wa, 5, now()->subDay());
+        $this->assertContains('Stok Masuk', $this->types($this->card($this->wa)));
+
+        $this->move(['type' => 'opname', 'product_id' => $this->p->id, 'quantity' => 8, 'warehouse_id' => $this->wa->id])->assertOk();
+        $this->assertContains('Opname Lebih', $this->types($this->card($this->wa)));
+    }
+
     public function test_stock_opname_via_stock_move_surplus_and_shortage(): void
     {
         $this->batch($this->msy, $this->wa, 5, now()->subDay());

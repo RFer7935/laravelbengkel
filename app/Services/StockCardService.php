@@ -28,7 +28,7 @@ class StockCardService
     // INFO: tampil di kartu tetapi tidak mengubah jumlah, jadi bukan bagian saldo awal.
     public const INFO_EVENTS = ['rack_transfer'];
 
-    // BATCH: stok masuk yang sudah muncul sebagai baris dari stock_batches ("Opname Surplus / Stock In").
+    // BATCH: stok masuk yang sudah muncul sebagai baris dari stock_batches ("Item Masuk", "Opname Lebih", dst.).
     // Log-nya hanya rujukan jurnal; menampilkannya lagi = double count.
     // stock_move_opname = event lama (qty log salah tanda), kini opname lewat endpoint stok memakai opname_surplus/shortage.
     public const BATCH_EVENTS = ['opname_surplus', 'stock_move_in', 'adjust_surplus', 'stock_move_opname'];
@@ -125,9 +125,12 @@ class StockCardService
         $batchQuery = DB::table('stock_batches as sb')
             ->leftJoin('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->leftJoin('suppliers as sup', 'sb.supplier_id', '=', 'sup.id')
+            ->leftJoin('stock_documents as sd', 'sb.stock_document_id', '=', 'sd.id')
             ->leftJoin('warehouses as w', 'sb.warehouse_id', '=', 'w.id')
             ->select(
                 'sb.id as ref_id',
+                'sb.stock_document_id',
+                'sd.number as doc_number',
                 'sb.received_at as date',
                 'sb.warehouse_id',
                 'w.name as warehouse_name',
@@ -137,8 +140,9 @@ class StockCardService
                 DB::raw('COALESCE(sb.unit_cost, sb.purchase_price) as hpp'),
                 'gr.receipt_number',
                 'sup.name as party_name',
-                DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok Awal (Impor)' ELSE 'Opname Surplus / Stock In' END as type"),
-                DB::raw("CASE WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok awal dari impor master data' ELSE CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, CONCAT('Batch #', sb.id)), ' | Supplier: ', COALESCE(sup.name, '-')) END as description")
+                // Label menurut asal batch: bon, impor stok awal, dokumen Item Masuk, opname/penyesuaian (jejak di batch_movements); sisanya Stok Masuk.
+                DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok Awal (Impor)' WHEN sb.stock_document_id IS NOT NULL THEN 'Item Masuk' WHEN EXISTS (SELECT 1 FROM batch_movements bm WHERE bm.stock_batch_id = sb.id AND bm.type = 'in_opname') THEN 'Opname Lebih' WHEN EXISTS (SELECT 1 FROM batch_movements bm WHERE bm.stock_batch_id = sb.id AND bm.type = 'in_adjust') THEN 'Penyesuaian Stok (Lebih)' ELSE 'Stok Masuk' END as type"),
+                DB::raw("CASE WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok awal dari impor master data' WHEN sb.stock_document_id IS NOT NULL THEN CONCAT('Item Masuk: ', COALESCE(sd.number, CONCAT('Dokumen #', sb.stock_document_id)), COALESCE(CONCAT(' | Catatan: ', NULLIF(sd.note, '')), '')) ELSE CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, CONCAT('Batch #', sb.id)), ' | Supplier: ', COALESCE(sup.name, '-')) END as description")
             )
             ->where('sb.product_id', $productId)
             ->where(fn ($q) => $q->whereNull('sb.batch_code')->orWhere('sb.batch_code', 'not like', self::TRF));
@@ -151,9 +155,9 @@ class StockCardService
             $movements->push([
                 'date'         => $item->date,
                 'type'         => $item->type,
-                'document_no'   => $item->receipt_number ?? ('BATCH-' . $item->ref_id),
-                'source_type'  => $item->receiving_id ? 'receiving' : 'stock_in',
-                'source_id'    => $item->receiving_id ?: (int) $item->ref_id,
+                'document_no'   => $item->receipt_number ?? $item->doc_number ?? ('BATCH-' . $item->ref_id),
+                'source_type'  => $item->receiving_id ? 'receiving' : ($item->stock_document_id ? 'stock_document' : 'stock_in'),
+                'source_id'    => $item->receiving_id ?: ($item->stock_document_id ?: (int) $item->ref_id),
                 'party_name'   => $item->party_name ?? '-',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => (float) $item->qty_in,
