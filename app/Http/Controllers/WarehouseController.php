@@ -3439,9 +3439,10 @@ class WarehouseController extends Controller
                 }
 
                 // K36: stok awal per gudang lewat jalur "Item Masuk" yang sama; sekali saja (gudang yang sudah punya batch dilewati)
-                foreach (($first['stok_awal'] ?? []) as $code => $qty) {
+                // K117b: stok = jumlah semua baris grup (varian/barcode sama), bukan hanya baris pertama
+                foreach ($this->sumStokAwal($itemRows) as $code => $qty) {
                     if ($first['tipe_item'] !== 'product') break; // K51: jasa tidak punya stok; K98a: Non-Inventaris juga
-                    if (!isset($whs[$code]) || $qty === null || $qty <= 0) continue;
+                    if (!isset($whs[$code])) continue;
                     if (\App\Models\StockBatch::where('product_id', $product->id)->where('warehouse_id', $whs[$code]->id)->exists()) {
                         $g['dilewati']++;
                         $g['qty_dilewati'] += (float) $qty;
@@ -3858,6 +3859,20 @@ class WarehouseController extends Controller
         return $parsed;
     }
 
+    /** K117b: stok awal per kode gudang = jumlah semua baris grup produk (nilai kosong/<=0 diabaikan). */
+    private function sumStokAwal(array $itemRows): array
+    {
+        $sum = [];
+        foreach ($itemRows as $r) {
+            foreach (($r['stok_awal'] ?? []) as $code => $q) {
+                if ($q !== null && $q > 0) {
+                    $sum[$code] = ($sum[$code] ?? 0.0) + (float) $q;
+                }
+            }
+        }
+        return $sum;
+    }
+
     /** K36: gudang aktif untuk impor, kunci = kode huruf besar. */
     private ?array $importWhCache = null;
 
@@ -4152,6 +4167,22 @@ class WarehouseController extends Controller
                 ];
             }
 
+            // K117b: baris tanpa KODE ITEM berbeda nama tapi berujung ke produk yang sama (barcode sama)
+            $namaPertama = [];
+            foreach ($itemRows as $ir) {
+                $nk = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $ir['nama_item'])));
+                if (!empty($ir['kode_otomatis']) && $nk !== '' && !isset($namaPertama[$nk])) {
+                    $namaPertama[$nk] = $ir;
+                }
+            }
+            $namaPertama = array_values($namaPertama);
+            foreach (array_slice($namaPertama, 1) as $ir) {
+                $masalah[] = [
+                    'baris' => $ir['row_number'], 'kolom' => 'nama_item', 'fatal' => false,
+                    'pesan' => "Baris {$namaPertama[0]['row_number']} ({$namaPertama[0]['nama_item']}) dan baris {$ir['row_number']} ({$ir['nama_item']}) memakai barcode yang sama, digabung ke satu produk; stok dijumlah. Ubah barcode atau isi KODE ITEM bila seharusnya produk berbeda.",
+                ];
+            }
+
             if ($first['nama_item'] === '') {
                 $masalah[] = ['baris' => $first['row_number'], 'kolom' => 'nama_item', 'pesan' => 'nama_item wajib diisi.', 'fatal' => true];
             }
@@ -4381,9 +4412,9 @@ class WarehouseController extends Controller
                         'pesan' => "Rak '{$rc}' sudah dipakai gudang lain; baris ini akan gagal.", 'fatal' => false];
                 }
             }
-            foreach (($f['stok_awal'] ?? []) as $c => $q) {
+            foreach ($this->sumStokAwal($itemRows) as $c => $q) { // K117b: jumlah semua baris grup
                 if ($f['tipe_item'] !== 'product') break; // K51: jasa tanpa stok; K98a: Non-Inventaris juga
-                if ($q !== null && $q > 0 && isset($whs[$c])) {
+                if (isset($whs[$c])) {
                     $stokBaris++;
                     $stokWanted[$sku][$whs[$c]->id] = (float) $q;
                     $stokQty += (float) $q;
