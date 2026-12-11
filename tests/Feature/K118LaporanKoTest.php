@@ -64,7 +64,7 @@ class K118LaporanKoTest extends TestCase
         return $p;
     }
 
-    protected function post(array $extra, ?Product $p = null)
+    protected function bon(array $extra, ?Product $p = null)
     {
         $p ??= $this->product();
 
@@ -77,8 +77,8 @@ class K118LaporanKoTest extends TestCase
     // ── 1. filter kasir bon terbuka ──
     public function test_open_bill_endpoint_filters_by_cashier(): void
     {
-        $mine = Sale::findOrFail($this->post(['down_payment' => 0])->assertStatus(201)->json('data.id'));
-        $theirs = Sale::findOrFail($this->post(['down_payment' => 0])->assertStatus(201)->json('data.id'));
+        $mine = Sale::findOrFail($this->bon(['down_payment' => 0])->assertStatus(201)->json('data.id'));
+        $theirs = Sale::findOrFail($this->bon(['down_payment' => 0])->assertStatus(201)->json('data.id'));
         $mine->update(['cashier_id' => $this->admin->id]);
         $theirs->update(['cashier_id' => $this->kasir2->id]);
 
@@ -176,14 +176,14 @@ class K118LaporanKoTest extends TestCase
     // ── 4. aturan bon pengerjaan / tempo ──
     public function test_pengerjaan_requires_mechanic(): void
     {
-        $this->post(['mode' => 'install', 'plate_number' => 'B 1 AB', 'motorcycle_type' => 'Beat', 'down_payment' => 0])
+        $this->bon(['mode' => 'install', 'plate_number' => 'B 1 AB', 'motorcycle_type' => 'Beat', 'down_payment' => 0])
             ->assertStatus(422)->assertJsonValidationErrors('mechanic_id');
     }
 
     public function test_pengerjaan_open_bill_needs_no_upfront_payment(): void
     {
         $m = Employee::create(['name' => 'Montir A', 'position' => 'Montir', 'base_salary' => 1, 'commission_percent' => 0, 'is_active' => true]);
-        $r = $this->post([
+        $r = $this->bon([
             'mode' => 'install', 'mechanic_id' => $m->id, 'plate_number' => 'B 1 AB', 'motorcycle_type' => 'Beat',
             'down_payment' => 0, 'cash_received' => 0,
         ])->assertStatus(201);
@@ -194,10 +194,10 @@ class K118LaporanKoTest extends TestCase
 
     public function test_tempo_requires_customer_name_and_no_upfront_payment(): void
     {
-        $this->post(['customer_id' => null, 'customer_name' => 'Umum', 'down_payment' => 0])
+        $this->bon(['customer_id' => null, 'customer_name' => 'Umum', 'down_payment' => 0])
             ->assertStatus(422)->assertJsonPath('error_code', 'credit_bon_requires_customer');
 
-        $r = $this->post(['customer_id' => null, 'customer_name' => 'Pak Haji', 'down_payment' => 0, 'due_date' => '2026-12-31'])->assertStatus(201);
+        $r = $this->bon(['customer_id' => null, 'customer_name' => 'Pak Haji', 'down_payment' => 0, 'due_date' => '2026-12-31'])->assertStatus(201);
         $this->assertEquals(0, (float) Sale::findOrFail($r->json('data.id'))->down_payment);
     }
 
