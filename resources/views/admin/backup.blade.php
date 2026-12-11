@@ -526,9 +526,13 @@
             try {
                 const res = await fetch('/api/backups/' + encodeURIComponent(filename) + '/restore', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({ message: 'Server tidak membalas dengan benar (HTTP ' + res.status + '). Lihat storage/logs/laravel.log.' }));
+                if (!res.ok || data.success === false) {
+                    SwalError('Restore Gagal', data.message || 'Restore gagal.');
+                    return;
+                }
                 await SwalSuccess('Restore Berhasil', data.message);
             } catch (e) {
                 SwalError('Restore Gagal', e.message);
