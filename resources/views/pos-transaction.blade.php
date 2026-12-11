@@ -3875,7 +3875,7 @@
                 notesRow.classList.add("hidden");
             }
             
-            setReceiptBon(posMode === 'install' ? 'pending' : 'lunas'); // K56: modal dibuka Lunas; K118: bon pengerjaan dibuka Pending (tanpa bayar di muka)
+            setReceiptBon('lunas'); // K56: modal selalu dibuka sebagai Lunas
             
             document.getElementById("receipt-modal").classList.remove("hidden");
         }
