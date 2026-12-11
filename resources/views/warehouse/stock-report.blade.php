@@ -13,7 +13,7 @@
         <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
             <!-- Summary Cards -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+            <div class="grid grid-cols-2 xl:grid-cols-[1fr_1fr_1.6fr_1.6fr_1fr] gap-3 sm:gap-4">
                 <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
@@ -42,30 +42,30 @@
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                <div class="bg-white border border-slate-100 col-span-2 xl:col-span-1 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
+                        <div class="hidden 2xl:flex w-10 h-10 rounded-xl bg-purple-50 items-center justify-center text-purple-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                         </div>
                         <div class="min-w-0">
                             <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Nilai Stok (HPP)</span>
-                            <p class="text-sm sm:text-xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-value-cost">—</p>
+                            <p class="text-base xl:text-lg 2xl:text-xl font-extrabold text-slate-800 -mt-0.5 whitespace-nowrap" id="sum-total-value-cost">—</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
+                <div class="bg-white border border-slate-100 col-span-2 xl:col-span-1 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
+                        <div class="hidden 2xl:flex w-10 h-10 rounded-xl bg-amber-50 items-center justify-center text-amber-600 shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                             </svg>
                         </div>
                         <div class="min-w-0">
                             <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider break-words">Nilai Stok (Jual)</span>
-                            <p class="text-sm sm:text-xl font-extrabold text-slate-800 -mt-0.5 break-words" id="sum-total-value-sell">—</p>
+                            <p class="text-base xl:text-lg 2xl:text-xl font-extrabold text-slate-800 -mt-0.5 whitespace-nowrap" id="sum-total-value-sell">—</p>
                         </div>
                     </div>
                 </div>
