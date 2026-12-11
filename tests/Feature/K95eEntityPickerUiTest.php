@@ -45,9 +45,9 @@ class K95eEntityPickerUiTest extends TestCase
     {
         foreach (['/warehouse/stock-opname', '/warehouse/stock-report'] as $url) {
             $html = $this->actingAs($this->gudang)->get($url)->assertOk()->getContent();
-            $this->assertStringContainsString('opening_first', $html);
+            $this->assertStringNotContainsString("opening_first", $html);
             $this->assertStringContainsString('skip_opening', $html);
-            $this->assertStringContainsString('Potong Saldo Awal (<2027) dulu', $html);
+            $this->assertStringContainsString('potong stok 2027 dulu, Saldo Awal paling akhir', $html);
         }
     }
 }

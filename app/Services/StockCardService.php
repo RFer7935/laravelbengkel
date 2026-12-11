@@ -11,23 +11,45 @@ use Carbon\Carbon;
 
 class StockCardService
 {
-    // KONTRAK: physical_stock_logs yang dibaca kartu stok HANYA mutasi yang tidak
-    // terwakili stock_batches/sale_item_batches. JANGAN tambah 'opname_surplus',
-    // 'sale', 'receiving' — itu sudah dihitung dari tabel batch (double-count).
+    // KONTRAK (K120): setiap nilai physical_stock_logs.event_type yang ditulis di app/ WAJIB
+    // terklasifikasi di salah satu daftar di bawah; tes StockCardEventGuardTest menggagalkan
+    // build bila ada event baru yang belum dimasukkan. Satu gerakan fisik tampil tepat sekali.
     //
-    // LOG_EVENTS: digunakan untuk mengambil MUTASI ke ledger.
-    // SELAIN itu, ada LIST_AWAL_EVENTS yang terpisah untuk menghitung SALDO AWAL
-    // sebelum date_from. Pastikan 'sale_return' dan 'purchase_return' ditambahkan
-    // di KEDUA tempat ini agar tidak terulang jebakanya yang bisa menyebabkan
-    // saldo awal kartu stok tidak akurat.
-    //
-    // CATTION: 'rack_transfer' HANYA ada di LOG_EVENTS, TIDAK di list awal, karena
-    // perpindahan rak tidak mengubah jumlah stok. JANGAN pindahkan ke list awal.
-    private const LOG_EVENTS = ['opname_shortage', 'rack_transfer', 'bundle_assembly', 'void_sale', 'sale_return', 'purchase_return', 'transfer_out', 'transfer_in'];
+    // MUTASI: baris log menjadi baris kartu (mengubah qty) dan ikut saldo awal sebelum date_from.
+    // Event yang gerakannya sudah terwakili tabel batch TIDAK boleh di sini (double count).
+    public const MUTASI_EVENTS = [
+        'opname_shortage', 'bundle_assembly', 'void_sale', 'sale_return', 'purchase_return', 'transfer_out', 'transfer_in',
+        'stock_move_out',    // Item Keluar (endpoint stok maupun dokumen stok)
+        'adjust_shortage',   // penyesuaian stok inline (kurang)
+        'opening_exhausted', // Saldo Awal dinolkan
+        'restore_orphaned',  // pemulihan stok yatim (stok naik tanpa batch baru)
+    ];
 
-    // Event types yang melibatkan perubahan stok fisik (untuk saldo awal sebelum date_from).
-    // Kami pisahkan dari LOG_EVENTS karena rack_transfer tidak mengubah kuantitas.
-    private const AwalEvents = ['opname_shortage', 'void_sale', 'bundle_assembly', 'sale_return', 'purchase_return', 'transfer_out', 'transfer_in'];
+    // INFO: tampil di kartu tetapi tidak mengubah jumlah, jadi bukan bagian saldo awal.
+    public const INFO_EVENTS = ['rack_transfer'];
+
+    // BATCH: stok masuk yang sudah muncul sebagai baris dari stock_batches ("Opname Surplus / Stock In").
+    // Log-nya hanya rujukan jurnal; menampilkannya lagi = double count.
+    // stock_move_opname = event lama (qty log salah tanda), kini opname lewat endpoint stok memakai opname_surplus/shortage.
+    public const BATCH_EVENTS = ['opname_surplus', 'stock_move_in', 'adjust_surplus', 'stock_move_opname'];
+
+    private const LOG_EVENTS = [...self::MUTASI_EVENTS, ...self::INFO_EVENTS];
+    private const AwalEvents = self::MUTASI_EVENTS;
+
+    private const EVENT_LABELS = [
+        'opname_shortage'   => 'Opname Shortage',
+        'rack_transfer'     => 'Transfer Rak',
+        'bundle_assembly'   => 'Assembly Bundling',
+        'void_sale'         => 'Void Transaksi (Stok Kembali)',
+        'sale_return'       => 'Retur Konsumen (Stok Kembali)',
+        'purchase_return'   => 'Retur ke Supplier',
+        'transfer_out'      => 'Transfer Keluar',
+        'transfer_in'       => 'Transfer Masuk',
+        'stock_move_out'    => 'Item Keluar',
+        'adjust_shortage'   => 'Penyesuaian Stok (Kurang)',
+        'opening_exhausted' => 'Saldo Awal Dinolkan',
+        'restore_orphaned'  => 'Pemulihan Stok',
+    ];
 
     // Batch hasil transfer gudang (batch_code TRF-%) tidak dihitung sebagai penerimaan: transfer dibaca dari log.
     private const TRF = 'TRF-%';
@@ -42,6 +64,7 @@ class StockCardService
             'StockOpname'                       => 'opname',
             'StockTransfer', 'StockMove'        => 'transfer',
             'StockAdjust'                       => 'adjustment',
+            'StockDocument'                     => 'stock_document',
             default                             => 'other',
         };
     }
@@ -79,7 +102,7 @@ class StockCardService
                 ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
                 ->join('sales as s', 'si.sale_id', '=', 's.id')
                 ->where('sb.product_id', $productId)
-                ->where('s.status', 'completed')
+                ->whereIn('s.status', ['completed', 'voided'])
                 ->where('s.created_at', '<', $dateFrom);
             if ($warehouseId) $outBefore->where('sb.warehouse_id', $warehouseId);
             $totalOutBefore = (float) $outBefore->sum('sib.quantity_deducted');
@@ -161,7 +184,7 @@ class StockCardService
                 DB::raw("CONCAT('Faktur POS: ', s.invoice_number, ' | Customer: ', COALESCE(c.name, 'Umum')) as description")
             )
             ->where('sb.product_id', $productId)
-            ->where('s.status', 'completed');
+            ->whereIn('s.status', ['completed', 'voided']);
 
         if ($warehouseId) $saleQuery->where('sb.warehouse_id', $warehouseId);
         if ($dateFrom)  $saleQuery->where('s.created_at', '>=', $dateFrom);
@@ -208,20 +231,13 @@ class StockCardService
 
         foreach ($logQuery->get() as $item) {
             $qtyChange = (float) $item->qty_change;
+            if ($qtyChange == 0.0 && !in_array($item->event_type, self::INFO_EVENTS, true)) {
+                continue; // log tanpa perubahan jumlah bukan gerakan stok
+            }
             $qtyIn  = $qtyChange > 0 ? $qtyChange : 0;
             $qtyOut = $qtyChange < 0 ? abs($qtyChange) : 0;
 
-            $typeLabel = match($item->event_type) {
-                'opname_shortage' => 'Opname Shortage',
-                'rack_transfer'   => 'Transfer Rak',
-                'bundle_assembly' => 'Assembly Bundling',
-                'void_sale'       => 'Void Transaksi (Stok Kembali)',
-                'sale_return'     => 'Retur Konsumen (Stok Kembali)',
-                'purchase_return' => 'Retur ke Supplier',
-                'transfer_out'    => 'Transfer Keluar',
-                'transfer_in'     => 'Transfer Masuk',
-                default           => 'Penyesuaian Fisik',
-            };
+            $typeLabel = self::EVENT_LABELS[$item->event_type] ?? 'Penyesuaian Fisik';
 
             $movements->push([
                 'date'         => $item->date,
@@ -235,6 +251,39 @@ class StockCardService
                 'qty_out'      => $qtyOut,
                 'hpp'          => 0,
                 'description'  => $item->notes ?? $typeLabel,
+            ]);
+        }
+
+        // D. Bon CBD yang barangnya belum datang: baris info "Dalam Perjalanan", TIDAK mengubah saldo.
+        // Begitu datang, batch-nya muncul sebagai "Penerimaan Bon" dan baris ini hilang dengan sendirinya.
+        $transitQuery = DB::table('goods_receiving_items as gi')
+            ->join('goods_receivings as gr', 'gi.receiving_id', '=', 'gr.id')
+            ->leftJoin('suppliers as sup', 'gr.supplier_id', '=', 'sup.id')
+            ->leftJoin('warehouses as w', 'gr.warehouse_id', '=', 'w.id')
+            ->where('gi.product_id', $productId)
+            ->where('gr.arrival_status', 'in_transit')
+            ->select('gr.id as receiving_id', 'gr.receipt_number', 'gr.received_date', 'gr.warehouse_id', 'w.name as warehouse_name', 'sup.name as party_name', 'gi.quantity_in_base_unit as qty');
+        if ($warehouseId) $transitQuery->where('gr.warehouse_id', $warehouseId);
+        if ($dateFrom)  $transitQuery->where('gr.received_date', '>=', $dateFrom->toDateString());
+        if ($dateTo)    $transitQuery->where('gr.received_date', '<=', $dateTo->toDateString());
+
+        $unitName = $product->baseUnit?->abbreviation ?? 'pcs';
+        foreach ($transitQuery->get() as $item) {
+            $qty = (float) $item->qty;
+            $movements->push([
+                'date'         => Carbon::parse($item->received_date)->startOfDay()->toDateTimeString(),
+                'type'         => 'Dalam Perjalanan',
+                'document_no'  => $item->receipt_number,
+                'source_type'  => 'receiving',
+                'source_id'    => (int) $item->receiving_id,
+                'party_name'   => $item->party_name ?? '-',
+                'entity_name'  => $item->warehouse_name ?? '-',
+                'qty_in'       => 0,
+                'qty_out'      => 0,
+                'hpp'          => 0,
+                'description'  => "Barang belum datang (CBD): {$qty} {$unitName} | Bon {$item->receipt_number} | Supplier: " . ($item->party_name ?? '-') . ' | belum masuk stok',
+                'is_info'      => true,
+                'info_qty'     => $qty,
             ]);
         }
 
