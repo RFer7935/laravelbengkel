@@ -34,7 +34,7 @@ class K124LifoStaticGuardTest extends TestCase
         'Services/StockDocumentService.php' => [1, 'pembalikan dokumen stok MENAMBAH kembali sisa batch yang dipotong dokumen itu'],
     ];
 
-    private function matches(string $src): array
+    private function scanSource(string $src): array
     {
         $hits = [];
         foreach (explode("\n", $src) as $i => $line) {
@@ -69,7 +69,7 @@ class K124LifoStaticGuardTest extends TestCase
             if ($rel === 'Services/FifoStockService.php') {
                 continue;
             }
-            $hits = $this->matches((string) file_get_contents($file->getPathname()));
+            $hits = $this->scanSource((string) file_get_contents($file->getPathname()));
             $max = $this->allowed[$rel][0] ?? 0;
             if (count($hits) > $max) {
                 $violations[] = "app/{$rel} punya " . count($hits) . " kecocokan (diizinkan {$max}):\n    " . implode("\n    ", $hits);
@@ -91,7 +91,7 @@ class K124LifoStaticGuardTest extends TestCase
         StockBatch::orderBy('received_at', 'asc')->first();
         $b->update(['quantity_remaining' => 0]);
         PHP;
-        $this->assertCount(5, $this->matches($bad));
+        $this->assertCount(5, $this->scanSource($bad));
 
         $ok = <<<'PHP'
         StockBatch::orderByDesc('received_at')->first();
@@ -99,7 +99,7 @@ class K124LifoStaticGuardTest extends TestCase
         StockBatch::create(['quantity_remaining' => 5]);
         // $b->quantity_remaining -= 1;
         PHP;
-        $this->assertSame([], $this->matches($ok));
+        $this->assertSame([], $this->scanSource($ok));
     }
 
     public function test_allow_list_has_no_stale_entries(): void
