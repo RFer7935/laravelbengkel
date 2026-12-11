@@ -85,7 +85,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         return Sale::findOrFail($r->json('data.id'));
     }
 
-    protected function put(Sale $sale, array $items, ?User $as = null)
+    protected function editItems(Sale $sale, array $items, ?User $as = null)
     {
         return $this->actingAs($as ?? $this->kasirJob)->putJson("/api/sales/{$sale->id}/items", ['items' => $items]);
     }
@@ -126,7 +126,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $this->assertEquals(277500, $sale->grand_total);
 
         // Pelanggan berubah pikiran: A turun 2 -> 1, B dibuang, C ditambah 3.
-        $r = $this->put($sale, [['product_id' => $a->id, 'quantity' => 1], ['product_id' => $c->id, 'quantity' => 3]]);
+        $r = $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 1], ['product_id' => $c->id, 'quantity' => 3]]);
         $r->assertOk();
 
         $sale->refresh();
@@ -156,8 +156,8 @@ class K122BonPengerjaanUbahTest extends TestCase
         $a = $this->product(100000);
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 3]])->assertOk();
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]])->assertOk();
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 3]])->assertOk();
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]])->assertOk();
         $this->assertEquals(8, $this->stock($a));
         $this->assertEqualsWithDelta(100000, $this->net('1-3010'), 0.01);
         $this->close($sale);
@@ -184,7 +184,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $a = $this->product(100000);
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]], ['down_payment' => 100000]);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 1, 'unit_price' => 20000]])
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 1, 'unit_price' => 20000]])
             ->assertStatus(422)->assertJsonPath('error_code', 'total_below_paid');
         $this->assertEquals(9, $this->stock($a));
         $this->assertEquals(111000, $sale->fresh()->grand_total);
@@ -195,7 +195,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $a = $this->product(100000, 3);
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 9]])
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 9]])
             ->assertStatus(422)->assertJsonPath('error_code', 'insufficient_stock');
         $this->assertEquals(2, $this->stock($a));
         $this->assertEqualsWithDelta(50000, $this->net('1-3010'), 0.01);
@@ -210,7 +210,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $this->close($sale);
         $this->assertSame('completed', $sale->fresh()->status);
 
-        $r = $this->put($sale, [['product_id' => $a->id, 'quantity' => 1], ['product_id' => $b->id, 'quantity' => 2]], $this->admin);
+        $r = $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 1], ['product_id' => $b->id, 'quantity' => 2]], $this->admin);
         $r->assertOk();
 
         $sale->refresh();
@@ -232,8 +232,8 @@ class K122BonPengerjaanUbahTest extends TestCase
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
         $this->close($sale);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirJob)->assertStatus(403);
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirNo)->assertStatus(403);
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirJob)->assertStatus(403);
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirNo)->assertStatus(403);
     }
 
     public function test_open_job_edit_without_any_permission_is_forbidden(): void
@@ -241,7 +241,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $a = $this->product(100000);
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirNo)->assertStatus(403);
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->kasirNo)->assertStatus(403);
     }
 
     public function test_voided_job_cannot_be_edited(): void
@@ -250,7 +250,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
         $sale->update(['status' => Sale::STATUS_VOIDED]);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->admin)
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->admin)
             ->assertStatus(422)->assertJsonPath('error_code', 'sale_voided');
     }
 
@@ -260,7 +260,7 @@ class K122BonPengerjaanUbahTest extends TestCase
         $sale = $this->job([['product_id' => $a->id, 'quantity' => 1]]);
         $sale->update(['payment_method' => 'kredit']);
 
-        $this->put($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->admin)
+        $this->editItems($sale, [['product_id' => $a->id, 'quantity' => 2]], $this->admin)
             ->assertStatus(422)->assertJsonPath('error_code', 'sale_kredit_not_editable');
         $this->assertEquals(9, $this->stock($a));
     }
