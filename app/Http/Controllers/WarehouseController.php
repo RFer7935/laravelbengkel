@@ -1099,7 +1099,7 @@ class WarehouseController extends Controller
     // ── GET: detail item penerimaan (untuk modal koreksi) ──
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
-        $items = $receiving->items()->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name', 'unit:id,name,abbreviation'])->get()
+        $items = $receiving->items()->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name', 'product.barcodes:id,product_id,barcode', 'unit:id,name,abbreviation'])->get()
             ->map(function ($item) use ($receiving) {
                 $batch = StockBatch::where('receiving_id', $receiving->id)
                     ->where('product_id', $item->product_id)
@@ -1114,6 +1114,7 @@ class WarehouseController extends Controller
                     'product_id'              => $item->product_id,
                     'product_name'            => $item->product?->name ?? '-',
                     'sku'                     => $item->product?->sku ?? '-',
+                    'barcodes'                => $item->product?->barcodes->pluck('barcode')->values()->all() ?? [], // K123: kolom Kode di bon masuk menampilkan barcode
                     'unit'                    => $item->unit?->abbreviation ?? $item->unit?->name ?? '-',
                     'unit_id'                 => $item->unit_id,
                     'base_qty'                => (float) $item->quantity_in_base_unit,

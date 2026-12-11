@@ -47,7 +47,12 @@
                         <p class="mt-1 text-[10px] text-slate-400">Stok dan jurnal persediaan memakai tanggal ini. Dikosongkan bila bon dipilih Belum datang (CBD).</p>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Supplier</label>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Supplier</label>
+                            @if(auth()->user()?->hasPermission('module_master_data'))
+                            <button type="button" id="btn_supplier_baru" onclick="openNewSupplierModal()" class="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">+ Supplier Baru</button>
+                            @endif
+                        </div>
                         <div class="relative">
                             <select id="supplier_select" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                             </select>
@@ -234,17 +239,17 @@
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
                                 <th class="px-3 py-4">No.</th>
-                                <th class="px-3 py-4">Kode</th>
-                                <th class="px-3 py-4">Nama</th>
+                                <th class="px-3 py-4">Barcode</th>
+                                <th class="px-3 py-4 min-w-[220px] w-full">Nama</th>
                                 <th class="px-3 py-4">Merek</th>
                                 <th class="px-3 py-4">Jenis</th>
                                 <th class="px-3 py-4 text-right">Jumlah</th>
                                 <th class="px-3 py-4">Satuan</th>
                                 <th class="px-3 py-4 text-right">Harga</th>
-                                <th class="px-3 py-4 text-right">Pot 1 %</th>
-                                <th class="px-3 py-4 text-right">Pot 2 %</th>
-                                <th class="px-3 py-4 text-right">Pot 3 %</th>
-                                <th class="px-3 py-4 text-right">Pot 4 %</th>
+                                <th class="px-1 py-4 text-right w-14">Pot 1 %</th>
+                                <th class="px-1 py-4 text-right w-14">Pot 2 %</th>
+                                <th class="px-1 py-4 text-right w-14">Pot 3 %</th>
+                                <th class="px-1 py-4 text-right w-14">Pot 4 %</th>
                                 <th class="px-3 py-4 text-right">Total</th>
                                 <th class="px-3 py-4 text-center">Aksi</th>
                             </tr>
@@ -854,6 +859,15 @@
             calculateTotalAkhir();
         }
 
+        const POT_TITLE = { discountPercent: 'Potongan 1 (%)', secondDiscountPercent: 'Potongan 2 (%)', thirdDiscountPercent: 'Potongan 3 (%)', fourthDiscountPercent: 'Potongan 4 (%)' };
+
+        // K123: kolom kode menampilkan barcode produk (pertama; sisanya di tooltip + teks kecil); tanpa barcode "-".
+        function barcodeCell(list) {
+            const b = (list || []).map(x => typeof x === 'object' ? x?.barcode : x).filter(Boolean);
+            if (!b.length) return '-';
+            return escHtml(b[0]) + (b.length > 1 ? ` <span class="text-[10px] text-slate-400" title="${escHtml(b.join(', '))}">+${b.length - 1}</span>` : '');
+        }
+
         function renderTable() {
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
@@ -868,23 +882,23 @@
                     const converted = convLabel(item);
                     // K92c: Jumlah, Harga, Pot 1-4 bisa diubah langsung; total baris + total akhir dihitung ulang seketika.
                     const inp = (field, val, w, step, max) => `<input type="${field === 'buyPrice' ? 'text' : 'number'}" inputmode="decimal" ${field === 'buyPrice' ? 'data-rupiah' : 'min="0"'} ${max ? 'max="' + max + '"' : ''} step="${step}" value="${val}"
-                        oninput="onItemField(${index}, '${field}', this)" aria-label="${field}"
+                        oninput="onItemField(${index}, '${field}', this)" aria-label="${field}" ${POT_TITLE[field] ? 'title="' + POT_TITLE[field] + '"' : ''}
                         class="${w} bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs font-bold text-right text-slate-800 focus:outline-none focus:border-emerald-600">`;
                     tr.innerHTML = `
                     <td class="px-3 py-3 text-slate-400 font-normal">${index + 1}</td>
-                    <td class="px-3 py-3 font-mono text-slate-500">${escHtml(item.sku)}</td>
+                    <td class="px-3 py-3 font-mono text-slate-500 whitespace-nowrap">${barcodeCell(item.barcodes)}</td>
                     <td class="px-3 py-3">
                         <div class="font-bold text-slate-800">${escHtml(item.prodName)}</div>
                     </td>
                     <td class="px-3 py-3" data-meta-brand="${item.productId}">${escHtml(meta.brand)}</td>
                     <td class="px-3 py-3" data-meta-cat="${item.productId}">${escHtml(meta.category)}</td>
-                    <td class="px-3 py-3 text-right font-bold text-slate-800">${inp('qty', item.qty, 'w-20', 'any')}<div id="row_conv_${index}" class="text-[10px] text-emerald-700 font-bold">${converted}</div>${item.consumed > 0 ? `<div class="text-[10px] text-amber-700 font-bold">terpakai ${item.consumed}</div>` : ''}</td>
+                    <td class="px-3 py-3 text-right font-bold text-slate-800">${inp('qty', item.qty, 'w-16', 'any')}<div id="row_conv_${index}" class="text-[10px] text-emerald-700 font-bold">${converted}</div>${item.consumed > 0 ? `<div class="text-[10px] text-amber-700 font-bold">terpakai ${item.consumed}</div>` : ''}</td>
                     <td class="px-3 py-3">${escHtml(item.unitName)}</td>
-                    <td class="px-3 py-3 text-right">${inp('buyPrice', item.buyPrice, 'w-28', 'any')}</td>
-                    <td class="px-3 py-3 text-right">${inp('discountPercent', item.discountPercent ?? 0, 'w-16', '0.01', 100)}</td>
-                    <td class="px-3 py-3 text-right">${inp('secondDiscountPercent', item.secondDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
-                    <td class="px-3 py-3 text-right">${inp('thirdDiscountPercent', item.thirdDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
-                    <td class="px-3 py-3 text-right">${inp('fourthDiscountPercent', item.fourthDiscountPercent ?? 0, 'w-16', '0.01', 100)}</td>
+                    <td class="px-3 py-3 text-right">${inp('buyPrice', item.buyPrice, 'w-24', 'any')}</td>
+                    <td class="px-1 py-3 text-right">${inp('discountPercent', item.discountPercent ?? 0, 'w-12', '0.01', 100)}</td>
+                    <td class="px-1 py-3 text-right">${inp('secondDiscountPercent', item.secondDiscountPercent ?? 0, 'w-12', '0.01', 100)}</td>
+                    <td class="px-1 py-3 text-right">${inp('thirdDiscountPercent', item.thirdDiscountPercent ?? 0, 'w-12', '0.01', 100)}</td>
+                    <td class="px-1 py-3 text-right">${inp('fourthDiscountPercent', item.fourthDiscountPercent ?? 0, 'w-12', '0.01', 100)}</td>
                     <td class="px-3 py-3 text-right font-bold text-emerald-800" id="row_total_${index}">${fmtNum(itemTotal(item))}</td>
                     <td class="px-3 py-3 text-center">
                         <div class="flex items-center justify-center gap-1.5">
@@ -981,6 +995,7 @@
                 productId: p.id,
                 prodName: p.name,
                 sku: p.sku || '',
+                barcodes: p.barcodes || [],
                 qty: qty,
                 unitId: unitId,
                 unitName: unit ? (unit.abbreviation || unit.name) : '-',
@@ -1185,6 +1200,7 @@
                     productId: i.product_id,
                     prodName: i.product_name,
                     sku: i.sku === '-' ? '' : i.sku,
+                    barcodes: i.barcodes || [],
                     qty: i.quantity,
                     unitId: i.unit_id,
                     unitName: i.unit,
@@ -1655,6 +1671,55 @@
             return created;
         }
 
+        // K123: tambah supplier dari formulir penerimaan (endpoint + izin sama dengan Data Master).
+        async function openNewSupplierModal() {
+            const { isConfirmed, value: created } = await Swal.fire({
+                title: 'Supplier Baru',
+                width: 460,
+                html: `<div class="space-y-3 text-left">
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">Nama Supplier</label>
+                        <input id="swal-sup-name" class="swal2-input !m-0 !w-full" maxlength="255"></div>
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">Kontak (opsional)</label>
+                        <input id="swal-sup-contact" class="swal2-input !m-0 !w-full" maxlength="255"></div>
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">Telepon (opsional)</label>
+                        <input id="swal-sup-phone" class="swal2-input !m-0 !w-full" maxlength="50"></div>
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">Alamat (opsional)</label>
+                        <input id="swal-sup-address" class="swal2-input !m-0 !w-full" maxlength="1000"></div>
+                </div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                focusConfirm: false,
+                preConfirm: async () => {
+                    const name = document.getElementById('swal-sup-name').value.trim();
+                    if (!name) { Swal.showValidationMessage('Nama supplier wajib diisi'); return false; }
+                    const payload = { name };
+                    [['contact_person', 'swal-sup-contact'], ['phone', 'swal-sup-phone'], ['address', 'swal-sup-address']].forEach(([k, id]) => {
+                        const v = document.getElementById(id).value.trim();
+                        if (v) payload[k] = v;
+                    });
+                    try {
+                        const res = await fetch('/api/suppliers', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
+                            body: JSON.stringify(payload),
+                        });
+                        const body = await res.json().catch(() => ({}));
+                        if (res.status === 403) { Swal.showValidationMessage('Anda tidak memiliki izin menambah supplier. Hubungi admin.'); return false; }
+                        if (!res.ok) { Swal.showValidationMessage(body.errors ? Object.values(body.errors).flat().join(' ') : (body.message || 'Gagal menyimpan supplier')); return false; }
+                        return body;
+                    } catch (e) { Swal.showValidationMessage('Error: ' + e.message); return false; }
+                },
+            });
+            if (!isConfirmed || !created) return;
+            suppliers.push({ id: created.id, name: created.name });
+            suppliers.sort((a, b) => a.name.localeCompare(b.name));
+            const sel = document.getElementById('supplier_select');
+            populateSelect('supplier_select', suppliers, 'Pilih Supplier');
+            sel.value = created.id;
+            showToast('Supplier "' + created.name + '" ditambahkan.');
+        }
+
         // ── Load XLSX Library ──
         (function loadXlsx() {
             if (typeof XLSX !== 'undefined') return;
@@ -1898,6 +1963,7 @@
                 productId: prod.id,
                 prodName: prod.name,
                 sku: prod.sku || '',
+                barcodes: prod.barcodes || [],
                 qty: qty,
                 unitId: unitId,
                 unitName: unitName,
