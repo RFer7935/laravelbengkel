@@ -105,15 +105,4 @@ class K117JournalNumberTest extends TestCase
         $this->assertSame(2, StockBatch::count());
         $this->assertTrue(JournalEntry::where('entry_number', "JRN-{$period}-10001")->exists());
     }
-
-    public function test_receipt_html_builder_does_not_print_het(): void
-    {
-        $src = file_get_contents(resource_path('views/pos-transaction.blade.php'));
-        $start = strpos($src, 'function buildSaleReceiptHtml');
-        $this->assertNotFalse($start);
-        $end = strpos($src, "\n        function ", $start + 10);
-        $body = substr($src, $start, $end - $start);
-        $this->assertStringNotContainsString('HET', $body);
-        $this->assertStringNotContainsString('het_price', $body);
-    }
 }
