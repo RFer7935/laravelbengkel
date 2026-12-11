@@ -13,6 +13,8 @@ return [
             'Impor master: baris tanpa KODE ITEM dicocokkan dulu ke produk yang sudah ada (barcode, lalu nama persis) sehingga impor ulang tidak membuat produk dobel; bila barcode milik dua produk berbeda, baris dilewati dan diberi catatan di pratinjau.',
             'Istilah \'Base Unit\' di Data Master diganti \'Satuan dasar (satuan terkecil, mis. PCS)\'.',
             'Hasil impor master sekarang menampilkan jumlah stok awal beserta total unitnya (juga di pratinjau sebelum impor).',
+            'Tab Bon Pending dan Pengerjaan di kasir bisa disaring per kasir: "Transaksi saya" atau "Semua kasir".',
+            'Nilai stok (modal dan jual) di Laporan Stok tampil satu baris utuh, tidak terpotong.',
         ],
     ],
     [
