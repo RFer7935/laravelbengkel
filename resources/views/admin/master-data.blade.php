@@ -272,11 +272,11 @@
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan Dasar (Base Unit)</label>
-                                <input type="text" value="Pcs (unit terkecil)" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan dasar (satuan terkecil, mis. PCS)</label>
+                                <input type="text" value="Pcs" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Aturan Global (Global Unit Conversions)</label>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Aturan Global (konversi satuan)</label>
                                 <input type="text" value="Dikelola via API / migration" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                         </div>

@@ -4036,6 +4036,21 @@ class WarehouseController extends Controller
             }
             $target = null;
             $cocok = 'baru';
+            // K117: barcode baris ini milik >1 produk yang sudah ada -> jangan menebak
+            $owners = [];
+            foreach ($g as $r) {
+                foreach (($r['barcodes'] ?? []) as $bc) {
+                    if (isset($bcOwner[$bc])) $owners[(string) $bcOwner[$bc]] = true;
+                }
+            }
+            if (count($owners) > 1) {
+                $map[$sku] = ['sku' => $sku, 'cocok' => 'dilewati'];
+                $masalah[] = [
+                    'baris' => $g[0]['row_number'], 'kolom' => 'barcode', 'fatal' => false,
+                    'pesan' => 'Barcode baris ini milik ' . count($owners) . ' produk berbeda (' . implode(', ', array_slice(array_keys($owners), 0, 3)) . '), isi KODE ITEM. Baris dilewati.',
+                ];
+                continue;
+            }
             foreach ($g as $r) {
                 foreach (($r['barcodes'] ?? []) as $bc) {
                     $t = $bcOwner[$bc] ?? $newByBc[$bc] ?? null;
