@@ -1996,9 +1996,23 @@ class WarehouseController extends Controller
             if (abs($diff) >= 0.0001) {
                 // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
                 // Surplus koreksi tetap punya gudang: gudang opname asal.
+                $perWhBefore = $this->stockPerWarehouse($product);
                 $result = $this->applyOpnameStockDelta($product, $diff, null, null, null, null, $this->openingMode($request), $item->opname->warehouse_id, $item->opname);
                 $inBy = $result['inBy'];
                 $outBy = $result['outBy'];
+                // K120: kekurangan koreksi memotong batch tanpa baris penjualan, jadi harus ada log per gudang agar tampil di kartu stok.
+                // (Surplus sudah tampil dari batch barunya.)
+                if ($diff < 0) {
+                    foreach ($this->stockPerWarehouse($product) + array_fill_keys(array_keys($perWhBefore), 0.0) as $wid => $after) {
+                        $chg = $after - ($perWhBefore[$wid] ?? 0.0);
+                        if ($chg < -0.0001) {
+                            PhysicalStockLog::record([
+                                'product_id' => $product->id, 'warehouse_id' => (int) $wid, 'reference_type' => 'StockOpname', 'reference_id' => $item->stock_opname_id,
+                                'event_type' => 'opname_shortage', 'qty_change' => $chg, 'notes' => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}", 'user_id' => Auth::id(),
+                            ]);
+                        }
+                    }
+                }
             }
 
             $correction = StockOpnameItem::create([
@@ -2625,11 +2639,12 @@ class WarehouseController extends Controller
                 $log = PhysicalStockLog::record([
                     'product_id'     => $product->id,
                     'entity_id'      => $entityId,
-                    'warehouse_id'   => $this->resolveWarehouseIdForStockMove($request),
+                    'warehouse_id'   => $result['warehouse_id'] ?? $this->resolveWarehouseIdForStockMove($request), // gudang yang benar-benar dipotong/diisi, agar kartu stok per gudang tepat
                     'reference_type' => 'StockMove',
-                    'event_type'     => 'stock_move_' . $request->type,
+                    // K120: opname memakai selisih bertanda (bukan -qty target); event sama dengan jalur opname lain
+                    'event_type'     => $request->type === 'opname' ? (($result['qty'] ?? 0) >= 0 ? 'opname_surplus' : 'opname_shortage') : 'stock_move_' . $request->type,
                     'qty_before'     => 0,
-                    'qty_change'     => $request->type === 'in' ? $qty : -$qty,
+                    'qty_change'     => $request->type === 'opname' ? ($result['qty'] ?? 0) : ($request->type === 'in' ? $qty : -$qty),
                     'qty_after'      => 0,
                     'notes'          => $request->notes ?? 'Pergerakan stok: ' . $request->type,
                     'user_id'        => $user?->id,
@@ -2779,7 +2794,9 @@ class WarehouseController extends Controller
             } else {
                 // Shortage: LIFO (K95b). Mode A restricts to the named warehouse;
                 // Mode B spans all of the product's batches.
+                $perWhBefore = $this->stockPerWarehouse($product);
                 [$valueOut, $outBy] = $this->removeStock($product, abs($diff), $isWarehouseScoped ? $warehouseId : null, $this->openingMode($request), 'adjust', $product);
+                $perWhAfter = $this->stockPerWarehouse($product);
             }
 
             AuditLog::create([
@@ -2800,20 +2817,31 @@ class WarehouseController extends Controller
             ]);
 
             // Journal: post surplus/shortage adjustment. PhysicalStockLog serves as reference.
-            if ($valueIn > 0 || $valueOut > 0) {
-                $log = PhysicalStockLog::record([
+            // K120: log selalu ditulis (kartu stok membacanya, juga bila bernilai Rp0); jurnal hanya bila ada nilai.
+            // Kekurangan agregat (lintas gudang) dicatat per gudang yang benar-benar terpotong agar kartu per gudang tepat.
+            $logRows = [[$warehouseId, $diff]];
+            if ($diff < 0 && !$isWarehouseScoped) {
+                $logRows = collect($perWhBefore)->map(fn ($b, $w) => [(int) $w, ($perWhAfter[$w] ?? 0) - $b])
+                    ->filter(fn ($r) => abs($r[1]) > 0.0001)->values()->all() ?: $logRows;
+            }
+            $log = null;
+            foreach ($logRows as [$logWh, $logQty]) {
+                $row = PhysicalStockLog::record([
                     'product_id'     => $product->id,
                     'entity_id'      => array_key_first($inBy + $outBy), // pemilik batch, bukan entitas gudang
-                    'warehouse_id'   => $warehouseId,
+                    'warehouse_id'   => $logWh,
                     'reference_type' => 'StockAdjust',
                     'event_type'     => $diff > 0 ? 'adjust_surplus' : 'adjust_shortage',
                     'qty_before'     => $currentStock,
-                    'qty_change'     => $diff,
+                    'qty_change'     => $logQty,
                     'qty_after'      => $newStock,
                     'notes'          => $request->reason ?? 'Penyesuaian stok',
                     'user_id'        => $user?->id,
                 ]);
+                $log ??= $row; // jurnal menunjuk log pertama
+            }
 
+            if ($log && ($valueIn > 0 || $valueOut > 0)) {
                 $this->stockAdjustmentJournalService->postByOwner(
                     PhysicalStockLog::class,
                     $log->id,
@@ -2846,6 +2874,13 @@ class WarehouseController extends Controller
             Log::error('adjustStock: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => $e->getMessage() ?: 'Gagal menyesuaikan stok.'], 422);
         }
+    }
+
+    /** K120: stok per gudang (warehouse_id => qty) untuk mencatat pengurangan agregat per gudang. */
+    private function stockPerWarehouse(Product $product): array
+    {
+        return $product->stockBatches()->groupBy('warehouse_id')->selectRaw('warehouse_id, SUM(quantity_remaining) AS q')
+            ->pluck('q', 'warehouse_id')->map(fn ($v) => (float) $v)->all();
     }
 
     // Harga modal terakhir yang diketahui (batch terbaru lintas gudang dengan biaya > 0, lalu hpp produk).
@@ -2927,7 +2962,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => $valueIn, 'out' => 0.0, 'inBy' => [(int) $batch->entity_id => $valueIn], 'outBy' => []];
+        return ['in' => $valueIn, 'out' => 0.0, 'inBy' => [(int) $batch->entity_id => $valueIn], 'outBy' => [], 'warehouse_id' => $warehouseId];
     }
 
     private function executeStockOut(Product $product, float $qty, Request $request, $user): array
@@ -2947,7 +2982,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => 0.0, 'out' => $valueOut, 'inBy' => [], 'outBy' => $outBy];
+        return ['in' => 0.0, 'out' => $valueOut, 'inBy' => [], 'outBy' => $outBy, 'warehouse_id' => $warehouseId];
     }
 
     private function executeStockTransfer(Product $product, float $qty, Request $request, $user): void
@@ -3045,7 +3080,7 @@ class WarehouseController extends Controller
         $diff = $actualQty - $currentStock;
 
         if (abs($diff) < 0.0001) {
-            return ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => []];
+            return ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => [], 'qty' => 0.0, 'warehouse_id' => $warehouseId];
         }
 
         $valueIn = 0.0;
@@ -3087,7 +3122,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy];
+        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy, 'qty' => $diff, 'warehouse_id' => $warehouseId];
     }
 
     private function executeMoveRack(Product $product, Request $request, $user): void

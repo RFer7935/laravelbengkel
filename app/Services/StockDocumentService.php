@@ -316,6 +316,7 @@ class StockDocumentService
             if ($ex['qty'] > 0) {
                 $oid = Entity::opening()->id;
                 $outBy[$oid] = round(($outBy[$oid] ?? 0) + $ex['value'], 2);
+                $this->log($doc, $p, $oid, $doc->warehouse_id, 'opening_exhausted', -$ex['qty'], 'Saldo awal dihabiskan (lewati saldo awal) | ' . $logNote, $userId); // K120: tanpa log ini kartu stok tak melihat nolnya Saldo Awal
             }
         }
         try {

@@ -60,7 +60,7 @@ window.K95 = (function () {
         return r.isConfirmed ? parseInt(r.value) : null;
     }
 
-    // Item keluar / stok kurang: 'opening_first' | 'skip_opening' | null (batal).
+    // Item keluar / stok kurang: 'auto' (LIFO: stok 2027 dulu, Saldo Awal paling akhir) | 'skip_opening' | null (batal).
     async function askOpeningMode(text) {
         const r = await Swal.fire({
             title: 'Masih ada Saldo Awal (<2027)',
@@ -70,11 +70,11 @@ window.K95 = (function () {
             showDenyButton: true,
             confirmButtonColor: '#10b981',
             denyButtonColor: '#d97706',
-            confirmButtonText: 'Potong Saldo Awal (<2027) dulu',
-            denyButtonText: 'Saldo Awal sudah habis, langsung potong stok 2027',
+            confirmButtonText: 'Saldo Awal masih ada \u2014 potong stok 2027 dulu, Saldo Awal paling akhir',
+            denyButtonText: 'Saldo Awal sudah habis \u2014 nolkan Saldo Awal, potong stok 2027',
             cancelButtonText: 'Batal',
         });
-        if (r.isConfirmed) return 'opening_first';
+        if (r.isConfirmed) return 'auto';
         if (!r.isDenied) return null;
         const ok = await Swal.fire({
             icon: 'warning',
@@ -82,7 +82,7 @@ window.K95 = (function () {
             text: 'Sisa Saldo Awal (<2027) untuk barang ini akan dinolkan, lalu stok 2027 yang dipotong.',
             showCancelButton: true,
             confirmButtonColor: '#d97706',
-            confirmButtonText: 'Ya, langsung potong stok 2027',
+            confirmButtonText: 'Ya, nolkan Saldo Awal',
             cancelButtonText: 'Batal',
         });
         return ok.isConfirmed ? 'skip_opening' : null;
