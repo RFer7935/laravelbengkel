@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.22',
+        'date' => '2026-12-12',
+        'items' => [
+            'Kosongkan Data (Reset Data) tidak lagi berakhir "Server Error": backup pengaman sebelum mengosongkan sekarang hemat memori, dan bila tetap gagal layar menampilkan alasan sebenarnya serta apakah data sudah terhapus atau belum.',
+            'Proses Kosongkan Data tidak lagi terputus karena batas waktu server saat datanya banyak.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.21',
         'date' => '2026-12-11',
         'items' => [
