@@ -289,7 +289,9 @@ class StockDocumentService
         $unitCost = (float) ($item->unit_price ?? 0);
         $purchase = $unitCost;
         if ($unitCost <= 0) {
-            [$unitCost, $purchase] = $this->lastKnownCost($p);
+            // K118: tanpa faktur beli, harga kosong/0 diisi HET produk; baru modal terakhir bila HET belum ada.
+            $het = (float) ($p->het_price ?? 0);
+            [$unitCost, $purchase] = $het > 0 ? [$het, $het] : $this->lastKnownCost($p);
             if ($unitCost <= 0) {
                 throw new \InvalidArgumentException('Harga beli wajib diisi.');
             }

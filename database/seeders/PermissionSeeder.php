@@ -98,7 +98,7 @@ class PermissionSeeder extends Seeder
                 'bon_langganan', // kasir default bisa menambah ke bon langganan aktif
                 'tambah_item_baru', // sama dengan migrasi: kasir + gudang bawaan ON
                 'bon_pengerjaan', // kasir default bisa menambah/mengubah item bon pengerjaan
-                // transfer_stok sengaja tidak di sini: bawaan MATI, hanya super_admin lewat sync semua izin
+                'transfer_stok', // K118: kasir boleh pindah stok antar gudang (sama dengan migrasi)
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }

@@ -95,6 +95,14 @@ class CustomerPaymentController extends Controller
             $query->whereDate('due_date', '<=', $dueTo);
         }
 
+        // K118: cashier_id=me | <id kasir> | all (default), sama seperti /api/sales.
+        $cashierFilter = (string) $request->query('cashier_id', 'all');
+        if ($cashierFilter === 'me') {
+            $query->where('cashier_id', $user->id);
+        } elseif (ctype_digit($cashierFilter)) {
+            $query->where('cashier_id', (int) $cashierFilter);
+        }
+
         $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
 
         // K99b: pembayaran semua bon dimuat dengan satu query (dulu 3 query per bon).

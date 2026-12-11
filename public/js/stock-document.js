@@ -143,7 +143,8 @@
             }
             st.rows.push({
                 product_id: p.id, name: p.name, sku: p.sku, unit: p.base_unit || 'Pcs', qty: 1,
-                price: Math.round(num(p.last_unit_cost) || num(p.last_purchase_price_base) || 0), stock: num(p.stock),
+                het: num(p.het_price), // K118: harga kosong/0 -> HET
+                price: Math.round(num(p.last_unit_cost) || num(p.last_purchase_price_base) || num(p.het_price) || 0), stock: num(p.stock),
             });
             renderRows();
             flash(st.rows.length - 1, true);
@@ -175,7 +176,8 @@
                         ${err ? `<div class="text-[11px] font-bold text-rose-600 mt-0.5">${esc(err)}</div>` : ''}</td>
                       ${type === 'in' ? '' : `<td class="px-3 py-2 text-right ${over ? 'text-rose-600 font-extrabold' : ''}">${r.stock == null ? '-' : fmt(r.stock)}</td>`}
                       <td class="px-3 py-2"><input type="number" data-c="qty" min="0" step="any" value="${esc(r.qty)}" class="${INPUT} py-1.5"></td>
-                      ${hasPrice ? `<td class="px-3 py-2"><input type="text" inputmode="numeric" data-rupiah data-c="price" value="${esc(r.price)}" class="${INPUT} py-1.5"></td>
+                      ${hasPrice ? `<td class="px-3 py-2"><input type="text" inputmode="numeric" data-rupiah data-c="price" value="${esc(r.price)}" class="${INPUT} py-1.5">
+                          ${num(r.het) > 0 ? `<div class="text-[10px] text-slate-400 mt-0.5">HET: ${rp(r.het)} (dipakai bila kosong)</div>` : ''}</td>
                         <td class="px-3 py-2 text-right font-bold" data-c="sub">${rp(num(r.qty) * num(r.price))}</td>` : ''}
                       <td class="px-3 py-2 text-center"><button type="button" data-c="del" aria-label="Hapus baris" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-bold cursor-pointer">Hapus</button></td>
                     </tr>`;

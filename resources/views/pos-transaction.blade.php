@@ -70,6 +70,11 @@
                 <div id="pending-bon-section" class="hidden overflow-x-auto">
                     <!-- filter daftar tagihan per tanggal jatuh tempo -->
                     <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Kasir</label>
+                        <select id="open-bon-cashier" onchange="reloadOpenBonTab()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <option value="me" @selected($isKasirUser)>Transaksi saya</option>
+                            <option value="all" @selected(! $isKasirUser)>Semua kasir</option>
+                        </select>
                         <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Jatuh tempo</label>
                         <input type="date" id="pending-due-filter" onchange="loadPendingBons()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
                         <button type="button" onclick="document.getElementById('pending-due-filter').value=''; loadPendingBons()" class="text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl cursor-pointer">Reset</button>
@@ -92,6 +97,13 @@
                 </div>
 
                 <div id="pengerjaan-section" class="hidden overflow-x-auto">
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Kasir</label>
+                        <select id="kerja-cashier" onchange="reloadOpenBonTab()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600">
+                            <option value="me" @selected($isKasirUser)>Transaksi saya</option>
+                            <option value="all" @selected(! $isKasirUser)>Semua kasir</option>
+                        </select>
+                    </div>
                     <table class="w-full text-xs whitespace-nowrap">
                         <thead>
                             <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
@@ -1087,12 +1099,14 @@
         }
         // K103a: isi pilihan kasir (daftar dari /api/pos/context), pertahankan pilihan yang sedang aktif.
         function renderHistCashierSelect() {
-            const sel = document.getElementById('hist-cashier');
-            const cur = sel.value;
-            sel.innerHTML = '<option value="me">Transaksi saya</option><option value="all">Semua kasir</option>'
-                + cashierOptions.filter(c => String(c.id) !== String(CURRENT_USER_ID))
-                    .map(c => `<option value="${c.id}">${rcpEsc(c.name)}</option>`).join('');
-            sel.value = [...sel.options].some(o => o.value === cur) ? cur : (IS_KASIR ? 'me' : 'all');
+            ['hist-cashier', 'open-bon-cashier', 'kerja-cashier'].forEach(id => {
+                const sel = document.getElementById(id);
+                const cur = sel.value;
+                sel.innerHTML = '<option value="me">Transaksi saya</option><option value="all">Semua kasir</option>'
+                    + cashierOptions.filter(c => String(c.id) !== String(CURRENT_USER_ID))
+                        .map(c => `<option value="${c.id}">${rcpEsc(c.name)}</option>`).join('');
+                sel.value = [...sel.options].some(o => o.value === cur) ? cur : (IS_KASIR ? 'me' : 'all');
+            });
         }
 
         // ── K56: tab Bon Pending (bon belum lunas; data dari API piutang yang sama dengan halaman Piutang) ──
@@ -1112,11 +1126,15 @@
             if (pending) loadPendingBons();
             if (kerja) loadPengerjaanBons();
         }
+        function reloadOpenBonTab() {
+            if (!document.getElementById('pending-bon-section').classList.contains('hidden')) loadPendingBons();
+            else loadPengerjaanBons();
+        }
         // tab Pengerjaan: motor yang masih dikerjakan (mode install, in_progress) — tambah item atau tutup.
         function loadPengerjaanBons() {
             const tbody = document.getElementById('pengerjaan-body');
             tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
-            fetch('/api/sales?mode=install&status=in_progress&_=' + Date.now(), { headers: { 'Accept': 'application/json' } })
+            fetch('/api/sales?mode=install&status=in_progress&cashier_id=' + encodeURIComponent(document.getElementById('kerja-cashier').value) + '&_=' + Date.now(), { headers: { 'Accept': 'application/json' } })
                 .then(r => r.json())
                 .then(rows => {
                     if (!Array.isArray(rows) || !rows.length) {
@@ -1178,7 +1196,7 @@
             tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
             const dueEl = document.getElementById('pending-due-filter');
             const dueParam = dueEl && dueEl.value ? `&due_date=${dueEl.value}` : ''; // saring per jatuh tempo
-            fetch('/api/customer-payments?_=' + Date.now() + dueParam)
+            fetch('/api/customer-payments?cashier_id=' + encodeURIComponent(document.getElementById('open-bon-cashier').value) + '&_=' + Date.now() + dueParam)
                 .then(r => r.json())
                 .then(res => {
                     const rows = ((res && res.data) || []).filter(r => ['pending', 'dp', 'hutang'].includes(r.bon_status) && r.ar_outstanding > 0.01);
@@ -3857,7 +3875,7 @@
                 notesRow.classList.add("hidden");
             }
             
-            setReceiptBon('lunas'); // K56: modal selalu dibuka sebagai Lunas
+            setReceiptBon(posMode === 'install' ? 'pending' : 'lunas'); // K56: modal dibuka Lunas; K118: bon pengerjaan dibuka Pending (tanpa bayar di muka)
             
             document.getElementById("receipt-modal").classList.remove("hidden");
         }
