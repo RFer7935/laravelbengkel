@@ -1151,20 +1151,12 @@
                             <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || '-')}</td>
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(s.grand_total)}</td>
                             <td class="py-3 text-right whitespace-nowrap">
-                                ${CAN_BON_PENGERJAAN ? `<button type="button" onclick="startAppendPengerjaan(${s.id}, '${esc(s.invoice_number)}')" class="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8">Tambah Item</button>` : ''}
+                                ${(CAN_BON_PENGERJAAN || CAN_EDIT_SALE) ? `<button type="button" onclick="startEditSale(${s.id})" class="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8" title="Lihat, ubah, atau tambah item bon ini">Ubah / Tambah Item</button>` : ''}
                                 ${CAN_EDIT_SALE ? `<button type="button" onclick="closePengerjaan(${s.id}, '${esc(s.invoice_number)}')" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer max-lg:min-h-8">Tutup</button>` : ''}
                             </td>
                         </tr>`).join('');
                 })
                 .catch(() => { tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
-        }
-        function startAppendPengerjaan(id, invoice) {
-            if (isEditingSale()) { showToast('Selesaikan dulu mode Ubah Bon.'); return; }
-            if (cart.length > 0) { showToast('Keranjang tab ini masih berisi. Kosongkan atau pindah tab dulu.'); return; }
-            appendBon = { id, invoice, tabId: window.getActiveTabId(), type: 'pengerjaan' };
-            refreshAppendBanner();
-            setHistTab('all');
-            showToast('Keranjang baru akan ditambahkan ke bon pengerjaan ' + invoice + '.');
         }
         async function closePengerjaan(id, invoice) {
             if (!window.Swal) { showToast('Konfirmasi tidak tersedia.'); return; }
@@ -1215,7 +1207,7 @@
                             <td class="py-3 pr-3 text-right font-bold text-slate-800">${rp(r.grand_total)}</td>
                             <td class="py-3 pr-3 text-right text-slate-600">${rp(r.grand_total - r.ar_outstanding)}</td>
                             <td class="py-3 pr-3 text-right font-bold text-rose-600">${rp(r.ar_outstanding)}</td>
-                            <td class="py-3 text-right whitespace-nowrap">${CAN_EDIT_SALE ? `<button type="button" onclick="startEditSale(${r.sale_id})" class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8">Ubah</button>` : ''}<button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
+                            <td class="py-3 text-right whitespace-nowrap">${editSaleButton(Object.assign({ status: 'completed', id: r.sale_id }, r), 'text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-3 py-1 rounded-lg cursor-pointer mr-1 max-lg:min-h-8')}<button type="button" onclick="openPendingPay(${r.sale_id}, '${esc(r.invoice_number)}', ${r.ar_outstanding})" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1 rounded-lg cursor-pointer">Lunasi</button></td>
                         </tr>`).join('');
                 })
                 .catch(() => { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-rose-400">Gagal memuat data</td></tr>'; });
@@ -1273,8 +1265,26 @@
             if (editSale) document.getElementById('edit-sale-invoice').textContent = editSale.invoice || '';
         }
 
+        // K122: alasan bon tidak boleh diubah ('' = boleh); kembaran Sale::editBlock() di server. Tombol Ubah hanya aktif bila ''.
+        function saleEditBlock(s) {
+            if (['voided', 'void', 'cancelled'].includes(s.status)) return 'Bon sudah dibatalkan.';
+            const open = s.mode === 'install' && s.status === 'in_progress';
+            if (s.status !== 'completed' && !open) return 'Hanya bon selesai atau pengerjaan yang masih berjalan yang bisa diubah.';
+            if (s.has_returns || parseFloat(s.total_returned_qty) > 0) return 'Bon sudah diretur. Gunakan Retur untuk barang yang dikembalikan.';
+            if (s.payment_method === 'kredit' || (Array.isArray(s.split_payments) && s.split_payments.some(p => p && p.method === 'kredit'))) return 'Bon kartu kredit tidak bisa diubah.';
+            return '';
+        }
+        // Tombol Ubah: tersembunyi tanpa hak atau bon void; nonaktif + tooltip alasan bila bon tidak boleh diubah.
+        function editSaleButton(s, cls) {
+            const open = s.mode === 'install' && s.status === 'in_progress';
+            if (!(open ? (CAN_EDIT_SALE || CAN_BON_PENGERJAAN) : CAN_EDIT_SALE) || ['voided', 'void', 'cancelled'].includes(s.status)) return '';
+            const why = saleEditBlock(s);
+            return why
+                ? `<button type="button" disabled title="${why}" class="${cls} opacity-40 cursor-not-allowed">Ubah</button>`
+                : `<button type="button" onclick="startEditSale(${s.id})" class="${cls}">Ubah</button>`;
+        }
+
         async function startEditSale(id) {
-            if (!CAN_EDIT_SALE) { showToast('Anda tidak punya hak untuk mengubah bon. Minta admin di Pengaturan > Hak Akses.'); return; }
             if (isEditingSale()) { showView('transaksi'); showToast('Selesaikan atau batalkan Mode Ubah Bon yang sedang berjalan.'); return; }
             let sale;
             try {
@@ -1282,7 +1292,9 @@
                 if (!r.ok) throw new Error('http ' + r.status);
                 sale = await r.json();
             } catch (e) { showToast('Gagal memuat bon'); return; }
-            if (sale.status !== 'completed' || sale.mode === 'install') { showToast('Hanya bon selesai (beli langsung) yang bisa diubah.'); return; }
+            const blockWhy = saleEditBlock(sale);
+            if (blockWhy) { showToast(blockWhy); return; }
+            if (!(sale.mode === 'install' && sale.status === 'in_progress' ? (CAN_EDIT_SALE || CAN_BON_PENGERJAAN) : CAN_EDIT_SALE)) { showToast('Anda tidak punya hak untuk mengubah bon. Minta admin di Pengaturan > Hak Akses.'); return; }
             if (typeof window.openTab !== 'function') return;
             const tabId = window.openTab('Ubah ' + sale.invoice_number);
             if (!tabId) return; // batas tab order tercapai (toast sudah tampil)
@@ -1515,6 +1527,7 @@
                 resetHistoryFilter();
                 showView('riwayat');
                 if (!document.getElementById('pending-bon-section').classList.contains('hidden')) loadPendingBons();
+                if (!document.getElementById('pengerjaan-section').classList.contains('hidden')) loadPengerjaanBons();
                 loadPosData(true);
                 showToast(json.message || 'Bon berhasil diubah.');
             } catch (e) {
@@ -1590,7 +1603,7 @@
                                  <button onclick="printExistingSale(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800" title="Cetak Ulang">
                                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015-1.837-2.175a48.02 48.02 0 0 1-1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
                                  </button>
-                                   ${(CAN_EDIT_SALE && s.status === 'completed' && s.payment_method !== 'kredit') ? `<button onclick="startEditSale(${s.id})" class="text-[10px] font-bold text-amber-700 hover:text-amber-900 max-lg:min-h-8">Ubah</button>` : ''}
+                                   ${editSaleButton(s, 'text-[10px] font-bold text-amber-700 hover:text-amber-900 max-lg:min-h-8')}
                                    ${(s.status !== 'void' && s.status !== 'voided') ? `<button onclick="voidPastSale(${s.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Void</button>` : ''}
                                   ${s.status === 'in_progress' ? `<button onclick="markSaleCompleted(${s.id})" class="text-[10px] font-bold text-emerald-600 hover:text-emerald-800">Selesai</button>` : ''}
                             </td>

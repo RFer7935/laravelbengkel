@@ -127,6 +127,31 @@ class Sale extends Model
         return null;
     }
 
+    /**
+     * K122: alasan bon ini tidak boleh diubah (Ubah Bon): [pesan, error_code], atau null bila boleh.
+     * Boleh: bon beli langsung selesai, bon pengerjaan yang masih dikerjakan, dan bon pengerjaan yang sudah ditutup.
+     * Kembarannya di JS: saleEditBlock() di pos-transaction.blade.php.
+     */
+    public function editBlock(): ?array
+    {
+        if ($this->status === self::STATUS_VOIDED || $this->status === self::STATUS_CANCELLED) {
+            return ['Bon yang sudah dibatalkan tidak bisa diubah.', 'sale_voided'];
+        }
+        $open = $this->mode === self::MODE_INSTALL && $this->status === self::STATUS_IN_PROGRESS;
+        if ($this->status !== self::STATUS_COMPLETED && ! $open) {
+            return ['Hanya bon yang sudah selesai atau bon pengerjaan yang masih dikerjakan yang bisa diubah.', 'sale_not_editable'];
+        }
+        if ($this->returns()->exists()) {
+            return ['Bon ini sudah diretur. Gunakan Retur untuk barang yang dikembalikan.', 'sale_has_returns'];
+        }
+        if ($this->payment_method === 'kredit'
+            || collect($this->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
+            return ['Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable'];
+        }
+
+        return null;
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class)->withDefault([
