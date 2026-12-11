@@ -11,6 +11,7 @@ return [
             'Harga HET tampil di keranjang kasir.',
             'Nomor jurnal tidak macet lagi setelah 10.000, sehingga impor master dengan stok awal bisa selesai sampai habis. Nomor dokumen Item Masuk/Keluar/Pindah Gudang juga tidak macet setelah 999 dokumen sehari.',
             'Impor master: baris tanpa KODE ITEM dicocokkan dulu ke produk yang sudah ada (barcode, lalu nama persis) sehingga impor ulang tidak membuat produk dobel; bila barcode milik dua produk berbeda, baris dilewati dan diberi catatan di pratinjau.',
+            'Impor master: stok awal dari baris varian atau barcode sama sekarang dijumlah, tidak ada yang terlewat, dan pratinjau memberi peringatan bila baris beda nama digabung ke satu produk.',
             'Istilah \'Base Unit\' di Data Master diganti \'Satuan dasar (satuan terkecil, mis. PCS)\'.',
             'Hasil impor master sekarang menampilkan jumlah stok awal beserta total unitnya (juga di pratinjau sebelum impor).',
             'Tab Bon Pending dan Pengerjaan di kasir bisa disaring per kasir: "Transaksi saya" atau "Semua kasir".',
