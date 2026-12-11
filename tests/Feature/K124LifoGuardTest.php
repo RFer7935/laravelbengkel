@@ -7,6 +7,7 @@ use App\Models\Bundle;
 use App\Models\BundleComponent;
 use App\Models\Category;
 use App\Models\ChartOfAccount;
+use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Entity;
 use App\Models\JournalLine;
@@ -46,6 +47,7 @@ class K124LifoGuardTest extends TestCase
     protected Unit $unit;
     protected Category $cat;
     protected User $admin;
+    protected Customer $customer;
 
     protected function setUp(): void
     {
@@ -65,6 +67,7 @@ class K124LifoGuardTest extends TestCase
         $this->admin = User::factory()->create([
             'role_id' => Role::where('name', 'super_admin')->first()->id, 'is_active' => true, 'void_pin' => Hash::make('1234'),
         ]);
+        $this->customer = Customer::create(['name' => 'Budi', 'phone' => '0811', 'price_tier' => 1]);
         $this->actingAs($this->admin);
     }
 
@@ -162,7 +165,7 @@ class K124LifoGuardTest extends TestCase
     public function test_pending_bon_then_append_item_continues_lifo(): void
     {
         [$p, $o, $a, $b] = $this->scenario();
-        $sale = $this->sell($p, 1, ['bon_status' => 'pending', 'down_payment' => 5000]);
+        $sale = $this->sell($p, 1, ['customer_id' => $this->customer->id, 'bon_status' => 'pending', 'down_payment' => 5000]);
         $sale->assertCreated();
         $saleId = $sale->json('data.id');
         $this->assertEquals([4.0, 4.0, 3.0], $this->left($o, $a, $b));
@@ -182,7 +185,7 @@ class K124LifoGuardTest extends TestCase
 
         $res = $this->sell($p, 2, [
             'mode' => 'install', 'mechanic_id' => $mekanik->id, 'plate_number' => 'B1234XYZ', 'motorcycle_type' => 'Beat',
-            'bon_status' => 'pending', 'down_payment' => 5000,
+            'customer_id' => $this->customer->id, 'bon_status' => 'pending', 'down_payment' => 5000,
         ]);
         $res->assertCreated();
         $this->assertEquals([4.0, 4.0, 2.0], $this->left($o, $a, $b));
@@ -197,7 +200,7 @@ class K124LifoGuardTest extends TestCase
     public function test_sale_edit_that_increases_qty_relifos_from_released_batches(): void
     {
         [$p, $o, $a, $b] = $this->scenario();
-        $id = $this->sell($p, 3)->assertCreated()->json('data.id');
+        $id = $this->sell($p, 3, ['customer_id' => $this->customer->id])->assertCreated()->json('data.id'); // total naik > terbayar => jadi bon pending, wajib ada pelanggan
         $this->assertEquals([4.0, 4.0, 1.0], $this->left($o, $a, $b));
 
         $this->putJson("/api/sales/{$id}/items", ['items' => [['product_id' => $p->id, 'quantity' => 6, 'price_tier_used' => 1]]])->assertOk();
@@ -372,7 +375,10 @@ class K124LifoGuardTest extends TestCase
         $this->putJson("/api/products/{$id}", ['name' => 'Diubah', 'hpp_method' => 'lifo'])->assertOk();
         $this->assertSame('lifo', Product::findOrFail($id)->hpp_method);
 
-        // paket bundling (BundleController membuat produk maya)
+        // paket bundling (BundleController membuat produk maya dengan base_unit_id = 1)
+        if (! Unit::find(1)) {
+            Unit::unguarded(fn () => Unit::create(['id' => 1, 'name' => 'Satuan K124', 'abbreviation' => 'k124']));
+        }
         $this->postJson('/api/bundles', ['name' => 'Paket Baru', 'category_id' => $this->cat->id, 'components' => [['product_id' => $id, 'quantity' => 1]]])->assertSuccessful();
         $this->assertSame('lifo', Product::where('name', 'Paket Baru')->firstOrFail()->hpp_method);
     }
