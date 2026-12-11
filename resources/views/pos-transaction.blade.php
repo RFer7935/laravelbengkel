@@ -1263,6 +1263,12 @@
             if (!b) return;
             b.classList.toggle('hidden', !isEditingSale());
             if (editSale) document.getElementById('edit-sale-invoice').textContent = editSale.invoice || '';
+            // K122b: montir & mode bon tidak diubah lewat Ubah Bon (server mengabaikannya), jadi dikunci agar layar jujur.
+            const lock = isEditingSale();
+            ['pos-mechanic-select', 'btn-mode-purchase', 'btn-mode-install'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.disabled = lock; el.classList.toggle('opacity-60', lock); el.classList.toggle('cursor-not-allowed', lock); }
+            });
         }
 
         // K122: alasan bon tidak boleh diubah ('' = boleh); kembaran Sale::editBlock() di server. Tombol Ubah hanya aktif bila ''.
@@ -1307,6 +1313,10 @@
             document.getElementById('pos-phone').value = sale.customer_phone || (c ? (c.phone || '') : '');
             document.getElementById('pos-plate-number').value = sale.plate_number || '';
             document.getElementById('pos-motor-type').value = sale.motorcycle_type || '';
+            // K122b: tampilkan mode & montir asli bon (bukan bawaan tab baru)
+            selectedMechanic = sale.mechanic_id ? { id: sale.mechanic_id, name: (sale.mechanic && sale.mechanic.name) || 'Montir' } : null;
+            renderMechanicSelect();
+            setMode(sale.mode === 'install' ? 'install' : 'purchase');
             document.getElementById('pos-notes').value = sale.notes || '';
             document.getElementById('pos-customer-clear').classList.toggle('hidden', !selectedCustomer);
             if (selectedCustomer) { window.activeTier = activeTier = selectedCustomer.tier; }
@@ -1491,6 +1501,9 @@
             const discVal = parseFloat(document.getElementById('cart-global-discount').value) || 0;
             const payload = {
                 customer_id: selectedCustomer ? selectedCustomer.id : null,
+                // K122b: nama/telepon ketikan layar ikut dikirim; server memakainya hanya bila bon belum punya pelanggan
+                customer_name: document.getElementById('pos-customer-name').value.trim() || null,
+                customer_phone: document.getElementById('pos-phone').value.trim() || null,
                 items: cart.map(item => ({
                     product_id: item.product.id,
                     quantity: item.qty,

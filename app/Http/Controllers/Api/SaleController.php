@@ -252,7 +252,7 @@ class SaleController extends Controller
      */
     public function show(Sale $sale, Request $request): JsonResponse
     {
-        $sale->load(['customer', 'cashier', 'voidedBy', 'items.product.barcodes', 'items.itemBatches.stockBatch.entity']);
+        $sale->load(['customer', 'cashier', 'mechanic', 'voidedBy', 'items.product.barcodes', 'items.itemBatches.stockBatch.entity']);
 
         $data = $sale->toArray();
         // K96b: daftar satuan jual per baris, untuk memulihkan pemilih satuan saat Ubah Bon.
@@ -1333,6 +1333,8 @@ class SaleController extends Controller
         }
         $validated = $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
+            'customer_name' => 'nullable|string|max:255', // K122b: ketikan layar Ubah Bon; dipakai hanya bila bon belum punya pelanggan
+            'customer_phone' => 'nullable|string|max:50',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
@@ -1393,6 +1395,11 @@ class SaleController extends Controller
                 $discountAmount = (float) ($validated['discount_amount'] ?? $sale->discount_amount);
                 $discountType = $validated['discount_type'] ?? $sale->discount_type ?? 'fixed';
                 $customerId = $validated['customer_id'] ?? $sale->customer_id;
+                // K122b: nama/telepon ketikan layar menang atas yang tersimpan, tapi hanya untuk bon tanpa pelanggan terdaftar.
+                $typedName = trim((string) ($validated['customer_name'] ?? $sale->customer_name));
+                $typedPhone = trim((string) ($validated['customer_phone'] ?? $sale->customer_phone));
+                $hasTypedName = $typedName !== '' && $typedName !== 'Umum';
+                $noCustomerYet = ! $customerId;
 
                 $customerTier = $customerId ? (($c = Customer::find($customerId)) ? (int) $c->price_tier : null) : null;
 
@@ -1495,11 +1502,9 @@ class SaleController extends Controller
                 $becomesCredit = $creditOrigin || $remaining > 0.01;
                 if ($becomesCredit && !$creditOrigin && !$customerId) {
                     // K92i D3: sama dengan bon Pending baru: nama ketik di bon dibuatkan/dicarikan pelanggan; 422 hanya bila tanpa nama.
-                    $typedName = trim((string) $sale->customer_name);
-                    if ($typedName === '' || $typedName === 'Umum') {
+                    if (! $hasTypedName) {
                         return $fail('Bon jadi belum lunas: isi nama pelanggan atau pilih pelanggan terdaftar dulu.', 'credit_bon_requires_customer');
                     }
-                    $typedPhone = trim((string) $sale->customer_phone);
                     $found = $typedPhone !== '' ? Customer::where('phone', $typedPhone)->first() : null;
                     $usedTier = max(1, min(4, (int) ($validated['items'][0]['price_tier_used'] ?? 1)));
                     $customerId = ($found ?? Customer::create([
@@ -1539,6 +1544,10 @@ class SaleController extends Controller
                     'service_tax_amount' => $serviceTax,
                     'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $sale->notes,
                 ];
+                if ($noCustomerYet && $hasTypedName) { // K122b: simpan nama/telepon ketikan di bon
+                    $update['customer_name'] = $typedName;
+                    $update['customer_phone'] = $typedPhone !== '' ? $typedPhone : null;
+                }
                 if ($creditOrigin) {
                     // Jurnal bon kredit selalu cabang non-lunas (Dr kas = DP, Dr piutang = sisa); lunas ditandai setelah jurnal.
                     $update['bon_status'] = $sale->bon_status === 'lunas' ? 'pending' : $sale->bon_status;
