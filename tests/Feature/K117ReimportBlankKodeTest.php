@@ -86,7 +86,7 @@ class K117ReimportBlankKodeTest extends TestCase
     {
         $this->import([$this->row('Produk X', '7001'), $this->row('Produk Y', '7002')]);
 
-        $f = File::createWithContent('t.csv', self::HEADER . "\n" . ';Produk Z;Sparepart;;product;fifo;1;dijual;;;Produk Z;7001;7002;Pcs;5.000;10.000;' . "\n")->mimeType('text/plain');
+        $f = File::createWithContent('t.csv', self::HEADER . "\n" . $this->row('Produk Z', '7001', '5.000', '') . "\n" . $this->row('Produk Z', '7002', '5.000', '') . "\n")->mimeType('text/plain');
         $p = $this->postJson('/api/warehouse/import-excel-preview', ['file' => $f])->assertOk();
 
         $this->assertStringContainsString('produk berbeda', collect($p->json('masalah'))->pluck('pesan')->implode(' '));
