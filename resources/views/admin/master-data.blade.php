@@ -272,11 +272,11 @@
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan Dasar (Base Unit)</label>
-                                <input type="text" value="Pcs (unit terkecil)" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Satuan dasar (satuan terkecil, mis. PCS)</label>
+                                <input type="text" value="Pcs" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Aturan Global (Global Unit Conversions)</label>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Aturan Global (konversi satuan)</label>
                                 <input type="text" value="Dikelola via API / migration" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
                             </div>
                         </div>
@@ -3717,7 +3717,7 @@
                     ' | Barang: ' + (data.jumlah_barang || 0) + ' | Jasa: ' + (data.jumlah_jasa || 0) +
                     (data.kode_otomatis ? ' | Kode Otomatis: ' + data.kode_otomatis : '') +
                     (data.rak_diatur ? ' | Rak Diatur: ' + data.rak_diatur + (data.rak_baru ? ' (' + data.rak_baru + ' rak baru)' : '') : '') +
-                    (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, dilewati)' : '') : '') +
+                    (data.stok_awal_baris ? ' | Stok Awal: ' + data.stok_awal_baris + ' (total ' + (data.stok_awal_qty || 0).toLocaleString('id-ID') + ' unit)' + (data.stok_awal_sudah_ada ? ' (' + data.stok_awal_sudah_ada + ' sudah ada, ' + (data.stok_awal_qty_sudah_ada || 0).toLocaleString('id-ID') + ' unit dilewati)' : '') : '') +
                     (data.new_categories?.length ? ' | Kategori Baru: ' + data.new_categories.length : '') +
                     (data.new_brands?.length ? ' | Brand Baru: ' + data.new_brands.length : '');
                 
@@ -3782,7 +3782,7 @@
             const totalGroups = masterImportData.group_count || 0;
             const chunkSize = 50;
             let offset = 0;
-            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, rak_diatur: 0, stok_awal_dibuat: 0, stok_awal_dilewati: 0, stok_awal_tanpa_modal: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
+            const agg = { summary: { total_baris: masterImportData.row_count || 0, berhasil: 0, gagal: 0, dilewati: 0, produk_baru: 0, produk_diperbarui: 0, varian_baru: 0, varian_diperbarui: 0, rak_diatur: 0, stok_awal_dibuat: 0, stok_awal_dilewati: 0, stok_awal_tanpa_modal: 0, stok_awal_qty: 0, stok_awal_qty_dilewati: 0, total_groups: totalGroups }, errors: [], clashes: [], message: '' };
             agg.summary.dilewati = masterImportData.dilewati_baris || 0; // baris yang dilewati sejak pratinjau (nama ambigu)
 
             try {
@@ -3810,7 +3810,7 @@
                         agg.summary.produk_diperbarui += (data.summary.produk_diperbarui || 0);
                         agg.summary.varian_baru += (data.summary.varian_baru || 0);
                         agg.summary.varian_diperbarui += (data.summary.varian_diperbarui || 0);
-                        ['rak_diatur', 'stok_awal_dibuat', 'stok_awal_dilewati', 'stok_awal_tanpa_modal'].forEach(k => { agg.summary[k] += (data.summary[k] || 0); });
+                        ['rak_diatur', 'stok_awal_dibuat', 'stok_awal_dilewati', 'stok_awal_tanpa_modal', 'stok_awal_qty', 'stok_awal_qty_dilewati'].forEach(k => { agg.summary[k] += (data.summary[k] || 0); });
                         agg.summary.total_baris = data.summary.total_baris || agg.summary.total_baris;
                     }
                     if (Array.isArray(data.errors)) agg.errors.push(...data.errors);
@@ -3819,8 +3819,8 @@
                         agg.summary.berhasil + ' baris berhasil, ' + agg.summary.gagal + ' baris gagal' +
                         (agg.clashes.length ? ', ' + agg.clashes.length + ' barcode bertindih' : '') +
                         (agg.summary.rak_diatur ? ', ' + agg.summary.rak_diatur + ' rak diatur' : '') +
-                        (agg.summary.stok_awal_dibuat ? ', ' + agg.summary.stok_awal_dibuat + ' stok awal dibuat' : '') +
-                        (agg.summary.stok_awal_dilewati ? ', ' + agg.summary.stok_awal_dilewati + ' stok awal dilewati (sudah ada)' : '') +
+                        (agg.summary.stok_awal_dibuat ? ', ' + agg.summary.stok_awal_dibuat + ' stok awal dibuat (total ' + agg.summary.stok_awal_qty.toLocaleString('id-ID') + ' unit)' : '') +
+                        (agg.summary.stok_awal_dilewati ? ', ' + agg.summary.stok_awal_dilewati + ' stok awal dilewati (sudah ada, ' + agg.summary.stok_awal_qty_dilewati.toLocaleString('id-ID') + ' unit)' : '') +
                         (agg.summary.stok_awal_tanpa_modal ? ' (peringatan: ' + agg.summary.stok_awal_tanpa_modal + ' stok awal tanpa harga modal)' : '');
                     offset = data.summary ? (data.summary.processed_groups || (offset + chunkSize)) : (offset + chunkSize);
                     setImportProgress(Math.min(offset, totalGroups || offset), totalGroups || offset, data.done ? 'Selesai' : `Memproses ${Math.min(offset, totalGroups)}/${totalGroups} grup...`);

@@ -226,17 +226,7 @@ class JournalService
         $basePeriod = $period ?? now()->format('Y-m');
         $prefix     = 'JRN-' . $basePeriod . '-';
 
-        $latest = JournalEntry::where('entry_number', 'like', $prefix . '%')
-            ->orderBy('entry_number', 'desc')
-            ->value('entry_number');
-
-        $seq = 1;
-        if ($latest) {
-            $parts = explode('-', $latest);
-            $seq   = (int) end($parts) + 1;
-        }
-
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return \App\Support\SequenceNumber::next(JournalEntry::query(), 'entry_number', $prefix, 4);
     }
 
     /**
