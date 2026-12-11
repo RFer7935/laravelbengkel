@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\DataResetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class DataResetController extends Controller
 {
@@ -28,6 +29,14 @@ class DataResetController extends Controller
             $res = $svc->run($request->boolean('products'), $request->boolean('people'), $request->user()->id, $request->ip());
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 500);
+        } catch (\Throwable $e) {
+            Log::error('Kosongkan data gagal', ['exception' => $e]);
+            $nasib = $svc->dataDeleted
+                ? 'Data sudah terhapus, hanya langkah penutup yang gagal (cadangan ada di storage/app/backups).'
+                : 'Data tidak dihapus.';
+            return response()->json([
+                'message' => 'Kosongkan data gagal: ' . $e->getMessage() . ' ' . $nasib . ' (rincian di storage/logs/laravel.log)',
+            ], 500);
         }
         return response()->json($res);
     }

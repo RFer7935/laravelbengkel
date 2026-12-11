@@ -2253,7 +2253,8 @@
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
                 body: JSON.stringify({ products, people, confirmation, password })
             })
-            .then(res => res.json().then(d => { if (!res.ok) throw d; return d; }))
+            .then(res => res.json().catch(() => { throw { message: 'Server tidak membalas dengan benar (HTTP ' + res.status + '). Lihat storage/logs/laravel.log.' }; })
+                .then(d => { if (!res.ok) throw d; return d; }))
             .then(d => {
                 const rows = Object.keys(d.before).map(t => `<tr><td class="pr-4">${t}</td><td class="pr-4 text-right">${d.before[t]}</td><td class="text-right">${d.after[t]}</td></tr>`).join('');
                 out.innerHTML = `<p class="font-bold text-emerald-700">Selesai. Cadangan: storage/app/backups/${d.backup}</p>`

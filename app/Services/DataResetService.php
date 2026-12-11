@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  */
 class DataResetService
 {
+    /** True setelah transaksi hapus ter-commit; dipakai controller untuk melaporkan apakah data sudah terhapus. */
+    public bool $dataDeleted = false;
+
     /** Opsi A: tabel transaksi + sampah antrean/cache. audit_logs & sessions tidak disentuh. */
     public const TRANSACTIONS = [
         'sales', 'sale_items', 'sale_item_batches', 'returns', 'return_items', 'return_item_batches',
@@ -53,6 +56,8 @@ class DataResetService
     /** @return array{backup:string,before:array,after:array,orphans:array} */
     public function run(bool $products, bool $people, int $userId, ?string $ip = null): array
     {
+        @set_time_limit(0); // cadangan + hapus ribuan produk bisa melewati max_execution_time
+        $this->dataDeleted = false;
         $tables = $this->tables($products, $people);
         $before = $this->counts($tables);
 
@@ -63,7 +68,8 @@ class DataResetService
         $path = storage_path('app/backups/' . $backup);
         if ($code !== 0 || !\App\Console\Commands\BackupDatabaseCommand::isValidBackup($path)) {
             @unlink($path); // jangan tinggalkan berkas rusak/1 byte
-            throw new \RuntimeException('Backup gagal, data tidak dihapus.');
+            $last = trim(collect(preg_split('/\R/', trim(Artisan::output())))->filter()->last() ?? '');
+            throw new \RuntimeException('Backup gagal, data tidak dihapus.' . ($last !== '' ? " Penyebab: {$last}" : ''));
         }
 
         DB::statement('SET FOREIGN_KEY_CHECKS=0');
@@ -73,6 +79,7 @@ class DataResetService
                     DB::table($t)->delete();
                 }
             });
+            $this->dataDeleted = true;
             // DDL (implicit commit) sengaja di luar transaksi.
             foreach ($tables as $t) {
                 if ($t !== 'cache' && $t !== 'cache_locks') {
