@@ -523,16 +523,22 @@ class SaleJournalService
      */
     public function supersedeForEdit(Sale $sale): void
     {
-        $origs = $this->entriesOf(Sale::class, self::OWNER_REF_PREFIX, $sale->id);
+        $this->supersedeEntries($this->entriesOf(Sale::class, self::OWNER_REF_PREFIX, $sale->id), 'sale', $sale);
+        // K122: bon pengerjaan juga punya jurnal WIP (stok + uang muka); dibalik supaya bisa diposting ulang dengan isi baru.
+        $this->supersedeEntries($this->entriesOf(self::WIP_REF_TYPE, self::WIP_OWNER_REF_PREFIX, $sale->id), 'sale_wip', $sale);
+    }
+
+    protected function supersedeEntries(Collection $origs, string $icSource, Sale $sale): void
+    {
         if ($origs->isEmpty()) {
             return;
         }
 
-        $this->mirrorAll($origs, 'sale', $sale, 'Pembalik ubah bon ' . $sale->invoice_number,
+        $this->mirrorAll($origs, $icSource, $sale, 'Pembalik ubah bon ' . $sale->invoice_number,
             'Ubah bon (reverse) ' . $sale->invoice_number, $sale->created_at, auth()->id());
 
         foreach ($origs as $orig) {
-            $orig->update(['reference_type' => 'sale_superseded_' . $orig->id]);
+            $orig->update(['reference_type' => $icSource . '_superseded_' . $orig->id]);
         }
     }
 

@@ -1272,7 +1272,7 @@ class SaleController extends Controller
 
                 // Jurnal di-post ulang untuk total baru (pola sama dengan updateItems).
                 $this->journalService->supersedeForEdit($sale);
-                $this->journalService->createForCompletedSale($sale->fresh());
+                $this->postSaleJournals($sale);
 
                 \App\Models\AuditLog::create([
                     'user_id' => Auth::id(),
@@ -1311,6 +1311,21 @@ class SaleController extends Controller
         }
     }
 
+    /**
+     * K122: posting jurnal sebuah bon setelah isinya berubah. Bon pengerjaan punya jurnal WIP (stok + uang muka)
+     * yang harus diposting dulu (juga untuk bon yang sudah ditutup, karena jurnal tutup membalik WIP);
+     * jurnal penjualan hanya terbentuk bila bon sudah selesai.
+     */
+    protected function postSaleJournals(Sale $sale): void
+    {
+        if ($sale->mode === Sale::MODE_INSTALL) {
+            $wip = $sale->fresh();
+            $wip->status = Sale::STATUS_IN_PROGRESS; // hanya di memori: jurnal WIP dibuat untuk status berjalan
+            $this->journalService->createForInProgressSale($wip);
+        }
+        $this->journalService->createForCompletedSale($sale->fresh());
+    }
+
     public function updateItems(Request $request, Sale $sale): JsonResponse
     {
         if ($b = \App\Models\ClosedPeriod::blocked($sale->created_at)) { // K97a
@@ -1344,23 +1359,22 @@ class SaleController extends Controller
 
         $fail = fn (string $msg, string $code) => response()->json(['message' => $msg, 'error_code' => $code], 422);
 
-        if ($sale->status === Sale::STATUS_VOIDED || $sale->status === Sale::STATUS_CANCELLED) {
-            return $fail('Bon yang sudah dibatalkan tidak bisa diubah.', 'sale_voided');
+        if ($block = $sale->editBlock()) { // K122: aturan Ubah Bon satu tempat (Sale::editBlock), sama dengan tombol di POS
+            return $fail(...$block);
         }
-        if ($sale->status !== Sale::STATUS_COMPLETED || $sale->mode === Sale::MODE_INSTALL) {
-            return $fail('Hanya bon penjualan yang sudah selesai (beli langsung) yang bisa diubah.', 'sale_not_editable');
-        }
-        if ($sale->returns()->exists()) {
-            return $fail('Bon ini sudah diretur. Gunakan Retur untuk barang yang dikembalikan.', 'sale_has_returns');
-        }
-        if ($sale->payment_method === 'kredit'
-            || collect($sale->split_payments)->contains(fn ($p) => ($p['method'] ?? null) === 'kredit')) {
-            return $fail('Bon kartu kredit tidak bisa diubah.', 'sale_kredit_not_editable');
+        // Bon pengerjaan yang masih dikerjakan boleh diubah pemegang izin bon_pengerjaan; selain itu wajib ubah_bon_penjualan.
+        $openJob = $sale->mode === Sale::MODE_INSTALL && $sale->status === Sale::STATUS_IN_PROGRESS;
+        if (! $request->user()->hasAnyPermission($openJob ? ['bon_pengerjaan', 'ubah_bon_penjualan'] : ['ubah_bon_penjualan'])) {
+            return response()->json(['message' => 'Anda tidak punya izin mengubah bon ini.', 'error_code' => 'forbidden'], 403);
         }
 
         try {
             return DB::transaction(function () use ($validated, $request, $sale, $fail) {
                 $sale = Sale::lockForUpdate()->findOrFail($sale->id);
+                if ($block = $sale->editBlock()) { // cek ulang setelah lock
+                    return $fail(...$block);
+                }
+                $openJob = $sale->mode === Sale::MODE_INSTALL && $sale->status === Sale::STATUS_IN_PROGRESS;
                 $sale->load('items.itemBatches');
 
                 // Uang yang sudah masuk: bon lunas asli = grand_total; bon kredit = DP + pelunasan (customer_payments).
@@ -1472,7 +1486,9 @@ class SaleController extends Controller
                 $grandTotal = round(round($grandTotal, 2) + $serviceFee + ($taxMode === 'exclude' ? $serviceTax : 0), 2);
 
                 if ($grandTotal + 0.01 < $paid) {
-                    return $fail('Total baru lebih kecil dari yang sudah dibayar. Gunakan Retur untuk mengembalikan barang.', 'total_below_paid');
+                    return $fail($openJob
+                        ? 'Total baru lebih kecil dari uang muka/pembayaran yang sudah diterima. Tutup pengerjaan dulu, lalu gunakan Retur untuk barang yang dikembalikan.'
+                        : 'Total baru lebih kecil dari yang sudah dibayar. Gunakan Retur untuk mengembalikan barang.', 'total_below_paid');
                 }
 
                 $remaining = round($grandTotal - $paid, 2);
@@ -1536,9 +1552,10 @@ class SaleController extends Controller
                     $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem);
                 }
 
-                $this->journalService->createForCompletedSale($sale->fresh());
+                $this->postSaleJournals($sale);
 
-                if ($creditOrigin && $remaining <= 0.01) {
+                // Pengerjaan yang masih berjalan: uang muka sudah dibukukan di jurnal WIP, jadi bon tidak ditandai lunas sebelum ditutup.
+                if ($creditOrigin && $remaining <= 0.01 && ! $openJob) {
                     $sale->update(['bon_status' => 'lunas']);
                 }
 

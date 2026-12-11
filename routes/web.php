@@ -401,9 +401,9 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::get('sales/{sale}/return', [\App\Http\Controllers\Api\SaleReturnController::class, 'showSaleForReturn'])->middleware('role:permission:module_pos');
     Route::post('sales/{sale}/void', [\App\Http\Controllers\Api\SaleController::class, 'void'])->middleware('role:permission:module_pos');
     Route::put('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'update'])->middleware('role:permission:module_pos');
-    Route::put('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'updateItems'])->middleware('role:permission:ubah_bon_penjualan'); // K92b
+    Route::put('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'updateItems'])->middleware('role:permission:ubah_bon_penjualan,permission:bon_pengerjaan'); // K92b; K122: bon_pengerjaan hanya untuk bon pengerjaan yang masih dikerjakan (dijaga di controller)
     // bon langganan — APPEND item ke bon aktif pelanggan (append-only, tidak me-recreate item lama)
-    Route::post('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'appendItems'])->middleware('role:permission:bon_langganan');
+    Route::post('sales/{sale}/items', [\App\Http\Controllers\Api\SaleController::class, 'appendItems'])->middleware('role:permission:bon_langganan,permission:bon_pengerjaan'); // K122: pemegang bon_pengerjaan boleh menambah ke bon pengerjaan (izin spesifik dicek di controller)
     Route::put('sales/{sale}/status', [\App\Http\Controllers\Api\SaleController::class, 'updateStatus'])->middleware('role:permission:module_pos,permission:module_antrean');
 
     // ===== B4: Customer Receivable Settlement =====

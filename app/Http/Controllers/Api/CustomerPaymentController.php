@@ -109,7 +109,9 @@ class CustomerPaymentController extends Controller
         $paymentsBySale = \App\Models\CustomerPayment::whereIn('sale_id', $sales->pluck('id'))
             ->whereNull('voided_at')->get()->groupBy('sale_id');
 
-        $data = $sales->map(function ($sale) use ($kreditFilter, $kreditMethodFilter, $paymentsBySale) {
+        $returnedSaleIds = \App\Models\SalesReturn::whereIn('sale_id', $sales->pluck('id'))->pluck('sale_id')->flip(); // K122: tombol Ubah dinonaktifkan untuk bon yang sudah diretur
+
+        $data = $sales->map(function ($sale) use ($kreditFilter, $kreditMethodFilter, $paymentsBySale, $returnedSaleIds) {
             $os = $this->paymentJournalService->outstandingFor($sale, $paymentsBySale->get($sale->id, collect()));
             return [
                 'sale_id'             => $sale->id,
@@ -128,6 +130,7 @@ class CustomerPaymentController extends Controller
                 'payment_method'      => $sale->payment_method,
                 'split_payments'      => $sale->split_payments,
                 'has_card_outstanding'=> $os['card_outstanding'] > 0.01,
+                'has_returns'         => $returnedSaleIds->has($sale->id),
                 'remaining'           => (float) $os['outstanding'],
                 'created_at'          => $sale->created_at?->format('d/m/Y H:i'),
                 'due_date'            => $sale->due_date?->format('Y-m-d'),
