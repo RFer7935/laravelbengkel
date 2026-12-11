@@ -439,7 +439,7 @@ class SaleController extends Controller
     }
 
     /**
-     * Record a new sale transaction and deduct stock using FIFO.
+     * Record a new sale transaction and deduct stock using LIFO.
      */
     public function store(Request $request): JsonResponse
     {
@@ -968,7 +968,7 @@ class SaleController extends Controller
      *
      * Deliberately NOT supported here: items[].quantity/unit_price/discount_amount and
      * the derived totals (subtotal/tax_amount/grand_total/cash_received/change_amount).
-     * FIFO stock is deducted unconditionally in store() the moment a sale is created --
+     * LIFO stock is deducted unconditionally in store() the moment a sale is created --
      * even for status=in_progress -- so editing item quantity/price after the fact would
      * desync StockBatch.quantity_remaining and SaleItemBatch.hpp_at_sale with no
      * recompute path. That's true regardless of status, so gating item edits behind
@@ -1017,7 +1017,7 @@ class SaleController extends Controller
     }
 
     /**
-     * Void a transaction and reverse FIFO stock deductions.
+     * Void a transaction and reverse LIFO stock deductions.
      * C10: Requires valid super_admin PIN for authorization.
      */
     public function void(Request $request, Sale $sale): JsonResponse
@@ -1130,7 +1130,7 @@ class SaleController extends Controller
 
     /**
      * K92b: ganti isi bon (lunas / pending) dalam satu transaksi.
-     * Stok & jurnal lama dibalik, item baru lewat jalur yang sama dengan store (FIFO, HPP unit_cost,
+     * Stok & jurnal lama dibalik, item baru lewat jalur yang sama dengan store (LIFO, HPP unit_cost,
      * PPN, diskon). Pembayaran yang sudah masuk tetap; total baru > terbayar -> bon jadi pending.
      * Dibatasi: bon selesai (completed) mode beli langsung, bukan kartu kredit, belum diretur.
      */

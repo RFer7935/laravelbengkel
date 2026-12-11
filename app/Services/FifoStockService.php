@@ -10,6 +10,11 @@ use App\Models\StockBatch;
 use App\Models\Sale;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Pemilih batch tunggal untuk SEMUA potongan stok. Walau namanya FifoStockService (nama dipertahankan agar tidak
+ * ada churn), sistem HPP-nya LIFO: batch non-saldo-awal terbaru keluar dulu, saldo awal paling akhir (K95b).
+ * Tes penjaga: tests/Feature/K124LifoGuardTest.php.
+ */
 class FifoStockService
 {
     /**

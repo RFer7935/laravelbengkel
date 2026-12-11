@@ -47,7 +47,7 @@ class SaleJournalService
     /**
      * Buat jurnal WIP untuk penjualan install yang in_progress (D7).
      * Dr 1-3010 PERSEDIAAN BARANG DALAM PROSES / Cr 1-2010 PERSEDIAAN BARANG
-     * sejumlah HPP FIFO. Stok sudah terpotong di FifoStockService; jurnal
+     * sejumlah HPP (LIFO). Stok sudah terpotong di FifoStockService; jurnal
      * memindahkan nilai stok dari persediaan jadi ke dalam proses.
      */
     public function createForInProgressSale(Sale $sale): ?JournalEntry
@@ -98,7 +98,7 @@ class SaleJournalService
             }
         }
 
-        // WIP stock lines: Dr 1-3010 / Cr 1-2010 at HPP FIFO cost
+        // WIP stock lines: Dr 1-3010 / Cr 1-2010 at HPP (LIFO) cost
         if ($abcHpp > 0) {
             $lines[] = $this->dLine('1-3010', $abcHpp,
                 'WIP dari penjualan ' . $sale->invoice_number, $i++);
@@ -176,7 +176,7 @@ class SaleJournalService
         }
         $account = $this->receiveAccountMap[$method];
 
-        // HPP dari FIFO batches
+        // HPP dari batch LIFO
         $hpp = $this->calculateTotalHpp($sale->items);
 
         // KAS YANG BENAR-BENAR MASUK:

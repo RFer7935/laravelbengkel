@@ -52,7 +52,7 @@
                     $phases = [
                         ['Phase 1 — Foundation (Auth, RBAC, Entity)', true],
                         ['Phase 2 — Master Data (Produk, Harga)', false],
-                        ['Phase 3 — Operations (Customer, Gudang, FIFO)', false],
+                        ['Phase 3 — Operations (Customer, Gudang, LIFO)', false],
                         ['Phase 4 — POS (Point of Sales)', false],
                         ['Phase 5 — Financial (Payroll, OPEX)', false],
                         ['Phase 6 — Reporting & Polish', false],

@@ -535,7 +535,7 @@
         //   tanpa warehouse_id atau entity_id, yang diproses sebagai Mode B "aggregate":
         //   "stock" ditreat sebagai TOTAL lintas semua gudang. surplus tambahan
         //   ditambahkan satu batch baru di gudang default (id=1), shortage dikurangi
-        //   FIFO lintas semua batch. Karena tidak ada warehouse_id yang disebut,
+        //   LIFO lintas semua batch. Karena tidak ada warehouse_id yang disebut,
         //   endpoint tidak "meminjam" stok dari gudang lain bila satu gudang kosong.
         //   Mode A ("warehouse") hanya dipakai bila caller mengirim warehouse_id atau
         //   entity_id eksplisit (mis. stock-report saat gudang tertentu dipilih).

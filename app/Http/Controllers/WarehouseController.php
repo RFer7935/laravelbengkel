@@ -1021,7 +1021,7 @@ class WarehouseController extends Controller
                     'reason'            => $item['reason'],
                 ]);
 
-                // Reduce batch stock — retur keluarkan dari batch asal, bukan FIFO global
+                // Reduce batch stock — retur keluarkan dari batch asal, bukan LIFO global
                 $batch->decrement('quantity_remaining', $item['quantity']);
                 BatchMovement::record($batch, -(float) $item['quantity'], 'purchase_return', $return);
 
@@ -1827,7 +1827,7 @@ class WarehouseController extends Controller
         }
     }
 
-    // ── Shared: apply a stock opname delta (surplus batch or FIFO deduction) ──
+    // ── Shared: apply a stock opname delta (surplus batch or LIFO deduction) ──
     // Returns ['in' => float, 'out' => float] value moved for journal creation.
     private function applyOpnameStockDelta(Product $product, float $diff, ?int $warehouseId, ?int $entityId = null, ?int $supplierId = null, ?float $givenCost = null, string $openingMode = 'auto', ?int $surplusWarehouseId = null, $ref = null): array
     {
@@ -2678,21 +2678,21 @@ class WarehouseController extends Controller
     // Stok is never a raw column -- it's SUM(stock_batches.quantity_remaining) -- so an
     // edit here is translated into the same stock-opname mechanism used elsewhere
     // (executeStockOpnameSingle / storeStockOpname): surplus becomes a new StockBatch,
-    // shortage is deducted FIFO (received_at, then id as tiebreak) from existing batches.
+    // shortage is deducted LIFO (received_at DESC, then id DESC) from existing batches.
     //
     // Two modes, decided by WHICH VALUES ARE IN THE REQUEST (not by the resolved
     // warehouse_id):
     //  - Mode A "warehouse" (scope=warehouse): caller explicitly names a warehouse (via
     //    warehouse_id OR the backward-compat entity_id). The displayed "Stok" figure
     //    came from a single gudang (e.g. stock-report while one gudang is switched in),
-    //    so the current-stock baseline AND the FIFO deduction are both scoped to that
+    //    so the current-stock baseline AND the LIFO deduction are both scoped to that
     //    gudang -- a surplus lands in that gudang, a shortage only touches that gudang's
     //    batches, and a target that drives that gudang negative is rejected.
     //  - Mode B "aggregate" (scope=aggregate): neither warehouse_id nor entity_id is sent.
     //    The caller (e.g. admin/catalog, or stock-report on "Semua Gudang") shows the
     //    TOTAL across all gudang, so "stock" is treated as a whole-product aggregate:
     //    currentStock is the product's total_stock, a surplus still lands in the resolved
-    //    default gudang (session ?? gudang pertama), and a shortage is deducted FIFO
+    //    default gudang (session ?? gudang pertama), and a shortage is deducted LIFO
     //    across ALL of the product's batches regardless of warehouse.
     public function adjustStock(Request $request)
     {
@@ -3769,7 +3769,7 @@ class WarehouseController extends Controller
 
             $sistemHpp = strtolower(trim((string) $this->val($row, $idx, 'sistem_hpp')));
             if ($sistemHpp === '') {
-                $sistemHpp = 'fifo';
+                $sistemHpp = 'lifo';
             }
 
             $hargaJualRaw = $this->val($row, $idx, 'harga_jual');

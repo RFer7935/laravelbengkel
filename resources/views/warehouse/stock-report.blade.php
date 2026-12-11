@@ -464,7 +464,7 @@
         // delegated click handler ignores it. It is NOT a raw column -- it's
         // SUM(stock_batches.quantity_remaining) -- so it is never PUT directly. Editing
         // it posts to POST /api/warehouse/stock-adjust, which turns the edit into a
-        // stock-opname adjustment (surplus -> new StockBatch, shortage -> FIFO deduction
+        // stock-opname adjustment (surplus -> new StockBatch, shortage -> LIFO deduction
         // across existing batches), the same mechanism WarehouseController::
         // storeStockOpname/executeStockOpnameSingle already use, and logs an AuditLog
         // entry server-side. When a gudang is switched in via the header switcher,
