@@ -385,9 +385,9 @@
             try {
                 const res = await fetch('/api/backups/create-full', {
                     method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrfToken },
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({ message: 'Server tidak membalas dengan benar (HTTP ' + res.status + '). Lihat storage/logs/laravel.log.' }));
                 if (data.success) {
                     SwalSuccess('Berhasil', data.message);
                     loadBackups();
@@ -410,9 +410,9 @@
             try {
                 const res = await fetch('/api/backups/create', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({ message: 'Server tidak membalas dengan benar (HTTP ' + res.status + '). Lihat storage/logs/laravel.log.' }));
 
                 if (data.success) {
                     btn.textContent = '✓ Backup Berhasil!';
@@ -435,9 +435,9 @@
             try {
                 const res = await fetch('/api/backups/create-media', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({ message: 'Server tidak membalas dengan benar (HTTP ' + res.status + '). Lihat storage/logs/laravel.log.' }));
 
                 if (data.success) {
                     if (btn) { btn.textContent = '✓ Backup Media Berhasil!'; setTimeout(() => { btn.textContent = 'Backup Media (.zip)'; btn.disabled = false; }, 2000); }

@@ -91,11 +91,8 @@ class BackupController extends Controller
                 'message' => 'Backup Database gagal.',
                 'output'  => trim($output),
             ], 500);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->failed($e, 'Backup Database');
         }
     }
 
@@ -105,23 +102,23 @@ class BackupController extends Controller
      */
     public function createFullBackup(): JsonResponse
     {
+        @set_time_limit(0);
+        $zipPath = null;
+
         try {
             if (!is_dir($this->backupDir)) {
                 mkdir($this->backupDir, 0755, true);
             }
 
-            // 1. Run database dump
-            $exit = Artisan::call('app:backup-database');
-            if ($exit !== 0) {
-                return response()->json(['success' => false, 'message' => 'Dump database gagal (exit ' . $exit . ').'], 500);
-            }
-
-            $files = glob($this->backupDir . '/bengkelpro_*.sql.gz');
-            usort($files, fn($a, $b) => filemtime($b) - filemtime($a));
-            $latestSqlGz = $files[0] ?? null;
-
-            if (!$latestSqlGz || (time() - filemtime($latestSqlGz)) > 120) {
-                return response()->json(['success' => false, 'message' => 'Dump database terbaru tidak ditemukan.'], 500);
+            // 1. Dump database ke berkas bernama pasti (bukan glob "terbaru", yang rawan salah ambil).
+            $sqlName = 'bengkelpro_' . now()->format('Y-m-d_H-i-s') . '.sql';
+            $exit = Artisan::call('app:backup-database', ['--filename' => $sqlName]);
+            $latestSqlGz = $this->backupDir . '/' . $sqlName . '.gz';
+            if ($exit !== 0 || !is_file($latestSqlGz)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Dump database gagal (exit ' . $exit . '): ' . $this->lastLine(Artisan::output()),
+                ], 500);
             }
 
             // 2. Prepare Zip
@@ -130,31 +127,20 @@ class BackupController extends Controller
 
             $zip = new ZipArchive();
             if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-                return response()->json(['success' => false, 'message' => 'Gagal membuat file Full Backup Zip.'], 500);
+                return response()->json(['success' => false, 'message' => 'Gagal membuat file Full Backup Zip (cek ruang disk dan izin folder storage/app/backups).'], 500);
             }
 
-            // Add SQL Dump to Zip
-            if ($latestSqlGz && file_exists($latestSqlGz)) {
-                $zip->addFile($latestSqlGz, 'database/' . basename($latestSqlGz));
-            }
+            $this->zipAdd($zip, $latestSqlGz, 'database/' . basename($latestSqlGz));
 
             // Add Media Storage to Zip
             $sourceDir = storage_path('app/public');
             if (is_dir($sourceDir)) {
-                $iterator = new \RecursiveIteratorIterator(
-                    new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
-                    \RecursiveIteratorIterator::LEAVES_ONLY
-                );
-                foreach ($iterator as $file) {
-                    if (!$file->isDir()) {
-                        $filePath = $file->getRealPath();
-                        $relativePath = 'media/' . substr($filePath, strlen($sourceDir) + 1);
-                        $zip->addFile($filePath, $relativePath);
-                    }
-                }
+                $this->zipMedia($zip, $sourceDir, 'media/');
             }
 
-            $zip->close();
+            if (!$zip->close()) {
+                throw new \RuntimeException('Gagal menulis file zip (kemungkinan disk penuh).');
+            }
 
             return response()->json([
                 'success'  => true,
@@ -162,8 +148,11 @@ class BackupController extends Controller
                 'filename' => $zipFilename,
                 'size_mb'  => round(filesize($zipPath) / 1048576, 2),
             ]);
-        } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        } catch (\Throwable $e) {
+            if ($zipPath) {
+                @unlink($zipPath);
+            }
+            return $this->failed($e, 'Full Backup');
         }
     }
 
@@ -173,6 +162,8 @@ class BackupController extends Controller
      */
     public function createMediaBackup(): JsonResponse
     {
+        @set_time_limit(0);
+
         try {
             if (!is_dir($this->backupDir)) {
                 mkdir($this->backupDir, 0755, true);
@@ -191,22 +182,11 @@ class BackupController extends Controller
                 return response()->json(['success' => false, 'message' => 'Gagal membuat file zip backup media.'], 500);
             }
 
-            $files = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
-                \RecursiveIteratorIterator::LEAVES_ONLY
-            );
+            $count = $this->zipMedia($zip, $sourceDir, '');
 
-            $count = 0;
-            foreach ($files as $name => $file) {
-                if (!$file->isDir()) {
-                    $filePath = $file->getRealPath();
-                    $relativePath = substr($filePath, strlen($sourceDir) + 1);
-                    $zip->addFile($filePath, $relativePath);
-                    $count++;
-                }
+            if (!$zip->close()) {
+                throw new \RuntimeException('Gagal menulis file zip (kemungkinan disk penuh).');
             }
-
-            $zip->close();
 
             return response()->json([
                 'success' => true,
@@ -214,11 +194,8 @@ class BackupController extends Controller
                 'filename' => $filename,
                 'size_mb'  => round(filesize($zipPath) / 1048576, 2),
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->failed($e, 'Backup Database');
         }
     }
 
@@ -516,6 +493,49 @@ class BackupController extends Controller
             'is_fresh'     => $isFresh,
             'needs_backup' => !$isFresh,
         ]);
+    }
+
+    /** Catat penyebab asli ke laravel.log dan kembalikan alasannya ke UI (bukan "Server Error" kosong). */
+    private function failed(\Throwable $e, string $what): JsonResponse
+    {
+        \Illuminate\Support\Facades\Log::error("{$what} gagal", ['exception' => $e]);
+
+        return response()->json([
+            'success' => false,
+            'message' => "{$what} gagal: " . $e->getMessage() . ' (rincian ada di storage/logs/laravel.log)',
+        ], 500);
+    }
+
+    private function lastLine(string $text): string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $text))));
+
+        return $lines ? end($lines) : 'tanpa keterangan';
+    }
+
+    /** Tambah berkas tanpa kompresi ulang (sql.gz, gambar, dll. sudah padat; hemat CPU/waktu). */
+    private function zipAdd(ZipArchive $zip, string $path, string $name): void
+    {
+        if ($zip->addFile($path, $name)) {
+            $zip->setCompressionName($name, ZipArchive::CM_STORE);
+        }
+    }
+
+    private function zipMedia(ZipArchive $zip, string $sourceDir, string $prefix): int
+    {
+        $count = 0;
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::LEAVES_ONLY
+        );
+        foreach ($files as $file) {
+            if (!$file->isDir()) {
+                $this->zipAdd($zip, $file->getRealPath(), $prefix . substr($file->getRealPath(), strlen($sourceDir) + 1));
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     private function getLastBackupTimestamp(): ?string

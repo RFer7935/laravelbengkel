@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Process;
 
 class BackupDatabaseCommand extends Command
 {
@@ -34,28 +34,45 @@ class BackupDatabaseCommand extends Command
         $dbUser = config('database.connections.mysql.username');
         $dbPass = config('database.connections.mysql.password');
 
-        $sqlPath = $backupDir . '/' . $filename;
-        $gzPath = $sqlPath . '.gz';
+        $gzPath = $backupDir . '/' . $filename . '.gz';
 
-        // Build mysqldump command (MYSQL_PWD env — password tidak terekspos di process list)
-        $command = sprintf(
-            'MYSQL_PWD=%s mysqldump --host=%s --port=%s --user=%s --single-transaction --routines --triggers --no-tablespaces %s',
-            escapeshellarg($dbPass),
-            escapeshellarg($dbHost),
-            escapeshellarg($dbPort),
-            escapeshellarg($dbUser),
-            escapeshellarg($dbName)
-        );
-
-        // Execute mysqldump
+        // Dump dialirkan langsung ke gzip (tanpa memuat seluruh dump ke memori: DB besar dulu kehabisan memori).
         $this->info("Dumping database '{$dbName}'...");
+        @set_time_limit(0);
 
-        $output = [];
-        $exitCode = 0;
-        exec($command . ' 2>&1', $output, $exitCode);
+        $gz = @gzopen($gzPath, 'wb6');
+        if (!$gz) {
+            $this->error("Tidak bisa menulis {$gzPath}");
+            Log::error('Database backup: gagal membuka berkas tujuan', ['file' => $gzPath]);
+            return Command::FAILURE;
+        }
+
+        $process = new Process(
+            ['mysqldump', '--host=' . $dbHost, '--port=' . $dbPort, '--user=' . $dbUser, '--single-transaction', '--quick',
+                '--routines', '--triggers', '--no-tablespaces', $dbName],
+            null,
+            ['MYSQL_PWD' => (string) $dbPass], // password tidak terekspos di process list
+            null,
+            null // tanpa batas waktu
+        );
+        $errors = '';
+        try {
+            $exitCode = $process->run(function (string $type, string $buffer) use ($gz, &$errors) {
+                if ($type === Process::OUT) {
+                    gzwrite($gz, $buffer);
+                } elseif (strlen($errors) < 4000) {
+                    $errors .= $buffer;
+                }
+            });
+        } catch (\Throwable $e) {
+            $exitCode = -1;
+            $errors = $e->getMessage();
+        }
+        gzclose($gz);
 
         if ($exitCode !== 0) {
-            $errorMsg = implode("\n", $output);
+            @unlink($gzPath);
+            $errorMsg = trim($errors);
             $this->error("mysqldump failed (exit code {$exitCode}): {$errorMsg}");
             Log::error("Database backup failed", ['error' => $errorMsg, 'exit_code' => $exitCode]);
 
@@ -64,17 +81,6 @@ class BackupDatabaseCommand extends Command
 
             return Command::FAILURE;
         }
-
-        // Write SQL content
-        $sqlContent = implode("\n", $output);
-        file_put_contents($sqlPath, $sqlContent);
-
-        // Compress to gzip
-        $compressed = gzencode($sqlContent, 9);
-        file_put_contents($gzPath, $compressed);
-
-        // Remove uncompressed SQL file
-        @unlink($sqlPath);
 
         // D4: file harus gzip sah berisi dump; kalau tidak, hapus dan gagal (jangan tinggalkan berkas 1 byte).
         if (!self::isValidBackup($gzPath)) {
