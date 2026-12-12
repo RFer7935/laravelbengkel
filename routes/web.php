@@ -87,6 +87,18 @@ Route::middleware(['auth'])->group(function () {
         })->name('warehouse.stock-opname');
     });
 
+    // K132: Barang Rusak (Retur): barang void bertanda Rusak, diretur ke supplier atau dibuang.
+    Route::middleware('role:permission:module_barang_rusak')->group(function () {
+        Route::get('/warehouse/barang-rusak', function () {
+            return view('warehouse.barang-rusak');
+        })->name('warehouse.barang-rusak');
+        Route::prefix('api/warehouse/damaged-items')->group(function () {
+            Route::get('/', [\App\Http\Controllers\DamagedItemController::class, 'index']);
+            Route::post('/retur', [\App\Http\Controllers\DamagedItemController::class, 'retur']);
+            Route::post('/buang', [\App\Http\Controllers\DamagedItemController::class, 'buang']);
+        });
+    });
+
     Route::middleware('role:permission:module_laporan_stok')->group(function () {
         Route::get('/warehouse/stock-report', function () {
             return view('warehouse.stock-report');

@@ -793,7 +793,7 @@
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Item & Status Kerusakan</label>
                     <div id="void-items-container" class="space-y-2"></div>
-                    <p class="text-[10px] text-slate-400 mt-1.5">Barang yang dicentang Rusak tidak kembali ke stok; modalnya dicatat sebagai Beban Barang Rusak.</p>
+                    <p class="text-[10px] text-slate-400 mt-1.5">Barang yang dicentang Rusak tidak kembali ke stok; masuk daftar Barang Rusak (Retur) untuk diretur ke supplier atau dibuang.</p>
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Alasan Pembatalan (Void Reason)</label>

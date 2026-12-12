@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-/** K130: void dengan barang Rusak tidak mengembalikan stok, HPP pindah ke Beban Barang Rusak. */
+/** K130: void dengan barang Rusak tidak mengembalikan stok. K132: HPP-nya parkir di 1-2050 (bukan lagi langsung 6-4003). */
 class K130VoidRusakTest extends TestCase
 {
     use RefreshDatabase;
@@ -136,8 +136,9 @@ class K130VoidRusakTest extends TestCase
         $cardB = app(StockCardService::class)->getStockCard($b->id);
         $this->assertEquals(0.0, (float) $cardB['variance']);
 
-        // Jurnal: HPP bersih nol, Beban Barang Rusak = HPP item rusak, Persediaan tetap berkurang sebesar itu
-        $this->assertEqualsWithDelta(50000, $this->net('6-4003'), 0.001);
+        // Jurnal (K132): HPP bersih nol, Persediaan Barang Rusak = HPP item rusak, Persediaan tetap berkurang sebesar itu; 6-4003 belum tersentuh
+        $this->assertEqualsWithDelta(50000, $this->net('1-2050'), 0.001);
+        $this->assertEqualsWithDelta(0, $this->net('6-4003'), 0.001);
         $this->assertEqualsWithDelta(0, $this->net('5-1300'), 0.001);
         $this->assertEqualsWithDelta(-50000, $this->net('1-2010'), 0.001);
         $this->assertBalanced();
@@ -152,6 +153,7 @@ class K130VoidRusakTest extends TestCase
         $this->assertEquals(10, (float) $a->fresh()->total_stock);
         $this->assertEquals(10, (float) $b->fresh()->total_stock);
         $this->assertEqualsWithDelta(0, $this->net('6-4003'), 0.001);
+        $this->assertEqualsWithDelta(0, $this->net('1-2050'), 0.001);
         $this->assertEqualsWithDelta(0, $this->net('1-2010'), 0.001);
         $this->assertDatabaseMissing('physical_stock_logs', ['event_type' => 'void_damaged']);
         $this->assertBalanced();
@@ -167,7 +169,8 @@ class K130VoidRusakTest extends TestCase
 
         $this->assertEquals(10, (float) $a->fresh()->total_stock);
         $this->assertEquals(8, (float) $b->fresh()->total_stock);
-        $this->assertEqualsWithDelta(60000, $this->net('6-4003'), 0.001); // 2 x 30.000
+        $this->assertEqualsWithDelta(60000, $this->net('1-2050'), 0.001); // 2 x 30.000 (K132: menunggu retur)
+        $this->assertEqualsWithDelta(0, $this->net('6-4003'), 0.001);
         $this->assertEqualsWithDelta(0, $this->net('1-3010'), 0.001);     // WIP kosong lagi
         $this->assertEqualsWithDelta(-60000, $this->net('1-2010'), 0.001);
         $this->assertBalanced();

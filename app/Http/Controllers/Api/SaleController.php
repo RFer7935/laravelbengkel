@@ -1131,13 +1131,14 @@ class SaleController extends Controller
             $sale->unsetRelation('items'); // is_damaged baru saja diubah
             $stockResult = $this->fifoService->voidSale($sale);
             if ($stockResult['damaged'] > 0) {
+                app(\App\Services\DamagedItemService::class)->recordFromVoid($sale); // K132: daftar Barang Rusak (Retur)
                 $this->journalService->createForDamagedVoid($sale); // K130
             }
         });
 
         $msg = 'Transaksi berhasil dibatalkan (voided)';
         $msg .= $stockResult['damaged'] > 0
-            ? ": {$stockResult['returned']} item kembali ke stok, {$stockResult['damaged']} item dicatat Rusak (tidak kembali ke stok)."
+            ? ": {$stockResult['returned']} item kembali ke stok, {$stockResult['damaged']} item dicatat Rusak (masuk daftar Barang Rusak/Retur)."
             : ' dan stok telah dikembalikan.';
 
         return response()->json([

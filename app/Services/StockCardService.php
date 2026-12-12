@@ -26,7 +26,7 @@ class StockCardService
     ];
 
     // INFO: tampil di kartu tetapi tidak mengubah jumlah, jadi bukan bagian saldo awal.
-    public const INFO_EVENTS = ['rack_transfer', 'void_damaged']; // K130: void barang Rusak, qty 0 (penjualan asli tetap tercatat sebagai keluar)
+    public const INFO_EVENTS = ['rack_transfer', 'void_damaged', 'damaged_retur', 'damaged_buang']; // K130: void barang Rusak, qty 0 (penjualan asli tetap tercatat sebagai keluar)
 
     // BATCH: stok masuk yang sudah muncul sebagai baris dari stock_batches ("Item Masuk", "Opname Lebih", dst.).
     // Log-nya hanya rujukan jurnal; menampilkannya lagi = double count.
@@ -42,6 +42,8 @@ class StockCardService
         'bundle_assembly'   => 'Assembly Bundling',
         'void_sale'         => 'Void Transaksi (Stok Kembali)',
         'void_damaged'      => 'Rusak (Void, Tidak Kembali ke Stok)',
+        'damaged_retur'     => 'Rusak Diretur ke Supplier',
+        'damaged_buang'     => 'Rusak Dibuang',
         'sale_return'       => 'Retur Konsumen (Stok Kembali)',
         'purchase_return'   => 'Retur ke Supplier',
         'transfer_out'      => 'Transfer Keluar',
