@@ -29,6 +29,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'module_rak',               'label' => 'Perpindahan Rak',          'group' => 'Operasional'],
             ['name' => 'module_stok_opname',       'label' => 'Stok Opname',              'group' => 'Operasional'],
             ['name' => 'module_laporan_stok',      'label' => 'Laporan Stok',             'group' => 'Operasional'],
+            ['name' => 'module_barang_rusak',      'label' => 'Barang Rusak (Retur)',     'group' => 'Operasional'], // K132
 
             // Admin modules
             ['name' => 'module_karyawan',          'label' => 'Manajemen Karyawan',       'group' => 'Administrasi'],
@@ -114,6 +115,7 @@ class PermissionSeeder extends Seeder
                 'module_rak',
                 'module_stok_opname',
                 'module_laporan_stok',
+                'module_barang_rusak', // K132
                 'module_master_data',
                 'module_produk',
                 'module_pajak_baca',

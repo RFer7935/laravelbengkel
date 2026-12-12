@@ -101,6 +101,13 @@ class SupplierPaymentJournalService
             ->whereIn('reference_id', GoodsReturn::where('receiving_id', $receiving->id)->pluck('id'))
             ->pluck('id');
 
+        // K132: retur barang rusak (dari batch bon ini) juga mengurangi utang bon: Dr 2-1101 pada jurnal damaged_retur*.
+        $returnEntryIds = $returnEntryIds->merge(
+            JournalEntry::where(fn ($q) => $q->where('reference_type', 'damaged_retur')->orWhere('reference_type', 'like', 'damaged_retur\_ic\_%'))
+                ->whereIn('reference_id', \App\Models\DamagedItem::where('receiving_id', $receiving->id)->where('status', \App\Models\DamagedItem::RETURNED)->pluck('id'))
+                ->pluck('id')
+        );
+
         $paymentEntryIds = JournalEntry::where('reference_type', SupplierPayment::class)
             ->whereIn('reference_id', SupplierPayment::where('goods_receiving_id', $receiving->id)->pluck('id'))
             ->pluck('id');

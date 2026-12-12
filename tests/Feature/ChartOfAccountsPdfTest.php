@@ -48,9 +48,9 @@ class ChartOfAccountsPdfTest extends TestCase
             ->where('code', '!=', '5-1600')
             ->get();
 
-        $this->assertCount(129, $active, 'Total akun harus 129 (122 PDF + 1-1230 wave 4 + 2-4130 K10 + 1-2020 K92d + 1-1260/2-1400 K95d + 5-1310 K98a + 6-4003 K130).');
+        $this->assertCount(131, $active, 'Total akun harus 131 (122 PDF + 1-1230 wave 4 + 2-4130 K10 + 1-2020 K92d + 1-1260/2-1400 K95d + 5-1310 K98a + 6-4003 K130 + 1-2050 K132 + 1-1240 K132r1).');
         $this->assertCount(33, $active->where('node_type', 'header'));
-        $this->assertCount(96, $active->where('node_type', 'detail'));
+        $this->assertCount(98, $active->where('node_type', 'detail'));
     }
 
     public function test_every_detail_account_has_a_valid_header_parent_chain(): void

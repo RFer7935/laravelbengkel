@@ -23,7 +23,7 @@ class DataResetService
         'owner_settlements', 'closed_periods', 'intercompany_entries', 'journal_entries', 'journal_lines', 'expense_allocations', 'expenses', 'debts', 'debt_installments',
         'customer_payments', 'supplier_payments', 'kasbons', 'commissions', 'payrolls', 'attendances',
         'announcements', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens',
-        'product_notes', 'product_suppliers', 'service_boms',
+        'product_notes', 'product_suppliers', 'service_boms', 'damaged_items',
     ];
 
     /** Tambahan bila "termasuk pelanggan & supplier" dicentang. */
