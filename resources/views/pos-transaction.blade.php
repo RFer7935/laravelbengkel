@@ -3047,7 +3047,7 @@
             const th = (t, r) => `<th class="px-2 py-2 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
             return `<div class="overflow-x-auto"><table class="w-full text-[11px] whitespace-nowrap" data-readonly-table="Modal kartu stok POS: baris hanya baca.">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">${th('Tanggal')}${th('Jenis')}${th('No. Dokumen')}${th('Gudang')}${th('Masuk', 1)}${th('Keluar', 1)}${th('Saldo', 1)}</tr></thead>
-                <tbody>${ledger.map(r => `<tr class="border-b border-slate-50 text-slate-700">
+                <tbody>${ledger.map(r => `<tr class="border-b border-slate-50 text-slate-700"${r.is_pending ? ' style="background:#fef9c3" title="Bon belum selesai: stok sudah terpotong"' : ''}>
                     <td class="px-2 py-1.5">${escHtml(fmtTanggalJam(r.date))}</td>
                     <td class="px-2 py-1.5 font-bold">${escHtml(r.type || '-')}</td>
                     <td class="px-2 py-1.5 font-mono" style="white-space:normal">${escHtml(r.document_no || '-')}</td>

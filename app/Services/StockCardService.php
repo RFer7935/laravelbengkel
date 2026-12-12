@@ -102,8 +102,7 @@ class StockCardService
                 ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
                 ->join('sales as s', 'si.sale_id', '=', 's.id')
                 ->where('sb.product_id', $productId)
-                ->whereIn('s.status', ['completed', 'voided'])
-                ->where('s.created_at', '<', $dateFrom);
+                ->where('s.created_at', '<', $dateFrom); // K127: tanpa filter status, sale_item_batches = stok yang benar-benar terpotong
             if ($warehouseId) $outBefore->where('sb.warehouse_id', $warehouseId);
             $totalOutBefore = (float) $outBefore->sum('sib.quantity_deducted');
 
@@ -184,11 +183,11 @@ class StockCardService
                 'sib.hpp_at_sale as hpp',
                 's.invoice_number',
                 'c.name as party_name',
-                DB::raw("'Penjualan POS' as type"),
+                DB::raw("CASE WHEN s.status = 'in_progress' THEN 'Bon Pengerjaan (dikerjakan)' WHEN s.status = 'cancelled' THEN 'Bon Dibatalkan (stok belum kembali)' ELSE 'Penjualan POS' END as type"),
+                DB::raw("CASE WHEN s.status = 'in_progress' THEN 1 ELSE 0 END as is_pending"),
                 DB::raw("CONCAT('Faktur POS: ', s.invoice_number, ' | Customer: ', COALESCE(c.name, 'Umum')) as description")
             )
-            ->where('sb.product_id', $productId)
-            ->whereIn('s.status', ['completed', 'voided']);
+            ->where('sb.product_id', $productId); // K127: semua status; bon pending/pengerjaan sudah memotong stok, baris sale_item_batches hilang bila bon diubah (releaseForEdit)
 
         if ($warehouseId) $saleQuery->where('sb.warehouse_id', $warehouseId);
         if ($dateFrom)  $saleQuery->where('s.created_at', '>=', $dateFrom);
@@ -207,6 +206,7 @@ class StockCardService
                 'qty_out'      => (float) $item->qty_out,
                 'hpp'          => (float) $item->hpp,
                 'description'  => $item->description,
+                'is_pending'   => (bool) $item->is_pending, // K127: kartu menampilkan baris kuning
             ]);
         }
 
