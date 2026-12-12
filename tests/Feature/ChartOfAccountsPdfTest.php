@@ -48,7 +48,7 @@ class ChartOfAccountsPdfTest extends TestCase
             ->where('code', '!=', '5-1600')
             ->get();
 
-        $this->assertCount(128, $active, 'Total akun harus 128 (122 PDF + 1-1230 wave 4 + 2-4130 K10 + 1-2020 K92d + 1-1260/2-1400 K95d + 5-1310 K98a).');
+        $this->assertCount(129, $active, 'Total akun harus 129 (122 PDF + 1-1230 wave 4 + 2-4130 K10 + 1-2020 K92d + 1-1260/2-1400 K95d + 5-1310 K98a + 6-4003 K130).');
         $this->assertCount(33, $active->where('node_type', 'header'));
         $this->assertCount(95, $active->where('node_type', 'detail'));
     }
