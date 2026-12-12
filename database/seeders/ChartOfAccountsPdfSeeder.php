@@ -355,6 +355,27 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 ->update(['parent_id' => $codeToId['1-2000']]);
         }
 
+        // --- Tambahan lokal (K132 rev 1): 1-1240 PIUTANG RETUR SUPPLIER. BUKAN bagian dari PDF sumber. ---
+        // Retur barang rusak ke supplier untuk barang tanpa bon utang (Saldo Awal / Item Masuk / opname): klaim, bukan pengurang utang.
+        $piutangRetur = ChartOfAccount::updateOrCreate(
+            ['code' => '1-1240', 'entity_id' => null],
+            [
+                'name'           => 'PIUTANG RETUR SUPPLIER',
+                'type'           => 'asset',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 1,
+                'normal_balance' => 'debit',
+                'description'    => 'Klaim retur barang rusak ke supplier yang tidak punya bon utang',
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+        if (isset($codeToId['1-1200'])) {
+            DB::table('chart_of_accounts')->where('id', $piutangRetur->id)->update(['parent_id' => $codeToId['1-1200']]);
+        }
+
         // --- Tambahan lokal (K132): 1-2050 PERSEDIAAN BARANG RUSAK (MENUNGGU RETUR). BUKAN bagian dari PDF sumber. ---
         // Barang void bertanda Rusak parkir di sini sampai diretur ke supplier (Cr akun ini) atau dibuang (ke 6-4003).
         $barangRusak = ChartOfAccount::updateOrCreate(

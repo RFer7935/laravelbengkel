@@ -13,7 +13,7 @@ class DamagedItem extends Model
     public const DISCARDED = 'dibuang';
 
     protected $fillable = [
-        'product_id', 'warehouse_id', 'entity_id', 'owner_id', 'supplier_id', 'sale_id', 'sale_item_id', 'invoice_number',
+        'product_id', 'warehouse_id', 'entity_id', 'owner_id', 'supplier_id', 'receiving_id', 'sale_id', 'sale_item_id', 'invoice_number',
         'quantity', 'unit_cost', 'total_cost', 'status', 'resolved_at', 'resolved_by', 'resolved_supplier_id', 'note',
     ];
 
@@ -30,6 +30,7 @@ class DamagedItem extends Model
     public function product(): BelongsTo { return $this->belongsTo(Product::class)->withTrashed(); }
     public function warehouse(): BelongsTo { return $this->belongsTo(Warehouse::class); }
     public function supplier(): BelongsTo { return $this->belongsTo(Supplier::class)->withTrashed(); }
+    public function receiving(): BelongsTo { return $this->belongsTo(GoodsReceiving::class, 'receiving_id'); }
     public function resolvedSupplier(): BelongsTo { return $this->belongsTo(Supplier::class, 'resolved_supplier_id')->withTrashed(); }
     public function resolver(): BelongsTo { return $this->belongsTo(User::class, 'resolved_by'); }
 }

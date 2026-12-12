@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\ChartOfAccount;
 use App\Models\DamagedItem;
 use App\Models\Entity;
+use App\Models\GoodsReceiving;
+use App\Models\Supplier;
 use App\Models\JournalEntry;
 use App\Models\PhysicalStockLog;
 use App\Models\Product;
@@ -25,6 +27,7 @@ class DamagedItemService
 {
     public const RETUR_REF = 'damaged_retur';
     public const BUANG_REF = 'damaged_buang';
+    public const CLAIM_ACCOUNT = '1-1240';
     public const RECLASS_REF = 'sale_damaged_reclass';
 
     public function __construct(protected JournalService $journal, protected IntercompanyService $ic)
@@ -47,10 +50,10 @@ class DamagedItemService
                     continue;
                 }
                 $owner = $this->ic->ownerId($b);
-                $key = $b->product_id . '|' . $b->warehouse_id . '|' . ($owner ?? 0) . '|' . ($b->supplier_id ?? 0);
+                $key = $b->product_id . '|' . $b->warehouse_id . '|' . ($owner ?? 0) . '|' . ($b->supplier_id ?? 0) . '|' . ($b->receiving_id ?? 0);
                 $g = &$groups[$key];
                 $g ??= ['product_id' => $b->product_id, 'warehouse_id' => $b->warehouse_id, 'entity_id' => $b->entity_id,
-                    'owner_id' => $owner, 'supplier_id' => $b->supplier_id ?: ($b->receiving?->supplier_id), 'qty' => 0.0, 'total' => 0.0];
+                    'owner_id' => $owner, 'supplier_id' => $b->supplier_id ?: ($b->receiving?->supplier_id), 'receiving_id' => $b->receiving_id, 'qty' => 0.0, 'total' => 0.0];
                 $g['qty'] += (float) $slice->quantity_deducted;
                 $g['total'] += (float) $slice->hpp_at_sale * (float) $slice->quantity_deducted;
                 unset($g);
@@ -61,7 +64,7 @@ class DamagedItemService
                 }
                 DamagedItem::create([
                     'product_id' => $g['product_id'], 'warehouse_id' => $g['warehouse_id'], 'entity_id' => $g['entity_id'],
-                    'owner_id' => $g['owner_id'], 'supplier_id' => $g['supplier_id'],
+                    'owner_id' => $g['owner_id'], 'supplier_id' => $g['supplier_id'], 'receiving_id' => $g['receiving_id'],
                     'sale_id' => $sale->id, 'sale_item_id' => $item->id, 'invoice_number' => $sale->invoice_number,
                     'quantity' => $g['qty'], 'unit_cost' => round($g['total'] / $g['qty'], 4), 'total_cost' => round($g['total'], 2),
                     'status' => DamagedItem::PENDING,
@@ -96,8 +99,18 @@ class DamagedItemService
                     throw new \DomainException('Barang rusak ' . ($d->product?->name ?? '#' . $d->id) . ' (' . $d->invoice_number . ') sudah diproses.');
                 }
             }
+            if ($retur) {
+                // Baris dari bon mengurangi utang bon itu, jadi harus diretur ke supplier bon tersebut.
+                foreach ($rows as $d) {
+                    $billSupplier = $d->receiving_id ? GoodsReceiving::whereKey($d->receiving_id)->value('supplier_id') : null;
+                    if ($billSupplier && (int) $billSupplier !== (int) $supplierId) {
+                        $name = Supplier::withTrashed()->whereKey($billSupplier)->value('name');
+                        throw new \DomainException('Barang ' . ($d->product?->name ?? '#' . $d->id) . ' (' . $d->invoice_number . ') berasal dari bon supplier ' . $name . '; retur ke supplier itu.');
+                    }
+                }
+            }
             foreach ($rows as $d) {
-                $this->postResolution($d, $retur, $on);
+                $this->postResolution($d, $retur, $on, $supplierId);
                 $d->update([
                     'status' => $retur ? DamagedItem::RETURNED : DamagedItem::DISCARDED,
                     'resolved_at' => $on->toDateString(), 'resolved_by' => $userId,
@@ -110,13 +123,15 @@ class DamagedItemService
         });
     }
 
-    private function postResolution(DamagedItem $d, bool $retur, Carbon $on): JournalEntry
+    private function postResolution(DamagedItem $d, bool $retur, Carbon $on, ?int $supplierId): JournalEntry
     {
         $amount = round((float) $d->total_cost, 2);
         $owner = (int) ($d->owner_id ?? 0);
         $base = $retur ? self::RETUR_REF : self::BUANG_REF;
-        $label = $retur ? 'Retur barang rusak ke supplier ' : 'Buang barang rusak ';
-        $debit = $retur ? '2-1101' : SaleJournalService::DAMAGED_EXPENSE_ACCOUNT;
+        $supplierName = $retur && $supplierId ? Supplier::withTrashed()->whereKey($supplierId)->value('name') : null;
+        $label = $retur ? 'Retur barang rusak ke supplier ' . $supplierName . ', bon ' : 'Buang barang rusak ';
+        // Retur dari bon: kurangi utang bon (2-1101, dibaca outstandingFor). Tanpa bon: klaim ke supplier (1-1240), utang tak disentuh.
+        $debit = $retur ? ($d->receiving_id ? '2-1101' : self::CLAIM_ACCOUNT) : SaleJournalService::DAMAGED_EXPENSE_ACCOUNT;
 
         return $this->journal->createEntry([
             'entity_id'      => $owner ?: Entity::abc()->id,

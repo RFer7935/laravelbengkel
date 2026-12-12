@@ -13,9 +13,11 @@ use App\Models\SaleItem;
 use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Models\User;
 use App\Services\DamagedItemService;
 use App\Services\SaleJournalService;
+use App\Services\SupplierPaymentJournalService;
 use Database\Seeders\AccountingSeeder;
 use Database\Seeders\ChartOfAccountsPdfSeeder;
 use Illuminate\Support\Facades\DB;
@@ -137,11 +139,12 @@ class K132BarangRusakReturTest extends TestCase
         $this->assertBalanced();
     }
 
-    public function test_retur_ke_supplier_mendebit_utang_tanpa_menyentuh_batch(): void
+    public function test_retur_tanpa_bon_mendebit_piutang_retur_supplier_tanpa_menyentuh_batch(): void
     {
         [, $a, $d] = $this->voidedWithOneDamaged();
         $before = StockBatch::where('product_id', $a->id)->value('quantity_remaining');
         $utang = $this->net('2-1101');
+        $this->assertNull($d->receiving_id); // batch tanpa bon: tidak ada utang yang dikurangi
 
         $this->actingAs($this->gudang)->postJson('/api/warehouse/damaged-items/retur', [
             'ids' => [$d->id], 'supplier_id' => $this->supplier->id, 'date' => now()->toDateString(), 'note' => 'Dikembalikan',
@@ -150,7 +153,12 @@ class K132BarangRusakReturTest extends TestCase
         $d->refresh();
         $this->assertSame(DamagedItem::RETURNED, $d->status);
         $this->assertEquals($this->supplier->id, $d->resolved_supplier_id);
-        $this->assertEqualsWithDelta(50000, $this->net('2-1101') - $utang, 0.001); // utang usaha didebit (net = debit - kredit)
+        // K132 rev 1: tanpa bon utang -> utang usaha tak disentuh, klaim ke supplier (1-1240) didebit
+        $this->assertEqualsWithDelta(0, $this->net('2-1101') - $utang, 0.001);
+        $this->assertEqualsWithDelta(50000, $this->net('1-1240'), 0.001);
+        $memo = DB::table('journal_lines')->where('account_id', ChartOfAccount::where('code', '1-1240')->value('id'))->value('memo');
+        $this->assertStringContainsString('Supplier Rusak', $memo);
+        $this->assertStringContainsString($d->invoice_number, $memo);
         $this->assertEqualsWithDelta(0, $this->net('1-2050'), 0.001);
         $this->assertEqualsWithDelta(0, $this->net('6-4003'), 0.001);
         $this->assertEquals($before, StockBatch::where('product_id', $a->id)->value('quantity_remaining'));
@@ -165,6 +173,65 @@ class K132BarangRusakReturTest extends TestCase
         ])->assertStatus(422);
         $this->actingAs($this->gudang)->postJson('/api/warehouse/damaged-items/buang', ['ids' => [$d->id]])->assertStatus(422);
         $this->assertEqualsWithDelta(0, $this->net('1-2050'), 0.001);
+    }
+
+    /** Bon masuk 10 x 10.000 = 100.000 lewat API; satu unit dijual lalu di-void Rusak. */
+    private function receivingWithDamaged(): array
+    {
+        $admin = User::whereHas('role', fn ($q) => $q->where('name', 'super_admin'))->first();
+        $wh = Warehouse::create(['entity_id' => $this->entity->id, 'name' => 'WH', 'code' => 'WH', 'is_active' => true]);
+        $unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);
+        $p = Product::create([
+            'name' => 'Bon ' . uniqid(), 'sku' => 'SKU-' . uniqid(), 'category_id' => Category::firstOrCreate(['name' => 'Sparepart'])->id,
+            'base_unit_id' => $unit->id, 'price_tier_1' => 20000, 'product_type' => 'product',
+        ]);
+        $this->actingAs($admin)->postJson('/api/warehouse/receiving', [
+            'receipt_number' => 'BON-' . uniqid(), 'supplier_id' => $this->supplier->id, 'entity_id' => $this->entity->id, 'warehouse_id' => $wh->id,
+            'received_date' => now()->toDateString(), 'tax_mode' => 'non', 'pot_faktur' => 0, 'biaya_lain' => 0,
+            'items' => [['product_id' => $p->id, 'quantity' => 10, 'unit_id' => $unit->id, 'purchase_price' => 10000]],
+        ])->assertOk();
+        $g = \App\Models\GoodsReceiving::latest('id')->firstOrFail();
+        $sale = $this->makeSale([$p]);
+        $this->void($sale, [$sale->items->first()->id])->assertOk();
+        return [$g, $admin, DamagedItem::firstOrFail()];
+    }
+
+    public function test_retur_dari_bon_mengurangi_sisa_utang_bon_dan_membatasi_pembayaran(): void
+    {
+        [$g, $admin, $d] = $this->receivingWithDamaged();
+        $svc = app(SupplierPaymentJournalService::class);
+        $this->assertEquals($g->id, $d->receiving_id);
+        $this->assertEqualsWithDelta(10000, (float) $d->total_cost, 0.001);
+        $this->assertEqualsWithDelta(100000, $svc->outstandingFor($g)['outstanding'], 0.001);
+
+        $this->actingAs($this->gudang)->postJson('/api/warehouse/damaged-items/retur', ['ids' => [$d->id], 'supplier_id' => $this->supplier->id])->assertOk();
+
+        $os = $svc->outstandingFor($g->fresh());
+        $this->assertEqualsWithDelta(90000, $os['outstanding'], 0.001);
+        $this->assertEqualsWithDelta(10000, $os['returned'], 0.001);
+        $this->assertEqualsWithDelta(0, $this->net('1-1240'), 0.001); // ada bon: bukan klaim
+        $this->actingAs($admin)->getJson("/api/warehouse/receivings/{$g->id}/outstanding")->assertOk()->assertJsonPath('data.outstanding', 90000);
+
+        // membayar nilai penuh lama ditolak, sisa baru diterima
+        $pay = fn ($amount) => $this->actingAs($admin)->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $g->id, 'amount' => $amount, 'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ]);
+        $pay(100000)->assertStatus(422);
+        $pay(90000)->assertStatus(201);
+        $this->assertEqualsWithDelta(0, $svc->outstandingFor($g->fresh())['outstanding'], 0.001);
+        $this->assertEqualsWithDelta(0, $this->net('2-1101'), 0.001);
+        $this->assertBalanced();
+    }
+
+    public function test_retur_baris_bon_harus_ke_supplier_bon(): void
+    {
+        [, , $d] = $this->receivingWithDamaged();
+        $lain = Supplier::create(['name' => 'Supplier Lain']);
+
+        $this->actingAs($this->gudang)->postJson('/api/warehouse/damaged-items/retur', ['ids' => [$d->id], 'supplier_id' => $lain->id])
+            ->assertStatus(422)->assertSee('Supplier Rusak');
+        $this->assertSame(DamagedItem::PENDING, $d->fresh()->status);
+        $this->assertDatabaseMissing('journal_entries', ['reference_type' => 'damaged_retur']);
     }
 
     public function test_buang_memindahkan_nilai_ke_beban_barang_rusak(): void
