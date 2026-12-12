@@ -179,14 +179,15 @@ class K132BarangRusakReturTest extends TestCase
     private function receivingWithDamaged(): array
     {
         $admin = User::whereHas('role', fn ($q) => $q->where('name', 'super_admin'))->first();
-        $wh = Warehouse::create(['entity_id' => $this->entity->id, 'name' => 'WH', 'code' => 'WH', 'is_active' => true]);
+        $blm = Entity::where('code', 'BLM')->firstOrFail(); // Entitas Faktur wajib pemilik: batch bon ini dibukukan di buku pemilik
+        $wh = Warehouse::create(['entity_id' => $blm->id, 'name' => 'WH', 'code' => 'WH', 'is_active' => true]);
         $unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'P']);
         $p = Product::create([
             'name' => 'Bon ' . uniqid(), 'sku' => 'SKU-' . uniqid(), 'category_id' => Category::firstOrCreate(['name' => 'Sparepart'])->id,
             'base_unit_id' => $unit->id, 'price_tier_1' => 20000, 'product_type' => 'product',
         ]);
         $this->actingAs($admin)->postJson('/api/warehouse/receiving', [
-            'receipt_number' => 'BON-' . uniqid(), 'supplier_id' => $this->supplier->id, 'entity_id' => $this->entity->id, 'warehouse_id' => $wh->id,
+            'receipt_number' => 'BON-' . uniqid(), 'supplier_id' => $this->supplier->id, 'entity_id' => $blm->id, 'warehouse_id' => $wh->id,
             'received_date' => now()->toDateString(), 'tax_mode' => 'non', 'pot_faktur' => 0, 'biaya_lain' => 0,
             'items' => [['product_id' => $p->id, 'quantity' => 10, 'unit_id' => $unit->id, 'purchase_price' => 10000]],
         ])->assertOk();
