@@ -516,6 +516,52 @@ class SaleJournalService
         );
     }
 
+    /** K130: akun biaya barang Rusak dan awalan referensi jurnal pemilik. */
+    public const DAMAGED_EXPENSE_ACCOUNT = '6-4003';
+    public const DAMAGED_REF_TYPE = 'sale_damaged';
+    public const DAMAGED_OWNER_REF_PREFIX = 'sale_damaged_ic_';
+
+    /**
+     * K130: void dengan barang Rusak. Pembalik void sudah mengembalikan HPP -> Persediaan penuh;
+     * barang Rusak tidak kembali ke stok, jadi nilainya dipindah ke biaya: Dr Beban Barang Rusak / Cr Persediaan
+     * sebesar HPP item Rusak (stok pemilik batch dibukukan di buku pemilik). Persediaan bersih tetap berkurang.
+     * Dipanggil SETELAH pembalik void.
+     */
+    public function createForDamagedVoid(Sale $sale): ?JournalEntry
+    {
+        $sale->loadMissing('items.itemBatches.stockBatch.entity');
+        $byOwner = [];
+        foreach ($sale->items->where('is_damaged', true) as $item) {
+            foreach ($item->itemBatches as $slice) {
+                $owner = $this->ic->ownerId($slice->stockBatch) ?? 0;
+                $byOwner[$owner] = ($byOwner[$owner] ?? 0) + (float) $slice->hpp_at_sale * (float) $slice->quantity_deducted;
+            }
+        }
+        $postedAt = $sale->voided_at ?? now();
+        $entry = null;
+        foreach ($byOwner as $owner => $amount) {
+            $amount = round($amount, 2);
+            if ($amount <= 0) {
+                continue;
+            }
+            $created = $this->journalService->createEntry([
+                'entity_id'      => $owner ?: Entity::abc()->id,
+                'reference_type' => $owner ? self::DAMAGED_OWNER_REF_PREFIX . $owner : self::DAMAGED_REF_TYPE,
+                'reference_id'   => $sale->id,
+                'entry_date'     => $postedAt->format('Y-m-d'),
+                'posting_period' => $postedAt->format('Y-m'),
+                'description'    => 'Barang rusak void ' . $sale->invoice_number,
+                'created_by'     => $sale->voided_by,
+            ], [
+                $this->dLine(self::DAMAGED_EXPENSE_ACCOUNT, $amount, 'Beban barang rusak void ' . $sale->invoice_number, 1),
+                $this->cLine('1-2010', $amount, 'Persediaan rusak (tidak kembali ke stok) ' . $sale->invoice_number, 2),
+            ]);
+            $entry = $owner ? $entry : $created;
+        }
+
+        return $entry;
+    }
+
     /**
      * K92b: bon diubah. Balik jurnal penjualan lama (tanggal bon), lalu pindahkan
      * referensinya ke 'sale_superseded_{id}' supaya jurnal baru bisa memakai referensi Sale
