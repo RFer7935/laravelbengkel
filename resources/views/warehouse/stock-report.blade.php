@@ -744,7 +744,7 @@
                     const inStr  = row.is_info ? `<span class="text-amber-600 italic" title="Belum masuk stok">(${row.info_qty})</span>` : (row.qty_in > 0 ? `<span class="text-emerald-600 font-bold">+${row.qty_in}</span>` : '-');
                     const outStr = row.qty_out > 0 ? `<span class="text-rose-600 font-bold">-${row.qty_out}</span>` : '-';
                     return `
-                        <tr class="${row.is_info ? 'bg-amber-50/60 ' : ''}hover:bg-slate-50 transition-colors">
+                        <tr class="${row.is_info ? 'bg-amber-50/60 ' : ''}hover:bg-slate-50 transition-colors"${row.is_pending ? ' style="background:#fef9c3" title="Bon belum selesai: stok sudah terpotong"' : ''}>
                             <td class="p-3 whitespace-nowrap text-slate-500">${fmtTanggalJam(row.date)}</td>
                             <td class="p-3 font-mono font-bold text-slate-700 whitespace-nowrap">${row.document_no || '-'}</td>
                             <td class="p-3 font-semibold text-slate-800">${row.type}</td>
