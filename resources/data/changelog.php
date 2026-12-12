@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.23',
+        'date' => '2026-12-12',
+        'items' => [
+            'Stok otomatis tanpa pop-up Saldo Awal: penjualan, bon, dan pengerjaan memotong stok 2027 dulu lalu Stok Awal (<2027); Item Masuk tanpa faktur selalu masuk Stok Awal; Item Keluar tanpa bon dan opname kurang memotong Stok Awal dulu lalu stok 2027; opname lebih masuk Stok Awal.',
+            'Pilihan pemilik di Item Masuk tanpa faktur dihapus (otomatis Stok Awal). Penerimaan barang dengan faktur dan pindah gudang tidak berubah.',
+            'Kartu Stok menampilkan bon pengerjaan yang masih dikerjakan dan bon yang belum lunas (pending/hutang/DP) dengan baris kuning, sehingga saldo kartu sama dengan stok fisik. Setelah lunas atau selesai barisnya otomatis jadi biasa, tanpa dobel.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.22',
         'date' => '2026-12-12',
         'items' => [
