@@ -19,6 +19,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.03 0 1.9.693 2.166 1.638m-7.377 12.408-.077.077c-.3.3-.777.285-1.07-.034l-2.25-2.25a.75.75 0 1 1 1.06-1.06l1.72 1.72 8.28-8.28a.75.75 0 1 1 1.06 1.06l-9.13 9.13Z" />
                     </svg>
                     <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Perbandingan Stok Sistem vs Fisik</h2>
+                    <p class="basis-full text-xs text-slate-500">Selisih kurang memotong Stok Awal (&lt;2027) dulu, lalu stok 2027. Selisih lebih otomatis masuk Stok Awal (&lt;2027).</p>
                     <div class="ml-auto flex flex-wrap items-center gap-3">
                         <span class="text-xs text-slate-400" id="products_count">Memuat...</span>
                         <button type="button" onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 max-lg:min-h-8 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-colors cursor-pointer">
@@ -351,7 +352,6 @@ function renderTable() {
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
                 (p.needs_cost ? '<div id="costbox_' + p.id + '" class="hidden mt-1"><input type="text" inputmode="numeric" data-rupiah id="cost_' + p.id + '" placeholder="HPP satuan" title="Produk belum punya HPP. Wajib diisi untuk stok lebih." oninput="costRow(' + p.id + ')" class="w-24 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"></div>' : '') +
-                '<div id="ownerbox_' + p.id + '" class="hidden mt-1"><select id="owner_' + p.id + '" title="Pemilik stok lebih. Otomatis = Saldo Awal bila barang masih punya, jika tidak pemilik batch terakhir." onchange="ownerRow(' + p.id + ')" class="w-28 bg-white border border-blue-300 rounded-lg px-1 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="">Otomatis</option></select></div>' +
                 '<div id="err_' + p.id + '" class="hidden mt-1 text-[10px] font-semibold text-red-600 max-w-[220px] whitespace-normal"></div></td>' +
             '<td class="px-6 py-3 text-center font-semibold" id="diff_' + p.id + '">0</td>' +
             '<td class="px-6 py-3 text-center" id="status_' + p.id + '"><span class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">Cocok</span></td>' +
@@ -361,7 +361,6 @@ function renderTable() {
         if (c) {
             document.getElementById('note_' + p.id).value = c.note || '';
             const ci = document.getElementById('cost_' + p.id); if (ci && c.cost) ci.value = c.cost;
-            c.owner = c.owner || ''; // dipulihkan setelah opsi terisi di calcRow
             calcRow(p.id);
         }
     });
@@ -380,21 +379,6 @@ function showRowError(productId, msg) {
     document.getElementById('costbox_' + productId)?.classList.remove('hidden');
 }
 
-// K97b: pemilik stok lebih dipilih per baris. Opsi diisi sekali dari K95.entities().
-async function fillOwnerSelect(productId) {
-    const sel = document.getElementById('owner_' + productId);
-    if (!sel || sel.options.length > 1) return;
-    const list = await K95.entities();
-    const opts = list.filter(e => e.kind === 'owner').concat(list.filter(e => e.kind === 'opening'));
-    opts.forEach(e => sel.add(new Option(e.name, e.id)));
-    sel.value = counted.get(productId)?.owner || '';
-}
-
-function ownerRow(productId) {
-    const c = counted.get(productId);
-    if (c) c.owner = document.getElementById('owner_' + productId).value;
-}
-
 function noteRow(productId) {
     const c = counted.get(productId);
     if (c) c.note = document.getElementById('note_' + productId).value;
@@ -409,12 +393,10 @@ function calcRow(productId) {
     const diff = fisikVal - sysVal;
 
     if (Math.abs(diff) < 0.001) counted.delete(productId);
-    else counted.set(productId, { actual: fisikVal, sys: sysVal, note: document.getElementById('note_' + productId)?.value || '', cost: counted.get(productId)?.cost || null, owner: counted.get(productId)?.owner || '', needsCost: !!products.find(p => p.id == productId)?.needs_cost });
+    else counted.set(productId, { actual: fisikVal, sys: sysVal, note: document.getElementById('note_' + productId)?.value || '', cost: counted.get(productId)?.cost || null, needsCost: !!products.find(p => p.id == productId)?.needs_cost });
     updateCountedInfo();
     // HPP satuan hanya muncul untuk stok lebih pada produk tanpa biaya
     document.getElementById('costbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
-    document.getElementById('ownerbox_' + productId)?.classList.toggle('hidden', !(diff > 0.001));
-    if (diff > 0.001) fillOwnerSelect(productId);
     // K102c: HPP satuan terisi harga HET dulu (bisa diubah); tanpa HET tetap kosong seperti sebelumnya.
     const het = parseFloat(products.find(p => p.id == productId)?.het_price) || 0, ci = document.getElementById('cost_' + productId), cc = counted.get(productId);
     if (diff > 0.001 && ci && cc && !(cc.cost > 0) && het > 0) { cc.cost = het; ci.value = het; }
@@ -461,25 +443,6 @@ async function submitStockOpname() {
     const confirmed = await SwalConfirm('Sesuaikan Stok?', `Akan menyesuaikan ${adjustments.length} produk. Lanjutkan?`, 'question', 'Sesuaikan');
     if (!confirmed) return;
 
-    // K95e: stok lebih -> pilih pemilik; stok kurang pada barang yang masih punya Saldo Awal -> pilih cara potong.
-    let openingMode = null;
-    const shortIds = adjustments.filter(a => a.actual_stock < counted.get(a.product_id).sys).map(a => a.product_id);
-    const surplus = adjustments.filter(a => a.actual_stock > counted.get(a.product_id).sys);
-    const withOpening = await K95.openingProducts([...shortIds, ...surplus.map(a => a.product_id)]);
-    if (shortIds.some(id => withOpening.has(Number(id)))) {
-        openingMode = await K95.askOpeningMode('Ada barang dengan stok kurang yang masih punya Saldo Awal (<2027). Selisih kurang dipotong dari mana?');
-        if (!openingMode) return;
-    }
-    // K97b: pemilik per baris. Kosong = Saldo Awal bila barang masih punya, selain itu server memakai pemilik batch terakhir.
-    if (surplus.length) {
-        const opening = (await K95.entities()).find(e => e.kind === 'opening');
-        surplus.forEach(a => {
-            const chosen = counted.get(a.product_id).owner;
-            if (chosen) a.entity_id = parseInt(chosen);
-            else if (opening && withOpening.has(Number(a.product_id))) a.entity_id = opening.id;
-        });
-    }
-
     const btn = document.getElementById('btn_submit');
     btn.disabled = true;
     btn.textContent = 'Memproses...';
@@ -492,7 +455,7 @@ async function submitStockOpname() {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
             },
-            body: JSON.stringify({ warehouse_id: warehouseId || null, adjustments, ...(openingMode ? { opening_mode: openingMode } : {}) })
+            body: JSON.stringify({ warehouse_id: warehouseId || null, adjustments })
         });
 
         const data = await res.json();
@@ -621,15 +584,6 @@ window.saveOpnameItemCorrection = async function(itemId, btn) {
     const payload = {};
     if (notes) payload.notes = notes;
     if (physicalRaw !== '') payload.physical_stock = Math.round(parseFloat(String(physicalRaw).replace(',', '.')));
-
-    // K95e: koreksi yang menurunkan stok fisik pada barang yang masih punya Saldo Awal -> tanya cara potong.
-    if (payload.physical_stock !== undefined && payload.physical_stock < Number(row.dataset.physical)) {
-        if ((await K95.openingProducts([row.dataset.productId])).has(Number(row.dataset.productId))) {
-            const mode = await K95.askOpeningMode('Koreksi ini mengurangi stok barang yang masih punya Saldo Awal (<2027). Dipotong dari mana?');
-            if (!mode) return;
-            payload.opening_mode = mode;
-        }
-    }
 
     if (Object.keys(payload).length === 0) {
         Swal.fire({ icon: 'info', title: 'Info', text: 'Tidak ada perubahan untuk disimpan', confirmButtonColor: '#13B077' });
@@ -775,7 +729,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     loadOpnameHistory();
 });
 </script>
-@include('partials.k95-stock-owner')
 @include('partials.footer-scripts')
 </body>
 </html>

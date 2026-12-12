@@ -116,7 +116,7 @@ class K103bStockDocumentTest extends TestCase
         $this->assertSame(3, StockBatch::where('stock_document_id', $doc->id)->count());
         $this->assertEquals(6, $this->stock($a, $this->wa));
         $this->assertEquals(2, $this->stock($b, $this->wa));
-        $this->assertSame($this->blm->id, (int) StockBatch::where('stock_document_id', $doc->id)->first()->entity_id);
+        $this->assertSame(\App\Models\Entity::opening()->id, (int) StockBatch::where('stock_document_id', $doc->id)->first()->entity_id); // K126: selalu Saldo Awal
 
         // satu jurnal per dokumen per pemilik: Dr 1-2010 / Cr 5-2201 = 5*1000 + 2*2500 + 1*1200
         $this->assertSame(1, JournalEntry::where('reference_type', StockDocument::class)->where('reference_id', $doc->id)->count());
@@ -275,7 +275,7 @@ class K103bStockDocumentTest extends TestCase
 
         $this->assertEquals(8, $this->stock($a, $this->wa));
         $this->assertSame(1, StockBatch::where('stock_document_id', $id)->count());
-        $this->assertSame($this->msy->id, (int) StockBatch::where('stock_document_id', $id)->value('entity_id'));
+        $this->assertSame(\App\Models\Entity::opening()->id, (int) StockBatch::where('stock_document_id', $id)->value('entity_id')); // K126
         $this->assertEquals(12000, $this->net('1-2010'));
         $this->assertEquals(-12000, $this->net('5-2201'));
         $this->assertAllJournalsBalanced();

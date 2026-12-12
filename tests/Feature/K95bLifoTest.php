@@ -128,23 +128,7 @@ class K95bLifoTest extends TestCase
         $this->assertEquals(4, $blm->fresh()->quantity_remaining);
     }
 
-    public function test_stock_out_skip_opening_zeroes_opening_and_logs_it(): void
-    {
-        $open = $this->batch($this->opening, $this->wa, 10, 40000, now()->subMonths(2));
-        $blm = $this->batch($this->blm, $this->wa, 4, 42000, now()->subDay());
-
-        $this->actingAs($this->user('gudang'))->postJson('/api/warehouse/stock-move', [
-            'type' => 'out', 'product_id' => $this->kampas->id, 'quantity' => 3,
-            'from_warehouse_id' => $this->wa->id, 'opening_mode' => 'skip_opening',
-        ])->assertOk();
-
-        $this->assertEquals(0, $open->fresh()->quantity_remaining);
-        $this->assertEquals(1, $blm->fresh()->quantity_remaining);
-        $this->assertDatabaseHas('physical_stock_logs', ['product_id' => $this->kampas->id, 'event_type' => 'opening_exhausted']);
-        $this->assertEquals(-10.0, (float) BatchMovement::where('type', 'opening_exhausted')->value('qty'));
-    }
-
-    public function test_stock_in_defaults_to_opening_owner_and_honours_requested_owner(): void
+    public function test_stock_in_always_goes_to_opening_owner_ignoring_requested_owner(): void
     {
         $this->batch($this->opening, $this->wa, 2, 40000, now()->subMonths(2));
         $gudang = $this->user('gudang');
@@ -158,7 +142,7 @@ class K95bLifoTest extends TestCase
             'type' => 'in', 'product_id' => $this->kampas->id, 'quantity' => 1, 'to_warehouse_id' => $this->wa->id,
             'purchase_price' => 41000, 'entity_id' => $this->blm->id,
         ])->assertOk();
-        $this->assertEquals($this->blm->id, StockBatch::orderByDesc('id')->first()->entity_id);
+        $this->assertEquals($this->opening->id, StockBatch::orderByDesc('id')->first()->entity_id, 'K126: pemilik yang dikirim klien diabaikan');
         $this->assertEquals(2, BatchMovement::where('type', 'in_stock')->count());
     }
 }

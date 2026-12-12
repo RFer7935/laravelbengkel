@@ -78,11 +78,6 @@ class K95iE2eFixesTest extends TestCase
             'type' => 'out', 'product_id' => $product->id, 'quantity' => 50, 'from_warehouse_id' => $wh->id,
         ])->assertStatus(422)->assertJsonFragment(['success' => false]);
 
-        // skip_opening: Saldo Awal dianggap habis, stok 2027 tidak ada -> pesan khusus, tetap 422, dan tidak ada yang terpotong.
-        $res = $this->actingAs($this->admin)->postJson('/api/warehouse/stock-move', [
-            'type' => 'out', 'product_id' => $product->id, 'quantity' => 1, 'from_warehouse_id' => $wh->id, 'opening_mode' => 'skip_opening',
-        ])->assertStatus(422);
-        $this->assertStringContainsString('Saldo Awal dianggap habis', $res->json('message'));
         $this->assertEquals(5, (float) StockBatch::where('product_id', $product->id)->sum('quantity_remaining'));
     }
 

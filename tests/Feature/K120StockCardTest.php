@@ -129,7 +129,7 @@ class K120StockCardTest extends TestCase
 
     // ── Item keluar (laporan klien 11 Des) ──
 
-    public function test_item_keluar_auto_cuts_newer_stock_first_and_shows_on_card(): void
+    public function test_item_keluar_cuts_opening_first_and_shows_on_card(): void
     {
         // Kasus foto klien: Stok Awal 1 + penerimaan bon 2, lalu Item Keluar 1.
         $open = $this->batch($this->opening, $this->wa, 1, now()->subMonths(3), ['batch_code' => 'STOK-AWAL']);
@@ -137,26 +137,13 @@ class K120StockCardTest extends TestCase
 
         $this->move(['type' => 'out', 'product_id' => $this->p->id, 'quantity' => 1, 'from_warehouse_id' => $this->wa->id, 'opening_mode' => 'auto', 'notes' => 'pakai sendiri'])->assertOk();
 
-        $this->assertEquals(1, $open->fresh()->quantity_remaining, 'LIFO: Saldo Awal paling akhir');
-        $this->assertEquals(1, $rcv->fresh()->quantity_remaining);
+        $this->assertEquals(0, $open->fresh()->quantity_remaining, 'K126: Item Keluar memotong Saldo Awal dulu');
+        $this->assertEquals(2, $rcv->fresh()->quantity_remaining);
         $card = $this->card($this->wa);
         $this->assertContains('Item Keluar', $this->types($card));
         $this->assertEquals(2, $card['ending_stock']);
         $this->assertReconciled($card, 2);
         $this->assertReconciled($this->card(), 2);
-    }
-
-    public function test_item_keluar_skip_opening_shows_zeroing_and_out_rows(): void
-    {
-        $this->batch($this->opening, $this->wa, 3, now()->subMonths(3));
-        $this->batch($this->msy, $this->wa, 5, now()->subDay());
-
-        $this->move(['type' => 'out', 'product_id' => $this->p->id, 'quantity' => 2, 'from_warehouse_id' => $this->wa->id, 'opening_mode' => 'skip_opening'])->assertOk();
-
-        $card = $this->card($this->wa);
-        $this->assertContains('Saldo Awal Dinolkan', $this->types($card));
-        $this->assertContains('Item Keluar', $this->types($card));
-        $this->assertReconciled($card, 3);
     }
 
     public function test_item_keluar_before_date_from_is_in_beginning_balance(): void
@@ -256,20 +243,21 @@ class K120StockCardTest extends TestCase
         $this->assertReconciled($this->card(), 4);
     }
 
-    public function test_stock_document_out_skip_opening_logs_zeroing_and_reverse_removes_rows(): void
+    public function test_stock_document_out_takes_opening_first_and_cancel_restores(): void
     {
-        $this->batch($this->opening, $this->wa, 3, now()->subMonths(3));
-        $this->batch($this->msy, $this->wa, 5, now()->subDay());
+        $open = $this->batch($this->opening, $this->wa, 3, now()->subMonths(3));
+        $rcv = $this->batch($this->msy, $this->wa, 5, now()->subDay());
 
-        $id = $this->doc('out', [['product_id' => $this->p->id, 'qty' => 2, 'opening_mode' => 'skip_opening']])->assertOk()->json('id');
+        $id = $this->doc('out', [['product_id' => $this->p->id, 'qty' => 2]])->assertOk()->json('id');
+        $this->assertEquals(1, $open->fresh()->quantity_remaining, 'K126: Saldo Awal dipotong dulu');
+        $this->assertEquals(5, $rcv->fresh()->quantity_remaining);
         $card = $this->card($this->wa);
-        $this->assertContains('Saldo Awal Dinolkan', $this->types($card));
-        $this->assertReconciled($card, 3);
+        $this->assertContains('Item Keluar', $this->types($card));
+        $this->assertReconciled($card, 6);
 
         $this->actingAs($this->gudang)->postJson("/api/warehouse/stock-documents/{$id}/cancel")->assertOk();
         $card = $this->card($this->wa);
         $this->assertNotContains('Item Keluar', $this->types($card));
-        $this->assertNotContains('Saldo Awal Dinolkan', $this->types($card));
         $this->assertReconciled($card, 8);
     }
 
@@ -335,13 +323,4 @@ class K120StockCardTest extends TestCase
     }
 
     // ── Popup ──
-
-    public function test_popup_offers_auto_lifo_and_skip_opening_only(): void
-    {
-        $html = file_get_contents(resource_path('views/partials/k95-stock-owner.blade.php'));
-        $this->assertStringContainsString("return 'auto'", $html);
-        $this->assertStringContainsString('potong stok 2027 dulu, Saldo Awal paling akhir', $html);
-        $this->assertStringContainsString('nolkan Saldo Awal, potong stok 2027', $html);
-        $this->assertStringNotContainsString("return 'opening_first'", $html);
-    }
 }
