@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.25',
+        'date' => '2026-12-12',
+        'items' => [
+            'Kasir hanya bisa menjual stok di gudangnya sendiri (mis. kasir Usaha Baru hanya stok gudang Usaha Baru); bila kurang muncul pesan stok gudang yang tersedia. Admin tanpa gudang tetap bisa semua gudang.',
+            'Split pembayaran (mis. Tunai + QRIS) tampil per metode beserta nominalnya di pratinjau, struk, dan cetak ulang; split yang sudah diterapkan tidak hilang lagi saat jendela split dibuka ulang.',
+            'Tombol Esc menutup jendela yang paling atas di kasir (pratinjau nota, pembayaran, split, lunasi bon, void, retur, detail/kartu stok).',
+            'Void: barang yang dicentang Rusak tidak kembali ke stok, tercatat "Rusak" di kartu stok, dan modalnya dibukukan sebagai Beban Barang Rusak.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.24',
         'date' => '2026-12-12',
         'items' => [
