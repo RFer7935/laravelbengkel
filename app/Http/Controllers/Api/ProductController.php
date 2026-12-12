@@ -137,7 +137,7 @@ class ProductController extends Controller
         $data = $this->safeProduct($product, $request);
         if ($product->isBundle()) { // K102a: komponen + tersedia paket juga di detail satu produk
             $wh = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name', 'is_active']);
-            $data = array_merge($data, $this->bundleExtras($product, $this->componentQtyMap(collect([$product])), $wh));
+            $data = array_merge($data, $this->bundleExtras($product, $this->componentQtyMap(collect([$product])), $wh, $request->user()?->warehouse_id ? (int) $request->user()->warehouse_id : null));
         }
 
         return response()->json($data);
@@ -688,11 +688,11 @@ class ProductController extends Controller
                 'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
                 'is_active' => (bool) $w->is_active,
             ])->filter(fn ($r) => $r['is_active'] || $r['qty'] > 0)->values()->all();
-            // K95b: kasir menjual dari semua gudang (LIFO lintas gudang), jadi stok yang tampil gabungan.
-            $data['saleable_stock'] = (float) $rows->sum('qty');
+            // K129: pengguna ber-gudang hanya boleh menjual stok gudangnya sendiri; tanpa gudang (admin) = gabungan semua gudang.
+            $data['saleable_stock'] = (float) ($myWarehouse ? $rows->where('warehouse_id', $myWarehouse)->sum('qty') : $rows->sum('qty'));
             // K102a: paket tidak punya stok sendiri; tersedia/per gudang/rincian komponen dihitung dari komponen.
             if ($product->isBundle()) {
-                $data = array_merge($data, $this->bundleExtras($product, $compQty, $warehouses));
+                $data = array_merge($data, $this->bundleExtras($product, $compQty, $warehouses, $myWarehouse ? (int) $myWarehouse : null));
             }
             return $data;
         })->toArray();
@@ -719,7 +719,7 @@ class ProductController extends Controller
      * saleable_stock/stock/total_stock/stock_by_warehouse ditimpa dengan angka turunan itu (bukan batch milik paket).
      * bundle_detail = baris komponen: barcode, nama, merk, rak, stok, HET, harga jual, qty per paket.
      */
-    public function bundleExtras(Product $product, array $compQty, $warehouses): array
+    public function bundleExtras(Product $product, array $compQty, $warehouses, ?int $myWarehouse = null): array
     {
         $detail = [];
         $avail = null;
@@ -745,6 +745,7 @@ class ProductController extends Controller
                 'price' => (float) $cp->price_tier_1,
                 'quantity' => (float) $need,
                 'product_type' => $cp->product_type,
+                'own_stock' => $myWarehouse && $stocked ? (float) ($byWh[$myWarehouse] ?? 0) : null, // K129: stok gudang pengguna
             ];
             if ($stocked && $need > 0) {
                 $avail = min($avail ?? PHP_INT_MAX, (int) floor($total / $need));
@@ -754,12 +755,14 @@ class ProductController extends Controller
             }
         }
         $avail = (int) max(0, $avail ?? 0);
+        $own = $myWarehouse ? (int) max(0, $perWh[$myWarehouse] ?? 0) : $avail;
 
         return [
             'bundle_detail' => $detail,
             'bundle_available' => $avail,
-            'saleable_stock' => (float) $avail,
-            'stock' => $avail,
+            // K129: pengguna ber-gudang melihat tersedia paket dari gudangnya saja (stok jual = stok gudang sendiri).
+            'saleable_stock' => (float) $own,
+            'stock' => $own,
             'total_stock' => (float) $avail,
             'stock_by_warehouse' => $warehouses->map(fn ($w) => [
                 'warehouse_id' => $w->id,
