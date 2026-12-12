@@ -2,7 +2,7 @@
 // Riwayat dokumen di bawah form (paginasi server), detail + riwayat batch, Ubah (buka kembali ke form), Batalkan.
 // StockDocument.mount(root, { type: 'in' | 'out' | 'transfer' })
 // Bergantung pada: ProductPicker (product-picker.js), Swal + SwalError/SwalConfirm/showToast (footer-scripts),
-// K95 (partials/k95-stock-owner, hanya untuk in/out). Input uang data-rupiah dan select data-searchable ditangani form-ux.js.
+// Input uang data-rupiah dan select data-searchable ditangani form-ux.js.
 (function () {
     'use strict';
 
@@ -13,6 +13,8 @@
     const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // WIB, seperti halaman lain
     const LABEL = { in: 'Item Masuk', out: 'Item Keluar', transfer: 'Pindah Gudang' };
+    // K126: bucket stok otomatis, tanpa pilihan operator.
+    const HINT = { in: 'Barang masuk tanpa faktur otomatis masuk Stok Awal (&lt;2027).', out: 'Barang keluar tanpa bon otomatis memotong Stok Awal (&lt;2027) dulu, lalu stok 2027.' };
     const MOVE = { in_stock: 'Masuk', out: 'Keluar', transfer_out: 'Keluar (pindah)', transfer_in: 'Masuk (pindah)', opening_exhausted: 'Saldo Awal dinolkan' };
     const INPUT = 'w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600';
     const LBL = 'block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5';
@@ -45,6 +47,7 @@
               <button type="button" data-sd-stop-edit class="hidden px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal Ubah</button>
             </div>
             <div data-sd-banner class="hidden rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2"></div>
+            ${HINT[type] ? `<p class="text-xs text-slate-500">${HINT[type]}</p>` : ''}
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div><label class="${LBL}">${type === 'in' ? 'Ke Gudang' : (type === 'out' ? 'Dari Gudang' : 'Gudang Asal')}</label>
                 <select data-f="wh" data-searchable class="${INPUT}"></select></div>
@@ -265,19 +268,6 @@
                 items: st.rows.map(r => ({ product_id: r.product_id, qty: num(r.qty), ...(hasPrice ? { unit_price: num(r.price) > 0 ? num(r.price) : null } : {}) })),
             };
 
-            // K95e: pemilik stok / mode Saldo Awal ditanya SEKALI untuk seluruh daftar (bukan per baris).
-            if (type === 'in' || type === 'out') {
-                const opening = await K95.openingProducts(st.rows.map(r => r.product_id));
-                if (type === 'in') {
-                    const owner = await K95.askOwner(opening.size > 0, `Stok masuk ini milik siapa? Berlaku untuk seluruh daftar (${st.rows.length} barang).`, st.entityId);
-                    if (!owner) return;
-                    payload.entity_id = st.entityId = owner;
-                } else if (opening.size > 0) {
-                    const mode = await K95.askOpeningMode(`${opening.size} barang di daftar ini masih punya Saldo Awal (<2027). Stok keluar mau dipotong dari mana? Pilihan ini berlaku untuk semua barang yang masih punya Saldo Awal.`);
-                    if (!mode) return;
-                    payload.items.forEach(it => { if (opening.has(Number(it.product_id))) it.opening_mode = mode; });
-                }
-            }
             if (type === 'transfer') {
                 const ok = await SwalConfirm(st.editingId ? 'Simpan perubahan dokumen?' : 'Pindahkan stok antar gudang?',
                     `${st.rows.length} barang: ${f('wh').selectedOptions[0].textContent} -> ${f('to').selectedOptions[0].textContent}. Stok langsung berpindah.`, 'question', 'Simpan');
@@ -397,7 +387,7 @@
         }
 
         async function openForEdit(d) {
-            st.editingId = d.id; st.errors = {}; st.entityId = d.entity_id;
+            st.editingId = d.id; st.errors = {};
             await fillWhOnce;
             setSel(f('wh'), d.warehouse_id);
             if (f('to')) setSel(f('to'), d.to_warehouse_id);

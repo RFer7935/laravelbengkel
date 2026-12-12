@@ -98,6 +98,16 @@ class FifoStockService
         return $out;
     }
 
+    /**
+     * K126: satu-satunya pemetaan jenis alur -> mode bucket, otomatis (tanpa pilihan operator).
+     * Item keluar tanpa bon, opname kurang, dan penyesuaian kurang memotong Saldo Awal (<2027) dulu;
+     * penjualan/bon/pindah gudang tetap 'auto' (stok 2027 dulu, Saldo Awal paling akhir).
+     */
+    public static function modeFor(string $flow): string
+    {
+        return in_array($flow, ['out', 'opname', 'adjust'], true) ? 'opening_first' : 'auto';
+    }
+
     /** Batch urut pakai (K95b): non-saldo-awal terbaru dulu, saldo awal terakhir; $creditIds ikut walau sisanya 0. */
     protected function orderedBatches(int $productId, ?int $warehouseId, string $openingMode, bool $lock = true, array $creditIds = [])
     {
@@ -114,7 +124,6 @@ class FifoStockService
 
         return match ($openingMode) {
             'opening_first' => $opening->concat($regular),
-            'skip_opening' => $regular,
             default => $regular->concat($opening),
         };
     }
@@ -143,8 +152,8 @@ class FifoStockService
      * (received_at DESC, id DESC), batch saldo awal paling akhir. Pemilik batch
      * (entitas) dan gudang tidak mempengaruhi urutan.
      *
-     * $openingMode: 'auto' (non-saldo-awal lalu saldo awal), 'opening_first' (saldo awal
-     * dulu, sisanya non-saldo-awal), 'skip_opening' (abaikan saldo awal sama sekali).
+     * $openingMode: 'auto' (non-saldo-awal lalu saldo awal) atau 'opening_first' (saldo awal
+     * dulu, sisanya non-saldo-awal). Pemanggil non-faktur memakai modeFor().
      *
      * Ketersediaan dihitung lebih dulu; bila kurang, RuntimeException dilempar sebelum
      * batch mana pun disentuh. Kata "tidak mencukupi" dipakai SaleController untuk 422.
@@ -211,36 +220,6 @@ class FifoStockService
         }
 
         return $by;
-    }
-
-    /**
-     * Nolkan sisa semua batch saldo awal sebuah produk (mode skip_opening).
-     * Pemanggil wajib membuat log + jurnal dari nilai yang dikembalikan.
-     *
-     * @return array{qty: float, value: float}
-     */
-    public function exhaustOpeningBatches(int $productId, ?int $warehouseId = null, $movementRef = null): array
-    {
-        $batches = StockBatch::where('product_id', $productId)
-            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
-            ->where('quantity_remaining', '>', 0)
-            ->whereIn('entity_id', Entity::where('kind', Entity::KIND_OPENING)->pluck('id'))
-            ->lockForUpdate()
-            ->get();
-
-        $qty = 0.0;
-        $value = 0.0;
-        foreach ($batches as $batch) {
-            $left = (float) $batch->quantity_remaining;
-            $hpp = (float) (($batch->unit_cost ?? 0) > 0 ? $batch->unit_cost : $batch->purchase_price);
-            $qty += $left;
-            $value += round($left * $hpp, 2);
-            $batch->quantity_remaining = 0;
-            $batch->save();
-            BatchMovement::record($batch, -$left, 'opening_exhausted', $movementRef);
-        }
-
-        return ['qty' => $qty, 'value' => round($value, 2)];
     }
 
     /**

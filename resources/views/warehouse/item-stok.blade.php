@@ -51,7 +51,6 @@
         document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
         document.addEventListener('DOMContentLoaded', () => { const f = document.querySelector('[data-tab]'); if (f) showTab(f.dataset.tab); });
     </script>
-    @include('partials.k95-stock-owner')
     @include('partials.footer-scripts')
 </body>
 </html>

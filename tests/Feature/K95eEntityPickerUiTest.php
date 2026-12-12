@@ -41,13 +41,13 @@ class K95eEntityPickerUiTest extends TestCase
         $this->assertStringContainsString('/api/entities/bookable', $html);
     }
 
-    public function test_halaman_stok_memuat_popup_saldo_awal(): void
+    public function test_halaman_stok_tanpa_popup_saldo_awal(): void
     {
         foreach (['/warehouse/stock-opname', '/warehouse/stock-report'] as $url) {
             $html = $this->actingAs($this->gudang)->get($url)->assertOk()->getContent();
-            $this->assertStringNotContainsString("opening_first", $html);
-            $this->assertStringContainsString('skip_opening', $html);
-            $this->assertStringContainsString('potong stok 2027 dulu, Saldo Awal paling akhir', $html);
+            $this->assertStringNotContainsString('skip_opening', $html);
+            $this->assertStringNotContainsString('askOpeningMode', $html);
+            $this->assertStringNotContainsString('askOwner', $html);
         }
     }
 }

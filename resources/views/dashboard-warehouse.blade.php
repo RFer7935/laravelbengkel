@@ -962,19 +962,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         if (!payload.product_id) return showToast('Pilih produk dulu', 'warning');
         if (type === 'out' && !payload.from_warehouse_id) return showToast('Pilih gudang asal dulu', 'warning');
         if (type !== 'out' && type !== 'transfer') payload.from_warehouse_id = null; // field asal hanya dipakai Item Keluar / Pindah Gudang
-        // K95e: pemilik stok untuk item masuk; mode Saldo Awal untuk item keluar / opname. Pindah gudang tidak mengubah pemilik.
-        if (type === 'in' || type === 'out' || type === 'opname') {
-            const hasOpening = (await K95.openingProducts([payload.product_id])).has(Number(payload.product_id));
-            if (type === 'in') {
-                const owner = await K95.askOwner(hasOpening, 'Stok masuk ini milik siapa?');
-                if (!owner) return;
-                payload.entity_id = owner;
-            } else if (hasOpening) {
-                const mode = await K95.askOpeningMode(type === 'out' ? 'Barang ini masih punya Saldo Awal (<2027). Stok keluar mau dipotong dari mana?' : 'Barang ini masih punya Saldo Awal (<2027). Bila hasil hitung lebih kecil dari stok sistem, mau dipotong dari mana?');
-                if (!mode) return;
-                payload.opening_mode = mode;
-            }
-        }
         try {
             const res = await fetch('/api/warehouse/stock-move', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },

@@ -69,7 +69,7 @@ class StockDocumentService
                 'doc_date' => $data['doc_date'],
                 'warehouse_id' => $data['warehouse_id'],
                 'to_warehouse_id' => $doc->type === 'transfer' ? $data['to_warehouse_id'] : null,
-                'entity_id' => $doc->type === 'in' ? ($data['entity_id'] ?? null) : null,
+                'entity_id' => $doc->type === 'in' ? Entity::opening()->id : null, // K126: Item Masuk tanpa faktur selalu Saldo Awal
                 'note' => $data['note'] ?? null,
                 'updated_by' => $userId,
             ]);
@@ -156,7 +156,7 @@ class StockDocumentService
                     'doc_date' => $data['doc_date'],
                     'warehouse_id' => $data['warehouse_id'],
                     'to_warehouse_id' => $type === 'transfer' ? $data['to_warehouse_id'] : null,
-                    'entity_id' => $type === 'in' ? ($data['entity_id'] ?? null) : null,
+                    'entity_id' => $type === 'in' ? Entity::opening()->id : null, // K126: Item Masuk tanpa faktur selalu Saldo Awal
                     'note' => $data['note'] ?? null,
                     'created_by' => $userId,
                     'updated_by' => $userId,
@@ -231,13 +231,12 @@ class StockDocumentService
         foreach ($lines as $i => $line) {
             $p = $products[$line['product_id']];
             $qty = (float) $line['qty'];
-            $mode = in_array($line['opening_mode'] ?? null, ['opening_first', 'skip_opening'], true) ? $line['opening_mode'] : null;
             $item = StockDocumentItem::create([
                 'stock_document_id' => $doc->id,
                 'product_id' => $p->id,
                 'qty' => $qty,
                 'unit_price' => $doc->type === 'in' && ($line['unit_price'] ?? null) !== null && $line['unit_price'] !== '' ? (float) $line['unit_price'] : null,
-                'opening_mode' => $doc->type === 'in' ? null : $mode,
+                'opening_mode' => null, // K126: bucket ditentukan otomatis; kolom lama tetap terbaca untuk dokumen lama
                 'note' => $line['note'] ?? null,
                 'sort_order' => $i,
             ]);
@@ -245,8 +244,8 @@ class StockDocumentService
             try {
                 match ($doc->type) {
                     'in' => $this->applyIn($doc, $item, $p, $qty, $at, $inBy, $logNote, $userId),
-                    'out' => $this->applyOut($doc, $item, $p, $qty, $mode ?? 'auto', $outBy, $logNote, $userId),
-                    'transfer' => $this->applyTransfer($doc, $item, $p, $qty, $mode ?? 'auto', $whFrom, $whTo, $logNote, $userId),
+                    'out' => $this->applyOut($doc, $item, $p, $qty, $outBy, $logNote, $userId),
+                    'transfer' => $this->applyTransfer($doc, $item, $p, $qty, $whFrom, $whTo, $logNote, $userId),
                 };
             } catch (\RuntimeException|\InvalidArgumentException|\Illuminate\Validation\ValidationException $e) {
                 if ($e instanceof StockDocumentException) {
@@ -293,7 +292,7 @@ class StockDocumentService
         }
         $batch = StockBatch::create([
             'product_id' => $p->id,
-            'entity_id' => $this->resolveBatchOwnerId($p, $doc->entity_id),
+            'entity_id' => Entity::opening()->id,
             'warehouse_id' => $doc->warehouse_id,
             'supplier_id' => null,
             'purchase_price' => $purchase,
@@ -309,20 +308,12 @@ class StockDocumentService
         $this->log($doc, $p, $batch->entity_id, $doc->warehouse_id, 'stock_move_in', $qty, $logNote, $userId);
     }
 
-    private function applyOut(StockDocument $doc, StockDocumentItem $item, Product $p, float $qty, string $mode, array &$outBy, string $logNote, ?int $userId): void
+    private function applyOut(StockDocument $doc, StockDocumentItem $item, Product $p, float $qty, array &$outBy, string $logNote, ?int $userId): void
     {
-        if ($mode === 'skip_opening') {
-            $ex = $this->fifo->exhaustOpeningBatches($p->id, $doc->warehouse_id, $item);
-            if ($ex['qty'] > 0) {
-                $oid = Entity::opening()->id;
-                $outBy[$oid] = round(($outBy[$oid] ?? 0) + $ex['value'], 2);
-                $this->log($doc, $p, $oid, $doc->warehouse_id, 'opening_exhausted', -$ex['qty'], 'Saldo awal dihabiskan (lewati saldo awal) | ' . $logNote, $userId); // K120: tanpa log ini kartu stok tak melihat nolnya Saldo Awal
-            }
-        }
         try {
-            $slices = $this->fifo->consumeBatches($p->id, $qty, $doc->warehouse_id, $mode, null, 'out', $item);
+            $slices = $this->fifo->consumeBatches($p->id, $qty, $doc->warehouse_id, FifoStockService::modeFor('out'), null, 'out', $item);
         } catch (\RuntimeException $e) {
-            throw new \InvalidArgumentException($mode === 'skip_opening' ? 'Saldo Awal dianggap habis, tapi stok 2027 di gudang ini tidak cukup. ' . $e->getMessage() : $e->getMessage());
+            throw new \InvalidArgumentException($e->getMessage());
         }
         foreach ($this->fifo->valueByOwner($slices) as $owner => $v) {
             $outBy[$owner] = round(($outBy[$owner] ?? 0) + $v, 2);
@@ -330,11 +321,10 @@ class StockDocumentService
         $this->log($doc, $p, $slices[0]['batch']->entity_id ?? null, $doc->warehouse_id, 'stock_move_out', -$qty, $logNote, $userId);
     }
 
-    private function applyTransfer(StockDocument $doc, StockDocumentItem $item, Product $p, float $qty, string $mode, ?Warehouse $from, ?Warehouse $to, string $logNote, ?int $userId): void
+    private function applyTransfer(StockDocument $doc, StockDocumentItem $item, Product $p, float $qty, ?Warehouse $from, ?Warehouse $to, string $logNote, ?int $userId): void
     {
-        $mode = $mode === 'skip_opening' ? 'auto' : $mode; // memindah saldo awal bukan menghabiskannya
         try {
-            $slices = $this->fifo->consumeBatches($p->id, $qty, $doc->warehouse_id, $mode, null, 'transfer_out', $item);
+            $slices = $this->fifo->consumeBatches($p->id, $qty, $doc->warehouse_id, FifoStockService::modeFor('transfer'), null, 'transfer_out', $item);
         } catch (\RuntimeException $e) {
             throw new \InvalidArgumentException($e->getMessage());
         }
@@ -480,33 +470,5 @@ class StockDocumentService
         $hpp = (float) ($product->hpp ?? 0);
 
         return [$hpp, $hpp];
-    }
-
-    /** Sama dengan WarehouseController::resolveBatchOwnerId (aturan pemilik batch K95b). */
-    private function resolveBatchOwnerId(Product $product, $requested = null): int
-    {
-        if ($requested) {
-            $kind = Entity::whereKey($requested)->value('kind');
-            if (in_array($kind, [Entity::KIND_OWNER, Entity::KIND_OPENING], true)) {
-                return (int) $requested;
-            }
-            if ($kind === Entity::KIND_SHARED) {
-                throw new \InvalidArgumentException('Pemilik barang harus salah satu pemilik (MSY/BLM/DNL) atau Saldo Awal.');
-            }
-        }
-        $hasOpening = StockBatch::where('product_id', $product->id)
-            ->where('quantity_remaining', '>', 0)
-            ->whereIn('entity_id', Entity::where('kind', Entity::KIND_OPENING)->pluck('id'))
-            ->exists();
-        if ($hasOpening) {
-            return Entity::opening()->id;
-        }
-
-        return StockBatch::where('product_id', $product->id)
-            ->whereIn('entity_id', Entity::owners()->pluck('id'))
-            ->orderByDesc('received_at')->orderByDesc('id')
-            ->value('entity_id')
-            ?? Entity::where('code', 'MSY')->value('id')
-            ?? throw new \RuntimeException('Entitas pemilik MSY tidak ditemukan; jalankan migrasi.');
     }
 }
