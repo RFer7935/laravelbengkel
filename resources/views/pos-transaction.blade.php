@@ -958,7 +958,7 @@
                         ? ((p.rack_location.warehouse && p.rack_location.warehouse.name)
                             || (p.rack_location.entity && p.rack_location.entity.name) || '')
                         : '',
-                    // K26: saleable_stock = stok di lokasi user (null-safe -> cadangan stok lama)
+                    // K26/K129: saleable_stock = stok di gudang user (admin tanpa gudang = gabungan); kasir hanya bisa menjual stok gudangnya
                     // K102b: paket tak punya batch sendiri; "tersedia N paket" = p.stock (hitungan komponen dari API)
                     stock: p.is_bundle
                         ? ((p.stock !== undefined && p.stock !== null) ? (parseFloat(p.stock) || 0) : 1e9)
@@ -967,7 +967,13 @@
                             : (p.stock || p.total_stock || 0)),
                     bundleComponents: (p.bundle && Array.isArray(p.bundle.components) ? p.bundle.components : [])
                         .filter(c => c.component_product)
-                        .map(c => ({ per: parseFloat(c.quantity) || 1, product: mapPosProduct(c.component_product) })),
+                        .map(c => {
+                            const cp = mapPosProduct(c.component_product);
+                            // K129: batas stok komponen = stok gudang pengguna (own_stock dari bundle_detail), bukan gabungan semua gudang
+                            const bd = (p.bundle_detail || []).find(d => String(d.product_id) === String(c.component_product.id));
+                            if (bd && bd.own_stock !== null && bd.own_stock !== undefined) cp.stock = parseFloat(bd.own_stock) || 0;
+                            return { per: parseFloat(c.quantity) || 1, product: cp };
+                        }),
                     hetPrice: (p.het_price !== undefined && p.het_price !== null) ? (parseFloat(p.het_price) || 0) : null,
                     stockByWh: Array.isArray(p.stock_by_warehouse) ? p.stock_by_warehouse : [],
                     unit: (p.base_unit && (p.base_unit.name || p.base_unit.abbreviation)) || (typeof p.base_unit === 'string' ? p.base_unit : '') || 'pcs',
@@ -1781,9 +1787,8 @@
             // Reset entries
             const container = document.getElementById("split-entries");
             container.innerHTML = '';
-            splitPaymentAmounts = [];
-            
-            // Pre-fill entries from existing splits if any
+
+            // K129: pembagian yang sudah diterapkan tidak dihapus saat jendela dibuka/ditutup tanpa Terapkan
             if (splitPaymentAmounts.length > 0) {
                 splitPaymentAmounts.forEach(s => addSplitEntry(s.method, s.amount));
             } else {
@@ -1850,22 +1855,23 @@
         }
 
         function applySplitPayment() {
-            splitPaymentAmounts = [];
+            const next = [];
             document.querySelectorAll("#split-entries .split-entry").forEach(entry => {
                 const method = entry.querySelector(".split-method").value;
                 const amount = parseInt(entry.querySelector(".split-amount").value) || 0;
                 if (amount > 0) {
-                    splitPaymentAmounts.push({ method, amount });
+                    next.push({ method, amount });
                 }
             });
 
             const { grandTotal } = hitungTotal();
             const total = grandTotal;
-            const sum = splitPaymentAmounts.reduce((a, s) => a + s.amount, 0);
+            const sum = next.reduce((a, s) => a + s.amount, 0);
             if (sum < total) {
                 showToast("Total split pembayaran kurang dari total!");
-                return;
+                return; // K129: state lama tetap utuh bila Terapkan gagal
             }
+            splitPaymentAmounts = next;
 
             // Update payment method display
             const methods = splitPaymentAmounts.map(s => {
@@ -2044,7 +2050,7 @@
                     ${document.getElementById('rec-tax-row').classList.contains('hidden') ? '' : `<tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>`}
                     ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa (${window.posServiceName || 'Pasang'})</td><td class="text-right">${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
-                    <tr><td>Metode</td><td class="text-right">${document.getElementById('rec-payment-method').innerText}</td></tr>
+                    ${payMethodRowsHtml(splitPaymentAmounts, document.getElementById('rec-payment-method').innerText)}
                     <tr><td>Status Bon</td><td class="text-right">${document.getElementById('rec-bon-status').innerText}</td></tr>
                     ${bonStatus !== 'lunas' ? (() => { const pd = parseInt(document.getElementById('receipt-cash-paid').value) || parseInt(document.getElementById('pos-down-payment').value) || 0; return `<tr><td>Dibayar</td><td class="text-right">${formatRp(pd)}</td></tr><tr><td>Kurang</td><td class="text-right"><b>${formatRp(Math.max(0, recTotal - pd))}</b></td></tr>`; })() : ''}
                 </table>
@@ -2052,6 +2058,7 @@
                 ${receiptFooterHtml()}
             </body></html>`);
             printWin.document.close();
+            escClosesWindow(printWin);
             printWin.focus();
             printWin.print();
             
@@ -2062,6 +2069,15 @@
         // preOpenedWin (R4): jendela cetak yang sudah dibuka langsung di event klik,
         // supaya pemblokir popup tidak menahannya setelah fetch async.
         // screen=true (preview di layar) -> tabel 7 kolom; tanpa flag = struk thermal ringkas (dipakai cetak, jangan diubah).
+        // K129: baris metode pembayaran struk/pratinjau. Split (>= 2 metode) = satu baris per metode lengkap dengan nominal
+        // ("Tunai Rp 100.000", "QRIS Rp 90.000"); selain itu satu baris "Metode". Dibaca dari data tersimpan/keranjang, bukan dari tampilan.
+        const PAY_LABELS = { cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' };
+        function payMethodRowsHtml(splits, singleLabel) {
+            const rp = v => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(v) || 0);
+            const parts = (Array.isArray(splits) ? splits : []).filter(s => s && Number(s.amount) > 0);
+            if (parts.length < 2) return `<tr><td>Metode</td><td style="text-align:right">${rcpEsc(parts.length === 1 ? (PAY_LABELS[parts[0].method] || parts[0].method) : singleLabel)}</td></tr>`;
+            return parts.map(s => `<tr><td>${rcpEsc(PAY_LABELS[s.method] || s.method)}</td><td style="text-align:right">${rp(s.amount)}</td></tr>`).join('');
+        }
         function buildSaleReceiptHtml(sale, screen = false) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             // item dikelompokkan per tanggal pengambilan (bon langganan 1-3 halaman tetap terbaca per kunjungan).
@@ -2107,7 +2123,7 @@
                     ${Number(sale.tax_amount) > 0 ? `<tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
                     <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
-                    <tr><td>Metode</td><td style="text-align:right">${Array.isArray(sale.split_payments) && sale.split_payments.length ? sale.split_payments.map(s => ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' })[s.method] || s.method).join(' + ') : ({ cash: 'Tunai', qris: 'QRIS', debit: 'Debit', kredit: 'Kredit' }[sale.payment_method] || sale.payment_method || '-')}</td></tr>
+                    ${payMethodRowsHtml(sale.split_payments, PAY_LABELS[sale.payment_method] || sale.payment_method || '-')}
                     <tr><td>Status Bon</td><td style="text-align:right">${bonLabels[sale.bon_status] || 'Lunas'}</td></tr>
                     ${sale.bon_status && sale.bon_status !== 'lunas' && sale.due_date ? `<tr><td>Jatuh Tempo</td><td style="text-align:right">${rcpEsc(fmtTanggal(sale.due_date))}</td></tr>` : ''}
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
@@ -2158,6 +2174,7 @@
                             hr { border-top: 1px dashed #000; margin: 8px 0; }
                         </style></head><body>${buildSaleReceiptHtml(sale)}</body></html>`);
                     printWin.document.close();
+                    escClosesWindow(printWin);
                     printWin.focus();
                     printWin.print();
                 })
@@ -2596,6 +2613,7 @@
                 || (!document.getElementById("void-modal").classList.contains("hidden"))
                 || (!document.getElementById("pos-product-modal").classList.contains("hidden"))
                 || (!document.getElementById("sale-preview-modal").classList.contains("hidden"))
+                || (!document.getElementById("pending-pay-modal").classList.contains("hidden"))
                 || (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains("swal2-toast")); // R4: dialog SweetAlert terbuka (toast tidak dihitung)
         }
 
@@ -3755,6 +3773,10 @@
 
         function setPaymentMethod(method) {
             paymentMethod = method;
+            if (splitPaymentAmounts.length) { // K129: memilih satu metode = membatalkan split (agar tampilan = yang disimpan)
+                splitPaymentAmounts = [];
+                document.getElementById("split-summary").classList.add("hidden");
+            }
             const methods = ['Tunai', 'QRIS', 'Debit', 'Kredit'];
             methods.forEach(m => {
                 const el = document.getElementById('pay-' + m.toLowerCase());
@@ -4435,12 +4457,20 @@
         function closeOpenModal() {
             // K96f: Esc menutup HANYA satu modal teratas (paling atas lebih dulu: z-index tertinggi); dialog SweetAlert menangani Esc-nya sendiri.
             if (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return false;
-            const m = [['pos-product-modal', closePosProductModal], ['sale-preview-modal', closeSalePreview], ['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]];
-            for (const [id, fn] of m) {
-                const el = document.getElementById(id);
-                if (el && !el.classList.contains('hidden')) { fn(); return true; }
-            }
-            return false;
+            // K129: modal terbuka dengan z-index tertinggi ditutup lebih dulu (seri sama = yang lebih akhir di DOM); tepat satu per Esc.
+            const m = [['pos-product-modal', closePosProductModal], ['sale-preview-modal', closeSalePreview], ['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal],
+                ['pending-pay-modal', () => document.getElementById('pending-pay-modal').classList.add('hidden')], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]]
+                .map(([id, fn]) => ({ el: document.getElementById(id), fn }))
+                .filter(x => x.el && !x.el.classList.contains('hidden'));
+            if (!m.length) return false;
+            const z = x => parseInt(getComputedStyle(x.el).zIndex, 10) || 0;
+            m.sort((a, b) => (z(b) - z(a)) || ((a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING) ? 1 : -1));
+            m[0].fn();
+            return true;
+        }
+        // K129: jendela cetak/pratinjau struk (window.open) juga tertutup dengan Esc.
+        function escClosesWindow(win) {
+            try { win.document.addEventListener('keydown', e => { if (e.key === 'Escape') win.close(); }); } catch (e) { /* jendela sudah ditutup */ }
         }
         function focusField(id) {
             const el = document.getElementById(id);

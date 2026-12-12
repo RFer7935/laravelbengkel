@@ -56,10 +56,10 @@ class PkpService
      * @param  array<int, array{product_id: int, quantity: float}>  $lines  quantity = satuan dasar
      * @return array<int, float> indeks baris => bagian
      */
-    public function lineShares(array $lines, array $credit = [], bool $lock = false): array
+    public function lineShares(array $lines, array $credit = [], bool $lock = false, ?int $warehouseId = null): array
     {
         $svc = $this->serviceShare();
-        $sim = $this->fifo->simulate($lines, $credit, $lock);
+        $sim = $this->fifo->simulate($lines, $credit, $lock, $warehouseId);
         $out = [];
         foreach ($lines as $i => $line) {
             $product = Product::find($line['product_id']);

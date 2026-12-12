@@ -78,7 +78,7 @@ class K95bLifoTest extends TestCase
         $open = $this->batch($this->opening, $this->wa, 10, 40000, now()->subMonths(2));
         $blm = $this->batch($this->blm, $this->wc, 4, 42000, now()->subDay());
 
-        $this->sell($this->user('kasir', $this->wa->id), 6)->assertCreated();
+        $this->sell($this->user('super_admin'), 6)->assertCreated(); // K129: lintas gudang hanya untuk pengguna tanpa gudang
 
         $this->assertEquals(0, $blm->fresh()->quantity_remaining);
         $this->assertEquals(8, $open->fresh()->quantity_remaining);
@@ -92,7 +92,7 @@ class K95bLifoTest extends TestCase
         $this->assertEquals(-2.0, $moves[1]->qty);
 
         // Sisa 8: menjual 11 lagi ditolak, stok tak berubah.
-        $this->sell($this->user('kasir', $this->wa->id), 11)->assertStatus(422);
+        $this->sell($this->user('super_admin'), 11)->assertStatus(422);
         $this->assertEquals(8, $open->fresh()->quantity_remaining);
     }
 

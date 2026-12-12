@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 class FifoStockService
 {
     /**
-     * Deduct stock for a product using LIFO across all warehouses (see consumeBatches).
+     * Deduct stock for a product using LIFO (K129: $warehouseId ada = hanya gudang itu, kosong = semua gudang; lihat consumeBatches).
      * Throws an exception if the aggregated stock is insufficient.
      * Automatically handles Virtual Bundles (M2-C2) and Service BOMs (M2-C3).
      */
@@ -63,11 +63,11 @@ class FifoStockService
      * K97c: simulasi potongan LIFO penjualan TANPA menulis apa pun (urutan sama dengan consumeBatches).
      * $lines = [['product_id' => id, 'quantity' => qty satuan dasar], ...]; $credit = [batchId => qty] stok
      * yang dianggap sudah kembali (ubah bon). $lock = kunci baris batch (dipakai di dalam transaksi simpan).
-     * Stok kurang tidak dilempar di sini; potongan nyata yang menolaknya.
+     * Stok kurang tidak dilempar di sini; potongan nyata yang menolaknya. K129: $warehouseId = hanya batch gudang itu.
      *
      * @return array<int, array<int, float>> indeks baris => [entity_id batch => qty terpotong]
      */
-    public function simulate(array $lines, array $credit = [], bool $lock = false): array
+    public function simulate(array $lines, array $credit = [], bool $lock = false, ?int $warehouseId = null): array
     {
         $left = [];  // batchId => sisa selama simulasi
         $out = [];
@@ -79,7 +79,7 @@ class FifoStockService
             }
             foreach ($this->materials($product, (float) $line['quantity']) as [$material, $qty]) {
                 $need = $qty;
-                foreach ($this->orderedBatches($material->id, null, 'auto', $lock, array_keys($credit)) as $batch) {
+                foreach ($this->orderedBatches($material->id, $warehouseId, 'auto', $lock, array_keys($credit)) as $batch) {
                     if ($need <= 0) {
                         break;
                     }

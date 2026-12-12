@@ -341,6 +341,14 @@ class SaleController extends Controller
      *
      * @return array<int, float>
      */
+    /** K129: pengguna ber-gudang hanya memotong stok gudangnya; tanpa gudang (admin) = semua gudang. */
+    private function sellWarehouseId(): ?int
+    {
+        $id = request()->user()?->warehouse_id;
+
+        return $id ? (int) $id : null;
+    }
+
     private function pkpShares(array $items, array $credit = [], bool $lock = false): array
     {
         if (PkpService::allPkp()) {
@@ -353,7 +361,7 @@ class SaleController extends Controller
             $lines[$i] = ['product_id' => $product->id, 'quantity' => (float) $item['quantity'] * $factor];
         }
 
-        return app(PkpService::class)->lineShares($lines, $credit, $lock);
+        return app(PkpService::class)->lineShares($lines, $credit, $lock, $this->sellWarehouseId());
     }
 
     /**
@@ -843,12 +851,12 @@ class SaleController extends Controller
                     'split_payments' => $validated['split_payments'] ?? null,
                 ]);
 
-                // Save sale items and deduct stock using LIFO (all warehouses)
+                // Save sale items and deduct stock using LIFO (K129: gudang pengguna saja; tanpa gudang = semua)
                 foreach ($itemsData as $itemData) {
                     $saleItem = $sale->items()->create($itemData);
 
                     $product = Product::findOrFail($itemData['product_id']);
-                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem);
+                    $this->fifoService->deductStock($product, $itemData['quantity'], $saleItem, $this->sellWarehouseId());
                 }
 
                 // D7: WIP journal for install mode (in_progress sales)
@@ -1260,7 +1268,7 @@ class SaleController extends Controller
 
                 foreach ($itemsData as $itemData) {
                     $saleItem = $sale->items()->create($itemData);
-                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem);
+                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem, $this->sellWarehouseId());
                 }
 
                 $sale->update([
@@ -1558,7 +1566,7 @@ class SaleController extends Controller
 
                 foreach ($itemsData as $itemData) {
                     $saleItem = $sale->items()->create($itemData);
-                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem);
+                    $this->fifoService->deductStock(Product::findOrFail($itemData['product_id']), $itemData['quantity'], $saleItem, $this->sellWarehouseId());
                 }
 
                 $this->postSaleJournals($sale);
