@@ -85,7 +85,7 @@ class K97bSmallFixesTest extends TestCase
         $this->assertStringContainsString('Gudang B', $res->json('message'));
     }
 
-    public function test_opname_surplus_rows_use_their_own_owner(): void
+    public function test_opname_surplus_rows_go_to_saldo_awal_ignoring_row_owner(): void
     {
         $p1 = $this->product('K97B-3');
         $p2 = $this->product('K97B-4');
@@ -100,7 +100,7 @@ class K97bSmallFixesTest extends TestCase
             ],
         ])->assertOk();
 
-        $this->assertEquals($blm->id, StockBatch::where('product_id', $p1->id)->value('entity_id'));
-        $this->assertEquals($dnl->id, StockBatch::where('product_id', $p2->id)->value('entity_id'));
+        $this->assertEquals(Entity::opening()->id, StockBatch::where('product_id', $p1->id)->value('entity_id'));
+        $this->assertEquals(Entity::opening()->id, StockBatch::where('product_id', $p2->id)->value('entity_id'));
     }
 }

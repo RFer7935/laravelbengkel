@@ -137,7 +137,7 @@ class K95gWiringTest extends TestCase
         $this->assertEquals($this->dnl->id, StockBatch::where('receiving_id', $id)->value('entity_id'));
     }
 
-    public function test_adjust_surplus_owner_param_does_not_switch_to_warehouse_mode(): void
+    public function test_adjust_surplus_owner_param_is_ignored_surplus_goes_to_saldo_awal(): void
     {
         $this->batch($this->msy, 5, 40000);
 
@@ -146,9 +146,10 @@ class K95gWiringTest extends TestCase
         ])->assertOk();
 
         $new = StockBatch::where('product_id', $this->product->id)->orderByDesc('id')->first();
-        $this->assertEquals($this->blm->id, $new->entity_id);
+        $opening = \App\Models\Entity::opening();
+        $this->assertEquals($opening->id, $new->entity_id); // K126: pemilik dari klien diabaikan
         $this->assertEquals(3.0, (float) $new->quantity_remaining);
         $j = JournalEntry::where('reference_type', \App\Models\PhysicalStockLog::class)->firstOrFail();
-        $this->assertEquals($this->blm->id, $j->entity_id);
+        $this->assertEquals($opening->id, $j->entity_id);
     }
 }

@@ -246,7 +246,7 @@ class K124LifoGuardTest extends TestCase
 
     // ───────────── gudang ─────────────
 
-    public function test_item_keluar_auto_takes_newest_first_with_journal_at_unit_cost(): void
+    public function test_item_keluar_takes_saldo_awal_first_with_journal_at_unit_cost(): void
     {
         [$p, $o, $a, $b] = $this->scenario();
 
@@ -254,13 +254,14 @@ class K124LifoGuardTest extends TestCase
             'type' => 'out', 'product_id' => $p->id, 'quantity' => 6, 'from_warehouse_id' => $this->wa->id, 'opening_mode' => 'auto',
         ])->assertOk();
 
-        $this->assertEquals([4.0, 2.0, 0.0], $this->left($o, $a, $b));
-        $this->assertSame([[$b->id, 4.0, 3000.0], [$a->id, 2.0, 2000.0]], $this->cuts('out'));
-        $this->assertEquals(16000, $this->net('5-2202'));
-        $this->assertEquals(-16000, $this->net('1-2010'));
+        // K126: Item Keluar tanpa bon memotong Saldo Awal dulu, lalu stok 2027 terbaru
+        $this->assertEquals([0.0, 4.0, 2.0], $this->left($o, $a, $b));
+        $this->assertSame([[$o->id, 4.0, 1000.0], [$b->id, 2.0, 3000.0]], $this->cuts('out'));
+        $this->assertEquals(10000, $this->net('5-2202'));
+        $this->assertEquals(-10000, $this->net('1-2010'));
     }
 
-    public function test_stock_document_out_is_lifo_with_saldo_awal_last_and_edit_relifos(): void
+    public function test_stock_document_out_takes_saldo_awal_first_and_edit_reapplies(): void
     {
         [$p, $o, $a, $b] = $this->scenario('Kampas A', null, true);
         [$q, $qo, $qa, $qb] = $this->scenario('Kampas Q', null, true);
@@ -271,15 +272,15 @@ class K124LifoGuardTest extends TestCase
 
         $id = $this->postJson('/api/warehouse/stock-documents', $body(6))->assertOk()->json('id');
 
-        $this->assertEquals([4.0, 2.0, 0.0], $this->left($o, $a, $b));
-        $this->assertEquals([4.0, 3.0, 0.0], $this->left($qo, $qa, $qb)); // 4 @3000 + 1 @2000
-        $this->assertEquals(16000 + 14000, $this->net('5-2202'));
+        $this->assertEquals([0.0, 4.0, 2.0], $this->left($o, $a, $b)); // Saldo Awal 4 @1000 + B 2 @3000
+        $this->assertEquals([0.0, 4.0, 3.0], $this->left($qo, $qa, $qb)); // Saldo Awal 4 @1000 + B 1 @3000
+        $this->assertEquals(10000 + 7000, $this->net('5-2202'));
 
-        // ubah dokumen: 9 unit -> B4 @3000, A4 @2000, Saldo Awal 1 @1000
+        // ubah dokumen: 9 unit -> Saldo Awal 4 @1000, B 4 @3000, A 1 @2000
         $this->putJson("/api/warehouse/stock-documents/{$id}", $body(9))->assertOk();
-        $this->assertEquals([3.0, 0.0, 0.0], $this->left($o, $a, $b));
-        $this->assertEquals(21000 + 14000, $this->net('5-2202'));
-        $this->assertEquals(-(21000 + 14000), $this->net('1-2010'));
+        $this->assertEquals([0.0, 3.0, 0.0], $this->left($o, $a, $b));
+        $this->assertEquals(18000 + 7000, $this->net('5-2202'));
+        $this->assertEquals(-(18000 + 7000), $this->net('1-2010'));
     }
 
     public function test_transfer_takes_source_lifo_and_keeps_owner_age_and_cost(): void
@@ -315,7 +316,7 @@ class K124LifoGuardTest extends TestCase
         $this->assertSame([[$b->id, 4.0, 3000.0], [$a->id, 2.0, 2000.0]], $this->cuts('transfer_out'));
     }
 
-    public function test_opname_shortage_is_lifo_bulk_and_single(): void
+    public function test_opname_shortage_takes_saldo_awal_first_bulk_and_single(): void
     {
         [$p, $o, $a, $b] = $this->scenario();
 
@@ -323,32 +324,32 @@ class K124LifoGuardTest extends TestCase
             'warehouse_id' => $this->wa->id, 'opening_mode' => 'auto', 'adjustments' => [['product_id' => $p->id, 'actual_stock' => 6]],
         ])->assertOk()->assertJson(['success' => true]);
 
-        $this->assertEquals([4.0, 2.0, 0.0], $this->left($o, $a, $b));
-        $this->assertSame([[$b->id, 4.0, 3000.0], [$a->id, 2.0, 2000.0]], $this->cuts('opname'));
-        $this->assertEquals(16000, $this->net('5-2202'));
-        $this->assertEquals(-16000, $this->net('1-2010'));
+        $this->assertEquals([0.0, 4.0, 2.0], $this->left($o, $a, $b));
+        $this->assertSame([[$o->id, 4.0, 1000.0], [$b->id, 2.0, 3000.0]], $this->cuts('opname'));
+        $this->assertEquals(10000, $this->net('5-2202'));
+        $this->assertEquals(-10000, $this->net('1-2010'));
 
-        // opname satu produk lewat stock-move: sisa 6 -> 3, A habis dulu lalu Saldo Awal
+        // opname satu produk lewat stock-move: sisa 6 -> 3, Saldo Awal sudah habis jadi B lalu A
         $this->postJson('/api/warehouse/stock-move', [
             'type' => 'opname', 'product_id' => $p->id, 'quantity' => 3, 'warehouse_id' => $this->wa->id,
         ])->assertOk();
-        $this->assertEquals([3.0, 0.0, 0.0], $this->left($o, $a, $b));
-        $this->assertEquals(16000 + 2 * 2000 + 1 * 1000, $this->net('5-2202'));
+        $this->assertEquals([0.0, 3.0, 0.0], $this->left($o, $a, $b));
+        $this->assertEquals(10000 + 2 * 3000 + 1 * 2000, $this->net('5-2202'));
     }
 
-    public function test_stock_report_adjust_shortage_is_lifo_scoped_and_aggregate(): void
+    public function test_stock_report_adjust_shortage_takes_saldo_awal_first_scoped_and_aggregate(): void
     {
         // lingkup gudang: B di gudang yang sama
         [$p, $o, $a, $b] = $this->scenario();
         $this->postJson('/api/warehouse/stock-adjust', ['product_id' => $p->id, 'stock' => 6, 'warehouse_id' => $this->wa->id])->assertOk();
-        $this->assertEquals([4.0, 2.0, 0.0], $this->left($o, $a, $b));
-        $this->assertSame([[$b->id, 4.0, 3000.0], [$a->id, 2.0, 2000.0]], $this->cuts('adjust'));
-        $this->assertEquals(16000, $this->net('5-2202'));
+        $this->assertEquals([0.0, 4.0, 2.0], $this->left($o, $a, $b));
+        $this->assertSame([[$o->id, 4.0, 1000.0], [$b->id, 2.0, 3000.0]], $this->cuts('adjust'));
+        $this->assertEquals(10000, $this->net('5-2202'));
 
-        // lingkup agregat (Semua Gudang): B terbaru ada di gudang lain, tetap dipotong lebih dulu
+        // lingkup agregat (Semua Gudang): Saldo Awal dulu, lalu B terbaru (di gudang lain)
         [$q, $qo, $qa, $qb] = $this->scenario('Kampas Q', $this->wb);
         $this->postJson('/api/warehouse/stock-adjust', ['product_id' => $q->id, 'stock' => 6])->assertOk();
-        $this->assertEquals([4.0, 2.0, 0.0], $this->left($qo, $qa, $qb));
+        $this->assertEquals([0.0, 4.0, 2.0], $this->left($qo, $qa, $qb));
     }
 
     // ───────────── hpp_method di semua jalur buat/ubah produk ─────────────
