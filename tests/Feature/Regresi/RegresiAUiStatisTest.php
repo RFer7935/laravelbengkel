@@ -10,7 +10,7 @@ use Tests\TestCase;
  */
 class RegresiAUiStatisTest extends TestCase
 {
-    private function view(string $path): string
+    private function sumber(string $path): string
     {
         return file_get_contents(resource_path('views/' . $path));
     }
@@ -18,7 +18,7 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 1 Des: sapaan "Selamat datang, Budi" tidak boleh kembali, cukup "Selamat datang" tanpa nama (K92f) */
     public function test_choose_role_menyapa_tanpa_nama(): void
     {
-        $src = $this->view('choose-role.blade.php');
+        $src = $this->sumber('choose-role.blade.php');
         $this->assertStringNotContainsString('Budi', $src);
         $this->assertMatchesRegularExpression('/Selamat datang\s*<\/h1>/', $src);
     }
@@ -26,7 +26,7 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 1 Des: baris keranjang tanpa tulisan "@Rp ...", diganti dua kolom Harga Satuan (bisa diubah) | Total (K92a) */
     public function test_keranjang_kasir_dua_kolom_harga_tanpa_tulisan_at_rp(): void
     {
-        $src = $this->view('pos-transaction.blade.php');
+        $src = $this->sumber('pos-transaction.blade.php');
         $this->assertStringNotContainsString('@Rp', $src);
         $this->assertStringContainsString('Harga Satuan', $src);
         $this->assertStringContainsString('data-cart-price=', $src);
@@ -36,7 +36,7 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 1 Des: bon di layar punya 7 kolom Gambar|No|Barcode|Nama barang|QTY|Harga Satuan|Total (K92a) */
     public function test_bon_layar_tujuh_kolom(): void
     {
-        $src = $this->view('pos-transaction.blade.php');
+        $src = $this->sumber('pos-transaction.blade.php');
         $this->assertStringContainsString(
             "th('Gambar')",
             $src
@@ -59,7 +59,7 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 3 Des: kartu produk kasir punya tombol Detail, Riwayat, Kartu Stok (K96b) */
     public function test_kartu_produk_kasir_punya_tombol_detail_riwayat_kartu_stok(): void
     {
-        $src = $this->view('pos-transaction.blade.php');
+        $src = $this->sumber('pos-transaction.blade.php');
         foreach (['openPosDetail', 'openPosRiwayat', 'openPosKartuStok'] as $fn) {
             $this->assertStringContainsString("'$fn'", $src, $fn);
         }
@@ -75,7 +75,7 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 3 Des: keterangan "1 DUS = 12 PCS" hanya di keranjang, tidak tercetak di bon (K96b) */
     public function test_label_qty_bon_tanpa_keterangan_isi_kemasan(): void
     {
-        $src = $this->view('pos-transaction.blade.php');
+        $src = $this->sumber('pos-transaction.blade.php');
         $this->assertSame(1, preg_match('/function saleItemQtyLabel\(item\) \{.*?\n        \}/s', $src, $a));
         $this->assertSame(1, preg_match('/function cartQtyLabel\(item\) \{[^\n]*\}/', $src, $b));
         foreach ([$a[0], $b[0]] as $body) {
@@ -87,18 +87,18 @@ class RegresiAUiStatisTest extends TestCase
     /** Ko 3 Des: angka uang memakai titik ribuan di semua modul (K96b, K96d) */
     public function test_form_ux_dimuat_global_dan_kolom_uang_utama_memakai_data_rupiah(): void
     {
-        $head = $this->view('partials/head.blade.php');
+        $head = $this->sumber('partials/head.blade.php');
         $this->assertStringContainsString('js/form-ux.js', $head);
 
         $js = file_get_contents(public_path('js/form-ux.js'));
         $this->assertStringContainsString('input[data-rupiah]', $js);
         $this->assertStringContainsString("'formdata'", $js); // kirim angka polos, bukan "100.000"
 
-        $this->assertGreaterThanOrEqual(5, substr_count($this->view('pos-transaction.blade.php'), 'data-rupiah'));
+        $this->assertGreaterThanOrEqual(5, substr_count($this->sumber('pos-transaction.blade.php'), 'data-rupiah'));
         foreach (['prod-buy-price', 'prod-t1', 'prod-het'] as $id) {
-            $this->assertMatchesRegularExpression('/<input[^>]*data-rupiah[^>]*id="' . $id . '"/', $this->view('admin/master-data.blade.php'), $id);
+            $this->assertMatchesRegularExpression('/<input[^>]*data-rupiah[^>]*id="' . $id . '"/', $this->sumber('admin/master-data.blade.php'), $id);
         }
-        $this->assertStringContainsString('data-rupiah', $this->view('admin/setoran.blade.php'));
+        $this->assertStringContainsString('data-rupiah', $this->sumber('admin/setoran.blade.php'));
     }
 
     /** Ko 3 Des: pilihan di sistem jangan dropdown (menutupi layar, nama terpotong): ketik lalu daftar turun (K96a, K96d) */
@@ -110,12 +110,12 @@ class RegresiAUiStatisTest extends TestCase
         $this->assertStringContainsString('overflow-y:auto', $js);      // daftar scroll di dalam dirinya
         $this->assertStringContainsString('position:fixed', $js);
 
-        $dash = $this->view('dashboard-warehouse.blade.php');
+        $dash = $this->sumber('dashboard-warehouse.blade.php');
         $this->assertStringContainsString('id="mv-product-picker"', $dash); // item masuk/keluar: kotak cari, bukan <select> produk
         $this->assertStringNotContainsString('<select id="mv-product"', $dash);
 
         foreach (['dashboard-warehouse.blade.php', 'warehouse/stock-opname.blade.php', 'warehouse/stock-report.blade.php', 'admin/catalog.blade.php'] as $blade) {
-            preg_match_all('/<select[^>]*id="[^"]*(?:warehouse|supplier|entity|category|brand)[^"]*"[^>]*>/', $this->view($blade), $m);
+            preg_match_all('/<select[^>]*id="[^"]*(?:warehouse|supplier|entity|category|brand)[^"]*"[^>]*>/', $this->sumber($blade), $m);
             foreach ($m[0] as $tag) {
                 $this->assertStringContainsString('data-searchable', $tag, "$blade: pilihan panjang kembali jadi dropdown biasa: $tag");
             }
