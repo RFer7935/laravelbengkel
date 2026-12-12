@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.26',
+        'date' => '2026-12-13',
+        'items' => [
+            'Barang yang dicentang Rusak saat void tidak kembali ke stok dan masuk daftar baru "Barang Rusak (Retur)" di menu gudang; nilainya dicatat terpisah sampai diputuskan.',
+            'Dari daftar itu barang rusak bisa diretur ke supplier (mengurangi sisa utang bon pembelian asalnya, atau dicatat sebagai piutang retur supplier bila tidak ada bon) atau dibuang (baru dibukukan sebagai Beban Barang Rusak).',
+            'Void lama yang sudah ditandai Rusak otomatis masuk daftar Barang Rusak (Retur).',
+        ],
+    ],
+    [
         'version' => 'v2026.12.25',
         'date' => '2026-12-12',
         'items' => [
