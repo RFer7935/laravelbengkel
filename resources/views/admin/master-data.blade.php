@@ -3391,8 +3391,9 @@
                 resetBundleForm();
                 showToast(wasEdit ? `Paket "${name}" berhasil diubah!` : `Paket "${name}" berhasil terdaftar!`);
             } else {
-                const err = await res.json();
-                showToast(err.message || 'Gagal menyimpan paket.');
+                // K128: tampilkan alasan asli dari server; bila bukan JSON (mis. halaman error), tampilkan kode HTTP-nya
+                const err = await res.json().catch(() => null);
+                showToast(err?.message || `Gagal menyimpan paket (HTTP ${res.status}). Coba lagi atau hubungi admin.`);
             }
         }
 
@@ -3409,6 +3410,9 @@
                 await loadProducts();
                 renderProductTable();
                 showToast('Paket bundling berhasil dihapus.', 'success');
+            } else {
+                const err = await res.json().catch(() => null);
+                showToast(err?.message || `Gagal menghapus paket (HTTP ${res.status}).`);
             }
         }
 
