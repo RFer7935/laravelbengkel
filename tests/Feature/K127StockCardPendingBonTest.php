@@ -99,13 +99,26 @@ class K127StockCardPendingBonTest extends TestCase
         $this->assertFalse($rows[0]['is_pending']);
     }
 
-    public function test_pending_bon_status_sale_already_on_card_as_normal_row(): void
+    public function test_completed_sale_with_open_bon_is_yellow_until_lunas_then_normal_without_duplicate(): void
     {
-        $this->checkout(['bon_status' => 'pending', 'down_payment' => 10000], 3);
+        $sale = $this->checkout(['bon_status' => 'pending', 'down_payment' => 10000], 3);
         $card = $this->card();
         $this->assertSelaras($card);
         $this->assertEquals(9, $card['ending_stock']);
-        $this->assertSame('Penjualan POS', $this->saleRows($card)[0]['type']);
+        $rows = $this->saleRows($card);
+        $this->assertCount(1, $rows);
+        $this->assertSame('Bon Pending (belum lunas)', $rows[0]['type']);
+        $this->assertTrue($rows[0]['is_pending']);
+        $this->assertSame($sale->invoice_number, $rows[0]['document_no']);
+
+        // Lunas: baris yang sama jadi biasa (diubah langsung di data; pelunasan nyata hanya mengganti bon_status).
+        $sale->update(['bon_status' => 'lunas']);
+        $card = $this->card();
+        $this->assertSelaras($card);
+        $rows = $this->saleRows($card);
+        $this->assertCount(1, $rows);
+        $this->assertSame('Penjualan POS', $rows[0]['type']);
+        $this->assertFalse($rows[0]['is_pending']);
     }
 
     public function test_in_progress_job_shows_yellow_follows_edit_then_becomes_normal_row_on_close(): void
@@ -128,14 +141,18 @@ class K127StockCardPendingBonTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertEquals(5, $rows[0]['qty_out']);
 
-        // Selesai: baris yang sama jadi baris biasa, tidak dobel.
+        // Selesai: tetap satu baris (tidak dobel); kuning selama bon belum lunas.
         $this->actingAs($this->admin)->putJson("/api/sales/{$sale->id}/status", ['status' => 'completed'])->assertOk();
         $card = $this->card();
         $this->assertSelaras($card);
         $rows = $this->saleRows($card);
         $this->assertCount(1, $rows);
+        $this->assertSame('Bon Pending (belum lunas)', $rows[0]['type']); // pengerjaan selesai tapi bon masih belum lunas
+        $this->assertTrue($rows[0]['is_pending']);
+        $sale->update(['bon_status' => 'lunas']);
+        $rows = $this->saleRows($this->card());
+        $this->assertCount(1, $rows);
         $this->assertSame('Penjualan POS', $rows[0]['type']);
-        $this->assertFalse($rows[0]['is_pending']);
     }
 
     public function test_voided_bon_nets_to_zero_and_is_selaras(): void

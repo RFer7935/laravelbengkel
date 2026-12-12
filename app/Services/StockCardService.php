@@ -183,8 +183,8 @@ class StockCardService
                 'sib.hpp_at_sale as hpp',
                 's.invoice_number',
                 'c.name as party_name',
-                DB::raw("CASE WHEN s.status = 'in_progress' THEN 'Bon Pengerjaan (dikerjakan)' WHEN s.status = 'cancelled' THEN 'Bon Dibatalkan (stok belum kembali)' ELSE 'Penjualan POS' END as type"),
-                DB::raw("CASE WHEN s.status = 'in_progress' THEN 1 ELSE 0 END as is_pending"),
+                DB::raw("CASE WHEN s.status = 'in_progress' THEN 'Bon Pengerjaan (dikerjakan)' WHEN s.status = 'completed' AND s.bon_status IN ('pending', 'hutang', 'dp') THEN 'Bon Pending (belum lunas)' WHEN s.status = 'cancelled' THEN 'Bon Dibatalkan (stok belum kembali)' ELSE 'Penjualan POS' END as type"),
+                DB::raw("CASE WHEN s.status = 'in_progress' OR (s.status = 'completed' AND s.bon_status IN ('pending', 'hutang', 'dp')) THEN 1 ELSE 0 END as is_pending"),
                 DB::raw("CONCAT('Faktur POS: ', s.invoice_number, ' | Customer: ', COALESCE(c.name, 'Umum')) as description")
             )
             ->where('sb.product_id', $productId); // K127: semua status; bon pending/pengerjaan sudah memotong stok, baris sale_item_batches hilang bila bon diubah (releaseForEdit)
