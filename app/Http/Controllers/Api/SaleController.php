@@ -1094,7 +1094,8 @@ class SaleController extends Controller
             }
         }
 
-        DB::transaction(function () use ($sale, $validated) {
+        $stockResult = ['returned' => 0, 'damaged' => 0];
+        DB::transaction(function () use ($sale, $validated, &$stockResult) {
             // Mark items as damaged if specified
             if (!empty($validated['damaged_items'])) {
                 // T4: jasa tanpa stok, tidak pernah ditandai rusak
@@ -1127,11 +1128,20 @@ class SaleController extends Controller
                 $payment->update(['voided_at' => now()]);
             }
 
-            $this->fifoService->voidSale($sale);
+            $sale->unsetRelation('items'); // is_damaged baru saja diubah
+            $stockResult = $this->fifoService->voidSale($sale);
+            if ($stockResult['damaged'] > 0) {
+                $this->journalService->createForDamagedVoid($sale); // K130
+            }
         });
 
+        $msg = 'Transaksi berhasil dibatalkan (voided)';
+        $msg .= $stockResult['damaged'] > 0
+            ? ": {$stockResult['returned']} item kembali ke stok, {$stockResult['damaged']} item dicatat Rusak (tidak kembali ke stok)."
+            : ' dan stok telah dikembalikan.';
+
         return response()->json([
-            'message' => 'Transaksi berhasil dibatalkan (voided) dan stok telah dikembalikan.',
+            'message' => $msg,
             'data' => $sale->fresh(),
         ]);
     }

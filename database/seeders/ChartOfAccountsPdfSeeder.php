@@ -406,6 +406,27 @@ class ChartOfAccountsPdfSeeder extends Seeder
                 DB::table('chart_of_accounts')->where('id', $account->id)->update(['parent_id' => $codeToId[$parentCode]]);
             }
         }
+
+        // --- Tambahan lokal (K130): 6-4003 BEBAN BARANG RUSAK. BUKAN bagian dari PDF sumber. ---
+        // HPP barang yang di-void sebagai Rusak (tidak kembali ke stok) dipindah dari HPP ke akun ini.
+        $bebanRusak = ChartOfAccount::updateOrCreate(
+            ['code' => '6-4003', 'entity_id' => null],
+            [
+                'name'           => 'BEBAN BARANG RUSAK',
+                'type'           => 'expense',
+                'node_type'      => 'detail',
+                'currency'       => 'IDR',
+                'is_cash_bank'   => false,
+                'group_code'     => 6,
+                'normal_balance' => 'debit',
+                'description'    => 'HPP barang rusak dari void transaksi',
+                'is_active'      => true,
+                'entity_id'      => null,
+            ]
+        );
+        if (isset($codeToId['6-4000'])) {
+            DB::table('chart_of_accounts')->where('id', $bebanRusak->id)->update(['parent_id' => $codeToId['6-4000']]);
+        }
     }
 
     /**

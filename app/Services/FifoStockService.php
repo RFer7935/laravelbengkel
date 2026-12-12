@@ -247,11 +247,23 @@ class FifoStockService
      * Reverse stock deductions when a sale is voided.
      * For bundle sales, creates PhysicalStockLog entries for EACH component product
      * (not just the bundle product) so the stock card shows the reversal.
+     * K130: item is_damaged (Rusak) TIDAK kembali ke stok; kartu stok mendapat baris info 'void_damaged'
+     * (qty 0, baris penjualan asli tetap sebagai keluar, jadi kartu tetap selaras dengan stok fisik).
+     *
+     * @return array{returned:int, damaged:int} jumlah item kembali ke stok / dicatat Rusak (jasa tanpa batch tidak dihitung)
      */
-    public function voidSale(Sale $sale): void
+    public function voidSale(Sale $sale): array
     {
-        DB::transaction(function () use ($sale) {
+        $count = ['returned' => 0, 'damaged' => 0];
+        DB::transaction(function () use ($sale, &$count) {
             foreach ($sale->items as $item) {
+                if ($item->is_damaged) {
+                    $this->logDamagedVoid($sale, $item, $count);
+                    continue;
+                }
+                if ($item->itemBatches->isNotEmpty()) {
+                    $count['returned']++;
+                }
                 // Group itemBatches by product_id (component products for bundles,
                 // or the sale item's product for standard sales).
                 $byProduct = [];
@@ -305,5 +317,44 @@ class FifoStockService
                 }
             }
         });
+
+        return $count;
+    }
+
+    /** K130: barang Rusak saat void: stok tidak kembali, hanya jejak di kartu stok (qty 0) per produk/gudang. */
+    private function logDamagedVoid(Sale $sale, $item, array &$count): void
+    {
+        $byProduct = [];
+        foreach ($item->itemBatches as $itemBatch) {
+            $b = StockBatch::find($itemBatch->stock_batch_id);
+            if (! $b) {
+                continue;
+            }
+            $key = $b->product_id . '|' . $b->warehouse_id;
+            $byProduct[$key] ??= ['product_id' => $b->product_id, 'entity_id' => $b->entity_id, 'warehouse_id' => $b->warehouse_id, 'qty' => 0.0];
+            $byProduct[$key]['qty'] += (float) $itemBatch->quantity_deducted;
+        }
+        if (! $byProduct) {
+            return;
+        }
+        $count['damaged']++;
+        foreach ($byProduct as $info) {
+            $product = \App\Models\Product::find($info['product_id']);
+            $stock = (float) ($product?->total_stock ?? 0);
+            \App\Models\PhysicalStockLog::record([
+                'product_id'     => $info['product_id'],
+                'entity_id'      => $info['entity_id'],
+                'warehouse_id'   => $info['warehouse_id'],
+                'rack_id'        => $product?->rack_location_id,
+                'reference_type' => Sale::class,
+                'reference_id'   => $sale->id,
+                'event_type'     => 'void_damaged',
+                'qty_before'     => $stock,
+                'qty_change'     => 0,
+                'qty_after'      => $stock,
+                'notes'          => 'Rusak (void ' . $sale->invoice_number . '): ' . rtrim(rtrim(number_format($info['qty'], 4, '.', ''), '0'), '.') . ' unit tidak kembali ke stok',
+                'user_id'        => auth()->id() ?? $sale->voided_by,
+            ]);
+        }
     }
 }
