@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Bundle;
 use App\Models\BundleComponent;
 use App\Models\Product;
+use App\Models\Unit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class BundleController extends Controller
@@ -34,6 +37,35 @@ class BundleController extends Controller
         }
     }
 
+    /** K128: satuan dasar paket dicari dari data (bukan id 1 yang bisa tak ada): PCS, lalu satuan terbanyak komponen, lalu satuan pertama. */
+    private function resolveBaseUnitId(array $components): int
+    {
+        $pcs = Unit::whereRaw('LOWER(name) = ?', ['pcs'])->orWhereRaw('LOWER(abbreviation) = ?', ['pcs'])->orderBy('id')->value('id');
+        if ($pcs) {
+            return (int) $pcs;
+        }
+        $common = Product::whereIn('id', array_column($components, 'product_id'))
+            ->whereIn('base_unit_id', Unit::select('id'))
+            ->selectRaw('base_unit_id, COUNT(*) as n')->groupBy('base_unit_id')->orderByDesc('n')->orderBy('base_unit_id')
+            ->value('base_unit_id');
+        $unitId = $common ?: Unit::orderBy('id')->value('id');
+        if (! $unitId) {
+            throw ValidationException::withMessages(['base_unit_id' => 'Belum ada satuan sama sekali. Tambahkan satuan (mis. PCS) di Data Master dulu.']);
+        }
+
+        return (int) $unitId;
+    }
+
+    /** K128: penyebab asli dicatat ke laravel.log dan dikembalikan ke UI, bukan "Server Error" kosong. */
+    private function failed(\Throwable $e, string $what, array $context = []): JsonResponse
+    {
+        Log::error("Paket bundling: {$what} gagal", $context + ['exception' => $e]);
+
+        return response()->json([
+            'message' => "{$what} gagal: " . $e->getMessage() . ' (rincian ada di storage/logs/laravel.log)',
+        ], 500);
+    }
+
     /**
      * Create a bundle — creates the virtual product + bundle + components in one transaction.
      */
@@ -44,19 +76,20 @@ class BundleController extends Controller
             'sku' => 'nullable|string|max:100|unique:products,sku',
             'category_id' => 'required|exists:categories,id',
             'components' => 'required|array|min:1',
-            'components.*.product_id' => 'required|exists:products,id',
+            'components.*.product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
             'components.*.quantity' => 'required|numeric|min:0.01',
         ]);
 
         $this->rejectBundleComponents($validated['components']);
 
-        return DB::transaction(function () use ($validated) {
+        try {
+            return DB::transaction(function () use ($validated) {
             // Create the virtual product for this bundle
             $product = Product::create([
                 'sku' => $validated['sku'] ?? 'BNDL-' . strtoupper(uniqid()),
                 'name' => $validated['name'],
                 'category_id' => $validated['category_id'],
-                'base_unit_id' => 1, // Default to Pcs, can be overridden
+                'base_unit_id' => $this->resolveBaseUnitId($validated['components']),
                 'product_type' => 'product',
                 'price_tier_1' => 0,
                 'price_tier_2' => 0,
@@ -94,7 +127,12 @@ class BundleController extends Controller
             $product->save();
 
             return response()->json($bundle->load(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand']), 201);
-        });
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            return $this->failed($e, 'Menyimpan paket bundling', ['name' => $validated['name'], 'category_id' => $validated['category_id'], 'components' => $validated['components']]);
+        }
     }
 
     /**
@@ -104,10 +142,10 @@ class BundleController extends Controller
     {
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
-            'sku' => ['sometimes', 'string', 'max:100', \Illuminate\Validation\Rule::unique('products', 'sku')->ignore($bundle->product_id)],
+            'sku' => ['sometimes', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($bundle->product_id)],
             'category_id' => 'sometimes|exists:categories,id',
             'components' => 'sometimes|array|min:1',
-            'components.*.product_id' => 'required|exists:products,id',
+            'components.*.product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
             'components.*.quantity' => 'required|numeric|min:0.01',
         ]);
 
@@ -115,7 +153,8 @@ class BundleController extends Controller
             $this->rejectBundleComponents($validated['components'], (int) $bundle->product_id);
         }
 
-        return DB::transaction(function () use ($validated, $bundle) {
+        try {
+            return DB::transaction(function () use ($validated, $bundle) {
             if (isset($validated['name'])) {
                 $bundle->update(['name' => $validated['name']]);
                 $bundle->product->update(['name' => $validated['name']]);
@@ -151,7 +190,12 @@ class BundleController extends Controller
             }
 
             return response()->json($bundle->load(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand']));
-        });
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            return $this->failed($e, 'Mengubah paket bundling', ['bundle_id' => $bundle->id, 'input' => $validated]);
+        }
     }
 
     /**
@@ -159,11 +203,15 @@ class BundleController extends Controller
      */
     public function destroy(Bundle $bundle): JsonResponse
     {
-        DB::transaction(function () use ($bundle) {
-            $bundle->components()->delete();
-            $bundle->product()->delete(); // soft delete
-            $bundle->delete();
-        });
+        try {
+            DB::transaction(function () use ($bundle) {
+                $bundle->components()->delete();
+                $bundle->product()->delete(); // soft delete
+                $bundle->delete();
+            });
+        } catch (\Throwable $e) {
+            return $this->failed($e, 'Menghapus paket bundling', ['bundle_id' => $bundle->id]);
+        }
 
         return response()->json(['message' => 'Paket bundling berhasil dihapus.']);
     }

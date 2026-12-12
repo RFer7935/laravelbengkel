@@ -303,7 +303,7 @@
                     </div>
 
                     <!-- Cart Item List -->
-                    <div id="cart-items-container" class="space-y-4 max-h-80 overflow-y-auto mb-6 pr-1">
+                    <div id="cart-items-container" class="space-y-4 mb-6">
                         <!-- Populated dynamically -->
                     </div>
 
