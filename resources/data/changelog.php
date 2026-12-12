@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.24',
+        'date' => '2026-12-12',
+        'items' => [
+            'Simpan Paket Bundling tidak lagi gagal "Server Error" bila satuan bawaan tidak ada; satuan paket otomatis PCS (atau satuan komponen). Bila tetap gagal, layar menampilkan alasan sebenarnya.',
+            'Keranjang belanja di kasir memanjang mengikuti jumlah barang, tidak lagi kotak kecil yang harus digulir.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.23',
         'date' => '2026-12-12',
         'items' => [
