@@ -24,7 +24,7 @@
                 <label class="text-[10px] font-bold text-slate-400 uppercase">Sampai
                     <input type="date" id="f-to" class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700"></label>
                 <label class="text-[10px] font-bold text-slate-400 uppercase">Supplier
-                    <select id="f-supplier" class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700 max-w-[180px]"><option value="">Semua</option></select></label>
+                    <select id="f-supplier" data-searchable class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700 max-w-[180px]"><option value="">Semua</option></select></label>
                 <label class="text-[10px] font-bold text-slate-400 uppercase">Produk / No. Bon
                     <input type="search" id="f-q" placeholder="Cari..." class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700"></label>
                 <button type="button" id="btn-filter" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold">Terapkan</button>

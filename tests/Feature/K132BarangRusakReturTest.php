@@ -150,7 +150,7 @@ class K132BarangRusakReturTest extends TestCase
         $d->refresh();
         $this->assertSame(DamagedItem::RETURNED, $d->status);
         $this->assertEquals($this->supplier->id, $d->resolved_supplier_id);
-        $this->assertEqualsWithDelta(-50000, $this->net('2-1101') - $utang, 0.001); // utang usaha didebit
+        $this->assertEqualsWithDelta(50000, $this->net('2-1101') - $utang, 0.001); // utang usaha didebit (net = debit - kredit)
         $this->assertEqualsWithDelta(0, $this->net('1-2050'), 0.001);
         $this->assertEqualsWithDelta(0, $this->net('6-4003'), 0.001);
         $this->assertEquals($before, StockBatch::where('product_id', $a->id)->value('quantity_remaining'));
