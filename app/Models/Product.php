@@ -22,7 +22,7 @@ class Product extends Model
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
-        'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path',
+        'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path', 'rack_image_path',
         'hpp_method', 'is_sellable', 'het_price', 'owner_entity_id',
     ];
 
@@ -78,7 +78,7 @@ class Product extends Model
         return $fromBon ?: Entity::where('code', 'MSY')->value('id');
     }
 
-    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'stock_breakdown', 'is_bundle'];
+    protected $appends = ['formatted_price_tiers', 'total_stock', 'price_code', 'hpp', 'image_url', 'rack_image_url', 'stock_breakdown', 'is_bundle'];
 
     /**
      * K31: list endpoints preload entities, global conversion rules, units and
@@ -193,7 +193,7 @@ class Product extends Model
                 'base_unit'   => $baseUnitName,
                 'conversions' => $conversionEntries,
                 'rack_code'   => $rack?->code,
-                'image_url'   => $rack?->image_url,
+                'image_url'   => $rack ? ($this->rack_image_url ?? $rack->image_url) : null, // K134: foto rak milik produk menimpa foto rak
             ];
         }
         return $result;
@@ -351,17 +351,25 @@ class Product extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (!$this->image_path) {
+        return static::mediaUrl($this->image_path);
+    }
+
+    /** K134: foto rak milik produk (kolom products.rack_image_path); null = pakai foto rak. */
+    public function getRackImageUrlAttribute(): ?string
+    {
+        return static::mediaUrl($this->rack_image_path);
+    }
+
+    private static function mediaUrl(?string $path): ?string
+    {
+        if (!$path) {
             return null;
         }
-        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
-            return $this->image_path;
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
         }
-        $path = $this->image_path;
-        $path = ltrim($path, '/');
-        $path = preg_replace('#^storage/#', '', $path);
 
-        return url('/media/' . $path);
+        return url('/media/' . preg_replace('#^storage/#', '', ltrim($path, '/')));
     }
 
 
