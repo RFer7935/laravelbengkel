@@ -39,7 +39,7 @@ class RackLocationController extends Controller
             'description' => 'nullable|string|max:500',
             'entity_id' => 'nullable|exists:entities,id',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'image_path' => 'nullable|string|max:500',
+            'image_path' => 'nullable|url:http,https|max:500', // K137: link foto (unggahan menimpa)
         ]);
 
         if ($request->hasFile('image')) {
@@ -70,7 +70,7 @@ class RackLocationController extends Controller
             'description' => 'nullable|string|max:500',
             'entity_id' => 'nullable|exists:entities,id',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'image_path' => 'nullable|string|max:500',
+            'image_path' => 'nullable|url:http,https|max:500', // K137: link foto (unggahan menimpa)
         ]);
 
         if ($request->hasFile('image')) {

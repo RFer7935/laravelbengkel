@@ -705,6 +705,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return th.length ? `<span class="flex flex-wrap gap-1 min-w-0">${th.join('')}</span>` : null;
     }
 
+    // K137: link produk (kolom products.link_url); hanya http(s), dibuka di tab baru, kosong = tak tampil.
+    function productLinkHtml(p, cls) {
+        const u = String((p && p.link_url) || '');
+        if (!/^https?:\/\//i.test(u)) return '';
+        return `<a href="${u.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="${cls}">Link</a>`;
+    }
+
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
@@ -716,7 +723,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
-                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline ml-2')}</td>
             </tr>`;
         }).join('');
         return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
@@ -811,6 +818,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
                 ${CAN_STOCK_CARD && isStocked(p) ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
                 ${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
+                ${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer')}
             </div>
         </div>`;
     }
@@ -1400,8 +1408,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             return `${qty} ${unit}`;
         }
         const parts = conversions.map(c => {
-            let s = `${c.qty} ${c.unit}`;
-            if (c.remainder > 0) s += ` + ${c.remainder} ${unit}`;
+            // K137: qty/sisa dihitung dari angka yang tampil + faktor (baris TOTAL memakai konversi gudang pertama = "0 DUS").
+            const f = parseFloat(c.factor) || 0;
+            const q = parseFloat(qty) || 0;
+            const n = f > 0 ? (q >= f ? Math.floor(q / f) : 0) : c.qty;
+            const rem = f > 0 ? Math.round((q % f) * 1e6) / 1e6 : c.remainder;
+            let s = `${n} ${c.unit}`;
+            if (rem > 0) s += ` + ${rem} ${unit}`;
             return s;
         }).filter(s => s).join(', ');
         return `${qty} ${unit}` + (parts ? ` (${parts})` : '');

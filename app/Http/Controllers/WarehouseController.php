@@ -2433,6 +2433,7 @@ class WarehouseController extends Controller
                 'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
                 'rack_image'       => $p->rack_image_url ?? $p->rackLocation?->image_url,
+                'link_url'         => $p->link_url,
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
                 'het_price'        => (float) ($p->het_price ?? 0),
@@ -3331,6 +3332,9 @@ class WarehouseController extends Controller
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
                     $product->keywords      = $first['kata_kunci'];
+                    if (($first['link_url'] ?? null) !== null) {
+                        $product->link_url  = $first['link_url']; // K137: kolom kosong tidak menghapus link lama
+                    }
                     $product->base_unit_id  = $product->base_unit_id ?? $baseUnitId;
                     if ($rackLocationId) {
                         $product->rack_location_id = $rackLocationId;
@@ -3351,6 +3355,7 @@ class WarehouseController extends Controller
                         'is_sellable'        => $first['is_sellable'],
                         'is_flagged_for_alert' => true,
                         'keywords'           => $first['kata_kunci'],
+                        'link_url'           => $first['link_url'] ?? null,
                         'base_unit_id'       => $baseUnitId,
                         'rack_location_id'   => $rackLocationId,
                     ]);
@@ -3846,6 +3851,7 @@ class WarehouseController extends Controller
                 'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
                 'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
                 'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
+                'link_url'          => $this->parseLinkUrl($this->val($row, $idx, 'link')),
                 'judul_item'        => trim((string) $this->val($row, $idx, 'judul_item')),
                 'barcode'           => trim((string) $this->val($row, $idx, 'barcode')),
                 'barcodes'          => $this->parseBarcodes($this->val($row, $idx, 'barcode')),
@@ -3928,9 +3934,9 @@ class WarehouseController extends Controller
         $headers = \App\Services\SaldoAwalExport::headers($codes);
         $barang = ['SKU-CONTOH-001', 'Busi Contoh', 'Sparepart', 'NGK', 'Barang', 'lifo', 5, 'Dijual', 'busi; spark plug', 'busi', 'Busi Contoh',
             '8991234567890;8991234567891', 'Pcs', ...array_map(fn($c) => "{$c}-A1", $codes),
-            15000, 25000, 25000, 22000, 21000, 20000, ...array_map(fn($c) => $c === $first ? 10 : '', $codes)];
+            15000, 25000, 25000, 22000, 21000, 20000, ...array_map(fn($c) => $c === $first ? 10 : '', $codes), 'https://contoh.com/busi'];
         $nonInv = ['', 'Ongkos Kirim Contoh', 'Sparepart', '', 'Non Inventaris', 'lifo', '', 'Dijual', '', '', '',
-            '', '', ...array_map(fn() => '', $codes), '', '', 10000, '', '', '', ...array_map(fn() => '', $codes)];
+            '', '', ...array_map(fn() => '', $codes), '', '', 10000, '', '', '', ...array_map(fn() => '', $codes), ''];
         $rows = [$headers, $barang, $nonInv];
 
         if (strtolower((string) $request->query('format')) === 'csv') {
@@ -3963,6 +3969,7 @@ class WarehouseController extends Controller
             ['5. BARCODE lebih dari satu dipisah titik koma (;). PERSAMAAN (alias) dipisah koma atau titik koma.'],
             ['6. STATUS JUAL: Dijual (default) atau Tidak Dijual. STOK AWAL dipakai sekali untuk barang baru.'],
             ['7. Simpan sebagai .xlsx atau .csv lalu unggah di halaman Master Data > Import.'],
+            ['8. LINK (opsional): tautan http/https per produk (muncul di sebelah Kartu Stok). Kosong = link lama tidak diubah.'],
         ]);
         $help->getColumnDimension('A')->setWidth(110);
         $help->getStyle('A1')->getFont()->setBold(true);
@@ -4017,6 +4024,7 @@ class WarehouseController extends Controller
             'status_jual'     => ['STATUS JUAL', 'STATUS_JUAL', 'STATUS'],
             'persamaan'       => ['PERSAMAAN', 'ALIAS', 'ALIAS PRODUK'],
             'kata_kunci'      => ['KATA KUNCI', 'KATA_KUNCI', 'KEYWORD'],
+            'link'            => ['LINK', 'LINK PRODUK', 'URL'],
             'judul_item'      => ['JUDUL ITEM', 'JUDUL', 'TITLE'],
             'barcode'         => ['BARCODE'],
             'kemasan'         => ['KEMASAN', 'PACKAGING', 'PACK'],
@@ -4028,6 +4036,14 @@ class WarehouseController extends Controller
             'harga_dealer'    => ['HARGA DEALER', 'HARGA DEALER (T4)', 'DEALER'],
             'harga_bengkel'   => ['HARGA BENGKEL', 'HARGA BENGKEL (T2)', 'HARGA SESAMA BENGKEL', 'BENGKEL'],
         ];
+    }
+
+    /** K137: link produk dari Excel; hanya http(s) yang diterima, selain itu diabaikan. */
+    private function parseLinkUrl(string $v): ?string
+    {
+        $v = trim($v);
+
+        return $v !== '' && mb_strlen($v) <= 1000 && preg_match('#^https?://\S+$#i', $v) ? $v : null;
     }
 
     /** Get cell value at row by canonical key. */

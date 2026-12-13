@@ -22,7 +22,7 @@ class Product extends Model
         'product_type',
         'price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4',
         'min_stock_threshold', 'is_flagged_for_alert', 'is_tax_exempt',
-        'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path', 'rack_image_path',
+        'is_original', 'hpp_encrypted', 'notes', 'specification', 'keywords', 'search_text', 'image_path', 'rack_image_path', 'link_url',
         'hpp_method', 'is_sellable', 'het_price', 'owner_entity_id',
     ];
 

@@ -20,7 +20,7 @@ class SaldoAwalExport
             'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
             'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
             'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
-            ...array_map(fn($c) => "STOK AWAL {$c}", $codes)];
+            ...array_map(fn($c) => "STOK AWAL {$c}", $codes), 'LINK'];
     }
 
     /** @param array<string,int> $warehouses kode gudang (huruf besar) => id, hanya gudang aktif */
@@ -89,6 +89,7 @@ class SaldoAwalExport
                         if ($first) { // kolom tingkat produk dibaca importer dari baris pertama saja
                             $c[$col['PERSAMAAN']] = $p->aliases->pluck('alias')->implode('; ') ?: null;
                             $c[$col['KATA KUNCI']] = $p->keywords;
+                            $c[$col['LINK']] = $p->link_url;
                             if ($modal > 0) $c[$col['HARGA MODAL']] = $modal;
                             if ($p->het_price !== null) $c[$col['HARGA HET']] = (float) $p->het_price;
                             foreach ($p->racks as $pr) {
