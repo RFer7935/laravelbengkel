@@ -228,11 +228,12 @@
                                         <th class="px-2 py-1.5 min-w-0 whitespace-nowrap" data-field="code" data-type="text">Kode</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="entity_id" data-type="select" data-options="entities">Gudang</th>
                                         <th class="px-2 py-2 text-center min-w-[100px]" data-field="description" data-type="text">Deskripsi & Foto</th>
+                                        <th class="px-2 py-2 text-center" data-readonly>Link</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-rak-body">
-                                    <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="5" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                             </div>
@@ -434,6 +435,10 @@
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
                                     <input type="number" data-rupiah id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Produk (opsional)</label>
+                                    <input type="url" id="prod-link" maxlength="1000" placeholder="https://... (tampil sebagai tombol Link di sebelah Kartu Stok)" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
                                 </div>
                             </div>
                         </div>
@@ -881,6 +886,10 @@
                     </div>
                     <input type="file" id="edit-rack-image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Link Foto (Opsional)</label>
+                    <input type="url" id="edit-rack-link" maxlength="500" placeholder="https://... (dipakai bila tidak ada file diunggah)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeRackEditModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
                     <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Perubahan</button>
@@ -1004,6 +1013,10 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Foto Rak (Opsional)</label>
                     <input type="file" id="add-rack-image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Link Foto (Opsional)</label>
+                    <input type="url" id="add-rack-link" maxlength="500" placeholder="https://... (dipakai bila tidak ada file diunggah)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeRackAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -1684,6 +1697,10 @@
                         ? `<button onclick="openImagePreviewModal('${item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '')}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`
                         : '<span class="text-slate-400 text-xs">–</span>';
                     const descText = item.description || '-';
+                    // K137: kolom Link = foto rak yang berupa tautan http(s); unggahan tidak punya link.
+                    const rackLink = /^https?:\/\//i.test(item.image_path || '')
+                        ? `<a href="${escapeHtmlProduct(item.image_path)}" target="_blank" rel="noopener noreferrer" class="text-sky-600 hover:underline text-xs font-semibold">Buka</a>`
+                        : '<span class="text-slate-400 text-xs">–</span>';
                     return `<tr data-id="${id}">
                         <td data-field="code" data-value="${item.code || ''}" class="min-w-0 whitespace-nowrap">${item.code || '-'}</td>
                         <td data-field="entity_id" data-value="${item.entity?.id ?? item.entity_id ?? ''}" class="min-w-0 truncate">${entityName}</td>
@@ -1693,6 +1710,7 @@
                                 <div class="text-slate-400 mt-0.5">${photoBtn}</div>
                             </div>
                         </td>
+                        <td class="px-2 py-2 text-center">${rackLink}</td>
                         <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openRackEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteLookup('list-rak', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>` : ''}</div></td>
                     </tr>`;
                 } else if (tableId === 'table-supplier') {
@@ -2138,6 +2156,9 @@
             }
 
             document.getElementById('edit-rack-image').value = '';
+            const linkEl = document.getElementById('edit-rack-link');
+            linkEl.value = /^https?:\/\//i.test(rack.image_path || '') ? rack.image_path : '';
+            linkEl.dataset.initial = linkEl.value;
             document.getElementById('rack-edit-modal').classList.remove('hidden');
         }
 
@@ -2165,6 +2186,11 @@
             if (entityId) formData.append('entity_id', entityId);
             if (fileInput && fileInput.files[0]) {
                 formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
+            } else {
+                // K137: link hanya dikirim bila berubah, agar foto unggahan lama tak terhapus
+                const linkEl = document.getElementById('edit-rack-link');
+                const link = linkEl.value.trim();
+                if (link !== (linkEl.dataset.initial || '')) formData.append('image_path', link);
             }
 
             try {
@@ -2235,6 +2261,7 @@
             document.getElementById('add-rack-code').value = '';
             document.getElementById('add-rack-desc').value = '';
             document.getElementById('add-rack-image').value = '';
+            document.getElementById('add-rack-link').value = '';
 
             const select = document.getElementById('add-rack-entity');
             try {
@@ -2271,6 +2298,8 @@
             if (entityId) formData.append('entity_id', entityId);
             if (fileInput && fileInput.files[0]) {
                 formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
+            } else if (document.getElementById('add-rack-link').value.trim()) {
+                formData.append('image_path', document.getElementById('add-rack-link').value.trim());
             }
 
             try {
@@ -2855,6 +2884,17 @@
                     return 'Faktor konversi harus lebih dari 0.';
                 }
             }
+            // K137: aturan yang menyentuh satuan dasar tapi menjadikannya satuan TERBESAR (mis. dasar PAK, 1 PAK = 2 PCS) tidak pernah tampil di kasir/stok.
+            const baseId = document.getElementById('prod-unit').value;
+            for (const r of rows) {
+                const f = parseFloat(r.conversion_factor);
+                const small = r.from_unit_id === baseId ? f > 1 : (r.to_unit_id === baseId ? f < 1 : false);
+                if (small) {
+                    const nm = id => (units.find(u => String(u.id) === String(id)) || {}).name || '?';
+                    const other = r.from_unit_id === baseId ? r.to_unit_id : r.from_unit_id;
+                    return `Satuan dasar produk adalah ${nm(baseId)}, tetapi ${nm(other)} lebih kecil dari satuan dasar sehingga tidak akan tampil di kasir. Pilih satuan dasar yang TERKECIL (mis. PCS) lalu isi konversi satuan besar (mis. 1 PAK = 2 PCS).`;
+                }
+            }
             const seen = new Set();
             for (const r of rows) {
                 const key = r.from_unit_id + '-' + r.to_unit_id;
@@ -3011,6 +3051,7 @@
             document.getElementById('prod-t3').value = p.price_tier_3 ? Math.round(parseFloat(p.price_tier_3)) : '';
             document.getElementById('prod-t4').value = p.price_tier_4 ? Math.round(parseFloat(p.price_tier_4)) : '';
             document.getElementById('prod-het').value = p.het_price ? Math.round(parseFloat(p.het_price)) : '';
+            document.getElementById('prod-link').value = p.link_url || '';
 
             resetUnitConversionRows();
             (p.unit_conversions || []).forEach(uc => {
@@ -3085,6 +3126,7 @@
                 price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong
                 price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                 het_price: document.getElementById('prod-het').value === '' ? null : parseFloat(document.getElementById('prod-het').value),
+                link_url: document.getElementById('prod-link').value.trim() || null, // K137
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: (isAlertFlagged && !isJasa) ? '1' : '0',
                 specification: specification || null,

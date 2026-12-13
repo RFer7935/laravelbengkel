@@ -998,6 +998,7 @@
                     buyPrice: 0, // dipakai hitungan lain; modal tampilan ada di `modal`
                     modal: (p.hpp !== undefined && p.hpp !== null && p.hpp !== '') ? (parseFloat(p.hpp) || 0) : null, // K74: Harga Modal asli (kasir berhak)
                     t1: parseFloat(p.price_tier_1) || 0,
+                    linkUrl: /^https?:\/\//i.test(p.link_url || '') ? p.link_url : '', // K137: link produk (sebelah Kartu Stok)
                     t2: parseFloat(p.price_tier_2) || 0,
                     t3: parseFloat(p.price_tier_3) || 0,
                     t4: parseFloat(p.price_tier_4) || 0,
@@ -3140,7 +3141,7 @@
         // K96b: tombol Detail / Riwayat / Kartu Stok di kartu & baris daftar; tidak boleh menambah ke keranjang.
         function catalogActionsHtml(p, cls) {
             const b = (fn, label, color) => `<button type="button" onclick="event.stopPropagation();${fn}(${p.id})" onkeydown="if(event.key!=='Escape')event.stopPropagation()" class="text-[10px] font-bold ${color} px-3 py-1.5 rounded-lg transition-all cursor-pointer">${label}</button>`;
-            return `<span class="${cls}">${b('openPosDetail', 'Detail', 'text-emerald-700 hover:bg-emerald-50')}${CAN_STOCK_CARD ? b('openPosRiwayat', 'Riwayat', 'text-violet-700 hover:bg-violet-50') + b('openPosKartuStok', 'Kartu Stok', 'text-sky-700 hover:bg-sky-50') : ''}</span>`;
+            return `<span class="${cls}">${b('openPosDetail', 'Detail', 'text-emerald-700 hover:bg-emerald-50')}${CAN_STOCK_CARD ? b('openPosRiwayat', 'Riwayat', 'text-violet-700 hover:bg-violet-50') + b('openPosKartuStok', 'Kartu Stok', 'text-sky-700 hover:bg-sky-50') : ''}${p.linkUrl ? `<a href="${escHtml(p.linkUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" onkeydown="if(event.key!=='Escape')event.stopPropagation()" class="text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Link</a>` : ''}</span>`;
         }
         function catalogCardHtml(p, isOutOfStock) {
             const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";

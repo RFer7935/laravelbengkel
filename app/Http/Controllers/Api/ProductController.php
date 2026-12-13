@@ -190,6 +190,7 @@ class ProductController extends Controller
             'image_path' => 'nullable|string|max:500',
             'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
             'rack_image_path' => 'nullable|string|max:500',
+            'link_url' => 'nullable|url:http,https|max:1000', // K137: tautan per produk
             'remove_rack_image' => 'nullable|boolean',
             'barcodes' => 'nullable|array',
             // barcode unik (global, tabel product_barcodes) + tak boleh dobel dalam satu submit.
@@ -405,6 +406,7 @@ class ProductController extends Controller
             'image_path' => 'nullable|string|max:500',
             'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
             'rack_image_path' => 'nullable|string|max:500',
+            'link_url' => 'nullable|url:http,https|max:1000', // K137: tautan per produk
             'remove_rack_image' => 'nullable|boolean',
             'barcodes' => 'nullable|array',
             // barcode unik; barcode milik produk yang sama diabaikan (tidak dianggap bentrok).
