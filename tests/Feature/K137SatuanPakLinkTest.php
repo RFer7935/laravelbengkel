@@ -129,7 +129,7 @@ class K137SatuanPakLinkTest extends K96bPosUnitTest
         $this->assertStringContainsString('rel="noopener noreferrer"', $pos);
         $this->assertStringContainsString('p.linkUrl ?', $pos);
         $wh = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
-        $this->assertSame(2, substr_count($wh, 'productLinkHtml(p, '));
+        $this->assertSame(3, substr_count($wh, 'productLinkHtml(p, ')); // definisi + daftar + kartu
     }
 
     public function test_link_column_in_saldo_awal_export_headers_and_import_template(): void
