@@ -273,6 +273,30 @@ class SaleController extends Controller
     }
 
     /**
+     * K133: nota sebagai PDF (tombol "Simpan PDF" di Preview Nota POS) untuk dikirim ke konsumen.
+     * Isi sama dengan pratinjau layar; tanpa HPP/batch (hanya kolom tampilan yang dibaca view).
+     */
+    public function pdf(Sale $sale)
+    {
+        $sale->load(['customer', 'cashier', 'items.product.barcodes']);
+
+        $outstanding = $sale->bon_status !== 'lunas'
+            ? (float) $this->paymentJournalService->outstandingFor($sale)['outstanding']
+            : null;
+
+        $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) ($sale->invoice_number ?: $sale->id));
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('exports.sale-receipt-pdf', [
+            'sale' => $sale,
+            'cfg' => \App\Support\ReceiptSettings::all(),
+            'outstanding' => $outstanding,
+        ])->setPaper('a5', 'portrait')
+            ->setOption('isRemoteEnabled', false)
+            ->setOption('defaultFont', 'sans-serif')
+            ->download($name . '.pdf');
+    }
+
+    /**
      * K92i: pratinjau bon read-only untuk Kartu Stok (gudang tidak punya akses POS).
      * Hanya kolom tampilan; tanpa HPP/modal, batch, atau data kontak pelanggan.
      */

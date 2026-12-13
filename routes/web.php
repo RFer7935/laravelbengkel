@@ -401,6 +401,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     Route::middleware('role:permission:module_pos,permission:module_antrean,permission:module_dashboard_kasir')->group(function () {
         Route::get('sales', [\App\Http\Controllers\Api\SaleController::class, 'index']);
         Route::get('sales/{sale}', [\App\Http\Controllers\Api\SaleController::class, 'show']);
+        Route::get('sales/{sale}/pdf', [\App\Http\Controllers\Api\SaleController::class, 'pdf']); // K133
     });
     // K96b: Kartu Stok / Riwayat produk di modal POS (read-only; kasir tidak punya akses /api/warehouse)
     Route::get('pos/stock-card', [\App\Http\Controllers\Api\SaleController::class, 'stockCard'])->middleware(['role:permission:module_pos', 'role:permission:lihat_kartu_stok']); // K100c
