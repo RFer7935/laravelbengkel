@@ -88,6 +88,10 @@ class ProductController extends Controller
             $query->orderBy(\App\Models\Category::select('name')->whereColumn('categories.id', 'products.category_id'), $dir);
         } elseif ($sort === 'brand') {
             $query->orderBy(\App\Models\Brand::select('name')->whereColumn('brands.id', 'products.brand_id'), $dir);
+        } elseif ($sort === 'barcode') {
+            // K134: barcode pertama (id terkecil) tiap produk; kosong selalu di akhir.
+            $first = "NULLIF((SELECT pb.barcode FROM product_barcodes pb WHERE pb.product_id = products.id ORDER BY pb.id LIMIT 1), '')";
+            $query->orderByRaw("$first IS NULL")->orderByRaw("$first $dir");
         } elseif (in_array($sort, self::SORTABLE, true)) {
             $query->orderBy($sort, $dir);
         }
@@ -184,6 +188,9 @@ class ProductController extends Controller
             'specification' => 'nullable|string|max:65535',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
+            'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
+            'rack_image_path' => 'nullable|string|max:500',
+            'remove_rack_image' => 'nullable|boolean',
             'barcodes' => 'nullable|array',
             // barcode unik (global, tabel product_barcodes) + tak boleh dobel dalam satu submit.
             'barcodes.*' => ['string', 'max:255', 'distinct:ignore_case', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')],
@@ -201,6 +208,11 @@ class ProductController extends Controller
             $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
             $validated['image_path'] = '/storage/' . $path;
         }
+        if ($request->hasFile('rack_image')) {
+            $validated['rack_image_path'] = '/storage/' . \App\Services\ImageUploadService::uploadAsWebp($request->file('rack_image'), 'products');
+        } elseif ($request->boolean('remove_rack_image')) {
+            $validated['rack_image_path'] = null;
+        }
 
         $barcodes = $validated['barcodes'] ?? [];
         $aliases = $validated['aliases'] ?? [];
@@ -210,7 +222,7 @@ class ProductController extends Controller
         $isOriginal = $validated['is_original'] ?? false;
 
         $racks = $validated['racks'] ?? null;
-        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image']);
+        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['rack_image'], $validated['remove_rack_image']);
 
         $validated['hpp_method'] = $validated['hpp_method'] ?? 'lifo';
         // K98a: pemilik NPWP hanya berarti untuk Non-Inventaris; kosong = bon masuk terakhir, lalu MSY.
@@ -391,6 +403,9 @@ class ProductController extends Controller
             'keywords' => 'sometimes|nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
+            'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
+            'rack_image_path' => 'nullable|string|max:500',
+            'remove_rack_image' => 'nullable|boolean',
             'barcodes' => 'nullable|array',
             // barcode unik; barcode milik produk yang sama diabaikan (tidak dianggap bentrok).
             'barcodes.*' => ['string', 'max:255', 'distinct:ignore_case', \Illuminate\Validation\Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id')],
@@ -407,6 +422,11 @@ class ProductController extends Controller
         if ($request->hasFile('image')) {
             $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
             $validated['image_path'] = '/storage/' . $path;
+        }
+        if ($request->hasFile('rack_image')) {
+            $validated['rack_image_path'] = '/storage/' . \App\Services\ImageUploadService::uploadAsWebp($request->file('rack_image'), 'products');
+        } elseif ($request->boolean('remove_rack_image')) {
+            $validated['rack_image_path'] = null;
         }
 
         $barcodes = $validated['barcodes'] ?? null;
@@ -428,7 +448,7 @@ class ProductController extends Controller
             $racks = [['warehouse_id' => (int) $activeWh, 'rack_location_id' => $validated['active_rack_location_id']]];
         }
         unset($validated['active_rack_location_id']);
-        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['title']);
+        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['rack_image'], $validated['remove_rack_image'], $validated['title']);
 
         if ($unitConversions !== null) {
             $this->assertNoConversionDuplicatesOrCycles($unitConversions);

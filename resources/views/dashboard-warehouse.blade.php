@@ -690,14 +690,15 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function stockChipsHtml(p) {
         return productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => {
             const rack = c.rack && c.rack !== '-' ? c.rack : '&ndash;';
-            return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;
+            return `<span class="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${c.name}:</span> ${c.qty} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;
         }).join('');
     }
 
     // K81: foto rak per gudang (bukan foto produk); klik membuka pratinjau. Tanpa foto di gudang mana pun -> satu ikon kosong.
     function rackThumbsHtml(p) {
         const q = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        const th = (p.stock_breakdown || []).filter(b => b.image_url).map(b => {
+        const seen = new Set(); // K134: foto rak milik produk sama di tiap gudang -> satu miniatur saja
+        const th = (p.stock_breakdown || []).filter(b => b.image_url && !seen.has(b.image_url) && seen.add(b.image_url)).map(b => {
             const act = activeWarehouseId != null && String(b.warehouse_id) === String(activeWarehouseId);
             return `<img src="${q(b.image_url)}" data-src="${q(b.image_url)}" data-t="${q('Foto Rak (' + b.entity_name + ' - ' + (b.rack_code || '-') + ')')}" class="w-8 h-8 shrink-0 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity ${act ? 'ring-2 ring-emerald-500' : ''}" onerror="rackImgFallback(this)" onclick="event.stopPropagation();openImagePreviewModal(this.dataset.src, this.dataset.t, event)" title="${q(b.entity_name + ' - Rak ' + (b.rack_code || '-'))}">`;
         });
@@ -711,7 +712,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
-                <td class="px-3 py-2">${isStocked(p) ? `<div class="flex flex-wrap gap-1">${stockChipsHtml(p)}${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
+                <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>

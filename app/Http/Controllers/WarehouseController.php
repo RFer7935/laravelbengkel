@@ -2432,7 +2432,7 @@ class WarehouseController extends Controller
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
                 'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',
-                'rack_image'       => $p->rackLocation?->image_url,
+                'rack_image'       => $p->rack_image_url ?? $p->rackLocation?->image_url,
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
                 'het_price'        => (float) ($p->het_price ?? 0),

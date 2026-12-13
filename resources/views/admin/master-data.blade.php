@@ -454,6 +454,17 @@
                             </div>
                         </div>
 
+                        <!-- K134: foto rak milik produk; kosong = pakai foto rak -->
+                        <div class="border-t border-slate-100 pt-4">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Foto Rak Produk</label>
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <img id="prod-rack-image-preview" src="" alt="" class="hidden w-16 h-16 object-cover rounded-lg border border-slate-200">
+                                <input type="file" id="prod-rack-image" accept="image/*" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                                <label id="prod-rack-image-remove-wrap" class="hidden items-center gap-1.5 text-xs text-rose-600 cursor-pointer"><input type="checkbox" id="prod-rack-image-remove" class="w-3.5 h-3.5"> Hapus foto rak produk</label>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-1">Bila diisi, foto ini yang tampil di daftar gudang menggantikan foto rak. Bila kosong, dipakai foto rak biasa.</p>
+                        </div>
+
                         <!-- Form Actions -->
                         <div class="flex justify-end gap-3 border-t border-slate-100 pt-6">
                             <button type="button" onclick="toggleProductForm()" class="px-5 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 transition-all cursor-pointer">
@@ -531,6 +542,8 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="product-filter-category" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
                     <select id="product-filter-brand" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
+                    <!-- K134: urut barcode untuk tampilan Tabel maupun Gambar -->
+                    <select id="product-sort-barcode" onchange="setProductBarcodeSort(this.value)" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Urutan: Nama</option><option value="asc">Barcode A-Z</option><option value="desc">Barcode Z-A</option></select>
                     <button type="button" onclick="resetProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Reset filter &amp; urutan</button>
                 </div>
 
@@ -545,7 +558,7 @@
                                     <!-- 1. Kode Item: SKU — ProductController::update() menerima field sku -> inline-edit -->
                                     <th class="px-4 py-3 font-mono" data-field="sku" data-sort="sku" data-type="text">Kode Item</th>
                                     <!-- 2. Barcode: diterima update() lewat field string barcode -> di-merge ke barcodes[] -> inline-edit -->
-                                    <th class="px-4 py-3 font-mono" data-field="barcode" data-type="text">Barcode</th>
+                                    <th class="px-4 py-3 font-mono" data-field="barcode" data-sort="barcode" data-type="text">Barcode</th>
                                     <!-- 3. Nama Item -->
                                     <th class="px-4 py-3 min-w-[180px]" data-field="name" data-sort="name" data-type="text">Nama Item</th>
                                      <!-- 4. Judul Item: dari varian (product_details.title).
@@ -1326,7 +1339,15 @@
             if (productSort.sort) { p.set('sort', productSort.sort); p.set('dir', productSort.dir); }
             return p.toString();
         }
+        function setProductBarcodeSort(dir) {
+            productSort = dir ? { sort: 'barcode', dir } : { sort: '', dir: 'asc' };
+            paintProductSort();
+            productPage = 1;
+            loadProducts();
+        }
         function paintProductSort() {
+            const sel = document.getElementById('product-sort-barcode');
+            if (sel) sel.value = productSort.sort === 'barcode' ? productSort.dir : '';
             document.querySelectorAll('#product-view-table th[data-sort]').forEach(th => {
                 th.classList.toggle('sort-asc', th.dataset.sort === productSort.sort && productSort.dir === 'asc');
                 th.classList.toggle('sort-desc', th.dataset.sort === productSort.sort && productSort.dir === 'desc');
@@ -1524,6 +1545,15 @@
             }
         }
 
+        // K134: pratinjau foto rak milik produk di form (kosong untuk produk baru).
+        function paintProductRackImage(url) {
+            const img = document.getElementById('prod-rack-image-preview');
+            img.src = url || '';
+            img.classList.toggle('hidden', !url);
+            document.getElementById('prod-rack-image-remove-wrap').classList.toggle('hidden', !url);
+            document.getElementById('prod-rack-image-remove-wrap').classList.toggle('flex', !!url);
+            document.getElementById('prod-rack-image-remove').checked = false;
+        }
         function toggleProductForm() {
             editId = null;
             originalBarcodes = [];
@@ -1532,6 +1562,7 @@
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
             if (!card.classList.contains('hidden')) {
+                paintProductRackImage(null);
                 refreshRackOptions();
                 document.getElementById('prod-type').value = productType; // K100b: tipe awal = tab aktif
                 toggleProdType();
@@ -2865,7 +2896,7 @@
                 ? `<img src="${escapeHtml(p.image_url)}" alt="" class="w-16 h-16 object-cover rounded-lg border border-slate-200">`
                 : '';
 
-            duplicateSource = { id: p.id, name: p.name, imagePath: p.image_path || null, snapshot: JSON.stringify(collectProductPayload().body) };
+            duplicateSource = { id: p.id, name: p.name, imagePath: p.image_path || null, rackImagePath: p.rack_image_path || null, snapshot: JSON.stringify(collectProductPayload().body) };
             setProductFormTitle('Duplikasi Item: ' + (p.name || ''));
             showToast('Data item "' + (p.name || '') + '" disalin. Ubah minimal satu data (sku/barcode/nama) sebelum menyimpan.');
         }
@@ -2903,6 +2934,7 @@
             originalBarcodes = [];
             duplicateSource = null; // keluar dari mode duplikasi bila pernah aktif
             setProductFormTitle();
+            paintProductRackImage(p.rack_image_url);
 
             document.getElementById('prod-name').value = p.name || '';
             document.getElementById('prod-sku').value = p.sku || '';
@@ -3071,12 +3103,14 @@
             }
 
             const imageFile = document.getElementById('prod-image')?.files[0];
-            return { isEdit, name, barcodes, body, imageFile };
+            const rackImageFile = document.getElementById('prod-rack-image')?.files[0];
+            if (document.getElementById('prod-rack-image-remove')?.checked) body.remove_rack_image = 1;
+            return { isEdit, name, barcodes, body, imageFile, rackImageFile };
         }
 
         async function saveProduct(e) {
             e.preventDefault();
-            const { isEdit, name, barcodes, body, imageFile } = collectProductPayload();
+            const { isEdit, name, barcodes, body, imageFile, rackImageFile } = collectProductPayload();
 
             const unitConversions = body.unit_conversions;
             const ucError = validateUnitConversionRows(unitConversions);
@@ -3095,12 +3129,15 @@
             if (duplicateSource && !imageFile && duplicateSource.imagePath) {
                 body.image_path = duplicateSource.imagePath;
             }
+            if (duplicateSource && !rackImageFile && duplicateSource.rackImagePath) {
+                body.rack_image_path = duplicateSource.rackImagePath;
+            }
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
             const method = editId ? 'PUT' : 'POST';
 
             let fetchOpts;
-            if (imageFile) {
+            if (imageFile || rackImageFile) {
                 const fd = new FormData();
                 for (const [k, v] of Object.entries(body)) {
                     if (v !== undefined && v !== null) {
@@ -3117,14 +3154,16 @@
                         }
                     }
                 }
-                fd.append('image', imageFile);
+                if (imageFile) fd.append('image', imageFile);
+                if (rackImageFile) fd.append('rack_image', rackImageFile);
                 fd.append('_method', method);
                 // tanpa header ini server menolak dengan 419 (FormData tidak membawa token otomatis)
                 const uploadHeaders = { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' };
-                if (imageFile.size > 1.5 * 1024 * 1024) {
+                for (const [field, file] of [['image', imageFile], ['rack_image', rackImageFile]]) {
+                    if (!file || file.size <= 1.5 * 1024 * 1024) continue;
                     // foto HP besar: kecilkan di klien agar lolos batas 2 MB
                     try {
-                        const bmp = await createImageBitmap(imageFile);
+                        const bmp = await createImageBitmap(file);
                         const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
                         const cv = document.createElement('canvas');
                         cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
@@ -3132,7 +3171,7 @@
                         cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); // PNG transparan jangan jadi hitam
                         cx.drawImage(bmp, 0, 0, cv.width, cv.height);
                         const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
-                        if (blob) fd.set('image', blob, imageFile.name.replace(/\.\w+$/, '') + '.jpg');
+                        if (blob) fd.set(field, blob, file.name.replace(/\.\w+$/, '') + '.jpg');
                     } catch (_) { /* biarkan file asli; server yang menilai */ }
                 }
                 fetchOpts = { method: 'POST', headers: uploadHeaders, body: fd };
@@ -3154,7 +3193,7 @@
                 const err = await res.json().catch(() => ({}));
                 if (res.status === 419) showToast('Sesi berakhir, muat ulang halaman (F5) lalu simpan lagi.');
                 else if (res.status === 413) showToast('Foto terlalu besar. Maksimal 2 MB.');
-                else if (err.errors && err.errors.image) showToast('Foto maksimal 2 MB, format JPG/PNG/WEBP.');
+                else if (err.errors && (err.errors.image || err.errors.rack_image)) showToast('Foto maksimal 2 MB, format JPG/PNG/WEBP.');
                 else showToast(err.message || 'Gagal menyimpan produk.');
             }
         }
