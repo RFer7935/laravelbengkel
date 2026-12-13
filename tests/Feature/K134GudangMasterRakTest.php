@@ -44,6 +44,7 @@ class K134GudangMasterRakTest extends K26SellFromLocationTest
         $p = $this->product([$this->w1->id => 3]);
         $rack = RackLocation::create(['code' => 'RK-1', 'warehouse_id' => $this->w1->id, 'image_path' => '/storage/racks/rak.webp']);
         ProductRack::create(['product_id' => $p->id, 'warehouse_id' => $this->w1->id, 'rack_location_id' => $rack->id]);
+        $p->update(['rack_location_id' => $rack->id]); // kolom lama yang dibaca 'rack_image'
         $u = $this->user('super_admin', null);
         $row = fn () => collect($this->actingAs($u)->getJson('/api/warehouse/search-products?ids[]=' . $p->id)->assertOk()->json())->firstWhere('id', $p->id);
         $whRow = fn ($r) => collect($r['stock_breakdown'])->firstWhere('warehouse_id', $this->w1->id);
