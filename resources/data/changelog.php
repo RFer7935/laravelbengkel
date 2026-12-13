@@ -3,6 +3,19 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.27',
+        'date' => '2026-12-14',
+        'items' => [
+            'Preview Nota di kasir punya tombol "Simpan PDF" (juga setelah transaksi tersimpan) agar nota bisa dikirim ke konsumen; nama berkas = nomor invoice.',
+            'Tampilan daftar di kasir dirapikan seperti daftar gudang: muat di layar tanpa geser kanan-kiri, stok per gudang tampil satu baris per gudang.',
+            'Tampilan kasir di HP: keranjang belanja pindah ke atas katalog.',
+            'Daftar stok di Gudang: tiap gudang + rak selalu satu baris sendiri (3 baris tetap).',
+            'Data Master bisa diurutkan menurut barcode (A-Z / Z-A) di tampilan Tabel maupun Gambar.',
+            'Foto rak bisa ditempel per produk (form produk > Foto Rak Produk); bila kosong tetap memakai foto rak biasa.',
+            'Data Master: tombol "Ekspor untuk Saldo Awal" menghasilkan file template master berisi stok akhir per gudang dan harga modal rata-rata, siap diimpor lagi setelah Reset Data.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.26',
         'date' => '2026-12-13',
         'items' => [
