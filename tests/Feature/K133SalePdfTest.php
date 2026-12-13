@@ -97,4 +97,12 @@ class K133SalePdfTest extends TestCase
         $this->assertStringContainsString('Stok per Gudang', $list);
         $this->assertStringContainsString('flex-col', $list);
     }
+
+    public function test_cart_goes_above_catalog_on_mobile_only(): void
+    {
+        $html = $this->actingAs($this->kasir)->get('/pos-transaction')->assertOk()->getContent();
+        $this->assertStringContainsString('id="pos-cart-part" class="max-lg:order-first ', $html);
+        $this->assertStringNotContainsString('pos-cart-part" class="lg:order', $html); // desktop tidak berubah
+        $this->assertStringContainsString('py-12 max-lg:py-3', $html); // keranjang kosong ringkas di HP
+    }
 }

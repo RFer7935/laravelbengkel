@@ -19,10 +19,10 @@ class K98bPosMobileTest extends TestCase
         $kasir = User::factory()->create(['role_id' => Role::where('name', 'kasir')->first()->id]);
         $html = $this->actingAs($kasir)->get('/pos-transaction')->assertStatus(200)->getContent();
 
-        // urutan HP: pelanggan+pembayaran (1), katalog (2), keranjang (3)
+        // urutan HP: keranjang (paling atas, K133), pelanggan+pembayaran (1), katalog (2)
         $this->assertStringContainsString('id="pos-pay-part" class="max-lg:order-1', $html);
         $this->assertStringContainsString('xl:col-span-8 min-w-0 space-y-6 max-lg:order-2', $html);
-        $this->assertStringContainsString('id="pos-cart-part" class="max-lg:order-3', $html);
+        $this->assertStringContainsString('id="pos-cart-part" class="max-lg:order-first', $html);
         $this->assertStringContainsString('xl:col-span-4 min-w-0 space-y-6 max-lg:contents', $html);
         // kelas desktop tetap
         $this->assertStringContainsString('p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-12 gap-6 items-start', $html);
