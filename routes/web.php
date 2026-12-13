@@ -175,6 +175,7 @@ Route::middleware(['auth'])->group(function () {
             // pegawai has module_gudang but NOT module_master_data, so cannot access import routes
             Route::middleware('role:permission:module_master_data')->post('/import-excel', [\App\Http\Controllers\WarehouseController::class, 'importExcel']);
             Route::middleware('role:permission:module_master_data')->get('/import-template', [\App\Http\Controllers\WarehouseController::class, 'importTemplate'])->name('warehouse.import-template');
+            Route::middleware('role:permission:module_master_data')->get('/export-saldo-awal', [\App\Http\Controllers\WarehouseController::class, 'exportSaldoAwal'])->name('warehouse.export-saldo-awal');
             Route::middleware('role:permission:module_master_data')->post('/import-excel-preview', [\App\Http\Controllers\WarehouseController::class, 'previewExcel']);
             // D14: Resolve barcode clashes from import
             Route::middleware('role:permission:module_master_data')->post('/import-excel-clashes', [\App\Http\Controllers\WarehouseController::class, 'resolveBarcodeClashes']);

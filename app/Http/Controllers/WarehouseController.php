@@ -3925,11 +3925,7 @@ class WarehouseController extends Controller
     {
         $codes = array_keys($this->importWarehouses());
         $first = $codes[0] ?? null;
-        $headers = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP',
-            'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
-            'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
-            'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
-            ...array_map(fn($c) => "STOK AWAL {$c}", $codes)];
+        $headers = \App\Services\SaldoAwalExport::headers($codes);
         $barang = ['SKU-CONTOH-001', 'Busi Contoh', 'Sparepart', 'NGK', 'Barang', 'lifo', 5, 'Dijual', 'busi; spark plug', 'busi', 'Busi Contoh',
             '8991234567890;8991234567891', 'Pcs', ...array_map(fn($c) => "{$c}-A1", $codes),
             15000, 25000, 25000, 22000, 21000, 20000, ...array_map(fn($c) => $c === $first ? 10 : '', $codes)];
@@ -3975,6 +3971,16 @@ class WarehouseController extends Controller
         $path = tempnam(sys_get_temp_dir(), 'master_tpl_');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
         return response()->download($path, 'template_master_produk.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    /** K136: "Ekspor untuk Saldo Awal" — template master berisi stok akhir per gudang + modal rata-rata, siap diimpor setelah Reset Data. */
+    public function exportSaldoAwal()
+    {
+        @set_time_limit(0);
+        $path = (new \App\Services\SaldoAwalExport())->build(array_map(fn($w) => $w->id, $this->importWarehouses()));
+        return response()->download($path, 'saldo-awal-' . now()->format('Ymd-Hi') . '.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ])->deleteFileAfterSend(true);
     }
