@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.28',
+        'date' => '2026-12-14',
+        'items' => [
+            'Detail barang di Gudang: baris TOTAL kini menampilkan konversi yang benar (mis. 282 PCS (11 DUS + 18 PCS)), tidak lagi 0 DUS.',
+            'Satuan besar seperti PAK tampil di kasir bila satuan dasar produk adalah satuan terkecil (PCS) dan konversinya diisi 1 PAK = 2 PCS; form produk menolak konversi terbalik dengan pesan yang jelas.',
+            'Lokasi Rak: kolom Link dan isian "Link Foto" untuk foto rak berupa tautan.',
+            'Link per produk (form produk > Link Produk): tampil sebagai tombol Link di sebelah Kartu Stok di daftar Gudang dan kasir; ikut di template impor dan Ekspor untuk Saldo Awal.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.27',
         'date' => '2026-12-14',
         'items' => [
