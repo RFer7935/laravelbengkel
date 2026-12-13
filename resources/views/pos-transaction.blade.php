@@ -276,10 +276,10 @@
             <div class="xl:col-span-4 min-w-0 space-y-6 max-lg:contents">
                 
                 <!-- Shopping Cart Card -->
-                {{-- K98b: di bawah lg kartu keranjang "melebur" (contents); bagian keranjang tampil terakhir, pelanggan + pembayaran paling atas --}}
+                {{-- K98b/K133: di bawah lg kartu keranjang "melebur" (contents); HP: keranjang paling atas (K133), lalu pelanggan + pembayaran (K98b), katalog terakhir --}}
                 <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.02)] max-lg:contents">
-                    <div id="pos-cart-part" class="max-lg:order-3 max-lg:bg-white max-lg:border max-lg:border-slate-100 max-lg:rounded-3xl max-lg:p-6 max-lg:pb-0 max-lg:shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
-                    <div class="flex items-center justify-between mb-6">
+                    <div id="pos-cart-part" class="max-lg:order-first max-lg:bg-white max-lg:border max-lg:border-slate-100 max-lg:rounded-3xl max-lg:p-6 max-lg:pb-0 max-lg:shadow-[0_4px_20px_rgba(15,23,42,0.02)]">
+                    <div class="flex items-center justify-between mb-6 max-lg:mb-3">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-emerald-700">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.116 60.116 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
@@ -303,7 +303,7 @@
                     </div>
 
                     <!-- Cart Item List -->
-                    <div id="cart-items-container" class="space-y-4 mb-6">
+                    <div id="cart-items-container" class="space-y-4 mb-6 max-lg:mb-3">
                         <!-- Populated dynamically -->
                     </div>
 
@@ -740,6 +740,7 @@
             <div class="p-6 overflow-y-auto max-h-[60vh]" id="sale-preview-body"></div>
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
                 <button onclick="closeSalePreview()" class="px-4 py-2 max-lg:min-h-9 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl">Tutup</button>
+                <button id="sale-preview-pdf" onclick="savePreviewSalePdf()" class="px-4 py-2 max-lg:min-h-9 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl">Simpan PDF</button>
                 <button onclick="printPreviewSale()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Cetak</button>
             </div>
         </div>
@@ -2155,6 +2156,16 @@
         function printPreviewSale() {
             if (previewSaleId) printExistingSale(previewSaleId);
         }
+        // K133: unduh nota sebagai PDF (server: dompdf, nama berkas = nomor invoice) untuk dikirim ke konsumen.
+        function savePreviewSalePdf(id = previewSaleId) {
+            if (!id) return;
+            const a = document.createElement('a');
+            a.href = `/api/sales/${id}/pdf`;
+            a.download = '';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
 
         function printExistingSale(saleId, preOpenedWin) {
             fetch(`/api/sales/${saleId}`)
@@ -2198,6 +2209,9 @@
                 title: 'Transaksi tersimpan',
                 html: invoiceNumber ? `No. Invoice: <b>${invoiceNumber}</b>` : '',
                 showCancelButton: true,
+                showDenyButton: true, // K133: Simpan PDF nota (nama berkas = nomor invoice)
+                denyButtonText: 'Simpan PDF',
+                denyButtonColor: '#0284c7',
                 allowOutsideClick: false, // R4b: hanya tertutup lewat "Cetak Struk"/"Tutup" (atau Esc)
                 confirmButtonText: 'Cetak Struk',
                 cancelButtonText: 'Tutup',
@@ -2206,7 +2220,8 @@
                 customClass: {
                     popup: 'rounded-3xl p-6 shadow-2xl font-sans',
                     confirmButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer',
-                    cancelButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer'
+                    cancelButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer',
+                    denyButton: 'px-5 py-2.5 rounded-xl font-bold text-xs cursor-pointer'
                 },
                 didOpen: () => {
                     const btn = Swal.getConfirmButton();
@@ -2216,6 +2231,7 @@
                 }
             }).then(res => {
                 if (res.isConfirmed) printExistingSale(saleId, printWin);
+                else if (res.isDenied) savePreviewSalePdf(saleId);
             });
         }
 
@@ -2793,46 +2809,48 @@
             }
         }
 
-        // Tabel daftar (seperti iPos "Daftar Item"): TIDAK menampilkan HPP / harga pokok / nilai stok.
+        // Tabel daftar (K133: tata letak seperti daftar gudang, muat di panel tanpa geser datar): Nama + kode/barcode/kategori
+        // bertumpuk, Stok (satuan, status), chip stok per gudang (satu per baris), tiga harga bertumpuk, aksi bertumpuk.
+        // TIDAK menampilkan HPP / harga pokok / nilai stok (Harga Modal = nilai tampil K74).
         function renderCatalogList(items) {
             const box = document.getElementById("catalog-list");
-            const whMap = new Map();
-            products.forEach(p => (p.stockByWh || []).forEach(w => { if (!whMap.has(w.warehouse_id)) whMap.set(w.warehouse_id, w.name); }));
-            const whCols = Array.from(whMap.entries()).sort((a, b) => a[0] - b[0]);
+            const myWh = window.POS_USER_WAREHOUSE_ID;
             const num = v => new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
-            const th = (t, right) => `<th class="${right ? 'text-right' : 'text-left'} px-2 py-2.5">${t}</th>`;
+            const th = (t, right) => `<th class="${right ? 'text-right' : 'text-left'} px-2 py-2.5 align-bottom">${t}</th>`;
+            const price = (label, v, cls) => `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">${label}</span> <span class="${cls}">${v !== null && v !== undefined ? num(v) : '-'}</span></div>`;
             catalogListItems = items;
             const rows = items.map((p, i) => {
                 const out = !p.noStock && p.stock <= 0;
                 const low = !out && !p.noStock && p.stock <= (p.min || 0);
                 const status = p.isNonInv ? ['Non-inventaris', 'bg-slate-100 text-slate-600'] : p.isService ? ['Jasa', 'bg-indigo-50 text-indigo-700'] : out ? ['Habis', 'bg-rose-50 text-rose-600'] : low ? ['Menipis', 'bg-amber-50 text-amber-700'] : ['Tersedia', 'bg-emerald-50 text-emerald-700'];
-                const whCells = whCols.map(([id]) => {
-                    const w = (p.stockByWh || []).find(x => String(x.warehouse_id) === String(id));
-                    return `<td class="px-2 py-2 text-right">${w ? escHtml(w.qty) : 0}</td>`;
+                const chips = p.noStock ? '' : (p.stockByWh || []).map(w => {
+                    const act = myWh && String(w.warehouse_id) === String(myWh);
+                    return `<div class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${act ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${escHtml(w.name)}:</span> ${escHtml(w.qty)} <span class="font-mono text-slate-500">&middot; ${rackLabel(w.rack_code)}</span></div>`;
                 }).join('');
+                const tags = [p.category, p.brand].filter(t => t && t !== '-').map(t => `<span class="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] text-slate-500">${escHtml(t)}</span>`).join(' ');
                 return `<tr tabindex="0" onclick="activateCatalogRow(${i})" onkeydown="onCatalogRowKey(event, ${i})"
                         class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
-                    <td class="px-2 py-2 font-mono font-bold">${escHtml(p.sku || '-')}</td>
-                    <td class="px-2 py-2 font-mono">${escHtml(p.barcode || '-')}</td>
-                    <td class="px-2 py-2 font-bold text-slate-800" style="white-space:normal;min-width:10rem">${escHtml(p.name)}</td>
-                    <td class="px-2 py-2 text-right font-bold">${p.noStock ? '-' : escHtml(p.stock)}</td>
-                    <td class="px-2 py-2">${escHtml(p.unit || 'pcs')}</td>
-                    <td class="px-2 py-2">${escHtml(p.rak || '-')}</td>
-                    <td class="px-2 py-2">${escHtml(p.category || '-')}</td>
-                    <td class="px-2 py-2">${escHtml(p.brand || '-')}</td>
-                    <td class="px-2 py-2 text-right">${p.modal !== null && p.modal !== undefined ? num(p.modal) : '-'}</td><!-- K74: Harga Modal asli -->
-                    <td class="px-2 py-2 text-right">${p.hetPrice !== null && p.hetPrice !== undefined ? num(p.hetPrice) : '-'}</td>
-                    <td class="px-2 py-2 text-right font-bold text-emerald-700">${num(p.t1)}</td>
-                    ${whCells}
-                    <td class="px-2 py-2" style="white-space:normal;min-width:8rem">${escHtml(p.notes || '')}</td>
-                    <td class="px-2 py-2 text-right">${p.noStock ? '-' : escHtml(p.min || 0)}</td>
-                    <td class="px-2 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status[1]}">${status[0]}</span></td>
-                    <td class="px-2 py-2">${catalogActionsHtml(p, 'flex gap-1')}</td>
+                    <td class="px-2 py-2" style="min-width:9rem">
+                        <div class="font-bold text-slate-800 break-words">${escHtml(p.name)}</div>
+                        <div class="font-mono text-[10px] text-slate-500 break-all mt-0.5"><b>${escHtml(p.sku || '-')}</b>${p.barcode ? ' &middot; ' + escHtml(p.barcode) : ''}</div>
+                        ${tags ? `<div class="flex flex-wrap gap-1 mt-0.5">${tags}</div>` : ''}
+                        ${p.notes ? `<div class="text-[10px] text-slate-400 mt-0.5 break-words">${escHtml(p.notes)}</div>` : ''}
+                    </td>
+                    <td class="px-2 py-2 text-right align-top">
+                        <div class="font-bold">${p.noStock ? '-' : escHtml(p.stock)} <span class="font-normal text-slate-500">${escHtml(p.unit || 'pcs')}</span></div>
+                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${status[1]}">${status[0]}</span>
+                        ${p.noStock ? '' : `<div class="text-[9px] text-slate-400 mt-0.5">Stok Min. ${escHtml(p.min || 0)}</div>`}
+                    </td>
+                    <td class="px-2 py-2 align-top"><div class="flex flex-col items-start gap-1">${chips}</div></td>
+                    <td class="px-2 py-2 text-right align-top">
+                        ${price('Modal', p.modal, '')}${price('HET', p.hetPrice, '')}${price('Jual', p.t1, 'font-bold text-emerald-700')}<!-- K74: Harga Modal asli -->
+                    </td>
+                    <td class="px-1 py-1 align-top">${catalogActionsHtml(p, 'flex flex-col items-start')}</td>
                 </tr>`;
             }).join('');
-            box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px] whitespace-nowrap">
+            box.innerHTML = `<table id="catalog-list-table" class="w-full text-[11px]">
                 <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    ${th('Kode Item')}${th('Barcode')}${th('Nama')}${th('Stok', true)}${th('Satuan')}${th('Rak')}${th('Kategori')}${th('Merek')}${th('Harga Modal', true)}${th('HET', true)}${th('Harga Jual', true)}${whCols.map(([, n]) => th(escHtml(n), true)).join('')}${th('Keterangan')}${th('Stok Min.', true)}${th('Status')}${th('Aksi')}
+                    ${th('Nama / Kode / Barcode')}${th('Stok', true)}${th('Stok per Gudang')}${th('Harga', true)}${th('Aksi')}
                 </tr></thead>
                 <tbody>${rows}</tbody></table>`;
         }
@@ -3310,7 +3328,7 @@
             
             if (cart.length === 0) {
                 container.innerHTML = `
-                    <div class="py-12 text-center text-slate-400 font-medium text-xs">
+                    <div class="py-12 max-lg:py-3 text-center text-slate-400 font-medium text-xs">
                         Keranjang kosong. Klik produk di katalog.
                     </div>
                 `;
