@@ -61,7 +61,7 @@ class K133SalePdfTest extends TestCase
             $r->assertOk();
             $this->assertStringContainsString('application/pdf', $r->headers->get('Content-Type'));
             $this->assertStringContainsString('INV-20261212-PDF001.pdf', $r->headers->get('Content-Disposition'));
-            $this->assertStringStartsWith('%PDF', $r->streamedContent() ?: $r->getContent());
+            $this->assertStringStartsWith('%PDF', $r->getContent());
         }
     }
 
