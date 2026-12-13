@@ -14,6 +14,11 @@ use App\Models\User;
 /** K137: total satuan di Detail, satuan PAK di kasir, link rak, link produk. Memakai data K96b (oli: 1 DUS = 12 PCS). */
 class K137SatuanPakLinkTest extends K96bPosUnitTest
 {
+    private function kasirUser(): User
+    {
+        return User::factory()->create(['role_id' => Role::where('name', 'kasir')->first()->id, 'is_active' => true, 'warehouse_id' => $this->wh->id]);
+    }
+
     private function admin(): User
     {
         return User::factory()->create(['role_id' => Role::where('name', 'super_admin')->first()->id, 'is_active' => true]);
@@ -46,13 +51,13 @@ class K137SatuanPakLinkTest extends K96bPosUnitTest
         $pak = Unit::firstOrCreate(['name' => 'Pak'], ['abbreviation' => 'pak']);
         $p = $this->laher($this->pcs->id, ['from_unit_id' => $pak->id, 'to_unit_id' => $this->pcs->id, 'conversion_factor' => 2]);
 
-        $rows = $this->actingAs($this->kasir())->getJson('/api/products?per_page=50')->assertOk()->json('data');
+        $rows = $this->actingAs($this->kasirUser())->getJson('/api/products?per_page=50')->assertOk()->json('data');
         $row = collect($rows)->firstWhere('id', $p->id);
         $units = collect($row['sale_units'])->keyBy('name');
         $this->assertEquals(1, $units['Pcs']['factor']);
         $this->assertEquals(2, $units['Pak']['factor'], 'PAK harus muncul di pemilih satuan kasir seperti DUS');
 
-        $this->actingAs($this->kasir())->postJson('/api/sales', [
+        $this->actingAs($this->kasirUser())->postJson('/api/sales', [
             'mode' => 'purchase', 'tax_mode' => 'none',
             'items' => [['product_id' => $p->id, 'quantity' => 3, 'unit_id' => $pak->id, 'unit_price' => 120000, 'price_tier_used' => 1]],
             'payment_method' => 'cash', 'cash_received' => 1000000, 'bon_status' => 'lunas',
@@ -111,7 +116,7 @@ class K137SatuanPakLinkTest extends K96bPosUnitTest
         $this->actingAs($admin)->putJson('/api/products/' . $this->oli->id, ['link_url' => 'https://katalog.test/oli'])->assertOk();
         $this->assertSame('https://katalog.test/oli', $this->oli->fresh()->link_url);
 
-        $kasirRow = collect($this->actingAs($this->kasir())->getJson('/api/products?per_page=50')->assertOk()->json('data'))->firstWhere('id', $this->oli->id);
+        $kasirRow = collect($this->actingAs($this->kasirUser())->getJson('/api/products?per_page=50')->assertOk()->json('data'))->firstWhere('id', $this->oli->id);
         $this->assertSame('https://katalog.test/oli', $kasirRow['link_url']);
         $gudangRow = collect($this->actingAs($this->gudangUser())->getJson('/api/warehouse/search-products?ids[]=' . $this->oli->id)->assertOk()->json())->firstWhere('id', $this->oli->id);
         $this->assertSame('https://katalog.test/oli', $gudangRow['link_url']);
