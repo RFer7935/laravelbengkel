@@ -68,7 +68,7 @@ class K136SaldoAwalExportTest extends TestCase
     private function batch(Product $p, Warehouse $w, float $qty, float $remaining, float $cost): void
     {
         StockBatch::create(['product_id' => $p->id, 'entity_id' => Entity::opening()->id, 'warehouse_id' => $w->id,
-            'purchase_price' => $cost + 123, 'unit_cost' => $cost, 'quantity_received' => $qty, 'quantity_remaining' => $remaining, 'received_at' => now()]);
+            'unit_id' => $this->pcs->id, 'purchase_price' => $cost + 123, 'unit_cost' => $cost, 'quantity_received' => $qty, 'quantity_remaining' => $remaining, 'received_at' => now()]);
     }
 
     public function test_export_importable_after_reset_restores_stock_cost_barcodes(): void
