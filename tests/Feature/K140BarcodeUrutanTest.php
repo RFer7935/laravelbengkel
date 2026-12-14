@@ -86,7 +86,7 @@ class K140BarcodeUrutanTest extends TestCase
     public function test_gudang_search_sort_whitelist_and_fallback(): void
     {
         $this->seedCatalog();
-        $names = fn (string $qs) => collect($this->actingAs($this->admin)->getJson('/api/warehouse/search-products?' . $qs)->assertOk()->json('data'))->pluck('name')->all();
+        $names = fn (string $qs) => collect($this->actingAs($this->admin)->getJson('/api/warehouse/search-products?counts=1&' . $qs)->assertOk()->json('data'))->pluck('name')->all();
 
         $this->assertSame(['Alfa', 'Bravo', 'Charlie', 'Delta', 'Echo'], $names(''));
         $this->assertSame(['Charlie', 'Echo', 'Alfa', 'Bravo', 'Delta'], $names('sort=category'));
