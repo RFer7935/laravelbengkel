@@ -731,7 +731,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
-            return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="showProductDetail(${p.id})">
+            return `<tr class="hover:bg-slate-50 cursor-pointer" data-product-id="${p.id}" onclick="if (!window.getSelection().toString()) showProductDetail(${p.id})">
+                <td class="px-3 py-2" onclick="event.stopPropagation()"><input type="checkbox" class="wh-row-check cursor-pointer" aria-label="Pilih baris" onchange="updateWhCopyState()"></td>
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
@@ -742,15 +743,46 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline ml-2')}</td>
             </tr>`;
         }).join('');
-        return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
+        return `<div class="flex flex-wrap items-center gap-2 mb-2">
+                <button type="button" id="wh-copy-btn" onclick="copyWhSelectedRows()" disabled class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed whitespace-nowrap transition-all">Salin Baris Terpilih</button>
+                <span class="text-[10px] text-slate-400">Centang baris lalu salin (format TSV, siap tempel ke Excel/Sheets) &middot; teks di tabel bisa diblok dan disalin</span>
+            </div>
+            <div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
-                    <th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
+                    <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
                     <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;
     }
+
+    // Extra K140: pilih baris + salin TSV (pola Data Master). Kolom = yang tampil; Harga Modal hanya bila tabel memang menampilkannya (p.hpp != null).
+    window.toggleWhCheckAll = function(cb) {
+        document.querySelectorAll('#search-results .wh-row-check').forEach(c => { c.checked = cb.checked; });
+        updateWhCopyState();
+    };
+    window.updateWhCopyState = function() {
+        const n = document.querySelectorAll('#search-results .wh-row-check:checked').length;
+        const btn = document.getElementById('wh-copy-btn');
+        if (!btn) return;
+        btn.disabled = n === 0;
+        btn.textContent = n ? `Salin ${n} Baris Terpilih` : 'Salin Baris Terpilih';
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap transition-all ' + (n ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 cursor-pointer' : 'border-slate-200 text-slate-400 cursor-not-allowed');
+    };
+    window.copyWhSelectedRows = function() {
+        const ids = Array.from(document.querySelectorAll('#search-results .wh-row-check:checked')).map(c => String(c.closest('tr').dataset.productId));
+        const items = lastSearchData.filter(p => ids.includes(String(p.id)));
+        if (!items.length) return;
+        const n = v => (v == null || v === '') ? '' : Math.round(Number(v) || 0);
+        const rows = items.map(p => [
+            p.sku || '', (p.barcodes || []).join('; '), p.name || '',
+            isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
+            n(p.hpp), n(p.het_price), n(p.price),
+        ]);
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
+            .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
+    };
 
     function renderProductResults() {
         const container = document.getElementById('search-results');

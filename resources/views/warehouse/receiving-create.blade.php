@@ -138,6 +138,7 @@
                                 class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600">
                             <ul id="prod_results" role="listbox" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-50"></ul>
                             <div id="prod_hint" class="mt-1 text-[11px] text-slate-500 hidden"></div>
+                            <div id="prod_barcode" class="mt-1 text-[11px] font-mono font-bold text-slate-600 hidden"></div>
                         </div>
                     </div>
 
@@ -703,9 +704,19 @@
             await updateProductDetails();
         }
 
+        // K140: barcode (semua, pertama = utama) tampil di bawah kotak cari begitu item dipilih.
+        function showProdBarcode(p) {
+            const el = document.getElementById('prod_barcode');
+            if (!el) return;
+            const b = (p?.barcodes || []).map(x => typeof x === 'object' ? x?.barcode : x).filter(Boolean);
+            el.textContent = p ? 'Barcode: ' + (b.length ? b.join(' · ') : '-') : '';
+            el.classList.toggle('hidden', !p);
+        }
+
         async function updateProductDetails() {
             const prodId = document.getElementById('prod_select').value;
             selectedProduct = products.find(p => p.id == prodId);
+            showProdBarcode(selectedProduct); // K140: barcode produk terpilih
 
             if (!selectedProduct) {
                 document.getElementById('kode_batch').value = '';

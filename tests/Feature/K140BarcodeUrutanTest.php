@@ -122,4 +122,27 @@ class K140BarcodeUrutanTest extends TestCase
         $this->assertStringContainsString('id="wh-sort"', $wh);
         $this->assertStringContainsString('&sort=', $wh);
     }
+
+    public function test_receiving_form_shows_barcode_of_chosen_item_and_rows(): void
+    {
+        $v = file_get_contents(resource_path('views/warehouse/receiving-create.blade.php'));
+        $this->assertStringContainsString('id="prod_barcode"', $v);
+        $this->assertStringContainsString('showProdBarcode(selectedProduct)', $v);
+        $this->assertStringContainsString('barcodeCell(item.barcodes)', $v); // baris item bon (K123)
+        // pencarian produk bon masuk memuat barcode
+        $p = $this->make('Kampas', 'Rem', null, null, ['8991111', '8992222']);
+        $r = $this->actingAs($this->admin)->getJson('/api/warehouse/products?q=Kampas')->assertOk();
+        $this->assertSame(['8991111', '8992222'], collect($r->json())->firstWhere('id', $p->id)['barcodes']);
+    }
+
+    public function test_warehouse_list_rows_selectable_and_copyable_as_tsv(): void
+    {
+        $wh = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
+        $this->assertStringContainsString('class="wh-row-check', $wh);
+        $this->assertStringContainsString('id="wh-check-all"', $wh);
+        $this->assertStringContainsString('copyWhSelectedRows', $wh);
+        $this->assertStringContainsString('TableRowTools.copyRowsTSV([\'SKU\', \'Barcode\'', $wh);
+        $this->assertStringContainsString('window.getSelection().toString()', $wh); // memblok teks tidak membuka detail
+        $this->assertStringNotContainsString('select-none', substr($wh, strpos($wh, 'function renderProductListRows'), 3000));
+    }
 }
