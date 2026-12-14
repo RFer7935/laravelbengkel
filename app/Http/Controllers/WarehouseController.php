@@ -2199,17 +2199,17 @@ class WarehouseController extends Controller
 
         return response()->streamDownload(function () use ($query, $activeWarehouseId, $canHpp) {
             $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']);
+            // K146: `;` + BOM + angka polos agar terbuka rapi di Excel Indonesia; SKU/barcode angka panjang jadi teks.
+            fwrite($out, \App\Support\CsvExcel::BOM . \App\Support\CsvExcel::line(['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']));
             $query->chunk(1000, function ($chunk) use ($out, $activeWarehouseId, $canHpp) {
                 foreach ($chunk as $p) {
                     $r = $this->stockReportRow($p, $activeWarehouseId, $canHpp);
                     $stok = $r['stock'];
                     $status = $stok == 0 ? 'Kosong' : (($r['min_stock'] > 0 && $stok <= $r['min_stock']) ? 'Menipis' : 'Tersedia');
-                    fputcsv($out, [
+                    fwrite($out, \App\Support\CsvExcel::line([
                         $r['sku'] ?? '', $r['barcode'], $r['name'], $r['category'], $r['brand'], round($stok), $r['min_stock'],
                         $r['hpp'] ?? '', $r['het_price'] ?? '', $r['price'], round($stok * $r['price']), $r['rack'], $status,
-                    ]);
+                    ], [0, 1]));
                 }
             });
             fclose($out);
@@ -4002,9 +4002,7 @@ class WarehouseController extends Controller
         $rows = [$headers, $barang, $nonInv];
 
         if (strtolower((string) $request->query('format')) === 'csv') {
-            // Bukan fputcsv: itu mengutip setiap sel berspasi ("KODE ITEM"), sehingga baris judul tak polos; kutip hanya bila perlu.
-            $q = fn($v) => preg_match('/[;"\r\n]/', (string) $v) ? '"' . str_replace('"', '""', (string) $v) . '"' : (string) $v;
-            $csv = "\xEF\xBB\xBF" . implode("\n", array_map(fn($r) => implode(';', array_map($q, $r)), $rows)) . "\n";
+            $csv = \App\Support\CsvExcel::BOM . implode('', array_map(fn($r) => \App\Support\CsvExcel::line($r), $rows));
             return response($csv, 200, [
                 'Content-Type' => 'text/csv; charset=utf-8',
                 'Content-Disposition' => 'attachment; filename="template_master_produk.csv"',
