@@ -563,7 +563,7 @@ class SaleController extends Controller
         if (in_array($bonStatus, ['dp', 'hutang', 'pending'])) {
             $customerId = $validated['customer_id'] ?? null;
             $customerName = trim($validated['customer_name'] ?? '');
-            if (empty($customerId) && ($customerName === '' || $customerName === 'Umum')) {
+            if (empty($customerId) && \App\Models\Customer::isGenericName($customerName)) {
                 return response()->json([
                     'message' => 'Status DP/Hutang/Pending wajib memilih atau mengisi nama pelanggan.',
                     'error_code' => 'credit_bon_requires_customer',
@@ -798,47 +798,14 @@ class SaleController extends Controller
                 $bonStatusForCustomer = $validated['bon_status'] ?? 'lunas';
                 $creditBonStatuses = ['dp', 'hutang', 'pending'];
 
-                if (in_array($bonStatusForCustomer, $creditBonStatuses)
-                    && empty($validated['customer_id'])
-                    && !empty(trim($validated['customer_name'] ?? ''))
-                    && trim($validated['customer_name']) !== 'Umum') {
-
-                    $customerName = trim($validated['customer_name']);
-                    $customerPhone = trim($validated['customer_phone'] ?? '');
-
-                    // E2-04: derive tier + business_type from the sale's price_tier_used (admin/customer autoTierFromType)
-                    $usedTier = (int) ($validated['items'][0]['price_tier_used'] ?? 1);
-                    $usedTier = max(1, min(4, $usedTier));
-                    $tierToBusiness = [1 => 'retail', 2 => 'bengkel', 3 => 'langganan', 4 => 'dealer'];
-                    $businessType = $tierToBusiness[$usedTier] ?? 'retail';
-
-                    if ($customerPhone !== '') {
-                        // F-23: First look for a customer with the same phone
-                        $existingCustomer = Customer::where('phone', $customerPhone)->first();
-                        if ($existingCustomer) {
-                            $validated['customer_id'] = $existingCustomer->id;
-                        } else {
-                            // F-23: Otherwise create one with the typed name/phone
-                            $newCustomer = Customer::create([
-                                'name' => $customerName,
-                                'phone' => $customerPhone,
-                                'address' => $validated['address'] ?? null,
-                                'business_type' => $businessType,
-                                'price_tier' => $usedTier,
-                            ]);
-                            $validated['customer_id'] = $newCustomer->id;
-                        }
-                    } else {
-                        // No phone: create customer with just the name
-                        $newCustomer = Customer::create([
-                            'name' => $customerName,
-                            'phone' => null,
-                            'address' => $validated['address'] ?? null,
-                            'business_type' => $businessType,
-                            'price_tier' => $usedTier,
-                        ]);
-                        $validated['customer_id'] = $newCustomer->id;
-                    }
+                if (in_array($bonStatusForCustomer, $creditBonStatuses) && empty($validated['customer_id'])) {
+                    // E2-04: tier dari harga yang dipakai bon; K152: satu pintu cari/buat, nama umum tidak jadi pelanggan.
+                    $validated['customer_id'] = Customer::findOrCreateFromTyped(
+                        $validated['customer_name'] ?? null,
+                        $validated['customer_phone'] ?? null,
+                        (int) ($validated['items'][0]['price_tier_used'] ?? 1),
+                        $validated['address'] ?? null,
+                    )?->id;
                 }
 
                 $sale = Sale::create([
@@ -1441,7 +1408,7 @@ class SaleController extends Controller
                 // K122b: nama/telepon ketikan layar menang atas yang tersimpan, tapi hanya untuk bon tanpa pelanggan terdaftar.
                 $typedName = trim((string) ($validated['customer_name'] ?? $sale->customer_name));
                 $typedPhone = trim((string) ($validated['customer_phone'] ?? $sale->customer_phone));
-                $hasTypedName = $typedName !== '' && $typedName !== 'Umum';
+                $hasTypedName = ! Customer::isGenericName($typedName);
                 $noCustomerYet = ! $customerId;
 
                 $customerTier = $customerId ? (($c = Customer::find($customerId)) ? (int) $c->price_tier : null) : null;
@@ -1548,14 +1515,7 @@ class SaleController extends Controller
                     if (! $hasTypedName) {
                         return $fail('Bon jadi belum lunas: isi nama pelanggan atau pilih pelanggan terdaftar dulu.', 'credit_bon_requires_customer');
                     }
-                    $found = $typedPhone !== '' ? Customer::where('phone', $typedPhone)->first() : null;
-                    $usedTier = max(1, min(4, (int) ($validated['items'][0]['price_tier_used'] ?? 1)));
-                    $customerId = ($found ?? Customer::create([
-                        'name' => $typedName,
-                        'phone' => $typedPhone !== '' ? $typedPhone : null,
-                        'business_type' => [1 => 'retail', 2 => 'bengkel', 3 => 'langganan', 4 => 'dealer'][$usedTier],
-                        'price_tier' => $usedTier,
-                    ]))->id;
+                    $customerId = Customer::findOrCreateFromTyped($typedName, $typedPhone, (int) ($validated['items'][0]['price_tier_used'] ?? 1))->id;
                 }
 
                 // --- Balik efek lama: jurnal + stok, hapus baris lama ---

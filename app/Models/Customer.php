@@ -63,6 +63,46 @@ class Customer extends Model
         return self::BUSINESS_TYPES[$this->business_type] ?? 'Unknown';
     }
 
+    // ========== Helpers ==========
+
+    /** K152: nama umum/kosong ("Umum", "umum ", "-", "Pelanggan Umum") bukan pelanggan terdaftar. */
+    public static function isGenericName(?string $name): bool
+    {
+        $n = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $name)));
+
+        return in_array($n, ['', '-', 'umum', 'pelanggan umum'], true);
+    }
+
+    /**
+     * K152: bon kredit/pending dengan nama ketikan. Pakai telepon bila ada (F-23), kalau tidak pakai nama
+     * yang sama (tanpa peduli huruf besar/spasi, yang tertua), baru buat baru. Nama umum -> null.
+     */
+    public static function findOrCreateFromTyped(?string $name, ?string $phone, int $tier, ?string $address = null): ?self
+    {
+        $name = trim((string) $name);
+        $phone = trim((string) $phone);
+        if (self::isGenericName($name)) {
+            return null;
+        }
+
+        $found = $phone !== ''
+            ? self::where('phone', $phone)->first()
+            : self::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])->orderBy('id')->first();
+        if ($found) {
+            return $found;
+        }
+
+        $tier = max(1, min(4, $tier));
+
+        return self::create([
+            'name' => $name,
+            'phone' => $phone !== '' ? $phone : null,
+            'address' => $address,
+            'business_type' => [1 => 'retail', 2 => 'bengkel', 3 => 'langganan', 4 => 'dealer'][$tier],
+            'price_tier' => $tier,
+        ]);
+    }
+
     // ========== Scopes ==========
 
     public function scopeSearch(Builder $query, ?string $term): Builder
