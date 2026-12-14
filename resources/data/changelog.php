@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.30',
+        'date' => '2026-12-14',
+        'items' => [
+            'Teks barcode di kasir, gudang, Data Master, laporan stok, penerimaan barang, dan dokumen stok kini lebih besar, tebal, dan gelap agar mudah dibaca saat penjualan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.29',
         'date' => '2026-12-14',
         'items' => [
