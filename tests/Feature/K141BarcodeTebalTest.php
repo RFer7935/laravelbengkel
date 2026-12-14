@@ -42,7 +42,7 @@ class K141BarcodeTebalTest extends TestCase
 
     public function test_barcode_tidak_kembali_ke_font_kecil_atau_pucat(): void
     {
-        $this->assertStringNotContainsString('font-mono text-[10px] text-slate-500 break-all mt-0.5"><b>', $this->src('resources/views/pos-transaction.blade.php'));
+        $this->assertStringContainsString('<span class="barcode-text barcode-dense">\' + escHtml(p.barcode)', $this->src('resources/views/pos-transaction.blade.php'));
         $this->assertStringNotContainsString('text-[11px] text-slate-500 break-all">Barcode:', $this->src('public/js/product-card.js'));
         $this->assertStringNotContainsString('font-mono text-slate-500">${bc}', $this->src('resources/views/dashboard-warehouse.blade.php'));
     }

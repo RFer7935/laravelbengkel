@@ -3364,7 +3364,7 @@
                         onchange="toggleBundleComp(${p.id})">
                     <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
                         ${p.name} (${formatRp(p.price)})
-                        <span class="block text-[10px] font-medium text-slate-500">Barcode: <span class="barcode-text barcode-dense">${escapeHtmlProduct(p.barcode || '-')}</span> &middot; Merk: ${escapeHtmlProduct(p.brand || '-')}</span>
+                        <span class="block text-[10px] font-medium text-slate-500"><span class="barcode-text barcode-dense">Barcode: ${escapeHtmlProduct(p.barcode || '-')}</span> &middot; Merk: ${escapeHtmlProduct(p.brand || '-')}</span>
                     </label>
                     <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="${p.qty}" min="0.01" step="any"
                         title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
