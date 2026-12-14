@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.31',
+        'date' => '2026-12-14',
+        'items' => [
+            'Bon CBD/COD yang masih dalam perjalanan kini bisa diberi foto bon (data lain tetap terkunci sampai barang tiba).',
+            'Hak akses baru "Ubah Harga Modal (HPP) Produk": tanpa hak ini kolom modal di Data Master dan Edit Cepat terkunci, dan impor Excel tidak mengubah modal produk lama.',
+            'Bayar Hutang Supplier: nilai sisa yang tampil kini bisa dibayar penuh dan bon langsung lunas tanpa sisa "Rp 1"; sisa lama di bawah Rp 1 bisa dilunasi dengan bayar Rp 1. Berlaku juga saat melunasi bon pelanggan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.30',
         'date' => '2026-12-14',
         'items' => [
