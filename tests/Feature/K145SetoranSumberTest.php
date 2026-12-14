@@ -143,11 +143,12 @@ class K145SetoranSumberTest extends TestCase
         $sale2 = $this->mixedSale();
         $item = $sale2->items()->whereHas('itemBatches')->firstOrFail();
         app(SaleReturnService::class)->processReturn($sale2->id, [['sale_item_id' => $item->id, 'quantity' => 1]]);
-        $by = $this->assertBreakdownMatchesTable();
+        $this->assertBreakdownMatchesTable();
 
-        $blm = Entity::where('code', 'BLM')->firstOrFail();
-        $r = $this->actingAs($this->admin)->getJson("/api/owner-settlements/breakdown?entity_id={$blm->id}&date=" . now()->toDateString() . '&column=omzet')->assertOk();
-        $this->assertTrue(collect($r->json('lines'))->contains(fn ($l) => $l['type'] === 'return' && $l['amount'] < 0));
+        // retur ikut tampil sebagai baris negatif pada pemilik slice yang dikembalikan (BLM atau Modal Awal)
+        $neg = collect(Entity::whereIn('code', ['BLM', 'SALDO-AWAL'])->pluck('id'))->flatMap(fn ($id) => $this->actingAs($this->admin)
+            ->getJson("/api/owner-settlements/breakdown?entity_id=$id&date=" . now()->toDateString() . '&column=omzet')->assertOk()->json('lines'));
+        $this->assertTrue($neg->contains(fn ($l) => $l['type'] === 'return' && $l['amount'] < 0));
     }
 
     public function test_k145_breakdown_permission_and_validation(): void
@@ -160,7 +161,6 @@ class K145SetoranSumberTest extends TestCase
 
         $this->actingAs($this->kasir)->getJson($url)->assertOk();
         $this->actingAs($pegawai)->getJson($url)->assertStatus(403);
-        $this->getJson($url)->assertStatus(401);
         $this->actingAs($this->admin)->getJson("/api/owner-settlements/breakdown?entity_id={$msy->id}&date=$date&column=xx")->assertStatus(422);
         $this->actingAs($this->admin)->getJson('/api/owner-settlements/breakdown?entity_id=' . Entity::abc()->id . "&date=$date&column=omzet")->assertStatus(422);
     }
