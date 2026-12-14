@@ -272,6 +272,7 @@
                     </label>
                 </div>
                 <p class="text-[11px] text-slate-400">JPG / PNG / WebP, maksimal 5 MB per foto (foto besar dikecilkan otomatis). Foto disimpan setelah bon disimpan.</p>
+                <p id="foto_transit_note" class="hidden text-[11px] font-bold text-amber-700">Bon masih dalam perjalanan: hanya foto bon yang bisa disimpan. Data lain bisa diubah setelah barang tiba.</p>
                 <div id="foto_list" class="flex flex-wrap gap-3"></div>
             </div>
 
@@ -1176,6 +1177,7 @@
             return false;
         }
         let fotoUploadError = '';
+        let editInTransit = false; // K142: bon CBD/COD di jalan, hanya foto yang boleh disimpan
 
         // ── K92c: mode ubah bon (?edit={id}) ──
         async function loadEditBon() {
@@ -1196,6 +1198,8 @@
                 document.getElementById('tgl_bon').value = r.received_date || '';
                 document.getElementById('tgl_datang').value = r.arrival_date || ''; // K105a
                 document.getElementById('tgl_datang').disabled = r.arrival_status === 'in_transit';
+                editInTransit = r.arrival_status === 'in_transit';
+                document.getElementById('foto_transit_note').classList.toggle('hidden', !editInTransit);
                 document.getElementById('supplier_select').value = r.supplier_id;
                 document.getElementById('no_faktur').value = r.no_faktur || '';
                 document.getElementById('keterangan').value = r.notes || '';
@@ -1244,6 +1248,23 @@
         async function submitPenerimaan() {
             if (addedItems.length === 0) {
                 SwalError('Kesalahan', 'Tidak ada item untuk disimpan!');
+                return;
+            }
+
+            // K142: bon di jalan tidak bisa diubah datanya (K92d); simpan foto saja lewat endpoint foto.
+            if (EDIT_ID && editInTransit) {
+                if (!fotoPending.length) { SwalError('Kesalahan', 'Pilih foto dulu lewat tombol + Tambah Foto.'); return; }
+                const b = document.querySelector('button[onclick="submitPenerimaan()"]');
+                b.disabled = true;
+                b.textContent = 'Menyimpan...';
+                if (!(await uploadFotoPending(EDIT_ID))) {
+                    b.disabled = false;
+                    b.textContent = 'Simpan';
+                    SwalError('Foto gagal diunggah', fotoUploadError);
+                    return;
+                }
+                await Swal.fire({ icon: 'success', title: 'Foto tersimpan', text: 'Foto bon ' + editReceiptNumber + ' tersimpan.', timer: 1200, showConfirmButton: false, timerProgressBar: true });
+                window.location.href = '{{ route("warehouse.receiving") }}';
                 return;
             }
 
