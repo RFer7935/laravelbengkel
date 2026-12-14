@@ -3,6 +3,18 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.29',
+        'date' => '2026-12-14',
+        'items' => [
+            'Stock Opname dari beranda Gudang kini tercatat di Riwayat Stock Opname dan bisa dikoreksi; gudang opname otomatis memakai gudang akun (tetap bisa diganti).',
+            'Koreksi opname kini memakai stok gudang opname itu saja, tidak lagi total semua gudang; Riwayat Opname menampilkan siapa yang membuat dan mengoreksi beserta waktunya.',
+            'Form produk: Harga HET paling kiri, dan ada kolom "% dari HET" untuk Harga Modal, Umum, dan Bengkel (harga dihitung otomatis dari HET).',
+            'Barcode tampil di detail Item Masuk / Item Keluar / Pindah Gudang dan di form Penerimaan Barang saat barang dipilih.',
+            'Kasir dan Gudang bisa diurutkan menurut Nama, Jenis, Merk, atau Harga HET.',
+            'Daftar barang di Gudang (tampilan List) bisa dicentang lalu "Salin Baris Terpilih" untuk ditempel ke Excel.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.28',
         'date' => '2026-12-14',
         'items' => [
