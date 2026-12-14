@@ -147,7 +147,7 @@ class K149FilterCariProdukTest extends TestCase
         $this->assertTrue(collect($r->json('categories'))->pluck('name')->contains('Oli'));
         $this->assertTrue(collect($r->json('brands'))->pluck('name')->contains('Federal'));
 
-        $all = collect($this->actingAs($this->admin)->getJson('/api/products/filter-options')->assertOk()->json('racks'))->pluck('code');
+        $all = collect($this->actingAs($this->admin)->withSession(['warehouse_active_warehouse_id' => null])->getJson('/api/products/filter-options')->assertOk()->json('racks'))->pluck('code');
         $this->assertTrue($all->contains('A-01') && $all->contains('B-01'));
     }
 
