@@ -3032,6 +3032,7 @@
                 racks: (full.racks || []).map(r => ({ warehouse_id: r.warehouse_id, rack_location_id: r.rack_location_id })),
                 product_type: full.product_type || 'product',
                 owner_entity_id: full.owner_entity_id || null,
+                owner_split: !!full.owner_split,
                 price_tier_1: full.price_tier_1 || 0,
                 price_tier_2: full.price_tier_2 || 0,
                 price_tier_3: full.price_tier_3 || 0,
