@@ -2413,6 +2413,7 @@ class WarehouseController extends Controller
             }
         }
 
+        $products->orderByCatalog($request->input('sort')); // K140: urut jenis/merk/HET (whitelist; selain itu urutan lama)
         $products = $products->orderBy('name')->limit(50)->get();
         // K46: stok+rak semua gudang tanpa query per produk.
         Product::preloadPageContext($products->pluck('id')->all());

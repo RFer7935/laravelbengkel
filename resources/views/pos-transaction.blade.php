@@ -246,11 +246,17 @@
                     </div>
 
                     <!-- K100a: jenis katalog (Ko: produk / jasa / non inventaris tidak dicampur); memfilter product_type di server -->
-                    <div id="catalog-type-tabs" class="flex gap-2 mb-3 select-none" role="tablist" aria-label="Jenis katalog">
+                    <div id="catalog-type-tabs" class="flex flex-wrap gap-2 mb-3 select-none" role="tablist" aria-label="Jenis katalog">
                         <button type="button" role="tab" data-catalog-type="product" onclick="setCatalogType('product')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Produk</button>
                         <button type="button" role="tab" data-catalog-type="service" onclick="setCatalogType('service')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Jasa</button>
                         <button type="button" role="tab" data-catalog-type="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Non-Inventaris</button>
                         <button type="button" role="tab" data-catalog-type="bundle" onclick="setCatalogType('bundle')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Bundling</button>
+                        <select id="catalog-sort" onchange="setCatalogSort(this.value)" aria-label="Urutkan katalog" class="ml-auto px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">
+                            <option value="name">Urutkan: Nama</option>
+                            <option value="category">Urutkan: Jenis</option>
+                            <option value="brand">Urutkan: Merk</option>
+                            <option value="het">Urutkan: Harga HET</option>
+                        </select>
                     </div>
 
                     <!-- Category Pills -->
@@ -860,6 +866,10 @@
         let catalogType = "product";         // K100a: tab katalog product | service | non_inventory | bundle (K102b)
         let searchQuery = "";
         let catalogPage = 1;                 // halaman katalog aktif (P1)
+        // K140: urutan katalog (server): name | category | brand | het; diingat per halaman di localStorage.
+        const CATALOG_SORTS = ['name', 'category', 'brand', 'het'];
+        let catalogSort = 'name';
+        try { const sv = localStorage.getItem('pos_catalog_sort'); if (CATALOG_SORTS.includes(sv)) catalogSort = sv; } catch (e) { /* abaikan */ }
         const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
@@ -1017,6 +1027,7 @@
             const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1, product_type: catalogType });
             if (searchQuery) u.set('q', searchQuery);
             if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
+            if (catalogSort !== 'name') { u.set('sort', catalogSort); u.set('catalog', 1); }
             return '/api/products?' + u;
         }
         function updateCatalogTypeTabs() {
@@ -1025,6 +1036,12 @@
                 b.className = (on ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200') + ' px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8';
                 b.setAttribute('aria-selected', on);
             });
+        }
+        function setCatalogSort(v) {
+            catalogSort = CATALOG_SORTS.includes(v) ? v : 'name';
+            try { localStorage.setItem('pos_catalog_sort', catalogSort); } catch (e) { /* abaikan */ }
+            catalogPage = 1;
+            reloadCatalog();
         }
         function setCatalogType(t) {
             if (t === catalogType) return;
@@ -1063,6 +1080,7 @@
             renderMechanics();
             renderCategoryPills();
             updateCatalogTypeTabs();
+            const cs = document.getElementById('catalog-sort'); if (cs) cs.value = catalogSort;
             renderCatalog();
             renderCart();
             loadTodaySales();

@@ -365,9 +365,9 @@
                 ${d.blocked_reason ? `<div class="mb-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 text-left">${esc(d.blocked_reason)}</div>` : ''}`;
             const items = `<div class="text-left text-[10px] font-bold uppercase text-slate-400 mb-1">Barang (${d.items.length})</div>
                 <div class="max-h-60 overflow-auto border border-slate-100 rounded-lg mb-3"><table class="w-full text-left text-xs"><thead class="bg-slate-50 sticky top-0"><tr>
-                <th class="px-2 py-1.5">No</th><th class="px-2 py-1.5">Barang</th><th class="px-2 py-1.5 text-right">Jumlah</th>${d.type === 'in' ? '<th class="px-2 py-1.5 text-right">Harga Beli</th>' : ''}</tr></thead><tbody>
+                <th class="px-2 py-1.5">No</th><th class="px-2 py-1.5">Barang</th><th class="px-2 py-1.5">Barcode</th><th class="px-2 py-1.5 text-right">Jumlah</th>${d.type === 'in' ? '<th class="px-2 py-1.5 text-right">Harga Beli</th>' : ''}</tr></thead><tbody>
                 ${d.items.map((i, n) => `<tr class="border-t border-slate-50"><td class="px-2 py-1">${n + 1}</td><td class="px-2 py-1">${esc(i.name)} <span class="text-slate-400 font-mono">${esc(i.sku)}</span></td>
-                <td class="px-2 py-1 text-right">${fmt(i.qty)} ${esc(i.unit || '')}</td>${d.type === 'in' ? `<td class="px-2 py-1 text-right">${i.unit_price == null ? 'otomatis' : rp(i.unit_price)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+                <td class="px-2 py-1 font-mono">${esc(i.barcode || '-')}</td><td class="px-2 py-1 text-right">${fmt(i.qty)} ${esc(i.unit || '')}</td>${d.type === 'in' ? `<td class="px-2 py-1 text-right">${i.unit_price == null ? 'otomatis' : rp(i.unit_price)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
             const batches = `<div class="text-left text-[10px] font-bold uppercase text-slate-400 mb-1">Riwayat batch</div>
                 <div class="max-h-60 overflow-auto border border-slate-100 rounded-lg"><table class="w-full text-left text-xs"><thead class="bg-slate-50 sticky top-0"><tr>
                 <th class="px-2 py-1.5">Batch</th><th class="px-2 py-1.5">Barang</th><th class="px-2 py-1.5">Jenis</th><th class="px-2 py-1.5 text-right">Jumlah</th>

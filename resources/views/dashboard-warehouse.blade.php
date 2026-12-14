@@ -76,6 +76,12 @@
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
                             <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
                         </div>
+                        <select id="wh-sort" onchange="setWhSort(this.value)" aria-label="Urutkan barang" class="px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
+                            <option value="name">Urutkan: Nama</option>
+                            <option value="category">Urutkan: Jenis</option>
+                            <option value="brand">Urutkan: Merk</option>
+                            <option value="het">Urutkan: Harga HET</option>
+                        </select>
                         <div class="flex rounded-xl bg-slate-50 p-1 shrink-0" id="view-toggle">
                             <button type="button" id="view-grid-btn" onclick="setProductView('grid')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">Grid</button>
                             <button type="button" id="view-list-btn" onclick="setProductView('list')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">List</button>
@@ -631,12 +637,22 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         </div>`;
     }
 
+    // K140: urutan hasil (server, whitelist); diingat di localStorage. 'name' = urutan bawaan (relevansi lalu nama).
+    let whSort = 'name';
+    try { const sv = localStorage.getItem('wh_catalog_sort'); if (['name', 'category', 'brand', 'het'].includes(sv)) whSort = sv; } catch (e) { /* abaikan */ }
+    document.getElementById('wh-sort').value = whSort;
+    window.setWhSort = function(v) {
+        whSort = ['name', 'category', 'brand', 'het'].includes(v) ? v : 'name';
+        try { localStorage.setItem('wh_catalog_sort', whSort); } catch (e) { /* abaikan */ }
+        performSearch();
+    };
+
     window.performSearch = async function() {
         const q = document.getElementById('search-input').value.trim();
         const container = document.getElementById('search-results');
         container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Memuat produk...</div>';
         try {
-            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&q=' + encodeURIComponent(q));
+            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&sort=' + whSort + '&q=' + encodeURIComponent(q));
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const body = await res.json();
             const data = body.data || [];

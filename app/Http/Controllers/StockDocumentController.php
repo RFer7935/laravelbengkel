@@ -113,7 +113,7 @@ class StockDocumentController extends Controller
         $this->authorizeType($stockDocument->type);
         $d = $stockDocument->load(['warehouse:id,name', 'toWarehouse:id,name', 'entity:id,name', 'creator:id,name', 'updater:id,name', 'canceller']);
         $items = StockDocumentItem::where('stock_document_id', $d->id)->orderBy('sort_order')->orderBy('id')
-            ->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name,abbreviation'])->get();
+            ->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name,abbreviation', 'product.barcodes:id,product_id,barcode'])->get();
 
         $moves = BatchMovement::where('reference_type', StockDocumentItem::class)->whereIn('reference_id', $items->pluck('id'))->orderBy('id')->get();
         $remaining = StockBatch::whereIn('id', $moves->pluck('stock_batch_id')->unique())->pluck('quantity_remaining', 'id');
@@ -133,6 +133,7 @@ class StockDocumentController extends Controller
             'blocked_reason' => $this->service->blockedReason($d),
             'items' => $items->map(fn ($i) => [
                 'id' => $i->id, 'product_id' => $i->product_id, 'name' => $i->product?->name, 'sku' => $i->product?->sku,
+                'barcode' => $i->product?->barcodes->first()?->barcode, // K140: barcode utama di detail dokumen
                 'unit' => $i->product?->baseUnit?->abbreviation ?? $i->product?->baseUnit?->name, 'qty' => $i->qty,
                 'unit_price' => $i->unit_price, 'opening_mode' => $i->opening_mode, 'note' => $i->note,
             ])->values(),
