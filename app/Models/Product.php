@@ -58,28 +58,46 @@ class Product extends Model
         return $this->relationLoaded('bundle') ? $this->bundle !== null : $this->bundle()->exists();
     }
 
+    /** K149: kunci urutan katalog (whitelist) kasir + gudang. */
+    public const CATALOG_SORTS = ['sku', 'name', 'category', 'brand', 'description', 'supplier', 'het'];
+
     /**
-     * K140: urutan katalog kasir/gudang. Kunci whitelist: category (jenis), brand (merk), het (HET naik, tanpa HET terakhir);
-     * lainnya/kosong = tidak diubah. Selalu ditutup nama lalu id agar halaman berikutnya melanjutkan urutan.
-     * Bila diterapkan, urutan relevansi pencarian sebelumnya diganti.
+     * K140/K149: urutan katalog kasir/gudang. Kunci whitelist CATALOG_SORTS, arah asc|desc; kunci lain/kosong dan
+     * nama naik = tidak diubah (urutan relevansi pencarian tetap). Nilai kosong (tanpa jenis/merk/keterangan/pemasok,
+     * HET kosong/0) selalu di akhir; ditutup nama lalu id agar halaman berikutnya melanjutkan urutan.
+     * Pemasok = pemasok pembelian terakhir (product_suppliers.last_purchased_at), Keterangan = kolom specification.
      */
-    public function scopeOrderByCatalog($query, ?string $sort): void
+    public function scopeOrderByCatalog($query, ?string $sort, ?string $dir = 'asc'): void
     {
-        $expr = match ($sort) {
-            'category' => '(SELECT name FROM categories WHERE categories.id = products.category_id)',
-            'brand' => '(SELECT name FROM brands WHERE brands.id = products.brand_id)',
-            default => null,
-        };
-        if ($sort !== 'het' && !$expr) {
+        $dir = $dir === 'desc' ? 'desc' : 'asc';
+        if (!in_array($sort, self::CATALOG_SORTS, true) || ($sort === 'name' && $dir === 'asc')) {
             return;
         }
-        $query->getQuery()->orders = null;
+        $query->getQuery()->reorder(); // bukan orders=null: sisa binding ORDER BY relevansi scopeSearch bikin HTTP 500 saat ada kata kunci
         if ($sort === 'het') {
-            $query->orderByRaw('(products.het_price IS NULL OR products.het_price <= 0)')->orderBy('products.het_price');
+            $query->orderByRaw('(products.het_price IS NULL OR products.het_price <= 0)')->orderByRaw("CASE WHEN products.het_price > 0 THEN products.het_price END $dir"); // kosong/0 tidak ikut arah, tetap urut nama
+        } elseif ($sort !== 'name') {
+            $expr = match ($sort) {
+                'sku' => "NULLIF(products.sku, '')",
+                'category' => '(SELECT name FROM categories WHERE categories.id = products.category_id)',
+                'brand' => '(SELECT name FROM brands WHERE brands.id = products.brand_id)',
+                'description' => "NULLIF(products.specification, '')",
+                'supplier' => '(SELECT s.name FROM product_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id'
+                    . ' WHERE ps.product_id = products.id ORDER BY ps.last_purchased_at DESC, ps.id DESC LIMIT 1)',
+            };
+            $query->orderByRaw("$expr IS NULL")->orderByRaw("$expr $dir");
         } else {
-            $query->orderByRaw("$expr IS NULL")->orderByRaw($expr); // tanpa jenis/merk di akhir
+            $query->orderBy('products.name', $dir);
         }
         $query->orderBy('products.name')->orderBy('products.id');
+    }
+
+    /** K149: filter rak katalog; rak produk di gudang mana pun (product_racks) atau kolom rak lama. */
+    public function scopeInRack($query, $rackId): void
+    {
+        $query->where(fn ($q) => $q->where('products.rack_location_id', $rackId)
+            ->orWhereExists(fn ($r) => $r->selectRaw('1')->from('product_racks')
+                ->whereColumn('product_racks.product_id', 'products.id')->where('product_racks.rack_location_id', $rackId)));
     }
 
     public function scopeBundles($query): void

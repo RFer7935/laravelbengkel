@@ -48,6 +48,10 @@ class ProductController extends Controller
             $query->where('brand_id', $request->input('brand_id'));
         }
 
+        if ($request->filled('rack_id')) {
+            $query->inRack((int) $request->input('rack_id')); // K149
+        }
+
         if ($request->filled('category')) {
             $query->whereHas('category', fn ($c) => $c->where('name', $request->input('category')));
         }
@@ -84,8 +88,8 @@ class ProductController extends Controller
         // K55: urutan dari header kolom; hanya kolom whitelist, selain itu nama.
         $sort = (string) $request->input('sort', 'name');
         $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
-        if ($request->boolean('catalog') && in_array($sort, ['category', 'brand', 'het'], true)) {
-            $query->orderByCatalog($sort); // K140: urutan kasir (jenis/merk/HET; kosong di akhir)
+        if ($request->boolean('catalog') && in_array($sort, Product::CATALOG_SORTS, true)) {
+            $query->orderByCatalog($sort, $dir); // K140/K149: urutan kasir (kosong di akhir)
         } elseif ($sort === 'category') {
             $query->orderBy(\App\Models\Category::select('name')->whereColumn('categories.id', 'products.category_id'), $dir);
         } elseif ($sort === 'brand') {
@@ -112,6 +116,24 @@ class ProductController extends Controller
     public function categoryNames(): JsonResponse
     {
         return response()->json(\App\Models\Category::orderBy('name')->pluck('name'));
+    }
+
+    /**
+     * K149: pilihan filter katalog kasir/gudang: Jenis, Merk, dan Rak di gudang pengguna
+     * (gudang aktif di header, kalau tidak ada gudang kasir; tanpa gudang = semua rak).
+     */
+    public function filterOptions(Request $request): JsonResponse
+    {
+        $wh = session('warehouse_active_warehouse_id') ?: $request->user()?->warehouse_id;
+        $racks = \App\Models\RackLocation::query()->orderBy('code')
+            ->when($wh, fn ($q) => $q->where(fn ($w) => $w->where('warehouse_id', $wh)->orWhereNull('warehouse_id')))
+            ->get(['id', 'code']);
+
+        return response()->json([
+            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'brands' => \App\Models\Brand::orderBy('name')->get(['id', 'name']),
+            'racks' => $racks,
+        ]);
     }
 
     public function search(Request $request): JsonResponse

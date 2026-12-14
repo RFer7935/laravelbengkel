@@ -251,12 +251,24 @@
                         <button type="button" role="tab" data-catalog-type="service" onclick="setCatalogType('service')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Jasa</button>
                         <button type="button" role="tab" data-catalog-type="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Non-Inventaris</button>
                         <button type="button" role="tab" data-catalog-type="bundle" onclick="setCatalogType('bundle')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Bundling</button>
-                        <select id="catalog-sort" onchange="setCatalogSort(this.value)" aria-label="Urutkan katalog" class="ml-auto px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">
-                            <option value="name">Urutkan: Nama</option>
-                            <option value="category">Urutkan: Jenis</option>
-                            <option value="brand">Urutkan: Merk</option>
-                            <option value="het">Urutkan: Harga HET</option>
+                        <select id="catalog-sort" data-searchable data-placeholder="Urut berdasar" onchange="setCatalogSort(this.value)" aria-label="Urut berdasar" class="ml-auto w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">
+                            <option value="sku">Urut: Kode Item</option>
+                            <option value="name">Urut: Nama Item</option>
+                            <option value="category">Urut: Jenis</option>
+                            <option value="brand">Urut: Merek</option>
+                            <option value="description">Urut: Keterangan</option>
+                            <option value="supplier">Urut: Supplier</option>
+                            <option value="het">Urut: Harga HET</option>
                         </select>
+                        <button type="button" id="catalog-dir" onclick="toggleCatalogDir()" aria-label="Arah urutan" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">Naik</button>
+                    </div>
+
+                    <!-- K149: filter Rak / Jenis / Merek (server); membungkus di layar sempit -->
+                    <div id="catalog-filters" class="flex flex-wrap items-center gap-2 mb-3">
+                        <select id="catalog-f-rack" data-searchable data-placeholder="Semua Rak" onchange="setCatalogFilters()" aria-label="Filter Rak" class="w-full sm:w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 focus:outline-none focus:border-emerald-600"><option value="">Semua Rak</option></select>
+                        <select id="catalog-f-category" data-searchable data-placeholder="Semua Jenis" onchange="setCatalogFilters()" aria-label="Filter Jenis" class="w-full sm:w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 focus:outline-none focus:border-emerald-600"><option value="">Semua Jenis</option></select>
+                        <select id="catalog-f-brand" data-searchable data-placeholder="Semua Merek" onchange="setCatalogFilters()" aria-label="Filter Merek" class="w-full sm:w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 focus:outline-none focus:border-emerald-600"><option value="">Semua Merek</option></select>
+                        <button type="button" onclick="resetCatalogFilters()" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer max-lg:min-h-8">Reset filter</button>
                     </div>
 
                     <!-- Category Pills -->
@@ -863,13 +875,22 @@
         let selectedCustomer = null;
         let selectedMechanic = null;
         let selectedCategory = "Semua";
+        try { const sc = localStorage.getItem('pos_catalog_category'); if (sc) selectedCategory = sc; } catch (e) { /* abaikan */ } // K149
         let catalogType = "product";         // K100a: tab katalog product | service | non_inventory | bundle (K102b)
         let searchQuery = "";
         let catalogPage = 1;                 // halaman katalog aktif (P1)
-        // K140: urutan katalog (server): name | category | brand | het; diingat per halaman di localStorage.
-        const CATALOG_SORTS = ['name', 'category', 'brand', 'het'];
+        // K140/K149: urutan katalog (server) + arah + filter Rak/Merek; diingat per halaman di localStorage.
+        const CATALOG_SORTS = ['sku', 'name', 'category', 'brand', 'description', 'supplier', 'het'];
         let catalogSort = 'name';
-        try { const sv = localStorage.getItem('pos_catalog_sort'); if (CATALOG_SORTS.includes(sv)) catalogSort = sv; } catch (e) { /* abaikan */ }
+        let catalogDir = 'asc';
+        let catalogBrand = '';
+        let catalogRack = '';
+        try {
+            const sv = localStorage.getItem('pos_catalog_sort'); if (CATALOG_SORTS.includes(sv)) catalogSort = sv;
+            if (localStorage.getItem('pos_catalog_dir') === 'desc') catalogDir = 'desc';
+            catalogBrand = localStorage.getItem('pos_catalog_brand') || '';
+            catalogRack = localStorage.getItem('pos_catalog_rack') || '';
+        } catch (e) { /* abaikan */ }
         const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
@@ -1027,7 +1048,9 @@
             const u = new URLSearchParams({ per_page: CATALOG_PAGE_SIZE, page: page || 1, product_type: catalogType });
             if (searchQuery) u.set('q', searchQuery);
             if (selectedCategory !== 'Semua') u.set('category', selectedCategory);
-            if (catalogSort !== 'name') { u.set('sort', catalogSort); u.set('catalog', 1); }
+            if (catalogBrand) u.set('brand_id', catalogBrand);
+            if (catalogRack) u.set('rack_id', catalogRack);
+            if (catalogSort !== 'name' || catalogDir === 'desc') { u.set('sort', catalogSort); u.set('dir', catalogDir); u.set('catalog', 1); }
             return '/api/products?' + u;
         }
         function updateCatalogTypeTabs() {
@@ -1042,6 +1065,55 @@
             try { localStorage.setItem('pos_catalog_sort', catalogSort); } catch (e) { /* abaikan */ }
             catalogPage = 1;
             reloadCatalog();
+        }
+        function paintCatalogDir() {
+            const b = document.getElementById('catalog-dir'); if (b) b.textContent = catalogDir === 'desc' ? 'Turun' : 'Naik';
+        }
+        function toggleCatalogDir() {
+            catalogDir = catalogDir === 'desc' ? 'asc' : 'desc';
+            try { localStorage.setItem('pos_catalog_dir', catalogDir); } catch (e) { /* abaikan */ }
+            paintCatalogDir();
+            catalogPage = 1;
+            reloadCatalog();
+        }
+        // K149: filter Rak/Jenis/Merek dari dropdown (Jenis memakai state yang sama dengan pil kategori).
+        function setCatalogFilters() {
+            catalogRack = document.getElementById('catalog-f-rack').value;
+            catalogBrand = document.getElementById('catalog-f-brand').value;
+            selectedCategory = document.getElementById('catalog-f-category').value || 'Semua';
+            try {
+                localStorage.setItem('pos_catalog_rack', catalogRack);
+                localStorage.setItem('pos_catalog_brand', catalogBrand);
+                localStorage.setItem('pos_catalog_category', selectedCategory);
+            } catch (e) { /* abaikan */ }
+            catalogPage = 1;
+            renderCategoryPills();
+            reloadCatalog();
+        }
+        function resetCatalogFilters() {
+            ['catalog-f-rack', 'catalog-f-brand', 'catalog-f-category'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            setCatalogFilters();
+        }
+        function fillFilterSelect(id, rows, val, label) {
+            const el = document.getElementById(id); if (!el) return;
+            el.innerHTML = '<option value="">' + label + '</option>' + rows.map(r => '<option value="' + escHtml(r.v) + '">' + escHtml(r.t) + '</option>').join('');
+            el.value = val;
+            if (el.value !== String(val)) el.value = '';
+        }
+        let catalogFiltersLoaded = false;
+        async function loadCatalogFilterOptions() {
+            if (catalogFiltersLoaded) return;
+            try {
+                const r = await fetch('/api/products/filter-options', { headers: { 'Accept': 'application/json' } });
+                if (!r.ok) return;
+                const o = await r.json();
+                catalogFiltersLoaded = true;
+                fillFilterSelect('catalog-f-rack', o.racks.map(x => ({ v: x.id, t: x.code })), catalogRack, 'Semua Rak');
+                fillFilterSelect('catalog-f-brand', o.brands.map(x => ({ v: x.id, t: x.name })), catalogBrand, 'Semua Merek');
+                // simpanan rak/merek yang sudah tidak ada: lepas dan muat ulang agar katalog tidak kosong tanpa sebab
+                const nr = document.getElementById('catalog-f-rack').value, nb = document.getElementById('catalog-f-brand').value;
+                if (nr !== catalogRack || nb !== catalogBrand) { catalogRack = nr; catalogBrand = nb; reloadCatalog(); }
+            } catch (e) { /* filter tetap kosong; katalog jalan tanpa filter rak/merek */ }
         }
         function setCatalogType(t) {
             if (t === catalogType) return;
@@ -1078,9 +1150,12 @@
 
         function initUI() {
             renderMechanics();
+            if (selectedCategory !== 'Semua' && posCategoryNames.length && !posCategoryNames.includes(selectedCategory)) { selectedCategory = 'Semua'; reloadCatalog(); } // K149: jenis simpanan sudah hilang
             renderCategoryPills();
             updateCatalogTypeTabs();
             const cs = document.getElementById('catalog-sort'); if (cs) cs.value = catalogSort;
+            paintCatalogDir();
+            loadCatalogFilterOptions();
             renderCatalog();
             renderCart();
             loadTodaySales();
@@ -2531,6 +2606,9 @@
             // K31: daftar kategori dari server (bukan dari produk yang termuat)
             const categories = ["Semua", ...posCategoryNames.filter(c => c !== "Paket Bundling")]; // K102b: paket pindah ke tab Bundling
 
+            // K149: dropdown Jenis berisi daftar yang sama dengan pil
+            fillFilterSelect('catalog-f-category', categories.slice(1).map(c => ({ v: c, t: c })), selectedCategory === 'Semua' ? '' : selectedCategory, 'Semua Jenis');
+
             categories.forEach(c => {
                 const btn = document.createElement("button");
                 const isActive = selectedCategory === c;
@@ -2541,6 +2619,7 @@
                 btn.innerText = c;
                 btn.onclick = () => {
                     selectedCategory = c;
+                    try { localStorage.setItem('pos_catalog_category', c); } catch (e) { /* abaikan */ }
                     catalogPage = 1;
                     renderCategoryPills();
                     reloadCatalog();

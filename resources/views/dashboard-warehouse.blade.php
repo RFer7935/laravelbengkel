@@ -76,17 +76,27 @@
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
                             <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
                         </div>
-                        <select id="wh-sort" onchange="setWhSort(this.value)" aria-label="Urutkan barang" class="px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
-                            <option value="name">Urutkan: Nama</option>
-                            <option value="category">Urutkan: Jenis</option>
-                            <option value="brand">Urutkan: Merk</option>
-                            <option value="het">Urutkan: Harga HET</option>
+                        <select id="wh-sort" data-searchable data-placeholder="Urut berdasar" onchange="setWhSort(this.value)" aria-label="Urut berdasar" class="w-40 px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
+                            <option value="sku">Urut: Kode Item</option>
+                            <option value="name">Urut: Nama Item</option>
+                            <option value="category">Urut: Jenis</option>
+                            <option value="brand">Urut: Merek</option>
+                            <option value="description">Urut: Keterangan</option>
+                            <option value="supplier">Urut: Supplier</option>
+                            <option value="het">Urut: Harga HET</option>
                         </select>
+                        <button type="button" id="wh-dir" onclick="toggleWhDir()" aria-label="Arah urutan" class="px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 hover:bg-slate-100">Naik</button>
                         <div class="flex rounded-xl bg-slate-50 p-1 shrink-0" id="view-toggle">
                             <button type="button" id="view-grid-btn" onclick="setProductView('grid')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">Grid</button>
                             <button type="button" id="view-list-btn" onclick="setProductView('list')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">List</button>
                         </div>
                         <button onclick="clearSearch()" class="px-4 py-3 text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 rounded-xl hover:bg-slate-100 transition-all">Reset</button>
+                    </div>
+                    <!-- K149: filter Rak (gudang aktif) / Jenis / Merek, server-side -->
+                    <div class="flex flex-wrap items-center gap-2 mt-3">
+                        <select id="wh-f-rack" data-searchable data-placeholder="Semua Rak" onchange="setWhFilters()" aria-label="Filter Rak" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Rak</option></select>
+                        <select id="wh-f-category" data-searchable data-placeholder="Semua Jenis" onchange="setWhFilters()" aria-label="Filter Jenis" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Jenis</option></select>
+                        <select id="wh-f-brand" data-searchable data-placeholder="Semua Merek" onchange="setWhFilters()" aria-label="Filter Merek" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Merek</option></select>
                     </div>
                     <!-- K103c: jenis barang (jumlah mengikuti kata kunci) -->
                     <div id="wh-type-tabs" class="flex flex-wrap gap-1.5 mt-3">
@@ -589,6 +599,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             selectMovement('in'); // K103b: tab awal Item Masuk = dokumen (daftar barang), bukan formulir satu barang
             loadReceivingHistory();
             paintWhTypeTabs();
+            await loadWhFilterOptions();
             performSearch();
         } catch(e) { console.error('Init error:', e); }
     });
@@ -639,14 +650,57 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         </div>`;
     }
 
-    // K140: urutan hasil (server, whitelist); diingat di localStorage. 'name' = urutan bawaan (relevansi lalu nama).
-    let whSort = 'name';
-    try { const sv = localStorage.getItem('wh_catalog_sort'); if (['name', 'category', 'brand', 'het'].includes(sv)) whSort = sv; } catch (e) { /* abaikan */ }
+    // K140/K149: urutan hasil (server, whitelist) + arah + filter Rak/Jenis/Merek; diingat di localStorage. 'name' naik = urutan bawaan (relevansi lalu nama).
+    const WH_SORTS = ['sku', 'name', 'category', 'brand', 'description', 'supplier', 'het'];
+    let whSort = 'name', whDir = 'asc', whRack = '', whCategory = '', whBrand = '';
+    try {
+        const sv = localStorage.getItem('wh_catalog_sort'); if (WH_SORTS.includes(sv)) whSort = sv;
+        if (localStorage.getItem('wh_catalog_dir') === 'desc') whDir = 'desc';
+        whRack = localStorage.getItem('wh_catalog_rack') || '';
+        whCategory = localStorage.getItem('wh_catalog_category') || '';
+        whBrand = localStorage.getItem('wh_catalog_brand') || '';
+    } catch (e) { /* abaikan */ }
     document.getElementById('wh-sort').value = whSort;
+    const paintWhDir = () => { document.getElementById('wh-dir').textContent = whDir === 'desc' ? 'Turun' : 'Naik'; };
+    paintWhDir();
     window.setWhSort = function(v) {
-        whSort = ['name', 'category', 'brand', 'het'].includes(v) ? v : 'name';
+        whSort = WH_SORTS.includes(v) ? v : 'name';
         try { localStorage.setItem('wh_catalog_sort', whSort); } catch (e) { /* abaikan */ }
         performSearch();
+    };
+    window.toggleWhDir = function() {
+        whDir = whDir === 'desc' ? 'asc' : 'desc';
+        try { localStorage.setItem('wh_catalog_dir', whDir); } catch (e) { /* abaikan */ }
+        paintWhDir();
+        performSearch();
+    };
+    window.setWhFilters = function() {
+        whRack = document.getElementById('wh-f-rack').value;
+        whCategory = document.getElementById('wh-f-category').value;
+        whBrand = document.getElementById('wh-f-brand').value;
+        try {
+            localStorage.setItem('wh_catalog_rack', whRack);
+            localStorage.setItem('wh_catalog_category', whCategory);
+            localStorage.setItem('wh_catalog_brand', whBrand);
+        } catch (e) { /* abaikan */ }
+        performSearch();
+    };
+    function fillWhFilter(id, rows, val, label) {
+        const el = document.getElementById(id); if (!el) return '';
+        el.innerHTML = '<option value="">' + label + '</option>' + rows.map(r => '<option value="' + r.id + '">' + String(r.t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>').join('');
+        el.value = val;
+        return el.value; // '' bila simpanan sudah tidak ada
+    }
+    // Rak = rak gudang aktif (header); dimuat ulang saat gudang diganti.
+    window.loadWhFilterOptions = async function() {
+        try {
+            const r = await fetch('/api/products/filter-options', { headers: { 'Accept': 'application/json' } });
+            if (!r.ok) return;
+            const o = await r.json();
+            whRack = fillWhFilter('wh-f-rack', o.racks.map(x => ({ id: x.id, t: x.code })), whRack, 'Semua Rak');
+            whCategory = fillWhFilter('wh-f-category', o.categories.map(x => ({ id: x.id, t: x.name })), whCategory, 'Semua Jenis');
+            whBrand = fillWhFilter('wh-f-brand', o.brands.map(x => ({ id: x.id, t: x.name })), whBrand, 'Semua Merek');
+        } catch (e) { /* filter kosong; pencarian tetap jalan */ }
     };
 
     window.performSearch = async function() {
@@ -654,7 +708,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const container = document.getElementById('search-results');
         container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Memuat produk...</div>';
         try {
-            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&sort=' + whSort + '&q=' + encodeURIComponent(q));
+            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&sort=' + whSort + '&dir=' + whDir
+                + '&rack_id=' + encodeURIComponent(whRack) + '&category_id=' + encodeURIComponent(whCategory) + '&brand_id=' + encodeURIComponent(whBrand)
+                + '&q=' + encodeURIComponent(q));
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const body = await res.json();
             const data = body.data || [];

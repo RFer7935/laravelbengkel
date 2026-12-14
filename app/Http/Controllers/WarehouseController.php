@@ -216,7 +216,7 @@ class WarehouseController extends Controller
             default => null,
         };
         if ($sortSql) {
-            $products->getQuery()->orders = null; // urutan relevansi pencarian diganti pilihan pengguna
+            $products->getQuery()->reorder(); // urutan relevansi pencarian diganti pilihan pengguna
             $products->orderByRaw("$sortSql $dir");
         }
         $products->orderBy('name');
@@ -2379,6 +2379,20 @@ class WarehouseController extends Controller
     //  M9: WAREHOUSE ENHANCED
     // ══════════════════════════════════════════
 
+    /** K149: filter Rak/Jenis/Merek katalog gudang (server-side, sama dengan /api/products). */
+    private function applyCatalogFilters($query, Request $request): void
+    {
+        if ($request->filled('rack_id')) {
+            $query->inRack((int) $request->input('rack_id'));
+        }
+        if ($request->filled('category_id')) {
+            $query->where('category_id', (int) $request->input('category_id'));
+        }
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', (int) $request->input('brand_id'));
+        }
+    }
+
     // ── GET: search products with full details ──
     public function searchProducts(Request $request)
     {
@@ -2405,6 +2419,7 @@ class WarehouseController extends Controller
             if (!empty(trim($query))) {
                 $cq->search($query);
             }
+            $this->applyCatalogFilters($cq, $request);
             $typeCounts = array_merge(['product' => 0, 'service' => 0, 'non_inventory' => 0],
                 $cq->toBase()->reorder()->select('product_type', DB::raw('count(*) as c'))
                     ->groupBy('product_type')->pluck('c', 'product_type')->map(fn ($c) => (int) $c)->all());
@@ -2415,6 +2430,7 @@ class WarehouseController extends Controller
         if (!empty(trim($query))) {
             $products->search($query);
         }
+        $this->applyCatalogFilters($products, $request);
         if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog (jenis apa pun)
             $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
         } elseif ($type === 'bundle') {
@@ -2426,7 +2442,7 @@ class WarehouseController extends Controller
             }
         }
 
-        $products->orderByCatalog($request->input('sort')); // K140: urut jenis/merk/HET (whitelist; selain itu urutan lama)
+        $products->orderByCatalog($request->input('sort'), $request->input('dir')); // K140/K149: whitelist; selain itu urutan lama
         $products = $products->orderBy('name')->limit(50)->get();
         // K46: stok+rak semua gudang tanpa query per produk.
         Product::preloadPageContext($products->pluck('id')->all());
@@ -3366,8 +3382,14 @@ class WarehouseController extends Controller
                     }
                     $product->product_type  = $first['tipe_item'];
                     // K98a: pemilik hanya untuk Non-Inventaris (kosong = bon masuk terakhir, lalu MSY)
-                    $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
-                        ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
+                    // K149: bagi rata (owner_split, K147) tetap dan pemilik tunggal tidak diganti saat impor ulang
+                    if ($first['tipe_item'] !== 'non_inventory') {
+                        $product->owner_split = false;
+                    }
+                    if (!$product->owner_split) {
+                        $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
+                            ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
+                    }
                     $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
