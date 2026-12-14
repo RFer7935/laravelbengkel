@@ -220,7 +220,8 @@
                 });
 
                 if (!res.ok) {
-                    Swal.fire('Error', 'Gagal menghapus pelanggan.', 'error');
+                    const err = await res.json().catch(() => ({}));
+                    Swal.fire('Error', err.message || 'Gagal menghapus pelanggan.', 'error');
                     return;
                 }
 

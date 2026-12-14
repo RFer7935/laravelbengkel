@@ -97,6 +97,13 @@ class CustomerController extends Controller
      */
     public function destroy(Customer $customer): JsonResponse
     {
+        // K152: pelanggan yang sudah punya bon (termasuk piutang) tidak boleh dihapus; hanya duplikat kosong.
+        if ($customer->sales()->exists()) {
+            return response()->json([
+                'message' => 'Pelanggan ini sudah punya transaksi/piutang sehingga tidak bisa dihapus. Hanya pelanggan tanpa transaksi (duplikat kosong) yang boleh dihapus.',
+            ], 422);
+        }
+
         $customer->delete();
 
         return response()->json(['message' => 'Pelanggan berhasil dihapus.']);
