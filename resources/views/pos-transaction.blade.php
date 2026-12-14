@@ -251,7 +251,7 @@
                         <button type="button" role="tab" data-catalog-type="service" onclick="setCatalogType('service')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Jasa</button>
                         <button type="button" role="tab" data-catalog-type="non_inventory" onclick="setCatalogType('non_inventory')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Non-Inventaris</button>
                         <button type="button" role="tab" data-catalog-type="bundle" onclick="setCatalogType('bundle')" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer max-lg:min-h-8">Bundling</button>
-                        <select id="catalog-sort" onchange="setCatalogSort(this.value)" aria-label="Urut berdasar" class="ml-auto px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">
+                        <select id="catalog-sort" data-searchable data-placeholder="Urut berdasar" onchange="setCatalogSort(this.value)" aria-label="Urut berdasar" class="ml-auto w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer max-lg:min-h-8 focus:outline-none focus:border-emerald-600">
                             <option value="sku">Urut: Kode Item</option>
                             <option value="name">Urut: Nama Item</option>
                             <option value="category">Urut: Jenis</option>

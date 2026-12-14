@@ -76,7 +76,7 @@
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
                             <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
                         </div>
-                        <select id="wh-sort" onchange="setWhSort(this.value)" aria-label="Urut berdasar" class="px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
+                        <select id="wh-sort" data-searchable data-placeholder="Urut berdasar" onchange="setWhSort(this.value)" aria-label="Urut berdasar" class="w-40 px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
                             <option value="sku">Urut: Kode Item</option>
                             <option value="name">Urut: Nama Item</option>
                             <option value="category">Urut: Jenis</option>

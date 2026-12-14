@@ -161,6 +161,13 @@ class K149FilterCariProdukTest extends TestCase
         foreach (['id="wh-f-rack"', 'id="wh-f-category"', 'id="wh-f-brand"', 'id="wh-dir"', 'Urut: Kode Item', "localStorage.setItem('wh_catalog_dir'", "localStorage.setItem('wh_catalog_rack'", "'&rack_id='"] as $needle) {
             $this->assertStringContainsString($needle, $wh, $needle);
         }
+        // Ko: dropdown bisa diketik (komponen form-ux data-searchable) untuk Rak/Jenis/Merek dan Urut berdasar
+        foreach (['catalog-f-rack', 'catalog-f-category', 'catalog-f-brand', 'catalog-sort'] as $id) {
+            $this->assertMatchesRegularExpression('/<select id="' . $id . '" data-searchable/', $pos, $id);
+        }
+        foreach (['wh-f-rack', 'wh-f-category', 'wh-f-brand', 'wh-sort'] as $id) {
+            $this->assertMatchesRegularExpression('/<select id="' . $id . '" data-searchable/', $wh, $id);
+        }
         $this->assertStringNotContainsString('Dept', $pos . $wh); // Ko tidak mau filter Dept./Gudang
     }
 
