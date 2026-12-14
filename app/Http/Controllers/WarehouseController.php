@@ -3319,6 +3319,7 @@ class WarehouseController extends Controller
         $processedRows = 0;
         $berhasilRows = 0;
         $gagalRows = 0;
+        $canHpp = (bool) Auth::user()?->hasPermission('ubah_hpp_produk'); // K143
 
         foreach ($slice as $group) {
             $sku = $group['sku'];
@@ -3353,6 +3354,8 @@ class WarehouseController extends Controller
 
                 // Existing product?
                 $product = \App\Models\Product::where('sku', $sku)->lockForUpdate()->first();
+                $isNewProduct = !$product;
+                $hppDilewati = false; // K143: harga modal produk lama yang ditolak karena tanpa hak
 
                 if ($product) {
                     $product->category_id   = $categoryId;
@@ -3376,7 +3379,7 @@ class WarehouseController extends Controller
                     if ($rackLocationId) {
                         $product->rack_location_id = $rackLocationId;
                     }
-                    $product->hpp = $first['harga_modal'] ?? 0;
+                    $this->importHpp($product, $first['harga_modal'] ?? null, $canHpp, false, $hppDilewati);
                     $product->save();
                     $stats['updated']++;
                 } else {
@@ -3396,7 +3399,7 @@ class WarehouseController extends Controller
                         'base_unit_id'       => $baseUnitId,
                         'rack_location_id'   => $rackLocationId,
                     ]);
-                    $product->hpp = $first['harga_modal'] ?? 0;
+                    $this->importHpp($product, $first['harga_modal'] ?? null, $canHpp, true, $hppDilewati);
                     $stats['created']++;
                 }
 
@@ -3477,7 +3480,7 @@ class WarehouseController extends Controller
                     }
 
                     if ($isDefault) {
-                        $product->hpp = $vRow['harga_modal'] ?? 0;
+                        $this->importHpp($product, $vRow['harga_modal'] ?? null, $canHpp, $isNewProduct, $hppDilewati);
                         if (($vRow['harga_het'] ?? null) !== null) {
                             $product->het_price = $vRow['harga_het'];
                         }
@@ -3554,6 +3557,15 @@ class WarehouseController extends Controller
                         'kode_item' => $sku,
                         'nama' => $first['nama_item'] ?? '',
                         'alasan' => "Alias terlalu panjang (>255 karakter) tidak disimpan: '" . mb_substr($badAlias, 0, 40) . "'.",
+                    ];
+                }
+
+                if ($hppDilewati) {
+                    $errors[] = [
+                        'baris' => $first['row_number'],
+                        'kode_item' => $sku,
+                        'nama' => $first['nama_item'] ?? '',
+                        'alasan' => 'Harga modal produk ini tidak diubah (butuh hak Ubah Harga Modal); data lainnya tetap diimpor.',
                     ];
                 }
 
@@ -3641,6 +3653,19 @@ class WarehouseController extends Controller
             'errors'  => $errors,
             'clashes' => $clashes,
         ]);
+    }
+
+    /**
+     * K143: harga modal produk dari impor. Tanpa hak: produk baru tanpa modal, produk lama tidak diubah
+     * (bila nilai berbeda, $dilewati jadi true agar dilaporkan di hasil impor).
+     */
+    private function importHpp(\App\Models\Product $product, $value, bool $canHpp, bool $isNew, bool &$dilewati): void
+    {
+        if ($canHpp) {
+            $product->hpp = $value ?? 0;
+        } elseif (!$isNew && abs((float) $value - (float) ($product->hpp ?? 0)) > 0.005) {
+            $dilewati = true;
+        }
     }
 
     // ── POST: resolve barcode clashes from import ──

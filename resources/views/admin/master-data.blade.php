@@ -1,6 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
-@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); $canDelRef = auth()->user()->hasAnyPermission(['hapus_data_referensi']); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); $canDelRef = auth()->user()->hasAnyPermission(['hapus_data_referensi']); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -391,12 +391,16 @@
                                     <span class="text-sm text-slate-700">Pantau stok minimum</span>
                                 </label>
                             </div>
-                            <!-- Harga Beli Modal / HPP (Rp) — angka sensitif, hanya super_admin dapat melihat & mengedit -->
-                            @if(auth()->user()?->hasRole('super_admin'))
+                            <!-- Harga Beli Modal / HPP (Rp) — K143: tampil untuk peran yang boleh lihat modal; boleh diubah hanya dengan hak Ubah Harga Modal -->
+                            @if($canSeeHpp)
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
-                                <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" @disabled(!$canEditHpp) class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
+                                @if($canEditHpp)
                                     <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                @else
+                                    <p class="mt-1 text-[11px] text-slate-400">Butuh hak Ubah Harga Modal</p>
+                                @endif
                             </div>
                             @endif
                             <!-- Kode Harga (Price Code) — otomatis ter-generate dari HPP, bersifat read-only -->
@@ -3193,9 +3197,8 @@
                 unit_conversions: collectUnitConversionRows(),
             };
 
-            // HPP (angka sensitif) hanya dikirim untuk peran super_admin —
-            // elemen input hpp tidak ada di DOM bagi peran lain.
-            if (hppEl) {
+            // K143: HPP hanya dikirim bila inputnya ada dan tidak terkunci (tanpa hak Ubah Harga Modal inputnya disabled).
+            if (hppEl && !hppEl.disabled) {
                 body.hpp = parseFloat(hpp) || null;
             }
 
