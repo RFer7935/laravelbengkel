@@ -8,7 +8,6 @@ use App\Services\EntityMutationReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Csv;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -55,15 +54,25 @@ class EntityReportController extends Controller
             $rows[] = [$i['name'], $i['opening'], $i['increase'], $i['decrease'], $i['closing']];
         }
 
+        if ($format === 'csv') {
+            // K146: `;` + BOM + angka polos untuk Excel Indonesia (Csv writer PhpSpreadsheet memakai `,` dan mengutip semua sel).
+            return response()->streamDownload(function () use ($rows) {
+                echo \App\Support\CsvExcel::BOM;
+                foreach ($rows as $r) {
+                    echo \App\Support\CsvExcel::line($r);
+                }
+            }, 'laporan_mutasi_entitas_' . $filters['from'] . '_' . $filters['to'] . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
         $sheet = new Spreadsheet();
         $sheet->getActiveSheet()->setTitle('Mutasi per Entitas')->fromArray($rows, null, 'A1');
         $sheet->getActiveSheet()->getStyle('A1:K1')->getFont()->setBold(true);
 
-        $name = 'laporan_mutasi_entitas_' . $filters['from'] . '_' . $filters['to'] . '.' . $format;
-        $writer = $format === 'csv' ? new Csv($sheet) : new Xlsx($sheet);
+        $name = 'laporan_mutasi_entitas_' . $filters['from'] . '_' . $filters['to'] . '.xlsx';
+        $writer = new Xlsx($sheet);
 
         return response()->streamDownload(fn () => $writer->save('php://output'), $name, [
-            'Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 
