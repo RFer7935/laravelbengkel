@@ -174,4 +174,25 @@ class RegresiBTampilanTest extends TestCase
         $this->assertStringContainsString('onclick="editBundle(${b.id})"', $blade);
         $this->assertStringContainsString("setProductType('bundle')", $blade);
     }
+
+    /** Ko 14 Des 07:57 (K139): HET paling kiri di matriks harga + kolom "% dari HET" untuk Modal, Umum, Bengkel; hanya alat bantu form. */
+    public function test_k139_het_paling_kiri_dan_kolom_persen_dari_het(): void
+    {
+        $blade = $this->src('resources/views/admin/master-data.blade.php');
+        $het = strpos($blade, 'id="prod-het"');
+        $this->assertNotFalse($het);
+        foreach (['prod-t1', 'prod-t2', 'prod-t3', 'prod-t4'] as $id) {
+            $this->assertLessThan(strpos($blade, 'id="' . $id . '"'), $het, "HET harus sebelum $id");
+        }
+        foreach (['pct-hpp', 'pct-t1', 'pct-t2'] as $id) {
+            $this->assertMatchesRegularExpression('#<input type="number" id="' . $id . '" data-het-pct min="0" max="1000" step="0.01"#', $blade);
+        }
+        $this->assertStringContainsString('function hetPctSync()', $blade);
+        $this->assertStringContainsString('Math.round(het * v / 100)', $blade);
+        // alat bantu saja: tanpa name (tak ikut form), payload simpan tetap sama, tanpa kolom persen di payload
+        $this->assertDoesNotMatchRegularExpression('#<input[^>]*data-het-pct[^>]*\sname=#', $blade);
+        $this->assertStringContainsString("het_price: document.getElementById('prod-het').value === '' ? null", $blade);
+        $this->assertStringContainsString('price_tier_1: parseFloat(t1),', $blade);
+        $this->assertDoesNotMatchRegularExpression('#(price_pct|het_pct|pct_)#', file_get_contents(base_path('app/Http/Controllers/Api/ProductController.php')));
+    }
 }

@@ -396,6 +396,7 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
                                 <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
                             </div>
                             @endif
                             <!-- Kode Harga (Price Code) — otomatis ter-generate dari HPP, bersifat read-only -->
@@ -417,24 +418,29 @@
                             <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-4">Matriks Harga Jual 4-Tingkat (Price Engine)</h5>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
+                                    <input type="number" data-rupiah id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <p id="het-pct-hint" class="text-[10px] text-slate-400 mt-1">Isi HET dulu untuk memakai kolom % di bawah harga lain.</p>
+                                </div>
+                                <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t1" placeholder="Contoh: 165.000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
                                 </div>
                                 <div @unless($PT[2]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t2" placeholder="Contoh: 155.000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
                                 </div>
                                 <div @unless($PT[3]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t3" placeholder="Contoh: 145.000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
                                 </div>
                                 <div @unless($PT[4]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t4" placeholder="Contoh: 135.000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Harga HET (Rp, opsional)</label>
-                                    <input type="number" data-rupiah id="prod-het" min="0" placeholder="Acuan harga pabrik" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Produk (opsional)</label>
@@ -1583,6 +1589,7 @@
                 paintProductRackImage(null);
                 refreshRackOptions();
                 document.getElementById('prod-type').value = productType; // K100b: tipe awal = tab aktif
+                hetPctSync();
                 toggleProdType();
             }
             if (card.classList.contains('hidden')) {
@@ -1590,6 +1597,7 @@
                 if (form) form.reset();
                 toggleProdType();
                 resetUnitConversionRows();
+                hetPctSync();
             }
             refreshProductSelects();
         }
@@ -2970,6 +2978,56 @@
             }
         }
 
+        // K139: kolom "% dari HET" = alat bantu isian saja (tidak disimpan, tidak dikirim). Harga tetap bulat rupiah.
+        const HET_PCT_FIELDS = [['prod-buy-price', 'pct-hpp'], ['prod-t1', 'pct-t1'], ['prod-t2', 'pct-t2'], ['prod-t3', 'pct-t3'], ['prod-t4', 'pct-t4']];
+        function hetPctPrice(pid) { return parseFloat(document.getElementById(pid)?.value) || 0; }
+        // harga -> % (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
+        function hetPctSync() {
+            const het = hetPctPrice('prod-het');
+            HET_PCT_FIELDS.forEach(([pid, cid]) => {
+                const c = document.getElementById(cid);
+                if (!c) return;
+                const pr = hetPctPrice(pid);
+                c.disabled = !(het > 0);
+                c.value = het > 0 && pr > 0 ? String(Math.round(pr / het * 10000) / 100) : '';
+            });
+            document.getElementById('het-pct-hint')?.classList.toggle('hidden', het > 0);
+        }
+        (function initHetPct() {
+            const hetEl = document.getElementById('prod-het');
+            if (!hetEl) return;
+            HET_PCT_FIELDS.forEach(([pid, cid]) => {
+                const price = document.getElementById(pid), c = document.getElementById(cid);
+                if (!price || !c) return;
+                // ketik harga -> % ikut berubah
+                price.addEventListener('input', () => {
+                    const het = hetPctPrice('prod-het'), pr = hetPctPrice(pid);
+                    c.value = het > 0 && pr > 0 ? String(Math.round(pr / het * 10000) / 100) : '';
+                });
+                // ketik % -> harga = HET x % / 100, dibulatkan ke rupiah
+                c.addEventListener('input', () => {
+                    const het = hetPctPrice('prod-het'), v = parseFloat(c.value);
+                    if (!(het > 0) || !isFinite(v) || v < 0 || v > 1000) return;
+                    price.value = Math.round(het * v / 100);
+                });
+            });
+            // ubah HET -> harga yang % nya terisi dihitung ulang; yang % nya kosong cukup dihitung % nya
+            hetEl.addEventListener('input', () => {
+                const het = hetPctPrice('prod-het');
+                if (!(het > 0)) return hetPctSync(); // HET kosong: % dimatikan dan dikosongkan
+                HET_PCT_FIELDS.forEach(([pid, cid]) => {
+                    const c = document.getElementById(cid), price = document.getElementById(pid);
+                    if (!c || !price) return;
+                    const v = parseFloat(c.value);
+                    c.disabled = false;
+                    if (isFinite(v) && v >= 0 && v <= 1000) price.value = Math.round(het * v / 100); // % dibiarkan apa adanya
+                    else { const pr = hetPctPrice(pid); c.value = pr > 0 ? String(Math.round(pr / het * 10000) / 100) : ''; }
+                });
+                document.getElementById('het-pct-hint')?.classList.add('hidden');
+            });
+            hetPctSync();
+        })();
+
         async function editProduct(id) {
             const p = products.find(prod => prod.id == id);
             if (!p) return;
@@ -3052,6 +3110,7 @@
             document.getElementById('prod-t4').value = p.price_tier_4 ? Math.round(parseFloat(p.price_tier_4)) : '';
             document.getElementById('prod-het').value = p.het_price ? Math.round(parseFloat(p.het_price)) : '';
             document.getElementById('prod-link').value = p.link_url || '';
+            hetPctSync();
 
             resetUnitConversionRows();
             (p.unit_conversions || []).forEach(uc => {
