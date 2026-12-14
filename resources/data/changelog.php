@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.32',
+        'date' => '2026-12-14',
+        'items' => [
+            'Setoran Tutup Toko: angka Modal, Omzet Barang, Jasa, dan Total per penerima kini bisa diklik untuk melihat sumbernya (nota, barang, jenis, qty, dan alasan masuk ke penerima itu).',
+            'Export CSV (Laporan Stok, Mutasi per Entitas) kini terbuka rapi per kolom di Excel: pemisah titik koma, angka polos, dan barcode panjang tidak berubah jadi 8,99E+12.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.31',
         'date' => '2026-12-14',
         'items' => [
