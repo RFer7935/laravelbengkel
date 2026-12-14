@@ -309,6 +309,14 @@
                             </select>
                             <p class="text-[11px] text-slate-400 mt-2 font-medium">Jasa bengkel (dan PPN-nya) otomatis dibagi rata ke Misyanto, Biliam, Daniel; uangnya tetap di kas ABC sampai Setoran Tutup Toko. Hanya berlaku untuk transaksi baru.</p>
                         </div>
+                        <div class="flex-1">
+                            <label for="ni-split-input" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Omzet Barang Non-Inventaris</label>
+                            <select id="ni-split-input" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-600">
+                                <option value="per_product">Per barang (ikuti Pemilik di Data Master)</option>
+                                <option value="equal_owners">Dibagi rata ke 3 pemilik untuk semua Non-Inventaris (seperti jasa)</option>
+                            </select>
+                            <p class="text-[11px] text-slate-400 mt-2 font-medium">Pilihan kedua membagi omzet SEMUA barang Non-Inventaris sama besar ke Misyanto, Biliam, Daniel, apa pun Pemilik di Data Master. Berlaku untuk penjualan setelah disimpan; penjualan lama tidak diubah.</p>
+                        </div>
                         <div class="pb-1">
                             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
@@ -2209,6 +2217,7 @@
                     document.getElementById("tax-rate-input").value = rate;
                     document.getElementById("intercompany-basis-input").value = data.intercompany_basis || 'sale_price';
                     document.getElementById("service-split-input").value = data.service_revenue_split || 'equal_owners';
+                    document.getElementById("ni-split-input").value = data.non_inventory_revenue_split || 'per_product';
                     const status = document.getElementById("tax-rate-status");
                     if (status) status.innerText = `Tarif aktif: ${rate}%`;
                 })
@@ -2283,7 +2292,7 @@
             fetch('/api/tax-settings', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ tax_rate: rate, intercompany_basis: document.getElementById("intercompany-basis-input").value, service_revenue_split: document.getElementById("service-split-input").value })
+                body: JSON.stringify({ tax_rate: rate, intercompany_basis: document.getElementById("intercompany-basis-input").value, service_revenue_split: document.getElementById("service-split-input").value, non_inventory_revenue_split: document.getElementById("ni-split-input").value })
             })
             .then(res => {
                 if (!res.ok) return res.json().then(err => { throw err; });
