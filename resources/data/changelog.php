@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.33',
+        'date' => '2026-12-14',
+        'items' => [
+            'Barang Non-Inventaris kini bisa diatur "Bagi rata 3 pemilik (seperti jasa)" di Data Master: omzetnya dibagi sama besar ke MISYANTO, BILIAM, dan DANIEL di Setoran dan pembukuan antar-entitas; retur/void ikut membalik pembagiannya.',
+            'Perbaikan internal: pemeriksaan otomatis memori backup dibuat stabil agar rilis tidak tertahan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.32',
         'date' => '2026-12-14',
         'items' => [
