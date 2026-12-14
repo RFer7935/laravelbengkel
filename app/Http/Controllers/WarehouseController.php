@@ -216,7 +216,7 @@ class WarehouseController extends Controller
             default => null,
         };
         if ($sortSql) {
-            $products->getQuery()->orders = null; // urutan relevansi pencarian diganti pilihan pengguna
+            $products->getQuery()->reorder(); // urutan relevansi pencarian diganti pilihan pengguna
             $products->orderByRaw("$sortSql $dir");
         }
         $products->orderBy('name');

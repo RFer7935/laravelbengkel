@@ -73,7 +73,7 @@ class Product extends Model
         if (!in_array($sort, self::CATALOG_SORTS, true) || ($sort === 'name' && $dir === 'asc')) {
             return;
         }
-        $query->getQuery()->orders = null;
+        $query->getQuery()->reorder(); // bukan orders=null: sisa binding ORDER BY relevansi scopeSearch bikin HTTP 500 saat ada kata kunci
         if ($sort === 'het') {
             $query->orderByRaw('(products.het_price IS NULL OR products.het_price <= 0)')->orderByRaw("CASE WHEN products.het_price > 0 THEN products.het_price END $dir"); // kosong/0 tidak ikut arah, tetap urut nama
         } elseif ($sort !== 'name') {

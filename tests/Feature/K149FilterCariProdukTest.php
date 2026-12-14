@@ -185,4 +185,29 @@ class K149FilterCariProdukTest extends TestCase
         $p->refresh();
         $this->assertFalse($p->owner_split);
     }
+
+    /** Akar HTTP 500 14 Des: kata kunci + urutan katalog (sisa binding ORDER BY relevansi). */
+    public function test_keyword_with_every_sort_and_filter_works_on_both_endpoints(): void
+    {
+        $this->seedCatalog();
+        $wh = Warehouse::create(['name' => 'Gudang A', 'code' => 'GA', 'is_active' => true]);
+        $rack = RackLocation::create(['code' => 'A-01', 'warehouse_id' => $wh->id]);
+        ProductRack::create(['product_id' => $this->p['Alfa']->id, 'warehouse_id' => $wh->id, 'rack_location_id' => $rack->id]);
+        $ban = Category::where('name', 'Ban')->value('id');
+        $federal = Brand::where('name', 'Federal')->value('id');
+
+        foreach (['kasir', 'gudang'] as $via) {
+            foreach (Product::CATALOG_SORTS as $key) {
+                foreach (['asc', 'desc'] as $dir) {
+                    $all = $this->$via("sort=$key&dir=$dir");
+                    $hit = $this->$via("q=a&sort=$key&dir=$dir");
+                    $this->assertNotEmpty($hit, "$via $key $dir");
+                    $this->assertSame(array_values(array_filter($all, fn ($n) => in_array($n, $hit, true))), $hit, "$via q=a $key $dir");
+                }
+            }
+            $this->assertSame(['Alfa'], $this->$via("q=alf&category_id=$ban&brand_id=$federal&rack_id={$rack->id}&sort=supplier&dir=desc"), "$via semua filter");
+            $this->assertSame(['Bravo', 'Alfa'], $this->$via("q=a&category_id=$ban&sort=het&dir=desc"), "$via filter jenis");
+        }
+        $this->actingAs($this->admin)->getJson('/api/warehouse/search-products?counts=1&q=a&sort=category&dir=asc&category_id=' . $ban)->assertOk();
+    }
 }
