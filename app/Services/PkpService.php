@@ -70,7 +70,11 @@ class PkpService
                 $out[$i] = $svc;
             } elseif ($product?->isNonInventory()) {
                 // K98a: bagian PPN mengikuti flag PKP pemilik barang Non-Inventaris (kosong = ABC)
-                $out[$i] = $this->goodsPkp($product->owner_entity_id ? (int) $product->owner_entity_id : null) ? 1.0 : 0.0;
+                // K147: bagi rata = bagian pemilik PKP dari semua pemilik
+                $owners = app(IntercompanyService::class)->nonInventoryOwners($product);
+                $out[$i] = count($owners) > 1
+                    ? count(array_filter($owners, fn ($id) => $this->goodsPkp($id))) / count($owners)
+                    : ($this->goodsPkp($product->owner_entity_id ? (int) $product->owner_entity_id : null) ? 1.0 : 0.0);
             } elseif ($total <= 0) {
                 $out[$i] = $this->goodsPkp(null) ? 1.0 : 0.0;
             } else {

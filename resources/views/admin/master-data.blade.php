@@ -2974,7 +2974,7 @@
                 try {
                     const list = await (await fetch('/api/entities/bookable', { headers: { 'Accept': 'application/json' } })).json();
                     const keep = sel.value;
-                    sel.innerHTML = '<option value="">Otomatis (bon masuk terakhir / MSY)</option>' + list.filter(e => e.kind === 'owner')
+                    sel.innerHTML = '<option value="">Otomatis (bon masuk terakhir / MSY)</option><option value="split">Bagi rata 3 pemilik (seperti jasa)</option>' + list.filter(e => e.kind === 'owner')
                         .map(e => `<option value="${e.id}">${escapeHtml(e.code)} - ${escapeHtml(e.name)}</option>`).join('');
                     sel.value = keep;
                     ownerOptionsLoaded = true;
@@ -3088,7 +3088,7 @@
             document.getElementById('prod-type').value = ['service', 'non_inventory'].includes(p.product_type) ? p.product_type : 'product';
             toggleProdType();
             await loadOwnerOptions();
-            document.getElementById('prod-owner').value = p.owner_entity_id || '';
+            document.getElementById('prod-owner').value = p.owner_split && p.product_type === 'non_inventory' ? 'split' : (p.owner_entity_id || '');
 
             // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
             // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
@@ -3184,6 +3184,7 @@
                 rack_location_id: (racksPayload.find(r => r.rack_location_id) || {}).rack_location_id ?? null,
                 product_type: productType,
                 owner_entity_id: productType === 'non_inventory' ? (parseInt(document.getElementById('prod-owner').value) || null) : null,
+                owner_split: productType === 'non_inventory' && document.getElementById('prod-owner').value === 'split', // K147
                 price_tier_1: parseFloat(t1),
                 price_tier_2: parseFloat(t2) || 0, // K39: tier nonaktif boleh kosong
                 price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong

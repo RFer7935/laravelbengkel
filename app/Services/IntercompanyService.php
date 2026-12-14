@@ -89,6 +89,25 @@ class IntercompanyService
         return in_array($kind, [Entity::KIND_OWNER, Entity::KIND_OPENING], true) ? (int) $product->owner_entity_id : null;
     }
 
+    /**
+     * K147: pemilik barang Non-Inventaris sebagai daftar potongan sama rata. Bagi rata (owner_split) = semua pemilik
+     * aktif, urut sama dengan serviceShares; selain itu satu pemilik (nonInventoryOwner) atau kosong (dipegang ABC).
+     *
+     * @return int[]
+     */
+    public function nonInventoryOwners(?Product $product): array
+    {
+        if ($product && $product->isNonInventory() && $product->owner_split) {
+            $ids = Entity::active()->owners()->bookable()->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if ($ids) {
+                return $ids;
+            }
+        }
+        $one = $this->nonInventoryOwner($product);
+
+        return $one ? [$one] : [];
+    }
+
     /** Bagi $total ke kunci menurut $shares (jumlah 1), dibulatkan 2 desimal, sisa ke kunci terakhir. */
     public function allocate(float $total, array $shares): array
     {
@@ -137,12 +156,15 @@ class IntercompanyService
             $tax = $allTax > 0 ? (float) $item->tax_amount : $net; // item tanpa kolom pajak: pakai bobot nilai
             if ($qtyTotal <= 0) {
                 // K98a: Non-Inventaris = potongan milik pemilik produk dengan HPP 0 (biaya sudah dibukukan saat beli)
-                $niOwner = $this->nonInventoryOwner($item->product);
-                if ($niOwner) {
-                    $hpp[$niOwner] = $hpp[$niOwner] ?? 0.0;
+                // K147: Non-Inventaris bagi rata = satu potongan sama besar per pemilik
+                $niOwners = $this->nonInventoryOwners($item->product) ?: [0];
+                foreach ($niOwners as $niOwner) {
+                    if ($niOwner) {
+                        $hpp[$niOwner] = $hpp[$niOwner] ?? 0.0;
+                    }
                 }
-                $hppItem = [$niOwner ?? 0 => 1.0];
-                $qtyTotal = 1.0;
+                $hppItem = array_fill_keys($niOwners, 1.0);
+                $qtyTotal = (float) count($niOwners);
             }
             // K97c: PPN hanya melekat pada potongan milik entitas PKP; semua PKP -> sama dengan sebelumnya.
             $qPkp = array_sum(array_filter($hppItem, fn ($q, $key) => $pkp->goodsPkp($key ?: null), ARRAY_FILTER_USE_BOTH));

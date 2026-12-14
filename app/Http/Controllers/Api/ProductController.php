@@ -175,6 +175,7 @@ class ProductController extends Controller
             'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
             'product_type' => 'required|in:product,service,non_inventory',
             'owner_entity_id' => ['nullable', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')], // K98a: hanya Non-Inventaris
+            'owner_split' => 'sometimes|boolean', // K147: Non-Inventaris dibagi rata ke semua pemilik (seperti jasa)
             'price_tier_1' => 'required|numeric|min:0',
             'price_tier_2' => 'required|numeric|min:0',
             'price_tier_3' => 'required|numeric|min:0',
@@ -232,6 +233,7 @@ class ProductController extends Controller
         // K98a: pemilik NPWP hanya berarti untuk Non-Inventaris; kosong = bon masuk terakhir, lalu MSY.
         $validated['owner_entity_id'] = $validated['product_type'] === Product::TYPE_NON_INVENTORY
             ? ($validated['owner_entity_id'] ?? Product::defaultOwnerEntityId(null)) : null;
+        $validated['owner_split'] = $validated['product_type'] === Product::TYPE_NON_INVENTORY && ($validated['owner_split'] ?? false);
         $validated['is_sellable'] = $validated['is_sellable'] ?? true;
         $validated['is_flagged_for_alert'] = $validated['is_flagged_for_alert'] ?? true;
 
@@ -391,6 +393,7 @@ class ProductController extends Controller
             'racks.*.rack_location_id' => 'nullable|exists:rack_locations,id',
             'product_type' => 'sometimes|in:product,service,non_inventory',
             'owner_entity_id' => ['sometimes', 'nullable', \Illuminate\Validation\Rule::exists('entities', 'id')->where('kind', 'owner')],
+            'owner_split' => 'sometimes|boolean', // K147
             'price_tier_1' => 'sometimes|numeric|min:0',
             'price_tier_2' => 'sometimes|numeric|min:0',
             'price_tier_3' => 'sometimes|numeric|min:0',
@@ -482,6 +485,7 @@ class ProductController extends Controller
         }
         if ($newType !== Product::TYPE_NON_INVENTORY) {
             $validated['owner_entity_id'] = null;
+            $validated['owner_split'] = false;
         } elseif (empty($validated['owner_entity_id'] ?? $product->owner_entity_id)) {
             $validated['owner_entity_id'] = Product::defaultOwnerEntityId($product->id);
         }
