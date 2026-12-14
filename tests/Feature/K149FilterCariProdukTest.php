@@ -163,4 +163,26 @@ class K149FilterCariProdukTest extends TestCase
         }
         $this->assertStringNotContainsString('Dept', $pos . $wh); // Ko tidak mau filter Dept./Gudang
     }
+
+    public function test_reimport_keeps_owner_split_of_non_inventory(): void
+    {
+        $header = 'KODE ITEM;NAMA ITEM;JENIS;MERK;TIPE ITEM;SISTEM HPP;STOK MINIMUM;STATUS JUAL;PERSAMAAN;KATA KUNCI;JUDUL ITEM;BARCODE;KEMASAN;HARGA MODAL;HARGA HET;HARGA JUAL;HARGA LANGGANAN';
+        $row = fn (string $tipe) => "NI-9;Biaya Antar;Oli;;$tipe;fifo;0;dijual;;;Biaya Antar;;Pcs;0;0;5000;0";
+        $import = fn (string $tipe) => $this->actingAs($this->admin)->postJson('/api/warehouse/import-excel', [
+            'file' => \Illuminate\Http\Testing\File::createWithContent('t.csv', "$header\n" . $row($tipe) . "\n")->mimeType('text/plain'),
+        ])->assertOk();
+        Category::firstOrCreate(['name' => 'Oli']);
+        $import('Non-Inventaris');
+        $p = Product::where('sku', 'NI-9')->firstOrFail();
+        $p->forceFill(['owner_split' => true, 'owner_entity_id' => null])->save();
+
+        $import('Non-Inventaris'); // impor ulang: tetap bagi rata, pemilik tunggal tidak dipasang
+        $p->refresh();
+        $this->assertTrue($p->owner_split);
+        $this->assertNull($p->owner_entity_id);
+
+        $import('INV'); // ganti jadi Barang: bagi rata dilepas
+        $p->refresh();
+        $this->assertFalse($p->owner_split);
+    }
 }

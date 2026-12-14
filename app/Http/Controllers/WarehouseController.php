@@ -2379,6 +2379,20 @@ class WarehouseController extends Controller
     //  M9: WAREHOUSE ENHANCED
     // ══════════════════════════════════════════
 
+    /** K149: filter Rak/Jenis/Merek katalog gudang (server-side, sama dengan /api/products). */
+    private function applyCatalogFilters($query, Request $request): void
+    {
+        if ($request->filled('rack_id')) {
+            $query->inRack((int) $request->input('rack_id'));
+        }
+        if ($request->filled('category_id')) {
+            $query->where('category_id', (int) $request->input('category_id'));
+        }
+        if ($request->filled('brand_id')) {
+            $query->where('brand_id', (int) $request->input('brand_id'));
+        }
+    }
+
     // ── GET: search products with full details ──
     public function searchProducts(Request $request)
     {
@@ -3368,8 +3382,14 @@ class WarehouseController extends Controller
                     }
                     $product->product_type  = $first['tipe_item'];
                     // K98a: pemilik hanya untuk Non-Inventaris (kosong = bon masuk terakhir, lalu MSY)
-                    $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
-                        ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
+                    // K149: bagi rata (owner_split, K147) tetap dan pemilik tunggal tidak diganti saat impor ulang
+                    if ($first['tipe_item'] !== 'non_inventory') {
+                        $product->owner_split = false;
+                    }
+                    if (!$product->owner_split) {
+                        $product->owner_entity_id = $first['tipe_item'] === 'non_inventory'
+                            ? ($product->owner_entity_id ?: \App\Models\Product::defaultOwnerEntityId($product->id)) : null;
+                    }
                     $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
