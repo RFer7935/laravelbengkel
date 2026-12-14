@@ -1925,7 +1925,7 @@ class WarehouseController extends Controller
     {
         $items = $opname->items()
             ->whereNull('parent_item_id')
-            ->with(['product:id,name,sku', 'corrections.product:id,name,sku'])
+            ->with(['product:id,name,sku', 'corrector:id,name', 'corrections.product:id,name,sku', 'corrections.corrector:id,name'])
             ->get()
             ->map(fn($item) => $this->mapOpnameItem($item));
 
@@ -1935,6 +1935,7 @@ class WarehouseController extends Controller
                 'opname_date' => $opname->opname_date?->format('d/m/Y'),
                 'entity'      => $opname->entity?->name ?? '-',
                 'petugas'     => $opname->user?->name ?? '-',
+                'created_at'  => $opname->created_at?->format('d/m/Y H:i'),
                 'status'      => $opname->status,
                 'notes'       => $opname->notes,
             ],
@@ -1954,6 +1955,8 @@ class WarehouseController extends Controller
             'difference'     => (float) $item->difference,
             'notes'          => $item->notes,
             'created_at'     => $item->created_at->format('d/m/Y H:i'),
+            'corrected_by'   => $item->corrector?->name,
+            'corrected_at'   => $item->corrected_at?->format('d/m/Y H:i'),
             'corrections'    => $item->relationLoaded('corrections')
                 ? $item->corrections->map(fn($c) => $this->mapOpnameItem($c))->values()
                 : [],
@@ -1978,9 +1981,9 @@ class WarehouseController extends Controller
 
             // Notes-only edit: safe to update directly, no stock impact.
             if (!$request->filled('physical_stock')) {
-                $item->update(['notes' => $request->notes]);
+                $item->update(['notes' => $request->notes, 'corrected_by' => Auth::id(), 'corrected_at' => now()]);
                 DB::commit();
-                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrections.product']))]);
+                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrector', 'corrections.product']))]);
             }
 
             // Physical stock correction: never overwrite the historical row.
@@ -2023,6 +2026,8 @@ class WarehouseController extends Controller
                 'physical_stock'  => $newPhysical,
                 'difference'      => $diff,
                 'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
+                'corrected_by'    => Auth::id(),
+                'corrected_at'    => now(),
             ]);
 
             // Journal: only if there's a value change
@@ -2043,7 +2048,7 @@ class WarehouseController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
-                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
+                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrector', 'corrections.product'])),
             ]);
         } catch (JournalException $e) {
             DB::rollBack();

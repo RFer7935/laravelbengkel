@@ -81,6 +81,28 @@ class RegresiBOpnameBerandaTest extends TestCase
         $this->assertSame(1, StockOpnameItem::where('parent_item_id', $item->id)->count());
     }
 
+    public function test_riwayat_menampilkan_pembuat_dan_pengoreksi_beserta_waktu(): void
+    {
+        $this->actingAs($this->admin)->postJson('/api/warehouse/stock-move', [
+            'type' => 'opname', 'product_id' => $this->product->id, 'quantity' => 7, 'to_warehouse_id' => $this->whB->id,
+        ])->assertOk();
+        $item = StockOpnameItem::firstOrFail();
+        $opname = StockOpname::firstOrFail();
+
+        $koreksi = User::factory()->create(['role_id' => Role::where('name', 'super_admin')->first()->id, 'is_active' => true, 'name' => 'Pengoreksi Uji']);
+        $this->actingAs($koreksi)->patchJson('/api/warehouse/stock-opname-item/' . $item->id, ['physical_stock' => 9])->assertOk();
+        $this->actingAs($koreksi)->patchJson('/api/warehouse/stock-opname-item/' . $item->id, ['notes' => 'dicek ulang'])->assertOk();
+
+        $d = $this->actingAs($this->admin)->getJson('/api/warehouse/stock-opname-history/' . $opname->id)->assertOk()->json();
+        $this->assertSame($this->admin->name, $d['opname']['petugas']);
+        $this->assertMatchesRegularExpression('#^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$#', $d['opname']['created_at']);
+        $baris = $d['items'][0];
+        $this->assertSame('Pengoreksi Uji', $baris['corrected_by'], 'catatan diubah oleh pengoreksi');
+        $this->assertNotEmpty($baris['corrected_at']);
+        $this->assertSame('Pengoreksi Uji', $baris['corrections'][0]['corrected_by'], 'baris koreksi stok mencatat akun pengoreksi');
+        $this->assertNotEmpty($baris['corrections'][0]['corrected_at']);
+    }
+
     public function test_opname_beranda_tanpa_selisih_tidak_membuat_riwayat(): void
     {
         $this->actingAs($this->admin)->postJson('/api/warehouse/stock-move', [
