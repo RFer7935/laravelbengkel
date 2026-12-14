@@ -88,13 +88,16 @@ class K121bRestoreStreamTest extends TestCase
         $this->fakeMysql();
         $this->fakeService();
         $size = $this->bigGz(storage_path('app/backups/k121b-besar.sql.gz'), 40); // ~80 MB SQL, ~40 MB gz
-        $before = memory_get_peak_usage(true);
+        // Ukur hanya panggilan ini: puncak proses dari tes sebelumnya tidak boleh ikut terhitung.
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage(false);
 
         $this->actingAs($this->admin())->postJson('/api/backups/restore/k121b-besar.sql.gz')
             ->assertOk()->assertJsonPath('success', true);
 
         $this->assertSame($size, $this->received());
-        $this->assertLessThan(40 * 1048576, memory_get_peak_usage(true) - $before);
+        $this->assertLessThan(40 * 1048576, memory_get_peak_usage(false) - $before);
         $this->assertEmpty(glob(storage_path('app/backups/_restore_upload_*')));
     }
 
