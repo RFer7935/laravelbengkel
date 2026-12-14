@@ -19,12 +19,15 @@ class StockOpnameItem extends Model
         'physical_stock',
         'difference',
         'notes',
+        'corrected_by',
+        'corrected_at',
     ];
 
     protected $casts = [
         'system_stock'   => 'decimal:4',
         'physical_stock' => 'decimal:4',
         'difference'     => 'decimal:4',
+        'corrected_at'   => 'datetime',
     ];
 
     public function opname(): BelongsTo
@@ -40,6 +43,11 @@ class StockOpnameItem extends Model
     public function parent(): BelongsTo
     {
         return $this->belongsTo(StockOpnameItem::class, 'parent_item_id');
+    }
+
+    public function corrector(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'corrected_by');
     }
 
     public function corrections(): HasMany

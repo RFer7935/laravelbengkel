@@ -233,6 +233,10 @@ async function loadWarehouses() {
         const warehouses = await res.json();
         const select = document.getElementById('opname-warehouse-id');
         select.innerHTML = warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join('');
+        // K138: gudang bawaan = gudang akun pengguna (tetap bisa diganti); tanpa gudang = urutan pertama seperti semula
+        const mine = @json(auth()->user()->warehouse_id);
+        if (mine && warehouses.some(w => w.id == mine)) select.value = String(mine);
+        select.__searchableRefresh?.();
     } catch (e) {
         console.error('loadWarehouses:', e);
     }
@@ -496,7 +500,7 @@ async function loadOpnameHistory() {
             <tr class="hover:bg-slate-50 transition-colors">
                 <td class="px-4 py-3">${fmtTanggal(o.opname_date)}</td>
                 <td class="px-4 py-3">${o.entity}</td>
-                <td class="px-4 py-3">${o.petugas}</td>
+                <td class="px-4 py-3">${o.petugas}<div class="text-[10px] text-slate-400">${o.created_at}</div></td>
                 <td class="px-4 py-3">${o.items_count}</td>
                 <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold uppercase">${o.status}</span></td>
                 <td class="px-4 py-3"><button onclick="openOpnameDetailModal(${o.id})" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2">Lihat / Koreksi</button></td>
@@ -521,6 +525,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
             <td class="px-3 py-2.5">
                 <div class="font-bold text-slate-800">${indent}${item.product_name}</div>
                 <div class="text-slate-400">${item.sku}</div>
+                ${item.corrected_by ? `<div class="text-[10px] text-amber-700">Dikoreksi oleh ${String(item.corrected_by).replace(/&/g, '&amp;').replace(/</g, '&lt;')} · ${item.corrected_at || ''}</div>` : ''}
             </td>
             <td data-label="Stok Sistem" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
             <td data-label="Stok Fisik" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.physical_stock}</td>
@@ -556,7 +561,7 @@ window.openOpnameDetailModal = async function(opnameId) {
     try {
         const res = await fetch('/api/warehouse/stock-opname-history/' + opnameId);
         const data = await res.json();
-        document.getElementById('od-subtitle').textContent = `${fmtTanggal(data.opname.opname_date)} · ${data.opname.entity} · ${data.opname.petugas}`;
+        document.getElementById('od-subtitle').textContent = `${fmtTanggal(data.opname.opname_date)} · ${data.opname.entity} · Dibuat oleh ${data.opname.petugas} · ${data.opname.created_at || ''}`;
 
         if (!data.items.length) {
             body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada item</td></tr>';

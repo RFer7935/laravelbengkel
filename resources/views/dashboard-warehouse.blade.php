@@ -130,7 +130,7 @@
                         </div>
                         <!-- To Warehouse -->
                         <div id="mv-to-entity-wrap">
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
+                            <label id="mv-to-warehouse-label" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
                             <select id="mv-to-warehouse" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <!-- To Rack -->
@@ -941,6 +941,12 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             }
         }
         document.getElementById('mv-to-entity-wrap').classList.toggle('hidden', type === 'out');
+        document.getElementById('mv-to-warehouse-label').textContent = type === 'opname' ? 'Gudang Opname' : 'Ke Gudang';
+        if (type === 'opname') { // K138: gudang opname bawaan = gudang akun pengguna, tetap bisa diganti
+            const toSel = document.getElementById('mv-to-warehouse');
+            const mine = {{ (int) (auth()->user()->warehouse_id ?? 0) }};
+            if (toSel && !toSel.value && mine && warehouses.some(w => w.id == mine)) { toSel.value = mine; toSel.dispatchEvent(new Event('change', { bubbles: true })); }
+        }
         document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
         document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
         document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;

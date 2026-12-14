@@ -1925,7 +1925,7 @@ class WarehouseController extends Controller
     {
         $items = $opname->items()
             ->whereNull('parent_item_id')
-            ->with(['product:id,name,sku', 'corrections.product:id,name,sku'])
+            ->with(['product:id,name,sku', 'corrector:id,name', 'corrections.product:id,name,sku', 'corrections.corrector:id,name'])
             ->get()
             ->map(fn($item) => $this->mapOpnameItem($item));
 
@@ -1935,6 +1935,7 @@ class WarehouseController extends Controller
                 'opname_date' => $opname->opname_date?->format('d/m/Y'),
                 'entity'      => $opname->entity?->name ?? '-',
                 'petugas'     => $opname->user?->name ?? '-',
+                'created_at'  => $opname->created_at?->format('d/m/Y H:i'),
                 'status'      => $opname->status,
                 'notes'       => $opname->notes,
             ],
@@ -1954,6 +1955,8 @@ class WarehouseController extends Controller
             'difference'     => (float) $item->difference,
             'notes'          => $item->notes,
             'created_at'     => $item->created_at->format('d/m/Y H:i'),
+            'corrected_by'   => $item->corrector?->name,
+            'corrected_at'   => $item->corrected_at?->format('d/m/Y H:i'),
             'corrections'    => $item->relationLoaded('corrections')
                 ? $item->corrections->map(fn($c) => $this->mapOpnameItem($c))->values()
                 : [],
@@ -1978,9 +1981,9 @@ class WarehouseController extends Controller
 
             // Notes-only edit: safe to update directly, no stock impact.
             if (!$request->filled('physical_stock')) {
-                $item->update(['notes' => $request->notes]);
+                $item->update(['notes' => $request->notes, 'corrected_by' => Auth::id(), 'corrected_at' => now()]);
                 DB::commit();
-                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrections.product']))]);
+                return response()->json(['success' => true, 'message' => 'Catatan diperbarui', 'data' => $this->mapOpnameItem($item->fresh(['product', 'corrector', 'corrections.product']))]);
             }
 
             // Physical stock correction: never overwrite the historical row.
@@ -2023,6 +2026,8 @@ class WarehouseController extends Controller
                 'physical_stock'  => $newPhysical,
                 'difference'      => $diff,
                 'notes'           => $request->notes ?? "Koreksi (opname susulan) dari baris #{$item->id}",
+                'corrected_by'    => Auth::id(),
+                'corrected_at'    => now(),
             ]);
 
             // Journal: only if there's a value change
@@ -2043,7 +2048,7 @@ class WarehouseController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Koreksi stok opname tersimpan sebagai penyesuaian baru',
-                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrections.product'])),
+                'data'    => $this->mapOpnameItem($correction->fresh(['product', 'corrector', 'corrections.product'])),
             ]);
         } catch (JournalException $e) {
             DB::rollBack();
@@ -2662,6 +2667,27 @@ class WarehouseController extends Controller
                 );
             }
 
+            // K138: opname dari beranda gudang wajib tercatat di Riwayat Opname (bisa dikoreksi), sama seperti halaman Stock Opname.
+            if ($request->type === 'opname' && abs((float) ($result['qty'] ?? 0)) >= 0.0001) {
+                $opnameWh = $result['warehouse_id'] ?? null;
+                $opname = StockOpname::create([
+                    'entity_id'    => $opnameWh ? Warehouse::where('id', $opnameWh)->value('entity_id') : null,
+                    'warehouse_id' => $opnameWh,
+                    'user_id'      => $user?->id,
+                    'opname_date'  => now(),
+                    'status'       => 'selesai',
+                    'notes'        => $request->notes,
+                ]);
+                StockOpnameItem::create([
+                    'stock_opname_id' => $opname->id,
+                    'product_id'      => $product->id,
+                    'system_stock'    => $result['system_stock'],
+                    'physical_stock'  => $qty,
+                    'difference'      => $result['qty'],
+                    'notes'           => $request->notes,
+                ]);
+            }
+
             DB::commit();
 
             return response()->json([
@@ -3069,7 +3095,9 @@ class WarehouseController extends Controller
     private function executeStockOpnameSingle(Product $product, float $actualQty, Request $request, $user): array
     {
         // Resolve warehouse_id: warehouse_id (new) > entity_id->warehouse (backward compat) > session > default
+        // K138: gudang yang dipilih di formulir beranda (to_warehouse_id) dipakai; dulu diabaikan.
         $warehouseId = $request->warehouse_id
+            ?? $request->to_warehouse_id
             ?? ($request->entity_id ? Warehouse::where('entity_id', $request->entity_id)->value('id') : null)
             ?? $this->activeWarehouseId()
             ?? Warehouse::orderBy('id')->first()?->id;
@@ -3080,7 +3108,7 @@ class WarehouseController extends Controller
         $diff = $actualQty - $currentStock;
 
         if (abs($diff) < 0.0001) {
-            return ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => [], 'qty' => 0.0, 'warehouse_id' => $warehouseId];
+            return ['in' => 0.0, 'out' => 0.0, 'inBy' => [], 'outBy' => [], 'qty' => 0.0, 'warehouse_id' => $warehouseId, 'system_stock' => $currentStock];
         }
 
         $valueIn = 0.0;
@@ -3122,7 +3150,7 @@ class WarehouseController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy, 'qty' => $diff, 'warehouse_id' => $warehouseId];
+        return ['in' => $valueIn, 'out' => $valueOut, 'inBy' => $inBy, 'outBy' => $outBy, 'qty' => $diff, 'warehouse_id' => $warehouseId, 'system_stock' => $currentStock];
     }
 
     private function executeMoveRack(Product $product, Request $request, $user): void
