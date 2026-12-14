@@ -233,6 +233,10 @@ async function loadWarehouses() {
         const warehouses = await res.json();
         const select = document.getElementById('opname-warehouse-id');
         select.innerHTML = warehouses.map(w => `<option value="${w.id}">${w.name} (${w.code})</option>`).join('');
+        // K138: gudang bawaan = gudang akun pengguna (tetap bisa diganti); tanpa gudang = urutan pertama seperti semula
+        const mine = @json(auth()->user()->warehouse_id);
+        if (mine && warehouses.some(w => w.id == mine)) select.value = String(mine);
+        select.__searchableRefresh?.();
     } catch (e) {
         console.error('loadWarehouses:', e);
     }
