@@ -2165,6 +2165,9 @@ class WarehouseController extends Controller
         $base = $this->stockReportQuery($request, $activeWarehouseId);
 
         $summary = $request->input('summary') === '0' ? null : $this->stockReportSummary($activeWarehouseId);
+        if ($summary && ! auth()->user()?->isSuperAdmin()) {
+            unset($summary['total_value_cost'], $summary['total_value_sell']); // K150: total nilai stok hanya admin
+        }
 
         $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
         $page = $base->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
@@ -2327,6 +2330,14 @@ class WarehouseController extends Controller
             ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= $p->min_stock_threshold)
             ->count();
 
+        // K150: "Stok Kosong" (pengganti kartu nilai stok untuk non-admin): barang fisik tanpa stok sama sekali di cakupan gudang yang sama.
+        $emptyStockCount = Product::where('product_type', 'product')->notBundle()
+            ->whereNotExists(fn ($b) => $b->selectRaw('1')->from('stock_batches')
+                ->whereColumn('stock_batches.product_id', 'products.id')
+                ->where('stock_batches.quantity_remaining', '>', 0)
+                ->when($activeWarehouseId, fn ($q) => $q->where('stock_batches.warehouse_id', $activeWarehouseId)))
+            ->count();
+
         // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,
         // supaya rak yang belum dipisah ke gudang manapun tidak hilang dari statistik.
         $rackQuery = \App\Models\RackLocation::query();
@@ -2362,17 +2373,18 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0;
+        $isAdmin = (bool) auth()->user()?->isSuperAdmin(); // K150: total nilai stok hanya admin
+        $totalValue = $isAdmin ? (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0 : null;
 
         return response()->json([
             'total_products'  => $totalProducts,
             'total_stock'     => $totalStock,
             'low_stock_count' => $lowStockCount,
+            'empty_stock_count' => $emptyStockCount,
             'rack_total'      => $rackTotal,
             'rack_filled'     => $rackFilled,
-            'total_value'     => $totalValue,
             'recent_receivings' => $recentReceivings,
-        ]);
+        ] + ($isAdmin ? ['total_value' => $totalValue] : []));
     }
 
     // ══════════════════════════════════════════

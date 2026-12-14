@@ -144,13 +144,14 @@ class K99cPermissionApiTest extends TestCase
         $this->actingAs($kasir)->getJson('/api/sales')->assertForbidden();
     }
 
+    // K150: total nilai hanya dikirim ke admin
     public function test_ringkasan_laporan_stok_tidak_menghitung_produk_terhapus(): void
     {
         $this->product(5);
         $gone = $this->product(7);
         $gone->delete(); // soft delete
 
-        $r = $this->actingAs($this->user('gudang'))->getJson('/api/warehouse/stock-report')->assertOk();
+        $r = $this->actingAs($this->user('super_admin'))->getJson('/api/warehouse/stock-report')->assertOk();
         $this->assertSame(1, $r->json('meta.total'));
         $this->assertSame(1, $r->json('summary.total_products'));
         $this->assertEquals(5, $r->json('summary.total_stock'));
