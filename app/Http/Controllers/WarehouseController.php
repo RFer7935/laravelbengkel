@@ -1452,6 +1452,7 @@ class WarehouseController extends Controller
     {
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv,txt|max:5120',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
         ]);
 
         try {
@@ -1535,7 +1536,10 @@ class WarehouseController extends Controller
                     ->first();
 
                 if ($product) {
-                    $systemStock = (float) $product->total_stock;
+                    // K138: stok sistem = stok gudang opname yang dipilih (sama seperti simpan opname), bukan total semua gudang
+                    $systemStock = $request->filled('warehouse_id')
+                        ? (float) $product->stockBatches()->where('warehouse_id', (int) $request->warehouse_id)->sum('quantity_remaining')
+                        : (float) $product->total_stock;
                     $diff = $actualStock - $systemStock;
                     $previewItems[] = [
                         'valid'        => true,
@@ -1989,7 +1993,11 @@ class WarehouseController extends Controller
             // Physical stock correction: never overwrite the historical row.
             // Apply the extra delta as a fresh opname susulan against current system stock.
             $product = $item->product;
-            $currentSystemStock = (float) $product->total_stock;
+            // K138: koreksi mengikuti gudang opname asal (stok sistem + pemotongan di gudang itu saja); tanpa gudang = total seperti semula.
+            $opnameWh = $item->opname->warehouse_id ? (int) $item->opname->warehouse_id : null;
+            $currentSystemStock = $opnameWh
+                ? (float) $product->stockBatches()->where('warehouse_id', $opnameWh)->sum('quantity_remaining')
+                : (float) $product->total_stock;
             $newPhysical = (float) $request->physical_stock;
             $diff = $newPhysical - $currentSystemStock;
 
@@ -2000,7 +2008,7 @@ class WarehouseController extends Controller
                 // Surplus correction: supplier unknown → NULL (do not invent supplier_id)
                 // Surplus koreksi tetap punya gudang: gudang opname asal.
                 $perWhBefore = $this->stockPerWarehouse($product);
-                $result = $this->applyOpnameStockDelta($product, $diff, null, null, null, $item->opname->warehouse_id, $item->opname);
+                $result = $this->applyOpnameStockDelta($product, $diff, $opnameWh, null, null, $opnameWh, $item->opname);
                 $inBy = $result['inBy'];
                 $outBy = $result['outBy'];
                 // K120: kekurangan koreksi memotong batch tanpa baris penjualan, jadi harus ada log per gudang agar tampil di kartu stok.

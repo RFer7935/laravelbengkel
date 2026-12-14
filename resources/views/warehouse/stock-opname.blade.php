@@ -652,6 +652,8 @@ async function previewImportExcel() {
 
     const formData = new FormData();
     formData.append('file', fileInput.files[0]);
+    const impWh = document.getElementById('opname-warehouse-id').value;
+    if (impWh) formData.append('warehouse_id', impWh); // K138: stok sistem preview = gudang yang dipilih
 
     try {
         const res = await fetch('/api/warehouse/stock-opname/import-preview', {
