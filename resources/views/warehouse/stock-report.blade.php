@@ -13,7 +13,8 @@
         <div class="p-4 sm:p-8 space-y-6 shrink-0">
 
             <!-- Summary Cards -->
-            <div class="grid grid-cols-2 xl:grid-cols-[1fr_1fr_1.4fr_1.4fr_1fr] gap-3 sm:gap-4">
+            @php $isAdmin = auth()->user()?->isSuperAdmin(); @endphp {{-- K150: total nilai stok hanya untuk admin --}}
+            <div class="grid grid-cols-2 {{ $isAdmin ? 'xl:grid-cols-[1fr_1fr_1.4fr_1.4fr_1fr]' : 'xl:grid-cols-3' }} gap-3 sm:gap-4">
                 <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div class="hidden 2xl:flex w-10 h-10 rounded-xl bg-emerald-50 items-center justify-center text-emerald-600 shrink-0">
@@ -42,6 +43,7 @@
                     </div>
                 </div>
 
+                @if ($isAdmin)
                 <div class="bg-white border border-slate-100 col-span-2 xl:col-span-1 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div class="hidden 2xl:flex w-10 h-10 rounded-xl bg-purple-50 items-center justify-center text-purple-600 shrink-0">
@@ -69,6 +71,8 @@
                         </div>
                     </div>
                 </div>
+
+                @endif
 
                 <div class="bg-white border border-slate-100 rounded-2xl p-3 sm:p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] min-w-0">
                     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -375,8 +379,10 @@
                 // Summary cards
                 document.getElementById('sum-total-products').textContent = json.summary.total_products;
                 document.getElementById('sum-total-stock').textContent = json.summary.total_stock.toLocaleString('id-ID');
-                document.getElementById('sum-total-value-cost').textContent = 'Rp ' + Math.round(json.summary.total_value_cost).toLocaleString('id-ID');
-                document.getElementById('sum-total-value-sell').textContent = 'Rp ' + Math.round(json.summary.total_value_sell).toLocaleString('id-ID');
+                // K150: kartu nilai stok hanya ada untuk admin (server tidak mengirim angkanya ke peran lain).
+                const sumCost = document.getElementById('sum-total-value-cost'), sumSell = document.getElementById('sum-total-value-sell');
+                if (sumCost && json.summary.total_value_cost != null) sumCost.textContent = 'Rp ' + Math.round(json.summary.total_value_cost).toLocaleString('id-ID');
+                if (sumSell && json.summary.total_value_sell != null) sumSell.textContent = 'Rp ' + Math.round(json.summary.total_value_sell).toLocaleString('id-ID');
                 document.getElementById('sum-low-stock').textContent = json.summary.low_stock;
 
                 renderTable(reportData);

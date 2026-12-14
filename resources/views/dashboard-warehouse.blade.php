@@ -18,7 +18,7 @@
 
         <div class="p-6 space-y-6">
             <!-- ═══ STATS ROW ═══ -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <section class="grid grid-cols-1 sm:grid-cols-2 {{ auth()->user()?->isSuperAdmin() ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} gap-4">
                 <div class="bg-white border border-slate-100 rounded-2xl p-5">
                     <span class="text-[10px] font-bold text-slate-400 tracking-wide uppercase">Total Suku Cadang</span>
                     <div class="flex items-baseline gap-1 mt-1">
@@ -40,10 +40,12 @@
                         <div id="rack-bar" class="bg-emerald-600 h-1.5 rounded-full" style="width:0%"></div>
                     </div>
                 </div>
+                @if (auth()->user()?->isSuperAdmin()) {{-- K150: total nilai stok hanya untuk admin --}}
                 <div class="bg-white border border-slate-100 rounded-2xl p-5">
                     <span class="text-[10px] font-bold text-slate-400 tracking-wide uppercase">Total Nilai Stok</span>
                     <span id="stat-total-value" class="text-2xl font-extrabold text-slate-800 mt-1 block">--</span>
                 </div>
+                @endif
             </section>
 
             <!-- ═══ 4-IN-1 TAB SYSTEM ═══ -->

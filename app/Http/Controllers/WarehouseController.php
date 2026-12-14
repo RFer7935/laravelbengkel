@@ -2165,6 +2165,9 @@ class WarehouseController extends Controller
         $base = $this->stockReportQuery($request, $activeWarehouseId);
 
         $summary = $request->input('summary') === '0' ? null : $this->stockReportSummary($activeWarehouseId);
+        if ($summary && ! auth()->user()?->isSuperAdmin()) {
+            unset($summary['total_value_cost'], $summary['total_value_sell']); // K150: total nilai stok hanya admin
+        }
 
         $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
         $page = $base->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
@@ -2362,7 +2365,8 @@ class WarehouseController extends Controller
                 'status'         => 'Selesai',
             ]);
 
-        $totalValue = (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0;
+        $isAdmin = (bool) auth()->user()?->isSuperAdmin(); // K150: total nilai stok hanya admin
+        $totalValue = $isAdmin ? (float) $stockBatchQuery()->selectRaw('SUM(quantity_remaining * COALESCE(unit_cost, purchase_price)) as total')->first()->total ?? 0 : null;
 
         return response()->json([
             'total_products'  => $totalProducts,
@@ -2370,9 +2374,8 @@ class WarehouseController extends Controller
             'low_stock_count' => $lowStockCount,
             'rack_total'      => $rackTotal,
             'rack_filled'     => $rackFilled,
-            'total_value'     => $totalValue,
             'recent_receivings' => $recentReceivings,
-        ]);
+        ] + ($isAdmin ? ['total_value' => $totalValue] : []));
     }
 
     // ══════════════════════════════════════════
