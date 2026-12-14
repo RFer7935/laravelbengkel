@@ -535,6 +535,7 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // ===== K95h: Setoran Tutup Toko =====
     Route::middleware('role:super_admin,kasir')->group(function () {
         Route::get('owner-settlements/overview', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'overview']);
+        Route::get('owner-settlements/breakdown', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'breakdown']); // K145
         Route::get('owner-settlements', [\App\Http\Controllers\Api\OwnerSettlementController::class, 'index']);
     });
     Route::middleware('role:super_admin')->group(function () {

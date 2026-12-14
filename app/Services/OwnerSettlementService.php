@@ -7,6 +7,8 @@ use App\Models\Entity;
 use App\Models\IntercompanyEntry;
 use App\Models\JournalEntry;
 use App\Models\OwnerSettlement;
+use App\Models\Sale;
+use App\Models\SalesReturn;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -85,13 +87,11 @@ class OwnerSettlementService
         $abc = Entity::abc();
         $rows = [];
         foreach ($this->creditors() as $e) {
-            $day = IntercompanyEntry::where('debtor_entity_id', $abc->id)->where('creditor_entity_id', $e->id)
-                ->whereDate('entry_date', $date)->whereIn('source_type', ['sale', 'sale_return'])
-                ->selectRaw("basis, CASE WHEN memo = 'jasa' THEN 1 ELSE 0 END as is_jasa, SUM(amount) n")
-                ->groupBy('basis', DB::raw("CASE WHEN memo = 'jasa' THEN 1 ELSE 0 END"))->get();
-            $jasa = (float) $day->where('is_jasa', 1)->sum('n');
-            $omzet = (float) $day->where('is_jasa', 0)->where('basis', IntercompanyService::BASIS_SALE_PRICE)->sum('n');
-            $hppBill = (float) $day->where('is_jasa', 0)->where('basis', IntercompanyService::BASIS_HPP)->sum('n');
+            $day = $this->dayEntries($e->id, $date);
+            $sum = fn (string $col) => (float) $day->filter(fn ($x) => self::column($x) === $col)->sum(fn ($x) => (float) $x->amount);
+            $jasa = $sum('jasa');
+            $omzet = $sum('omzet');
+            $hppBill = $sum('modal');
             $modal = $hppBill + $this->hppOnOwnerBooks($e->id, $date);
             $rows[] = [
                 'entity_id'   => $e->id,
@@ -116,17 +116,178 @@ class OwnerSettlementService
         ];
     }
 
+    /** K145: baris buku bantu penjualan/retur ABC -> $entityId pada $date. Sumber tunggal kolom Modal/Omzet/Jasa (tabel DAN rincian). */
+    private function dayEntries(int $entityId, string $date)
+    {
+        return IntercompanyEntry::where('debtor_entity_id', Entity::abc()->id)->where('creditor_entity_id', $entityId)
+            ->whereDate('entry_date', $date)->whereIn('source_type', ['sale', 'sale_return'])->get();
+    }
+
+    /** jasa | omzet (dasar harga jual) | modal (dasar HPP); null = bukan salah satunya. */
+    private static function column(IntercompanyEntry $x): ?string
+    {
+        if ($x->memo === IntercompanyService::MEMO_JASA) {
+            return 'jasa';
+        }
+
+        return match ($x->basis) {
+            IntercompanyService::BASIS_SALE_PRICE => 'omzet',
+            IntercompanyService::BASIS_HPP => 'modal',
+            default => null,
+        };
+    }
+
     /** HPP barang terjual yang dibukukan di buku pemilik (dasar harga jual) pada tanggal tsb, bersih retur. */
     private function hppOnOwnerBooks(int $entityId, string $date): float
     {
-        $q = DB::table('journal_lines as l')
+        return (float) $this->hppBookRows($entityId, $date)->sum('net');
+    }
+
+    /** Per jurnal pemilik: HPP 5-1300 (debit - kredit) penjualan/retur pada tanggal tsb. */
+    private function hppBookRows(int $entityId, string $date)
+    {
+        return DB::table('journal_lines as l')
             ->join('journal_entries as j', 'j.id', '=', 'l.journal_entry_id')
             ->join('chart_of_accounts as a', 'a.id', '=', 'l.account_id')
             ->where('j.entity_id', $entityId)->where('a.code', '5-1300')->whereDate('j.entry_date', $date)
             ->where(fn ($w) => $w->where('j.reference_type', 'like', SaleJournalService::OWNER_REF_PREFIX . '%')
-                ->orWhere('j.reference_type', 'like', SaleReturnService::OWNER_REF_PREFIX . '%'));
+                ->orWhere('j.reference_type', 'like', SaleReturnService::OWNER_REF_PREFIX . '%'))
+            ->groupBy('j.id', 'j.reference_type', 'j.reference_id')
+            ->selectRaw('j.reference_type, j.reference_id, SUM(l.debit) - SUM(l.credit) as net')->get();
+    }
 
-        return (float) $q->sum('l.debit') - (float) $q->sum('l.credit');
+    /**
+     * K145: dari mana angka sel tabel Setoran. Memakai sumber yang SAMA dengan overview() (dayEntries + hppBookRows),
+     * jadi total rincian = angka sel. Hanya baca.
+     *
+     * @param  string  $column  modal | omzet | jasa | total
+     * @return array{entity_id:int,name:string,date:string,column:string,total:float,lines:array}
+     */
+    public function breakdown(int $entityId, string $date, string $column): array
+    {
+        $e = $this->creditors()->firstWhere('id', $entityId);
+        if (! $e) {
+            throw ValidationException::withMessages(['entity_id' => ['Penerima setoran tidak valid.']]);
+        }
+        // satu baris per nota (penjualan/retur): omzet, jasa, modal_bill (tagihan dasar HPP), modal_books (HPP di buku pemilik)
+        $notes = [];
+        $blank = ['omzet' => 0.0, 'jasa' => 0.0, 'modal_bill' => 0.0, 'modal_books' => 0.0];
+        foreach ($this->dayEntries($e->id, $date) as $x) {
+            $k = ($x->source_type === 'sale' ? 'sale' : 'return') . ':' . $x->source_id;
+            $col = self::column($x);
+            if ($col) {
+                $f = $col === 'modal' ? 'modal_bill' : $col;
+                $notes[$k] = ($notes[$k] ?? $blank);
+                $notes[$k][$f] += (float) $x->amount;
+            }
+        }
+        foreach ($this->hppBookRows($e->id, $date) as $r) {
+            $k = (str_starts_with($r->reference_type, SaleJournalService::OWNER_REF_PREFIX) ? 'sale' : 'return') . ':' . $r->reference_id;
+            $notes[$k] = ($notes[$k] ?? $blank);
+            $notes[$k]['modal_books'] += (float) $r->net;
+        }
+
+        $amountOf = fn (array $n) => match ($column) {
+            'omzet' => $n['omzet'], 'jasa' => $n['jasa'], 'modal' => $n['modal_bill'] + $n['modal_books'],
+            default => $n['omzet'] + $n['modal_bill'] + $n['jasa'], // total = tanpa HPP buku pemilik, sama dengan overview()
+        };
+        $notes = array_filter($notes, fn ($n) => abs($amountOf($n)) >= 0.005);
+
+        $saleIds = $returnIds = [];
+        foreach (array_keys($notes) as $k) {
+            [$t, $id] = explode(':', $k);
+            $t === 'sale' ? $saleIds[] = (int) $id : $returnIds[] = (int) $id;
+        }
+        $returns = SalesReturn::with('sale:id,invoice_number')->whereIn('id', $returnIds)->get()->keyBy('id');
+        $sales = Sale::with('items.product.bundle', 'items.itemBatches.stockBatch.entity')
+            ->whereIn('id', array_merge($saleIds, $returns->pluck('sale_id')->all()))->get()->keyBy('id');
+
+        $lines = [];
+        foreach ($notes as $k => $n) {
+            [$t, $id] = explode(':', $k);
+            $id = (int) $id;
+            if ($t === 'sale') {
+                $sale = $sales[$id] ?? null;
+                $lines[] = [
+                    'type' => 'sale', 'source_id' => $id, 'sale_id' => $id, 'invoice' => $sale?->invoice_number ?? ('#' . $id),
+                    'at' => $sale?->created_at?->format('Y-m-d H:i') ?? $date,
+                    'amount' => round($amountOf($n), 2), 'parts' => array_map(fn ($v) => round($v, 2), $n),
+                    'items' => $sale ? $this->itemLines($sale, $e->id, $column) : [],
+                ];
+            } else {
+                $ret = $returns[$id] ?? null;
+                $lines[] = [
+                    'type' => 'return', 'source_id' => $id, 'sale_id' => $ret?->sale_id, 'invoice' => 'Retur ' . ($ret?->sale?->invoice_number ?? ('#' . $id)),
+                    'at' => $ret?->refunded_at?->format('Y-m-d H:i') ?? $date,
+                    'amount' => round($amountOf($n), 2), 'parts' => array_map(fn ($v) => round($v, 2), $n),
+                    'items' => [['name' => 'Retur penjualan', 'sku' => null, 'kind' => 'Retur', 'qty' => null, 'omzet' => null, 'modal' => null,
+                        'reason' => 'Retur mengurangi tagihan ke penerima yang sama dengan penjualan aslinya.']],
+                ];
+            }
+        }
+        usort($lines, fn ($a, $b) => [$a['at'], $a['source_id']] <=> [$b['at'], $b['source_id']]);
+
+        return [
+            'entity_id' => $e->id, 'name' => self::label($e), 'date' => $date, 'column' => $column,
+            'total' => round(array_sum(array_column($lines, 'amount')), 2), 'lines' => $lines,
+        ];
+    }
+
+    /**
+     * K145: barang di satu penjualan yang jatuh ke $entityId, beserta alasannya. Pemilik ditentukan dengan aturan yang sama
+     * dengan IntercompanyService::saleSplit (pemilik batch via ownerId, Non-Inventaris via nonInventoryOwner).
+     * Hanya penjelasan; nilai tagihan yang sah ada di baris nota.
+     */
+    private function itemLines(Sale $sale, int $entityId, string $column): array
+    {
+        $out = [];
+        $include = ($sale->tax_mode ?? 'exclude') === 'include';
+        foreach ($sale->items as $item) {
+            $p = $item->product;
+            $name = $item->custom_print_name ?: ($p?->name ?? 'Item');
+            $base = ['name' => $name, 'sku' => $p?->sku];
+            if ($p && $p->product_type === 'service') {
+                if (in_array($column, ['jasa', 'total'], true)) {
+                    $out[] = $base + ['kind' => 'Jasa', 'qty' => (float) $item->quantity, 'omzet' => null, 'modal' => null,
+                        'reason' => 'Bagi rata jasa antar pemilik (bagianmu = nilai nota di atas).'];
+                }
+                continue;
+            }
+            if ($column === 'jasa') {
+                continue;
+            }
+            $byKey = [];
+            $qtyTotal = 0.0;
+            $hpp = 0.0;
+            foreach ($item->itemBatches as $slice) {
+                $key = $this->ic->ownerId($slice->stockBatch) ?? 0;
+                $q = (float) $slice->quantity_deducted;
+                $byKey[$key] = ($byKey[$key] ?? 0) + $q;
+                $qtyTotal += $q;
+                if ($key === $entityId) {
+                    $hpp += (float) $slice->hpp_at_sale * $q;
+                }
+            }
+            $ni = false;
+            if ($qtyTotal <= 0) {
+                $ni = $p && $p->isNonInventory();
+                $byKey = [($this->ic->nonInventoryOwner($p) ?? 0) => 1.0];
+                $qtyTotal = 1.0;
+            }
+            $share = ($byKey[$entityId] ?? 0) / $qtyTotal;
+            if ($share <= 0) {
+                continue;
+            }
+            $net = (float) $item->subtotal - ($include ? (float) $item->tax_amount : 0);
+            $kind = $item->bundle_product_id ? 'Bundling' : ($ni ? 'Non-Inventaris' : 'Barang');
+            $reason = $ni
+                ? 'Pemilik Non-Inventaris: mengikuti kolom Pemilik produk (bawaan: bon masuk terakhir, kalau belum ada MSY). Tanpa batch stok jadi modal Rp 0.'
+                : (Entity::whereKey($entityId)->value('kind') === Entity::KIND_OPENING ? 'Pemilik batch stok: Modal Awal (stok Saldo Awal).' : 'Pemilik batch stok.');
+            $out[] = $base + ['kind' => $kind, 'qty' => round((float) $item->quantity * $share, 4), 'omzet' => round($net * $share, 2),
+                'modal' => round($hpp, 2), 'reason' => $reason, 'non_inventory' => $ni];
+        }
+
+        return $out;
     }
 
     /**
