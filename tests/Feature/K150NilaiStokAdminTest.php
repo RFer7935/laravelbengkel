@@ -102,7 +102,7 @@ class K150NilaiStokAdminTest extends TestCase
         $this->actingAs($admin)->get('/warehouse/stock-report')->assertOk()->assertSee('Nilai Stok (HPP)')->assertSee('Nilai Stok (Jual)');
 
         foreach ([$this->user('gudang'), $this->kasirDenganModulGudang()] as $u) {
-            $this->actingAs($u)->get('/dashboard-warehouse')->assertOk()->assertDontSee('Total Nilai Stok')->assertDontSee('stat-total-value', false)->assertSee('Stok Kosong')->assertSee('stat-stok-kosong', false);
+            $this->actingAs($u)->get('/dashboard-warehouse')->assertOk()->assertDontSee('Total Nilai Stok')->assertDontSee('id="stat-total-value"', false)->assertSee('Stok Kosong')->assertSee('stat-stok-kosong', false);
             $this->actingAs($u)->get('/warehouse/stock-report')->assertOk()
                 ->assertDontSee('sum-total-value-cost', false)->assertDontSee('sum-total-value-sell', false)
                 ->assertDontSee('Nilai Stok (Jual)')

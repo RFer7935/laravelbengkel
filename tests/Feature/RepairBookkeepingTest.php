@@ -732,7 +732,7 @@ $response = $this->getJson("/api/accounting/tax-report?year={$year}");
             'received_at' => now()->subDays(5),
         ]);
 
-        $response = $this->actingAs($this->gudangUser)->getJson('/api/warehouse/stock-report');
+        $response = $this->actingAs($this->superAdminUser)->getJson('/api/warehouse/stock-report');
         $response->assertStatus(200);
 
         $summary = $response->json('summary');
