@@ -52,6 +52,22 @@ class K150NilaiStokAdminTest extends TestCase
         return $this->user('kasir');
     }
 
+    public function test_stok_kosong_hanya_menghitung_barang_fisik_tanpa_stok(): void
+    {
+        $cat = Category::first()->id;
+        $unit = Unit::first()->id;
+        Product::create(['name' => 'Kosong', 'sku' => 'K150-E', 'category_id' => $cat, 'base_unit_id' => $unit, 'price_tier_1' => 1, 'product_type' => 'product']);
+        Product::create(['name' => 'Jasa', 'sku' => 'K150-J', 'category_id' => $cat, 'base_unit_id' => $unit, 'price_tier_1' => 1, 'product_type' => 'service']);
+        Product::create(['name' => 'NonInv', 'sku' => 'K150-N', 'category_id' => $cat, 'base_unit_id' => $unit, 'price_tier_1' => 1, 'product_type' => 'non_inventory']);
+
+        $stats = $this->actingAs($this->user('gudang'))->getJson('/api/warehouse/dashboard-stats')->assertOk()->json();
+        $this->assertSame(1, $stats['empty_stock_count']); // hanya "Kosong"; Oli ber-stok, jasa/non-inventaris tak dihitung
+
+        $other = Warehouse::create(['entity_id' => Entity::first()->id, 'name' => 'WH2', 'code' => 'W2', 'is_active' => true]);
+        $s2 = $this->actingAs($this->user('gudang'))->withSession(['warehouse_active_warehouse_id' => $other->id])->getJson('/api/warehouse/dashboard-stats')->assertOk()->json();
+        $this->assertSame(2, $s2['empty_stock_count'], 'stok hanya ada di WH1: di WH2 Oli ikut kosong');
+    }
+
     public function test_admin_menerima_total_nilai_stok(): void
     {
         $a = $this->user('super_admin');
@@ -82,11 +98,11 @@ class K150NilaiStokAdminTest extends TestCase
     public function test_halaman_menampilkan_kartu_hanya_untuk_admin(): void
     {
         $admin = $this->user('super_admin');
-        $this->actingAs($admin)->get('/dashboard-warehouse')->assertOk()->assertSee('Total Nilai Stok');
+        $this->actingAs($admin)->get('/dashboard-warehouse')->assertOk()->assertSee('Total Nilai Stok')->assertDontSee('Stok Kosong');
         $this->actingAs($admin)->get('/warehouse/stock-report')->assertOk()->assertSee('Nilai Stok (HPP)')->assertSee('Nilai Stok (Jual)');
 
         foreach ([$this->user('gudang'), $this->kasirDenganModulGudang()] as $u) {
-            $this->actingAs($u)->get('/dashboard-warehouse')->assertOk()->assertDontSee('Total Nilai Stok')->assertDontSee('stat-total-value', false);
+            $this->actingAs($u)->get('/dashboard-warehouse')->assertOk()->assertDontSee('Total Nilai Stok')->assertDontSee('stat-total-value', false)->assertSee('Stok Kosong')->assertSee('stat-stok-kosong', false);
             $this->actingAs($u)->get('/warehouse/stock-report')->assertOk()
                 ->assertDontSee('sum-total-value-cost', false)->assertDontSee('sum-total-value-sell', false)
                 ->assertDontSee('Nilai Stok (Jual)')

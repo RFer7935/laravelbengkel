@@ -2330,6 +2330,14 @@ class WarehouseController extends Controller
             ->filter(fn ($p) => (float) ($stockByProduct[$p->id] ?? 0) <= $p->min_stock_threshold)
             ->count();
 
+        // K150: "Stok Kosong" (pengganti kartu nilai stok untuk non-admin): barang fisik tanpa stok sama sekali di cakupan gudang yang sama.
+        $emptyStockCount = Product::where('product_type', 'product')->notBundle()
+            ->whereNotExists(fn ($b) => $b->selectRaw('1')->from('stock_batches')
+                ->whereColumn('stock_batches.product_id', 'products.id')
+                ->where('stock_batches.quantity_remaining', '>', 0)
+                ->when($activeWarehouseId, fn ($q) => $q->where('stock_batches.warehouse_id', $activeWarehouseId)))
+            ->count();
+
         // Rak "Gudang Umum" (warehouse_id null) ikut dihitung saat gudang aktif dipilih,
         // supaya rak yang belum dipisah ke gudang manapun tidak hilang dari statistik.
         $rackQuery = \App\Models\RackLocation::query();
@@ -2372,6 +2380,7 @@ class WarehouseController extends Controller
             'total_products'  => $totalProducts,
             'total_stock'     => $totalStock,
             'low_stock_count' => $lowStockCount,
+            'empty_stock_count' => $emptyStockCount,
             'rack_total'      => $rackTotal,
             'rack_filled'     => $rackFilled,
             'recent_receivings' => $recentReceivings,

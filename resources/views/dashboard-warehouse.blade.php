@@ -18,7 +18,7 @@
 
         <div class="p-6 space-y-6">
             <!-- ═══ STATS ROW ═══ -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 {{ auth()->user()?->isSuperAdmin() ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} gap-4">
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="bg-white border border-slate-100 rounded-2xl p-5">
                     <span class="text-[10px] font-bold text-slate-400 tracking-wide uppercase">Total Suku Cadang</span>
                     <div class="flex items-baseline gap-1 mt-1">
@@ -44,6 +44,14 @@
                 <div class="bg-white border border-slate-100 rounded-2xl p-5">
                     <span class="text-[10px] font-bold text-slate-400 tracking-wide uppercase">Total Nilai Stok</span>
                     <span id="stat-total-value" class="text-2xl font-extrabold text-slate-800 mt-1 block">--</span>
+                </div>
+                @else {{-- K150: peran lain melihat Stok Kosong sebagai gantinya --}}
+                <div class="bg-white border border-slate-100 rounded-2xl p-5">
+                    <span class="text-[10px] font-bold text-slate-400 tracking-wide uppercase">Stok Kosong</span>
+                    <div class="flex items-baseline gap-1 mt-1">
+                        <span id="stat-stok-kosong" class="text-2xl font-extrabold text-slate-800">--</span>
+                        <span class="text-[10px] font-semibold text-slate-400">item</span>
+                    </div>
                 </div>
                 @endif
             </section>
@@ -543,6 +551,8 @@
             // ── Stats ──
             document.getElementById('stat-total-sparepart').innerText = new Intl.NumberFormat('id-ID').format(stats.total_products || 0);
             document.getElementById('stat-stok-rendah').innerText = stats.low_stock_count ?? 0;
+            const emptyEl = document.getElementById('stat-stok-kosong');
+            if (emptyEl) emptyEl.innerText = stats.empty_stock_count ?? 0;
 
             // K31b: metrik rak dihitung server (dashboard-stats), tanpa memuat katalog.
             const rackTotal = stats.rack_total ?? 0;
