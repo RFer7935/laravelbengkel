@@ -103,6 +103,54 @@ class RegresiBOpnameBerandaTest extends TestCase
         $this->assertNotEmpty($baris['corrections'][0]['corrected_at']);
     }
 
+    public function test_koreksi_opname_hanya_menyentuh_gudang_opname(): void
+    {
+        $whC = Warehouse::create(['entity_id' => $this->whA->entity_id, 'name' => 'Gudang C', 'code' => 'GC']);
+        $unit = Unit::first();
+        foreach ([[$this->whA, 2], [$whC, 1]] as [$w, $q]) {
+            StockBatch::create([
+                'product_id' => $this->product->id, 'entity_id' => $w->entity_id, 'warehouse_id' => $w->id,
+                'purchase_price' => 50000, 'unit_cost' => 50000, 'quantity_received' => $q, 'quantity_remaining' => $q,
+                'unit_id' => $unit->id, 'received_at' => now()->subDay(),
+            ]);
+        }
+        // Gudang B (gudang opname) 10 -> opname 4; total semua gudang 7
+        $this->actingAs($this->admin)->postJson('/api/warehouse/stock-move', [
+            'type' => 'opname', 'product_id' => $this->product->id, 'quantity' => 4, 'to_warehouse_id' => $this->whB->id,
+        ])->assertOk();
+        $item = StockOpnameItem::firstOrFail();
+
+        $this->actingAs($this->admin)->patchJson('/api/warehouse/stock-opname-item/' . $item->id, ['physical_stock' => 3])->assertOk();
+
+        $koreksi = StockOpnameItem::where('parent_item_id', $item->id)->firstOrFail();
+        $this->assertEquals([4.0, 3.0, -1.0], [(float) $koreksi->system_stock, (float) $koreksi->physical_stock, (float) $koreksi->difference]);
+        $this->assertEquals(3.0, $this->stok($this->whB));
+        $this->assertEquals(2.0, $this->stok($this->whA), 'gudang lain tidak tersentuh');
+        $this->assertEquals(1.0, $this->stok($whC), 'gudang lain tidak tersentuh');
+
+        // koreksi naik juga hanya di gudang opname
+        $this->actingAs($this->admin)->patchJson('/api/warehouse/stock-opname-item/' . $item->id, ['physical_stock' => 5])->assertOk();
+        $this->assertEquals(5.0, $this->stok($this->whB));
+        $this->assertEquals(2.0, $this->stok($this->whA));
+    }
+
+    public function test_impor_opname_memakai_stok_gudang_terpilih_bukan_total(): void
+    {
+        $unit = Unit::first();
+        StockBatch::create([
+            'product_id' => $this->product->id, 'entity_id' => $this->whA->entity_id, 'warehouse_id' => $this->whA->id,
+            'purchase_price' => 50000, 'unit_cost' => 50000, 'quantity_received' => 5, 'quantity_remaining' => 5,
+            'unit_id' => $unit->id, 'received_at' => now()->subDay(),
+        ]);
+        // total 15, gudang B 10; fisik 15 di berkas = selisih +5 untuk gudang B
+        $csv = \Illuminate\Http\UploadedFile::fake()->createWithContent('opname.csv', "sku,fisik\nK138-1,15\n");
+        $res = $this->actingAs($this->admin)->post('/api/warehouse/stock-opname/import-preview', ['file' => $csv, 'warehouse_id' => $this->whB->id], ['Accept' => 'application/json']);
+        $res->assertOk();
+        $row = collect($res->json('items'))->firstWhere('product_id', $this->product->id);
+        $this->assertNotNull($row);
+        $this->assertEquals(10.0, (float) $row['system_stock']);
+    }
+
     public function test_opname_beranda_tanpa_selisih_tidak_membuat_riwayat(): void
     {
         $this->actingAs($this->admin)->postJson('/api/warehouse/stock-move', [
