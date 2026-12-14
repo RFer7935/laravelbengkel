@@ -443,7 +443,7 @@
                 document.getElementById('detail_items').innerHTML = (d.items || []).map(i => `
                     <tr>
                         <td class="px-3 py-2 font-bold text-slate-800">${esc(i.product_name)}</td>
-                        <td class="px-3 py-2 font-mono text-slate-500">${barcodeCell(i.barcodes)}</td>
+                        <td class="px-3 py-2 font-mono barcode-text barcode-dense">${barcodeCell(i.barcodes)}</td>
                         <td class="px-3 py-2 text-right">${i.quantity} ${esc(i.unit)}</td>
                         <td class="px-3 py-2 text-right">${n(i.purchase_price)}</td>
                         <td class="px-3 py-2 text-right">${i.discount_percent}</td>
@@ -539,7 +539,7 @@
                             ${data.items.map(item => `
                                 <tr>
                                     <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}${item.non_inventory ? ' <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">Non-inventaris</span>' : ''}</td>
-                                    <td class="px-4 py-3 text-slate-500 font-mono">${barcodeCell(item.barcodes)}</td>
+                                    <td class="px-4 py-3 font-mono barcode-text barcode-dense">${barcodeCell(item.barcodes)}</td>
                                     <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
                                     <td class="px-4 py-3 text-center">
                                         <input type="number" min="0" max="${item.quantity_remaining ?? 0}" value="0"

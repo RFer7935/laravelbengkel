@@ -23,7 +23,7 @@
                     <span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.category || 'Umum')}</span>
                     ${o.brand && o.brand !== '-' ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.brand)}</span>` : ''}
                 </div>
-                <div class="mt-1.5 text-[11px] text-slate-500 break-all">Barcode: <strong class="font-mono text-slate-700">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
+                <div class="mt-1.5 text-xs text-slate-500 break-all">Barcode: <strong class="font-mono barcode-text">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-2 gap-y-1 mt-1 text-[11px]">
                     <span class="text-slate-500 min-w-0 col-span-2 sm:col-span-1"><span class="block text-[10px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${modal}</strong></span>
                     <span class="text-slate-500 min-w-0"><span class="block text-[10px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>

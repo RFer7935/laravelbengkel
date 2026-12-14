@@ -2565,7 +2565,7 @@
                     <!-- 1. Kode Item (manual, tampilkan saja) -->
                     <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800" data-field="sku" data-value="${skuVal}">${skuVal || '-'}</td>
 <!-- 2. Barcode (varian utama) — E3: +N indicator opens barcode manager, inline edit still works -->
-                     <td class="px-4 py-3 font-mono text-xs" data-field="barcode" data-value="${barcodeVal}">
+                     <td class="px-4 py-3 font-mono barcode-text barcode-dense" data-field="barcode" data-value="${barcodeVal}">
                          <span class="barcode-value">${barcodeStr}</span>
                          <button type="button" onclick="openBarcodeManager(${p.id})" class="ml-1 text-emerald-600 hover:text-emerald-800 text-[10px] font-bold underline cursor-pointer max-lg:min-h-8 max-lg:px-2">kelola</button>
                      </td>
@@ -2663,7 +2663,7 @@
                                     extraVariants.map(function (d) {
                                         const dBarcode = resolveVariantBarcode(d);
                                         return '<div class="flex gap-4 py-0.5 font-mono">' +
-                                            '<span class="text-slate-600">' + escapeHtml(dBarcode || '-') + '</span>' +
+                                            '<span class="barcode-text barcode-dense">' + escapeHtml(dBarcode || '-') + '</span>' +
                                             '<span>' + escapeHtml(d.title || '-') + '</span>' +
                                             '</div>';
                                     }).join('') +
@@ -3364,7 +3364,7 @@
                         onchange="toggleBundleComp(${p.id})">
                     <label for="comp-${p.id}" class="flex-1 min-w-0 break-words text-xs font-semibold text-slate-600">
                         ${p.name} (${formatRp(p.price)})
-                        <span class="block text-[10px] font-medium text-slate-500">Barcode: ${escapeHtmlProduct(p.barcode || '-')} &middot; Merk: ${escapeHtmlProduct(p.brand || '-')}</span>
+                        <span class="block text-[10px] font-medium text-slate-500">Barcode: <span class="barcode-text barcode-dense">${escapeHtmlProduct(p.barcode || '-')}</span> &middot; Merk: ${escapeHtmlProduct(p.brand || '-')}</span>
                     </label>
                     <input type="number" id="comp-qty-${p.id}" data-qty-for="${p.id}" value="${p.qty}" min="0.01" step="any"
                         title="Jumlah komponen per paket" aria-label="Jumlah ${p.name}"
@@ -4003,7 +4003,7 @@
                 const newProd = (c.row_product && c.row_product.name) ? `${c.row_product.name} (${c.row_product.sku || c.row_product.id})` : `#${c.row_product_id}`;
                 const oldProd = (c.current_owner && c.current_owner.name) ? `${c.current_owner.name} (${c.current_owner.sku || c.current_owner.id})` : `#${c.current_owner_id}`;
                 return `<div class="clash-row mb-3 pb-3 border-b border-slate-100" data-clash-barcode="${c.barcode}" data-row-product-id="${c.row_product_id}" data-row-product-detail-id="${c.row_product_detail_id}">
-                    <div class="text-xs font-bold text-slate-800 mb-1">Barcode: ${c.barcode}</div>
+                    <div class="barcode-text mb-1">Barcode: ${c.barcode}</div>
                     <div class="text-[11px] text-slate-500 mb-2">Saat ini dimiliki oleh: <strong>${oldProd}</strong></div>
                     <div class="text-[11px] text-slate-500 mb-2">Baris impor milik: <strong>${newProd}</strong></div>
                     <div class="flex gap-3">

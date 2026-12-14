@@ -31,3 +31,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
     .sidebar-nav::-webkit-scrollbar { width: 8px; }
 }
+
+/* K141: teks barcode di mana pun = besar, tebal, gelap (penting saat transaksi). Tanpa @layer agar menang atas utilitas text-[10px]/text-slate-500. */
+.barcode-text { font-size: 14px; font-weight: 700; color: #1e293b; }
+.barcode-dense { font-size: 13px; }

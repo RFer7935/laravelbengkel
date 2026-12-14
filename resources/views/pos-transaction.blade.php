@@ -1984,8 +1984,8 @@
                     : `<tr>
                     ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`, 0, 'bon-lg')}
                     ${td(r.indent ? '' : ++n)}
-                    ${td(`<span style="font-family:monospace;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
-                    ${td(`<span style="font-weight:bold;word-break:break-word;${r.indent ? 'padding-left:14px;display:inline-block;font-weight:normal' : ''}">${r.indent ? '- ' : ''}${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:9px;color:#64748b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
+                    ${td(`<span style="font-family:monospace;font-weight:bold;color:#1e293b;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
+                    ${td(`<span style="font-weight:bold;word-break:break-word;${r.indent ? 'padding-left:14px;display:inline-block;font-weight:normal' : ''}">${r.indent ? '- ' : ''}${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:11px;font-weight:bold;color:#1e293b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
                     ${td(fmtQty(r.qty) + (r.unit ? ' ' + rcpEsc(r.unit) : ''), 1)}
                     ${td(rp(r.price), 1)}
                     ${td(`<b${r.indent ? ' style="font-weight:normal;color:#475569"' : ''}>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
@@ -2851,7 +2851,7 @@
                         class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
                     <td class="px-2 py-2" style="min-width:9rem">
                         <div class="font-bold text-slate-800 break-words">${escHtml(p.name)}</div>
-                        <div class="font-mono text-[10px] text-slate-500 break-all mt-0.5"><b>${escHtml(p.sku || '-')}</b>${p.barcode ? ' &middot; ' + escHtml(p.barcode) : ''}</div>
+                        <div class="font-mono text-[10px] text-slate-500 break-all mt-0.5"><b>${escHtml(p.sku || '-')}</b>${p.barcode ? ' &middot; <span class="barcode-text barcode-dense">' + escHtml(p.barcode) + '</span>' : ''}</div>
                         ${tags ? `<div class="flex flex-wrap gap-1 mt-0.5">${tags}</div>` : ''}
                         ${p.notes ? `<div class="text-[10px] text-slate-400 mt-0.5 break-words">${escHtml(p.notes)}</div>` : ''}
                     </td>
@@ -2966,7 +2966,7 @@
                     <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">
                     <div class="flex-1 min-w-[220px] grid grid-cols-2 gap-3 text-xs">
                         ${ppmRow('Kode Item (SKU)', escHtml(p.sku || '-'))}
-                        ${ppmRow('Barcode', escHtml((p.barcodesList || []).join(', ') || '-'))}
+                        ${ppmRow('Barcode', '<span class="barcode-text">' + escHtml((p.barcodesList || []).join(', ') || '-') + '</span>')}
                         ${ppmRow('Merk', escHtml(p.brand || '-'))}
                         ${ppmRow('Jenis', escHtml(p.category || '-'))}
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
@@ -3078,7 +3078,7 @@
                 <div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Daftar komponen paket: baris hanya baca.">
                     <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Barcode')}${th('Nama')}${th('Merk')}${th('Rak')}${th('Stok', true)}${th('HET', true)}${th('Harga Jual', true)}${th('Qty/Paket', true)}</tr></thead>
                     <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr>
-                        <td class="px-2 py-1.5 font-mono text-slate-500">${escHtml(c.barcode || '-')}</td>
+                        <td class="px-2 py-1.5 font-mono barcode-text barcode-dense">${escHtml(c.barcode || '-')}</td>
                         <td class="px-2 py-1.5 font-bold text-slate-800">${escHtml(c.name || '-')}</td>
                         <td class="px-2 py-1.5">${escHtml(c.brand || '-')}</td>
                         <td class="px-2 py-1.5">${escHtml(c.rack || '-')}</td>

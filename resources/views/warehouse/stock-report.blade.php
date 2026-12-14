@@ -310,8 +310,8 @@
                 const rows = s.items.map((it, i) => `<tr class="border-b border-dashed border-slate-100 align-middle">
                     <td class="px-2 py-1.5 hidden sm:table-cell"><img src="${escHtml(it.image_url || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" class="w-9 h-9 object-contain border border-slate-200 rounded-md bg-slate-50"></td>
                     <td class="px-2 py-1.5">${i + 1}</td>
-                    <td class="px-2 py-1.5 hidden sm:table-cell font-mono break-all">${escHtml(it.barcode || '-')}</td>
-                    <td class="px-2 py-1.5"><span class="font-bold break-words">${escHtml(it.product_name)}</span>${it.barcode ? `<span class="sm:hidden block font-mono text-[9px] text-slate-500 break-all">${escHtml(it.barcode)}</span>` : ''}</td>
+                    <td class="px-2 py-1.5 hidden sm:table-cell font-mono barcode-text barcode-dense break-all">${escHtml(it.barcode || '-')}</td>
+                    <td class="px-2 py-1.5"><span class="font-bold break-words">${escHtml(it.product_name)}</span>${it.barcode ? `<span class="sm:hidden block font-mono barcode-text barcode-dense break-all">${escHtml(it.barcode)}</span>` : ''}</td>
                     <td class="px-2 py-1.5 text-right">${Number(it.quantity).toLocaleString('id-ID', { maximumFractionDigits: 4 })}</td>
                     <td class="px-2 py-1.5 text-right">${rp(it.unit_price)}</td>
                     <td class="px-2 py-1.5 text-right"><b>${rp(it.subtotal)}</b>${it.discount_amount > 0 ? `<div class="text-[10px] text-rose-600">Disc: -${rp(it.discount_amount)}</div>` : ''}</td>
@@ -423,7 +423,7 @@
                 return `<tr class="${rowClass} hover:bg-slate-50/50 transition-colors" data-product-id="${p.id}" data-id="${p.id}">
                     <td class="px-5 py-3 text-slate-400">${reportOffset + i + 1}</td>
                     <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-field="sku" data-value="${p.sku || ''}">${p.sku || '-'}</td>
-                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500" data-readonly>${escHtml(p.barcode || '-')}</td>
+                    <td class="px-5 py-3 font-mono barcode-text barcode-dense" data-readonly>${escHtml(p.barcode || '-')}</td>
                     <td class="px-5 py-3 font-semibold text-slate-700" data-field="name" data-value="${escHtml(p.name)}">${escHtml(p.name)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${escHtml(p.category)}</td>
                     <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
