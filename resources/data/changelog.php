@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.34',
+        'date' => '2026-12-14',
+        'items' => [
+            'Perbaikan: cari barang dengan kata kunci sambil diurutkan (Jenis/Merk/HET) tidak lagi "Gagal memuat: HTTP 500".',
+            'Kasir dan Gudang: filter Rak, Jenis, Merek, dan Urut berdasar (Kode Item, Nama Item, Jenis, Merek, Keterangan, Supplier, Harga HET) dengan tombol Naik/Turun; semua pilihan bisa diketik.',
+            'Total Nilai Stok (beranda Gudang dan Laporan Stok) hanya terlihat oleh admin; gudang dan kasir melihat kartu "Stok Kosong".',
+            'Pengaturan > Pajak: pilihan "Omzet Barang Non-Inventaris" dibagi rata ke 3 pemilik untuk semua barang Non-Inventaris (berlaku untuk penjualan setelah disimpan).',
+            'Pelanggan tidak dobel lagi: nama umum (UMUM/Umum/-) tidak dibuat jadi pelanggan, dan nama yang sama dipakai ulang. Bon Pending/DP/Hutang wajib nama pelanggan asli.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.33',
         'date' => '2026-12-14',
         'items' => [
