@@ -421,7 +421,7 @@
                 <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-all ${i % 2 === 1 ? 'bg-slate-50/30' : ''}" data-product-id="${p.id}" data-id="${p.id}">
                     <td class="py-2.5 pr-4 text-slate-400">${offset + i + 1}</td>
                     <td class="py-2.5 pr-4 font-mono text-xs text-slate-600" data-field="sku">${p.sku}</td>
-                    <td class="py-2.5 pr-4 font-mono text-xs text-slate-500">${escapeHtml(p.barcode || '-')}</td>
+                    <td class="py-2.5 pr-4 font-mono barcode-text barcode-dense">${escapeHtml(p.barcode || '-')}</td>
                     <td class="py-2.5 pr-4 font-medium text-slate-800" data-field="name">${p.name}</td>
                     <td class="py-2.5 pr-4 text-slate-500" data-field="category_id" data-value="${p.category_id ?? ''}">${p.category}</td>
                     <td class="py-2.5 pr-4 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${p.brand}</td>

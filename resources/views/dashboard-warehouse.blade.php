@@ -735,7 +735,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2" onclick="event.stopPropagation()"><input type="checkbox" class="wh-row-check cursor-pointer" aria-label="Pilih baris" onchange="updateWhCopyState()"></td>
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
-                <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
+                <td class="px-3 py-2 font-mono barcode-text barcode-dense">${bc}</td>
                 <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
@@ -922,7 +922,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     <div class="flex-1 space-y-2">
                         <div class="grid grid-cols-2 gap-3 text-xs">
                             <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800">${p.sku}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="font-bold text-slate-800">${(p.barcodes || []).join(', ') || '-'}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="barcode-text">${(p.barcodes || []).join(', ') || '-'}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800">${p.brand || '-'}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800">${p.category || '-'}</p></div>
                         </div>
