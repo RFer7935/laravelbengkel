@@ -270,11 +270,13 @@ class OwnerSettlementService
             }
             $ni = false;
             $niSplit = false;
+            $niGlobal = false;
             if ($qtyTotal <= 0) {
                 $ni = $p && $p->isNonInventory();
-                $byKey = array_fill_keys($this->ic->nonInventoryOwners($p) ?: [0], 1.0); // K147: bagi rata = tiap pemilik 1 bagian
+                $byKey = array_fill_keys($this->ic->nonInventoryOwners($p, $sale->created_at) ?: [0], 1.0); // K147: bagi rata = tiap pemilik 1 bagian
                 $qtyTotal = (float) count($byKey);
                 $niSplit = count($byKey) > 1;
+                $niGlobal = $niSplit && ! $p->owner_split;
             }
             $share = ($byKey[$entityId] ?? 0) / $qtyTotal;
             if ($share <= 0) {
@@ -283,7 +285,7 @@ class OwnerSettlementService
             $net = (float) $item->subtotal - ($include ? (float) $item->tax_amount : 0);
             $kind = $item->bundle_product_id ? 'Bundling' : ($ni ? 'Non-Inventaris' : 'Barang');
             $reason = $niSplit
-                ? 'Bagi rata 3 pemilik (Non-Inventaris): omzet dibagi sama besar ke semua pemilik, sisa pembulatan ke pemilik terakhir. Tanpa batch stok jadi modal Rp 0.'
+                ? 'Bagi rata 3 pemilik (' . ($niGlobal ? 'pengaturan Non-Inventaris' : 'Non-Inventaris') . '): omzet dibagi sama besar ke semua pemilik, sisa pembulatan ke pemilik terakhir. Tanpa batch stok jadi modal Rp 0.'
                 : ($ni
                 ? 'Pemilik Non-Inventaris: mengikuti kolom Pemilik produk (bawaan: bon masuk terakhir, kalau belum ada MSY). Tanpa batch stok jadi modal Rp 0.'
                 : (Entity::whereKey($entityId)->value('kind') === Entity::KIND_OPENING ? 'Pemilik batch stok: Modal Awal (stok Saldo Awal).' : 'Pemilik batch stok.'));

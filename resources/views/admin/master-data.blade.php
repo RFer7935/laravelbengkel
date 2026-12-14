@@ -344,6 +344,9 @@
                                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Pemilik Barang (Entitas)</label>
                                     <select id="prod-owner" data-searchable class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all"></select>
                                     <p class="mt-1 text-[11px] text-slate-400">Barang Non-Inventaris dijual tanpa cek stok. Hasil penjualannya masuk ke pemilik ini.</p>
+                                @if(\App\Services\IntercompanyService::nonInventorySplit() === 'equal_owners')
+                                    <p id="prod-owner-global-note" class="mt-1 text-[11px] font-semibold text-emerald-700">Pengaturan: semua Non-Inventaris dibagi rata 3 pemilik</p>
+                                @endif
                                 </div>
                             </div>
                             <!-- Kategori -->

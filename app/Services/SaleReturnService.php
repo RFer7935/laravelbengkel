@@ -228,7 +228,7 @@ class SaleReturnService
                 $raw[$k]['hpp'] = ($raw[$k]['hpp'] ?? 0) + (float) $batch->hpp_at_return * (float) $batch->quantity_returned;
             }
             if ($sliceQty <= 0) { // jasa / tanpa batch: tetap di ABC (Non-Inventaris K98a: milik pemilik produk, tanpa HPP)
-                $owners0 = $this->ic->nonInventoryOwners($saleItem->product) ?: [0]; // K147: bagi rata = sama besar per pemilik
+                $owners0 = $this->ic->nonInventoryOwners($saleItem->product, $saleItem->sale?->created_at) ?: [0]; // K147: bagi rata = sama besar per pemilik
                 foreach ($owners0 as $k0) {
                     $raw[$k0]['sales'] = ($raw[$k0]['sales'] ?? 0) + $itemSalesValue / count($owners0);
                     $raw[$k0]['tax'] = ($raw[$k0]['tax'] ?? 0) + $itemTax / count($owners0);

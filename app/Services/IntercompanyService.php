@@ -25,6 +25,8 @@ class IntercompanyService
     public const SETTING_KEY = 'intercompany_basis';
     public const MEMO_JASA = 'jasa';
     public const SERVICE_SPLIT_KEY = 'service_revenue_split'; // K95h: equal_owners (default) | abc
+    public const NI_SPLIT_KEY = 'non_inventory_revenue_split'; // K151: per_product (default) | equal_owners
+    public const NI_SPLIT_SINCE_KEY = 'non_inventory_revenue_split_since'; // waktu saklar dinyalakan; penjualan sebelumnya tak berubah
 
     public function __construct(protected JournalService $journalService)
     {
@@ -39,6 +41,22 @@ class IntercompanyService
     public static function serviceSplit(): string
     {
         return Setting::get(self::SERVICE_SPLIT_KEY, 'equal_owners') === 'abc' ? 'abc' : 'equal_owners';
+    }
+
+    public static function nonInventorySplit(): string
+    {
+        return Setting::get(self::NI_SPLIT_KEY, 'per_product') === 'equal_owners' ? 'equal_owners' : 'per_product';
+    }
+
+    /** K151: saklar global aktif untuk penjualan pada $at (null = sekarang); penjualan lama tetap seperti saat dibuat. */
+    public static function nonInventorySplitAll(?Carbon $at = null): bool
+    {
+        if (self::nonInventorySplit() !== 'equal_owners') {
+            return false;
+        }
+        $since = Setting::get(self::NI_SPLIT_SINCE_KEY);
+
+        return ! $since || ! $at || $at->greaterThanOrEqualTo(Carbon::parse($since));
     }
 
     /**
@@ -93,11 +111,13 @@ class IntercompanyService
      * K147: pemilik barang Non-Inventaris sebagai daftar potongan sama rata. Bagi rata (owner_split) = semua pemilik
      * aktif, urut sama dengan serviceShares; selain itu satu pemilik (nonInventoryOwner) atau kosong (dipegang ABC).
      *
+     * K151: $at = waktu penjualan; saklar global Pengaturan membagi rata SEMUA Non-Inventaris untuk penjualan sesudah dinyalakan.
+     *
      * @return int[]
      */
-    public function nonInventoryOwners(?Product $product): array
+    public function nonInventoryOwners(?Product $product, ?Carbon $at = null): array
     {
-        if ($product && $product->isNonInventory() && $product->owner_split) {
+        if ($product && $product->isNonInventory() && ($product->owner_split || self::nonInventorySplitAll($at))) {
             $ids = Entity::active()->owners()->bookable()->pluck('id')->map(fn ($id) => (int) $id)->all();
             if ($ids) {
                 return $ids;
@@ -157,7 +177,7 @@ class IntercompanyService
             if ($qtyTotal <= 0) {
                 // K98a: Non-Inventaris = potongan milik pemilik produk dengan HPP 0 (biaya sudah dibukukan saat beli)
                 // K147: Non-Inventaris bagi rata = satu potongan sama besar per pemilik
-                $niOwners = $this->nonInventoryOwners($item->product) ?: [0];
+                $niOwners = $this->nonInventoryOwners($item->product, $sale->created_at) ?: [0];
                 foreach ($niOwners as $niOwner) {
                     if ($niOwner) {
                         $hpp[$niOwner] = $hpp[$niOwner] ?? 0.0;
