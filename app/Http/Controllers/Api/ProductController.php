@@ -84,7 +84,9 @@ class ProductController extends Controller
         // K55: urutan dari header kolom; hanya kolom whitelist, selain itu nama.
         $sort = (string) $request->input('sort', 'name');
         $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
-        if ($sort === 'category') {
+        if ($request->boolean('catalog') && in_array($sort, ['category', 'brand', 'het'], true)) {
+            $query->orderByCatalog($sort); // K140: urutan kasir (jenis/merk/HET; kosong di akhir)
+        } elseif ($sort === 'category') {
             $query->orderBy(\App\Models\Category::select('name')->whereColumn('categories.id', 'products.category_id'), $dir);
         } elseif ($sort === 'brand') {
             $query->orderBy(\App\Models\Brand::select('name')->whereColumn('brands.id', 'products.brand_id'), $dir);

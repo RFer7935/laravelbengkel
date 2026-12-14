@@ -76,6 +76,12 @@
                             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
                             <input type="text" id="search-input" oninput="debouncedSearch()" placeholder="Cari nama item, kode, barcode, atau kata kunci..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" autocomplete="off">
                         </div>
+                        <select id="wh-sort" onchange="setWhSort(this.value)" aria-label="Urutkan barang" class="px-3 py-3 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 focus:outline-none">
+                            <option value="name">Urutkan: Nama</option>
+                            <option value="category">Urutkan: Jenis</option>
+                            <option value="brand">Urutkan: Merk</option>
+                            <option value="het">Urutkan: Harga HET</option>
+                        </select>
                         <div class="flex rounded-xl bg-slate-50 p-1 shrink-0" id="view-toggle">
                             <button type="button" id="view-grid-btn" onclick="setProductView('grid')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">Grid</button>
                             <button type="button" id="view-list-btn" onclick="setProductView('list')" class="px-3 py-2 text-xs font-bold rounded-lg cursor-pointer">List</button>
@@ -631,12 +637,22 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         </div>`;
     }
 
+    // K140: urutan hasil (server, whitelist); diingat di localStorage. 'name' = urutan bawaan (relevansi lalu nama).
+    let whSort = 'name';
+    try { const sv = localStorage.getItem('wh_catalog_sort'); if (['name', 'category', 'brand', 'het'].includes(sv)) whSort = sv; } catch (e) { /* abaikan */ }
+    document.getElementById('wh-sort').value = whSort;
+    window.setWhSort = function(v) {
+        whSort = ['name', 'category', 'brand', 'het'].includes(v) ? v : 'name';
+        try { localStorage.setItem('wh_catalog_sort', whSort); } catch (e) { /* abaikan */ }
+        performSearch();
+    };
+
     window.performSearch = async function() {
         const q = document.getElementById('search-input').value.trim();
         const container = document.getElementById('search-results');
         container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Memuat produk...</div>';
         try {
-            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&q=' + encodeURIComponent(q));
+            const res = await fetch('/api/warehouse/search-products?counts=1&product_type=' + whType + '&sort=' + whSort + '&q=' + encodeURIComponent(q));
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const body = await res.json();
             const data = body.data || [];
@@ -715,7 +731,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
-            return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="showProductDetail(${p.id})">
+            return `<tr class="hover:bg-slate-50 cursor-pointer" data-product-id="${p.id}" onclick="if (!window.getSelection().toString()) showProductDetail(${p.id})">
+                <td class="px-3 py-2" onclick="event.stopPropagation()"><input type="checkbox" class="wh-row-check cursor-pointer" aria-label="Pilih baris" onchange="updateWhCopyState()"></td>
                 <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
                 <td class="px-3 py-2 font-mono text-slate-500">${bc}</td>
@@ -726,15 +743,46 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline ml-2')}</td>
             </tr>`;
         }).join('');
-        return `<div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
+        return `<div class="flex flex-wrap items-center gap-2 mb-2">
+                <button type="button" id="wh-copy-btn" onclick="copyWhSelectedRows()" disabled class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-400 cursor-not-allowed whitespace-nowrap transition-all">Salin Baris Terpilih</button>
+                <span class="text-[10px] text-slate-400">Centang baris lalu salin (format TSV, siap tempel ke Excel/Sheets) &middot; teks di tabel bisa diblok dan disalin</span>
+            </div>
+            <div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
-                    <th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
+                    <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
                     <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;
     }
+
+    // Extra K140: pilih baris + salin TSV (pola Data Master). Kolom = yang tampil; Harga Modal hanya bila tabel memang menampilkannya (p.hpp != null).
+    window.toggleWhCheckAll = function(cb) {
+        document.querySelectorAll('#search-results .wh-row-check').forEach(c => { c.checked = cb.checked; });
+        updateWhCopyState();
+    };
+    window.updateWhCopyState = function() {
+        const n = document.querySelectorAll('#search-results .wh-row-check:checked').length;
+        const btn = document.getElementById('wh-copy-btn');
+        if (!btn) return;
+        btn.disabled = n === 0;
+        btn.textContent = n ? `Salin ${n} Baris Terpilih` : 'Salin Baris Terpilih';
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap transition-all ' + (n ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 cursor-pointer' : 'border-slate-200 text-slate-400 cursor-not-allowed');
+    };
+    window.copyWhSelectedRows = function() {
+        const ids = Array.from(document.querySelectorAll('#search-results .wh-row-check:checked')).map(c => String(c.closest('tr').dataset.productId));
+        const items = lastSearchData.filter(p => ids.includes(String(p.id)));
+        if (!items.length) return;
+        const n = v => (v == null || v === '') ? '' : Math.round(Number(v) || 0);
+        const rows = items.map(p => [
+            p.sku || '', (p.barcodes || []).join('; '), p.name || '',
+            isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
+            n(p.hpp), n(p.het_price), n(p.price),
+        ]);
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
+            .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
+    };
 
     function renderProductResults() {
         const container = document.getElementById('search-results');
