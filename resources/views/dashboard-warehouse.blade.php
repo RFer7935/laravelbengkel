@@ -436,7 +436,9 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
-                    <input type="number" data-rupiah id="quick-edit-prod-hpp" min="0" step="any" placeholder="Kosongkan bila tidak diubah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    @php $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); @endphp
+                    <input type="number" data-rupiah id="quick-edit-prod-hpp" min="0" step="any" placeholder="Kosongkan bila tidak diubah" @disabled(!$canEditHpp) class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
+                    @unless($canEditHpp)<p class="mt-1 text-[11px] text-slate-400">Butuh hak Ubah Harga Modal</p>@endunless
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -1218,7 +1220,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 body: JSON.stringify(Object.assign(
                     { name: name },
                     sku ? { sku: sku } : {},
-                    hpp !== '' ? { hpp: parseFloat(hpp) } : {}
+                    hpp !== '' && !document.getElementById('quick-edit-prod-hpp').disabled ? { hpp: parseFloat(hpp) } : {}
                 ))
             });
 

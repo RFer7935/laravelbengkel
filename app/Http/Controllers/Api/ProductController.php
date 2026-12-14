@@ -221,7 +221,8 @@ class ProductController extends Controller
         $aliases = $validated['aliases'] ?? [];
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? [];
         $unitConversions = $validated['unit_conversions'] ?? [];
-        $hpp = $validated['hpp'] ?? null;
+        // K143: tanpa hak Ubah Harga Modal, produk baru lahir tanpa modal (tidak ditolak agar duplikasi item kasir tetap jalan).
+        $hpp = $request->user()?->hasPermission('ubah_hpp_produk') ? ($validated['hpp'] ?? null) : null;
         $isOriginal = $validated['is_original'] ?? false;
 
         $racks = $validated['racks'] ?? null;
@@ -422,6 +423,14 @@ class ProductController extends Controller
             'unit_conversions.*.to_unit_id' => 'required_with:unit_conversions|exists:units,id',
             'unit_conversions.*.conversion_factor' => 'required_with:unit_conversions|numeric|min:0.000001',
         ]);
+
+        // K143: harga modal manual hanya untuk pemilik hak "ubah_hpp_produk"; nilai sama dengan yang tersimpan tidak dianggap ubah.
+        if (isset($validated['hpp']) && !$request->user()?->hasPermission('ubah_hpp_produk')) {
+            if (abs((float) $validated['hpp'] - (float) ($product->hpp ?? 0)) > 0.005) {
+                abort(403, 'Butuh hak Ubah Harga Modal untuk mengubah harga modal produk.');
+            }
+            unset($validated['hpp']);
+        }
 
         if ($request->hasFile('image')) {
             $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
