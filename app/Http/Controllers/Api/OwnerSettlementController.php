@@ -23,6 +23,16 @@ class OwnerSettlementController extends Controller
         return response()->json($this->service->overview($date));
     }
 
+    /** K145: sumber angka sel tabel Setoran (hanya baca). */
+    public function breakdown(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'entity_id' => 'required|integer', 'date' => 'required|date_format:Y-m-d', 'column' => 'required|in:modal,omzet,jasa,total',
+        ]);
+
+        return response()->json($this->service->breakdown((int) $v['entity_id'], $v['date'], $v['column']));
+    }
+
     public function index(): JsonResponse
     {
         return response()->json(

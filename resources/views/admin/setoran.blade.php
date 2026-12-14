@@ -105,6 +105,45 @@
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const hdr = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf };
 
+        // K145: angka bukan nol bisa diklik untuk melihat dari nota mana asalnya
+        const cell = (c, col) => Math.abs(c.today[col]) < 0.005 ? rp(c.today[col])
+            : `<button type="button" data-src="${c.entity_id}|${col}" title="Lihat asal angka ini" class="underline decoration-dotted underline-offset-4 hover:text-emerald-700">${rp(c.today[col])}</button>`;
+        const COL_LABEL = { modal: 'Modal (HPP)', omzet: 'Omzet barang', jasa: 'Jasa', total: 'Total hari ini' };
+
+        async function showSource(entityId, col) {
+            const date = document.getElementById('f-date').value;
+            const res = await fetch('/api/owner-settlements/breakdown?entity_id=' + entityId + '&column=' + col + '&date=' + encodeURIComponent(date), { headers: hdr });
+            if (!res.ok) { Swal.fire({ icon: 'error', title: 'Gagal memuat', text: 'Rincian tidak bisa dimuat.' }); return; }
+            const d = await res.json();
+            let ni = false;
+            const body = d.lines.map(l => {
+                const items = l.items.map(i => { ni = ni || !!i.non_inventory; return `
+                    <tr class="text-slate-600">
+                        <td class="pl-6 pr-2 py-1">${esc(i.name)}${i.sku ? ` <span class="text-slate-400">(${esc(i.sku)})</span>` : ''}<div class="text-[11px] text-slate-400">${esc(i.reason)}</div></td>
+                        <td class="px-2 py-1">${esc(i.kind)}</td>
+                        <td class="px-2 py-1 text-right">${i.qty === null ? '' : esc(Number(i.qty).toLocaleString('id-ID'))}</td>
+                        <td class="px-2 py-1 text-right">${i.omzet === null ? '' : rp(i.omzet)}</td>
+                        <td class="px-2 py-1 text-right">${i.modal === null ? '' : rp(i.modal)}</td>
+                    </tr>`; }).join('');
+                return `<tr class="bg-slate-50 font-semibold text-slate-800 border-t border-slate-200">
+                        <td class="px-2 py-2" colspan="4">${esc(fmtTanggal(l.at.slice(0, 10)))} ${esc(l.at.slice(11))} &middot; ${esc(l.invoice)}</td>
+                        <td class="px-2 py-2 text-right">${rp(l.amount)}</td>
+                    </tr>${items}`;
+            }).join('');
+            const hint = ni ? `<p class="mt-3 text-[12px] text-amber-700 bg-amber-50 rounded-lg p-2">Barang Non-Inventaris tidak punya stok sehingga modalnya Rp 0, dan masuk ke pemilik yang tercatat di produk. Pemilik bisa diubah di Data Master (kolom Pemilik NPWP / pemilik produk).</p>` : '';
+            Swal.fire({
+                width: 860, showConfirmButton: false, showCloseButton: true,
+                title: esc(d.name) + ' - ' + COL_LABEL[col],
+                html: `<div class="text-left text-sm max-h-[60vh] overflow-y-auto">
+                    <table class="w-full"><thead class="text-[11px] uppercase text-slate-500"><tr>
+                        <th class="text-left px-2 py-1">Nota / barang</th><th class="text-left px-2 py-1">Jenis</th><th class="text-right px-2 py-1">Qty</th>
+                        <th class="text-right px-2 py-1">Omzet</th><th class="text-right px-2 py-1">Modal / nilai nota</th></tr></thead>
+                        <tbody>${body || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Tidak ada rincian.</td></tr>'}</tbody></table>
+                    <p class="mt-3 text-right font-extrabold text-slate-800">Total ${rp(d.total)}</p>${hint}
+                    <p class="mt-2 text-[11px] text-slate-400">Angka per barang adalah penjelasan; nilai yang dipakai tabel adalah nilai per nota.</p></div>`,
+            });
+        }
+
         async function load() {
             const date = document.getElementById('f-date').value;
             const res = await fetch('/api/owner-settlements/overview?date=' + encodeURIComponent(date), { headers: hdr });
@@ -123,10 +162,10 @@
             document.getElementById('rows').innerHTML = d.creditors.map(c => `
                 <tr data-id="${c.entity_id}">
                     <td class="px-4 py-3 font-bold text-slate-800">${esc(c.name)}</td>
-                    <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.modal)}</td>
-                    <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.omzet)}</td>
-                    <td class="px-4 py-3 text-right text-slate-600">${rp(c.today.jasa)}</td>
-                    <td class="px-4 py-3 text-right font-semibold text-slate-800">${rp(c.today.total)}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">${cell(c, 'modal')}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">${cell(c, 'omzet')}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">${cell(c, 'jasa')}</td>
+                    <td class="px-4 py-3 text-right font-semibold text-slate-800">${cell(c, 'total')}</td>
                     ${c.outstanding < 0
                         ? `<td class="px-4 py-3 text-right text-xs font-semibold text-slate-400">Pemilik berutang ke ABC ${rp(-c.outstanding)}</td>`
                         : `<td class="px-4 py-3 text-right font-extrabold text-rose-600">${rp(c.outstanding)}</td>`}
@@ -186,6 +225,7 @@
 
         document.getElementById('f-date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         document.getElementById('f-date').addEventListener('change', load);
+        document.getElementById('rows').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) showSource(...b.dataset.src.split('|')); });
         document.getElementById('history').addEventListener('click', e => { const b = e.target.closest('[data-void]'); if (b) voidSetoran(b.dataset.void); });
         const bp = document.getElementById('btn-post');
         if (bp) bp.addEventListener('click', postSetoran);
