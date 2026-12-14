@@ -68,18 +68,21 @@ class SupplierPaymentController extends Controller
 
             $receiving = GoodsReceiving::findOrFail($request->goods_receiving_id);
 
-            // Hitung outstanding; tolak pembayaran melebihi sisa + 0.01
+            // K144: total bon bisa berpecahan rupiah (diskon persen), layar menampilkan sisa dibulatkan.
+            // Terima nominal sampai kurang dari 1 rupiah di atas sisa; yang dicatat tetap sisa persis (bon lunas).
             $os = $this->paymentJournalService->outstandingFor($receiving);
+            $outstanding = round((float) $os['outstanding'], 2);
 
             $amount = (float) $request->amount;
-            if ($amount > (float) $os['outstanding'] + 0.01) {
+            if ($outstanding <= 0 || round($amount - $outstanding, 2) >= 1) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Pembayaran melebihi sisa utang yang tersedia.',
-                    'outstanding' => (float) $os['outstanding'],
+                    'outstanding' => $outstanding,
                 ], 422);
             }
+            $amount = min($amount, $outstanding);
 
             // Buat payment record
             $payment = SupplierPayment::create([

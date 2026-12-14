@@ -207,6 +207,70 @@ class SupplierPaymentTest extends TestCase
         $this->assertCount(0, SupplierPayment::all());
     }
 
+    /** K144: total bon berpecahan rupiah; layar menampilkan 317.452, bayar penuh itu harus lolos dan melunasi bon persis. */
+    public function test_k144_pay_rounded_up_amount_clears_fractional_bon_exactly(): void
+    {
+        $this->actingAs($this->user);
+        $receiving = $this->createReceivingWithPayable(317451.60);
+
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $receiving->id, 'amount' => 317452,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(201);
+
+        $this->assertEqualsWithDelta(317451.60, (float) SupplierPayment::first()->amount, 0.001);
+        $os = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
+        $this->assertEqualsWithDelta(0, $os['outstanding'], 0.001);
+    }
+
+    /** K144: kelebihan sampai 1 rupiah atau lebih tetap ditolak. */
+    public function test_k144_overpay_by_one_rupiah_or_more_still_rejected(): void
+    {
+        $this->actingAs($this->user);
+        $receiving = $this->createReceivingWithPayable(317451.60);
+
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $receiving->id, 'amount' => 317453,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(422);
+        $this->assertCount(0, SupplierPayment::all());
+    }
+
+    /** K144: sisa kurang dari 1 rupiah (bon lama "Sisa Utang Rp 1") bisa dibayar 1 dan menutup bon. */
+    public function test_k144_residue_below_one_rupiah_can_be_paid_with_one(): void
+    {
+        $this->actingAs($this->user);
+        $receiving = $this->createReceivingWithPayable(317451.60);
+
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $receiving->id, 'amount' => 317451,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(201);
+        $os = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
+        $this->assertEqualsWithDelta(0.60, $os['outstanding'], 0.001);
+
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $receiving->id, 'amount' => 1,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(201);
+        $os = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
+        $this->assertEqualsWithDelta(0, $os['outstanding'], 0.001);
+
+        // sudah lunas: tidak boleh dibayar lagi
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $receiving->id, 'amount' => 1,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(422);
+    }
+
+    /** K144: pemeriksaan di layar memakai aturan yang sama (toleransi < 1 rupiah), bukan lagi + 0.01. */
+    public function test_k144_modal_bayar_hutang_memakai_toleransi_satu_rupiah(): void
+    {
+        $src = file_get_contents(base_path('resources/views/warehouse/receiving.blade.php'));
+        $this->assertStringContainsString('amount - parseFloat(currentOs || 0) >= 1', $src);
+        $this->assertStringNotContainsString("parseFloat(currentOs || 0) + 0.01", $src);
+    }
+
     /** (c) goods return reduces outstanding */
     public function test_goods_return_reduces_outstanding(): void
     {
