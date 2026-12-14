@@ -205,8 +205,9 @@ class CustomerPaymentController extends Controller
                 ], 422);
             }
 
+            // K144: total bon bisa berpecahan rupiah dan layar membulatkan sisa; terima < 1 rupiah di atas sisa, catat sisa persis.
             // Reject overpayment of AR amount
-            if ($amount > $arOutstanding + 0.01) {
+            if (round($amount - $arOutstanding, 2) >= 1) {
                 DB::rollBack();
                 return response()->json([
                     'success'      => false,
@@ -214,6 +215,8 @@ class CustomerPaymentController extends Controller
                     'ar_outstanding' => $arOutstanding,
                 ], 422);
             }
+
+            $amount = min($amount, round($arOutstanding, 2));
 
              // Buat payment record (ordinary AR payment, NOT a card settlement)
             $payment = CustomerPayment::create([

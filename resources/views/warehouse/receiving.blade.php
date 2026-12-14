@@ -742,7 +742,8 @@
             const row = document.querySelector(`[data-receiving-id="${selectedPaymentReceiving.id}"]`);
             const currentOs = row?.dataset?.outstanding;
 
-            if (amount > parseFloat(currentOs || 0) + 0.01) {
+            // K144: sisa bisa berpecahan rupiah; layar membulatkan, jadi terima sampai < 1 rupiah di atas sisa (server mencatat sisa persis).
+            if (amount - parseFloat(currentOs || 0) >= 1 - 1e-6) {
                 Swal.fire({ icon: 'error', title: 'Kesalahan', text: `Pembayaran melebihi sisa utang (${formatRupiah(currentOs || 0)}).` });
                 return;
             }
