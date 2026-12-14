@@ -55,7 +55,10 @@ class K121BackupFullTest extends TestCase
     {
         // ~60 MB dump; versi lama menampung semua baris di array + implode + gzencode (>3x ukuran) -> kehabisan memori.
         $this->fakeMysqldump('echo "CREATE TABLE t (id int);"; yes "INSERT INTO t VALUES (1,\'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\');" | head -n 800000');
-        $before = memory_get_peak_usage(true);
+        // Ukur hanya panggilan ini: puncak proses dari tes sebelumnya tidak boleh ikut terhitung.
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage(false);
 
         $code = Artisan::call('app:backup-database', ['--filename' => 'k121-stream.sql']);
 
@@ -63,7 +66,7 @@ class K121BackupFullTest extends TestCase
         $gz = storage_path('app/backups/k121-stream.sql.gz');
         $this->assertFileExists($gz);
         $this->assertTrue(\App\Console\Commands\BackupDatabaseCommand::isValidBackup($gz));
-        $this->assertLessThan(40 * 1048576, memory_get_peak_usage(true) - $before);
+        $this->assertLessThan(40 * 1048576, memory_get_peak_usage(false) - $before);
         $h = gzopen($gz, 'rb'); $size = 0;
         while (!gzeof($h)) { $size += strlen(gzread($h, 1048576)); }
         gzclose($h);
