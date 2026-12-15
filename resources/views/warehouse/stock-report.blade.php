@@ -138,6 +138,22 @@
                         </button>
                     </div>
                 </div>
+                <!-- K157: filter Rak/Jenis/Merek + urutan (server-side, sama dengan Gudang) -->
+                <div id="section_stock_filters" class="px-6 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
+                    <select id="sr-f-rack" data-searchable data-placeholder="Semua Rak" onchange="filterTable()" aria-label="Filter Rak" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Rak</option></select>
+                    <select id="sr-f-category" data-searchable data-placeholder="Semua Jenis" onchange="filterTable()" aria-label="Filter Jenis" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Jenis</option></select>
+                    <select id="sr-f-brand" data-searchable data-placeholder="Semua Merek" onchange="filterTable()" aria-label="Filter Merek" class="w-full sm:w-44 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"><option value="">Semua Merek</option></select>
+                    <select id="sr-sort" data-searchable data-placeholder="Urut berdasar" onchange="filterTable()" aria-label="Urut berdasar" class="w-full sm:w-40 px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 focus:outline-none">
+                        <option value="name">Urut: Nama Item</option>
+                        <option value="sku">Urut: Kode Item</option>
+                        <option value="category">Urut: Jenis</option>
+                        <option value="brand">Urut: Merek</option>
+                        <option value="description">Urut: Keterangan</option>
+                        <option value="supplier">Urut: Supplier</option>
+                        <option value="het">Urut: Harga HET</option>
+                    </select>
+                    <button type="button" id="sr-dir" onclick="toggleReportDir()" aria-label="Arah urutan" class="px-3 py-2 bg-slate-50 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 hover:bg-slate-100">Naik</button>
+                </div>
 
 <!-- Table -->
                 <div class="overflow-x-auto" id="section_stock_list">
@@ -346,14 +362,37 @@
         }
         function closeSalePreview() { document.getElementById('sale-preview-modal').classList.add('hidden'); }
 
+        // K157: parameter filter/urutan yang sama untuk daftar dan Export CSV.
+        let reportDir = 'asc';
+        function reportParams() {
+            const params = new URLSearchParams();
+            const qv = document.getElementById('search-input').value.trim();
+            if (qv) params.set('q', qv);
+            if (document.getElementById('low-stock-filter').checked) params.set('low', '1');
+            [['rack_id', 'sr-f-rack'], ['category_id', 'sr-f-category'], ['brand_id', 'sr-f-brand'], ['sort', 'sr-sort']].forEach(([k, id]) => {
+                const v = document.getElementById(id).value;
+                if (v) params.set(k, v);
+            });
+            params.set('dir', reportDir);
+            return params;
+        }
+        function toggleReportDir() {
+            reportDir = reportDir === 'desc' ? 'asc' : 'desc';
+            document.getElementById('sr-dir').textContent = reportDir === 'desc' ? 'Turun' : 'Naik';
+            filterTable();
+        }
+        function fillReportFilter(id, rows, label) {
+            document.getElementById(id).innerHTML = '<option value="">' + label + '</option>'
+                + rows.map(r => '<option value="' + r.id + '">' + String(r.t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>').join('');
+        }
+
         // ── Load data ──
         async function loadReport() {
             const my = ++reportSeq;
             try {
-                const qv = document.getElementById('search-input').value.trim();
-                const params = new URLSearchParams({ page: reportPage, per_page: REPORT_PER_PAGE });
-                if (qv) params.set('q', qv);
-                if (document.getElementById('low-stock-filter').checked) params.set('low', '1');
+                const params = reportParams();
+                params.set('page', reportPage);
+                params.set('per_page', REPORT_PER_PAGE);
                 // Daftar pilihan (jenis/merek/rak/gudang aktif) cukup dimuat sekali.
                 const [res, catRes, brandRes, rackRes, whRes] = await Promise.all([
                     fetch('/api/warehouse/stock-report?' + params),
@@ -493,6 +532,9 @@
         function registerStockReportOptions() {
             TableRowTools.setOptions('srCategoryOptions', srCategories.map(c => ({ value: c.id, label: c.name })));
             TableRowTools.setOptions('srBrandOptions', srBrands.map(b => ({ value: b.id, label: b.name })));
+            fillReportFilter('sr-f-rack', srRacks.filter(r => !srActiveWarehouseId || String(r.warehouse_id) === String(srActiveWarehouseId)).map(r => ({ id: r.id, t: r.code })), 'Semua Rak');
+            fillReportFilter('sr-f-category', srCategories.map(c => ({ id: c.id, t: c.name })), 'Semua Jenis');
+            fillReportFilter('sr-f-brand', srBrands.map(b => ({ id: b.id, t: b.name })), 'Semua Merek');
             TableRowTools.setOptions('srRackOptions', [{ value: '', label: '(Tanpa Rak)' }].concat(srRacks.filter(r => String(r.warehouse_id) === String(srActiveWarehouseId)).map(r => ({ value: r.id, label: r.code }))));
         }
 
@@ -593,11 +635,7 @@
 
         // ── Export CSV (stream dari server, semua produk sesuai filter) ──
         function exportCsv() {
-            const params = new URLSearchParams();
-            const qv = document.getElementById('search-input').value.trim();
-            if (qv) params.set('q', qv);
-            if (document.getElementById('low-stock-filter').checked) params.set('low', '1');
-            window.location.href = '/api/warehouse/stock-report-csv?' + params;
+            window.location.href = '/api/warehouse/stock-report-csv?' + reportParams();
         }
 
         // ── Helpers ──
@@ -616,6 +654,7 @@
             if (!CAN_STOCK_CARD) view = 'list'; // K100c: tanpa izin, tab Kartu Stok tidak ada
 
             document.getElementById('report-pager').style.display = view === 'card' ? 'none' : '';
+            document.getElementById('section_stock_filters').classList.toggle('hidden', view === 'card');
             if (view === 'card') {
                 listSec.classList.add('hidden');
                 cardSec.classList.remove('hidden');

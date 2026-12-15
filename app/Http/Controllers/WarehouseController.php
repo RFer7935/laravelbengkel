@@ -2240,6 +2240,8 @@ class WarehouseController extends Controller
         if ($request->boolean('low')) {
             $q->whereRaw('products.min_stock_threshold > 0 AND COALESCE(sb.qty_total, 0) <= products.min_stock_threshold');
         }
+        $this->applyCatalogFilters($q, $request); // K157: Rak/Jenis/Merek sama dengan katalog Gudang (K149)
+        $q->orderByCatalog($request->input('sort'), $request->input('dir')); // K157: whitelist; selain itu urutan nama (ditambah pemanggil)
 
         return $q;
     }
