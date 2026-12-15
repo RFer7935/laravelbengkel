@@ -967,7 +967,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">PPN Bawaan (Penerimaan Bon)</label>
-                    <select id="edit-supplier-tax" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    <select id="edit-ppn-bawaan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                         <option value="">Kosong (tanpa bawaan)</option>
                         <option value="non">Non PPN</option>
                         <option value="include">Include (harga sudah termasuk PPN)</option>
@@ -1076,7 +1076,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">PPN Bawaan (Penerimaan Bon)</label>
-                    <select id="add-supplier-tax" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    <select id="add-ppn-bawaan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                         <option value="">Kosong (tanpa bawaan)</option>
                         <option value="non">Non PPN</option>
                         <option value="include">Include (harga sudah termasuk PPN)</option>
@@ -2113,7 +2113,7 @@
             document.getElementById('edit-supplier-contact').value = sup.contact_person || '';
             document.getElementById('edit-supplier-phone').value = sup.phone || '';
             document.getElementById('edit-supplier-address').value = sup.address || '';
-            document.getElementById('edit-supplier-tax').value = sup.default_tax_mode || '';
+            document.getElementById('edit-ppn-bawaan').value = sup.default_tax_mode || '';
             document.getElementById('supplier-edit-modal').classList.remove('hidden');
         }
 
@@ -2128,7 +2128,7 @@
             const contact_person = document.getElementById('edit-supplier-contact').value.trim();
             const phone = document.getElementById('edit-supplier-phone').value.trim();
             const address = document.getElementById('edit-supplier-address').value.trim();
-            const default_tax_mode = document.getElementById('edit-supplier-tax').value || null;
+            const default_tax_mode = document.getElementById('edit-ppn-bawaan').value || null;
 
             if (!name) {
                 showToast('Nama supplier tidak boleh kosong', 'warning');
@@ -2366,7 +2366,7 @@
             document.getElementById('add-supplier-contact').value = '';
             document.getElementById('add-supplier-phone').value = '';
             document.getElementById('add-supplier-address').value = '';
-            document.getElementById('add-supplier-tax').value = '';
+            document.getElementById('add-ppn-bawaan').value = '';
             document.getElementById('supplier-add-modal').classList.remove('hidden');
         }
 
@@ -2380,7 +2380,7 @@
             const contact_person = document.getElementById('add-supplier-contact').value.trim();
             const phone = document.getElementById('add-supplier-phone').value.trim();
             const address = document.getElementById('add-supplier-address').value.trim();
-            const default_tax_mode = document.getElementById('add-supplier-tax').value || null;
+            const default_tax_mode = document.getElementById('add-ppn-bawaan').value || null;
 
             if (!name) {
                 showToast('Nama supplier tidak boleh kosong', 'warning');

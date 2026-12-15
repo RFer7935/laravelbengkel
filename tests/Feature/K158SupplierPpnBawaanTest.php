@@ -44,7 +44,7 @@ class K158SupplierPpnBawaanTest extends TestCase
         $this->assertMatchesRegularExpression('/function onSupplierChange\(\)\s*\{\s*if \(editReceiptNumber\) return;.*?default_tax_mode.*?onTaxModeChange\(true\)/s', $recv);
 
         $md = file_get_contents(resource_path('views/admin/master-data.blade.php'));
-        foreach (['edit-supplier-tax', 'add-supplier-tax', 'PPN Bawaan', 'item.default_tax_mode'] as $needle) {
+        foreach (['edit-ppn-bawaan', 'add-ppn-bawaan', 'PPN Bawaan', 'item.default_tax_mode'] as $needle) {
             $this->assertStringContainsString($needle, $md);
         }
         $this->assertSame(2, substr_count($md, 'contact_person, phone, address, default_tax_mode'));
