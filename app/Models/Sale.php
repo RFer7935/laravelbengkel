@@ -188,4 +188,22 @@ class Sale extends Model
     {
         return $this->hasMany(SalesReturn::class);
     }
+
+    /**
+     * K162: catatan retur untuk detail/nota bon: "Diretur: 1 × NAMA (dd/mm/yyyy, Retur #12)". Kosong bila tak ada retur aktif.
+     *
+     * @return array<int,array{return_id:int,date:?string,text:string}>
+     */
+    public function returnNotes(): array
+    {
+        $this->loadMissing('returns.items.saleItem.product:id,name');
+
+        return $this->returns->sortBy('id')->map(function ($r) {
+            $items = $r->items->map(fn ($i) => rtrim(rtrim(number_format((float) $i->quantity_returned, 4, '.', ''), '0'), '.')
+                . ' × ' . ($i->saleItem?->product?->name ?? $i->saleItem?->custom_print_name ?? 'Produk'))->implode(', ');
+            $date = $r->refunded_at?->format('d/m/Y');
+
+            return ['return_id' => $r->id, 'date' => $date, 'text' => "Diretur: {$items} ({$date}, Retur #{$r->id})"];
+        })->values()->all();
+    }
 }

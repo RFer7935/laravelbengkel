@@ -198,7 +198,7 @@ class OwnerSettlementService
             [$t, $id] = explode(':', $k);
             $t === 'sale' ? $saleIds[] = (int) $id : $returnIds[] = (int) $id;
         }
-        $returns = SalesReturn::with('sale:id,invoice_number')->whereIn('id', $returnIds)->get()->keyBy('id');
+        $returns = SalesReturn::withTrashed()->with('sale:id,invoice_number')->whereIn('id', $returnIds)->get()->keyBy('id');
         $sales = Sale::with('items.product.bundle', 'items.itemBatches.stockBatch.entity')
             ->whereIn('id', array_merge($saleIds, $returns->pluck('sale_id')->all()))->get()->keyBy('id');
 

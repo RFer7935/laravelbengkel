@@ -128,12 +128,12 @@ class RestoreOrphanedStockCommand extends Command
                 'sb.unit_cost',
             ])
             ->selectRaw('COALESCE((SELECT SUM(sib.quantity_deducted) FROM sale_item_batches sib WHERE sib.stock_batch_id = sb.id), 0) as total_sold')
-            ->selectRaw('COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib WHERE rib.stock_batch_id = sb.id), 0) as total_returned')
+            ->selectRaw('COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib JOIN return_items ri ON ri.id = rib.return_item_id JOIN returns r ON r.id = ri.return_id AND r.deleted_at IS NULL WHERE rib.stock_batch_id = sb.id), 0) as total_returned')
             ->selectRaw('COALESCE((SELECT SUM(grp.quantity) FROM goods_return_items grp WHERE grp.stock_batch_id = sb.id), 0) as total_goods_return')
             ->whereRaw(
                 'sb.quantity_received - sb.quantity_remaining'
                 . ' - COALESCE((SELECT SUM(sib.quantity_deducted) FROM sale_item_batches sib WHERE sib.stock_batch_id = sb.id), 0)'
-                . ' + COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib WHERE rib.stock_batch_id = sb.id), 0)'
+                . ' + COALESCE((SELECT SUM(rib.quantity_returned) FROM return_item_batches rib JOIN return_items ri ON ri.id = rib.return_item_id JOIN returns r ON r.id = ri.return_id AND r.deleted_at IS NULL WHERE rib.stock_batch_id = sb.id), 0)'
                 . ' - COALESCE((SELECT SUM(grp.quantity) FROM goods_return_items grp WHERE grp.stock_batch_id = sb.id), 0)'
                 . ' > ?',
                 [self::EPSILON]

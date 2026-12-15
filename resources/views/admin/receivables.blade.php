@@ -180,7 +180,7 @@
                 const cardLabel = showSettlement ? '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">Kartu: Rp' + formatRp(cardOutstanding) + '</span>' : '';
                 return `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}</td>
+                    <td class="px-4 py-3 font-medium text-slate-800">${r.invoice_number}${(r.has_returns ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">Ada retur</span>' : '')}${(r.return_notes || []).map(n => '<span class="block text-[11px] font-normal text-amber-700">' + String(n.text).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('')}</td>
                     <td class="px-4 py-3">${r.customer_name}<span class="block text-xs text-slate-500">${r.customer_phone || ''}</span></td>
                     <td class="px-4 py-3 text-right">Rp${formatRp(r.grand_total)}</td>
                     <td class="px-4 py-3 text-right">Rp${formatRp(r.down_payment)}</td>

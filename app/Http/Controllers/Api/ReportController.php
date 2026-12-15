@@ -333,6 +333,8 @@ class ReportController extends Controller
         $refundRows = DB::table('journal_entries as je')
             ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
+            ->join('returns as r', 'r.id', '=', 'je.reference_id')
+            ->whereNull('r.deleted_at') // K162: retur yang dihapus tidak dihitung
             // K95d/K95g: sisi pemilik retur (basis harga jual) ada di jurnal return_ic_<entitas>
             ->where(fn ($w) => $w->where('je.reference_type', SalesReturn::class)->orWhere('je.reference_type', 'like', 'return_ic_%'))
             ->whereDate('je.entry_date', '>=', $from->format('Y-m-d'))

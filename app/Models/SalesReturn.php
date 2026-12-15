@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SalesReturn extends Model
 {
+    use SoftDeletes; // K162: retur yang dihapus tetap tersimpan sebagai jejak
+
     protected $table = 'returns';
     protected $fillable = [
         'sale_id',
@@ -16,6 +19,8 @@ class SalesReturn extends Model
         'refunded_at',
         'reason',
         'status',
+        'deleted_by',
+        'delete_reason',
     ];
 
     protected $casts = [
@@ -40,6 +45,11 @@ class SalesReturn extends Model
     public function refundedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'refunded_by');
+    }
+
+    public function deletedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     public function items(): HasMany

@@ -437,11 +437,12 @@ Route::middleware('auth')->prefix('api')->group(function () {
     // Retur penjualan (B2) - returns credit financial records
     Route::post('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'store'])->middleware('role:permission:module_pos');
 
-    // Returns index/show - no view consumer, super_admin only
-    Route::middleware('role:super_admin')->group(function () {
+    // K162: Riwayat Retur (kasir/admin pemegang module_pos) + hapus lewat hak hapus_retur
+    Route::middleware('role:permission:module_pos')->group(function () {
         Route::get('returns', [\App\Http\Controllers\Api\SaleReturnController::class, 'index']);
         Route::get('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'show']);
     });
+    Route::delete('returns/{return}', [\App\Http\Controllers\Api\SaleReturnController::class, 'destroy'])->middleware('role:permission:hapus_retur');
     Route::get('stock-batches/available', [\App\Http\Controllers\Api\StockBatchController::class, 'available'])->middleware('role:permission:module_pos');
 
     // ===== M7: Human Resource (HRIS) =====
