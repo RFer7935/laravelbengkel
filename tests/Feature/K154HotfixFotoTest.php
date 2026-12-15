@@ -21,7 +21,7 @@ class K154HotfixFotoTest extends K26SellFromLocationTest
         return [['true'], ['false'], ['1'], ['0']];
     }
 
-    /** @dataProvider booleanText */
+    #[\PHPUnit\Framework\Attributes\DataProvider('booleanText')]
     public function test_ubah_produk_multipart_dengan_foto_dan_boolean_teks_berhasil(string $v): void
     {
         Storage::fake('public');
@@ -36,7 +36,7 @@ class K154HotfixFotoTest extends K26SellFromLocationTest
         $this->assertNotNull($p->fresh()->image_path);
     }
 
-    /** @dataProvider booleanText */
+    #[\PHPUnit\Framework\Attributes\DataProvider('booleanText')]
     public function test_tambah_produk_multipart_dengan_foto_dan_boolean_teks_berhasil(string $v): void
     {
         Storage::fake('public');
