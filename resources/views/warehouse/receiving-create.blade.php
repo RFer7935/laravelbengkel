@@ -54,7 +54,7 @@
                             @endif
                         </div>
                         <div class="relative">
-                            <select id="supplier_select" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
+                            <select id="supplier_select" data-searchable onchange="onSupplierChange()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer">
                             </select>
                             <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -1063,6 +1063,15 @@
                 total = taxable + pajak;
             }
             return { mode, subtotal, potFaktur, biayaLain, persen, pajak, total: round2(total) };
+        }
+
+        // K158: pilih supplier (bon baru) -> PPN ikut bawaan supplier; programatik (.value=) tidak memicu ini.
+        function onSupplierChange() {
+            if (editReceiptNumber) return;
+            const s = suppliers.find(x => x.id == document.getElementById('supplier_select').value);
+            if (!s || !s.default_tax_mode) return;
+            document.getElementById('tax_mode').value = s.default_tax_mode;
+            onTaxModeChange(true);
         }
 
         function onTaxModeChange(fromUser) {

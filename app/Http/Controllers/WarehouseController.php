@@ -287,7 +287,7 @@ class WarehouseController extends Controller
     // ── GET: suppliers ──
     public function getSuppliers()
     {
-        return response()->json(Supplier::select('id', 'name')->orderBy('name')->get());
+        return response()->json(Supplier::select('id', 'name', 'default_tax_mode')->orderBy('name')->get());
     }
 
     // ── GET: entities ──
