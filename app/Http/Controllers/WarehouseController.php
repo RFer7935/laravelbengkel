@@ -2443,10 +2443,11 @@ class WarehouseController extends Controller
             $products->search($query);
         }
         $this->applyCatalogFilters($products, $request);
+        $withComponents = ['bundle.components.componentProduct.barcodes', 'bundle.components.componentProduct.brand', 'bundle.components.componentProduct.rackLocation'];
         if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog (jenis apa pun)
-            $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50));
+            $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50))->with($withComponents); // K155: Detail paket butuh komponen
         } elseif ($type === 'bundle') {
-            $products->bundles()->with(['bundle.components.componentProduct.barcodes', 'bundle.components.componentProduct.brand', 'bundle.components.componentProduct.rackLocation']);
+            $products->bundles()->with($withComponents);
         } else {
             $products->where('product_type', $type);
             if ($type === 'product') {
@@ -2504,9 +2505,10 @@ class WarehouseController extends Controller
     /** K103c: paket = tersedia dari komponen, tanpa rincian stok/gudang sendiri. */
     private function bundleStockFields(Product $p, $bundleCtl, array $compQty, $whs): array
     {
-        $avail = $bundleCtl->bundleExtras($p, $compQty, $whs)['bundle_available'];
+        $x = $bundleCtl->bundleExtras($p, $compQty, $whs); // K155: rincian komponen + tersedia per gudang = data yang sama dengan Detail Produk kasir
 
-        return ['bundle_available' => $avail, 'total_stock' => (float) $avail, 'stock_breakdown' => [], 'stock_per_entity' => []];
+        return ['bundle_available' => $x['bundle_available'], 'total_stock' => (float) $x['bundle_available'], 'stock_breakdown' => [], 'stock_per_entity' => [],
+            'bundle_detail' => $x['bundle_detail'], 'stock_by_warehouse' => $x['stock_by_warehouse']];
     }
 
     // ── GET: product notes ──

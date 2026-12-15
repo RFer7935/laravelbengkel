@@ -941,6 +941,34 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         </div>`;
     }
 
+    // K155: Detail paket bundling = tampilan Detail Produk kasir (tersedia per gudang + tabel Komponen Penyusun); data dari bundle_detail/stock_by_warehouse.
+    function bundleDetailHtml(p) {
+        const e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const n = v => (v === null || v === undefined) ? '-' : e(Number(v).toLocaleString('id-ID', { maximumFractionDigits: 4 }));
+        const rp = v => (v === null || v === undefined) ? '-' : fmtRp(v);
+        const th = (t, r) => `<th class="px-2 py-1.5 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
+        const whRows = (p.stock_by_warehouse || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${e(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${n(w.qty)}</b> paket</span></div>`).join('');
+        const rows = p.bundle_detail || [];
+        const comp = rows.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Daftar komponen paket: baris hanya baca.">
+                <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Barcode')}${th('Nama')}${th('Merk')}${th('Rak')}${th('Stok', true)}${th('HET', true)}${th('Harga Jual', true)}${th('Qty/Paket', true)}</tr></thead>
+                <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr>
+                    <td class="px-2 py-1.5 font-mono barcode-text barcode-dense">${e(c.barcode || '-')}</td>
+                    <td class="px-2 py-1.5 font-bold text-slate-800">${e(c.name || '-')}</td>
+                    <td class="px-2 py-1.5">${e(c.brand || '-')}</td>
+                    <td class="px-2 py-1.5">${e(c.rack || '-')}</td>
+                    <td class="px-2 py-1.5 text-right">${n(c.stock)}</td>
+                    <td class="px-2 py-1.5 text-right">${rp(c.het_price)}</td>
+                    <td class="px-2 py-1.5 text-right">${rp(c.price)}</td>
+                    <td class="px-2 py-1.5 text-right font-bold">${n(c.quantity)}</td></tr>`).join('')}</tbody>
+            </table></div>` : '<div class="text-xs text-slate-400">Paket bundling belum punya komponen.</div>';
+        return `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">TERSEDIA: ${n(p.bundle_available ?? 0)} paket</div>
+                ${whRows || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
+                <div class="text-slate-700 font-bold text-xs pt-2">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>
+            </div>
+            <div><span class="text-slate-400 block text-[10px] font-bold uppercase mb-1">Komponen penyusun</span>${comp}</div>`;
+    }
+
     // ── Product Detail Modal (Format Rincian Stok & Rak Gambar 1 & 2) ──
     window.showProductDetail = async function(productId) {
         const modal = document.getElementById('product-detail-modal');
@@ -959,7 +987,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const totalPcs  = p.total_stock || 0;
             const baseUnit  = firstSb.base_unit || p.base_unit_name || p.base_unit || 'Pcs';
 
-            let breakdownHtml = `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 font-mono text-xs space-y-2">
+            let breakdownHtml;
+            if (p.is_bundle) {
+                breakdownHtml = bundleDetailHtml(p);
+            } else if (p.product_type === 'service' || p.product_type === 'non_inventory') {
+                breakdownHtml = '<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-xs font-bold text-indigo-600">Tanpa stok</div>';
+            } else {
+            breakdownHtml = `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 font-mono text-xs space-y-2">
                 <div class="font-extrabold text-sm text-slate-800 border-b border-slate-200 pb-2">TOTAL : ${fmtStockWithConversions(totalPcs, baseUnit, firstSb.conversions || [])}</div>`;
 
             if (breakdown.length > 0) {
@@ -983,6 +1017,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
             breakdownHtml += `</div>`;
+            }
 
             const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>';
 
