@@ -30,7 +30,7 @@ class K160BarcodeBarisDokumenTest extends TestCase
         ]);
         $p->barcodes()->create(['barcode' => '8993333']);
 
-        $r = $this->actingAs($admin)->getJson('/api/warehouse/search-products?q=Payung')->assertOk();
+        $r = $this->actingAs($admin)->getJson('/api/warehouse/search-products?counts=1&q=Payung')->assertOk();
         $this->assertSame(['8993333'], $r->json('data.0.barcodes'));
 
         $js = file_get_contents(public_path('js/stock-document.js'));
