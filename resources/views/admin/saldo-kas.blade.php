@@ -56,7 +56,7 @@
                 </div>
                 <div>
                     <label for="f-amount" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Nominal</label>
-                    <input type="number" data-rupiah min="0" step="1" id="f-amount" required class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-right focus:outline-none focus:border-emerald-600">
+                    <input type="text" inputmode="numeric" data-rupiah id="f-amount" required class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-right focus:outline-none focus:border-emerald-600">
                 </div>
                 <div>
                     <label for="f-note" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Catatan</label>
