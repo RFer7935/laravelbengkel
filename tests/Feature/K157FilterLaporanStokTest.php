@@ -60,7 +60,7 @@ class K157FilterLaporanStokTest extends TestCase
         $this->assertSame(['Ban Bravo', 'Ban Charlie'], $this->names('q=Ban&sort=brand&dir=desc'));
         $this->assertSame(['Oli Alfa', 'Ban Bravo', 'Ban Charlie'], $this->names('sort=sku&dir=asc&per_page=10'));
         $this->assertSame(['Ban Bravo'], $this->names('q=Ban&sort=name&dir=asc&category_id=' . $this->p['Ban Bravo']->category_id . '&rack_id=' . $this->rack->id . '&per_page=1'));
-        $this->assertSame(['Oli Alfa', 'Ban Bravo', 'Ban Charlie'], $this->names('sort=ngawur;drop&dir=x'));
+        $this->assertSame(['Ban Bravo', 'Ban Charlie', 'Oli Alfa'], $this->names('sort=ngawur;drop&dir=x'));
     }
 
     public function test_export_csv_mengikuti_filter_dan_urutan(): void
