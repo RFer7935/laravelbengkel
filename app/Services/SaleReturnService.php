@@ -12,6 +12,8 @@ use App\Models\SaleReturnItemBatch as ReturnItemBatchModel;
 use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\PhysicalStockLog;
+use App\Models\AuditLog;
+use App\Models\ClosedPeriod;
 use App\Exceptions\JournalException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +40,8 @@ class SaleReturnService
     {
         $total = \DB::table('return_item_batches as rib')
             ->join('return_items as ri', 'ri.id', '=', 'rib.return_item_id')
+            ->join('returns as r', 'r.id', '=', 'ri.return_id')
+            ->whereNull('r.deleted_at') // K162: retur yang dihapus membebaskan jumlahnya lagi
             ->where('ri.sale_item_id', $saleItemId)
             ->sum('rib.quantity_returned');
 
@@ -420,6 +424,105 @@ class SaleReturnService
                 'total_returned_sales_value' => $values['salesValue'],
                 'total_returned_tax' => $values['taxValue'],
             ];
+        }, 3);
+    }
+
+    /**
+     * K162: hapus retur konsumen = BATALKAN efeknya (bukan sekadar sembunyikan), semua-atau-tidak-sama-sekali:
+     *  - jurnal retur dicerminkan (jurnal lama tidak dihapus) + buku bantu antar entitas dibalik;
+     *  - stok yang dulu kembali diambil lagi dari batch yang sama (ditolak bila sudah terpakai/dipindah);
+     *  - jumlah retur pada baris bon bebas lagi (query "sudah diretur" mengabaikan retur terhapus);
+     *  - baris retur ditandai deleted_at/deleted_by + AuditLog.
+     * Retur konsumen selalu mengembalikan barang ke stok (tidak masuk daftar Barang Rusak K132), jadi tak ada catatan K132 yang ikut dibalik.
+     *
+     * @throws \DomainException bila tidak bisa dibatalkan (pesan Indonesia siap tampil)
+     * @throws JournalException tahun buku tertutup / pembukuan gagal
+     */
+    public function deleteReturn(ReturnDocument $return, int $userId, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($return, $userId, $reason) {
+            $return = ReturnDocument::lockForUpdate()->findOrFail($return->id);
+            $return->load('sale', 'items.saleItem.product');
+            $inv = $return->sale?->invoice_number ?? ('#' . $return->sale_id);
+
+            // 1. Jurnal asli ada di tahun yang sudah ditutup Tutup Buku -> tolak (jurnal pembalik hari ini tidak boleh menyiasati).
+            $origs = JournalEntry::where('reference_id', $return->id)
+                ->where(fn ($q) => $q->where('reference_type', ReturnDocument::class)->orWhere('reference_type', 'like', self::OWNER_REF_PREFIX . '%'))
+                ->orderBy('id')->get();
+            ClosedPeriod::assertOpen($return->refunded_at);
+            foreach ($origs as $orig) {
+                ClosedPeriod::assertOpen($orig->entry_date);
+            }
+
+            // 2. Stok hasil retur masih ada di batch-nya? (cek semua dulu sebelum mengubah apa pun)
+            $rows = ReturnItemBatchModel::whereIn('return_item_id', $return->items->pluck('id'))->get();
+            $take = [];
+            foreach ($rows->groupBy('stock_batch_id') as $batchId => $group) {
+                $batch = StockBatch::lockForUpdate()->find($batchId);
+                if (! $batch) {
+                    continue; // batch sudah tidak ada: saat retur dulu stok pun tidak ditambahkan (lihat returnStockToBatches)
+                }
+                $qty = round((float) $group->sum('quantity_returned'), 4);
+                if ((float) $batch->quantity_remaining + 0.00005 < $qty) {
+                    $name = $batch->product?->name ?? ('produk #' . $batch->product_id);
+                    throw new \DomainException("Retur {$inv} tidak bisa dihapus: stok {$name} dari retur ini sudah terjual/dipindah (sisa {$batch->quantity_remaining}, perlu {$qty}).");
+                }
+                $take[] = [$batch, $qty];
+            }
+
+            // 3. Ambil lagi stoknya dari batch yang sama + bersihkan log fisik retur.
+            foreach ($take as [$batch, $qty]) {
+                $batch->quantity_remaining = round((float) $batch->quantity_remaining - $qty, 4);
+                $batch->save();
+                \App\Models\BatchMovement::record($batch, -$qty, 'return_undo', $return);
+            }
+            PhysicalStockLog::where('reference_type', ReturnDocument::class)->where('reference_id', $return->id)
+                ->where('event_type', 'sale_return')->delete();
+
+            // 4. Jurnal pembalik (cermin tiap jurnal retur, entitas sama) + buku bantu antar entitas.
+            $now = now();
+            $byCreditor = [];
+            foreach ($origs as $orig) {
+                $lines = [];
+                $i = 1;
+                foreach ($orig->lines()->get() as $l) {
+                    $lines[] = ['account_id' => $l->account_id, 'debit' => $l->credit, 'credit' => $l->debit,
+                        'memo' => "Pembalik hapus retur {$inv}", 'sort_order' => $i++];
+                }
+                $mirror = $this->journalService->createEntry([
+                    'entity_id' => $orig->entity_id,
+                    'reference_type' => JournalEntry::class,
+                    'reference_id' => $orig->id,
+                    'entry_date' => $now->format('Y-m-d'),
+                    'posting_period' => $now->format('Y-m'),
+                    'description' => "Hapus retur penjualan {$inv} (Retur #{$return->id})",
+                    'created_by' => $userId,
+                ], $lines);
+                if ($orig->reference_type !== ReturnDocument::class) {
+                    $byCreditor[(int) $orig->entity_id] = $mirror->id;
+                }
+            }
+            if ($origs->isNotEmpty()) {
+                $this->ic->reverseSource('sale_return', $return->id, $now, "Hapus retur {$inv}", $byCreditor);
+            }
+
+            // 5. Tandai + jejak audit.
+            $snapshot = [
+                'invoice_number' => $inv,
+                'refunded_at' => $return->refunded_at?->format('Y-m-d H:i:s'),
+                'reason' => $return->reason,
+                'items' => $return->items->map(fn ($it) => [
+                    'sale_item_id' => $it->sale_item_id, 'quantity' => (float) $it->quantity_returned,
+                ])->all(),
+            ];
+            $return->forceFill(['deleted_by' => $userId, 'delete_reason' => $reason])->save();
+            $return->delete();
+            AuditLog::create([
+                'user_id' => $userId, 'action' => 'delete', 'module' => 'retur_penjualan',
+                'subject_type' => ReturnDocument::class, 'subject_id' => $return->id,
+                'old_values' => $snapshot, 'new_values' => ['delete_reason' => $reason],
+                'ip_address' => request()->ip(), 'user_agent' => substr((string) request()->userAgent(), 0, 1000),
+            ]);
         }, 3);
     }
 

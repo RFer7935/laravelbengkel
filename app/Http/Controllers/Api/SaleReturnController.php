@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\SalesReturn;
 use App\Services\SaleReturnService;
 use App\Exceptions\JournalException;
+use App\Exceptions\PeriodClosedException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -192,37 +193,96 @@ class SaleReturnController extends Controller
     }
 
     /**
-     * Daftar retur penjualan.
+     * K162: Riwayat Retur. Filter: date_from/date_to (tanggal retur), q (no. bon, pelanggan, atau no. retur),
+     * cashier_id=me|all|<id> (pemroses retur, sama seperti Riwayat Penjualan), sale_id, status.
+     * Dipaginasi di server (per_page maks 100); total di header X-Total / X-Last-Page.
      */
     public function index(Request $request): JsonResponse
     {
-        $query = SalesReturn::with(['sale', 'sale.customer'])
-            ->orderByDesc('refunded_at');
+        $query = SalesReturn::with(['sale:id,invoice_number,customer_id,customer_name', 'sale.customer:id,name', 'refundedBy:id,name', 'items.saleItem.product:id,name'])
+            ->orderByDesc('refunded_at')->orderByDesc('id');
 
         if ($request->filled('sale_id')) {
             $query->where('sale_id', $request->input('sale_id'));
         }
-
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
+        if ($request->filled('date_from')) {
+            $query->whereDate('refunded_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('refunded_at', '<=', $request->input('date_to'));
+        }
+        $cashier = (string) $request->input('cashier_id', 'all');
+        if ($cashier === 'me') {
+            $query->where('refunded_by', $request->user()?->id ?? 0);
+        } elseif (ctype_digit($cashier)) {
+            $query->where('refunded_by', (int) $cashier);
+        }
+        if ($request->filled('q')) {
+            $raw = trim((string) $request->input('q'));
+            $like = '%' . addcslashes($raw, '%_\\') . '%';
+            $query->where(fn ($w) => $w
+                ->whereHas('sale', fn ($s) => $s->where('invoice_number', 'like', $like)->orWhere('customer_name', 'like', $like))
+                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $like))
+                ->orWhere('id', ctype_digit(ltrim($raw, '#')) ? (int) ltrim($raw, '#') : 0));
+        }
 
-        $returns = $query->get();
+        $perPage = max(1, min(100, (int) $request->input('per_page', 50)));
+        $pg = $query->paginate($perPage);
+        $rows = $pg->getCollection();
 
-        return response()->json($returns->map(function ($r) {
-            return [
-                'id' => $r->id,
-                'sale_id' => $r->sale_id,
-                'invoice_number' => $r->sale?->invoice_number,
-                'customer_name' => $r->sale?->customer_name ?? $r->customer?->name,
-                'status' => $r->status,
-                'refunded_at' => $r->refunded_at?->format('Y-m-d H:i:s'),
-                'total_items' => $r->items->sum(function ($i) {
-                    return (float) $i->quantity_returned;
-                }),
-                'reason' => $r->reason,
-            ];
-        }));
+        // Nilai uang yang dikembalikan = baris "Refund retur" pada jurnal retur (satu query untuk satu halaman).
+        $refunds = \DB::table('journal_lines as jl')
+            ->join('journal_entries as je', 'je.id', '=', 'jl.journal_entry_id')
+            ->where('je.reference_type', SalesReturn::class)->whereIn('je.reference_id', $rows->pluck('id'))
+            ->where('jl.memo', 'like', 'Refund retur%')
+            ->groupBy('je.reference_id')->selectRaw('je.reference_id as rid, SUM(jl.credit) as total')->pluck('total', 'rid');
+
+        $data = $rows->map(fn ($r) => [
+            'id' => $r->id,
+            'sale_id' => $r->sale_id,
+            'invoice_number' => $r->sale?->invoice_number,
+            'customer_name' => $r->sale?->customer_name ?? $r->sale?->customer?->name ?? 'Umum',
+            'status' => $r->status,
+            'refunded_at' => $r->refunded_at?->format('Y-m-d H:i:s'),
+            'cashier_name' => $r->refundedBy?->name,
+            'items' => $r->items->map(fn ($i) => [
+                'name' => $i->saleItem?->product?->name ?? $i->saleItem?->custom_print_name ?? 'Produk',
+                'quantity' => (float) $i->quantity_returned,
+            ])->values(),
+            'total_items' => $r->items->sum(fn ($i) => (float) $i->quantity_returned),
+            'refund_value' => (float) ($refunds[$r->id] ?? 0),
+            'reason' => $r->reason,
+        ]);
+
+        return response()->json($data)
+            ->header('X-Total', $pg->total())->header('X-Last-Page', $pg->lastPage());
+    }
+
+    /**
+     * K162: hapus (batalkan) retur. Hak `hapus_retur` dijaga di rute; efek dibalik penuh oleh service.
+     */
+    public function destroy(Request $request, SalesReturn $return): JsonResponse
+    {
+        $request->validate(['reason' => 'nullable|string|max:500']);
+
+        try {
+            $this->returnService->deleteReturn($return, (int) $request->user()->id, $request->input('reason'));
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage(), 'error_code' => 'return_not_undoable'], 422);
+        } catch (PeriodClosedException $e) {
+            return response()->json(['message' => $e->getMessage(), 'error_code' => 'period_closed'], 422);
+        } catch (JournalException $e) {
+            return response()->json([
+                'message' => 'Retur tidak jadi dihapus karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details' => $e->getMessage(),
+            ], 500);
+        }
+
+        return response()->json(['message' => 'Retur dihapus; stok dan pembukuan sudah dikembalikan seperti sebelum retur.']);
     }
 
     /**

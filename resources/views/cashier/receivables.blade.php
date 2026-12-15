@@ -162,7 +162,7 @@
                 <div class="p-4 hover:bg-slate-50 transition-colors">
                     <div class="flex justify-between items-start">
                         <div>
-                            <div class="font-bold text-slate-800">${r.invoice_number}</div>
+                            <div class="font-bold text-slate-800">${r.invoice_number}${(r.has_returns ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">Ada retur</span>' : '')}${(r.return_notes || []).map(n => '<span class="block text-[11px] font-normal text-amber-700">' + String(n.text).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('')}</div>
                             <div class="text-sm text-slate-500 mt-1">
                                 <span class="block">Pelanggan: ${r.customer_name}</span>
                                 <span class="block">Tgl: ${fmtTanggalJam(r.created_at)}</span>

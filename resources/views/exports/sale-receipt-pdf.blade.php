@@ -116,6 +116,9 @@
     @if (trim((string) $sale->notes) !== '')
         <div style="margin-top:8px"><b>Catatan:</b> {!! nl2br(e(trim($sale->notes))) !!}</div>
     @endif
+    @foreach ($sale->returnNotes() as $n) {{-- K162 --}}
+        <div style="margin-top:6px">{{ $n['text'] }}</div>
+    @endforeach
     @if ($cfg['footer'])<div class="c" style="margin-top:12px;font-size:9px">{{ $cfg['footer'] }}</div>@endif
 </body>
 </html>

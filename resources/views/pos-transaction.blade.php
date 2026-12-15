@@ -25,6 +25,9 @@
                         <button type="button" onclick="openReturnModal()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                             Retur
                         </button>
+                        <button type="button" onclick="openReturnHistory()" class="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
+                            Riwayat Retur
+                        </button>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('sales-today-body').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
                             class="text-[11px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1 max-lg:min-h-8 max-lg:min-w-8 max-lg:px-1">
                             Salin Tabel
@@ -640,6 +643,61 @@
         </div>
     </div>
 
+    <!-- K162: RIWAYAT RETUR DARI KONSUMEN -->
+    <div id="return-history-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-5xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-amber-50/30">
+                <h3 class="text-sm font-extrabold text-amber-900 uppercase tracking-wide">Riwayat Retur dari Konsumen</h3>
+                <button type="button" onclick="closeReturnHistory()" class="text-slate-400 hover:text-slate-600 transition-colors max-lg:p-2.5 max-lg:-m-2.5" aria-label="Tutup">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Periode</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" id="rh-date-from" onchange="loadReturnHistory()" class="min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+                            <span class="text-xs text-slate-400 font-semibold">s/d</span>
+                            <input type="date" id="rh-date-to" onchange="loadReturnHistory()" class="min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-[12rem]">
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Cari No. Bon / Pelanggan / No. Retur</label>
+                        <input type="text" id="rh-q" onkeydown="if(event.key==='Enter'){loadReturnHistory();}" placeholder="INV-..., nama pelanggan, atau #12" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 placeholder-slate-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">Kasir</label>
+                        <select id="rh-cashier" onchange="loadReturnHistory()" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+                            <option value="all">Semua kasir</option>
+                            <option value="me">Retur saya</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="loadReturnHistory()" class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-4 py-2 rounded-xl cursor-pointer">Cari</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                <th class="text-left pb-3 pr-3">Tanggal</th>
+                                <th class="text-left pb-3 pr-3">No. Retur</th>
+                                <th class="text-left pb-3 pr-3">No. Bon Asal</th>
+                                <th class="text-left pb-3 pr-3">Pelanggan</th>
+                                <th class="text-left pb-3 pr-3">Barang</th>
+                                <th class="text-right pb-3 pr-3">Nilai Retur</th>
+                                <th class="text-left pb-3 pr-3">Alasan</th>
+                                <th class="text-left pb-3 pr-3">Kasir</th>
+                                <th class="text-right pb-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rh-body"><tr data-tp-ignore><td colspan="9" class="text-center py-8 text-slate-400">Memuat...</td></tr></tbody>
+                    </table>
+                </div>
+                <div id="rh-pager" class="hidden flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
     <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 max-sm:p-2">
         <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
@@ -914,6 +972,7 @@
         const CAN_TAMBAH_ITEM = @json(auth()->user()?->hasPermission('tambah_item_baru') ?? false);
         // hak tambah/ubah item bon pengerjaan (motor masih dikerjakan)
         const CAN_BON_PENGERJAAN = @json(auth()->user()?->hasPermission('bon_pengerjaan') ?? false);
+        const CAN_DELETE_RETUR = @json(auth()->user()?->hasPermission('hapus_retur') ?? false); // K162: hapus Riwayat Retur
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok (Riwayat membaca data yang sama)
 
         // ── Price Tier Tabs (Umum/Bengkel/Langganan) ──
@@ -1696,7 +1755,7 @@
                         const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : 'Non';
                         return `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
-                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number || s.id)}</td>
+                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number || s.id)}${s.has_returns ? ' <span class="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Ada retur</span>' : ''}${(s.return_notes || []).map(n => `<span class="block text-[10px] font-semibold text-amber-700 truncate" style="max-width:18rem" title="${esc(n.text)}">${esc(n.text)}</span>`).join('')}</td>
                             <td class="py-3 pr-3 text-slate-600">${fmtDate(s.created_at)}</td>
                             <td class="py-3 pr-3 text-slate-600" data-field="customer_name" data-value="${esc(s.customer_name)}">${esc(s.customer_name || 'Umum')}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || (s.mechanic && s.mechanic.name) || '-')}</td>
@@ -2076,6 +2135,10 @@
         }
         function cartQtyLabel(item) { return cartFactor(item) > 1 ? `${fmtQty(item.qty)} ${String(item.unitName || '').toUpperCase()}` : fmtQty(item.qty); }
         // K103a: catatan bon di struk 58mm: hitam (bukan abu), dibungkus per baris, hanya bila ada isi.
+        // K162: catatan "Diretur: ..." di nota (preview, cetak ulang).
+        function receiptReturHtml(notes) {
+            return (notes || []).map(n => `<div style="margin-top:6px;word-break:break-word;overflow-wrap:anywhere">${rcpEsc(n.text)}</div>`).join('');
+        }
         function receiptNoteHtml(note) {
             note = String(note ?? '').trim();
             return note ? `<div style="margin-top:8px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere"><b>Catatan:</b> ${rcpEsc(note)}</div>` : '';
@@ -2225,6 +2288,7 @@
                     ${sale.bon_status && sale.bon_status !== 'lunas' ? (() => { const gt = sale.grand_total || 0, kurang = sale.outstanding != null ? sale.outstanding : gt - (sale.down_payment || 0); return `<tr><td>Dibayar</td><td style="text-align:right">${formatRp(gt - kurang)}</td></tr><tr><td>Kurang</td><td style="text-align:right"><b>${formatRp(kurang)}</b></td></tr>`; })() : ''}
                 </tbody></table>
                 ${receiptNoteHtml(sale.notes)}
+                ${receiptReturHtml(sale.return_notes)}
                 ${receiptFooterHtml()}`;
         }
 
@@ -4673,6 +4737,80 @@
             document.getElementById("return-reason-section").classList.add("hidden");
             document.getElementById("return-reason").value = "";
             document.getElementById("return-modal").classList.remove("hidden");
+        }
+
+        // ===== K162: Riwayat Retur dari Konsumen (daftar server-side + hapus bila berhak) =====
+        const returnHistoryPager = ServerPager.mount(document.getElementById('rh-pager'), n => loadReturnHistory(n));
+        let returnHistoryRows = {};
+        function openReturnHistory() {
+            const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            const from = new Date(); from.setDate(from.getDate() - 30);
+            document.getElementById('rh-date-from').value = iso(from);
+            document.getElementById('rh-date-to').value = localToday();
+            document.getElementById('rh-q').value = '';
+            document.getElementById('rh-cashier').value = IS_KASIR ? 'me' : 'all';
+            document.getElementById('return-history-modal').classList.remove('hidden');
+            loadReturnHistory(1);
+        }
+        function closeReturnHistory() {
+            document.getElementById('return-history-modal').classList.add('hidden');
+        }
+        function loadReturnHistory(page) {
+            page = (typeof page === 'number' && page > 0) ? page : 1;
+            const params = new URLSearchParams({ per_page: 20, page: page, cashier_id: document.getElementById('rh-cashier').value });
+            const from = document.getElementById('rh-date-from').value, to = document.getElementById('rh-date-to').value, q = document.getElementById('rh-q').value.trim();
+            if (from) params.set('date_from', from);
+            if (to) params.set('date_to', to);
+            if (q) params.set('q', q);
+            const tbody = document.getElementById('rh-body');
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="text-center py-8 text-slate-400">Memuat...</td></tr>';
+            let meta = null;
+            fetch('/api/returns?' + params.toString(), { headers: { 'Accept': 'application/json' } })
+                .then(r => {
+                    if (!r.ok) throw new Error('http ' + r.status);
+                    const total = parseInt(r.headers.get('X-Total') || '0', 10), last = parseInt(r.headers.get('X-Last-Page') || '1', 10);
+                    meta = { current_page: page, last_page: last, from: total ? (page - 1) * 20 + 1 : 0, to: Math.min(page * 20, total), total: total };
+                    return r.json();
+                })
+                .then(rows => {
+                    returnHistoryPager.update(meta, 'retur');
+                    if (!rows.length) { tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="text-center py-8 text-slate-400">Belum ada retur pada periode ini</td></tr>'; return; }
+                    returnHistoryRows = {}; rows.forEach(r => { returnHistoryRows[r.id] = r; });
+                    const rp = v => 'Rp' + Math.round(v || 0).toLocaleString('id-ID');
+                    const qty = v => String(parseFloat(v));
+                    tbody.innerHTML = rows.map(r => `
+                        <tr class="border-b border-slate-50 align-top">
+                            <td class="py-3 pr-3 text-slate-600 whitespace-nowrap">${rcpEsc(fmtTanggalJam(r.refunded_at))}</td>
+                            <td class="py-3 pr-3 font-bold text-slate-800">#${r.id}</td>
+                            <td class="py-3 pr-3 font-bold text-slate-800">${rcpEsc(r.invoice_number || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${rcpEsc(r.customer_name || 'Umum')}</td>
+                            <td class="py-3 pr-3 text-slate-700">${(r.items || []).map(i => `<div>${qty(i.quantity)} × ${rcpEsc(i.name)}</div>`).join('')}</td>
+                            <td class="py-3 pr-3 text-right font-bold text-slate-800 whitespace-nowrap">${rp(r.refund_value)}</td>
+                            <td class="py-3 pr-3 text-slate-600" style="max-width:12rem;word-break:break-word">${rcpEsc(r.reason || '-')}</td>
+                            <td class="py-3 pr-3 text-slate-600">${rcpEsc(r.cashier_name || '-')}</td>
+                            <td class="py-3 text-right">${CAN_DELETE_RETUR ? `<button type="button" onclick="deleteReturnHistory(${r.id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700 cursor-pointer">Hapus</button>` : ''}</td>
+                        </tr>`).join('');
+                })
+                .catch(() => { tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="text-center py-8 text-rose-400">Gagal memuat riwayat retur</td></tr>'; });
+        }
+        async function deleteReturnHistory(id) {
+            const invoice = (returnHistoryRows[id] || {}).invoice_number || '';
+            if (!window.Swal) { showToast('Konfirmasi tidak tersedia.'); return; }
+            const res = await Swal.fire({
+                title: `Hapus retur #${id}?`,
+                html: `Retur bon ${rcpEsc(invoice)} dibatalkan: stok yang kembali diambil lagi dan jurnalnya dibalik. Tidak bisa dilakukan bila stoknya sudah terjual/dipindah.`,
+                input: 'text', inputPlaceholder: 'Alasan (boleh dikosongkan)', inputAttributes: { maxlength: 500 },
+                showCancelButton: true, confirmButtonText: 'Hapus Retur', cancelButtonText: 'Batal', confirmButtonColor: '#e11d48'
+            });
+            if (!res.isConfirmed) return;
+            fetch(`/api/returns/${id}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                body: JSON.stringify({ reason: res.value || null })
+            })
+                .then(r => r.json().then(json => { if (!r.ok) throw json; return json; }))
+                .then(json => { showToast(json.message || 'Retur dihapus.'); loadReturnHistory(); if (typeof loadTodaySales === 'function') loadTodaySales(); })
+                .catch(err => showToast((err && err.message) || 'Retur gagal dihapus.'));
         }
 
         function closeReturnModal() {
