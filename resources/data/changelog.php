@@ -7,6 +7,9 @@ return [
         'date' => '2026-12-15',
         'items' => [
             'Gudang: Detail paket bundling kini menampilkan Tersedia per gudang dan tabel Komponen Penyusun (barcode, nama, merk, rak, stok, HET, harga jual, qty/paket) seperti di kasir.',
+            'Penerimaan Barang & piutang: bon yang sisanya tinggal pecahan di bawah Rp 1 kini dianggap lunas (tombol Bayar hilang); bayar yang dibulatkan ke bawah langsung melunasi.',
+            'Laporan Stok: filter Rak, Jenis, Merek dan urutan naik/turun seperti di Gudang; Export CSV ikut filter.',
+            'Supplier: isian PPN Bawaan (Non/Include/Exclude); di Penerimaan Bon PPN otomatis terpilih saat supplier dipilih, tetap bisa diganti.',
         ],
     ],
     [
