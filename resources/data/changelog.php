@@ -11,6 +11,7 @@ return [
             'Laporan Stok: filter Rak, Jenis, Merek dan urutan naik/turun seperti di Gudang; Export CSV ikut filter.',
             'Supplier: isian PPN Bawaan (Non/Include/Exclude); di Penerimaan Bon PPN otomatis terpilih saat supplier dipilih, tetap bisa diganti.',
             'Penerimaan Bon: dialog Item Baru kini punya isian HET dan Harga Modal (Harga Modal hanya untuk yang berhak ubah HPP).',
+            'Gudang: baris barang di Item Masuk, Item Keluar dan Pindah Gudang kini menampilkan barcode di bawah nama.',
         ],
     ],
     [
