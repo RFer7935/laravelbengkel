@@ -30,7 +30,7 @@ class K124LifoStaticGuardTest extends TestCase
         'Console/Commands/RestoreOrphanedStockCommand.php' => [1, 'perintah pemulihan: MENAMBAH sisa batch yatim, tidak memilih batch untuk dipotong'],
         'Http/Controllers/ReceivingEditController.php' => [1, 'ubah bon masuk: menyesuaikan sisa batch milik bon itu sendiri (bukan potongan penjualan)'],
         'Http/Controllers/WarehouseController.php' => [2, 'retur pembelian mengurangi batch asal bon (bukan pilihan LIFO, by design) + daftar batch read-only urut terlama untuk tampilan detail produk'],
-        'Services/SaleReturnService.php' => [1, 'retur penjualan MENGEMBALIKAN stok ke batch asal (kebalikan urutan potong)'],
+        'Services/SaleReturnService.php' => [2, 'retur penjualan MENGEMBALIKAN stok ke batch asal (kebalikan urutan potong) + K162 hapus retur MENGAMBIL lagi stok itu dari batch yang sama (bukan pilihan LIFO)'],
         'Services/StockDocumentService.php' => [1, 'pembalikan dokumen stok MENAMBAH kembali sisa batch yang dipotong dokumen itu'],
     ];
 
