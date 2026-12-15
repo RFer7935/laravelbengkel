@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.35',
+        'date' => '2026-12-15',
+        'items' => [
+            'Perbaikan: simpan produk sambil mengunggah gambar produk / foto rak tidak lagi gagal "Kolom owner split harus true atau false".',
+            'Kasir: Detail Produk kini menampilkan foto rak di samping lokasi rak.',
+            'Paket Bundling: Daftar Paket Aktif dipindah ke bawah formulir dengan lebar penuh agar kolom komponen terbaca.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.34',
         'date' => '2026-12-14',
         'items' => [
