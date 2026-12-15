@@ -3030,6 +3030,10 @@
         function ppmRow(label, valueHtml) {
             return `<div><span class="text-slate-400 block text-[10px] font-bold uppercase">${label}</span><p class="font-bold text-slate-800 break-words">${valueHtml}</p></div>`;
         }
+        // K154: foto rak di Detail Produk kasir, klik untuk memperbesar
+        function showPosRackImage(url, title) {
+            Swal.fire({ imageUrl: url, imageAlt: 'Foto Rak', title: 'Foto Rak', text: title || '', showConfirmButton: false, showCloseButton: true, imageWidth: 520 });
+        }
         function openPosDetail(id) {
             const p = productById.get(id);
             if (!p) return;
@@ -3039,7 +3043,7 @@
             const units = (p.saleUnits || []).filter(u => u.factor > 1).map(u => `1 ${String(u.name).toUpperCase()} = ${fmtQty(u.factor)} ${escHtml(String(p.unit).toUpperCase())}`).join(' · ');
             const tiers = [1, 2, 3, 4].map(t => ({ t, v: p['t' + t] })).filter(x => x.t === 1 || x.v > 0)
                 .map(x => ppmRow('Harga Jual ' + escHtml((TIER_LABEL && TIER_LABEL[x.t]) || ('Tier ' + x.t)), rpPlain(x.v))).join('');
-            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}</span></div>`).join('');
+            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}${w.rack_image_url ? ` <img src="${escHtml(w.rack_image_url)}" alt="Foto rak" title="Foto rak - klik untuk perbesar" onclick="showPosRackImage(this.src, this.dataset.t)" data-t="${escHtml(w.name)}" onerror="this.remove()" class="inline-block align-middle w-8 h-8 ml-1 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80">` : ''}</span></div>`).join('');
             document.getElementById('ppm-body').innerHTML = `
                 <div class="flex gap-5 items-start flex-wrap">
                     <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">

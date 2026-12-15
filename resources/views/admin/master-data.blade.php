@@ -647,10 +647,9 @@
 
             <!-- TAB 3: PAKET BUNDLING (BOM) -->
             <div id="tab-content-bundling" class="hidden space-y-6">
-                <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
-                    
-                    <!-- Left: Create Package form (Col Span 2) -->
-                    <div class="xl:col-span-2">
+                <div class="space-y-6">
+                    <!-- K154: formulir di atas, daftar paket di bawahnya selebar halaman -->
+                    <div>
                         <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
                             <h3 id="bundle-form-title" class="text-lg font-bold text-slate-800 mb-6">Form Bundling Baru</h3>
                             
@@ -699,7 +698,7 @@
                         </div>
                     </div>
 
-                    <!-- Right: Bundling List -->
+                    <!-- Bawah: daftar paket (lebar penuh) -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4 min-w-0">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
                             <div class="overflow-x-auto">
@@ -3263,7 +3262,7 @@
                                 }
                             });
                         } else {
-                            fd.append(k, v);
+                            fd.append(k, typeof v === 'boolean' ? (v ? 1 : 0) : v); // K154: boolean jadi teks "true" ditolak server
                         }
                     }
                 }
@@ -3486,7 +3485,7 @@
                         </td>
                         <td class="px-3 py-2 text-right font-mono text-slate-600" data-readonly title="Jumlah HET komponen x qty">${het > 0 ? formatRp(het) : '-'}</td>
                         <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700" data-readonly>${formatRp(price)}</td>
-                        <td class="px-3 py-2" data-readonly>${compNames || '-'}</td>
+                        <td class="px-3 py-2 break-words whitespace-normal" data-readonly>${compNames || '-'}</td>
                         <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button>` : ''}</td>
                     </tr>`;
             }).join('');

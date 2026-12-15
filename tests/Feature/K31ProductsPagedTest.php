@@ -118,8 +118,8 @@ class K31ProductsPagedTest extends TestCase
         $this->assertEquals(12500, $row['het_price']);
         $this->assertEquals(5, $row['saleable_stock']); // K129: kasir ber-gudang hanya melihat/menjual stok gudangnya (Gudang A = 5)
         $this->assertEquals([
-            ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
-            ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
+            ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null, 'rack_image_url' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
+            ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null, 'rack_image_url' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
         ], $row['stock_by_warehouse']);
         $this->assertArrayHasKey('hpp', $row); // K74: kasir berhak melihat modal asli
         $this->assertArrayNotHasKey('hpp_encrypted', $row);

@@ -182,8 +182,20 @@ class ProductController extends Controller
         }
     }
 
+    /** K154: multipart (unggah foto) mengirim boolean sebagai teks "true"/"false"; aturan boolean Laravel menolaknya. */
+    private function normalizeBooleans(Request $request): void
+    {
+        foreach (['owner_split', 'is_flagged_for_alert', 'is_sellable', 'is_original', 'remove_rack_image'] as $f) {
+            $v = $request->input($f);
+            if (is_string($v) && in_array($v = strtolower(trim($v)), ['true', 'false', 'on', 'off'], true)) {
+                $request->merge([$f => in_array($v, ['true', 'on'], true) ? 1 : 0]);
+            }
+        }
+    }
+
     public function store(Request $request): JsonResponse
     {
+        $this->normalizeBooleans($request);
         $this->cleanBarcodes($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -400,6 +412,7 @@ class ProductController extends Controller
             $request->merge(['barcodes' => []]);
         }
 
+        $this->normalizeBooleans($request);
         $this->cleanBarcodes($request);
         $validated = $request->validate([
              'name' => 'sometimes|string|max:255',
@@ -744,6 +757,8 @@ class ProductController extends Controller
                 'warehouse_id' => $w->id,
                 'name' => $w->name . ($w->is_active ? '' : ' (nonaktif)'),
                 'rack_code' => $rackByWh->get($w->id)?->rack?->code,
+                // K154: foto rak (milik produk menimpa foto rak) untuk Detail Produk kasir
+                'rack_image_url' => $rackByWh->get($w->id)?->rack ? ($product->rack_image_url ?? $rackByWh->get($w->id)->rack->image_url) : null,
                 'qty' => (float) $rows->where('warehouse_id', $w->id)->sum('qty'),
                 'is_active' => (bool) $w->is_active,
             ])->filter(fn ($r) => $r['is_active'] || $r['qty'] > 0)->values()->all();
