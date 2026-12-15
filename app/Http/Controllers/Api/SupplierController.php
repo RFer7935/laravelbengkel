@@ -26,6 +26,7 @@ class SupplierController extends Controller
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:1000',
+            'default_tax_mode' => 'nullable|in:non,include,exclude',
         ], ['name.unique' => 'Nama supplier sudah ada.']);
 
         $duplicate = Supplier::whereRaw('LOWER(name) = ?', [strtolower($validated['name'])])->first();
@@ -48,6 +49,7 @@ class SupplierController extends Controller
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:1000',
+            'default_tax_mode' => 'nullable|in:non,include,exclude',
         ]);
 
         if (isset($validated['name']) && strtolower($validated['name']) !== strtolower($supplier->name)) {

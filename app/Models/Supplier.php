@@ -11,7 +11,7 @@ class Supplier extends Model
 {
     use SoftDeletes, Auditable;
 
-    protected $fillable = ['name', 'contact_person', 'phone', 'address'];
+    protected $fillable = ['name', 'contact_person', 'phone', 'address', 'default_tax_mode'];
 
     public function products(): BelongsToMany
     {

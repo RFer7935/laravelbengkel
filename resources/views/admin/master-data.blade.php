@@ -255,11 +255,12 @@
                                     <tr>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="name" data-type="text">Nama</th>
                                         <th class="px-2 py-1.5 min-w-0 truncate" data-field="contact_person" data-type="text">Contact Info</th>
+                                        <th class="px-2 py-1.5 min-w-0 truncate" data-readonly>PPN Bawaan</th>
                                         <th class="px-2 py-2 text-center" data-readonly>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="table-supplier-body">
-                                    <tr><td colspan="3" class="py-2.5 text-slate-400">Memuat...</td></tr>
+                                    <tr><td colspan="4" class="py-2.5 text-slate-400">Memuat...</td></tr>
                                 </tbody>
                             </table>
                             </div>
@@ -964,6 +965,15 @@
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Alamat (Opsional)</label>
                     <input type="text" id="edit-supplier-address" placeholder="Misal: Jl. Industry Raya No. 12" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">PPN Bawaan (Penerimaan Bon)</label>
+                    <select id="edit-ppn-bawaan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        <option value="">Kosong (tanpa bawaan)</option>
+                        <option value="non">Non PPN</option>
+                        <option value="include">Include (harga sudah termasuk PPN)</option>
+                        <option value="exclude">Exclude (PPN ditambahkan)</option>
+                    </select>
+                </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeSupplierEditModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
                     <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Perubahan</button>
@@ -1063,6 +1073,15 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Alamat (Opsional)</label>
                     <input type="text" id="add-supplier-address" placeholder="Misal: Jl. Industry Raya No. 12" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">PPN Bawaan (Penerimaan Bon)</label>
+                    <select id="add-ppn-bawaan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                        <option value="">Kosong (tanpa bawaan)</option>
+                        <option value="non">Non PPN</option>
+                        <option value="include">Include (harga sudah termasuk PPN)</option>
+                        <option value="exclude">Exclude (PPN ditambahkan)</option>
+                    </select>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeSupplierAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -1200,6 +1219,7 @@
         let rackLocations = [];
         let warehouseList = [];
         let suppliers = [];
+        const SUPPLIER_TAX_LABEL = { non: 'Non PPN', include: 'Include', exclude: 'Exclude' }; // K158
         let brands = [];
         let units = [];
         let motorcycleTypes = [];
@@ -1741,6 +1761,7 @@
                                 <div class="text-slate-400 text-[11px] truncate mt-0.5">${addressText}</div>
                             </div>
                         </td>
+                        <td class="px-2 py-2 min-w-0 text-xs">${SUPPLIER_TAX_LABEL[item.default_tax_mode] || '-'}</td>
                         <td class="px-2 py-2 text-center min-w-[100px]"><div class="flex items-center justify-center gap-1.5 max-lg:gap-3"><button onclick="openSupplierEditModal(${id})" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteLookup('list-supplier', ${id})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2">Hapus</button>` : ''}</div></td>
                     </tr>`;
                 }
@@ -2092,6 +2113,7 @@
             document.getElementById('edit-supplier-contact').value = sup.contact_person || '';
             document.getElementById('edit-supplier-phone').value = sup.phone || '';
             document.getElementById('edit-supplier-address').value = sup.address || '';
+            document.getElementById('edit-ppn-bawaan').value = sup.default_tax_mode || '';
             document.getElementById('supplier-edit-modal').classList.remove('hidden');
         }
 
@@ -2106,6 +2128,7 @@
             const contact_person = document.getElementById('edit-supplier-contact').value.trim();
             const phone = document.getElementById('edit-supplier-phone').value.trim();
             const address = document.getElementById('edit-supplier-address').value.trim();
+            const default_tax_mode = document.getElementById('edit-ppn-bawaan').value || null;
 
             if (!name) {
                 showToast('Nama supplier tidak boleh kosong', 'warning');
@@ -2116,7 +2139,7 @@
                 const res = await fetch(`/api/suppliers/${id}`, {
                     method: 'PUT',
                     headers: apiHeaders,
-                    body: JSON.stringify({ name, contact_person, phone, address }),
+                    body: JSON.stringify({ name, contact_person, phone, address, default_tax_mode }),
                 });
                 if (res.ok) {
                     closeSupplierEditModal();
@@ -2343,6 +2366,7 @@
             document.getElementById('add-supplier-contact').value = '';
             document.getElementById('add-supplier-phone').value = '';
             document.getElementById('add-supplier-address').value = '';
+            document.getElementById('add-ppn-bawaan').value = '';
             document.getElementById('supplier-add-modal').classList.remove('hidden');
         }
 
@@ -2356,6 +2380,7 @@
             const contact_person = document.getElementById('add-supplier-contact').value.trim();
             const phone = document.getElementById('add-supplier-phone').value.trim();
             const address = document.getElementById('add-supplier-address').value.trim();
+            const default_tax_mode = document.getElementById('add-ppn-bawaan').value || null;
 
             if (!name) {
                 showToast('Nama supplier tidak boleh kosong', 'warning');
@@ -2366,7 +2391,7 @@
                 const res = await fetch('/api/suppliers', {
                     method: 'POST',
                     headers: apiHeaders,
-                    body: JSON.stringify({ name, contact_person, phone, address }),
+                    body: JSON.stringify({ name, contact_person, phone, address, default_tax_mode }),
                 });
                 if (res.ok) {
                     closeSupplierAddModal();
