@@ -145,7 +145,7 @@
                 return;
             }
             st.rows.push({
-                product_id: p.id, name: p.name, sku: p.sku, unit: p.base_unit || 'Pcs', qty: 1,
+                product_id: p.id, name: p.name, sku: p.sku, barcode: (p.barcodes || []).join(' ; '), unit: p.base_unit || 'Pcs', qty: 1,
                 price: Math.round(num(p.last_unit_cost) || num(p.last_purchase_price_base) || 0), stock: num(p.stock),
             });
             renderRows();
@@ -174,6 +174,7 @@
                     return `<tr data-i="${i}" class="${err ? 'bg-rose-50' : ''}">
                       <td class="px-3 py-2 text-slate-400">${i + 1}</td>
                       <td class="px-3 py-2"><div class="font-bold text-slate-800">${esc(r.name)}</div>
+                        ${r.barcode ? `<div class="font-mono barcode-text barcode-dense">${esc(r.barcode)}</div>` : ''}
                         <div class="text-[10px] text-slate-400 font-mono">${esc(r.sku)}${r.unit ? ' &middot; ' + esc(r.unit) : ''}</div>
                         ${err ? `<div class="text-[11px] font-bold text-rose-600 mt-0.5">${esc(err)}</div>` : ''}</td>
                       ${type === 'in' ? '' : `<td class="px-3 py-2 text-right ${over ? 'text-rose-600 font-extrabold' : ''}">${r.stock == null ? '-' : fmt(r.stock)}</td>`}
@@ -394,7 +395,7 @@
             f('date').value = d.doc_date;
             f('note').value = d.note || '';
             st.rows = d.items.map(i => ({
-                product_id: i.product_id, name: i.name, sku: i.sku, unit: i.unit || 'Pcs', qty: i.qty,
+                product_id: i.product_id, name: i.name, sku: i.sku, barcode: i.barcode || '', unit: i.unit || 'Pcs', qty: i.qty,
                 price: Math.round(num(i.unit_price)), stock: null,
             }));
             $('[data-sd-title]').textContent = 'Ubah ' + LABEL[type] + ' ' + d.number;
