@@ -216,7 +216,8 @@ class CustomerPaymentController extends Controller
                 ], 422);
             }
 
-            $amount = min($amount, round($arOutstanding, 2));
+            // K156: selisih < 1 rupiah dari sisa dicatat sisa persis supaya tidak tertinggal pecahan.
+            $amount = round($arOutstanding - $amount, 2) < 1 ? round($arOutstanding, 2) : $amount;
 
              // Buat payment record (ordinary AR payment, NOT a card settlement)
             $payment = CustomerPayment::create([

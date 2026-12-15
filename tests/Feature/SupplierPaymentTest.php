@@ -236,8 +236,8 @@ class SupplierPaymentTest extends TestCase
         $this->assertCount(0, SupplierPayment::all());
     }
 
-    /** K144: sisa kurang dari 1 rupiah (bon lama "Sisa Utang Rp 1") bisa dibayar 1 dan menutup bon. */
-    public function test_k144_residue_below_one_rupiah_can_be_paid_with_one(): void
+    /** K156: bayar dibulatkan ke bawah (317.451 dari 317.451,60) tetap melunasi: tak ada sisa pecahan, tombol Bayar tak muncul. */
+    public function test_k156_pay_rounded_down_amount_settles_bon(): void
     {
         $this->actingAs($this->user);
         $receiving = $this->createReceivingWithPayable(317451.60);
@@ -246,13 +246,7 @@ class SupplierPaymentTest extends TestCase
             'goods_receiving_id' => $receiving->id, 'amount' => 317451,
             'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
         ])->assertStatus(201);
-        $os = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
-        $this->assertEqualsWithDelta(0.60, $os['outstanding'], 0.001);
-
-        $this->postJson('/api/warehouse/supplier-payments', [
-            'goods_receiving_id' => $receiving->id, 'amount' => 1,
-            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
-        ])->assertStatus(201);
+        $this->assertEqualsWithDelta(317451.60, (float) SupplierPayment::first()->amount, 0.001);
         $os = $this->getJson("/api/warehouse/receivings/{$receiving->id}/outstanding")->json('data');
         $this->assertEqualsWithDelta(0, $os['outstanding'], 0.001);
 
@@ -261,6 +255,40 @@ class SupplierPaymentTest extends TestCase
             'goods_receiving_id' => $receiving->id, 'amount' => 1,
             'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
         ])->assertStatus(422);
+    }
+
+    /** K156: bon lama dengan sisa pecahan < 1 rupiah (tampil "Rp 0") dianggap lunas; sisa >= 1 tetap utang. */
+    public function test_k156_residue_below_one_is_settled_but_real_outstanding_stays(): void
+    {
+        $this->actingAs($this->user);
+        $kecil = $this->createReceivingWithPayable(93747.40);
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $kecil->id, 'amount' => 93747,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(201);
+        $this->assertEqualsWithDelta(0, $this->getJson("/api/warehouse/receivings/{$kecil->id}/outstanding")->json('data.outstanding'), 0.001);
+
+        $nyata = $this->createReceivingWithPayable(93747.40);
+        $this->postJson('/api/warehouse/supplier-payments', [
+            'goods_receiving_id' => $nyata->id, 'amount' => 93000,
+            'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertStatus(201);
+        $this->assertEqualsWithDelta(747.40, $this->getJson("/api/warehouse/receivings/{$nyata->id}/outstanding")->json('data.outstanding'), 0.001);
+    }
+
+    /** K156: sisa jurnal 0,40 yang sudah ada di data lama dibaca 0 oleh outstandingFor. */
+    public function test_k156_existing_fraction_residue_reads_as_zero(): void
+    {
+        $this->actingAs($this->user);
+        $receiving = $this->createReceivingWithPayable(93747.40);
+        $payment = SupplierPayment::create([
+            'goods_receiving_id' => $receiving->id, 'amount' => 93747, 'paid_at' => now()->toDateString(),
+            'account_code' => '1-1110', 'payer_entity_id' => Entity::abc()->id, 'created_by' => $this->user->id,
+        ]);
+        app(\App\Services\SupplierPaymentJournalService::class)->createForPayment($payment);
+
+        $os = app(\App\Services\SupplierPaymentJournalService::class)->outstandingFor($receiving);
+        $this->assertSame(0.0, (float) $os['outstanding']);
     }
 
     /** K144: pemeriksaan di layar memakai aturan yang sama (toleransi < 1 rupiah), bukan lagi + 0.01. */

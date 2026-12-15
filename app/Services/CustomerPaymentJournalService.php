@@ -214,6 +214,10 @@ class CustomerPaymentJournalService
         $arOutstanding   = max(0, $arReceivable - $arPaid);
         $totalPaid       = $cardPaid + $arPaid;
         $outstanding     = max(0, $receivable - $totalPaid);
+        // K156: sisa di bawah 1 rupiah (pecahan) dianggap lunas; pembayaran lama tidak diubah.
+        $cardOutstanding = $cardOutstanding < 1 ? 0 : $cardOutstanding;
+        $arOutstanding   = $arOutstanding < 1 ? 0 : $arOutstanding;
+        $outstanding     = $outstanding < 1 ? 0 : $outstanding;
 
         return [
             'sale_id'           => $sale->id,
