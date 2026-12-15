@@ -82,7 +82,8 @@ class SupplierPaymentController extends Controller
                     'outstanding' => $outstanding,
                 ], 422);
             }
-            $amount = min($amount, $outstanding);
+            // K156: bayar mendekati sisa (selisih < 1 rupiah, naik atau turun) dicatat sisa persis supaya tidak tertinggal pecahan.
+            $amount = round($outstanding - $amount, 2) < 1 ? $outstanding : $amount;
 
             // Buat payment record
             $payment = SupplierPayment::create([

@@ -137,6 +137,10 @@ class SupplierPaymentJournalService
         $totalCredit = (float) ($sums->total_credit ?? 0);
         $totalDebit = (float) ($sums->total_debit ?? 0);
         $outstanding = $totalCredit - $totalDebit;
+        // K156: sisa di bawah 1 rupiah (pecahan PPN/diskon) dianggap lunas; jurnal lama tidak diubah.
+        if ($outstanding > 0 && $outstanding < 1) {
+            $outstanding = 0.0;
+        }
 
         // Calculate paid and returned separately
         $paid = 0.0;

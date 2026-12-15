@@ -71,4 +71,21 @@ class K144CustomerPaymentFractionTest extends TestCase
         $this->assertSame('lunas', $sale->fresh()->bon_status);
         $this->assertEqualsWithDelta(0, $this->getJson('/api/sales/'.$sale->id)->json('outstanding'), 0.001);
     }
+
+    /** K156: bayar dibulatkan ke bawah (70.000 dari 70.000,60) tetap melunasi bon pelanggan dan hilang dari piutang. */
+    public function test_k156_pay_rounded_down_settles_customer_bon(): void
+    {
+        $res = $this->postJson('/api/sales', [
+            'mode' => 'purchase', 'tax_mode' => 'none', 'customer_name' => 'Pak Pecahan',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'price_tier_used' => 1]],
+            'payment_method' => 'cash', 'cash_received' => 30000, 'down_payment' => 30000, 'bon_status' => 'pending',
+        ])->assertCreated();
+        $sale = Sale::find($res->json('data.id'));
+        $this->postJson('/api/customer-payments', [
+            'sale_id' => $sale->id, 'amount' => 70000, 'paid_at' => now()->toDateString(), 'account_code' => '1-1110',
+        ])->assertCreated();
+        $this->assertEqualsWithDelta(70000.60, (float) \App\Models\CustomerPayment::first()->amount, 0.001);
+        $this->assertSame('lunas', $sale->fresh()->bon_status);
+        $this->assertEqualsWithDelta(0, $this->getJson('/api/sales/'.$sale->id)->json('outstanding'), 0.001);
+    }
 }
