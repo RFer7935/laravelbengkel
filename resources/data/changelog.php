@@ -10,6 +10,7 @@ return [
             'Penerimaan Barang & piutang: bon yang sisanya tinggal pecahan di bawah Rp 1 kini dianggap lunas (tombol Bayar hilang); bayar yang dibulatkan ke bawah langsung melunasi.',
             'Laporan Stok: filter Rak, Jenis, Merek dan urutan naik/turun seperti di Gudang; Export CSV ikut filter.',
             'Supplier: isian PPN Bawaan (Non/Include/Exclude); di Penerimaan Bon PPN otomatis terpilih saat supplier dipilih, tetap bisa diganti.',
+            'Penerimaan Bon: dialog Item Baru kini punya isian HET dan Harga Modal (Harga Modal hanya untuk yang berhak ubah HPP).',
         ],
     ],
     [
