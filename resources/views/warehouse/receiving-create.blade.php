@@ -1,5 +1,5 @@
 @include('partials.head', ['title' => 'Tambah Bon Masuk - Bengkel Pro'])
-@php $PT = \App\Support\PriceTiers::all(); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -1593,6 +1593,18 @@
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">HET (opsional)</label>
+                                <input id="swal-new-het" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Harga eceran tertinggi">
+                            </div>
+                            @if($canEditHpp)
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Harga Modal (opsional)</label>
+                                <input id="swal-new-hpp" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Modal per satuan dasar">
+                            </div>
+                            @endif
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">${PRICE_TIERS[1].label} (Harga Jual Umum)</label>
                                 <input id="swal-new-t1" type="number" min="0" step="any" class="swal2-input !m-0 !w-full" placeholder="Contoh: 165000">
                             </div>
@@ -1630,11 +1642,18 @@
                     const t2 = document.getElementById('swal-new-t2').value;
                     const t3 = document.getElementById('swal-new-t3').value;
                     const t4 = document.getElementById('swal-new-t4').value;
+                    const het = document.getElementById('swal-new-het').value;
+                    const hpp = document.getElementById('swal-new-hpp')?.value ?? ''; // K159: kolom hanya ada bila punya hak ubah_hpp_produk
 
                     // Validation
                     if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }
                     if (!categoryId) { Swal.showValidationMessage('Kategori wajib dipilih'); return false; }
                     if (!unitId) { Swal.showValidationMessage('Satuan dasar wajib dipilih'); return false; }
+                    for (const [label, val] of [['HET', het], ['Harga Modal', hpp]]) {
+                        if (val !== '' && (isNaN(Number(val)) || Number(val) < 0)) {
+                            Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
+                        }
+                    }
                     for (const [label, val] of [[1, t1], [2, t2], [3, t3], [4, t4]].filter(([n]) => PRICE_TIERS[n].active).map(([n, v]) => [PRICE_TIERS[n].label, v])) {
                         if (val === '' || isNaN(Number(val)) || Number(val) < 0) {
                             Swal.showValidationMessage(label + ' harus angka non-negatif'); return false;
@@ -1659,6 +1678,8 @@
                         price_tier_3: parseFloat(t3) || 0, // K39: tier nonaktif boleh kosong
                         price_tier_4: parseFloat(t4) || 0, // K39: tier nonaktif boleh kosong
                     };
+                    if (het !== '') payload.het_price = parseFloat(het);
+                    if (hpp !== '') payload.hpp = parseFloat(hpp);
                     if (brandId) payload.brand_id = parseInt(brandId);
                     if (barcodesFinal.length > 0) payload.barcodes = barcodesFinal;
 
