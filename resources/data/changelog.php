@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.36',
+        'date' => '2026-12-15',
+        'items' => [
+            'Gudang: Detail paket bundling kini menampilkan Tersedia per gudang dan tabel Komponen Penyusun (barcode, nama, merk, rak, stok, HET, harga jual, qty/paket) seperti di kasir.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.35',
         'date' => '2026-12-15',
         'items' => [
