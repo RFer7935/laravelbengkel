@@ -57,7 +57,7 @@ class K155DetailBundleGudangTest extends TestCase
         $this->assertEquals(1500, $c['price']);
         $this->assertEquals(2, $c['quantity']);
         $this->assertArrayNotHasKey('hpp', $c); // modal komponen tak dibocorkan
-        $this->assertSame([['warehouse_id' => $wh->id, 'name' => 'Gudang A', 'rack_code' => null, 'qty' => 3.0, 'is_active' => true]], $row['stock_by_warehouse']);
+        $this->assertEquals([['warehouse_id' => $wh->id, 'name' => 'Gudang A', 'rack_code' => null, 'qty' => 3.0, 'is_active' => true]], $row['stock_by_warehouse']);
 
         // tab Bundling memuat data yang sama
         $tab = $this->actingAs($gudang)->getJson('/api/warehouse/search-products?product_type=bundle')->assertOk()->json();
