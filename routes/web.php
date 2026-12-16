@@ -124,6 +124,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/purchase-summary',[\App\Http\Controllers\WarehouseController::class, 'getPurchaseSummary']);
             Route::get('/stock-report',    [\App\Http\Controllers\WarehouseController::class, 'getStockReport']);
             Route::get('/stock-report-csv', [\App\Http\Controllers\WarehouseController::class, 'exportStockReportCsv']);
+            Route::get('/stock-report-xlsx', [\App\Http\Controllers\WarehouseController::class, 'exportStockReportXlsx']);
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
             Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard'])->middleware('role:permission:lihat_kartu_stok'); // K100c
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);

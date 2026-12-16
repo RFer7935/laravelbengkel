@@ -124,13 +124,13 @@
                                 class="w-4 h-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 cursor-pointer">
                             Stok Menipis
                         </label>
-                        <!-- Export CSV -->
-                        <button onclick="exportCsv()"
+                        <!-- Export Excel -->
+                        <button onclick="exportExcel()"
                             class="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition-all cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                             </svg>
-                            Export CSV
+                            Export Excel
                         </button>
                         <button type="button" onclick="TableRowTools.copyTableAsTSV(document.getElementById('report-tbody').closest('table')).then(() => showToast('Tabel disalin (format TSV).'))"
                             class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -362,7 +362,7 @@
         }
         function closeSalePreview() { document.getElementById('sale-preview-modal').classList.add('hidden'); }
 
-        // K157: parameter filter/urutan yang sama untuk daftar dan Export CSV.
+        // K157: parameter filter/urutan yang sama untuk daftar dan Export Excel.
         let reportDir = 'asc';
         function reportParams() {
             const params = new URLSearchParams();
@@ -633,10 +633,10 @@
             loadReport();
         }
 
-        // ── Export CSV (stream dari server, semua produk sesuai filter) ──
-        function exportCsv() {
-            window.location.href = '/api/warehouse/stock-report-csv?' + reportParams();
-        }
+        // ── Export Excel (.xlsx, stream dari server, semua produk sesuai filter) ──
+        window.exportExcel = function() {
+            window.location.href = '/api/warehouse/stock-report-xlsx?' + reportParams();
+        };
 
         // ── Helpers ──
         function escHtml(t) { return (t ?? '').replace(/[&<>"']/g, ''); }

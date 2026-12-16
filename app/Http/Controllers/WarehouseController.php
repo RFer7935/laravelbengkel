@@ -2219,6 +2219,48 @@ class WarehouseController extends Controller
         }, 'laporan-stok-' . now()->format('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    // ── GET: stock report as Excel (.xlsx) sesuai format client ──
+    public function exportStockReportXlsx(Request $request)
+    {
+        $activeWarehouseId = $this->activeWarehouseId();
+        $canHpp = Product::hppVisibleTo(auth()->user());
+        $query = $this->stockReportQuery($request, $activeWarehouseId)
+            ->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
+            ->orderBy('products.name')->orderBy('products.id');
+
+        $filenameBase = 'laporan-stok-' . now()->format('Y-m-d');
+        $xlsx = \App\Support\StockReportXlsx::open($filenameBase);
+
+        $query->chunk(1000, function ($chunk) use ($xlsx, $activeWarehouseId, $canHpp) {
+            foreach ($chunk as $p) {
+                $r = $this->stockReportRow($p, $activeWarehouseId, $canHpp);
+                $stok = $r['stock'];
+                $status = $stok == 0 ? 'Kosong' : (($r['min_stock'] > 0 && $stok <= $r['min_stock']) ? 'Menipis' : 'Tersedia');
+                $xlsx->addRow([
+                    $r['sku'] ?? '',
+                    $r['barcode'],
+                    $r['name'],
+                    $r['category'],
+                    $r['brand'],
+                    (int) round($stok),
+                    (int) $r['min_stock'],
+                    isset($r['hpp']) ? round((float) $r['hpp']) : null,
+                    isset($r['het_price']) ? round((float) $r['het_price']) : null,
+                    round((float) $r['price']),
+                    round($stok * (float) $r['price']),
+                    $r['rack'],
+                    $status,
+                ]);
+            }
+        });
+
+        $path = $xlsx->finish();
+
+        return response()->download($path, $filenameBase . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
     /** Produk fisik + agregat stok/nilai per produk (satu join), dengan filter q (cari server) dan low=1. */
     private function stockReportQuery(Request $request, ?int $activeWarehouseId)
     {
