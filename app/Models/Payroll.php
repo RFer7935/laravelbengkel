@@ -14,6 +14,8 @@ class Payroll extends Model
     protected $fillable = [
         'employee_id',
         'period_month',
+        'period_start',
+        'period_end',
         'base_salary',
         'commission_amount',
         'kasbon_deduction',
@@ -39,6 +41,8 @@ class Payroll extends Model
         'pph21_amount' => 'decimal:2',
         'bonus' => 'decimal:2',
         'paid_at' => 'datetime',
+        'period_start' => 'date:Y-m-d',
+        'period_end' => 'date:Y-m-d',
         'meal_deduction' => 'decimal:2',
         'daily_breakdown' => 'array',
     ];
@@ -56,5 +60,10 @@ class Payroll extends Model
     public function debtInstallments(): HasMany
     {
         return $this->hasMany(DebtInstallment::class);
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
     }
 }

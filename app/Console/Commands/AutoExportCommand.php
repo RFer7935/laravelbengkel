@@ -298,13 +298,16 @@ class AutoExportCommand extends Command
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:I1');
 
-        $payrolls = Payroll::with('employee')->orderByDesc('period_month')->get();
+        $payrolls = Payroll::with('employee')->orderByDesc('paid_at')->orderByDesc('id')->get();
 
         $row = 2;
         foreach ($payrolls as $i => $p) {
+            $periode = ($p->period_start && $p->period_end && ($p->employee?->isHarian() || $p->daily_breakdown !== null))
+                ? $p->period_start->format('d/m/Y') . ' - ' . $p->period_end->format('d/m/Y')
+                : $p->period_month;
             $sheet->fromArray([
                 $i + 1,
-                $p->period_month,
+                $periode,
                 $p->employee?->name ?? '-',
                 $p->base_salary,
                 $p->commission_amount,

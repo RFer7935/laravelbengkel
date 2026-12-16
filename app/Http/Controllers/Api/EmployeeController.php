@@ -215,6 +215,7 @@ class EmployeeController extends Controller
             $lastPayroll = Payroll::where('employee_id', $emp->id)
                 ->where('status', 'paid')
                 ->latest('paid_at')
+                ->latest('id')
                 ->first();
 
             $lastKasbon = Kasbon::where('employee_id', $emp->id)
@@ -249,7 +250,10 @@ class EmployeeController extends Controller
                     'total'  => array_sum($attendances->toArray()),
                 ],
                 'last_payroll'      => $lastPayroll ? [
+                    'id'           => $lastPayroll->id,
                     'period_month' => $lastPayroll->period_month,
+                    'period_start' => $lastPayroll->period_start?->format('Y-m-d'),
+                    'period_end'   => $lastPayroll->period_end?->format('Y-m-d'),
                     'net_salary'   => (float) $lastPayroll->net_salary,
                     'paid_at'      => $lastPayroll->paid_at?->toIso8601String(),
                 ] : null,
@@ -280,15 +284,19 @@ class EmployeeController extends Controller
     public function timeline(Employee $employee): JsonResponse
     {
         $payrolls = Payroll::where('employee_id', $employee->id)
-            ->orderBy('period_month', 'desc')
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
             ->get()
             ->map(fn ($p) => [
-                'type'       => 'payroll',
-                'period'     => $p->period_month,
-                'amount'     => (float) $p->net_salary,
-                'status'     => $p->status,
-                'paid_at'    => $p->paid_at?->toIso8601String(),
-                'created_at' => $p->created_at->toIso8601String(),
+                'type'         => 'payroll',
+                'id'           => $p->id,
+                'period'       => $p->period_month,
+                'period_start' => $p->period_start?->format('Y-m-d'),
+                'period_end'   => $p->period_end?->format('Y-m-d'),
+                'amount'       => (float) $p->net_salary,
+                'status'       => $p->status,
+                'paid_at'      => $p->paid_at?->toIso8601String(),
+                'created_at'   => $p->created_at->toIso8601String(),
             ]);
 
         $kasbons = Kasbon::where('employee_id', $employee->id)

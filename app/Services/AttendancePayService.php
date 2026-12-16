@@ -25,16 +25,16 @@ class AttendancePayService
 
     public function __construct(protected PayrollJournalService $journal) {}
 
-    /** Absensi pegawai harian pada bulan yang gajinya sudah dibayar sudah masuk slip: tidak boleh berubah. */
-    public function assertEditable(Employee $emp, string $date): void
+    /** Absensi pegawai harian yang sudah masuk slip gaji (payroll_id != null) tidak boleh diubah atau dihapus. */
+    public function assertEditable(Employee $emp, string $date, ?Attendance $existing = null): void
     {
         if (! $emp->isHarian()) {
             return;
         }
-        $month = substr($date, 0, 7);
-        if (Payroll::where('employee_id', $emp->id)->where('period_month', $month)->where('status', 'paid')->exists()) {
+        $att = $existing ?? Attendance::where('employee_id', $emp->id)->whereDate('date', $date)->first();
+        if ($att && $att->payroll_id !== null) {
             throw ValidationException::withMessages(['date' => [
-                "Absensi {$emp->name} tanggal " . \App\Support\Tanggal::fmt($date) . " sudah masuk gaji bulan {$month} yang sudah dibayar, jadi tidak bisa diubah atau dihapus.",
+                "Absensi {$emp->name} tanggal " . \App\Support\Tanggal::fmt($date) . " sudah masuk slip gaji #{$att->payroll_id} yang sudah dibayar, jadi tidak bisa diubah atau dihapus.",
             ]]);
         }
     }
@@ -59,7 +59,7 @@ class AttendancePayService
                 return $old;
             }
 
-            $this->assertEditable($emp, $date);
+            $this->assertEditable($emp, $date, $old);
             $att = Attendance::updateOrCreate(['employee_id' => $emp->id, 'date' => $date], $new);
             $this->syncJournals($att);
 
@@ -69,7 +69,7 @@ class AttendancePayService
 
     public function delete(Attendance $att): void
     {
-        $this->assertEditable($att->employee, $att->date->format('Y-m-d'));
+        $this->assertEditable($att->employee, $att->date->format('Y-m-d'), $att);
 
         DB::transaction(function () use ($att) {
             $this->syncJournals($att, true);
@@ -133,6 +133,81 @@ class AttendancePayService
             ->whereDate('date', '<=', $start->copy()->endOfMonth()->toDateString())
             ->get();
 
+        return $this->summarizeRows($rows, $emp);
+    }
+
+    /**
+     * Rekap upah harian yang belum dibayar (payroll_id IS NULL) sampai $cutoffDate (inklusif, lintas bulan).
+     * Mengembalikan seluruh ID absensi unpaid <= $cutoffDate agar tertaut ke slip saat dibayar.
+     */
+    public function unpaidSummary(Employee $emp, string $cutoffDate): array
+    {
+        $allRows = Attendance::where('employee_id', $emp->id)
+            ->whereNull('payroll_id')
+            ->whereDate('date', '<=', $cutoffDate)
+            ->orderBy('date')
+            ->get();
+
+        $hadirRows = $allRows->where('status', 'Hadir')->values();
+        $s = $this->summarizeRows($hadirRows, $emp);
+        $firstDate = $hadirRows->first()?->date?->format('Y-m-d') ?? $allRows->first()?->date?->format('Y-m-d');
+        $lastDate = $hadirRows->last()?->date?->format('Y-m-d') ?? $allRows->last()?->date?->format('Y-m-d') ?? $cutoffDate;
+
+        return $s + [
+            'unpaid_hadir_days' => $hadirRows->count(),
+            'period_start'      => $firstDate,
+            'period_end'        => $lastDate,
+            'cutoff_date'       => $cutoffDate,
+            'attendance_ids'    => $allRows->pluck('id')->all(),
+        ];
+    }
+
+    /** Tautkan absensi lama yang sudah masuk payroll paid sebelum migrasi rolling cycle. */
+    public static function backfillLegacyPayrolls(): void
+    {
+        $payrolls = Payroll::where('status', 'paid')
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($payrolls as $p) {
+            if ($p->period_start !== null && $p->period_end !== null) {
+                continue;
+            }
+
+            $emp = Employee::withTrashed()->find($p->employee_id);
+            $monthStart = Carbon::parse($p->period_month . '-01')->startOfMonth()->toDateString();
+            $monthEnd = Carbon::parse($p->period_month . '-01')->endOfMonth()->toDateString();
+
+            if (($emp && $emp->isHarian()) || $p->daily_breakdown !== null) {
+                $cutoff = $p->paid_at
+                    ? min($monthEnd, Carbon::parse($p->paid_at)->toDateString())
+                    : $monthEnd;
+
+                Attendance::where('employee_id', $p->employee_id)
+                    ->whereNull('payroll_id')
+                    ->whereDate('date', '>=', $monthStart)
+                    ->whereDate('date', '<=', $cutoff)
+                    ->update(['payroll_id' => $p->id]);
+
+                $minDate = Attendance::where('payroll_id', $p->id)->min('date');
+                $maxDate = Attendance::where('payroll_id', $p->id)->max('date');
+
+                $p->update([
+                    'period_start' => $minDate ? substr((string) $minDate, 0, 10) : $monthStart,
+                    'period_end'   => $maxDate ? substr((string) $maxDate, 0, 10) : $cutoff,
+                ]);
+            } else {
+                $p->update([
+                    'period_start' => $monthStart,
+                    'period_end'   => $monthEnd,
+                ]);
+            }
+        }
+    }
+
+    private function summarizeRows($rows, Employee $emp): array
+    {
         $s = ['weekday_days' => 0, 'weekday_amount' => 0.0, 'sunday_rekap_days' => 0, 'sunday_rekap_amount' => 0.0,
             'sunday_tunai_days' => 0, 'sunday_tunai_amount' => 0.0, 'meal_days' => 0, 'meal_deduction' => 0.0];
 

@@ -169,9 +169,21 @@
                             </div>
 
                             <!-- Periode gaji (A1: boleh bulan lalu, mis. gaji September dibayar awal Oktober) -->
-                            <div>
+                            <div id="payroll-month-wrap">
                                 <label for="payroll-month" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Periode Gaji</label>
                                 <input type="month" id="payroll-month" onchange="loadPayrollStats()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            </div>
+
+                            <!-- Periode gaji harian: hitung hari masuk belum dibayar sejak gajian terakhir -->
+                            <div id="payroll-harian-wrap" class="hidden space-y-2.5">
+                                <div id="payroll-harian-info" class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[11px] text-slate-700 space-y-1">
+                                    <div>Gajian terakhir: <span class="font-bold">-</span></div>
+                                    <div>Rentang masuk terhitung: <span class="font-bold">-</span></div>
+                                </div>
+                                <div>
+                                    <label for="payroll-cutoff-date" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Hitung Absensi Sampai Tanggal</label>
+                                    <input type="date" id="payroll-cutoff-date" onchange="loadPayrollStats()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                </div>
                             </div>
 
                             <!-- Breakdown Card -->
@@ -457,7 +469,7 @@
             </div>
             <div class="px-8 py-6 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
                 <button onclick="closeSlipModal()" class="px-5 py-2 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer">Tutup</button>
-                <button onclick="printSlip(slipCtx.empId, slipCtx.month)" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-6 rounded-xl flex items-center gap-1.5 transition-all shadow-md text-xs cursor-pointer">
+                <button onclick="printSlip(slipCtx.empId, slipCtx.month, slipCtx.payrollId)" class="bg-[#006341] hover:bg-[#005034] text-white font-bold py-2 px-6 rounded-xl flex items-center gap-1.5 transition-all shadow-md text-xs cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096a42.415 42.415 0 0 0-10.56 0m10.56 0L17.66 18m0 0a2.25 2.25 0 0 1-2.25 2.25H8.59A2.25 2.25 0 0 1 6.34 18M12 9.75v3.75m0 0v3.75m0-3.75h3.75m-3.75 0H8.25" />
                     </svg>
@@ -693,6 +705,9 @@
                 opt.textContent = `${emp.name} (${emp.position})`;
                 select.appendChild(opt);
             });
+            if (selectedEmployee && employeesData[selectedEmployee]) {
+                select.value = String(selectedEmployee);
+            }
         }
 
         // ========== Copy selected rows (TSV) ==========
@@ -963,7 +978,10 @@
             }
         };
 
-        // ========== Periode Gaji (A1) ==========
+        // ========== Periode Gaji (A1 & Rolling Harian) ==========
+        function todayWibDate() {
+            return new Date(Date.now() + (7 * 60 * 60 * 1000)).toISOString().split('T')[0];
+        }
         function currentYearMonth() {
             const d = new Date();
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -973,19 +991,40 @@
             const v = input ? input.value : '';
             return /^\d{4}-\d{2}$/.test(v) ? v : currentYearMonth();
         }
-        // Slip yang sedang tampil di modal (bisa slip lama dari timeline) — tombol Cetak di modal memakai ini
-        var slipCtx = { empId: null, month: null };
-        function setSlipPeriod(month) {
+        function getPayrollCutoffDate() {
+            const input = document.getElementById('payroll-cutoff-date');
+            const v = input ? input.value : '';
+            return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayWibDate();
+        }
+        function selectedEmpIsHarian(empId = selectedEmployee) {
+            return employeesData[empId]?.salary_scheme === 'harian';
+        }
+        var lastPaidPayrollId = null;
+        // Slip yang sedang tampil di modal (bisa slip lama dari timeline) - tombol Cetak di modal memakai ini
+        var slipCtx = { empId: null, month: null, payrollId: null };
+        function setSlipPeriod(month, periodStart = null, periodEnd = null) {
             const el = document.getElementById('modal-slip-period');
             if (!el) return;
-            const [y, m] = String(month).split('-').map(Number);
+            if (periodStart && periodEnd) {
+                el.innerText = periodStart === periodEnd
+                    ? 'Periode: ' + fmtTanggal(periodStart)
+                    : 'Periode: ' + fmtTanggal(periodStart) + ' s.d. ' + fmtTanggal(periodEnd);
+                return;
+            }
+            const [y, m] = String(month || '').split('-').map(Number);
             el.innerText = 'Periode: ' + (y && m ? new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '-');
         }
         (function initPayrollMonth() {
             const input = document.getElementById('payroll-month');
-            if (!input) return;
-            input.value = currentYearMonth();
-            input.max = currentYearMonth();
+            if (input) {
+                input.value = currentYearMonth();
+                input.max = currentYearMonth();
+            }
+            const cutoff = document.getElementById('payroll-cutoff-date');
+            if (cutoff) {
+                cutoff.value = todayWibDate();
+                cutoff.max = todayWibDate();
+            }
         })();
 
         // ========== Bonus manual ==========
@@ -1009,13 +1048,22 @@
 window.loadPayrollStats = async function() {
             const empId = parseInt(document.getElementById('payroll-emp-select').value);
             const payBtn = document.getElementById('pay-btn');
+            const printBtn = document.getElementById('print-btn');
             selectedEmployee = empId;
             if (!empId) {
                 payBtn.disabled = true;
                 payBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('payroll-month-wrap').classList.remove('hidden');
+                document.getElementById('payroll-harian-wrap').classList.add('hidden');
+                lastPaidPayrollId = null;
                 return;
             }
+            const isHarian = selectedEmpIsHarian(empId);
+            document.getElementById('payroll-month-wrap').classList.toggle('hidden', isHarian);
+            document.getElementById('payroll-harian-wrap').classList.toggle('hidden', !isHarian);
+
             const month = getPayrollMonth();
+            const cutoff = getPayrollCutoffDate();
             // bonus terkunci dari pegawai/periode yang sudah dibayar: kosongkan sebelum hitung ulang
             const bi = document.getElementById('payroll-bonus');
             if (bi.disabled) { bi.disabled = false; bi.value = 0; }
@@ -1024,39 +1072,72 @@ window.loadPayrollStats = async function() {
                 const pph21Input = document.getElementById('pph21-amount');
                 const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
                 const pph21Param = pph21Val > 0 ? `&pph21_amount=${pph21Val}` : '';
+                const periodQuery = isHarian ? `cutoff_date=${encodeURIComponent(cutoff)}` : `month=${encodeURIComponent(month)}`;
 
-                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&month=${month}${pph21Param}${bonusParam()}`, { headers: csrfHeaders() });
+                const res = await fetch(`/api/payrolls/preview?employee_id=${empId}&${periodQuery}${pph21Param}${bonusParam()}`, { headers: csrfHeaders() });
                 if (!res.ok) throw new Error('Gagal pratinjau');
                 const data = await res.json();
                 document.getElementById('calc-base').innerText = formatRp(data.base_salary);
                 document.getElementById('calc-commission').innerText = formatRp(data.commission_amount);
-                 document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
-                 document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
-                 paintDaily('calc', data);
-                 // Show PPh 21 deduction row if amount present
-                 const pph21Row = document.getElementById('pph21-deduction-row');
-                 const pph21Cell = document.getElementById('calc-pph21');
-                 if (data.pph21_amount > 0) {
-                     pph21Cell.innerText = `-${formatRp(data.pph21_amount)}`;
-                     pph21Row.classList.remove('hidden');
-                 } else {
-                     pph21Row.classList.add('hidden');
-                 }
+                document.getElementById('calc-kasbon').innerText = data.kasbon_deduction > 0 ? `-${formatRp(data.kasbon_deduction)}` : "Rp 0";
+                document.getElementById('calc-debt').innerText = data.debt_deduction > 0 ? `-${formatRp(data.debt_deduction)}` : "Rp 0";
+                paintDaily('calc', data);
+                // Show PPh 21 deduction row if amount present
+                const pph21Row = document.getElementById('pph21-deduction-row');
+                const pph21Cell = document.getElementById('calc-pph21');
+                if (data.pph21_amount > 0) {
+                    pph21Cell.innerText = `-${formatRp(data.pph21_amount)}`;
+                    pph21Row.classList.remove('hidden');
+                } else {
+                    pph21Row.classList.add('hidden');
+                }
                 document.getElementById('calc-net').innerText = formatRp(data.net_salary);
-                 const bonusInput = document.getElementById('payroll-bonus');
-                 bonusInput.disabled = !!data.already_paid;
-                 if (data.already_paid) bonusInput.value = data.bonus || 0;
-                  // already_paid di-set oleh API preview; Bayar Gaji dimatikan, Cetak Slip tetap aktif
-                  const alreadyPaid = !!data.already_paid;
-                  payBtn.disabled = alreadyPaid;
-                  payBtn.classList.toggle('opacity-50', alreadyPaid);
-                  payBtn.classList.toggle('cursor-not-allowed', alreadyPaid);
-                  payBtn.classList.toggle('cursor-pointer', !alreadyPaid);
-                  document.getElementById('pay-btn-text').innerText = alreadyPaid ? 'Gaji periode ini sudah dibayar' : 'Bayar Gaji (' + month + ')';
-                 const printBtn = document.getElementById('print-btn');
-                 printBtn.disabled = false;
-                 printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                 printBtn.classList.add('cursor-pointer');
+
+                const bonusInput = document.getElementById('payroll-bonus');
+                if (isHarian) {
+                    const last = data.last_payroll;
+                    lastPaidPayrollId = last?.id || null;
+                    const lastText = last ? `${fmtTanggal(last.paid_at || last.period_end)} (${formatRp(last.net_salary)})` : 'Belum pernah gajian';
+                    const unpaidDays = data.daily_breakdown?.unpaid_hadir_days || 0;
+                    const rangeText = (data.period_start && data.period_end && unpaidDays > 0)
+                        ? `${fmtTanggal(data.period_start)} s.d. ${fmtTanggal(data.period_end)} (${unpaidDays} hari hadir)`
+                        : 'Belum ada absensi masuk sejak gajian terakhir';
+                    document.getElementById('payroll-harian-info').innerHTML =
+                        `<div>Gajian terakhir: <span class="font-bold text-slate-800">${escapeHtml(lastText)}</span></div>` +
+                        `<div>Rentang masuk: <span class="font-bold text-emerald-700">${escapeHtml(rangeText)}</span></div>`;
+
+                    bonusInput.disabled = false;
+                    const canPay = !!data.has_unpaid_work;
+                    payBtn.disabled = !canPay;
+                    payBtn.classList.toggle('opacity-50', !canPay);
+                    payBtn.classList.toggle('cursor-not-allowed', !canPay);
+                    payBtn.classList.toggle('cursor-pointer', canPay);
+                    document.getElementById('pay-btn-text').innerText = canPay
+                        ? `Bayar Gaji s.d. ${fmtTanggal(cutoff)}`
+                        : 'Belum ada hari masuk untuk dibayar';
+
+                    const canPrintLast = !!lastPaidPayrollId;
+                    printBtn.disabled = !canPrintLast;
+                    printBtn.classList.toggle('opacity-50', !canPrintLast);
+                    printBtn.classList.toggle('cursor-not-allowed', !canPrintLast);
+                    printBtn.classList.toggle('cursor-pointer', canPrintLast);
+                    document.getElementById('print-btn-text').innerText = canPrintLast ? 'Cetak Slip Terakhir' : 'Cetak Slip';
+                } else {
+                    lastPaidPayrollId = data.payroll_id || null;
+                    bonusInput.disabled = !!data.already_paid;
+                    if (data.already_paid) bonusInput.value = data.bonus || 0;
+                    // already_paid di-set oleh API preview; Bayar Gaji dimatikan, Cetak Slip tetap aktif
+                    const alreadyPaid = !!data.already_paid;
+                    payBtn.disabled = alreadyPaid;
+                    payBtn.classList.toggle('opacity-50', alreadyPaid);
+                    payBtn.classList.toggle('cursor-not-allowed', alreadyPaid);
+                    payBtn.classList.toggle('cursor-pointer', !alreadyPaid);
+                    document.getElementById('pay-btn-text').innerText = alreadyPaid ? 'Gaji periode ini sudah dibayar' : 'Bayar Gaji (' + month + ')';
+                    printBtn.disabled = false;
+                    printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    printBtn.classList.add('cursor-pointer');
+                    document.getElementById('print-btn-text').innerText = 'Cetak Slip';
+                }
             } catch (err) {
                 showToast('Gagal hitung: ' + err.message);
             }
@@ -1109,9 +1190,13 @@ window.loadPayrollStats = async function() {
             let html = '<div class="space-y-3">';
             timeline.forEach(item => {
                 if (item.type === 'payroll') {
-                    const canReprint = item.status === 'paid' && /^\d{4}-\d{2}$/.test(String(item.period || ''));
+                    const hasId = !!item.id;
+                    const canReprint = item.status === 'paid' && (hasId || /^\d{4}-\d{2}$/.test(String(item.period || '')));
+                    const periodLabel = (item.period_start && item.period_end)
+                        ? `${fmtTanggal(item.period_start)} s.d. ${fmtTanggal(item.period_end)}`
+                        : item.period;
                     const clickAttr = canReprint
-                        ? `role="button" tabindex="0" title="Klik untuk cetak ulang slip ${item.period}" onclick="reprintPayrollSlip(${parseInt(empId)}, '${item.period}')" onkeydown="if(event.key==='Enter'){reprintPayrollSlip(${parseInt(empId)}, '${item.period}')}"`
+                        ? `role="button" tabindex="0" title="Klik untuk cetak ulang slip ${escapeHtml(periodLabel)}" onclick="reprintPayrollSlip(${parseInt(empId)}, '${item.period}', ${hasId ? parseInt(item.id) : 'null'})" onkeydown="if(event.key==='Enter'){reprintPayrollSlip(${parseInt(empId)}, '${item.period}', ${hasId ? parseInt(item.id) : 'null'})}"`
                         : '';
                     html += `
                         <div ${clickAttr} class="flex items-center gap-4 p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl ${canReprint ? 'cursor-pointer hover:bg-indigo-100/60 transition-colors' : ''}">
@@ -1119,7 +1204,7 @@ window.loadPayrollStats = async function() {
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
                             </div>
                             <div class="flex-1">
-                                <div class="text-xs font-bold text-slate-700">Penggajian — ${item.period}</div>
+                                <div class="text-xs font-bold text-slate-700">Penggajian - ${escapeHtml(periodLabel)}</div>
                                 <div class="text-[10px] text-slate-400">${item.status === 'paid' ? 'Lunas' : 'Draft'} • ${fmtTanggal(item.paid_at)}${canReprint ? ' • <span class="text-indigo-600 font-semibold">Cetak ulang slip</span>' : ''}</div>
                             </div>
                             <div class="text-right">
@@ -1233,21 +1318,23 @@ window.openSlipModal = async function() {
             document.getElementById('slip-modal').classList.add('hidden');
         };
 
-        // ========== Bayar Gaji (confirm → POST) ==========
+        // ========== Bayar Gaji (confirm -> POST) ==========
         window.paySalary = async function() {
             if (!selectedEmployee) return;
+            const isHarian = selectedEmpIsHarian(selectedEmployee);
             const month = getPayrollMonth();
-            const yearMonth = month.replace('-', '');
-            setSlipPeriod(month);
-            slipCtx = { empId: selectedEmployee, month };
+            const cutoff = getPayrollCutoffDate();
 
             // K95h: pilih entitas pembayar (default ABC); saldo kas ditampilkan sebagai peringatan, tidak memblokir
             let payerList = [];
             try { payerList = await (await fetch('/api/entities/bookable?payer=1', { headers: csrfHeaders() })).json(); } catch (e) { payerList = []; }
             const abcPayer = payerList.find(e => e.code === 'ABC');
+            const confirmMsg = isHarian
+                ? `Gaji pegawai harian s.d. ${fmtTanggal(cutoff)} akan dibayarkan dan tidak dapat dibatalkan.`
+                : `Gaji pegawai periode ${month} akan dibayarkan dan tidak dapat dibatalkan.`;
             const pick = await Swal.fire({
                 title: 'Bayar Gaji?',
-                text: 'Gaji pegawai periode ' + month + ' akan dibayarkan dan tidak dapat dibatalkan.',
+                text: confirmMsg,
                 icon: 'warning',
                 input: 'select',
                 inputOptions: Object.fromEntries(payerList.map(e => [e.id, e.label + ' (kas Rp ' + Math.round(e.cash).toLocaleString('id-ID') + ')'])),
@@ -1265,22 +1352,29 @@ window.openSlipModal = async function() {
                 const pph21Switch = document.getElementById('pph21-switch');
                 const pph21Input = document.getElementById('pph21-amount');
                 const pph21Val = pph21Switch.checked && pph21Input.value ? parseFloat(pph21Input.value) : 0;
-                const body = { employee_id: selectedEmployee, month };
+                const body = isHarian
+                    ? { employee_id: selectedEmployee, cutoff_date: cutoff }
+                    : { employee_id: selectedEmployee, month };
                 if (pph21Val > 0) body.pph21_amount = pph21Val;
                 if (getBonusValue() > 0) body.bonus = getBonusValue();
                 if (payerEntityId) body.payer_entity_id = payerEntityId;
 
                 const res = await fetch('/api/payrolls', {
-                     method: 'POST',
-                     headers: csrfHeaders(),
-                     body: JSON.stringify(body)
-                 });
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: JSON.stringify(body)
+                });
                 const resp = await res.json();
                 if (!res.ok) {
                     throw new Error(resp.message || 'Gagal bayar gaji');
                 }
                 const payroll = resp.data;
+                const yearMonth = String(payroll.period_month || month).replace('-', '');
                 const id = String(payroll.id).padStart(3, '0');
+                lastPaidPayrollId = payroll.id;
+                slipCtx = { empId: selectedEmployee, month: payroll.period_month || month, payrollId: payroll.id };
+                setSlipPeriod(payroll.period_month || month, isHarian ? payroll.period_start : null, isHarian ? payroll.period_end : null);
+
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                 document.getElementById('modal-slip-date').innerText = `Tanggal: ${fmtTanggal(payroll.paid_at)}`;
                 // Populate modal breakdown from payroll
@@ -1307,36 +1401,43 @@ window.openSlipModal = async function() {
                 }
                 document.getElementById('slip-modal').classList.remove('hidden');
 
-                document.getElementById('pay-btn').disabled = true;
-                document.getElementById('pay-btn').classList.add('opacity-50', 'cursor-not-allowed');
-                document.getElementById('print-btn').disabled = false;
-                document.getElementById('print-btn').classList.remove('opacity-50', 'cursor-not-allowed');
-                document.getElementById('print-btn').classList.add('cursor-pointer');
-                document.getElementById('pay-btn-text').innerText = 'Sudah Dibayar (' + month + ')';
                 showToast('Gaji berhasil dibayarkan! Silakan cetak slip.');
                 if (resp.warning) Swal.fire({ icon: 'warning', title: 'Perhatian', text: resp.warning });
+                loadSummary(currentPeriod);
+                loadAttendanceCalendar();
+                loadPayrollStats();
             } catch (err) {
                 showToast('Gagal bayar: ' + err.message);
             }
         };
 
-        // ========== Print Slip (works for already-paid months — loads saved payroll) ==========
-        // empIdArg/monthArg dipakai untuk cetak ulang dari timeline; tombol "Cetak Slip" memakai pilihan form.
-        window.printSlip = async function(empIdArg, monthArg) {
+        // ========== Print Slip (works for already-paid months & rolling harian slips) ==========
+        // empIdArg/monthArg/payrollIdArg dipakai untuk cetak ulang dari timeline atau modal; tombol "Cetak Slip" memakai pilihan form.
+        window.printSlip = async function(empIdArg, monthArg, payrollIdArg = null) {
             const empId = empIdArg || selectedEmployee;
             if (!empId) return;
             const month = monthArg || getPayrollMonth();
-            const yearMonth = month.replace('-', '');
+            const targetPayrollId = payrollIdArg ?? (selectedEmpIsHarian(empId) ? lastPaidPayrollId : null);
 
             try {
-                // Load saved payroll to populate modal
-                const existingRes = await fetch(`/api/payrolls?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
-                if (!existingRes.ok) {
-                    showToast('Gagal memuat data payroll.');
-                    return;
+                let existing = null;
+                if (targetPayrollId) {
+                    const oneRes = await fetch(`/api/payrolls/${targetPayrollId}`, { headers: csrfHeaders() });
+                    if (!oneRes.ok) {
+                        showToast('Gagal memuat data payroll.');
+                        return;
+                    }
+                    existing = await oneRes.json();
+                } else {
+                    const existingRes = await fetch(`/api/payrolls?employee_id=${empId}&month=${month}`, { headers: csrfHeaders() });
+                    if (!existingRes.ok) {
+                        showToast('Gagal memuat data payroll.');
+                        return;
+                    }
+                    const existingData = await existingRes.json();
+                    existing = existingData.find(p => p.period_month === month);
                 }
-                const existingData = await existingRes.json();
-                const existing = existingData.find(p => p.period_month === month);
+
                 if (!existing) {
                     showToast('Payroll tidak ditemukan.');
                     return;
@@ -1348,11 +1449,16 @@ window.openSlipModal = async function() {
 
                 // Populate modal from saved payroll
                 const payroll = existing;
+                const slipMonth = payroll.period_month || month;
+                const yearMonth = String(slipMonth).replace('-', '');
                 const id = String(payroll.id).padStart(3, '0');
+                const isDailySlip = payroll.employee?.salary_scheme === 'harian' || !!payroll.daily_breakdown;
+
                 document.getElementById('modal-slip-number').innerText = `No. Slip: SLP/${yearMonth}/${id}`;
                 document.getElementById('modal-slip-date').innerText = `Tanggal: ${fmtTanggal(payroll.paid_at || payroll.created_at)}`;
-                setSlipPeriod(month);
-                slipCtx = { empId, month };
+                setSlipPeriod(slipMonth, isDailySlip ? payroll.period_start : null, isDailySlip ? payroll.period_end : null);
+                slipCtx = { empId, month: slipMonth, payrollId: payroll.id };
+
                 document.getElementById('modal-base-salary').innerText = formatRp(payroll.base_salary);
                 document.getElementById('modal-commission').innerText = formatRp(payroll.commission_amount);
                 document.getElementById('modal-kasbon').innerText = payroll.kasbon_deduction > 0 ? `-${formatRp(payroll.kasbon_deduction)}` : "Rp 0";
@@ -1386,9 +1492,9 @@ window.openSlipModal = async function() {
         };
 
         // Cetak ulang slip lama dari baris penggajian di timeline (angka tersimpan di payroll, bukan hitung ulang)
-        window.reprintPayrollSlip = async function(empId, month) {
+        window.reprintPayrollSlip = async function(empId, month, payrollId = null) {
             if (typeof window.closeTimeline === 'function') window.closeTimeline();
-            await window.printSlip(empId, month);
+            await window.printSlip(empId, month, payrollId);
         };
 
         async function doPaySalary(empId, month) {
@@ -1811,22 +1917,27 @@ window.openSlipModal = async function() {
             if (!emp) return;
             const rec = attendanceMapCache[dateStr];
             const harian = emp.salary_scheme === 'harian';
+            const locked = harian && !!(rec && rec.payroll_id);
             const sunday = new Date(dateStr + 'T00:00:00').getDay() === 0;
             const f = 'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 mt-1';
+            const lockNote = locked
+                ? `<div class="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 font-semibold">Absensi tanggal ini sudah masuk Slip Gaji #${rec.payroll_id} dan terkunci (tidak dapat diubah atau dihapus).</div>`
+                : '';
             const r = await Swal.fire({
                 title: escapeHtml(emp.name) + ' - ' + fmtTanggal(dateStr),
-                html: `<div class="text-left space-y-3 text-xs">
+                html: `<div class="text-left space-y-3 text-xs">${lockNote}
                     <label class="block font-semibold text-slate-500">Status
-                        <select id="sw-att-status" class="${f}">${['Hadir', 'Izin', 'Sakit', 'Alfa'].map(x => `<option>${x}</option>`).join('')}</select></label>
-                    ${harian ? `<label id="sw-att-meal-wrap" class="flex items-center gap-2 font-semibold text-slate-600"><input type="checkbox" id="sw-att-meal"> Ambil uang makan (${formatRp(emp.meal_allowance)}, dipotong saat gajian)</label>` : ''}
+                        <select id="sw-att-status" class="${f}" ${locked ? 'disabled' : ''}>${['Hadir', 'Izin', 'Sakit', 'Alfa'].map(x => `<option>${x}</option>`).join('')}</select></label>
+                    ${harian ? `<label id="sw-att-meal-wrap" class="flex items-center gap-2 font-semibold text-slate-600"><input type="checkbox" id="sw-att-meal" ${locked ? 'disabled' : ''}> Ambil uang makan (${formatRp(emp.meal_allowance)}, dipotong saat gajian)</label>` : ''}
                     ${harian && sunday ? `<label id="sw-att-sun-wrap" class="block font-semibold text-slate-500">Gaji Minggu
-                        <select id="sw-att-sun" class="${f}"><option value="rekap">Masuk rekap (dibayar saat gajian)</option><option value="tunai">Dibayar tunai hari ini</option></select></label>` : ''}
+                        <select id="sw-att-sun" class="${f}" ${locked ? 'disabled' : ''}><option value="rekap">Masuk rekap (dibayar saat gajian)</option><option value="tunai">Dibayar tunai hari ini</option></select></label>` : ''}
                 </div>`,
+                showConfirmButton: !locked,
                 showCancelButton: true,
-                showDenyButton: !!rec,
+                showDenyButton: !!rec && !locked,
                 denyButtonText: 'Hapus Absensi',
                 confirmButtonText: 'Simpan',
-                cancelButtonText: 'Batal',
+                cancelButtonText: locked ? 'Tutup' : 'Batal',
                 confirmButtonColor: '#12A26A',
                 didOpen: () => {
                     const st = document.getElementById('sw-att-status');

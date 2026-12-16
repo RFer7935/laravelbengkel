@@ -22,6 +22,7 @@ class Attendance extends Model
         'meal_taken',
         'meal_amount',
         'sunday_pay_mode',
+        'payroll_id',
     ];
 
     protected $casts = [
@@ -43,5 +44,10 @@ class Attendance extends Model
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function payroll(): BelongsTo
+    {
+        return $this->belongsTo(Payroll::class);
     }
 }

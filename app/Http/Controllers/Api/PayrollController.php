@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\Debt;
 use App\Models\Employee;
 use App\Models\Kasbon;
@@ -15,7 +16,9 @@ use App\Exceptions\JournalException;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PayrollController extends Controller
 {
@@ -41,7 +44,7 @@ class PayrollController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        return response()->json($query->orderBy('created_at', 'desc')->get());
+        return response()->json($query->orderBy('created_at', 'desc')->orderBy('id', 'desc')->get());
     }
 
     public function show(Payroll $payroll): JsonResponse
@@ -49,16 +52,86 @@ class PayrollController extends Controller
         return response()->json($payroll->load('employee'));
     }
 
-    /**
-     * Komponen payroll: komisi bulan itu, kasbon approved (belum pernah dibayar),
-     * cicilan hutang jatuh tempo bulan itu. Dipakai preview() + store().
-     * Kasbon 'paid' = sudah dipotong di payroll sebelumnya — tidak dipotong ulang.
-     * ponytail: kasbon tanpa kolom periode — semua approved terpotong sekaligus di payroll ini;
-     * cicilan kasbon per bulan: tambah kolom payroll_id di kasbons + whereNull('payroll_id')
-     */
-    private function calculateComponents(Employee $employee, string $month): array
+    private function validatePayrollRequest(Request $request): array
     {
-        $commissionTotal = $this->commissionService->forMonth($employee, $month);
+        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
+        \App\Services\ModalAwalService::takeWarning();
+        $validated = $request->validate([
+            'employee_id'     => 'required|exists:employees,id',
+            'month'           => 'nullable|date_format:Y-m',
+            'cutoff_date'     => 'nullable|date|date_format:Y-m-d',
+            'pph21_amount'    => 'nullable|numeric|min:0',
+            'bonus'           => 'nullable|numeric|min:0',
+            'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
+            'payer_auto_pool' => 'nullable|boolean',
+        ]);
+
+        $employee = Employee::findOrFail($validated['employee_id']);
+        if (! $employee->isHarian() && empty($validated['month'])) {
+            throw ValidationException::withMessages([
+                'month' => ['Periode bulan wajib diisi untuk pegawai bulanan.'],
+            ]);
+        }
+
+        return [$validated, $employee];
+    }
+
+    private function resolveHarianCutoff(array $validated): string
+    {
+        if (! empty($validated['cutoff_date'])) {
+            return $validated['cutoff_date'];
+        }
+        if (! empty($validated['month'])) {
+            return Carbon::parse($validated['month'] . '-01')->endOfMonth()->toDateString();
+        }
+
+        return Carbon::today()->toDateString();
+    }
+
+    private function lastPaidPayroll(Employee $employee): ?Payroll
+    {
+        return Payroll::where('employee_id', $employee->id)
+            ->where('status', 'paid')
+            ->latest('paid_at')
+            ->latest('id')
+            ->first();
+    }
+
+    private function rollingCommissionAfter(?Payroll $lastPaid): ?Carbon
+    {
+        if (! $lastPaid) {
+            return null;
+        }
+        if ($lastPaid->period_end && $lastPaid->paid_at) {
+            $endOfPeriod = $lastPaid->period_end->copy()->endOfDay();
+
+            return $lastPaid->paid_at->lt($endOfPeriod) ? $lastPaid->paid_at->copy() : $endOfPeriod;
+        }
+        if ($lastPaid->period_end) {
+            return $lastPaid->period_end->copy()->endOfDay();
+        }
+
+        return $lastPaid->paid_at?->copy();
+    }
+
+    /**
+     * Komponen payroll: komisi, kasbon approved (belum pernah dibayar),
+     * cicilan hutang jatuh tempo, serta rekap upah harian unpaid untuk skema harian.
+     */
+    private function calculateComponents(Employee $employee, string $month, ?string $cutoffDate = null, ?Payroll $lastPaid = null): array
+    {
+        $daily = null;
+        if ($employee->isHarian()) {
+            $cutoff = $cutoffDate ?? Carbon::parse($month . '-01')->endOfMonth()->toDateString();
+            $daily = $this->attendancePay->unpaidSummary($employee, $cutoff);
+            $afterAt = $this->rollingCommissionAfter($lastPaid);
+            $upToAt = Carbon::parse($cutoff)->endOfDay();
+            $commissionTotal = $this->commissionService->forRollingPeriod($employee, $afterAt, $upToAt);
+            $periodMonth = substr($daily['period_end'] ?? $cutoff, 0, 7);
+        } else {
+            $commissionTotal = $this->commissionService->forMonth($employee, $month);
+            $periodMonth = $month;
+        }
 
         $kasbonTotal = Kasbon::where('employee_id', $employee->id)
             ->where('status', 'approved')
@@ -66,8 +139,8 @@ class PayrollController extends Controller
 
         $debtDeduction = 0;
         $activeDebts = $employee->debts()->where('status', 'active')->get();
-        $monthNum = substr($month, 5, 2);
-        $year = substr($month, 0, 4);
+        $monthNum = substr($periodMonth, 5, 2);
+        $year = substr($periodMonth, 0, 4);
         foreach ($activeDebts as $debt) {
             $pendingInstallment = $debt->installments()
                 ->whereMonth('due_date', $monthNum)
@@ -80,35 +153,63 @@ class PayrollController extends Controller
             }
         }
 
-        // K105d: pegawai harian: gaji pokok = upah hari hadir bulan itu, uang makan yang diambil dipotong. Bulanan: null.
-        $daily = $employee->isHarian() ? $this->attendancePay->monthSummary($employee, $month) : null;
-
-        return [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily];
+        return [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily, $periodMonth];
     }
 
     /**
-     * Calculate payroll preview for an employee in a given month.
+     * Calculate payroll preview for an employee.
      *
-     * If a saved payroll (status = 'paid') already exists for this employee+period,
-     * the preview returns the SAVED values instead of recomputing, plus
-     * `already_paid: true`.
+     * Bulanan: returns saved values + `already_paid: true` if paid payroll exists for `month`.
+     * Harian: calculates unpaid attendances/commissions since last payroll up to `cutoff_date`.
      */
     public function preview(Request $request): JsonResponse
     {
-        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
-        \App\Services\ModalAwalService::takeWarning();
-        $validated = $request->validate([
-            'employee_id'  => 'required|exists:employees,id',
-            'month'        => 'required|date_format:Y-m',
-            'pph21_amount' => 'nullable|numeric|min:0',
-            'bonus'        => 'nullable|numeric|min:0',
-            'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
-            'payer_auto_pool' => 'nullable|boolean',
-        ]);
+        [$validated, $employee] = $this->validatePayrollRequest($request);
 
-        $employee = Employee::findOrFail($validated['employee_id']);
+        $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
+        $bonus = (float) ($validated['bonus'] ?? 0);
+
+        if ($employee->isHarian()) {
+            $cutoffDate = $this->resolveHarianCutoff($validated);
+            $lastPaid = $this->lastPaidPayroll($employee);
+            [$commissionTotal, $kasbonTotal, $debtDeduction, , , , $daily, $periodMonth] =
+                $this->calculateComponents($employee, substr($cutoffDate, 0, 7), $cutoffDate, $lastPaid);
+
+            $hasUnpaidWork = ($daily['unpaid_hadir_days'] > 0) || ($commissionTotal > 0) || ($bonus > 0);
+            $cleanDaily = Arr::except($daily, ['attendance_ids']);
+            $baseSalary = (float) $daily['gross'];
+            $mealDeduction = (float) ($daily['meal_deduction'] ?? 0);
+            $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $mealDeduction - $pph21Amount;
+
+            return response()->json([
+                'employee'          => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent', 'salary_scheme']),
+                'period_month'      => $periodMonth,
+                'period_start'      => $daily['period_start'],
+                'period_end'        => $daily['period_end'],
+                'cutoff_date'       => $cutoffDate,
+                'has_unpaid_work'   => $hasUnpaidWork,
+                'base_salary'       => $baseSalary,
+                'commission_amount' => (float) $commissionTotal,
+                'kasbon_deduction'  => (float) $kasbonTotal,
+                'debt_deduction'    => (float) $debtDeduction,
+                'meal_deduction'    => $mealDeduction,
+                'daily_breakdown'   => $cleanDaily,
+                'pph21_amount'      => $pph21Amount,
+                'bonus'             => $bonus,
+                'net_salary'        => max(0, (float) $netSalary),
+                'already_paid'      => false,
+                'last_payroll'      => $lastPaid ? [
+                    'id'           => $lastPaid->id,
+                    'period_month' => $lastPaid->period_month,
+                    'period_start' => $lastPaid->period_start?->format('Y-m-d'),
+                    'period_end'   => $lastPaid->period_end?->format('Y-m-d'),
+                    'paid_at'      => $lastPaid->paid_at?->toIso8601String(),
+                    'net_salary'   => (float) $lastPaid->net_salary,
+                ] : null,
+            ]);
+        }
+
         $month = $validated['month'];
-
         $existing = Payroll::where('employee_id', $employee->id)
             ->where('period_month', $month)
             ->where('status', 'paid')
@@ -118,6 +219,8 @@ class PayrollController extends Controller
             return response()->json([
                 'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent', 'salary_scheme']),
                 'period_month'       => $month,
+                'period_start'       => $existing->period_start?->format('Y-m-d'),
+                'period_end'         => $existing->period_end?->format('Y-m-d'),
                 'base_salary'        => (float) $existing->base_salary,
                 'commission_amount'  => (float) $existing->commission_amount,
                 'kasbon_deduction'   => (float) $existing->kasbon_deduction,
@@ -133,15 +236,10 @@ class PayrollController extends Controller
             ]);
         }
 
-        [$commissionTotal, $kasbonTotal, $debtDeduction, , , , $daily] = $this->calculateComponents($employee, $month);
+        [$commissionTotal, $kasbonTotal, $debtDeduction] = $this->calculateComponents($employee, $month);
 
-        $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
-
-        $bonus = (float) ($validated['bonus'] ?? 0);
-
-        $baseSalary = $daily ? $daily['gross'] : (float) $employee->base_salary;
-        $mealDeduction = (float) ($daily['meal_deduction'] ?? 0);
-        $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $mealDeduction - $pph21Amount;
+        $baseSalary = (float) $employee->base_salary;
+        $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $pph21Amount;
 
         return response()->json([
             'employee'           => $employee->only(['id', 'name', 'position', 'base_salary', 'commission_percent', 'salary_scheme']),
@@ -150,8 +248,8 @@ class PayrollController extends Controller
             'commission_amount'  => (float) $commissionTotal,
             'kasbon_deduction'   => (float) $kasbonTotal,
             'debt_deduction'     => (float) $debtDeduction,
-            'meal_deduction'     => $mealDeduction,
-            'daily_breakdown'    => $daily,
+            'meal_deduction'     => 0.0,
+            'daily_breakdown'    => null,
             'pph21_amount'       => $pph21Amount,
             'bonus'              => $bonus,
             'net_salary'         => max(0, (float) $netSalary),
@@ -164,44 +262,65 @@ class PayrollController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        \App\Services\ModalAwalService::normalizePayer($request); // K97a: "auto" = Modal Awal otomatis
-        \App\Services\ModalAwalService::takeWarning();
-        $validated = $request->validate([
-            'employee_id'  => 'required|exists:employees,id',
-            'month'        => 'required|date_format:Y-m',
-            'pph21_amount' => 'nullable|numeric|min:0',
-            'bonus'        => 'nullable|numeric|min:0',
-            'payer_entity_id' => 'nullable|integer|exists:entities,id', // K95h: dibayar dari (default ABC)
-            'payer_auto_pool' => 'nullable|boolean',
-        ]);
+        [$validated, $employee] = $this->validatePayrollRequest($request);
 
-        $employee = Employee::findOrFail($validated['employee_id']);
-        $month = $validated['month'];
+        $isHarian = $employee->isHarian();
+        $cutoffDate = $isHarian ? $this->resolveHarianCutoff($validated) : null;
+        $month = $isHarian ? substr($cutoffDate, 0, 7) : $validated['month'];
 
-        // Check if already exists
-        $existing = Payroll::where('employee_id', $employee->id)
-            ->where('period_month', $month)
-            ->first();
+        if (! $isHarian) {
+            $existing = Payroll::where('employee_id', $employee->id)
+                ->where('period_month', $month)
+                ->first();
 
-        if ($existing && $existing->status === 'paid') {
-            return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
+            if ($existing && $existing->status === 'paid') {
+                return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
+            }
         }
 
-        // K105d: pegawai nonaktif masih boleh digaji untuk bulan berjalan/lalu (gaji terakhir), tidak untuk bulan depan.
-        if (! $employee->is_active && $month > now()->format('Y-m')) {
-            return response()->json(['message' => "{$employee->name} sudah dinonaktifkan, gaji bulan depan tidak bisa dibuat."], 422);
+        // K105d: pegawai nonaktif masih boleh digaji untuk periode berjalan/lalu (gaji terakhir), tidak untuk masa depan.
+        if (! $employee->is_active) {
+            if ($isHarian && $cutoffDate > now()->toDateString()) {
+                return response()->json(['message' => "{$employee->name} sudah dinonaktifkan, gaji untuk tanggal ke depan tidak bisa dibuat."], 422);
+            }
+            if (! $isHarian && $month > now()->format('Y-m')) {
+                return response()->json(['message' => "{$employee->name} sudah dinonaktifkan, gaji bulan depan tidak bisa dibuat."], 422);
+            }
         }
 
         try {
-            return DB::transaction(function () use ($employee, $month, $existing, $validated) {
-                [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily] =
-                    $this->calculateComponents($employee, $month);
+            return DB::transaction(function () use ($employee, $isHarian, $month, $cutoffDate, $validated) {
+                $employee = Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
+
+                $existing = null;
+                $lastPaid = null;
+                if ($isHarian) {
+                    $lastPaid = $this->lastPaidPayroll($employee);
+                } else {
+                    $existing = Payroll::where('employee_id', $employee->id)
+                        ->where('period_month', $month)
+                        ->first();
+                    if ($existing && $existing->status === 'paid') {
+                        return response()->json(['message' => 'Payroll bulan ini sudah dibayar.', 'data' => $existing->load('employee')], 409);
+                    }
+                }
+
+                [$commissionTotal, $kasbonTotal, $debtDeduction, $activeDebts, $monthNum, $year, $daily, $periodMonth] =
+                    $this->calculateComponents($employee, $month, $cutoffDate, $lastPaid);
 
                 $pph21Amount = (float) ($validated['pph21_amount'] ?? 0);
-
                 $bonus = (float) ($validated['bonus'] ?? 0);
 
-                $baseSalary = $daily ? $daily['gross'] : $employee->base_salary;
+                if ($isHarian) {
+                    $hasUnpaidWork = ($daily['unpaid_hadir_days'] > 0) || ($commissionTotal > 0) || ($bonus > 0);
+                    if (! $hasUnpaidWork) {
+                        return response()->json([
+                            'message' => 'Belum ada absensi masuk yang belum dibayar sampai tanggal ' . \App\Support\Tanggal::fmt($cutoffDate) . '.',
+                        ], 422);
+                    }
+                }
+
+                $baseSalary = $daily ? $daily['gross'] : (float) $employee->base_salary;
                 $mealDeduction = (float) ($daily['meal_deduction'] ?? 0);
                 $netSalary = $baseSalary + $commissionTotal + $bonus - $kasbonTotal - $debtDeduction - $mealDeduction - $pph21Amount;
 
@@ -212,16 +331,29 @@ class PayrollController extends Controller
                     ], 422);
                 }
 
+                $attendanceIds = $daily['attendance_ids'] ?? [];
+                $cleanDaily = $daily ? Arr::except($daily, ['attendance_ids']) : null;
+
+                if ($isHarian) {
+                    $periodEnd = $daily['period_end'] ?? $cutoffDate;
+                    $periodStart = $daily['period_start'] ?? $periodEnd;
+                } else {
+                    $periodStart = Carbon::parse($month . '-01')->startOfMonth()->toDateString();
+                    $periodEnd = Carbon::parse($month . '-01')->endOfMonth()->toDateString();
+                }
+
                 $payload = [
                     'base_salary'       => $baseSalary,
                     'commission_amount' => $commissionTotal,
                     'kasbon_deduction'  => $kasbonTotal,
                     'debt_deduction'    => $debtDeduction,
                     'meal_deduction'    => $mealDeduction,
-                    'daily_breakdown'   => $daily,
+                    'daily_breakdown'   => $cleanDaily,
                     'pph21_amount'      => $pph21Amount,
                     'bonus'             => $bonus,
                     'net_salary'        => $netSalary,
+                    'period_start'      => $periodStart,
+                    'period_end'        => $periodEnd,
                     'status'            => 'paid',
                     'paid_at'           => now(),
                     'paid_by'           => auth()->id(),
@@ -230,14 +362,21 @@ class PayrollController extends Controller
                 ];
 
                 if ($existing) {
-                    // Update existing draft
+                    // Update existing draft (bulanan)
                     $existing->update($payload);
                     $payroll = $existing;
                 } else {
                     $payroll = Payroll::create($payload + [
                         'employee_id'  => $employee->id,
-                        'period_month' => $month,
+                        'period_month' => $periodMonth,
                     ]);
+                }
+
+                // Tautkan semua absensi unpaid <= cutoff_date ke slip gaji ini agar terkunci & tidak terhitung ulang.
+                if ($isHarian && ! empty($attendanceIds)) {
+                    Attendance::whereIn('id', $attendanceIds)
+                        ->whereNull('payroll_id')
+                        ->update(['payroll_id' => $payroll->id]);
                 }
 
                 // Tandai hanya kasbon yang benar-benar dipotong di payroll ini (approved).
@@ -255,9 +394,9 @@ class PayrollController extends Controller
 
                     if ($installment) {
                         $installment->update([
-                            'status'    => 'paid',
-                            'paid_date' => now(),
-                            'payroll_id'=> $payroll->id,
+                            'status'     => 'paid',
+                            'paid_date'  => now(),
+                            'payroll_id' => $payroll->id,
                         ]);
 
                         // Update remaining debt amount
