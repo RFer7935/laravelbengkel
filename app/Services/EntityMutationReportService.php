@@ -221,6 +221,7 @@ class EntityMutationReportService
         $bank = (float) (($kas['1-1120']->d ?? 0) - ($kas['1-1120']->c ?? 0));
         // K95h F4: uang yang dikembalikan ke pelanggan (retur) tampil terpisah + angka bersih
         $ref = $lines()->where('j.reference_type', SalesReturn::class)->whereIn('a.code', ['1-1110', '1-1120'])
+            ->whereNotIn('j.reference_id', SalesReturn::onlyTrashed()->select('id')) // K162: retur yang dihapus
             ->selectRaw('a.code, SUM(l.debit) d, SUM(l.credit) c')->groupBy('a.code')->get()->keyBy('code');
         $refCash = (float) (($ref['1-1110']->c ?? 0) - ($ref['1-1110']->d ?? 0));
         $refBank = (float) (($ref['1-1120']->c ?? 0) - ($ref['1-1120']->d ?? 0));

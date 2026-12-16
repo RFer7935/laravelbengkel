@@ -103,7 +103,7 @@ class CustomerPaymentController extends Controller
             $query->where('cashier_id', (int) $cashierFilter);
         }
 
-        $sales = $query->with('customer')->orderBy('created_at', 'desc')->get();
+        $sales = $query->with(['customer', 'returns.items.saleItem.product:id,name'])->orderBy('created_at', 'desc')->get(); // K162: catatan retur
 
         // K99b: pembayaran semua bon dimuat dengan satu query (dulu 3 query per bon).
         $paymentsBySale = \App\Models\CustomerPayment::whereIn('sale_id', $sales->pluck('id'))
@@ -131,6 +131,7 @@ class CustomerPaymentController extends Controller
                 'split_payments'      => $sale->split_payments,
                 'has_card_outstanding'=> $os['card_outstanding'] > 0.01,
                 'has_returns'         => $returnedSaleIds->has($sale->id),
+                'return_notes'        => $sale->returnNotes(), // K162
                 'remaining'           => (float) $os['outstanding'],
                 'created_at'          => $sale->created_at?->format('d/m/Y H:i'),
                 'due_date'            => $sale->due_date?->format('Y-m-d'),

@@ -41,12 +41,12 @@ class SaleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product:id,name']) // K99b: itemBatches tidak dipakai daftar
+        $query = Sale::with(['customer', 'cashier', 'creator', 'mechanic', 'items.product:id,name', 'returns.items.saleItem.product:id,name']) // K99b; K162: catatan retur: itemBatches tidak dipakai daftar
             ->selectRaw(
                 '*, COALESCE((SELECT SUM(ri.quantity_returned)
                     FROM returns r
                     JOIN return_items ri ON ri.return_id = r.id
-                    WHERE r.sale_id = sales.id), 0) AS total_returned_qty'
+                    WHERE r.sale_id = sales.id AND r.deleted_at IS NULL), 0) AS total_returned_qty'
             )
             ->orderByDesc('created_at')->orderByDesc('id');
 
@@ -131,6 +131,7 @@ class SaleController extends Controller
                 ->join('journal_lines as jl', 'jl.journal_entry_id', '=', 'je.id')
                 ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
                 ->join('returns as r', 'r.id', '=', 'je.reference_id')
+                ->whereNull('r.deleted_at') // K162
                 ->join('sales as s', 's.id', '=', 'r.sale_id')
                 // K95d/K95g: sisi pemilik retur (basis harga jual) ada di jurnal return_ic_<entitas>
                 ->where(fn ($w) => $w->where('je.reference_type', SalesReturn::class)->orWhere('je.reference_type', 'like', 'return_ic_%'))
@@ -206,6 +207,8 @@ class SaleController extends Controller
                 'split_payments' => $sale->split_payments,
                 'void_reason' => $sale->void_reason,
                 'created_at' => $sale->created_at->format('Y-m-d H:i:s'),
+                'has_returns' => $sale->returns->isNotEmpty(), // K162: lencana "Ada retur"
+                'return_notes' => $sale->returnNotes(),
                 'is_fully_returned' => $sale->items->isNotEmpty()
                     && (float) $sale->total_returned_qty > 0
                     && (float) $sale->total_returned_qty >= (float) $sale->items->sum('quantity'),
@@ -259,6 +262,10 @@ class SaleController extends Controller
         foreach ($sale->items as $i => $it) {
             $data['items'][$i]['sale_units'] = $it->product?->saleUnits() ?? [];
         }
+
+        // K162: catatan "Diretur: ..." untuk detail dan nota.
+        $data['return_notes'] = $sale->returnNotes();
+        $data['has_returns'] = $data['return_notes'] !== [];
 
         // K60: sisa tagihan terkini (sudah memperhitungkan pelunasan) untuk struk bon belum lunas.
         if ($sale->bon_status !== 'lunas') {

@@ -71,6 +71,8 @@ class PermissionSeeder extends Seeder
             ['name' => 'transfer_stok',            'label' => 'Transfer Item Antar Gudang',           'group' => 'Akses Tambahan Kasir'],
             // K143: ubah harga modal (HPP) produk manual; bawaan kasir + gudang ON (sama dengan migrasi)
             ['name' => 'ubah_hpp_produk',          'label' => 'Ubah Harga Modal (HPP) Produk',        'group' => 'Hak Ubah & Batal'],
+            // K162: hapus (batalkan) riwayat retur konsumen; bawaan hanya super_admin (sync semua izin)
+            ['name' => 'hapus_retur',              'label' => 'Hapus Riwayat Retur',                  'group' => 'Hak Ubah & Batal'],
         ];
 
         foreach ($permissions as $perm) {
