@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.37',
+        'date' => '2026-12-16',
+        'items' => [
+            'Saldo Kas Awal (K161): halaman khusus Super Admin untuk mengisi saldo kas awal per entitas agar setoran/pembelian tidak minus; mendukung batal dengan jurnal pembalik.',
+            'Riwayat Retur & Penjualan (K162): tombol Riwayat Retur & filter di POS, hapus retur via hak akses khusus (otomatis membalik stok, jurnal, dan jumlah retur bila stok belum terpakai), serta keterangan Diretur pada daftar/detail dan struk bon penjualan.',
+            'Payroll & Absensi (K163): siklus gaji menghitung hari masuk dan komisi secara bergulir sejak gaji terakhir per pegawai sehingga absensi setelah gajian di bulan yang sama tetap bisa disimpan; dilengkapi tanggal cut-off gaji dan cetak ulang slip.',
+            'Laporan Stok (K164): tombol Export Excel (.xlsx) langsung dengan format teks pada barcode/kode barang, format angka pada stok/nominal, lebar kolom otomatis, mengikuti filter aktif dan hak akses HPP.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.36',
         'date' => '2026-12-15',
         'items' => [
