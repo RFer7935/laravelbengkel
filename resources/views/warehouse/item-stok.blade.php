@@ -35,6 +35,9 @@
     <script>
         // Gudang bawaan = gudang pengguna (K26); pilihan gudang lain tetap sama dengan formulir gudang.
         const MY_WAREHOUSE = @json(auth()->user()->warehouse_id);
+        const sdParams = new URLSearchParams(window.location.search);
+        const initSdTab = sdParams.get('tab');
+        const initSdEditDoc = parseInt(sdParams.get('edit_doc') || '0', 10) || null;
         function showTab(type) {
             document.querySelectorAll('[data-tab]').forEach(b => {
                 const on = b.dataset.tab === type;
@@ -44,12 +47,15 @@
                 box.classList.toggle('hidden', !on);
                 if (on && !box.dataset.mounted) {
                     box.dataset.mounted = '1';
-                    StockDocument.mount(box, { type: b.dataset.tab, defaultWarehouseId: () => MY_WAREHOUSE });
+                    StockDocument.mount(box, { type: b.dataset.tab, defaultWarehouseId: () => MY_WAREHOUSE, initialEditId: b.dataset.tab === initSdTab ? initSdEditDoc : null });
                 }
             });
         }
         document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-        document.addEventListener('DOMContentLoaded', () => { const f = document.querySelector('[data-tab]'); if (f) showTab(f.dataset.tab); });
+        document.addEventListener('DOMContentLoaded', () => {
+            const target = initSdTab && document.querySelector(`[data-tab="${initSdTab}"]`) ? initSdTab : document.querySelector('[data-tab]')?.dataset.tab;
+            if (target) showTab(target);
+        });
     </script>
     @include('partials.footer-scripts')
 </body>

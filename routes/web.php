@@ -155,6 +155,7 @@ Route::middleware(['auth'])->group(function () {
             Route::middleware('role:permission:ubah_bon_masuk')->patch('/receiving-item/{item}', [\App\Http\Controllers\WarehouseController::class, 'updateReceivingItem']); // K92c: gate ubah_bon_masuk
             // K92c: ubah bon masuk + foto bon
             Route::middleware('role:permission:ubah_bon_masuk')->put('/receiving/{receiving}', [\App\Http\Controllers\ReceivingEditController::class, 'update']);
+            Route::middleware('role:permission:ubah_bon_masuk')->delete('/receiving/{receiving}', [\App\Http\Controllers\ReceivingEditController::class, 'destroy']);
             Route::post('/receiving/{receiving}/attachments', [\App\Http\Controllers\ReceivingEditController::class, 'uploadAttachments']);
             Route::middleware('role:permission:ubah_bon_masuk')->delete('/receiving-attachment/{attachment}', [\App\Http\Controllers\ReceivingEditController::class, 'deleteAttachment']);
             Route::post('/rack-transfer',  [\App\Http\Controllers\WarehouseController::class, 'storeRackTransfer']);

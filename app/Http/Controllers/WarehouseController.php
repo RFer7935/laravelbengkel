@@ -261,6 +261,7 @@ class WarehouseController extends Controller
                     'rack_location'    => $p->rackLocation?->code ?? '-',
                     'rack_location_id' => $p->rack_location_id,
                     'brand'            => $p->brand?->name ?? '-',
+                'brand_image'      => $p->brand?->image_url,
                     'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                     'stock'            => (float) ($stockByProduct[$p->id] ?? 0),
                     'product_type'     => $p->product_type,
@@ -2466,7 +2467,7 @@ class WarehouseController extends Controller
         $products = Product::with([
                 'bundle', // K103c: isBundle() tanpa query per baris
                 'category:id,name',
-                'brand:id,name',
+                'brand:id,name,image_path',
                 'baseUnit:id,name,abbreviation',
                 'rackLocation:id,code,description,image_path',
                 'barcodes:id,product_id,barcode',
@@ -2526,6 +2527,7 @@ class WarehouseController extends Controller
                 'image_url'        => $p->image_url,
                 'category'         => $p->category?->name ?? '-',
                 'brand'            => $p->brand?->name ?? '-',
+                'brand_image'      => $p->brand?->image_url,
                 'base_unit'        => $p->baseUnit?->abbreviation ?? 'Pcs',
                 'base_unit_name'   => $p->baseUnit?->name ?? 'Pcs',
                 'rack_code'        => $p->rackLocation?->code ?? '-',

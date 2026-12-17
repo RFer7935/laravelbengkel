@@ -251,15 +251,16 @@
                                     <th class="p-3">No. Dokumen / Bon</th>
                                     <th class="p-3">Tipe Mutasi</th>
                                     <th class="p-3">Gudang</th>
+                                    <th class="p-3">Pengguna</th>
                                     <th class="p-3 text-right">Masuk (+)</th>
                                     <th class="p-3 text-right">Keluar (-)</th>
                                     <th class="p-3 text-right">Saldo</th>
                                     <th class="p-3">Keterangan</th>
-                                    <th class="p-3">Dokumen</th>
+                                    <th class="p-3 text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="card_ledger_tbody" class="divide-y divide-slate-100 font-medium text-slate-700">
-                                <tr><td colspan="9" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>
+                                <tr><td colspan="10" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -298,24 +299,210 @@
         const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
         const CAN_POS = @json(auth()->user()?->hasPermission('module_pos') ?? false); // Ubah bon penjualan = deep link ke POS, perlu akses POS
+        const CAN_GUDANG = @json(auth()->user()?->hasPermission('module_gudang') ?? false);
+        const CAN_ITEM_MASUK = @json(auth()->user()?->hasPermission('item_masuk') ?? false);
+        const CAN_ITEM_KELUAR = @json(auth()->user()?->hasPermission('item_keluar') ?? false);
+        const CAN_EDIT_ITEM_KELUAR = @json(auth()->user()?->hasPermission('ubah_item_keluar') ?? false);
+        const CAN_TRANSFER = @json(auth()->user()?->hasPermission('transfer_stok') ?? false);
         let srActiveWarehouseId = null; // currently switched-in gudang (null = "Semua Gudang")
+        let cardLedgerRows = [];
+        let cardUnitLabel = 'pcs';
 
-        // Tombol Lihat/Ubah dokumen sumber per baris kartu stok. Hanya sale & receiving yang punya halaman detail.
-        function cardDocButtons(row) {
-            const id = parseInt(row.source_id);
-            if (!id) return '';
-            const btn = 'inline-block px-2 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap';
-            if (row.source_type === 'sale') {
-                // Lihat = pratinjau di halaman ini (endpoint read-only); Ubah = tautan ke POS bila punya akses POS + hak ubah
-                return `<button type="button" onclick="openSalePreview(${id})" class="${btn} border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer">Lihat</button>`
-                    + (CAN_EDIT_SALE && CAN_POS ? ` <a href="/pos-transaction?edit_sale=${id}" target="_blank" rel="noopener" class="${btn} border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ubah</a>` : '');
+        function canEditStockDoc(docType) {
+            if (CAN_GUDANG) return true;
+            if (docType === 'in') return CAN_ITEM_MASUK;
+            if (docType === 'out') return CAN_ITEM_KELUAR && CAN_EDIT_ITEM_KELUAR;
+            if (docType === 'transfer') return CAN_TRANSFER;
+            return false;
+        }
+
+        function stockDocEditUrl(id, docType) {
+            const t = docType || 'out';
+            if (CAN_GUDANG) return `/dashboard-warehouse?tab=pindah&sd_type=${encodeURIComponent(t)}&edit_doc=${id}`;
+            if (t === 'transfer') return `/warehouse/transfer?edit_doc=${id}`;
+            return `/item-stok?tab=${encodeURIComponent(t)}&edit_doc=${id}`;
+        }
+
+        // Tombol Detail / Ubah / Hapus per baris kartu stok.
+        function cardDocButtons(row, idx) {
+            const id = parseInt(row.source_id, 10);
+            const btn = 'inline-block px-2 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap cursor-pointer';
+            const delBtn = 'border-rose-200 text-rose-600 hover:bg-rose-50';
+            const editBtn = 'border-emerald-200 text-emerald-700 hover:bg-emerald-50';
+            const detailBtn = 'border-slate-200 text-slate-600 hover:bg-slate-100';
+
+            if (row.source_type === 'sale' && id) {
+                const activeSale = row.doc_status !== 'voided';
+                const parts = [`<button type="button" onclick="openSalePreview(${id})" class="${btn} ${detailBtn}">Detail</button>`];
+                if (activeSale && CAN_EDIT_SALE && CAN_POS) {
+                    parts.push(`<a href="/pos-transaction?edit_sale=${id}" target="_blank" rel="noopener" class="${btn} ${editBtn}">Ubah</a>`);
+                }
+                if (activeSale && CAN_POS) {
+                    parts.push(`<button type="button" data-doc="${escHtml(row.document_no || '')}" onclick="deleteCardSale(${id}, this.dataset.doc)" class="${btn} ${delBtn}">Hapus</button>`);
+                }
+                return `<div class="inline-flex items-center gap-1">${parts.join('')}</div>`;
             }
-            const links = {
-                receiving: [`/warehouse/receiving?detail=${id}`, CAN_EDIT_RECEIVING ? `/warehouse/receiving/create?edit=${id}` : null],
-            }[row.source_type];
-            if (!links) return '';
-            return `<a href="${links[0]}" target="_blank" rel="noopener" class="${btn} border-slate-200 text-slate-600 hover:bg-slate-100">Lihat</a>`
-                + (links[1] ? ` <a href="${links[1]}" target="_blank" rel="noopener" class="${btn} border-emerald-200 text-emerald-700 hover:bg-emerald-50">Ubah</a>` : '');
+            if (row.source_type === 'receiving' && id) {
+                const parts = [`<a href="/warehouse/receiving?detail=${id}" target="_blank" rel="noopener" class="${btn} ${detailBtn}">Detail</a>`];
+                if (CAN_EDIT_RECEIVING) {
+                    parts.push(`<a href="/warehouse/receiving/create?edit=${id}" target="_blank" rel="noopener" class="${btn} ${editBtn}">Ubah</a>`);
+                    parts.push(`<button type="button" data-doc="${escHtml(row.document_no || '')}" onclick="deleteCardReceiving(${id}, this.dataset.doc)" class="${btn} ${delBtn}">Hapus</button>`);
+                }
+                return `<div class="inline-flex items-center gap-1">${parts.join('')}</div>`;
+            }
+            if (row.source_type === 'stock_document' && id) {
+                const activeDoc = row.doc_status !== 'cancelled';
+                const parts = [`<button type="button" onclick="openStockDocDetail(${id})" class="${btn} ${detailBtn}">Detail</button>`];
+                if (activeDoc && canEditStockDoc(row.doc_type)) {
+                    parts.push(`<a href="${stockDocEditUrl(id, row.doc_type)}" target="_blank" rel="noopener" class="${btn} ${editBtn}">Ubah</a>`);
+                    parts.push(`<button type="button" data-doc="${escHtml(row.document_no || '')}" onclick="deleteCardStockDoc(${id}, this.dataset.doc)" class="${btn} ${delBtn}">Hapus</button>`);
+                }
+                return `<div class="inline-flex items-center gap-1">${parts.join('')}</div>`;
+            }
+            return `<div class="inline-flex items-center gap-1"><button type="button" onclick="openLedgerRowDetail(${idx})" class="${btn} ${detailBtn}">Detail</button></div>`;
+        }
+
+        function openLedgerRowDetail(idx) {
+            const row = cardLedgerRows[idx];
+            if (!row) return;
+            const inTxt = row.is_info ? `(${row.info_qty} ${cardUnitLabel})` : (row.qty_in > 0 ? `+${row.qty_in} ${cardUnitLabel}` : '-');
+            const outTxt = row.qty_out > 0 ? `-${row.qty_out} ${cardUnitLabel}` : '-';
+            Swal.fire({
+                title: 'Detail Mutasi Stok',
+                width: '34rem',
+                showCloseButton: true,
+                confirmButtonText: 'Tutup',
+                confirmButtonColor: '#059669',
+                html: `<div class="grid grid-cols-2 gap-3 text-left text-xs">
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Tanggal / Waktu</span><div class="font-bold text-slate-800">${escHtml(fmtTanggalJam(row.date))}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">No. Dokumen / Bon</span><div class="font-mono font-bold text-slate-800">${escHtml(row.document_no || '-')}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Tipe Mutasi</span><div class="font-bold text-slate-800">${escHtml(row.type || '-')}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Gudang</span><div class="font-bold text-slate-800">${escHtml(row.entity_name || '-')}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Akun Pengguna</span><div class="font-bold text-slate-800">${escHtml(row.user_name || '-')}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Saldo Akhir</span><div class="font-black text-slate-900">${escHtml(String(row.balance))} ${escHtml(cardUnitLabel)}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Masuk (+)</span><div class="font-bold text-emerald-700">${escHtml(inTxt)}</div></div>
+                    <div><span class="text-slate-400 block text-[10px] font-bold uppercase">Keluar (-)</span><div class="font-bold text-rose-600">${escHtml(outTxt)}</div></div>
+                    <div class="col-span-2"><span class="text-slate-400 block text-[10px] font-bold uppercase">Keterangan</span><div class="text-slate-700 break-words">${escHtml(row.description || '-')}</div></div>
+                </div>`,
+            });
+        }
+
+        async function openStockDocDetail(id) {
+            try {
+                const res = await fetch(`/api/warehouse/stock-documents/${id}`, { headers: { 'Accept': 'application/json' } });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(d.message || 'HTTP ' + res.status);
+                const rp = v => 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+                const fmt = n => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(Number(n) || 0);
+                const head = `<div class="grid grid-cols-2 gap-x-6 gap-y-1 text-left text-xs mb-3">
+                    <div><b>Nomor:</b> ${escHtml(d.number || '-')}${d.status === 'cancelled' ? ' (BATAL)' : ''}</div>
+                    <div><b>Tanggal:</b> ${escHtml(fmtTanggal(d.doc_date))}</div>
+                    <div><b>Gudang:</b> ${escHtml(d.warehouse || '-')}${d.to_warehouse ? ' &rarr; ' + escHtml(d.to_warehouse) : ''}</div>
+                    <div><b>Catatan:</b> ${escHtml(d.note || '-')}</div>
+                    <div><b>Dibuat oleh:</b> ${escHtml(d.created_by || '-')} (${escHtml(fmtTanggalJam(d.created_at))})</div>
+                    <div><b>Diubah oleh:</b> ${escHtml(d.updated_by || '-')} (${escHtml(fmtTanggalJam(d.updated_at))})</div>
+                </div>${d.blocked_reason ? `<div class="mb-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 text-left">${escHtml(d.blocked_reason)}</div>` : ''}`;
+                const items = `<div class="text-left text-[10px] font-bold uppercase text-slate-400 mb-1">Barang (${(d.items || []).length})</div>
+                    <div class="max-h-56 overflow-auto border border-slate-100 rounded-lg mb-3"><table class="w-full text-left text-xs"><thead class="bg-slate-50 sticky top-0"><tr>
+                    <th class="px-2 py-1.5">No</th><th class="px-2 py-1.5">Barang</th><th class="px-2 py-1.5">Barcode</th><th class="px-2 py-1.5 text-right">Jumlah</th>${d.type === 'in' ? '<th class="px-2 py-1.5 text-right">Harga Beli</th>' : ''}</tr></thead><tbody>
+                    ${(d.items || []).map((i, n) => `<tr class="border-t border-slate-50"><td class="px-2 py-1">${n + 1}</td><td class="px-2 py-1">${escHtml(i.name)} <span class="text-slate-400 font-mono">${escHtml(i.sku)}</span></td>
+                    <td class="px-2 py-1 font-mono barcode-text barcode-dense">${escHtml(i.barcode || '-')}</td><td class="px-2 py-1 text-right">${fmt(i.qty)} ${escHtml(i.unit || '')}</td>${d.type === 'in' ? `<td class="px-2 py-1 text-right">${i.unit_price == null ? 'otomatis' : rp(i.unit_price)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+                Swal.fire({ title: d.type_label || 'Dokumen Stok', html: head + items, width: '52rem', showCloseButton: true, confirmButtonText: 'Tutup', confirmButtonColor: '#059669' });
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: e.message || 'Dokumen tidak bisa dimuat.' });
+            }
+        }
+
+        async function deleteCardReceiving(id, docNo) {
+            const ok = await Swal.fire({
+                title: `Hapus Bon Masuk ${docNo || ''}?`,
+                text: 'Stok batch dan jurnal penerimaan ini akan dihapus/dibalik. Hanya bisa dilakukan jika stok belum keluar dan belum ada pembayaran/retur.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#e11d48',
+            });
+            if (!ok.isConfirmed) return;
+            try {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const res = await fetch(`/api/warehouse/receiving/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.success) throw new Error(d.message || 'Gagal menghapus bon masuk.');
+                showToast(d.message || 'Bon masuk berhasil dihapus.', 'success');
+                loadStockCard();
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Gagal menghapus', text: e.message || 'Terjadi kesalahan.' });
+            }
+        }
+
+        async function deleteCardStockDoc(id, docNo) {
+            const ok = await Swal.fire({
+                title: `Hapus / Batalkan Dokumen ${docNo || ''}?`,
+                text: 'Stok, batch, dan jurnal dokumen ini akan dibalik.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Batalkan',
+                cancelButtonText: 'Kembali',
+                confirmButtonColor: '#e11d48',
+            });
+            if (!ok.isConfirmed) return;
+            try {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const res = await fetch(`/api/warehouse/stock-documents/${id}/cancel`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.success) throw new Error(d.message || 'Gagal membatalkan dokumen.');
+                showToast(d.message || 'Dokumen stok dibatalkan.', 'success');
+                loadStockCard();
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Gagal membatalkan', text: e.message || 'Terjadi kesalahan.' });
+            }
+        }
+
+        async function deleteCardSale(id, docNo) {
+            const res = await Swal.fire({
+                title: `Hapus / Void Bon ${docNo || ''}?`,
+                html: `<div class="text-left space-y-3 text-xs">
+                    <p class="text-slate-600">Stok bon akan dikembalikan dan transaksi ditandai batal (void). Diperlukan PIN otorisasi Super Admin.</p>
+                    <div><label for="sc-void-reason" class="block font-bold text-slate-700 mb-1">Alasan Pembatalan</label>
+                    <input id="sc-void-reason" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" placeholder="Misal: Salah input item / batal beli"></div>
+                    <div><label for="sc-void-pin" class="block font-bold text-slate-700 mb-1">PIN Super Admin (4-8 digit)</label>
+                    <input id="sc-void-pin" type="password" inputmode="numeric" maxlength="8" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" placeholder="Masukkan PIN otorisasi"></div>
+                </div>`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Void Bon',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#e11d48',
+                preConfirm: () => {
+                    const reason = document.getElementById('sc-void-reason').value.trim();
+                    const pin = document.getElementById('sc-void-pin').value.trim();
+                    if (!reason) { Swal.showValidationMessage('Alasan pembatalan wajib diisi.'); return false; }
+                    if (!/^\d{4,8}$/.test(pin)) { Swal.showValidationMessage('PIN otorisasi harus 4-8 digit angka.'); return false; }
+                    return { reason, pin };
+                },
+            });
+            if (!res.isConfirmed || !res.value) return;
+            try {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const r = await fetch(`/api/sales/${id}/void`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+                    body: JSON.stringify(res.value),
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.message || 'Gagal membatalkan bon.');
+                showToast(d.message || 'Bon penjualan berhasil dibatalkan.', 'success');
+                loadStockCard();
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Gagal membatalkan bon', text: e.message || 'Terjadi kesalahan.' });
+            }
         }
 
         // K92i: pratinjau bon penjualan (7 kolom; di HP Gambar/Barcode disembunyikan, barcode jadi teks kecil di bawah nama)
@@ -714,11 +901,12 @@
 
             const tbody = document.getElementById('card_ledger_tbody');
             if (!productId) {
-                tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
+                cardLedgerRows = [];
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="10" class="p-6 text-center text-slate-400">Silakan pilih produk untuk melihat Kartu Stok.</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="10" class="p-6 text-center text-slate-400">Memuat Kartu Stok...</td></tr>';
 
             try {
                 let url = `/api/warehouse/stock-card?product_id=${productId}`;
@@ -780,11 +968,15 @@
                 }
 
                 if (!data.ledger || data.ledger.length === 0) {
-                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
+                    cardLedgerRows = [];
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="10" class="p-6 text-center text-slate-400">Tidak ada riwayat mutasi untuk filter ini.</td></tr>';
                     return;
                 }
 
-                tbody.innerHTML = data.ledger.map(row => {
+                cardLedgerRows = data.ledger;
+                cardUnitLabel = data.product?.unit || 'pcs';
+
+                tbody.innerHTML = data.ledger.map((row, idx) => {
                     // K120: baris info (bon CBD belum datang) tidak mengubah saldo; jumlahnya tampil abu-abu dalam kurung.
                     const inStr  = row.is_info ? `<span class="text-amber-600 italic" title="Belum masuk stok">(${row.info_qty})</span>` : (row.qty_in > 0 ? `<span class="text-emerald-600 font-bold">+${row.qty_in}</span>` : '-');
                     const outStr = row.qty_out > 0 ? `<span class="text-rose-600 font-bold">-${row.qty_out}</span>` : '-';
@@ -794,18 +986,19 @@
                             <td class="p-3 font-mono font-bold text-slate-700 whitespace-nowrap">${row.document_no || '-'}</td>
                             <td class="p-3 font-semibold text-slate-800">${row.type}</td>
                             <td class="p-3 text-slate-500">${row.entity_name}</td>
+                            <td class="p-3 text-slate-700 font-semibold whitespace-nowrap">${escHtml(row.user_name || '-')}</td>
                             <td class="p-3 text-right">${inStr}</td>
                             <td class="p-3 text-right">${outStr}</td>
                             <td class="p-3 text-right font-black text-slate-800">${row.balance}</td>
                             <td class="p-3 text-slate-500 text-xs">${escHtml(row.description)}</td>
-                            <td class="p-3 whitespace-nowrap">${cardDocButtons(row)}</td>
+                            <td class="p-3 whitespace-nowrap text-center">${cardDocButtons(row, idx)}</td>
                         </tr>
                     `;
                 }).join('');
             } catch (err) {
                 console.error(err);
                 showToast('Gagal memuat kartu stok: ' + (err.message || 'Unknown error'), 'error');
-                tbody.innerHTML = `<tr data-tp-ignore><td colspan="9" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr data-tp-ignore><td colspan="10" class="p-6 text-center text-red-500 font-bold">Gagal memuat kartu stok: ${err.message}</td></tr>`;
             }
         }
 

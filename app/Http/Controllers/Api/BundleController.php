@@ -18,7 +18,9 @@ class BundleController extends Controller
 {
     public function index(): JsonResponse
     {
-        $bundles = Bundle::with(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand'])->get();
+        $bundles = Bundle::with(['product', 'components.componentProduct.barcodes', 'components.componentProduct.brand'])
+            ->orderBy('name')
+            ->get();
 
         return response()->json($bundles);
     }

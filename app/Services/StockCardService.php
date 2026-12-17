@@ -128,11 +128,15 @@ class StockCardService
             ->leftJoin('goods_receivings as gr', 'sb.receiving_id', '=', 'gr.id')
             ->leftJoin('suppliers as sup', 'sb.supplier_id', '=', 'sup.id')
             ->leftJoin('stock_documents as sd', 'sb.stock_document_id', '=', 'sd.id')
+            ->leftJoin('users as u_gr', 'gr.received_by', '=', 'u_gr.id')
+            ->leftJoin('users as u_sd', 'sd.created_by', '=', 'u_sd.id')
             ->leftJoin('warehouses as w', 'sb.warehouse_id', '=', 'w.id')
             ->select(
                 'sb.id as ref_id',
                 'sb.stock_document_id',
                 'sd.number as doc_number',
+                'sd.type as sd_type',
+                'sd.status as sd_status',
                 'sb.received_at as date',
                 'sb.warehouse_id',
                 'w.name as warehouse_name',
@@ -142,6 +146,7 @@ class StockCardService
                 DB::raw('COALESCE(sb.unit_cost, sb.purchase_price) as hpp'),
                 'gr.receipt_number',
                 'sup.name as party_name',
+                DB::raw("COALESCE(u_gr.name, u_sd.name, (SELECT u_bm.name FROM batch_movements bm JOIN users u_bm ON u_bm.id = bm.user_id WHERE bm.stock_batch_id = sb.id ORDER BY bm.id ASC LIMIT 1)) as user_name"),
                 // Label menurut asal batch: bon, impor stok awal, dokumen Item Masuk, opname/penyesuaian (jejak di batch_movements); sisanya Stok Masuk.
                 DB::raw("CASE WHEN sb.receiving_id IS NOT NULL THEN 'Penerimaan Bon' WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok Awal (Impor)' WHEN sb.stock_document_id IS NOT NULL THEN 'Item Masuk' WHEN EXISTS (SELECT 1 FROM batch_movements bm WHERE bm.stock_batch_id = sb.id AND bm.type = 'in_opname') THEN 'Opname Lebih' WHEN EXISTS (SELECT 1 FROM batch_movements bm WHERE bm.stock_batch_id = sb.id AND bm.type = 'in_adjust') THEN 'Penyesuaian Stok (Lebih)' ELSE 'Stok Masuk' END as type"),
                 DB::raw("CASE WHEN sb.batch_code = 'STOK-AWAL' THEN 'Stok awal dari impor master data' WHEN sb.stock_document_id IS NOT NULL THEN CONCAT('Item Masuk: ', COALESCE(sd.number, CONCAT('Dokumen #', sb.stock_document_id)), COALESCE(CONCAT(' | Catatan: ', NULLIF(sd.note, '')), '')) ELSE CONCAT('Penerimaan: ', COALESCE(gr.receipt_number, CONCAT('Batch #', sb.id)), ' | Supplier: ', COALESCE(sup.name, '-')) END as description")
@@ -157,10 +162,13 @@ class StockCardService
             $movements->push([
                 'date'         => $item->date,
                 'type'         => $item->type,
-                'document_no'   => $item->receipt_number ?? $item->doc_number ?? ('BATCH-' . $item->ref_id),
+                'document_no'  => $item->receipt_number ?? $item->doc_number ?? ('BATCH-' . $item->ref_id),
                 'source_type'  => $item->receiving_id ? 'receiving' : ($item->stock_document_id ? 'stock_document' : 'stock_in'),
                 'source_id'    => $item->receiving_id ?: ($item->stock_document_id ?: (int) $item->ref_id),
+                'doc_type'     => $item->sd_type,
+                'doc_status'   => $item->sd_status,
                 'party_name'   => $item->party_name ?? '-',
+                'user_name'    => $item->user_name ?: '-',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => (float) $item->qty_in,
                 'qty_out'      => 0,
@@ -175,10 +183,13 @@ class StockCardService
             ->join('sale_items as si', 'sib.sale_item_id', '=', 'si.id')
             ->join('sales as s', 'si.sale_id', '=', 's.id')
             ->leftJoin('customers as c', 's.customer_id', '=', 'c.id')
+            ->leftJoin('users as u_cashier', 's.cashier_id', '=', 'u_cashier.id')
+            ->leftJoin('users as u_creator', 's.created_by', '=', 'u_creator.id')
             ->leftJoin('warehouses as w', 'sb.warehouse_id', '=', 'w.id')
             ->select(
                 's.id as ref_id',
                 's.created_at as date',
+                's.status as sale_status',
                 'sb.warehouse_id',
                 'w.name as warehouse_name',
                 DB::raw('0 as qty_in'),
@@ -186,6 +197,7 @@ class StockCardService
                 'sib.hpp_at_sale as hpp',
                 's.invoice_number',
                 'c.name as party_name',
+                DB::raw('COALESCE(u_cashier.name, u_creator.name) as user_name'),
                 DB::raw("CASE WHEN s.status = 'in_progress' THEN 'Bon Pengerjaan (dikerjakan)' WHEN s.status = 'completed' AND s.bon_status IN ('pending', 'hutang', 'dp') THEN 'Bon Pending (belum lunas)' WHEN s.status = 'cancelled' THEN 'Bon Dibatalkan (stok belum kembali)' ELSE 'Penjualan POS' END as type"),
                 DB::raw("CASE WHEN s.status = 'in_progress' OR (s.status = 'completed' AND s.bon_status IN ('pending', 'hutang', 'dp')) THEN 1 ELSE 0 END as is_pending"),
                 DB::raw("CONCAT('Faktur POS: ', s.invoice_number, ' | Customer: ', COALESCE(c.name, 'Umum')) as description")
@@ -200,10 +212,12 @@ class StockCardService
             $movements->push([
                 'date'         => $item->date,
                 'type'         => $item->type,
-                'document_no'   => $item->invoice_number,
+                'document_no'  => $item->invoice_number,
                 'source_type'  => 'sale',
                 'source_id'    => (int) $item->ref_id,
+                'doc_status'   => $item->sale_status,
                 'party_name'   => $item->party_name ?? 'Umum',
+                'user_name'    => $item->user_name ?: '-',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => 0,
                 'qty_out'      => (float) $item->qty_out,
@@ -217,6 +231,10 @@ class StockCardService
         $logQuery = DB::table('physical_stock_logs as psl')
             ->leftJoin('warehouses as w', 'psl.warehouse_id', '=', 'w.id')
             ->leftJoin('users as u', 'psl.user_id', '=', 'u.id')
+            ->leftJoin('stock_documents as sd', function ($j) {
+                $j->on('sd.id', '=', DB::raw("COALESCE(psl.stock_document_id, CASE WHEN psl.reference_type = 'StockDocument' THEN psl.reference_id ELSE NULL END)"));
+            })
+            ->leftJoin('users as u_sd', 'sd.created_by', '=', 'u_sd.id')
             ->select(
                 'psl.id',
                 'psl.created_at as date',
@@ -225,9 +243,13 @@ class StockCardService
                 'psl.event_type',
                 'psl.reference_type',
                 'psl.reference_id',
+                'psl.stock_document_id',
                 'psl.qty_change',
                 'psl.notes',
-                'u.name as party_name'
+                'u.name as party_name',
+                'sd.type as sd_type',
+                'sd.status as sd_status',
+                'u_sd.name as sd_user_name'
             )
             ->where('psl.product_id', $productId)
             ->whereIn('psl.event_type', self::LOG_EVENTS);
@@ -245,14 +267,21 @@ class StockCardService
             $qtyOut = $qtyChange < 0 ? abs($qtyChange) : 0;
 
             $typeLabel = self::EVENT_LABELS[$item->event_type] ?? 'Penyesuaian Fisik';
+            $srcType = ($item->stock_document_id || $item->reference_type === 'StockDocument')
+                ? 'stock_document'
+                : self::logSourceType($item->reference_type);
+            $srcId = $item->reference_id ? (int) $item->reference_id : ($item->stock_document_id ? (int) $item->stock_document_id : null);
 
             $movements->push([
                 'date'         => $item->date,
                 'type'         => $typeLabel,
-                'document_no'   => 'LOG-' . $item->id,
-                'source_type'  => self::logSourceType($item->reference_type),
-                'source_id'    => $item->reference_id ? (int) $item->reference_id : null,
+                'document_no'  => 'LOG-' . $item->id,
+                'source_type'  => $srcType,
+                'source_id'    => $srcId,
+                'doc_type'     => $item->sd_type,
+                'doc_status'   => $item->sd_status,
                 'party_name'   => $item->party_name ?? 'System',
+                'user_name'    => $item->party_name ?: ($item->sd_user_name ?: '-'),
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => $qtyIn,
                 'qty_out'      => $qtyOut,
@@ -266,10 +295,11 @@ class StockCardService
         $transitQuery = DB::table('goods_receiving_items as gi')
             ->join('goods_receivings as gr', 'gi.receiving_id', '=', 'gr.id')
             ->leftJoin('suppliers as sup', 'gr.supplier_id', '=', 'sup.id')
+            ->leftJoin('users as u_gr', 'gr.received_by', '=', 'u_gr.id')
             ->leftJoin('warehouses as w', 'gr.warehouse_id', '=', 'w.id')
             ->where('gi.product_id', $productId)
             ->where('gr.arrival_status', 'in_transit')
-            ->select('gr.id as receiving_id', 'gr.receipt_number', 'gr.received_date', 'gr.warehouse_id', 'w.name as warehouse_name', 'sup.name as party_name', 'gi.quantity_in_base_unit as qty');
+            ->select('gr.id as receiving_id', 'gr.receipt_number', 'gr.received_date', 'gr.warehouse_id', 'w.name as warehouse_name', 'sup.name as party_name', 'u_gr.name as user_name', 'gi.quantity_in_base_unit as qty');
         if ($warehouseId) $transitQuery->where('gr.warehouse_id', $warehouseId);
         if ($dateFrom)  $transitQuery->where('gr.received_date', '>=', $dateFrom->toDateString());
         if ($dateTo)    $transitQuery->where('gr.received_date', '<=', $dateTo->toDateString());
@@ -284,6 +314,7 @@ class StockCardService
                 'source_type'  => 'receiving',
                 'source_id'    => (int) $item->receiving_id,
                 'party_name'   => $item->party_name ?? '-',
+                'user_name'    => $item->user_name ?: '-',
                 'entity_name'  => $item->warehouse_name ?? '-',
                 'qty_in'       => 0,
                 'qty_out'      => 0,

@@ -417,9 +417,23 @@
             } else SwalError('Gagal membatalkan', r.data.message || 'Kesalahan tidak diketahui');
         }
 
+        async function editById(id) {
+            if (!id) return;
+            await fillWhOnce;
+            const r = await api('/api/warehouse/stock-documents/' + encodeURIComponent(id));
+            if (r.ok && r.data && r.data.status !== 'cancelled' && !r.data.blocked_reason) {
+                openForEdit(r.data);
+            } else {
+                SwalError('Tidak bisa diubah', (r.data && (r.data.blocked_reason || r.data.message)) || 'Dokumen stok tidak dapat diubah.');
+            }
+        }
+
         renderRows();
-        const fillWhOnce = fillWh().then(() => { loadHistory(1); });
-        return { reload: () => loadHistory(st.hist) };
+        const fillWhOnce = fillWh().then(() => {
+            loadHistory(1);
+        });
+        if (opts.initialEditId) editById(opts.initialEditId);
+        return { reload: () => loadHistory(st.hist), editById };
     }
 
     window.StockDocument = { mount };

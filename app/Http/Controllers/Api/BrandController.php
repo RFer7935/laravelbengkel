@@ -23,7 +23,16 @@ class BrandController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:brands,name',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'image_path' => 'nullable|url:http,https|max:500',
         ]);
+
+        if ($request->hasFile('image')) {
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'brands');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
+        unset($validated['image']);
 
         $brand = Brand::create($validated);
 
@@ -34,7 +43,19 @@ class BrandController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:brands,name,' . $brand->id,
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'image_path' => 'nullable|url:http,https|max:500',
+            'remove_image' => 'nullable|boolean',
         ]);
+
+        if ($request->boolean('remove_image')) {
+            $validated['image_path'] = null;
+        } elseif ($request->hasFile('image')) {
+            $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'brands');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
+        unset($validated['image'], $validated['remove_image']);
 
         $brand->update($validated);
 

@@ -701,12 +701,15 @@
 
                     <!-- Bawah: daftar paket (lebar penuh) -->
                     <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4 min-w-0">
-                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Daftar Paket Aktif</h3>
+                            <button type="button" id="bundle-sort-btn" onclick="toggleBundleSort()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">Urut Nama: A-Z</button>
+                        </div>
                             <div class="overflow-x-auto">
                         <table id="table-bundling" class="w-full border-collapse text-xs text-slate-600 min-w-[360px] sm:min-w-0" data-paginate data-page-size="10" data-editable data-resource="/api/bundles">
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase select-none">
                                 <tr>
-                                    <th class="px-3 py-2" data-field="name" data-type="text">Nama Paket</th>
+                                    <th class="px-3 py-2 cursor-pointer hover:text-slate-800" data-field="name" data-type="text" onclick="toggleBundleSort()">Nama Paket <span id="bundle-sort-indicator" class="ml-1 text-emerald-700">▲</span></th>
                                     <th class="px-3 py-2 text-right font-mono" data-readonly>HET</th>
                                     <th class="px-3 py-2 text-right font-mono" data-readonly>Harga Jual</th>
                                     <th class="px-3 py-2" data-readonly>Komponen</th>
@@ -1101,18 +1104,64 @@
         <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Tambah Merk / Brand Baru</h4>
-                <button onclick="closeBrandAddModal()" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button type="button" onclick="closeBrandAddModal()" aria-label="Tutup modal tambah merk" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                 </button>
             </div>
             <form onsubmit="saveBrandAdd(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Merk / Brand</label>
+                    <label for="add-brand-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Merk / Brand</label>
                     <input type="text" id="add-brand-name" required placeholder="Misal: Honda, Shell, Yamaha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label for="add-brand-image" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Icon / Logo Merk (Opsional)</label>
+                    <input type="file" id="add-brand-image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div>
+                    <label for="add-brand-link" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Link Icon (Opsional)</label>
+                    <input type="url" id="add-brand-link" maxlength="500" placeholder="https://... (dipakai bila tidak ada file diunggah)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeBrandAddModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
                     <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Tambah Merk</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 12b. Edit Brand Modal -->
+    <div id="brand-edit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeBrandEditModal()">
+        <div class="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Ubah Merk / Brand</h4>
+                <button type="button" onclick="closeBrandEditModal()" aria-label="Tutup modal ubah merk" class="shrink-0 p-1.5 -m-1.5 text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form onsubmit="saveBrandEdit(event)" class="space-y-4">
+                <input type="hidden" id="edit-brand-id" value="">
+                <div>
+                    <label for="edit-brand-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Merk / Brand</label>
+                    <input type="text" id="edit-brand-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div>
+                    <label for="edit-brand-image" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Icon / Logo Merk</label>
+                    <div id="edit-brand-img-preview-wrap" class="hidden mb-2 flex items-center gap-3">
+                        <img id="edit-brand-img-preview" src="" alt="Icon Merk" width="56" height="56" class="w-14 h-14 object-contain rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 cursor-pointer">
+                            <input type="checkbox" id="edit-brand-remove-image" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer">
+                            Hapus icon gambar
+                        </label>
+                    </div>
+                    <input type="file" id="edit-brand-image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div>
+                    <label for="edit-brand-link" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Link Icon (Opsional)</label>
+                    <input type="url" id="edit-brand-link" maxlength="500" placeholder="https://... (dipakai bila tidak ada file diunggah)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeBrandEditModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
@@ -1710,18 +1759,26 @@
             list.innerHTML = items.map(item => {
                 let imgHtml = '';
                 let editHtml = '';
+                let labelHtml = escapeHtmlProduct(item[field] ?? '');
                 if (listId === 'list-rak') {
                     if (item.image_url || (item.image_path && item.image_path.startsWith('http'))) {
                         const imgUrl = item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '');
                         imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`;
                     }
                     editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 mr-1 cursor-pointer">Ubah</button>`;
+                } else if (listId === 'list-brand') {
+                    const brandImg = item.image_url || (item.image_path && /^https?:\/\//i.test(item.image_path) ? item.image_path : '');
+                    if (brandImg) {
+                        imgHtml = `<button type="button" data-src="${escapeHtmlProduct(brandImg)}" data-title="Icon Merk: ${escapeHtmlProduct(item.name)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.title)" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Icon Merk">Foto</button>`;
+                    }
+                    labelHtml = `<span class="inline-flex items-center gap-2 font-bold text-slate-900">${brandImg ? `<img src="${escapeHtmlProduct(brandImg)}" alt="${escapeHtmlProduct(item.name)}" width="20" height="20" class="w-5 h-5 object-contain rounded border border-slate-200 bg-white shrink-0" onerror="this.remove()">` : ''}${escapeHtmlProduct(item.name)}</span>`;
+                    editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 } else {
                     editHtml = `<button onclick="editLookup('${type}', ${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 }
                 const entityName = (listId === 'list-rak' && item.entity) ? ` <span class="text-[10px] text-slate-400 font-normal">(${item.entity.name})</span>` : '';
                 return `<tr>
-                    <td class="py-2.5 break-words min-w-0">${item[field]}${entityName}</td>
+                    <td class="py-2.5 break-words min-w-0">${labelHtml}${entityName}</td>
                     <td class="py-2.5"><div class="flex items-center justify-end gap-1.5 max-lg:gap-3">
                         ${imgHtml}
                         ${editHtml}
@@ -1817,6 +1874,10 @@
         // ========== Brand Add / Edit Modal ==========
         function openBrandAddModal() {
             document.getElementById('add-brand-name').value = '';
+            const fileEl = document.getElementById('add-brand-image');
+            if (fileEl) fileEl.value = '';
+            const linkEl = document.getElementById('add-brand-link');
+            if (linkEl) linkEl.value = '';
             document.getElementById('brand-add-modal').classList.remove('hidden');
         }
 
@@ -1827,17 +1888,27 @@
         async function saveBrandAdd(e) {
             e.preventDefault();
             const name = document.getElementById('add-brand-name').value.trim();
+            const fileInput = document.getElementById('add-brand-image');
+            const link = (document.getElementById('add-brand-link')?.value || '').trim();
 
             if (!name) {
                 showToast('Nama merk tidak boleh kosong', 'warning');
                 return;
             }
 
+            const formData = new FormData();
+            formData.append('name', name);
+            if (fileInput && fileInput.files[0]) {
+                formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
+            } else if (link) {
+                formData.append('image_path', link);
+            }
+
             try {
                 const res = await fetch('/api/brands', {
                     method: 'POST',
-                    headers: apiHeaders,
-                    body: JSON.stringify({ name })
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: formData
                 });
                 if (res.ok) {
                     closeBrandAddModal();
@@ -1854,33 +1925,74 @@
             }
         }
 
-        async function openBrandEditModal(id) {
+        function openBrandEditModal(id) {
             const b = brands.find(item => item.id === id);
             if (!b) return;
-            const { value: name } = await Swal.fire({
-                title: 'Ubah Merk / Brand',
-                input: 'text',
-                inputValue: b.name,
-                showCancelButton: true,
-                confirmButtonText: 'Simpan Perubahan',
-                cancelButtonText: 'Batal',
-                confirmButtonColor: '#10b981',
-                inputValidator: (val) => !val ? 'Nama merk tidak boleh kosong!' : null
-            });
-            if (name) {
+            document.getElementById('edit-brand-id').value = b.id;
+            document.getElementById('edit-brand-name').value = b.name || '';
+            const imgWrap = document.getElementById('edit-brand-img-preview-wrap');
+            const imgPreview = document.getElementById('edit-brand-img-preview');
+            const imgUrl = b.image_url || (b.image_path && /^https?:\/\//i.test(b.image_path) ? b.image_path : '');
+            if (imgUrl) {
+                imgPreview.src = imgUrl;
+                imgWrap.classList.remove('hidden');
+            } else {
+                imgPreview.src = '';
+                imgWrap.classList.add('hidden');
+            }
+            document.getElementById('edit-brand-remove-image').checked = false;
+            document.getElementById('edit-brand-image').value = '';
+            const linkEl = document.getElementById('edit-brand-link');
+            linkEl.value = /^https?:\/\//i.test(b.image_path || '') ? b.image_path : '';
+            linkEl.dataset.initial = linkEl.value;
+            document.getElementById('brand-edit-modal').classList.remove('hidden');
+        }
+
+        function closeBrandEditModal() {
+            document.getElementById('brand-edit-modal').classList.add('hidden');
+        }
+
+        async function saveBrandEdit(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-brand-id').value;
+            const name = document.getElementById('edit-brand-name').value.trim();
+            const fileInput = document.getElementById('edit-brand-image');
+            const removeImg = document.getElementById('edit-brand-remove-image').checked;
+            if (!name) {
+                showToast('Nama merk tidak boleh kosong', 'warning');
+                return;
+            }
+            const formData = new FormData();
+            formData.append('_method', 'PUT');
+            formData.append('name', name);
+            if (removeImg) {
+                formData.append('remove_image', '1');
+            } else if (fileInput && fileInput.files[0]) {
+                formData.append('image', window.FormUX ? await FormUX.shrinkImage(fileInput.files[0]) : fileInput.files[0]);
+            } else {
+                const linkEl = document.getElementById('edit-brand-link');
+                const link = linkEl.value.trim();
+                if (link !== (linkEl.dataset.initial || '')) formData.append('image_path', link);
+            }
+
+            try {
                 const res = await fetch(`/api/brands/${id}`, {
-                    method: 'PUT',
-                    headers: apiHeaders,
-                    body: JSON.stringify({ name })
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                    body: formData
                 });
                 if (res.ok) {
+                    closeBrandEditModal();
                     await loadBrands();
                     renderLookupLists();
                     populateDropdowns();
                     showToast('Merk berhasil diperbarui!', 'success');
                 } else {
-                    showToast('Gagal mengubah merk.', 'error');
+                    const err = await res.json();
+                    showToast(err.message || 'Gagal mengubah merk.', 'error');
                 }
+            } catch(ex) {
+                showToast('Error: ' + ex.message, 'error');
             }
         }
 
@@ -2870,7 +2982,7 @@
                 const totalStock = p.total_stock != null ? p.total_stock : 0;
                 card.innerHTML = renderProductSummary({
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
-                    name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name,
+                    name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name, brandImage: p.brand && p.brand.image_url,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, price: p.price_tier_1,
                     isService: p.product_type === 'service',
                     isNonInventory: p.product_type === 'non_inventory', // K98a
@@ -3522,32 +3634,51 @@
             document.getElementById('bundle-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
+        let bundleSortDir = 'asc';
+        function updateBundleSortUI() {
+            const btn = document.getElementById('bundle-sort-btn');
+            if (btn) btn.textContent = bundleSortDir === 'asc' ? 'Urut Nama: A-Z' : 'Urut Nama: Z-A';
+            const ind = document.getElementById('bundle-sort-indicator');
+            if (ind) ind.textContent = bundleSortDir === 'asc' ? '▲' : '▼';
+        }
+        window.toggleBundleSort = function() {
+            bundleSortDir = bundleSortDir === 'asc' ? 'desc' : 'asc';
+            updateBundleSortUI();
+            renderBundleList(bundles);
+        };
+
         function renderBundleList(bundles) {
             const tbody = document.getElementById('table-bundling-body');
             if (!bundles || bundles.length === 0) {
                 tbody.innerHTML = '<tr data-tp-ignore><td colspan="5" class="py-px-3 text-center text-slate-400 font-medium">Belum ada paket aktif</td></tr>';
                 return;
             }
-            tbody.innerHTML = bundles.map(b => {
-                const compNames = (b.components || []).map(c => {
+            const sorted = [...bundles].sort((a, b) => {
+                const cmp = String(a.name || '').localeCompare(String(b.name || ''), 'id', { sensitivity: 'base', numeric: true });
+                return bundleSortDir === 'asc' ? cmp : -cmp;
+            });
+            tbody.innerHTML = sorted.map(b => {
+                const compItems = (b.components || []).map(c => {
                     const q = bundleQtyText(c.quantity);
-                    return escapeHtml(c.component_product?.name || '?') + (q !== '1' ? ' &times; ' + q : '');
-                }).join(' + ');
+                    const name = escapeHtml(c.component_product?.name || '?');
+                    return `<li class="leading-snug">- ${escapeHtml(q)}x ${name}</li>`;
+                }).join('');
+                const compHtml = compItems ? `<ul class="space-y-0.5 list-none m-0 p-0">${compItems}</ul>` : '-';
                 const price = b.product?.price_tier_1 || 0;
                 const het = b.het_total;
                 const sku = b.product?.sku || '';
                 return `
                     <tr data-id="${b.id}">
-                        <td data-field="name" data-value="${b.name || ''}">
+                        <td data-field="name" data-value="${escapeHtmlProduct(b.name || '')}">
                             <div class="flex items-center gap-1.5">
-                                <span class="text-slate-800 font-bold">${b.name || '-'}</span>
-                                ${sku ? `<span class="text-[10px] text-slate-400 font-mono">(${sku})</span>` : ''}
+                                <span class="text-slate-800 font-bold">${escapeHtml(b.name || '-')}</span>
+                                ${sku ? `<span class="text-[10px] text-slate-400 font-mono">(${escapeHtml(sku)})</span>` : ''}
                             </div>
                         </td>
                         <td class="px-3 py-2 text-right font-mono text-slate-600" data-readonly title="Jumlah HET komponen x qty">${het > 0 ? formatRp(het) : '-'}</td>
                         <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700" data-readonly>${formatRp(price)}</td>
-                        <td class="px-3 py-2 break-words whitespace-normal" data-readonly>${compNames || '-'}</td>
-                        <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline">Hapus</button>` : ''}</td>
+                        <td class="px-3 py-2 break-words whitespace-normal" data-readonly>${compHtml}</td>
+                        <td class="px-2 py-2 text-center whitespace-nowrap"><button onclick="editBundle(${b.id})" class="text-emerald-700 hover:text-emerald-900 text-xs font-semibold hover:underline mr-2 cursor-pointer">Ubah</button>${CAN_DEL_REF ? `<button onclick="deleteBundle(${b.id})" class="text-rose-400 hover:text-rose-600 text-xs font-semibold hover:underline cursor-pointer">Hapus</button>` : ''}</td>
                     </tr>`;
             }).join('');
         }
@@ -4274,6 +4405,14 @@
                 }
             } catch(e) { /* keep modal open on error */ }
         }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            [['brand-add-modal', closeBrandAddModal], ['brand-edit-modal', closeBrandEditModal]].forEach(([id, fn]) => {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) fn();
+            });
+        });
     </script>
     @include('partials.footer-scripts')
 </body>

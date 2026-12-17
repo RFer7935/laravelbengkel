@@ -86,7 +86,9 @@
 
 
         document.addEventListener('DOMContentLoaded', function() {
-            StockDocument.mount(document.getElementById('sd-transfer'), { type: 'transfer' });
+            const sdTransfer = StockDocument.mount(document.getElementById('sd-transfer'), { type: 'transfer' });
+            const editDocId = parseInt(new URLSearchParams(window.location.search).get('edit_doc') || '0', 10) || null;
+            if (editDocId) sdTransfer.editById(editDocId);
             loadRackLocations();
         });
     </script>

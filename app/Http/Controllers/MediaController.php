@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MediaController extends Controller
 {
-    protected const ALLOWED_TOP_FOLDERS = ['products', 'racks', 'receipts'];
+    protected const ALLOWED_TOP_FOLDERS = ['products', 'racks', 'receipts', 'brands'];
 
     public function show(Request $request, $path)
     {

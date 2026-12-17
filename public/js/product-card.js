@@ -26,10 +26,10 @@
             ${o.imgHtml || ''}
             <div class="flex-1 min-w-0">
                 <h4 class="text-sm font-bold text-slate-800 break-words">${esc(o.name)}</h4>
-                <div class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">
-                    <span class="font-mono font-bold text-slate-700">${esc(o.sku || '-')}</span>
-                    <span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.category || 'Umum')}</span>
-                    ${o.brand && o.brand !== '-' ? `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${esc(o.brand)}</span>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-slate-600">
+                    <span class="text-[11px] font-mono font-semibold text-slate-600">${esc(o.sku || '-')}</span>
+                    <span class="inline-flex items-center px-2 py-0.5 bg-slate-200/80 border border-slate-300 rounded-md text-xs font-bold text-slate-950">${esc(o.category || 'Umum')}</span>
+                    ${o.brand && o.brand !== '-' ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-200/80 border border-slate-300 rounded-md text-xs font-extrabold text-black">${o.brandImage ? `<img src="${esc(o.brandImage)}" alt="${esc(o.brand)}" width="16" height="16" class="w-4 h-4 object-contain rounded-sm shrink-0" onerror="this.remove()">` : ''}${esc(o.brand)}</span>` : ''}
                 </div>
                 <div class="mt-1.5 text-xs text-slate-500 break-all">Barcode: <strong class="font-mono barcode-text">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-2 gap-y-1 mt-1 text-[11px]">

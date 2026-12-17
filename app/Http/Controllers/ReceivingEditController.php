@@ -5,11 +5,15 @@ namespace App\Http\Controllers;
 use App\Exceptions\JournalException;
 use App\Models\AuditLog;
 use App\Models\BatchMovement;
+use App\Models\DamagedItem;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
+use App\Models\GoodsReturn;
 use App\Models\Product;
 use App\Models\ReceivingAttachment;
+use App\Models\SaleItemBatch;
 use App\Models\StockBatch;
+use App\Models\SupplierPayment;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\ReceivingArrivalService;
@@ -367,6 +371,100 @@ class ReceivingEditController extends Controller
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('updateReceiving: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // ── DELETE: hapus bon masuk yang stoknya belum terpakai & belum dibayar/retur ──
+    public function destroy(GoodsReceiving $receiving)
+    {
+        if ($b = \App\Models\ClosedPeriod::blocked($receiving->stockDate() ?? $receiving->received_date)) {
+            return $b;
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $receiving = GoodsReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+
+            if (SupplierPayment::where('goods_receiving_id', $receiving->id)->exists()) {
+                $this->fail('Bon masuk sudah memiliki pembayaran supplier dan tidak bisa dihapus.');
+            }
+            if (GoodsReturn::where('receiving_id', $receiving->id)->exists()) {
+                $this->fail('Bon masuk sudah memiliki dokumen retur dan tidak bisa dihapus.');
+            }
+            $os = $this->payments->outstandingFor($receiving);
+            if ((float) $os['paid'] > 0.0001 || (float) $os['returned'] > 0.0001) {
+                $this->fail('Bon masuk sudah memiliki pembayaran atau retur dan tidak bisa dihapus.');
+            }
+
+            $batches = StockBatch::where('receiving_id', $receiving->id)->lockForUpdate()->get();
+            foreach ($batches as $batch) {
+                if ((float) $batch->quantity_remaining < (float) $batch->quantity_received - 0.0001
+                    || SaleItemBatch::where('stock_batch_id', $batch->id)->exists()
+                    || BatchMovement::where('stock_batch_id', $batch->id)->where('qty', '<', 0)->exists()) {
+                    $this->fail('Sebagian stok dari bon masuk ini sudah keluar/terjual sehingga tidak bisa dihapus.');
+                }
+            }
+
+            $this->journal->supersedeForEdit($receiving);
+
+            $batchIds = $batches->pluck('id');
+            if ($batchIds->isNotEmpty()) {
+                BatchMovement::whereIn('stock_batch_id', $batchIds)->delete();
+            }
+            BatchMovement::where('reference_type', GoodsReceiving::class)
+                ->where('reference_id', $receiving->id)
+                ->delete();
+            DamagedItem::where('receiving_id', $receiving->id)->update(['receiving_id' => null]);
+
+            foreach ($receiving->attachments()->get() as $att) {
+                if ($att->path) {
+                    Storage::disk('public')->delete($att->path);
+                }
+                $att->delete();
+            }
+
+            StockBatch::where('receiving_id', $receiving->id)->delete();
+            $receiving->items()->delete();
+
+            AuditLog::create([
+                'user_id'      => Auth::id(),
+                'action'       => 'Hapus Bon Masuk',
+                'module'       => 'Warehouse',
+                'subject_type' => GoodsReceiving::class,
+                'subject_id'   => $receiving->id,
+                'old_values'   => json_encode($receiving->only(['receipt_number', 'supplier_id', 'warehouse_id', 'received_date', 'arrival_date', 'total_akhir'])),
+                'new_values'   => null,
+                'ip_address'   => request()->ip(),
+            ]);
+
+            $receiving->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Bon masuk berhasil dihapus.',
+            ]);
+        } catch (JournalException $e) {
+            DB::rollBack();
+            Log::error('destroyReceiving journal failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success'    => false,
+                'message'    => 'Penghapusan dibatalkan karena pembukuan gagal. Hubungi admin.',
+                'error_code' => 'journal_failed',
+                'details'    => $e->getMessage(),
+            ], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('destroyReceiving: ' . $e->getMessage());
+
             return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }

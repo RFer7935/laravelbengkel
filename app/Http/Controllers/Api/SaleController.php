@@ -255,12 +255,31 @@ class SaleController extends Controller
      */
     public function show(Sale $sale, Request $request): JsonResponse
     {
-        $sale->load(['customer', 'cashier', 'mechanic', 'voidedBy', 'items.product.barcodes', 'items.itemBatches.stockBatch.entity']);
+        $sale->load(['customer', 'cashier', 'mechanic', 'voidedBy', 'items.product.barcodes', 'items.product.rackLocation', 'items.product.racks.rack', 'items.itemBatches.stockBatch.entity']);
 
         $data = $sale->toArray();
+        $whId = $request->user()?->warehouse_id ? (int) $request->user()->warehouse_id : null;
         // K96b: daftar satuan jual per baris, untuk memulihkan pemilih satuan saat Ubah Bon.
         foreach ($sale->items as $i => $it) {
-            $data['items'][$i]['sale_units'] = $it->product?->saleUnits() ?? [];
+            $prod = $it->product;
+            $data['items'][$i]['sale_units'] = $prod?->saleUnits() ?? [];
+            $data['items'][$i]['het_price'] = $prod?->het_price !== null ? (float) $prod->het_price : null;
+            $rackCode = null;
+            if ($prod) {
+                if ($whId) {
+                    $rackCode = $prod->racks->firstWhere('warehouse_id', $whId)?->rack?->code;
+                }
+                if (! $rackCode) {
+                    $rackCode = $prod->rackLocation?->code;
+                }
+                if (! $rackCode) {
+                    $codes = $prod->racks->map(fn ($r) => $r->rack?->code)->filter()->unique()->values()->all();
+                    if ($codes !== []) {
+                        $rackCode = implode(', ', $codes);
+                    }
+                }
+            }
+            $data['items'][$i]['rack_code'] = $rackCode;
         }
 
         // K162: catatan "Diretur: ..." untuk detail dan nota.
@@ -1554,8 +1573,11 @@ class SaleController extends Controller
                     'service_tax_amount' => $serviceTax,
                     'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $sale->notes,
                 ];
-                if ($noCustomerYet && $hasTypedName) { // K122b: simpan nama/telepon ketikan di bon
+                if ($noCustomerYet && $hasTypedName) { // K122b: simpan nama ketikan di bon tanpa pelanggan
                     $update['customer_name'] = $typedName;
+                }
+                // No. telepon berdiri sendiri dari pilihan/perubahan pelanggan agar tidak hilang saat nama pelanggan berubah.
+                if (array_key_exists('customer_phone', $validated)) {
                     $update['customer_phone'] = $typedPhone !== '' ? $typedPhone : null;
                 }
                 if ($creditOrigin) {

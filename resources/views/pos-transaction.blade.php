@@ -700,7 +700,7 @@
 
     <!-- PREMIUM THERMAL RECEIPT MODAL -->
     <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 max-sm:p-2">
-        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
+        <div class="bg-white w-full max-w-4xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col scale-95 transition-all duration-300">
             <!-- Modal Header -->
             <div class="px-6 pt-6 pb-3 flex justify-between items-center border-b border-slate-100">
                 <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Bon Penjualan (pratinjau)</span>
@@ -808,7 +808,7 @@
 
     <!-- SALE PREVIEW MODAL (read-only nota) -->
     <div id="sale-preview-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeSalePreview()">
-        <div class="bg-white w-full max-w-3xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col">
+        <div class="bg-white w-full max-w-4xl rounded-[2rem] shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-100 flex flex-col">
             <div class="px-6 pt-5 pb-3 flex justify-between items-center border-b border-slate-100">
                 <span id="sale-preview-title" class="text-xs font-bold text-slate-800 uppercase tracking-wider">Preview Nota</span>
                 <button onclick="closeSalePreview()" class="text-slate-400 hover:text-slate-600 max-lg:min-h-8 max-lg:min-w-8">✕</button>
@@ -1044,6 +1044,7 @@
                     barcodesList: (p.barcodes || []).map(b => b.barcode),
                     category: p.category ? p.category.name : 'Umum',
                     brand: p.brand ? (p.brand.name || '') : '',
+                    brandImage: p.brand ? (p.brand.image_url || '') : '',
                     // P5: rack_location punya `code` (bukan `name`); gudang/entitas bila ikut dimuat
                     rak: p.rack_location ? (p.rack_location.code || '') : '',
                     rakGudang: p.rack_location
@@ -1072,6 +1073,7 @@
                     // K96b: satuan jual keranjang (satuan dasar + DUS/SET); kosong = produk tanpa konversi
                     saleUnits: Array.isArray(p.sale_units) ? p.sale_units : [],
                     notes: p.notes || '',
+                    specification: p.specification || '',
                     min: p.min_stock_threshold || 0,
                     motor: (p.motorcycle_types || []).map(m => m.name).join(', '),
                     alias: (p.aliases || []).map(a => a.alias).join(', '),
@@ -1471,7 +1473,7 @@
             const c = sale.customer && sale.customer.id ? sale.customer : null;
             selectedCustomer = c ? { id: c.id, name: c.name, phone: c.phone || '', address: c.address || '', business_type: c.business_type || 'retail', tier: effTier(parseInt(c.price_tier) || 1) } : null;
             document.getElementById('pos-customer-name').value = sale.customer_name || (c ? c.name : '');
-            document.getElementById('pos-phone').value = sale.customer_phone || (c ? (c.phone || '') : '');
+            document.getElementById('pos-phone').value = sale.customer_phone || '';
             document.getElementById('pos-plate-number').value = sale.plate_number || '';
             document.getElementById('pos-motor-type').value = sale.motorcycle_type || '';
             // K122b: tampilkan mode & montir asli bon (bukan bawaan tab baru)
@@ -2097,30 +2099,35 @@
             return isNaN(d) ? String(v).slice(0, 10)
                 : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
-        // K92a: bon di layar/A4: Gambar | No | Barcode | Nama barang | QTY | Harga Satuan | Total. Baris = {img, barcode, name, qty, price, discount, total} (angka mentah).
+        // K92a+Rev5: bon di layar (kasir): Gambar | No | Barcode | Nama barang | Rak | QTY | HET | Harga Satuan | Total.
         function screenBonTable(rows) {
             const rp = v => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(v || 0);
             const ph = "{{ asset('images/placeholder-item.svg') }}";
             const th = (t, r) => `<th style="padding:4px 6px;border-bottom:1px solid #cbd5e1;text-align:${r ? 'right' : 'left'};white-space:nowrap">${t}</th>`;
             const td = (h, r, cls) => `<td class="${cls || ''}" style="padding:4px 6px;border-bottom:1px dashed #e2e8f0;vertical-align:middle;text-align:${r ? 'right' : 'left'}">${h}</td>`;
-            // K92i D2: di bawah sm (640px) kolom Gambar/Barcode disembunyikan, barcode pindah jadi teks kecil di bawah nama.
-            return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:560px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}.bon-tbl th,.bon-tbl td{padding:4px 3px !important;font-size:10.5px}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
-                <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('QTY', 1)}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
+            // K92i D2: di bawah sm (640px) kolom Gambar/Barcode/Rak/HET disembunyikan dari kolom terpisah, tampil sebagai teks kecil di bawah nama.
+            return `<style>.bon-sm{display:none}@media (min-width:640px){.bon-tbl{min-width:660px}.bon-lg{display:table-cell}}@media (max-width:639px){.bon-lg{display:none}.bon-sm{display:block}.bon-tbl th,.bon-tbl td{padding:4px 3px !important;font-size:10.5px}}</style><table class="bon-tbl" style="width:100%;border-collapse:collapse;font-size:11px" data-readonly-table="Bon di layar: baris dibangun dari keranjang/riwayat, tidak ada aksi per baris.">
+                <thead><tr>${th('Gambar').replace('<th ', '<th class="bon-lg" ')}${th('No')}${th('Barcode').replace('<th ', '<th class="bon-lg" ')}${th('Nama barang')}${th('Rak').replace('<th ', '<th class="bon-lg" ')}${th('QTY', 1)}${th('HET', 1).replace('<th ', '<th class="bon-lg" ')}${th('Harga Satuan', 1)}${th('Total', 1)}</tr></thead>
                 <tbody>${(() => { let n = 0; let lastPickup = null; return rows.map(r => {
                     // header tanggal pengambilan (bon langganan) sebelum baris tanggal yang berubah
                     const sep = (!r.head && r.pickupDate && r.pickupDate !== lastPickup)
-                        ? `<tr style="background:#f0f9ff"><td colspan="7" style="padding:3px 6px;font-weight:bold;font-size:10px;color:#0369a1">Ambil: ${rcpEsc(fmtTanggal(r.pickupDate))}</td></tr>`
+                        ? `<tr style="background:#f0f9ff"><td colspan="9" style="padding:3px 6px;font-weight:bold;font-size:10px;color:#0369a1">Ambil: ${rcpEsc(fmtTanggal(r.pickupDate))}</td></tr>`
                         : '';
                     if (r.pickupDate) lastPickup = r.pickupDate;
+                    const rackTxt = r.rack && r.rack !== '-' ? rcpEsc(r.rack) : '-';
+                    const hetTxt = (r.het !== null && r.het !== undefined && Number(r.het) > 0) ? rp(r.het) : '-';
+                    const smMeta = [r.rack && r.rack !== '-' ? 'Rak: ' + r.rack : '', (r.het !== null && r.het !== undefined && Number(r.het) > 0) ? 'HET: ' + rp(r.het) : ''].filter(Boolean).join(' · ');
                     return sep + (r.head
                     // K102b: kepala paket bundling (Nama Paket | QTY | Harga | Total); komponen di bawahnya menjorok tanpa nomor
-                    ? `<tr style="background:#ecfdf5">${td('', 0, 'bon-lg')}${td(++n)}${td('', 0, 'bon-lg')}${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span><div style="font-size:9px;color:#047857">PAKET BUNDLING</div>`)}${td(fmtQty(r.qty) + ' paket', 1)}${td(rp(r.price), 1)}${td(`<b>${rp(r.total)}</b>`, 1)}</tr>`
+                    ? `<tr style="background:#ecfdf5">${td('', 0, 'bon-lg')}${td(++n)}${td('', 0, 'bon-lg')}${td(`<span style="font-weight:bold;word-break:break-word">${rcpEsc(r.name)}</span><div style="font-size:9px;color:#047857">PAKET BUNDLING</div>`)}${td('-', 0, 'bon-lg')}${td(fmtQty(r.qty) + ' paket', 1)}${td('-', 1, 'bon-lg')}${td(rp(r.price), 1)}${td(`<b>${rp(r.total)}</b>`, 1)}</tr>`
                     : `<tr>
                     ${td(`<img src="${rcpEsc(r.img || ph)}" alt="" onerror="this.onerror=null;this.src='${ph}'" style="width:36px;height:36px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">`, 0, 'bon-lg')}
                     ${td(r.indent ? '' : ++n)}
                     ${td(`<span style="font-family:monospace;font-weight:bold;color:#1e293b;word-break:break-all">${rcpEsc(r.barcode || '-')}</span>`, 0, 'bon-lg')}
-                    ${td(`<span style="font-weight:bold;word-break:break-word;${r.indent ? 'padding-left:14px;display:inline-block;font-weight:normal' : ''}">${r.indent ? '- ' : ''}${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:11px;font-weight:bold;color:#1e293b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}`)}
+                    ${td(`<span style="font-weight:bold;word-break:break-word;${r.indent ? 'padding-left:14px;display:inline-block;font-weight:normal' : ''}">${r.indent ? '- ' : ''}${rcpEsc(r.name)}</span>${r.barcode ? `<span class="bon-sm" style="font-family:monospace;font-size:11px;font-weight:bold;color:#1e293b;word-break:break-all">${rcpEsc(r.barcode)}</span>` : ''}${smMeta ? `<span class="bon-sm" style="font-size:10px;color:#475569">${rcpEsc(smMeta)}</span>` : ''}`)}
+                    ${td(`<span style="font-family:monospace;font-weight:600;color:#334155">${rackTxt}</span>`, 0, 'bon-lg')}
                     ${td(fmtQty(r.qty) + (r.unit ? ' ' + rcpEsc(r.unit) : ''), 1)}
+                    ${td(`<span style="color:#475569">${hetTxt}</span>`, 1, 'bon-lg')}
                     ${td(rp(r.price), 1)}
                     ${td(`<b${r.indent ? ' style="font-weight:normal;color:#475569"' : ''}>${rp(r.total)}</b>${r.discount > 0 ? `<div style="font-size:10px;color:#e11d48">Disc: -${rp(r.discount)}</div>` : ''}`, 1)}
                 </tr>`); }).join(''); })()}</tbody></table>`;
@@ -2237,6 +2244,18 @@
             if (parts.length < 2) return `<tr><td>Metode</td><td style="text-align:right">${rcpEsc(parts.length === 1 ? (PAY_LABELS[parts[0].method] || parts[0].method) : singleLabel)}</td></tr>`;
             return parts.map(s => `<tr><td>${rcpEsc(PAY_LABELS[s.method] || s.method)}</td><td style="text-align:right">${rp(s.amount)}</td></tr>`).join('');
         }
+        // K174: baris pratinjau bon di layar kasir (memuat Rak & HET khusus layar kasir; cetak thermal tetap tanpa HET/Rak).
+        function buildScreenBonRows(sale) {
+            return saleBonLines(sale.items).map(l => l.head ? l : (it => ({
+                indent: l.indent,
+                img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
+                rack: it.rack_code || it.product?.rack_location?.code || '-',
+                qty: it.unit_name ? it.display_quantity : it.quantity, unit: it.unit_name ? String(it.unit_name).toUpperCase() : '',
+                het: it.het_price ?? it.product?.het_price ?? null,
+                price: Number(it.unit_name ? it.display_unit_price : it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
+                pickupDate: fmtPickupDate(it.pickup_date),
+            }))(l.item));
+        }
         function buildSaleReceiptHtml(sale, screen = false) {
             const formatRp = val => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace(/,00$/, '').replace('IDR', 'Rp');
             // item dikelompokkan per tanggal pengambilan (bon langganan 1-3 halaman tetap terbaca per kunjungan).
@@ -2268,13 +2287,7 @@
                     ${sale.motorcycle_type ? `<tr><td colspan="2"><b>Motor:</b> ${sale.motorcycle_type}</td></tr>` : ''}
                 </tbody></table>
                 <hr style="border-top:1px dashed #000;margin:8px 0">
-                ${screen ? `<div style="overflow-x:auto">${screenBonTable(saleBonLines(sale.items).map(l => l.head ? l : (it => ({
-                    indent: l.indent,
-                    img: it.product?.image_url, barcode: it.product?.barcodes?.[0]?.barcode, name: it.custom_print_name || it.product_name || it.product?.name || 'Produk',
-                    qty: it.unit_name ? it.display_quantity : it.quantity, unit: it.unit_name ? String(it.unit_name).toUpperCase() : '',
-                    price: Number(it.unit_name ? it.display_unit_price : it.unit_price), discount: Number(it.discount_amount) || 0, total: Number(it.subtotal) || (it.unit_price * it.quantity),
-                    pickupDate: fmtPickupDate(it.pickup_date),
-                }))(l.item)))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
+                ${screen ? `<div style="overflow-x:auto">${screenBonTable(buildScreenBonRows(sale))}</div>` : `<table style="width:100%;border-collapse:collapse"><tbody>${itemsHtml}</tbody></table>`}
                 <hr style="border-top:1px dashed #000;margin:8px 0">
                 <table style="width:100%;border-collapse:collapse"><tbody>
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
@@ -2546,7 +2559,6 @@
             
             selectedCustomer = c;
             document.getElementById('pos-customer-name').value = c.name;
-            document.getElementById('pos-phone').value = c.phone || '';
             
             // Switch to customer's tier and re-price cart
             const key = Object.keys(TAB_TIER).find(k => TAB_TIER[k] === c.tier);
@@ -2568,7 +2580,6 @@
         function clearCustomer() {
             selectedCustomer = null;
             document.getElementById('pos-customer-name').value = '';
-            document.getElementById('pos-phone').value = '';
             document.getElementById('pos-customer-search').value = '';
             document.getElementById('customer-dropdown').classList.add('hidden');
             document.getElementById('pos-customer-clear').classList.remove('hidden');
@@ -2989,7 +3000,10 @@
                     const act = myWh && String(w.warehouse_id) === String(myWh);
                     return `<div class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${act ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="text-emerald-700">${escHtml(w.name)}:</span> ${escHtml(w.qty)} <span class="font-mono text-slate-500">&middot; ${rackLabel(w.rack_code)}</span></div>`;
                 }).join('');
-                const tags = [p.category, p.brand].filter(t => t && t !== '-').map(t => `<span class="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] text-slate-500">${escHtml(t)}</span>`).join(' ');
+                const tags = [
+                    p.category ? `<span class="inline-flex items-center px-2 py-0.5 bg-slate-200/80 border border-slate-300 rounded-md text-xs font-bold text-slate-950">${escHtml(p.category)}</span>` : '',
+                    p.brand && p.brand !== '-' ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-200/80 border border-slate-300 rounded-md text-xs font-extrabold text-black">${p.brandImage ? `<img src="${escHtml(p.brandImage)}" alt="" width="14" height="14" class="w-3.5 h-3.5 object-contain rounded-sm shrink-0" onerror="this.remove()">` : ''}${escHtml(p.brand)}</span>` : '',
+                ].filter(Boolean).join(' ');
                 return `<tr tabindex="0" onclick="activateCatalogRow(${i})" onkeydown="onCatalogRowKey(event, ${i})"
                         class="border-b border-slate-50 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none select-none ${out ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'}">
                     <td class="px-2 py-2" style="min-width:9rem">
@@ -3108,14 +3122,21 @@
             const tiers = [1, 2, 3, 4].map(t => ({ t, v: p['t' + t] })).filter(x => x.t === 1 || x.v > 0)
                 .map(x => ppmRow('Harga Jual ' + escHtml((TIER_LABEL && TIER_LABEL[x.t]) || ('Tier ' + x.t)), rpPlain(x.v))).join('');
             const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}${w.rack_image_url ? ` <img src="${escHtml(w.rack_image_url)}" alt="Foto rak" title="Foto rak - klik untuk perbesar" onclick="showPosRackImage(this.src, this.dataset.t)" data-t="${escHtml(w.name)}" onerror="this.remove()" class="inline-block align-middle w-8 h-8 ml-1 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80">` : ''}</span></div>`).join('');
+            const specText = (p.specification || '').trim();
+            const aliasText = (p.alias || '').trim();
+            const brandValueHtml = p.brandImage
+                ? `<span class="inline-flex items-center gap-1.5 font-extrabold text-black"><img src="${escHtml(p.brandImage)}" alt="" width="18" height="18" class="w-4.5 h-4.5 object-contain rounded-sm shrink-0" onerror="this.remove()">${escHtml(p.brand || '-')}</span>`
+                : `<span class="font-extrabold text-black">${escHtml(p.brand || '-')}</span>`;
             document.getElementById('ppm-body').innerHTML = `
                 <div class="flex gap-5 items-start flex-wrap">
                     <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">
                     <div class="flex-1 min-w-[220px] grid grid-cols-2 gap-3 text-xs">
                         ${ppmRow('Kode Item (SKU)', escHtml(p.sku || '-'))}
                         ${ppmRow('Barcode', '<span class="barcode-text">' + escHtml((p.barcodesList || []).join(', ') || '-') + '</span>')}
-                        ${ppmRow('Merk', escHtml(p.brand || '-'))}
-                        ${ppmRow('Jenis', escHtml(p.category || '-'))}
+                        ${ppmRow('Merk', brandValueHtml)}
+                        ${ppmRow('Jenis', '<span class="font-bold text-slate-950">' + escHtml(p.category || '-') + '</span>')}
+                        ${ppmRow('Spesifikasi', specText ? '<span class="whitespace-pre-line font-semibold">' + escHtml(specText) + '</span>' : '<span class="text-slate-400 font-normal">-</span>')}
+                        ${ppmRow('Persamaan', aliasText ? '<span class="font-semibold">' + escHtml(aliasText) + '</span>' : '<span class="text-slate-400 font-normal">-</span>')}
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
                         ${ppmRow('Stok Minimum', p.noStock ? '-' : escHtml(p.min || 0))}
                         ${p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : ''}
@@ -3129,7 +3150,6 @@
                     ${wh || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
                 </div>`}
                 ${p.motor ? ppmRow('Cocok untuk motor', escHtml(p.motor)).replace('<div>', '<div class="mt-4">') : ''}
-                ${p.alias ? ppmRow('Alias', escHtml(p.alias)).replace('<div>', '<div class="mt-3">') : ''}
                 ${p.isBundle ? bundleComponentsTable(p.bundleDetail) : (p.notes ? ppmRow('Keterangan', escHtml(p.notes)).replace('<div>', '<div class="mt-3">') : '')}
                 ${CAN_TAMBAH_ITEM && !p.isBundle ? `<button type="button" onclick="duplicateProductPos(${id})" class="mt-5 w-full bg-sky-50 border border-sky-300 hover:bg-sky-100 text-sky-800 text-xs font-bold py-2.5 rounded-xl cursor-pointer">Duplikasi Item Baru</button>` : ''}`;
         }
@@ -3250,12 +3270,13 @@
             if (!ledger.length) return '<div class="text-center text-sm text-slate-400 py-8">Belum ada mutasi stok.</div>';
             const th = (t, r) => `<th class="px-2 py-2 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
             return `<div class="overflow-x-auto"><table class="w-full text-[11px] whitespace-nowrap" data-readonly-table="Modal kartu stok POS: baris hanya baca.">
-                <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">${th('Tanggal')}${th('Jenis')}${th('No. Dokumen')}${th('Gudang')}${th('Masuk', 1)}${th('Keluar', 1)}${th('Saldo', 1)}</tr></thead>
+                <thead><tr class="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">${th('Tanggal')}${th('Jenis')}${th('No. Dokumen')}${th('Gudang')}${th('Pengguna')}${th('Masuk', 1)}${th('Keluar', 1)}${th('Saldo', 1)}</tr></thead>
                 <tbody>${ledger.map(r => `<tr class="border-b border-slate-50 text-slate-700"${r.is_pending ? ' style="background:#fef9c3" title="Bon belum selesai: stok sudah terpotong"' : ''}>
                     <td class="px-2 py-1.5">${escHtml(fmtTanggalJam(r.date))}</td>
                     <td class="px-2 py-1.5 font-bold">${escHtml(r.type || '-')}</td>
                     <td class="px-2 py-1.5 font-mono" style="white-space:normal">${escHtml(r.document_no || '-')}</td>
                     <td class="px-2 py-1.5">${escHtml(r.entity_name || '-')}</td>
+                    <td class="px-2 py-1.5 font-semibold">${escHtml(r.user_name || '-')}</td>
                     <td class="px-2 py-1.5 text-right text-emerald-700 font-bold">${r.qty_in > 0 ? escHtml(fmtQty(r.qty_in)) : '-'}</td>
                     <td class="px-2 py-1.5 text-right text-rose-600 font-bold">${r.qty_out > 0 ? escHtml(fmtQty(r.qty_out)) : '-'}</td>
                     <td class="px-2 py-1.5 text-right font-extrabold text-slate-800">${escHtml(fmtQty(r.balance))} ${escHtml(unit || '')}</td>
@@ -3324,7 +3345,7 @@
                     : `<span class="font-bold text-slate-800">Stok: ${escHtml(p.stock)} pcs</span>`);
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
-                name: p.name, sku: p.sku, category: p.category, brand: p.brand, barcode: p.barcode,
+                name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brandImage, barcode: p.barcode,
                 barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
             }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
@@ -3413,6 +3434,18 @@
                 lines.forEach((l, n) => { l.price = prices[n]; l.manualPrice = false; });
             });
         }
+        function posItemRackCode(p) {
+            if (!p) return '-';
+            const myWh = window.POS_USER_WAREHOUSE_ID;
+            const list = Array.isArray(p.stockByWh) ? p.stockByWh : [];
+            if (myWh) {
+                const match = list.find(w => String(w.warehouse_id) === String(myWh) && w.rack_code && w.rack_code !== '-');
+                if (match) return match.rack_code;
+            }
+            if (p.rak && p.rak !== '-') return p.rak;
+            const any = list.map(w => w.rack_code).filter(c => c && c !== '-');
+            return any.length ? Array.from(new Set(any)).join(', ') : '-';
+        }
         // Bon (layar) per baris: kepala paket + komponen menjorok; baris biasa apa adanya.
         function cartBonRows() {
             const out = [], seen = new Set();
@@ -3420,12 +3453,15 @@
                 if (item.bundle && !seen.has(item.bundle.key)) {
                     seen.add(item.bundle.key);
                     const t = bundleTotal(item.bundle.key);
-                    out.push({ head: true, name: item.bundle.name, qty: item.bundle.qty, price: item.bundle.qty > 0 ? t / item.bundle.qty : t, total: t });
+                    out.push({ head: true, name: item.bundle.name, qty: item.bundle.qty, price: item.bundle.qty > 0 ? t / item.bundle.qty : t, total: t, het: null, rack: '-' });
                 }
                 out.push({
                     indent: !!item.bundle,
                     img: item.product.image_url || (item.product.image_path && item.product.image_path.startsWith('http') ? item.product.image_path : ''),
-                    barcode: item.product.barcode, name: item.customPrintName || item.product.name, qty: item.qty, unit: cartFactor(item) > 1 ? String(item.unitName || '').toUpperCase() : '',
+                    barcode: item.product.barcode, name: item.customPrintName || item.product.name,
+                    rack: posItemRackCode(item.product),
+                    qty: item.qty, unit: cartFactor(item) > 1 ? String(item.unitName || '').toUpperCase() : '',
+                    het: item.product.hetPrice,
                     price: item.price, discount: itemDiscountRp(item), total: itemSubtotalRp(item),
                 });
             });

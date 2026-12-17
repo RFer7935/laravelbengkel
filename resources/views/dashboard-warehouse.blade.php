@@ -614,7 +614,16 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             // ── Load history & render initial products ──
             try { activeWarehouseId = (await (await fetch('/api/warehouse/active-entity')).json()).warehouse_id ?? null; } catch (e) {}
-            selectMovement('in'); // K103b: tab awal Item Masuk = dokumen (daftar barang), bukan formulir satu barang
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlTab = urlParams.get('tab');
+            const urlSdType = urlParams.get('sd_type');
+            const urlEditDoc = parseInt(urlParams.get('edit_doc') || '0', 10) || null;
+            if (urlTab === 'pindah' || urlTab === 'movement') {
+                switchWarehouseTab('pindah');
+                selectMovement(['in', 'out', 'transfer', 'opname'].includes(urlSdType) ? urlSdType : 'in', urlEditDoc);
+            } else {
+                selectMovement('in'); // K103b: tab awal Item Masuk = dokumen (daftar barang), bukan formulir satu barang
+            }
             loadReceivingHistory();
             paintWhTypeTabs();
             await loadWhFilterOptions();
@@ -812,6 +821,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             return `<tr class="hover:bg-slate-50 cursor-pointer" data-product-id="${p.id}" onclick="if (!window.getSelection().toString()) showProductDetail(${p.id})">
                 <td class="px-3 py-2" onclick="event.stopPropagation()"><input type="checkbox" class="wh-row-check cursor-pointer" aria-label="Pilih baris" onchange="updateWhCopyState()"></td>
                 <td class="px-3 py-2 font-bold text-slate-800">${escText(p.name)}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${p.brand && p.brand !== '-' ? `<span class="inline-flex items-center gap-1.5 font-bold text-black">${p.brand_image ? `<img src="${escText(p.brand_image)}" alt="${escText(p.brand)}" width="18" height="18" class="w-4 h-4 object-contain rounded-sm shrink-0" onerror="this.remove()">` : ''}${escText(p.brand)}</span>` : '<span class="text-slate-400">-</span>'}</td>
                 <td class="px-3 py-2 font-mono text-slate-600">${escText(p.sku || '-')}</td>
                 <td class="px-3 py-2 font-mono barcode-text barcode-dense">${escText(bc)}</td>
                 <td class="px-3 py-2 max-w-[180px] break-words ${spec ? 'text-slate-700' : 'text-slate-400'}">${escText(spec || '-')}</td>
@@ -830,7 +840,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <div class="col-span-full bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
-                    <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
+                    <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Merk</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
                     <th class="px-3 py-2">Spesifikasi</th><th class="px-3 py-2">Persamaan</th>
                     <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
@@ -857,12 +867,12 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         if (!items.length) return;
         const n = v => (v == null || v === '') ? '' : Math.round(Number(v) || 0);
         const rows = items.map(p => [
-            p.sku || '', (p.barcodes || []).join('; '), p.name || '',
+            p.sku || '', (p.barcodes || []).join('; '), p.name || '', (p.brand && p.brand !== '-') ? p.brand : '',
             (p.specification || '').trim(), Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '',
             isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
             n(p.hpp), n(p.het_price), n(p.price),
         ]);
-        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Merk', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
             .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
     };
 
@@ -940,7 +950,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             : `<span class="font-bold text-slate-800">Stok: ${shownStock(p)} ${p.base_unit}</span>${rackImgHtml}`;
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             ${renderProductSummary({
-                imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand,
+                imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brand_image,
                 barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, price: p.price, stockLine,
                 specification: p.specification, aliases: p.aliases, showSpecMeta: true,
                 chips: productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId),
@@ -1051,8 +1061,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800 break-words">${escText(p.sku)}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="barcode-text break-all">${escText((p.barcodes || []).join(', ') || '-')}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800 break-words">${escText(p.brand || '-')}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800 break-words">${escText(p.category || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-black break-words inline-flex items-center gap-1.5">${p.brand_image ? `<img src="${escText(p.brand_image)}" alt="" width="20" height="20" class="w-5 h-5 object-contain rounded-sm shrink-0" onerror="this.remove()">` : ''}${escText(p.brand || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-950 break-words">${escText(p.category || '-')}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">SPESIFIKASI</span><p class="${specText ? 'font-semibold text-slate-800' : 'text-slate-400'} whitespace-pre-line break-words">${escText(specText || '-')}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">PERSAMAAN</span><p class="${aliasText ? 'font-semibold text-slate-800' : 'text-slate-400'} break-words">${escText(aliasText || '-')}</p></div>
                         </div>
@@ -1103,7 +1113,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     //  TAB 2: PERPINDAHAN STOK
     // ══════════════════════════════════════════════
     let mvPicker = null;
-    window.selectMovement = function(type) {
+    window.selectMovement = function(type, initialEditId = null) {
         ['in','out','transfer','opname'].forEach(t => {
             document.getElementById('mv-' + t).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500';
         });
@@ -1135,7 +1145,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             box.classList.toggle('hidden', t !== type);
             if (t === type && !box.dataset.mounted) {
                 box.dataset.mounted = '1';
-                StockDocument.mount(box, { type: t, defaultWarehouseId: () => (t === 'transfer' ? null : activeWarehouseId) });
+                StockDocument.mount(box, { type: t, defaultWarehouseId: () => (t === 'transfer' ? null : activeWarehouseId), initialEditId: t === type ? initialEditId : null });
             }
         });
     };
