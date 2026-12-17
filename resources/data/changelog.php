@@ -3,6 +3,19 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.39',
+        'date' => '2026-12-17',
+        'items' => [
+            'Kartu Stok (K170): menampilkan kolom akun pengguna yang melakukan transaksi serta tombol aksi Detail, Ubah, dan Hapus (dengan perlindungan hak akses dan konfirmasi), serta kolom Pengguna di modal Kartu Stok POS.',
+            'Gudang mode Daftar (K171): menambahkan kolom Merk (termasuk saat menyalin baris terpilih ke TSV).',
+            'Master Data & Tampilan Produk (K172): merk kini mendukung ikon gambar opsional (unggah WebP, tautan URL, atau hapus ikon seperti Rak), label Merk dan Jenis tampil hitam tebal lebih jelas di kartu/daftar produk, sementara pencarian dan filter tetap berbasis teks.',
+            'Paket Bundling (K173): Daftar Paket Aktif kini dapat diurutkan berdasarkan nama (A-Z / Z-A) dan kolom komponen ditampilkan sebagai daftar vertikal (- 1x ...).',
+            'Bon Kasir (K174): menambahkan kolom Rak dan HET khusus pada pratinjau/tampilan bon di layar kasir POS (tidak mengubah cetak thermal, PDF pelanggan, maupun pratinjau gudang).',
+            'Transaksi POS (K175): kolom No. Telepon kini berdiri sendiri dan tidak ikut terhapus atau tertimpa saat memilih atau mengganti nama pelanggan.',
+            'Detail Produk POS (K176): menambahkan informasi Spesifikasi dan Persamaan pada modal Detail Produk di halaman kasir.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.38',
         'date' => '2026-12-17',
         'items' => [
