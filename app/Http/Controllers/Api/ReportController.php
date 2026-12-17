@@ -36,6 +36,9 @@ class ReportController extends Controller
         $to = $request->filled('to')
             ? Carbon::parse($request->input('to'))->endOfDay()
             : now()->copy()->endOfDay();
+        if ($from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
 
         $entities = Entity::bookable()->get()->keyBy('id');
         $entityCount = max($entities->count(), 1);
@@ -238,12 +241,20 @@ class ReportController extends Controller
      */
     public function mechanicLeaderboard(Request $request): JsonResponse
     {
+        $request->validate([
+            'from' => 'nullable|date',
+            'to'   => 'nullable|date',
+        ]);
+
         $from = $request->filled('from')
             ? Carbon::parse($request->input('from'))->startOfDay()
             : now()->copy()->startOfMonth();
         $to = $request->filled('to')
             ? Carbon::parse($request->input('to'))->endOfDay()
             : now()->copy()->endOfDay();
+        if ($from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
 
         $svc = Sale::serviceRevenueSql('s'); // K100a: Biaya Jasa lama + item Jasa
         $rows = DB::table('employees as e')
@@ -305,6 +316,9 @@ class ReportController extends Controller
         $to = $request->filled('to')
             ? Carbon::parse($request->input('to'))->endOfDay()
             : now()->copy()->endOfDay();
+        if ($from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
 
         // MySQL date_format expressions for grouping
         $dateFormat = match ($group) {

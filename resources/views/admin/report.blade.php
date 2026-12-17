@@ -232,6 +232,21 @@
 
             <!-- TAB 3: PERFORMA & KOMISI PEGAWAI -->
             <div id="tab-content-pegawai" class="hidden space-y-6">
+                <!-- Date Filter -->
+                <div class="shrink-0 bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label for="pegawai-from" class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                            <span>Dari:</span>
+                            <input type="date" id="pegawai-from" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        </label>
+                        <label for="pegawai-to" class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                            <span>Sampai:</span>
+                            <input type="date" id="pegawai-to" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
+                        </label>
+                        <button type="button" onclick="loadPegawaiTable()" class="bg-emerald-600 text-white px-4 py-1.5 max-lg:min-h-8 rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all cursor-pointer">Terapkan</button>
+                        <span id="pegawai-period-text" class="text-xs text-slate-400 font-medium"></span>
+                    </div>
+                </div>
                 <!-- Leaderboard Table -->
                 <div class="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
@@ -469,6 +484,13 @@
             const now = new Date();
             const dateEl = document.querySelector('.header-date-text');
             if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long' }) + ', ' + fmtTanggal(now);
+
+            const pad = n => String(n).padStart(2, '0');
+            const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            const pFromEl = document.getElementById('pegawai-from');
+            const pToEl = document.getElementById('pegawai-to');
+            if (pFromEl && !pFromEl.value) pFromEl.value = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+            if (pToEl && !pToEl.value) pToEl.value = ymd(now);
 
             // Load default tab (laba-rugi) and pegawai
             loadLabaRugi();
@@ -782,25 +804,41 @@
             return Number.isInteger(n) ? n.toString() : n.toFixed(2);
         }
 
+        function escHtml(v) {
+            return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         // ══════════ TAB 3: PERFORM PEGAWAI ══════════
         async function loadPegawaiTable() {
             const tbody = document.getElementById('pegawai-table-body');
-            tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-10 text-center text-slate-400">Memuat data...</td></tr>';
+            tbody.innerHTML = '<tr data-tp-ignore><td colspan="5" class="px-6 py-10 text-center text-slate-400">Memuat data performa pegawai...</td></tr>';
 
             try {
                 const params = new URLSearchParams();
-                const from = document.getElementById('lr-from')?.value;
-                const to = document.getElementById('lr-to')?.value;
+                const fromEl = document.getElementById('pegawai-from');
+                const toEl = document.getElementById('pegawai-to');
+                let from = fromEl?.value || '';
+                let to = toEl?.value || '';
+                if (from && to && from > to) {
+                    [from, to] = [to, from];
+                    if (fromEl) fromEl.value = from;
+                    if (toEl) toEl.value = to;
+                }
                 if (from) params.append('from', from);
                 if (to) params.append('to', to);
                 const res = await fetch('/api/reports/mechanic-leaderboard?' + params.toString());
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
+                const periodEl = document.getElementById('pegawai-period-text');
+                if (periodEl) {
+                    const p = data.period || {};
+                    periodEl.innerText = p.from && p.to ? `Periode: ${fmtTanggal(p.from)} s.d. ${fmtTanggal(p.to)}` : '';
+                }
                 const leaderboard = data.leaderboard || [];
 
                 tbody.innerHTML = '';
                 if (leaderboard.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400">Belum ada data komisi</td></tr>';
+                    tbody.innerHTML = '<tr data-tp-ignore><td colspan="5" class="px-6 py-10 text-center text-slate-400">Belum ada data performa pegawai pada periode ini. Ubah rentang tanggal untuk melihat periode lain.</td></tr>';
                     return;
                 }
 
@@ -808,7 +846,7 @@
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/50 transition-colors';
                     tr.innerHTML = `
-                        <td class="px-6 py-4 font-bold text-slate-800">${p.name}</td>
+                        <td class="px-6 py-4 font-bold text-slate-800">${escHtml(p.name)}</td>
                         <td class="px-6 py-4 text-center font-bold text-slate-700">${p.vehicles} Kendaraan</td>
                         <td class="px-6 py-4 text-right text-slate-700">${formatRp(p.service_revenue)}</td>
                         <td class="px-6 py-4 text-right text-emerald-800 font-extrabold">${formatRp(p.commission_amount)}</td>
@@ -817,7 +855,7 @@
                     tbody.appendChild(tr);
                 });
             } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-rose-500">Gagal memuat data komisi</td></tr>';
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="5" class="px-6 py-10 text-center text-rose-500">Gagal memuat data performa pegawai. Periksa koneksi lalu klik Terapkan untuk mencoba lagi.</td></tr>';
                 console.error('Load pegawai fail:', e);
             }
         }

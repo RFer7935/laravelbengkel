@@ -319,6 +319,14 @@ class ReportPeriodLeaderboardTest extends TestCase
         $this->assertEquals(1, $lb2['vehicles'], 'Mechanic B should have 1 vehicle');
         $this->assertEquals(7000, $lb2['service_revenue'], 'Mechanic B service revenue should be 7000');
         $this->assertEquals(150000, $lb2['total_revenue'], 'Mechanic B total revenue should be 150000');
+
+        // Inverted dates normalize cleanly
+        $swapped = $this->getJson('/api/reports/mechanic-leaderboard?from=2026-12-25&to=2026-12-01')->assertStatus(200)->json('period');
+        $this->assertSame('2026-12-01', $swapped['from']);
+        $this->assertSame('2026-12-25', $swapped['to']);
+
+        // Invalid date string returns 422 instead of 500
+        $this->getJson('/api/reports/mechanic-leaderboard?from=not-a-date')->assertStatus(422);
     }
 
     // ========== TEST 4: Sales recap group=day returns one row per day ==========
