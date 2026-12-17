@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.38',
+        'date' => '2026-12-17',
+        'items' => [
+            'Performa & Komisi Pegawai (K165): filter rentang tanggal Dari/Sampai mandiri di tab Performa & Komisi Pegawai dengan normalisasi tanggal terbalik dan validasi tanggal.',
+            'Laporan Mutasi per Entitas (K166): tampilan maks 25/50/100 baris per halaman per entitas dan Export Excel (.xlsx) streaming dengan format teks SKU, pemisah ribuan rupiah, lebar kolom otomatis, serta rincian Modal Awal.',
+            'Daftar Bon Masuk (K167): klik header kolom untuk mengurutkan (termasuk PPN), urutan bawaan dari No Transaksi, dan penyempurnaan filter 1 supplier dengan badge aktif.',
+            'Master Data (K168): rumus kolom persen harga di bawah Harga Modal dan matriks harga diubah menjadi % diskon dari HET (mis. HET 100.000 dan modal 80.000 tampil 20%).',
+            'Gudang (K169): kartu produk, mode daftar, dan modal Detail Produk kini menampilkan Spesifikasi dan Persamaan serta shortcut Ubah Item ke Master Data.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.37',
         'date' => '2026-12-16',
         'items' => [
