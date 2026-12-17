@@ -14,6 +14,14 @@
             const rack = c.rack && c.rack !== '-' ? esc(c.rack) : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${c.active ? 'text-emerald-800' : 'text-emerald-700'}">${esc(c.name)}:</span> ${esc(c.qty)} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;
         }).join('');
+        const specText = (o.specification || '').trim();
+        const aliasText = Array.isArray(o.aliases) ? o.aliases.filter(Boolean).join(', ') : '';
+        const specBlock = o.showSpecMeta
+            ? `<div class="mt-2 pt-2 border-t border-slate-50 space-y-1 text-[11px]">
+                <div class="text-slate-500 break-words"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Spesifikasi:</span> <span class="${specText ? 'text-slate-700 font-medium' : 'text-slate-400'}">${specText ? esc(specText) : '-'}</span></div>
+                <div class="text-slate-500 break-words"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Persamaan:</span> <span class="${aliasText ? 'text-slate-700 font-medium' : 'text-slate-400'}">${aliasText ? esc(aliasText) : '-'}</span></div>
+            </div>`
+            : '';
         return `<div class="flex gap-3">
             ${o.imgHtml || ''}
             <div class="flex-1 min-w-0">
@@ -31,6 +39,7 @@
                 </div>
                 <div class="flex items-center gap-2 mt-2 text-[11px]">${o.stockLine || ''}</div>
                 ${chips ? `<div class="flex flex-wrap gap-1 mt-1.5">${chips}</div>` : ''}
+                ${specBlock}
             </div>
         </div>`;
     };

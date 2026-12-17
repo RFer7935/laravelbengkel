@@ -18,6 +18,7 @@ use App\Models\Supplier;
 use App\Models\AuditLog;
 use App\Models\ProductNote;
 use App\Models\Unit;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\FifoStockService;
 use App\Services\GoodsReceivingJournalService;
@@ -2103,21 +2104,29 @@ class WarehouseController extends Controller
 
         // Sort params: sort_by, sort_dir (asc|desc)
         $sortBy = $request->get('sort_by', 'created_at');
-        $sortDir = $request->get('sort_dir', 'desc');
-        $allowedSort = ['created_at', 'received_date', 'receipt_number', 'id', 'total_akhir', 'no_faktur', 'supplier'];
+        $sortDir = strtolower((string) $request->get('sort_dir', 'desc'));
+        $allowedSort = [
+            'created_at', 'received_date', 'arrival_date', 'receipt_number', 'id',
+            'entity', 'warehouse', 'supplier', 'no_faktur', 'notes',
+            'total_akhir', 'created_by', 'updated_by', 'tax_mode',
+        ];
         if (!in_array($sortBy, $allowedSort, true)) $sortBy = 'created_at';
-        if (!in_array(strtolower($sortDir), ['asc', 'desc'], true)) $sortDir = 'desc';
+        if (!in_array($sortDir, ['asc', 'desc'], true)) $sortDir = 'desc';
 
         // Optional limit (default 50, capped at 500).
         $limit = (int) $request->get('limit', 50);
         if ($limit < 1) $limit = 50;
         $limit = min($limit, 500);
 
-        if ($sortBy === 'supplier') {
-            $q->orderBy(Supplier::select('name')->whereColumn('suppliers.id', 'goods_receivings.supplier_id'), $sortDir);
-        } else {
-            $q->orderBy($sortBy, $sortDir);
-        }
+        $sortExpr = match ($sortBy) {
+            'supplier'   => Supplier::select('name')->whereColumn('suppliers.id', 'goods_receivings.supplier_id'),
+            'entity'     => Entity::select('name')->whereColumn('entities.id', 'goods_receivings.entity_id'),
+            'warehouse'  => Warehouse::select('name')->whereColumn('warehouses.id', 'goods_receivings.warehouse_id'),
+            'created_by' => User::select('name')->whereColumn('users.id', 'goods_receivings.received_by'),
+            'updated_by' => User::select('name')->whereColumn('users.id', 'goods_receivings.updated_by'),
+            default      => $sortBy,
+        };
+        $q->orderBy($sortExpr, $sortDir)->orderBy('goods_receivings.id', $sortDir);
 
         return response()->json($q->limit($limit)->get()->map(fn($gr) => [
             'id'             => $gr->id,
@@ -2461,6 +2470,7 @@ class WarehouseController extends Controller
                 'baseUnit:id,name,abbreviation',
                 'rackLocation:id,code,description,image_path',
                 'barcodes:id,product_id,barcode',
+                'aliases:id,product_id,alias',
                 'stockBatches' => fn($q) => $q->select('id', 'product_id', 'entity_id', 'quantity_remaining', 'purchase_price')
                     ->with('entity:id,name'),
                 'unitConversions.fromUnit:id,name,abbreviation',
@@ -2521,6 +2531,8 @@ class WarehouseController extends Controller
                 'rack_code'        => $p->rackLocation?->code ?? '-',
                 'rack_image'       => $p->rack_image_url ?? $p->rackLocation?->image_url,
                 'link_url'         => $p->link_url,
+                'specification'    => $p->specification,
+                'aliases'          => $p->aliases->pluck('alias')->values(),
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
                 'het_price'        => (float) ($p->het_price ?? 0),

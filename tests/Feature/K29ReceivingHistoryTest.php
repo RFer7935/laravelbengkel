@@ -51,6 +51,10 @@ class K29ReceivingHistoryTest extends TestCase
 
         $this->assertSame(['RC-001', 'RC-003', 'RC-002'], $nos($this->getJson('/api/warehouse/receiving-history?sort_by=total_akhir&sort_dir=desc')));
         $this->assertSame('RC-002', $nos($this->getJson('/api/warehouse/receiving-history?sort_by=supplier&sort_dir=asc'))[0]);
+        $this->assertSame(['RC-003', 'RC-002', 'RC-001'], $nos($this->getJson('/api/warehouse/receiving-history?sort_by=receipt_number&sort_dir=desc')));
+        foreach (['arrival_date', 'entity', 'warehouse', 'notes', 'tax_mode', 'created_by', 'updated_by'] as $col) {
+            $this->getJson('/api/warehouse/receiving-history?sort_by=' . $col . '&sort_dir=asc')->assertOk();
+        }
 
         $row = $this->getJson('/api/warehouse/receiving-history?q=RC-001')->json()[0];
         $this->assertSame('FK-77', $row['no_faktur']);

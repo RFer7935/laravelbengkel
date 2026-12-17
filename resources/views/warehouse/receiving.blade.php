@@ -42,10 +42,15 @@
                         </select>
                     </div>
                     <div>
-                        <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Supplier</label>
-                        <select id="hf_supplier" data-searchable onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                            <option value="">Semua Supplier</option>
-                        </select>
+                        <label for="hf_supplier" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Filter 1 Supplier</label>
+                        <div class="relative">
+                            <select id="hf_supplier" data-searchable data-placeholder="Cari & pilih 1 supplier..." onchange="loadReceivingHistory()" class="w-full pl-3 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Supplier</option>
+                            </select>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </div>
                     </div>
                     <div>
                         <label for="hf_date_from" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Periode dari</label>
@@ -59,11 +64,18 @@
                         <label for="hf_sort" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Urut berdasar</label>
                         <div class="flex gap-2">
                             <select id="hf_sort" onchange="loadReceivingHistory()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
-                                <option value="receipt_number">No Transaksi</option>
-                                <option value="received_date" selected>Tanggal Faktur</option>
+                                <option value="receipt_number" selected>No Transaksi</option>
+                                <option value="received_date">Tanggal Faktur</option>
+                                <option value="arrival_date">Tanggal Datang</option>
+                                <option value="entity">Entitas Faktur</option>
+                                <option value="warehouse">Gudang</option>
                                 <option value="supplier">Supplier</option>
                                 <option value="no_faktur">No Faktur</option>
+                                <option value="notes">Keterangan</option>
                                 <option value="total_akhir">Total</option>
+                                <option value="created_by">User Buat</option>
+                                <option value="updated_by">User Ubah</option>
+                                <option value="tax_mode">PPN</option>
                             </select>
                             <button type="button" id="hf_dir" data-dir="desc" onclick="toggleSortDir()" title="Ubah arah urutan"
                                 class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 cursor-pointer">Z-A</button>
@@ -73,23 +85,36 @@
                         <button type="button" onclick="resetHistoryFilters()" class="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">Reset</button>
                     </div>
                 </div>
-                <div class="px-6 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100">Total data ditemukan: <span id="history_count">0</span></div>
+                <div class="px-6 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <span>Total data ditemukan: <span id="history_count">0</span></span>
+                    <span id="active_supplier_badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                        <span>Supplier: <span id="active_supplier_name"></span></span>
+                        <button type="button" onclick="clearSupplierFilter()" aria-label="Hapus filter supplier" class="hover:text-emerald-950 cursor-pointer font-extrabold">&times;</button>
+                    </span>
+                </div>
                 <div class="overflow-x-auto">
+                    <style>
+                        #history_tbody th[data-sort]{cursor:pointer;transition:color .15s}
+                        #history_tbody th[data-sort]:hover{color:#047857}
+                        #history_tbody th[data-sort]:focus-visible{outline:2px solid #059669;outline-offset:-2px;color:#047857}
+                        #history_tbody th[data-sort].sort-asc::after{content:" \25B2";color:#047857}
+                        #history_tbody th[data-sort].sort-desc::after{content:" \25BC";color:#047857}
+                    </style>
                     <table class="w-full border-collapse text-left text-xs text-slate-600" id="history_tbody" data-paginate>
                         <thead>
                             <tr class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 tracking-wider uppercase select-none">
-                                <th class="px-4 py-4">No Transaksi</th>
-                                <th class="px-4 py-4">Tanggal Faktur</th>
-                                <th class="px-4 py-4">Tanggal Datang</th>
-                                <th class="px-4 py-4">Entitas Faktur</th>
-                                <th class="px-4 py-4">Gudang</th>
-                                <th class="px-4 py-4">Supplier</th>
-                                <th class="px-4 py-4">No Faktur</th>
-                                <th class="px-4 py-4">Keterangan</th>
-                                <th class="px-4 py-4 text-right">Total</th>
-                                <th class="px-4 py-4">User Buat</th>
-                                <th class="px-4 py-4">User Ubah</th>
-                                <th class="px-4 py-4">PPN</th>
+                                <th class="px-4 py-4" data-sort="receipt_number" tabindex="0" aria-sort="none">No Transaksi</th>
+                                <th class="px-4 py-4" data-sort="received_date" tabindex="0" aria-sort="none">Tanggal Faktur</th>
+                                <th class="px-4 py-4" data-sort="arrival_date" tabindex="0" aria-sort="none">Tanggal Datang</th>
+                                <th class="px-4 py-4" data-sort="entity" tabindex="0" aria-sort="none">Entitas Faktur</th>
+                                <th class="px-4 py-4" data-sort="warehouse" tabindex="0" aria-sort="none">Gudang</th>
+                                <th class="px-4 py-4" data-sort="supplier" tabindex="0" aria-sort="none">Supplier</th>
+                                <th class="px-4 py-4" data-sort="no_faktur" tabindex="0" aria-sort="none">No Faktur</th>
+                                <th class="px-4 py-4" data-sort="notes" tabindex="0" aria-sort="none">Keterangan</th>
+                                <th class="px-4 py-4 text-right" data-sort="total_akhir" tabindex="0" aria-sort="none">Total</th>
+                                <th class="px-4 py-4" data-sort="created_by" tabindex="0" aria-sort="none">User Buat</th>
+                                <th class="px-4 py-4" data-sort="updated_by" tabindex="0" aria-sort="none">User Ubah</th>
+                                <th class="px-4 py-4" data-sort="tax_mode" tabindex="0" aria-sort="none">PPN</th>
                                 <th class="px-4 py-4 text-right">Sisa Utang</th>
                                 <th class="px-4 py-4 text-center">Aksi</th>
                             </tr>
@@ -263,11 +288,22 @@
         }
 
         async function loadFilterData() {
+            const [sRes, wRes] = await Promise.allSettled([
+                fetch('/api/warehouse/suppliers', { headers: { 'Accept': 'application/json' } }),
+                fetch('/api/warehouses', { headers: { 'Accept': 'application/json' } }),
+            ]);
             try {
-                const [sRes, wRes] = await Promise.all([fetch('/api/warehouse/suppliers'), fetch('/api/warehouses')]);
-                suppliers = await sRes.json();
-                warehouses = await wRes.json();
-            } catch (e) { console.error('loadFilterData:', e); }
+                if (sRes.status === 'fulfilled' && sRes.value.ok) {
+                    const sData = await sRes.value.json();
+                    suppliers = Array.isArray(sData) ? sData : (sData.data || []);
+                }
+            } catch (e) { console.error('loadFilterData suppliers:', e); }
+            try {
+                if (wRes.status === 'fulfilled' && wRes.value.ok) {
+                    const wData = await wRes.value.json();
+                    warehouses = Array.isArray(wData) ? wData : (wData.data || []);
+                }
+            } catch (e) { console.error('loadFilterData warehouses:', e); }
             const fill = (id, list, allLabel, labelFn) => {
                 const sel = document.getElementById(id);
                 sel.innerHTML = '<option value="">' + allLabel + '</option>' +
@@ -301,9 +337,50 @@
             loadReceivingHistory();
         };
 
+        function paintReceivingSort() {
+            const key = document.getElementById('hf_sort')?.value || 'receipt_number';
+            const dir = document.getElementById('hf_dir')?.dataset.dir || 'desc';
+            document.querySelectorAll('#history_tbody th[data-sort]').forEach(th => {
+                const active = th.dataset.sort === key;
+                th.classList.toggle('sort-asc', active && dir === 'asc');
+                th.classList.toggle('sort-desc', active && dir === 'desc');
+                th.setAttribute('aria-sort', active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+            });
+        }
+
+        function sortByColumn(key) {
+            if (!key) return;
+            const sortEl = document.getElementById('hf_sort');
+            const dirEl = document.getElementById('hf_dir');
+            const nextDir = sortEl.value === key
+                ? (dirEl.dataset.dir === 'desc' ? 'asc' : 'desc')
+                : (key === 'receipt_number' ? 'desc' : 'asc');
+            sortEl.value = key;
+            dirEl.dataset.dir = nextDir;
+            dirEl.textContent = nextDir === 'desc' ? 'Z-A' : 'A-Z';
+            loadReceivingHistory();
+        }
+
+        function updateActiveSupplierBadge() {
+            const sel = document.getElementById('hf_supplier');
+            const badge = document.getElementById('active_supplier_badge');
+            const nameEl = document.getElementById('active_supplier_name');
+            if (!sel || !badge || !nameEl) return;
+            const opt = sel.options[sel.selectedIndex];
+            const active = Boolean(sel.value && opt);
+            badge.classList.toggle('hidden', !active);
+            if (active) nameEl.textContent = opt.textContent.trim();
+        }
+
+        window.clearSupplierFilter = function() {
+            const sel = document.getElementById('hf_supplier');
+            if (sel) sel.value = '';
+            loadReceivingHistory();
+        };
+
         window.resetHistoryFilters = function() {
             ['hf_q', 'hf_supplier', 'hf_warehouse'].forEach(id => { document.getElementById(id).value = ''; });
-            document.getElementById('hf_sort').value = 'received_date';
+            document.getElementById('hf_sort').value = 'receipt_number';
             const b = document.getElementById('hf_dir');
             b.dataset.dir = 'desc';
             b.textContent = 'Z-A';
@@ -322,7 +399,7 @@
             if (val('hf_warehouse')) params.set('warehouse_id', val('hf_warehouse'));
             if (dateFrom) params.set('date_from', dateFrom);
             if (dateTo) params.set('date_to', dateTo);
-            params.set('sort_by', val('hf_sort') || 'received_date');
+            params.set('sort_by', val('hf_sort') || 'receipt_number');
             params.set('sort_dir', document.getElementById('hf_dir').dataset.dir);
             params.set('arrival_status', historyTab);
             params.set('limit', '500');
@@ -330,6 +407,8 @@
         }
 
         async function loadReceivingHistory() {
+            paintReceivingSort();
+            updateActiveSupplierBadge();
             try {
                 const res = await fetch('/api/warehouse/receiving-history?' + historyQueryString(), { headers: { 'Accept': 'application/json' } });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -822,6 +901,20 @@
         document.addEventListener('DOMContentLoaded', async function() {
             setDefaultPeriod();
             document.getElementById('hf_q').addEventListener('keydown', e => { if (e.key === 'Enter') loadReceivingHistory(); });
+            const thead = document.querySelector('#history_tbody thead');
+            if (thead) {
+                thead.addEventListener('click', e => {
+                    const th = e.target.closest('th[data-sort]');
+                    if (th) sortByColumn(th.dataset.sort);
+                });
+                thead.addEventListener('keydown', e => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    const th = e.target.closest('th[data-sort]');
+                    if (!th) return;
+                    e.preventDefault();
+                    sortByColumn(th.dataset.sort);
+                });
+            }
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape') {
                     if (!document.getElementById('photo_lightbox').classList.contains('hidden')) { closePhoto(); return; }

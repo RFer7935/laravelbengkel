@@ -401,7 +401,7 @@
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
                                 <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" @disabled(!$canEditHpp) class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                 @if($canEditHpp)
-                                    <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                    <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 @else
                                     <p class="mt-1 text-[11px] text-slate-400">Butuh hak Ubah Harga Modal</p>
                                 @endif
@@ -433,22 +433,22 @@
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t1" placeholder="Contoh: 165.000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 </div>
                                 <div @unless($PT[2]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t2" placeholder="Contoh: 155.000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 </div>
                                 <div @unless($PT[3]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t3" placeholder="Contoh: 145.000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 </div>
                                 <div @unless($PT[4]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t4" placeholder="Contoh: 135.000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="0" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% dari HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Produk (opsional)</label>
@@ -1277,6 +1277,29 @@
             // Mark the full product list so emptying the search input restores the
             // complete set rather than re-fetching unnecessarily.
             products.__wasFullList = true;
+
+            const editParam = new URLSearchParams(location.search).get('edit');
+            if (editParam && /^\d+$/.test(editParam)) {
+                try {
+                    const res = await fetch(`/api/products/${editParam}`, { headers: apiHeaders });
+                    if (res.ok) {
+                        const targetProd = await res.json();
+                        if (targetProd.bundle && targetProd.bundle.id) {
+                            switchTab('bundling');
+                            await loadBundles();
+                            editBundle(targetProd.bundle.id);
+                        } else {
+                            switchTab('produk');
+                            await editProduct(targetProd.id, targetProd);
+                        }
+                        history.replaceState(null, '', location.pathname);
+                    } else if (typeof showToast === 'function') {
+                        showToast('Produk tidak ditemukan.', 'warning');
+                    }
+                } catch (e) {
+                    console.error('Auto open edit product fail:', e);
+                }
+            }
         });
 
         // ========== API Loaders ==========
@@ -3009,10 +3032,15 @@
             }
         }
 
-        // K139: kolom "% dari HET" = alat bantu isian saja (tidak disimpan, tidak dikirim). Harga tetap bulat rupiah.
+        // K139: kolom "% diskon HET" = alat bantu isian saja (tidak disimpan, tidak dikirim). Rumus: (1 - harga/HET) * 100.
         const HET_PCT_FIELDS = [['prod-buy-price', 'pct-hpp'], ['prod-t1', 'pct-t1'], ['prod-t2', 'pct-t2'], ['prod-t3', 'pct-t3'], ['prod-t4', 'pct-t4']];
         function hetPctPrice(pid) { return parseFloat(document.getElementById(pid)?.value) || 0; }
-        // harga -> % (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
+        function hetPctFromPrice(het, pr) {
+            if (!(het > 0) || !(pr > 0)) return '';
+            const pct = Math.round((1 - pr / het) * 10000) / 100;
+            return String(pct === 0 ? 0 : pct);
+        }
+        // harga -> % diskon dari HET (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
         function hetPctSync() {
             const het = hetPctPrice('prod-het');
             HET_PCT_FIELDS.forEach(([pid, cid]) => {
@@ -3020,7 +3048,7 @@
                 if (!c) return;
                 const pr = hetPctPrice(pid);
                 c.disabled = !(het > 0);
-                c.value = het > 0 && pr > 0 ? String(Math.round(pr / het * 10000) / 100) : '';
+                c.value = hetPctFromPrice(het, pr);
             });
             document.getElementById('het-pct-hint')?.classList.toggle('hidden', het > 0);
         }
@@ -3030,16 +3058,16 @@
             HET_PCT_FIELDS.forEach(([pid, cid]) => {
                 const price = document.getElementById(pid), c = document.getElementById(cid);
                 if (!price || !c) return;
-                // ketik harga -> % ikut berubah
+                // ketik harga -> % diskon ikut berubah
                 price.addEventListener('input', () => {
                     const het = hetPctPrice('prod-het'), pr = hetPctPrice(pid);
-                    c.value = het > 0 && pr > 0 ? String(Math.round(pr / het * 10000) / 100) : '';
+                    c.value = hetPctFromPrice(het, pr);
                 });
-                // ketik % -> harga = HET x % / 100, dibulatkan ke rupiah
+                // ketik % diskon -> harga = HET x (1 - % / 100), dibulatkan ke rupiah
                 c.addEventListener('input', () => {
                     const het = hetPctPrice('prod-het'), v = parseFloat(c.value);
-                    if (!(het > 0) || !isFinite(v) || v < 0 || v > 1000) return;
-                    price.value = Math.round(het * v / 100);
+                    if (!(het > 0) || !isFinite(v) || v < -1000 || v > 100) return;
+                    price.value = Math.round(het * (1 - v / 100));
                 });
             });
             // ubah HET -> harga yang % nya terisi dihitung ulang; yang % nya kosong cukup dihitung % nya
@@ -3051,16 +3079,24 @@
                     if (!c || !price) return;
                     const v = parseFloat(c.value);
                     c.disabled = false;
-                    if (isFinite(v) && v >= 0 && v <= 1000) price.value = Math.round(het * v / 100); // % dibiarkan apa adanya
-                    else { const pr = hetPctPrice(pid); c.value = pr > 0 ? String(Math.round(pr / het * 10000) / 100) : ''; }
+                    if (isFinite(v) && v >= -1000 && v <= 100) price.value = Math.round(het * (1 - v / 100)); // % dibiarkan apa adanya
+                    else { const pr = hetPctPrice(pid); c.value = hetPctFromPrice(het, pr); }
                 });
                 document.getElementById('het-pct-hint')?.classList.add('hidden');
             });
             hetPctSync();
         })();
 
-        async function editProduct(id) {
-            const p = products.find(prod => prod.id == id);
+        async function editProduct(id, preloaded = null) {
+            let p = preloaded || products.find(prod => prod.id == id);
+            if (!p) {
+                try {
+                    const res = await fetch(`/api/products/${id}`, { headers: apiHeaders });
+                    if (res.ok) p = await res.json();
+                } catch (e) {
+                    console.error('Fetch product for edit fail:', e);
+                }
+            }
             if (!p) return;
             await refreshRackOptions();
 

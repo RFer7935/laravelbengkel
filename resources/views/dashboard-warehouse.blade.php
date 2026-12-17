@@ -371,9 +371,12 @@
     <!-- 1. Product Detail Modal -->
     <div id="product-detail-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeProductDetail()">
         <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
-            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
-                <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider" id="detail-title">Detail Produk</h3>
-                <button onclick="closeProductDetail()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3 z-10">
+                <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider min-w-0 break-words" id="detail-title">Detail Produk</h3>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="detail-edit-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all cursor-pointer whitespace-nowrap">Ubah Item</a>
+                    <button type="button" onclick="closeProductDetail()" aria-label="Tutup detail produk" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                </div>
             </div>
             <div class="p-6 space-y-5" id="detail-content"></div>
         </div>
@@ -506,6 +509,9 @@
     <script>
     const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
     const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false); // K92i: PATCH receiving-item butuh ubah_bon_masuk
+    const CAN_EDIT_PRODUCT = @json(auth()->user()?->hasPermission('module_master_data') ?? false);
+    const MASTER_DATA_URL = @json(route('admin.master-data'));
+    const escText = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     // ══════════════════════════════════════════════
     //  STATE
     // ══════════════════════════════════════════════
@@ -801,16 +807,20 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
+            const spec = (p.specification || '').trim();
+            const aliases = Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '';
             return `<tr class="hover:bg-slate-50 cursor-pointer" data-product-id="${p.id}" onclick="if (!window.getSelection().toString()) showProductDetail(${p.id})">
                 <td class="px-3 py-2" onclick="event.stopPropagation()"><input type="checkbox" class="wh-row-check cursor-pointer" aria-label="Pilih baris" onchange="updateWhCopyState()"></td>
-                <td class="px-3 py-2 font-bold text-slate-800">${p.name}</td>
-                <td class="px-3 py-2 font-mono text-slate-600">${p.sku || '-'}</td>
-                <td class="px-3 py-2 font-mono barcode-text barcode-dense">${bc}</td>
+                <td class="px-3 py-2 font-bold text-slate-800">${escText(p.name)}</td>
+                <td class="px-3 py-2 font-mono text-slate-600">${escText(p.sku || '-')}</td>
+                <td class="px-3 py-2 font-mono barcode-text barcode-dense">${escText(bc)}</td>
+                <td class="px-3 py-2 max-w-[180px] break-words ${spec ? 'text-slate-700' : 'text-slate-400'}">${escText(spec || '-')}</td>
+                <td class="px-3 py-2 max-w-[180px] break-words ${aliases ? 'text-slate-700' : 'text-slate-400'}">${escText(aliases || '-')}</td>
                 <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
-                <td class="px-3 py-2 whitespace-nowrap">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline ml-2')}</td>
+                <td class="px-3 py-2 whitespace-nowrap space-x-2">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline')}${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] font-bold text-emerald-700 hover:underline">Ubah</a>` : ''}</td>
             </tr>`;
         }).join('');
         return `<div class="flex flex-wrap items-center gap-2 mb-2">
@@ -821,6 +831,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             <table class="w-full text-xs" data-readonly-table="Daftar hasil pencarian; baris membuka detail.">
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
                     <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
+                    <th class="px-3 py-2">Spesifikasi</th><th class="px-3 py-2">Persamaan</th>
                     <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
@@ -847,10 +858,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const n = v => (v == null || v === '') ? '' : Math.round(Number(v) || 0);
         const rows = items.map(p => [
             p.sku || '', (p.barcodes || []).join('; '), p.name || '',
+            (p.specification || '').trim(), Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '',
             isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
             n(p.hpp), n(p.het_price), n(p.price),
         ]);
-        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
             .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
     };
 
@@ -930,13 +942,15 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             ${renderProductSummary({
                 imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand,
                 barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, price: p.price, stockLine,
+                specification: p.specification, aliases: p.aliases, showSpecMeta: true,
                 chips: productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId),
             })}
-            <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
+            <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
                 ${CAN_STOCK_CARD && isStocked(p) ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
                 ${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
                 ${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer')}
+                ${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="ml-auto text-[10px] font-bold text-slate-700 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Ubah</a>` : ''}
             </div>
         </div>`;
     }
@@ -972,6 +986,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ── Product Detail Modal (Format Rincian Stok & Rak Gambar 1 & 2) ──
     window.showProductDetail = async function(productId) {
         const modal = document.getElementById('product-detail-modal');
+        const editLink = document.getElementById('detail-edit-link');
+        if (editLink) editLink.classList.add('hidden');
         document.getElementById('detail-title').textContent = 'Loading...';
         document.getElementById('detail-content').innerHTML = '<div class="text-center py-8 text-slate-400">Memuat...</div>';
         modal.classList.remove('hidden');
@@ -981,6 +997,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const data = await res.json();
             const p = data.find(d => d.id == productId) || products.find(d => d.id == productId);
             if (!p) throw new Error('Not found');
+            if (editLink) {
+                editLink.classList.toggle('hidden', !CAN_EDIT_PRODUCT);
+                if (CAN_EDIT_PRODUCT) editLink.href = `${MASTER_DATA_URL}?edit=${p.id}`;
+            }
 
             const breakdown = p.stock_breakdown || [];
             const firstSb   = breakdown.length > 0 ? breakdown[0] : {};
@@ -1021,15 +1041,20 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>';
 
+            const specText = (p.specification || '').trim();
+            const aliasText = Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '';
+
             document.getElementById('detail-title').textContent = p.name;
             document.getElementById('detail-content').innerHTML = `
-                <div class="flex gap-6 items-start">${imgHtml}
-                    <div class="flex-1 space-y-2">
-                        <div class="grid grid-cols-2 gap-3 text-xs">
-                            <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800">${p.sku}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="barcode-text">${(p.barcodes || []).join(', ') || '-'}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800">${p.brand || '-'}</p></div>
-                            <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800">${p.category || '-'}</p></div>
+                <div class="flex flex-col sm:flex-row gap-6 items-start">${imgHtml}
+                    <div class="flex-1 w-full min-w-0 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div><span class="text-slate-400 block text-[10px] font-bold">KODE ITEM (SKU)</span><p class="font-bold text-slate-800 break-words">${escText(p.sku)}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">BARCODE</span><p class="barcode-text break-all">${escText((p.barcodes || []).join(', ') || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">MERK / BRAND</span><p class="font-bold text-slate-800 break-words">${escText(p.brand || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-800 break-words">${escText(p.category || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">SPESIFIKASI</span><p class="${specText ? 'font-semibold text-slate-800' : 'text-slate-400'} whitespace-pre-line break-words">${escText(specText || '-')}</p></div>
+                            <div><span class="text-slate-400 block text-[10px] font-bold">PERSAMAAN</span><p class="${aliasText ? 'font-semibold text-slate-800' : 'text-slate-400'} break-words">${escText(aliasText || '-')}</p></div>
                         </div>
                     </div>
                 </div>

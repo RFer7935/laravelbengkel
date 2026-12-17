@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ProductAlias;
 use App\Models\ProductRack;
 use App\Models\RackLocation;
 
@@ -56,5 +57,34 @@ class K46ProductCardTest extends K26SellFromLocationTest
         ProductRack::create(['product_id' => $p->id, 'warehouse_id' => $this->w2->id, 'rack_location_id' => $r->id]);
         $row = $this->actingAs($this->user('super_admin', null))->getJson('/api/products/search?q=' . urlencode($p->name))->assertOk()->json()[0];
         $this->assertSame([null, 'RK-7'], array_column($row['stock_by_warehouse'], 'rack_code'));
+    }
+
+    public function test_warehouse_search_and_views_include_specification_aliases_and_edit_shortcut(): void
+    {
+        $p = $this->product([$this->w1->id => 3]);
+        $p->update(['specification' => 'Diameter 40mm, tahan panas']);
+        ProductAlias::create(['product_id' => $p->id, 'alias' => 'Supra X 125']);
+        ProductAlias::create(['product_id' => $p->id, 'alias' => 'Revo Fit']);
+
+        $row = $this->actingAs($this->user('super_admin', null))
+            ->getJson('/api/warehouse/search-products?ids[]=' . $p->id)
+            ->assertOk()
+            ->json()[0];
+        $this->assertSame('Diameter 40mm, tahan panas', $row['specification']);
+        $this->assertSame(['Supra X 125', 'Revo Fit'], $row['aliases']);
+
+        $cardJs = file_get_contents(public_path('js/product-card.js'));
+        $this->assertStringContainsString('Spesifikasi:', $cardJs);
+        $this->assertStringContainsString('Persamaan:', $cardJs);
+
+        $wh = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
+        $this->assertStringContainsString('SPESIFIKASI', $wh);
+        $this->assertStringContainsString('PERSAMAAN', $wh);
+        $this->assertStringContainsString('id="detail-edit-link"', $wh);
+        $this->assertStringContainsString('CAN_EDIT_PRODUCT', $wh);
+        $this->assertStringContainsString('?edit=${p.id}', $wh);
+
+        $md = file_get_contents(resource_path('views/admin/master-data.blade.php'));
+        $this->assertStringContainsString("new URLSearchParams(location.search).get('edit')", $md);
     }
 }

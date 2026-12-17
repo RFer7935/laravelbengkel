@@ -185,10 +185,11 @@ class RegresiBTampilanTest extends TestCase
             $this->assertLessThan(strpos($blade, 'id="' . $id . '"'), $het, "HET harus sebelum $id");
         }
         foreach (['pct-hpp', 'pct-t1', 'pct-t2'] as $id) {
-            $this->assertMatchesRegularExpression('#<input type="number" id="' . $id . '" data-het-pct min="0" max="1000" step="0.01"#', $blade);
+            $this->assertMatchesRegularExpression('#<input type="number" id="' . $id . '" data-het-pct min="-1000" max="100" step="0.01"#', $blade);
         }
         $this->assertStringContainsString('function hetPctSync()', $blade);
-        $this->assertStringContainsString('Math.round(het * v / 100)', $blade);
+        $this->assertStringContainsString('1 - pr / het', $blade);
+        $this->assertStringContainsString('Math.round(het * (1 - v / 100))', $blade);
         // alat bantu saja: tanpa name (tak ikut form), payload simpan tetap sama, tanpa kolom persen di payload
         $this->assertDoesNotMatchRegularExpression('#<input[^>]*data-het-pct[^>]*\sname=#', $blade);
         $this->assertStringContainsString("het_price: document.getElementById('prod-het').value === '' ? null", $blade);
