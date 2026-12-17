@@ -84,6 +84,75 @@ class EntityMutationReportService
     }
 
     /**
+     * Potong baris mutasi per entitas ke halaman aktif (25 / 50 / 100 baris per halaman)
+     * tanpa mengubah total entitas atau subtotal periode yang sudah dihitung penuh.
+     *
+     * @param  array<int|string,int|string>  $pages  entity_id => halaman
+     */
+    public function paginateMutation(array $report, int $perPage = 25, array $pages = []): array
+    {
+        $perPage = in_array($perPage, [25, 50, 100], true) ? $perPage : 25;
+        if (empty($report['ready']) || empty($report['sections'])) {
+            return $report + ['per_page' => $perPage];
+        }
+
+        $sections = [];
+        foreach ($report['sections'] as $s) {
+            $origBuckets = $s['buckets'] ?? [];
+            $flat = [];
+            $bucketLastIdx = [];
+            foreach ($origBuckets as $bi => $b) {
+                foreach ($b['rows'] as $r) {
+                    $flat[] = ['bucket_idx' => $bi, 'row' => $r];
+                    $bucketLastIdx[$bi] = count($flat) - 1;
+                }
+            }
+
+            $total = count($flat);
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $eid = $s['entity']['id'];
+            $rawPage = $pages[$eid] ?? $pages[(string) $eid] ?? 1;
+            $page = max(1, min($lastPage, (int) $rawPage));
+            $offset = ($page - 1) * $perPage;
+            $slice = array_slice($flat, $offset, $perPage, true);
+
+            $grouped = [];
+            foreach ($slice as $idx => $item) {
+                $bi = $item['bucket_idx'];
+                if (! isset($grouped[$bi])) {
+                    $grouped[$bi] = [
+                        'label' => $origBuckets[$bi]['label'],
+                        'rows' => [],
+                        'subtotal' => $origBuckets[$bi]['subtotal'],
+                        'show_subtotal' => false,
+                    ];
+                }
+                $grouped[$bi]['rows'][] = $item['row'];
+                if (($bucketLastIdx[$bi] ?? -1) === $idx) {
+                    $grouped[$bi]['show_subtotal'] = true;
+                }
+            }
+
+            $s['buckets'] = array_values($grouped);
+            $s['bucket_count'] = count($origBuckets);
+            $s['pagination'] = [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => $lastPage,
+                'from' => $total > 0 ? $offset + 1 : 0,
+                'to' => min($offset + $perPage, $total),
+            ];
+            $sections[] = $s;
+        }
+
+        $report['sections'] = $sections;
+        $report['per_page'] = $perPage;
+
+        return $report;
+    }
+
+    /**
      * Murni. $opening: "entity|product" => [qty, nilai] sebelum periode.
      * $period: baris {entity_id, product_id, d (Y-m-d), type, q, v}.
      * Hasil per entitas: buckets[label].rows + subtotal, serta total entitas.

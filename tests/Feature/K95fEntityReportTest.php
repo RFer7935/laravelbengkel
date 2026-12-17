@@ -60,6 +60,33 @@ class K95fEntityReportTest extends TestCase
         $this->assertEquals(100000, array_sum($r));
     }
 
+    public function test_paginate_mutation_slices_rows_and_preserves_totals(): void
+    {
+        $rows = [];
+        for ($i = 1; $i <= 60; $i++) {
+            $rows[] = ['entity_id' => 1, 'product_id' => $i, 'd' => '2027-01-05', 'type' => 'in_receiving', 'q' => 2, 'v' => 20000];
+        }
+        $svc = new EntityMutationReportService();
+        $agg = $svc->aggregate([], $rows, 'total');
+        $report = [
+            'ready' => true,
+            'group' => 'total',
+            'sections' => [
+                ['entity' => ['id' => 1, 'code' => 'BLM', 'name' => 'BILIAM', 'kind' => 'owner']] + $agg[1],
+            ],
+        ];
+
+        $p1 = $svc->paginateMutation($report, 25, [1 => 1]);
+        $this->assertSame(25, $p1['per_page']);
+        $this->assertCount(25, $p1['sections'][0]['buckets'][0]['rows']);
+        $this->assertSame(['page' => 1, 'per_page' => 25, 'total' => 60, 'last_page' => 3, 'from' => 1, 'to' => 25], $p1['sections'][0]['pagination']);
+        $this->assertEquals(120, $p1['sections'][0]['total']['in_qty']);
+
+        $p3 = $svc->paginateMutation($report, 25, [1 => 3]);
+        $this->assertCount(10, $p3['sections'][0]['buckets'][0]['rows']);
+        $this->assertSame(['page' => 3, 'per_page' => 25, 'total' => 60, 'last_page' => 3, 'from' => 51, 'to' => 60], $p3['sections'][0]['pagination']);
+    }
+
     public function test_page_and_csv_export_with_real_movements(): void
     {
         if (! Schema::hasTable('batch_movements')) {
@@ -107,5 +134,17 @@ class K95fEntityReportTest extends TestCase
         $csv = $this->actingAs($user)->get('/api/reports/entity-mutation/export?format=csv');
         $csv->assertOk();
         $this->assertStringContainsString('Qty Masuk', $csv->streamedContent());
+
+        $xlsx = $this->actingAs($user)->get('/api/reports/entity-mutation/export?format=xlsx');
+        $xlsx->assertOk();
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $xlsx->headers->get('Content-Type'));
+        $path = $xlsx->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path) === true);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertIsString($sheetXml);
+        $this->assertStringContainsString('Qty Masuk', $sheetXml);
+        $this->assertStringContainsString('ENTITAS ABC', $sheetXml);
     }
 }
