@@ -3110,7 +3110,7 @@
         }
         // K154: foto rak di Detail Produk kasir, klik untuk memperbesar
         function showPosRackImage(url, title) {
-            Swal.fire({ imageUrl: url, imageAlt: 'Foto Rak', title: 'Foto Rak', text: title || '', showConfirmButton: false, showCloseButton: true, imageWidth: 520 });
+            Swal.fire({ imageUrl: url, imageAlt: 'Foto Rak', title: 'Foto Rak', text: title || '', showConfirmButton: false, showCloseButton: true, imageWidth: 520, customClass: { container: 'swal-pos-top' } });
         }
         function openPosDetail(id) {
             const p = productById.get(id);

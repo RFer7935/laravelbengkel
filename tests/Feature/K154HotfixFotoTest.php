@@ -77,6 +77,9 @@ class K154HotfixFotoTest extends K26SellFromLocationTest
         $pos = file_get_contents(resource_path('views/pos-transaction.blade.php'));
         $this->assertStringContainsString('w.rack_image_url', $pos);
         $this->assertStringContainsString('function showPosRackImage', $pos);
+        $rackFnStart = strpos($pos, 'function showPosRackImage');
+        $rackFnEnd = strpos($pos, "\n        function ", $rackFnStart + 10);
+        $this->assertStringContainsString('swal-pos-top', substr($pos, $rackFnStart, $rackFnEnd - $rackFnStart));
 
         $master = file_get_contents(resource_path('views/admin/master-data.blade.php'));
         $this->assertStringNotContainsString('grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">' . "\n" . '                    ' . "\n" . '                    <!-- Left: Create Package', $master);
