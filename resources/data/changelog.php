@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.40',
+        'date' => '2026-12-18',
+        'items' => [
+            'Perbaikan POS (K177): popup preview Foto Rak dari modal Detail Produk kini tampil di atas modal Detail Produk (z-index 10000 via swal-pos-top) sehingga tidak lagi tertutup di belakangnya.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.39',
         'date' => '2026-12-17',
         'items' => [
