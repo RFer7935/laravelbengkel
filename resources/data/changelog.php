@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.44',
+        'date' => '2026-12-19',
+        'items' => [
+            'Dashboard Gudang > Perpindahan Stok (K202): tombol Stock Opname dihapus. Stock Opname sekarang hanya lewat menu Stock Opname di samping.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.43',
         'date' => '2026-12-19',
         'items' => [
