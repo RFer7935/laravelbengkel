@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.43',
+        'date' => '2026-12-19',
+        'items' => [
+            'Stock Opname (K200): barcode tiap produk kini tampil di daftar opname, detail riwayat, dan pratinjau impor Excel (semua barcode, tidak terpotong).',
+            'Ekspor untuk Saldo Awal (K201): kolom harga (Modal, HET, Jual, Bengkel, Langganan, Dealer) berformat ribuan seperti Laporan Stok; Kode Item dan Barcode tetap teks agar angka 0 di depan tidak hilang. Isi file dan impor ulang tidak berubah.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.42',
         'date' => '2026-12-19',
         'items' => [
