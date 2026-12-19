@@ -1071,6 +1071,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
             const specText = (p.specification || '').trim();
             const aliasText = Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '';
+            const keywordsText = (p.keywords || '').trim();
 
             document.getElementById('detail-title').textContent = p.name;
             document.getElementById('detail-content').innerHTML = `
@@ -1083,6 +1084,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                             <div><span class="text-slate-400 block text-[10px] font-bold">JENIS ITEM</span><p class="font-bold text-slate-950 break-words">${escText(p.category || '-')}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">SPESIFIKASI</span><p class="${specText ? 'font-semibold text-slate-800' : 'text-slate-400'} whitespace-pre-line break-words">${escText(specText || '-')}</p></div>
                             <div><span class="text-slate-400 block text-[10px] font-bold">PERSAMAAN</span><p class="${aliasText ? 'font-semibold text-slate-800' : 'text-slate-400'} break-words">${escText(aliasText || '-')}</p></div>
+                            <div class="sm:col-span-2"><span class="text-slate-400 block text-[10px] font-bold">KATA KUNCI</span><p class="${keywordsText ? 'font-semibold text-slate-800' : 'text-slate-400'} break-words">${escText(keywordsText || '-')}</p></div>
                         </div>
                     </div>
                 </div>

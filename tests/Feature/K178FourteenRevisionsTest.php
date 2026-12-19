@@ -173,6 +173,21 @@ class K178FourteenRevisionsTest extends TestCase
         $whBlade = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
         $this->assertStringContainsString("['wh-f-rack', 'wh-f-category', 'wh-f-brand']", $whBlade);
         $this->assertStringContainsString("localStorage.removeItem('wh_catalog_rack')", $whBlade);
+        $this->assertStringContainsString('KATA KUNCI', $whBlade);
+        $this->assertStringContainsString('keywordsText', $whBlade);
+
+        $whProd = Product::create([
+            'name' => 'As Pully Test Keywords',
+            'sku' => 'AS-KW-1',
+            'category_id' => $this->cat->id,
+            'base_unit_id' => $this->unit->id,
+            'price_tier_1' => 100000,
+            'price_tier_2' => 100000,
+            'keywords' => 'fazzio, filano, gear ultima',
+            'product_type' => 'product',
+        ]);
+        $whRow = collect($this->actingAs($this->gudang)->getJson('/api/warehouse/search-products?ids[]=' . $whProd->id)->assertOk()->json())->firstWhere('id', $whProd->id);
+        $this->assertSame('fazzio, filano, gear ultima', $whRow['keywords']);
     }
 
     public function test_item8_bundling_components_return_all_warehouse_racks_stacked(): void

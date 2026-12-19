@@ -2557,6 +2557,7 @@ class WarehouseController extends Controller
                 'rack_image'       => $p->rack_image_url ?? $p->rackLocation?->image_url,
                 'link_url'         => $p->link_url,
                 'specification'    => $p->specification,
+                'keywords'         => $p->keywords,
                 'aliases'          => $p->aliases->pluck('alias')->values(),
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
