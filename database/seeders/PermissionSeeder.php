@@ -103,8 +103,7 @@ class PermissionSeeder extends Seeder
                 'bon_langganan', // kasir default bisa menambah ke bon langganan aktif
                 'tambah_item_baru', // sama dengan migrasi: kasir + gudang bawaan ON
                 'bon_pengerjaan', // kasir default bisa menambah/mengubah item bon pengerjaan
-                'ubah_hpp_produk', // K143: sama dengan migrasi
-                // transfer_stok sengaja tidak di sini: bawaan MATI, hanya super_admin lewat sync semua izin
+                // transfer_stok & ubah_hpp_produk tidak di sini: Ubah HPP hanya admin (K178)
             ])->pluck('id')->toArray();
             $kasir->permissions()->sync($kasirPerms);
         }
@@ -125,7 +124,6 @@ class PermissionSeeder extends Seeder
                 'module_produk',
                 'module_pajak_baca',
                 'tambah_item_baru',
-                'ubah_hpp_produk', // K143
             ])->pluck('id')->toArray();
             $gudang->permissions()->sync($gudangPerms);
         }

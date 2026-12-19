@@ -1,6 +1,6 @@
 @include('partials.head', ['title' => 'Data Master - Bengkel Pro'])
 
-@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); $canDelRef = auth()->user()->hasAnyPermission(['hapus_data_referensi']); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canSeeHpp = \App\Models\Product::hppVisibleTo(auth()->user()); $canEditHpp = (bool) auth()->user()?->isSuperAdmin(); $canUnlockHpp = \App\Models\Product::hppRequiresAdminUnlock(auth()->user()); $canDelRef = auth()->user()->hasAnyPermission(['hapus_data_referensi']); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -377,10 +377,14 @@
                                     <option value="">Memuat...</option>
                                 </select>
                             </div>
-                            <!-- Alias / Kata Kunci -->
+                            <!-- Persamaan (aliases) & Kata Kunci (keywords) -->
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Kunci / Alias</label>
-                                <input type="text" id="prod-alias" placeholder="Misal: pelumas shell, shell kuning" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <label for="prod-alias" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Persamaan</label>
+                                <input type="text" id="prod-alias" placeholder="Misal: 14610KWB600, 14502086001 (pisahkan dengan koma)" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                            </div>
+                            <div>
+                                <label for="prod-keywords" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kata Kunci</label>
+                                <input type="text" id="prod-keywords" maxlength="1000" placeholder="Misal: rantai keteng, cam chain, blade" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
 
                             <!-- Min Stok Alert -->
@@ -395,15 +399,26 @@
                                     <span class="text-sm text-slate-700">Pantau stok minimum</span>
                                 </label>
                             </div>
-                            <!-- Harga Beli Modal / HPP (Rp) — K143: tampil untuk peran yang boleh lihat modal; boleh diubah hanya dengan hak Ubah Harga Modal -->
+                            <!-- Harga Beli Modal / HPP (Rp) — K178: hanya admin yang bisa ubah; gudang/kasir pakai eye-toggle + password admin -->
                             @if($canSeeHpp)
                             <div>
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Harga Beli Modal / HPP (Rp)</label>
-                                <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" @disabled(!$canEditHpp) class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
+                                <div class="flex items-center gap-2">
+                                    @if($canEditHpp)
+                                    <input type="number" data-rupiah id="prod-buy-price" placeholder="Contoh: 120.000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                    @else
+                                    <input type="text" id="prod-buy-price" placeholder="••••••" @disabled(!$canEditHpp) class="w-full px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-500 cursor-not-allowed">
+                                    @endif
+                                    @if($canUnlockHpp)
+                                    <button type="button" id="btn-prod-hpp-eye" onclick="window.HppAccess && (window.HppAccess.isUnlocked() ? window.HppAccess.lock() : window.HppAccess.promptUnlock())" class="shrink-0 p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-1 focus:ring-emerald-600 cursor-pointer transition-colors" aria-label="Lihat Harga Modal" title="Masukkan password admin untuk melihat Harga Modal">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                                    </button>
+                                    @endif
+                                </div>
                                 @if($canEditHpp)
                                     <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 @else
-                                    <p class="mt-1 text-[11px] text-slate-400">Butuh hak Ubah Harga Modal</p>
+                                    <p class="mt-1 text-[11px] text-slate-400">Hanya admin yang dapat mengubah harga modal</p>
                                 @endif
                             </div>
                             @endif
@@ -433,22 +448,22 @@
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t1" placeholder="Contoh: 165.000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[2]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t2" placeholder="Contoh: 155.000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[3]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t3" placeholder="Contoh: 145.000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[4]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t4" placeholder="Contoh: 135.000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Produk (opsional)</label>
@@ -562,13 +577,21 @@
                     <button type="button" data-ptype="bundle" onclick="setProductType('bundle')" class="px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer">Bundling <span class="ptype-count font-semibold opacity-70"></span></button>
                 </div>
 
-                <!-- K55: filter Jenis + Merk (server-side), urutan lewat klik header kolom -->
+                <!-- K55/K178: filter Jenis + Merk (termasuk Tanpa Kategori / Merk), urutan lewat klik header kolom -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <select id="product-filter-category" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
-                    <select id="product-filter-brand" data-searchable onchange="applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
+                    <select id="product-filter-category" data-searchable onchange="productMissing='';paintProductMissingPills();applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Jenis</option></select>
+                    <select id="product-filter-brand" data-searchable onchange="productMissing='';paintProductMissingPills();applyProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Semua Merk</option></select>
                     <!-- K134: urut barcode untuk tampilan Tabel maupun Gambar -->
                     <select id="product-sort-barcode" onchange="setProductBarcodeSort(this.value)" class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"><option value="">Urutan: Nama</option><option value="asc">Barcode A-Z</option><option value="desc">Barcode Z-A</option></select>
                     <button type="button" onclick="resetProductFilter()" class="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Reset filter &amp; urutan</button>
+                </div>
+                <!-- K178: Modul filter kelengkapan kategori & merk -->
+                <div id="product-missing-filters" class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">Kelengkapan Data:</span>
+                    <button type="button" data-missing="category" onclick="toggleProductMissing('category')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800 cursor-pointer transition-colors">Belum Ada Kategori <span class="missing-count font-semibold opacity-80"></span></button>
+                    <button type="button" data-missing="brand" onclick="toggleProductMissing('brand')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800 cursor-pointer transition-colors">Belum Ada Merk <span class="missing-count font-semibold opacity-80"></span></button>
+                    <button type="button" data-missing="any" onclick="toggleProductMissing('any')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800 cursor-pointer transition-colors">Belum Ada Kategori / Merk <span class="missing-count font-semibold opacity-80"></span></button>
+                    <button type="button" data-missing="both" onclick="toggleProductMissing('both')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800 cursor-pointer transition-colors">Belum Ada Keduanya <span class="missing-count font-semibold opacity-80"></span></button>
                 </div>
 
                 <!-- Product Catalog Table (mode: teks/tabel) -->
@@ -1451,12 +1474,14 @@
         const PRODUCT_PAGE_SIZE = 50;
         let productSort = { sort: '', dir: 'asc' };
         let productType = 'product'; // K100b: tab aktif
+        let productMissing = ''; // K178: '' | 'category' | 'brand' | 'any' | 'both'
         function productQuery() {
             const p = new URLSearchParams({ per_page: PRODUCT_PAGE_SIZE, page: productPage, product_type: productType, counts: 1 });
             const c = document.getElementById('product-filter-category').value;
             const b = document.getElementById('product-filter-brand').value;
             if (c) p.set('category_id', c);
             if (b) p.set('brand_id', b);
+            if (productMissing) p.set('missing', productMissing);
             if (productSearchQ) p.set('q', productSearchQ);
             if (productSort.sort) { p.set('sort', productSort.sort); p.set('dir', productSort.dir); }
             return p.toString();
@@ -1492,20 +1517,52 @@
             loadProducts();
         }
         function applyProductFilter() { productPage = 1; loadProducts(); }
+        function paintProductMissingPills(counts) {
+            const countMap = counts ? { category: counts.no_category, brand: counts.no_brand, any: counts.no_any, both: counts.no_both } : null;
+            document.querySelectorAll('#product-missing-filters [data-missing]').forEach(btn => {
+                const mode = btn.dataset.missing;
+                const active = productMissing === mode;
+                btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ' + (active
+                    ? 'bg-amber-600 border-amber-600 text-white'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800');
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                if (countMap) {
+                    const span = btn.querySelector('.missing-count');
+                    if (span) span.textContent = '(' + Number(countMap[mode] ?? 0).toLocaleString('id-ID') + ')';
+                }
+            });
+        }
+        function toggleProductMissing(mode) {
+            productMissing = productMissing === mode ? '' : mode;
+            if (productMissing) {
+                ['product-filter-category', 'product-filter-brand'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) { el.value = ''; if (typeof el.__searchableRefresh === 'function') el.__searchableRefresh(); }
+                });
+            }
+            paintProductMissingPills();
+            applyProductFilter();
+        }
         function resetProductFilter() {
-            document.getElementById('product-filter-category').value = '';
-            document.getElementById('product-filter-brand').value = '';
+            ['product-filter-category', 'product-filter-brand'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.value = ''; if (typeof el.__searchableRefresh === 'function') el.__searchableRefresh(); }
+            });
+            productMissing = '';
+            paintProductMissingPills();
             productSearchQ = '';
             const si = document.getElementById('product-search'); if (si) si.value = '';
+            document.getElementById('btn-product-search-clear')?.classList.add('hidden');
             productSort = { sort: '', dir: 'asc' };
             paintProductSort();
             applyProductFilter();
         }
         function fillProductFilters() {
-            [['product-filter-category', categories], ['product-filter-brand', brands]].forEach(([id, rows]) => {
+            [['product-filter-category', categories, 'Tanpa Jenis / Kategori'], ['product-filter-brand', brands, 'Tanpa Merk']].forEach(([id, rows, noneLabel]) => {
                 const el = document.getElementById(id), cur = el.value;
-                el.innerHTML = el.options[0].outerHTML + rows.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+                el.innerHTML = el.options[0].outerHTML + `<option value="none">${noneLabel}</option>` + rows.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
                 el.value = cur;
+                if (typeof el.__searchableRefresh === 'function') el.__searchableRefresh();
             });
         }
         document.addEventListener('click', e => {
@@ -1517,6 +1574,49 @@
             loadProducts();
         });
         let productsLoaded = false; // K99c: katalog dimuat sekali saat tab Produk dibuka
+        function syncProdBuyPriceInput(hppVal, serverLocked) {
+            const hppEl = document.getElementById('prod-buy-price');
+            const eyeBtn = document.getElementById('btn-prod-hpp-eye');
+            if (serverLocked === true && window.BengkelPro) {
+                window.BengkelPro.hppUnlocked = false;
+            }
+            const isLocked = window.HppAccess && window.HppAccess.isProtected() && (serverLocked === true || !window.HppAccess.isUnlocked());
+            if (hppEl) {
+                if (isLocked) {
+                    hppEl.type = 'text';
+                    hppEl.value = '••••••';
+                } else if (hppEl.disabled) {
+                    hppEl.type = 'text';
+                    hppEl.value = (hppVal !== null && hppVal !== undefined && hppVal !== '') ? formatRp(hppVal) : '-';
+                } else {
+                    hppEl.value = hppVal ? Math.round(parseFloat(hppVal)) : '';
+                }
+            }
+            if (eyeBtn && window.HppAccess) {
+                const unlocked = window.HppAccess.isUnlocked();
+                eyeBtn.innerHTML = unlocked ? window.HppAccess.icons.off : window.HppAccess.icons.open;
+                eyeBtn.setAttribute('aria-label', unlocked ? 'Sembunyikan Harga Modal' : 'Lihat Harga Modal');
+                eyeBtn.title = unlocked ? 'Sembunyikan Harga Modal' : 'Masukkan password admin untuk melihat Harga Modal';
+            }
+        }
+        window.addEventListener('hpp:changed', async () => {
+            if (productsLoaded) await loadProducts();
+            const card = document.getElementById('add-product-card');
+            if (card && !card.classList.contains('hidden')) {
+                if (editId) {
+                    const found = products.find(pr => pr.id == editId);
+                    if (found) syncProdBuyPriceInput(found.hpp, !!found.hpp_locked);
+                    else {
+                        try {
+                            const r = await fetch(`/api/products/${editId}`, { headers: apiHeaders });
+                            if (r.ok) { const d = await r.json(); syncProdBuyPriceInput(d.hpp, !!d.hpp_locked); }
+                        } catch (e) { syncProdBuyPriceInput(null, false); }
+                    }
+                } else {
+                    syncProdBuyPriceInput(null, !window.HppAccess?.isUnlocked());
+                }
+            }
+        });
         async function loadProducts() {
             productsLoaded = true;
             const res = await fetch('/api/products?' + productQuery(), { headers: apiHeaders });
@@ -1524,6 +1624,7 @@
             if (json.last_page && productPage > json.last_page) { productPage = json.last_page; return loadProducts(); }
             products = json.data || [];
             paintProductTypeTabs(json.type_counts);
+            paintProductMissingPills(json.missing_counts);
             products.__wasFullList = true;
             renderProductTable();
             renderProductPager(json);
@@ -2543,11 +2644,11 @@
             }
         }
 
-        // K55: "Hapus semua" per daftar; server melewati baris yang dipakai produk.
+        // K55/K178: "Hapus semua" per daftar; hanya menghapus baris yang tidak memiliki produk sama sekali (termasuk produk stok 0).
         async function deleteAllLookup(type, label) {
             const n = ({ categories: categories, brands: brands, units: units })[type].length;
             if (!n) { showToast('Daftar ' + label + ' sudah kosong.', 'error'); return; }
-            const ok = await SwalConfirm('Hapus semua ' + label + '?', n + ' data ' + label + ' akan dihapus. Yang masih dipakai produk dilewati.', 'warning', 'Hapus semua', true);
+            const ok = await SwalConfirm('Hapus semua ' + label + '?', n + ' data ' + label + ' akan diperiksa. Hanya yang tidak memiliki produk (produk stok 0 tetap dipertahankan) yang akan dihapus.', 'warning', 'Hapus semua', true);
             if (!ok) return;
             const res = await fetch('/api/lookups/' + type, { method: 'DELETE', headers: apiHeaders });
             const json = await res.json().catch(() => ({}));
@@ -2589,7 +2690,7 @@
                 populateDropdowns();
                 showToast('Data berhasil dihapus.');
             } else {
-                const err = await res.json();
+                const err = await res.json().catch(() => ({}));
                 showToast(err.message || 'Gagal menghapus data. Mungkin data sedang digunakan.', 'error');
             }
         }
@@ -2669,6 +2770,9 @@
                 ]);
             }
 
+            if (!products.length) {
+                tbody.innerHTML = '<tr data-tp-ignore><td colspan="22" class="px-4 py-10 text-center text-xs text-slate-400">Tidak ada produk yang cocok dengan filter ini.</td></tr>';
+            }
             products.forEach(p => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/40 transition-colors';
@@ -2707,8 +2811,8 @@
                 const keywordsStr = p.keywords || '-';
                 const kwVal = p.keywords ?? '';
                 const skuVal = p.sku || '';
-                // K65: Keterangan = Spesifikasi; bila kosong pakai Persamaan (data iPos masuk ke alias); kolom baca-saja (ubah lewat form Ubah)
-                const ketText = p.specification || aliasVal;
+                // K178: Keterangan menampilkan Spesifikasi saja (tidak menyalin Persamaan saat spesifikasi kosong).
+                const ketText = p.specification || '';
 
                 // K74: Harga Modal | HET | Harga Jual (tier 1) | tier aktif lain, masing-masing satu sel.
                 // Harga Modal: nilai asli hanya untuk super_admin (API membuang hpp untuk peran lain) -> selain itu "-".
@@ -2751,8 +2855,8 @@
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="category_id" data-value="${catId}">${jenisItem}</td>
                     <!-- 7. Merk (brand) -->
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
-                    <!-- K74. Harga Modal (baca-saja), HET, Harga Jual (tier 1), tier lain -->
-                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-600">${hppText}</td>
+                    <!-- K74/K178. Harga Modal (eye-toggle untuk gudang/kasir), HET, Harga Jual (tier 1), tier lain -->
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-600">${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : hppText}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="het_price" data-value="${rpVal(p.het_price)}">${rpCell(p.het_price)}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${rpVal(p.price_tier_1)}">${rpCell(p.price_tier_1)}</td>
                     ${tierCells}
@@ -2972,6 +3076,10 @@
             const grid = document.getElementById('product-view-grid');
             if (!grid) return;
             grid.innerHTML = '';
+            if (!products.length) {
+                grid.innerHTML = '<div class="col-span-full bg-white border border-slate-100 rounded-2xl p-10 text-center text-xs text-slate-400">Tidak ada produk yang cocok dengan filter ini.</div>';
+                return;
+            }
 
             products.forEach(function (p) {
                 const imgSrc = p.image_url || PLACEHOLDER_IMAGE;
@@ -2983,9 +3091,12 @@
                 card.innerHTML = renderProductSummary({
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name, brandImage: p.brand && p.brand.image_url,
-                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, price: p.price_tier_1,
+                    barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, modalLocked: Boolean(p.hpp_locked), price: p.price_tier_1,
                     isService: p.product_type === 'service',
                     isNonInventory: p.product_type === 'non_inventory', // K98a
+                    specification: p.specification,
+                    aliases: (p.aliases || []).map(a => a.alias),
+                    showSpecMeta: true,
                     stockLine: `<span class="font-bold text-slate-800">Stok: ${totalStock}</span>`,
                     chips: (p.stock_by_warehouse || []).map(w => ({ name: w.name, qty: w.qty, rack: w.rack_code, active: false })),
                 }) + `
@@ -3144,55 +3255,72 @@
             }
         }
 
-        // K139: kolom "% diskon HET" = alat bantu isian saja (tidak disimpan, tidak dikirim). Rumus: (1 - harga/HET) * 100.
-        const HET_PCT_FIELDS = [['prod-buy-price', 'pct-hpp'], ['prod-t1', 'pct-t1'], ['prod-t2', 'pct-t2'], ['prod-t3', 'pct-t3'], ['prod-t4', 'pct-t4']];
+        // K139/K178: kolom "% diskon HET" untuk Modal (1 - harga/HET) dan "% di atas HET" untuk harga jual (harga/HET - 1).
+        const HET_PCT_FIELDS = [
+            ['prod-buy-price', 'pct-hpp', 'discount'],
+            ['prod-t1', 'pct-t1', 'markup'],
+            ['prod-t2', 'pct-t2', 'markup'],
+            ['prod-t3', 'pct-t3', 'markup'],
+            ['prod-t4', 'pct-t4', 'markup'],
+        ];
         function hetPctPrice(pid) { return parseFloat(document.getElementById(pid)?.value) || 0; }
-        function hetPctFromPrice(het, pr) {
+        function hetPctFromPrice(het, pr, mode = 'discount') {
             if (!(het > 0) || !(pr > 0)) return '';
-            const pct = Math.round((1 - pr / het) * 10000) / 100;
+            const raw = mode === 'markup' ? (pr / het - 1) : (1 - pr / het);
+            const pct = Math.round(raw * 10000) / 100;
             return String(pct === 0 ? 0 : pct);
         }
-        // harga -> % diskon dari HET (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
+        function priceFromHetPct(het, v, mode = 'discount') {
+            if (!(het > 0) || !isFinite(v)) return null;
+            if (mode === 'markup') {
+                if (v < -100 || v > 1000) return null;
+                return Math.round(het * (1 + v / 100));
+            }
+            if (v < -1000 || v > 100) return null;
+            return Math.round(het * (1 - v / 100));
+        }
+        // harga -> % dari HET (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
         function hetPctSync() {
             const het = hetPctPrice('prod-het');
-            HET_PCT_FIELDS.forEach(([pid, cid]) => {
+            HET_PCT_FIELDS.forEach(([pid, cid, mode]) => {
                 const c = document.getElementById(cid);
                 if (!c) return;
                 const pr = hetPctPrice(pid);
                 c.disabled = !(het > 0);
-                c.value = hetPctFromPrice(het, pr);
+                c.value = hetPctFromPrice(het, pr, mode);
             });
             document.getElementById('het-pct-hint')?.classList.toggle('hidden', het > 0);
         }
         (function initHetPct() {
             const hetEl = document.getElementById('prod-het');
             if (!hetEl) return;
-            HET_PCT_FIELDS.forEach(([pid, cid]) => {
+            HET_PCT_FIELDS.forEach(([pid, cid, mode]) => {
                 const price = document.getElementById(pid), c = document.getElementById(cid);
                 if (!price || !c) return;
-                // ketik harga -> % diskon ikut berubah
+                // ketik harga -> % ikut berubah
                 price.addEventListener('input', () => {
                     const het = hetPctPrice('prod-het'), pr = hetPctPrice(pid);
-                    c.value = hetPctFromPrice(het, pr);
+                    c.value = hetPctFromPrice(het, pr, mode);
                 });
-                // ketik % diskon -> harga = HET x (1 - % / 100), dibulatkan ke rupiah
+                // ketik % -> harga dihitung ulang dari HET, dibulatkan ke rupiah
                 c.addEventListener('input', () => {
                     const het = hetPctPrice('prod-het'), v = parseFloat(c.value);
-                    if (!(het > 0) || !isFinite(v) || v < -1000 || v > 100) return;
-                    price.value = Math.round(het * (1 - v / 100));
+                    const nextPrice = priceFromHetPct(het, v, mode);
+                    if (nextPrice !== null) price.value = nextPrice;
                 });
             });
             // ubah HET -> harga yang % nya terisi dihitung ulang; yang % nya kosong cukup dihitung % nya
             hetEl.addEventListener('input', () => {
                 const het = hetPctPrice('prod-het');
                 if (!(het > 0)) return hetPctSync(); // HET kosong: % dimatikan dan dikosongkan
-                HET_PCT_FIELDS.forEach(([pid, cid]) => {
+                HET_PCT_FIELDS.forEach(([pid, cid, mode]) => {
                     const c = document.getElementById(cid), price = document.getElementById(pid);
                     if (!c || !price) return;
                     const v = parseFloat(c.value);
                     c.disabled = false;
-                    if (isFinite(v) && v >= -1000 && v <= 100) price.value = Math.round(het * (1 - v / 100)); // % dibiarkan apa adanya
-                    else { const pr = hetPctPrice(pid); c.value = hetPctFromPrice(het, pr); }
+                    const nextPrice = priceFromHetPct(het, v, mode);
+                    if (nextPrice !== null) price.value = nextPrice; // % dibiarkan apa adanya
+                    else { const pr = hetPctPrice(pid); c.value = hetPctFromPrice(het, pr, mode); }
                 });
                 document.getElementById('het-pct-hint')?.classList.add('hidden');
             });
@@ -3258,6 +3386,8 @@
             } else {
                 document.getElementById('prod-alias').value = '';
             }
+            const kwEl = document.getElementById('prod-keywords');
+            if (kwEl) kwEl.value = p.keywords || '';
             document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
             document.getElementById('prod-type').value = ['service', 'non_inventory'].includes(p.product_type) ? p.product_type : 'product';
@@ -3265,12 +3395,10 @@
             await loadOwnerOptions();
             document.getElementById('prod-owner').value = p.owner_split && p.product_type === 'non_inventory' ? 'split' : (p.owner_entity_id || '');
 
-            // HPP & Price Code — angka sensitif, hanya super_admin dapat melihat & mengedit.
-            // Elemen hpp & price_code hanya dirender untuk super_admin (lihat Blade),
-            // jadi bungkan aksesnya agar tidak melempar error untuk peran lain.
+            // HPP & Price Code — angka sensitif, admin melihat langsung; gudang/kasir memakai eye-toggle password admin.
             const hppEl = document.getElementById('prod-buy-price');
             if (hppEl) {
-                hppEl.value = p.hpp ? Math.round(parseFloat(p.hpp)) : '';
+                syncProdBuyPriceInput(p.hpp, !!p.hpp_locked);
             }
             const priceCodeEl = document.getElementById('prod-price-code');
             if (priceCodeEl) {
@@ -3330,6 +3458,7 @@
             const brandId = document.getElementById('prod-brand').value || null;
             const unitId = document.getElementById('prod-unit').value;
             const alias = document.getElementById('prod-alias').value;
+            const keywords = document.getElementById('prod-keywords')?.value.trim() || '';
             // HPP hanya tersedia untuk super_admin; elemennya mungkin tidak ada di DOM,
             // jadi jangan pernah kirim `hpp` untuk peran non-super (hal itu akan
             // menimpa hpp_encrypted dengan null).
@@ -3369,6 +3498,7 @@
                 min_stock_threshold: parseInt(minStock) || 0,
                 is_flagged_for_alert: (isAlertFlagged && !isJasa) ? '1' : '0',
                 specification: specification || null,
+                keywords: keywords || null,
                 aliases: alias ? alias.split(',').map(a => a.trim()).filter(Boolean) : [],
                 unit_conversions: collectUnitConversionRows(),
             };

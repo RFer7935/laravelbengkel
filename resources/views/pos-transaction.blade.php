@@ -952,6 +952,8 @@
         const CATALOG_PAGE_SIZE = 24;        // produk per halaman katalog
         let paymentMethod = "Tunai";
         let taxRate = 11;
+        const normalizeTaxMode = m => ['none', 'include', 'exclude'].includes(m) ? m : 'none';
+        let defaultTaxMode = "none";
         let taxMode = "none"; // include | exclude | none
         // K97c: bagian kena PPN per baris keranjang (entitas non-PKP tidak dipungut PPN). pkpAll = semua PKP -> tanpa pratinjau.
         let pkpAll = true;
@@ -1009,9 +1011,13 @@
                 const taxData = await taxRes.json();
                 posCategoryNames = catRes.ok ? await catRes.json() : [];
 
-                // Global tax rate from settings (default 11%)
+                // Global tax rate from settings (default 11%) + default PPN mode untuk bon kasir
                 taxRate = parseFloat(taxData.tax_rate) || 11;
                 pkpAll = taxData.all_pkp !== false;
+                defaultTaxMode = normalizeTaxMode(taxData.pos_default_tax_mode);
+                if (typeof window.applyDefaultTaxModeToFreshTabs === 'function') {
+                    window.applyDefaultTaxModeToFreshTabs(defaultTaxMode);
+                }
 
                 // Transform API customers → POS format (price_tier → tier)
                 customers = (rawCustomers || []).map(c => ({
@@ -1089,6 +1095,7 @@
                     image_path: p.image_path || '',
                     buyPrice: 0, // dipakai hitungan lain; modal tampilan ada di `modal`
                     modal: (p.hpp !== undefined && p.hpp !== null && p.hpp !== '') ? (parseFloat(p.hpp) || 0) : null, // K74: Harga Modal asli (kasir berhak)
+                    modalLocked: !!p.hpp_locked,
                     t1: parseFloat(p.price_tier_1) || 0,
                     linkUrl: /^https?:\/\//i.test(p.link_url || '') ? p.link_url : '', // K137: link produk (sebelah Kartu Stok)
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -1483,9 +1490,10 @@
             document.getElementById('pos-notes').value = sale.notes || '';
             document.getElementById('pos-customer-clear').classList.toggle('hidden', !selectedCustomer);
             if (selectedCustomer) { window.activeTier = activeTier = selectedCustomer.tier; }
-            taxMode = sale.tax_mode || 'none';
+            taxMode = normalizeTaxMode(sale.tax_mode || 'none');
             document.getElementById('cart-tax-mode').value = taxMode;
             if (window.POS) window.POS.taxMode = taxMode;
+            if (typeof window.markActiveTabTaxTouched === 'function') window.markActiveTabTaxTouched();
             document.getElementById('cart-global-discount').value = parseFloat(sale.discount_amount) || 0;
             document.getElementById('cart-global-discount-type').value = sale.discount_type === 'fixed' ? 'fixed' : 'percentage';
 
@@ -1757,7 +1765,7 @@
                         const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : 'Non';
                         return `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
-                            <td class="py-3 pr-3 font-bold text-slate-800">${esc(s.invoice_number || s.id)}${s.has_returns ? ' <span class="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Ada retur</span>' : ''}${(s.return_notes || []).map(n => `<span class="block text-[10px] font-semibold text-amber-700 truncate" style="max-width:18rem" title="${esc(n.text)}">${esc(n.text)}</span>`).join('')}</td>
+                            <td class="py-3 pr-3 font-bold text-slate-800 min-w-[14rem] max-w-md">${esc(s.invoice_number || s.id)}${s.has_returns ? ' <span class="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Ada retur</span>' : ''}${(s.return_notes || []).map(n => `<span class="block text-[10px] font-semibold text-amber-700 whitespace-normal break-words leading-snug mt-0.5">${esc(n.text)}</span>`).join('')}</td>
                             <td class="py-3 pr-3 text-slate-600">${fmtDate(s.created_at)}</td>
                             <td class="py-3 pr-3 text-slate-600" data-field="customer_name" data-value="${esc(s.customer_name)}">${esc(s.customer_name || 'Umum')}</td>
                             <td class="py-3 pr-3 text-slate-600">${esc(s.mechanic_name || (s.mechanic && s.mechanic.name) || '-')}</td>
@@ -2982,9 +2990,15 @@
             }
         }
 
+        function catalogModalLine(p, numFn) {
+            if (window.HppAccess && window.HppAccess.isProtected()) {
+                return `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal</span> ${window.HppAccess.renderCell(p.modal, { compact: true, locked: Boolean(p.modalLocked) })}</div>`;
+            }
+            return `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal</span> <span>${p.modal !== null && p.modal !== undefined ? numFn(p.modal) : '-'}</span></div>`;
+        }
         // Tabel daftar (K133: tata letak seperti daftar gudang, muat di panel tanpa geser datar): Nama + kode/barcode/kategori
         // bertumpuk, Stok (satuan, status), chip stok per gudang (satu per baris), tiga harga bertumpuk, aksi bertumpuk.
-        // TIDAK menampilkan HPP / harga pokok / nilai stok (Harga Modal = nilai tampil K74).
+        // TIDAK menampilkan harga pokok / nilai stok (Harga Modal = nilai tampil K74).
         function renderCatalogList(items) {
             const box = document.getElementById("catalog-list");
             const myWh = window.POS_USER_WAREHOUSE_ID;
@@ -3010,6 +3024,10 @@
                         <div class="font-bold text-slate-800 break-words">${escHtml(p.name)}</div>
                         <div class="font-mono text-[10px] text-slate-500 break-all mt-0.5"><b>${escHtml(p.sku || '-')}</b>${p.barcode ? ' &middot; <span class="barcode-text barcode-dense">' + escHtml(p.barcode) + '</span>' : ''}</div>
                         ${tags ? `<div class="flex flex-wrap gap-1 mt-0.5">${tags}</div>` : ''}
+                        <div class="mt-1 space-y-0.5 text-[10px] text-slate-500 break-words">
+                            <div><span class="font-bold uppercase tracking-wider text-slate-400">Spesifikasi:</span> <span class="${(p.specification || '').trim() ? 'text-slate-700 font-medium' : 'text-slate-400'}">${escHtml((p.specification || '').trim() || '-')}</span></div>
+                            <div><span class="font-bold uppercase tracking-wider text-slate-400">Persamaan:</span> <span class="${(p.alias || '').trim() ? 'text-slate-700 font-medium' : 'text-slate-400'}">${escHtml((p.alias || '').trim() || '-')}</span></div>
+                        </div>
                         ${p.notes ? `<div class="text-[10px] text-slate-400 mt-0.5 break-words">${escHtml(p.notes)}</div>` : ''}
                     </td>
                     <td class="px-2 py-2 text-right align-top">
@@ -3019,7 +3037,7 @@
                     </td>
                     <td class="px-2 py-2 align-top"><div class="flex flex-col items-start gap-1">${chips}</div></td>
                     <td class="px-2 py-2 text-right align-top">
-                        ${price('Modal', p.modal, '')}${price('HET', p.hetPrice, '')}${price('Jual', p.t1, 'font-bold text-emerald-700')}<!-- K74: Harga Modal asli -->
+                        ${catalogModalLine(p, num)}${price('HET', p.hetPrice, '')}${price('Jual', p.t1, 'font-bold text-emerald-700')}
                     </td>
                     <td class="px-1 py-1 align-top">${catalogActionsHtml(p, 'flex flex-col items-start')}</td>
                 </tr>`;
@@ -3099,7 +3117,9 @@
             document.getElementById('ppm-close').focus(); // a11y: fokus pindah ke modal
         }
         let ppmReturnFocus = null;
+        let currentPosDetailId = null;
         function closePosProductModal() {
+            currentPosDetailId = null;
             document.getElementById('pos-product-modal').classList.add('hidden');
             document.body.classList.remove('modal-open');
             if (ppmReturnFocus && ppmReturnFocus.isConnected) ppmReturnFocus.focus();
@@ -3115,6 +3135,7 @@
         function openPosDetail(id) {
             const p = productById.get(id);
             if (!p) return;
+            currentPosDetailId = id;
             openPosProductModal('Detail Produk', p);
             const placeholderImg = "{{ asset('images/placeholder-item.svg') }}";
             const img = p.image_url || (p.image_path && p.image_path.startsWith('http') ? p.image_path : placeholderImg);
@@ -3139,7 +3160,7 @@
                         ${ppmRow('Persamaan', aliasText ? '<span class="font-semibold">' + escHtml(aliasText) + '</span>' : '<span class="text-slate-400 font-normal">-</span>')}
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
                         ${ppmRow('Stok Minimum', p.noStock ? '-' : escHtml(p.min || 0))}
-                        ${p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : ''}
+                        ${(window.HppAccess && window.HppAccess.isProtected()) ? ppmRow('Harga Modal', window.HppAccess.renderCell(p.modal, { locked: Boolean(p.modalLocked) })) : (p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : '')}
                         ${p.hetPrice !== null && p.hetPrice !== undefined ? ppmRow('HET', rpPlain(p.hetPrice)) : ''}
                         ${tiers}
                     </div>
@@ -3210,6 +3231,7 @@
                 is_original: full.is_original || false,
                 is_sellable: full.is_sellable !== false,
                 specification: full.specification || null,
+                keywords: full.keywords || null,
                 notes: full.notes || null,
                 aliases: (full.aliases || []).map(a => a.alias),
                 unit_conversions: (full.unit_conversions || []).map(uc => ({ from_unit_id: uc.from_unit_id, to_unit_id: uc.to_unit_id, conversion_factor: uc.conversion_factor })),
@@ -3236,6 +3258,12 @@
                 showToast(msg);
             });
         }
+        function bundleComponentRackHtml(c) {
+            if (Array.isArray(c.racks) && c.racks.length) {
+                return `<div class="space-y-0.5 leading-tight text-[10px] whitespace-nowrap">${c.racks.map(r => `<div><span class="text-slate-400 font-medium">${escHtml(r.warehouse_name)}:</span> <span class="font-mono font-semibold text-slate-700">${escHtml(r.rack_code || '-')}</span></div>`).join('')}</div>`;
+            }
+            return escHtml(c.rack || '-');
+        }
         // K102a: Keterangan paket bundling = daftar komponen penyusun (barcode, nama, merk, rak, stok, HET, harga jual, qty).
         function bundleComponentsTable(rows) {
             if (!rows || !rows.length) return ppmRow('Keterangan', 'Paket bundling belum punya komponen.').replace('<div>', '<div class="mt-3">');
@@ -3245,11 +3273,11 @@
             return `<div class="mt-4"><span class="text-slate-400 block text-[10px] font-bold uppercase mb-1">Komponen penyusun</span>
                 <div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Daftar komponen paket: baris hanya baca.">
                     <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Barcode')}${th('Nama')}${th('Merk')}${th('Rak')}${th('Stok', true)}${th('HET', true)}${th('Harga Jual', true)}${th('Qty/Paket', true)}</tr></thead>
-                    <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr>
+                    <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr class="align-top">
                         <td class="px-2 py-1.5 font-mono barcode-text barcode-dense">${escHtml(c.barcode || '-')}</td>
                         <td class="px-2 py-1.5 font-bold text-slate-800">${escHtml(c.name || '-')}</td>
                         <td class="px-2 py-1.5">${escHtml(c.brand || '-')}</td>
-                        <td class="px-2 py-1.5">${escHtml(c.rack || '-')}</td>
+                        <td class="px-2 py-1.5">${bundleComponentRackHtml(c)}</td>
                         <td class="px-2 py-1.5 text-right">${num(c.stock)}</td>
                         <td class="px-2 py-1.5 text-right">${rp(c.het_price)}</td>
                         <td class="px-2 py-1.5 text-right">${rp(c.price)}</td>
@@ -3286,6 +3314,7 @@
         async function openPosRiwayat(id) {
             const p = productById.get(id);
             if (!p) return;
+            currentPosDetailId = null;
             openPosProductModal('Riwayat Produk', p);
             try {
                 const d = await fetchPosStockCard(id);
@@ -3299,6 +3328,7 @@
         function openPosKartuStok(id) {
             const p = productById.get(id);
             if (!p) return;
+            currentPosDetailId = null;
             openPosProductModal('Kartu Stok', p);
             const whOpts = '<option value="">Semua gudang</option>' + (p.stockByWh || []).map(w => `<option value="${escHtml(w.warehouse_id)}">${escHtml(w.name)}</option>`).join('');
             const inp = 'bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600';
@@ -3312,6 +3342,20 @@
                 <div id="ppm-kartu"></div>`;
             loadPosKartuStok(id);
         }
+        window.addEventListener('hpp:changed', async () => {
+            await reloadCatalog();
+            const m = document.getElementById('pos-product-modal');
+            if (currentPosDetailId && m && !m.classList.contains('hidden')) {
+                try {
+                    const r = await fetch(`/api/products/${currentPosDetailId}`, { headers: { 'Accept': 'application/json' } });
+                    if (r.ok) {
+                        const updated = mapPosProduct(await r.json());
+                        registerProduct(updated);
+                        openPosDetail(currentPosDetailId);
+                    }
+                } catch (e) { /* biarkan modal apa adanya */ }
+            }
+        });
         async function loadPosKartuStok(id) {
             const p = productById.get(id);
             const box = document.getElementById('ppm-kartu');
@@ -3346,7 +3390,8 @@
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brandImage, barcode: p.barcode,
-                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, modalLocked: Boolean(p.modalLocked), price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
+                specification: p.specification, aliases: p.alias ? p.alias.split(',').map(s => s.trim()).filter(Boolean) : [], showSpecMeta: true,
             }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
 
@@ -3787,7 +3832,9 @@
         }
 
         function setTaxMode(mode) {
-            taxMode = mode;
+            taxMode = normalizeTaxMode(mode);
+            if (window.POS) window.POS.taxMode = taxMode;
+            if (typeof window.markActiveTabTaxTouched === 'function') window.markActiveTabTaxTouched();
             updateTotals();
         }
 
@@ -4449,8 +4496,11 @@
                     activeTier = selectedCustomer.tier;
                 }
                 cart = t.cart ? t.cart.slice() : [];
+                taxMode = normalizeTaxMode(t.taxMode || defaultTaxMode);
+                const taxSel = document.getElementById('cart-tax-mode');
+                if (taxSel) taxSel.value = taxMode;
                 window.POS = Object.assign(window.POS || {}, {
-                    cart: cart, mode: t.mode, taxMode: t.taxMode,
+                    cart: cart, mode: t.mode, taxMode: taxMode,
                     serviceFee: t.serviceFee, serviceName: t.serviceName,
                     selectedMechanic: t.selectedMechanic, notes: t.notes,
                     activeTier: activeTier
@@ -4466,7 +4516,7 @@
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
                 t.mode = posMode || "purchase";
                 t.activeTier = activeTier;
-                t.taxMode = (window.POS && window.POS.taxMode) || "none";
+                t.taxMode = (window.POS && window.POS.taxMode) || defaultTaxMode;
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
                 t.serviceTaxable = window.posServiceTaxable !== false;
@@ -4492,7 +4542,10 @@
                 selectedMechanic = null; selectedCashierId = CURRENT_USER_ID;
                 renderMechanicSelect(); renderCashierSelect();
                 cart = [];
-                window.POS = { cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
+                taxMode = defaultTaxMode;
+                const taxSel = document.getElementById('cart-tax-mode');
+                if (taxSel) taxSel.value = defaultTaxMode;
+                window.POS = { cart: [], mode: "purchase", taxMode: defaultTaxMode, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
             }
             function _counter() { return tabs.length + 1; }
@@ -4503,7 +4556,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
                     selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
@@ -4542,7 +4595,7 @@
             function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = "none"; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = defaultTaxMode; t.taxModeTouched = false; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
@@ -4656,9 +4709,33 @@
             }
 
             _load();
-            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: "none", serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
+
+            window.markActiveTabTaxTouched = function () {
+                const t = tabs.find(x => x.id === activeTabId);
+                if (t) { t.taxModeTouched = true; t.taxMode = taxMode; _persist(); }
+            };
+            window.applyDefaultTaxModeToFreshTabs = function (mode) {
+                const nextMode = normalizeTaxMode(mode);
+                let activeUpdated = false;
+                tabs.forEach(t => {
+                    const isFresh = t.taxModeTouched !== true && (!t.cart || t.cart.length === 0) && !t.editSale;
+                    if (isFresh) {
+                        t.taxMode = nextMode;
+                        if (t.id === activeTabId) activeUpdated = true;
+                    }
+                });
+                if (activeUpdated && (typeof editingSaleId === 'undefined' || !editingSaleId)) {
+                    taxMode = nextMode;
+                    if (window.POS) window.POS.taxMode = nextMode;
+                    const sel = document.getElementById('cart-tax-mode');
+                    if (sel) sel.value = nextMode;
+                    if (typeof updateTotals === 'function') updateTotals();
+                }
+                _persist();
+            };
 
             window.openTab = openTab;
             window.switchTab = switchTab;

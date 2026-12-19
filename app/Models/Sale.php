@@ -190,9 +190,9 @@ class Sale extends Model
     }
 
     /**
-     * K162: catatan retur untuk detail/nota bon: "Diretur: 1 × NAMA (dd/mm/yyyy, Retur #12)". Kosong bila tak ada retur aktif.
+     * K162/K178: catatan retur untuk detail/nota bon: "Diretur: 1 × NAMA (dd/mm/yyyy, Retur #12, Alasan: ...)". Kosong bila tak ada retur aktif.
      *
-     * @return array<int,array{return_id:int,date:?string,text:string}>
+     * @return array<int,array{return_id:int,date:?string,reason:?string,text:string}>
      */
     public function returnNotes(): array
     {
@@ -201,9 +201,16 @@ class Sale extends Model
         return $this->returns->sortBy('id')->map(function ($r) {
             $items = $r->items->map(fn ($i) => rtrim(rtrim(number_format((float) $i->quantity_returned, 4, '.', ''), '0'), '.')
                 . ' × ' . ($i->saleItem?->product?->name ?? $i->saleItem?->custom_print_name ?? 'Produk'))->implode(', ');
-            $date = $r->refunded_at?->format('d/m/Y');
+            $date = ($r->refunded_at ?? $r->created_at)?->format('d/m/Y');
+            $reason = trim((string) ($r->reason ?? ''));
+            $meta = array_filter([$date, "Retur #{$r->id}", $reason !== '' ? "Alasan: {$reason}" : null]);
 
-            return ['return_id' => $r->id, 'date' => $date, 'text' => "Diretur: {$items} ({$date}, Retur #{$r->id})"];
+            return [
+                'return_id' => $r->id,
+                'date' => $date,
+                'reason' => $reason !== '' ? $reason : null,
+                'text' => "Diretur: {$items} (" . implode(', ', $meta) . ')',
+            ];
         })->values()->all();
     }
 }

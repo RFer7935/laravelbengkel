@@ -25,10 +25,12 @@ class ProductController extends Controller
         'details.barcodes',
         'details',
         'bundle.components.componentProduct.stockBatches',
-        // K102a: kolom daftar komponen di Detail Produk paket (hanya terisi untuk baris paket)
+        // K102a/K178: kolom daftar komponen di Detail Produk paket (termasuk rak semua gudang)
         'bundle.components.componentProduct.barcodes',
         'bundle.components.componentProduct.brand',
         'bundle.components.componentProduct.rackLocation',
+        'bundle.components.componentProduct.racks.rack',
+        'bundle.components.componentProduct.racks.warehouse',
     ];
 
     private const SORTABLE = ['sku', 'name', 'price_tier_1', 'price_tier_3', 'product_type', 'hpp_method',
@@ -37,15 +39,26 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         // K102a: 'bundle' = tab Paket Bundling (produk bertipe product yang punya baris bundles); tab 'product' tidak memuatnya.
-        $request->validate(['product_type' => 'nullable|in:product,service,non_inventory,bundle']);
+        $request->validate([
+            'product_type' => 'nullable|in:product,service,non_inventory,bundle',
+            'missing' => 'nullable|in:category,brand,both,any',
+        ]);
         $query = Product::with(self::MASTER_RELATIONS);
 
-        if ($request->has('category_id')) {
-            $query->where('category_id', $request->input('category_id'));
+        if ($request->input('category_id') === 'none') {
+            $query->missingMeta('category');
+        } elseif ($request->filled('category_id')) {
+            $query->where('products.category_id', $request->input('category_id'));
         }
 
-        if ($request->filled('brand_id')) {
-            $query->where('brand_id', $request->input('brand_id'));
+        if ($request->input('brand_id') === 'none') {
+            $query->missingMeta('brand');
+        } elseif ($request->filled('brand_id')) {
+            $query->where('products.brand_id', $request->input('brand_id'));
+        }
+
+        if ($request->filled('missing')) {
+            $query->missingMeta((string) $request->input('missing'));
         }
 
         if ($request->filled('rack_id')) {
@@ -65,14 +78,44 @@ class ProductController extends Controller
             $query->search((string) $request->input('q'));
         }
 
-        // K100b: jumlah per tab Produk/Jasa/Non-Inventaris/Bundling (ikut filter lain, bukan filter tipe).
+        // K100b/K178: jumlah per tab + jumlah kelengkapan kategori/merk.
         $typeCounts = null;
+        $missingCounts = null;
         if ($request->boolean('counts')) {
             $typeCounts = array_merge(['product' => 0, 'service' => 0, 'non_inventory' => 0],
                 $query->toBase()->reorder()->select('product_type', DB::raw('count(*) as c'))
                     ->groupBy('product_type')->pluck('c', 'product_type')->map(fn ($c) => (int) $c)->all());
             $typeCounts['bundle'] = (clone $query)->bundles()->toBase()->reorder()->count();
             $typeCounts['product'] = max(0, $typeCounts['product'] - $typeCounts['bundle']);
+
+            $missingBase = Product::query()
+                ->leftJoin('categories as mc_cat', 'mc_cat.id', '=', 'products.category_id')
+                ->leftJoin('brands as mc_brand', 'mc_brand.id', '=', 'products.brand_id');
+            if ($request->filled('q')) {
+                $missingBase->search((string) $request->input('q'));
+            }
+            if ($request->input('product_type') === 'bundle') {
+                $missingBase->bundles();
+            } elseif ($request->filled('product_type')) {
+                $missingBase->where('products.product_type', $request->input('product_type'));
+                if ($request->input('product_type') === 'product') {
+                    $missingBase->notBundle();
+                }
+            }
+            $catMissSql = "(products.category_id IS NULL OR mc_cat.id IS NULL OR TRIM(COALESCE(mc_cat.name, '')) IN ('', '-'))";
+            $brandMissSql = "(products.brand_id IS NULL OR mc_brand.id IS NULL OR TRIM(COALESCE(mc_brand.name, '')) IN ('', '-'))";
+            $mcRow = $missingBase->toBase()->reorder()->selectRaw(
+                "COALESCE(SUM(CASE WHEN {$catMissSql} THEN 1 ELSE 0 END), 0) as no_category, "
+                . "COALESCE(SUM(CASE WHEN {$brandMissSql} THEN 1 ELSE 0 END), 0) as no_brand, "
+                . "COALESCE(SUM(CASE WHEN ({$catMissSql} OR {$brandMissSql}) THEN 1 ELSE 0 END), 0) as no_any, "
+                . "COALESCE(SUM(CASE WHEN ({$catMissSql} AND {$brandMissSql}) THEN 1 ELSE 0 END), 0) as no_both"
+            )->first();
+            $missingCounts = [
+                'no_category' => (int) ($mcRow->no_category ?? 0),
+                'no_brand' => (int) ($mcRow->no_brand ?? 0),
+                'no_any' => (int) ($mcRow->no_any ?? 0),
+                'no_both' => (int) ($mcRow->no_both ?? 0),
+            ];
         }
         if ($request->input('product_type') === 'bundle') {
             $query->bundles();
@@ -109,7 +152,10 @@ class ProductController extends Controller
             Product::$pageCtx = null;
         }
 
-        return response()->json($typeCounts === null ? $page : array_merge($page->toArray(), ['type_counts' => $typeCounts]));
+        return response()->json($typeCounts === null ? $page : array_merge($page->toArray(), [
+            'type_counts' => $typeCounts,
+            'missing_counts' => $missingCounts,
+        ]));
     }
 
     /** Category names for the POS filter pills (kasir cannot read /api/categories). */
@@ -160,7 +206,7 @@ class ProductController extends Controller
     public function show(Request $request, Product $product): JsonResponse
     {
         $product->load(self::MASTER_RELATIONS);
-        $product->load(['suppliers', 'bundle', 'serviceBom']);
+        $product->loadMissing(['suppliers', 'bundle', 'serviceBom']);
 
         $data = $this->safeProduct($product, $request);
         if ($product->isBundle()) { // K102a: komponen + tersedia paket juga di detail satu produk
@@ -223,6 +269,7 @@ class ProductController extends Controller
             'is_original' => 'boolean',
             'notes' => 'nullable|string|max:2000',
             'specification' => 'nullable|string|max:65535',
+            'keywords' => 'sometimes|nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'image_path' => 'nullable|string|max:500',
             'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
@@ -256,8 +303,8 @@ class ProductController extends Controller
         $aliases = $validated['aliases'] ?? [];
         $motorcycleTypeIds = $validated['motorcycle_type_ids'] ?? [];
         $unitConversions = $validated['unit_conversions'] ?? [];
-        // K143: tanpa hak Ubah Harga Modal, produk baru lahir tanpa modal (tidak ditolak agar duplikasi item kasir tetap jalan).
-        $hpp = $request->user()?->hasPermission('ubah_hpp_produk') ? ($validated['hpp'] ?? null) : null;
+        // K178: hanya admin yang dapat menetapkan Harga Modal saat membuat produk baru.
+        $hpp = $request->user()?->isSuperAdmin() ? ($validated['hpp'] ?? null) : null;
         $isOriginal = $validated['is_original'] ?? false;
 
         $racks = $validated['racks'] ?? null;
@@ -462,10 +509,10 @@ class ProductController extends Controller
             'unit_conversions.*.conversion_factor' => 'required_with:unit_conversions|numeric|min:0.000001',
         ]);
 
-        // K143: harga modal manual hanya untuk pemilik hak "ubah_hpp_produk"; nilai sama dengan yang tersimpan tidak dianggap ubah.
-        if (isset($validated['hpp']) && !$request->user()?->hasPermission('ubah_hpp_produk')) {
+        // K178: harga modal manual hanya dapat diubah oleh admin.
+        if (isset($validated['hpp']) && !$request->user()?->isSuperAdmin()) {
             if (abs((float) $validated['hpp'] - (float) ($product->hpp ?? 0)) > 0.005) {
-                abort(403, 'Butuh hak Ubah Harga Modal untuk mengubah harga modal produk.');
+                abort(403, 'Hanya admin yang dapat mengubah harga modal produk.');
             }
             unset($validated['hpp']);
         }
@@ -721,11 +768,17 @@ class ProductController extends Controller
             return $data;
         }
 
-        // Modal asli (hpp tingkat atas) boleh untuk kasir/gudang; biaya batch, pemasok, dan hpp varian tetap dibuang.
+        // Modal asli (hpp tingkat atas) dikirim untuk admin, atau kasir/gudang yang sudah verifikasi password admin; biaya batch, pemasok, dan hpp varian tetap dibuang.
         $hpp = $data['hpp'] ?? null;
         $data = $this->stripSensitive($data);
-        if (Product::hppVisibleTo($request?->user())) {
+        $user = $request?->user();
+        if (Product::hppRevealedTo($user)) {
             $data['hpp'] = $hpp;
+            if (Product::hppRequiresAdminUnlock($user)) {
+                $data['hpp_locked'] = false;
+            }
+        } elseif (Product::hppRequiresAdminUnlock($user)) {
+            $data['hpp_locked'] = true;
         }
 
         return $data;
@@ -807,6 +860,14 @@ class ProductController extends Controller
             $stocked = ! in_array($cp->product_type, ['service', 'non_inventory'], true);
             $byWh = $stocked ? ($compQty[$cp->id] ?? []) : [];
             $total = (float) array_sum($byWh);
+            $cp->loadMissing(['racks.rack', 'racks.warehouse']);
+            $cpRacksByWh = $cp->racks->keyBy('warehouse_id');
+            $compRacks = $warehouses->filter(fn ($w) => $w->is_active || ($byWh[$w->id] ?? 0) > 0 || $cpRacksByWh->has($w->id))
+                ->map(fn ($w) => [
+                    'warehouse_id' => $w->id,
+                    'warehouse_name' => $w->name . ($w->is_active ? '' : ' (nonaktif)'),
+                    'rack_code' => $cpRacksByWh->get($w->id)?->rack?->code,
+                ])->values()->all();
             $detail[] = [
                 'product_id' => $cp->id,
                 'barcode' => $cp->barcodes->pluck('barcode')->join('; '),
@@ -814,6 +875,7 @@ class ProductController extends Controller
                 'sku' => $cp->sku,
                 'brand' => $cp->brand?->name,
                 'rack' => $cp->rackLocation?->code,
+                'racks' => $compRacks,
                 'stock' => $stocked ? $total : null,
                 'het_price' => $cp->het_price !== null ? (float) $cp->het_price : null,
                 'price' => (float) $cp->price_tier_1,

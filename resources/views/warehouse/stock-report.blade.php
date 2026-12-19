@@ -540,7 +540,8 @@
                         ${s.discount_amount > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon</span><span>-${rp(s.discount_amount)}</span></div>` : ''}
                         ${s.tax_amount > 0 ? `<div class="flex justify-between"><span>Pajak (${Number(s.tax_rate) || 11}%)</span><span>${rp(s.tax_amount)}</span></div>` : ''}
                         <div class="flex justify-between font-extrabold text-sm pt-1 border-t border-slate-200"><span>TOTAL</span><span>${rp(s.grand_total)}</span></div>
-                    </div>`;
+                    </div>
+                    ${(s.return_notes || []).length ? `<div class="mt-3 pt-2 border-t border-amber-200/70 space-y-1">${s.return_notes.map(n => `<div class="text-[11px] font-semibold text-amber-700 break-words">${escHtml(n.text)}</div>`).join('')}</div>` : ''}`;
                 document.getElementById('sale-preview-modal').classList.remove('hidden');
             } catch (e) {
                 console.error('openSalePreview:', e);
@@ -661,7 +662,7 @@
                     <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
                     <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}" data-manual-field="stock">${Math.round(stok)}</td>
                     <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock_threshold" data-value="${minStok}">${minStok}</td>
-                    <td class="px-5 py-3 text-right text-slate-600" data-readonly>${p.hpp != null ? fmtRp(p.hpp) : '-'}</td>
+                    <td class="px-5 py-3 text-right text-slate-600" data-readonly>${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-readonly>${p.het_price != null ? fmtRp(p.het_price) : '-'}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-field="price_tier_1" data-value="${p.price}">${fmtRp(p.price)}</td>
                     <td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>
@@ -819,6 +820,7 @@
             reportPage = 1;
             loadReport();
         }
+        window.addEventListener('hpp:changed', () => loadReport());
 
         // ── Export Excel (.xlsx, stream dari server, semua produk sesuai filter) ──
         window.exportExcel = function() {

@@ -2184,8 +2184,10 @@ class WarehouseController extends Controller
             ->orderBy('products.name')->orderBy('products.id')
             ->paginate($perPage);
 
-        $canHpp = Product::hppVisibleTo(auth()->user());
-        $products = $page->getCollection()->map(fn ($p) => $this->stockReportRow($p, $activeWarehouseId, $canHpp))->values();
+        $user = auth()->user();
+        $canHpp = Product::hppRevealedTo($user);
+        $hppLocked = ! $canHpp && Product::hppRequiresAdminUnlock($user);
+        $products = $page->getCollection()->map(fn ($p) => $this->stockReportRow($p, $activeWarehouseId, $canHpp, $hppLocked))->values();
 
         return response()->json([
             'products' => $products,
@@ -2205,7 +2207,7 @@ class WarehouseController extends Controller
     public function exportStockReportCsv(Request $request)
     {
         $activeWarehouseId = $this->activeWarehouseId();
-        $canHpp = Product::hppVisibleTo(auth()->user());
+        $canHpp = Product::hppRevealedTo(auth()->user());
         $query = $this->stockReportQuery($request, $activeWarehouseId)
             ->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
             ->orderBy('products.name')->orderBy('products.id');
@@ -2233,7 +2235,7 @@ class WarehouseController extends Controller
     public function exportStockReportXlsx(Request $request)
     {
         $activeWarehouseId = $this->activeWarehouseId();
-        $canHpp = Product::hppVisibleTo(auth()->user());
+        $canHpp = Product::hppRevealedTo(auth()->user());
         $query = $this->stockReportQuery($request, $activeWarehouseId)
             ->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
             ->orderBy('products.name')->orderBy('products.id');
@@ -2326,11 +2328,11 @@ class WarehouseController extends Controller
         ];
     }
 
-    private function stockReportRow($p, ?int $activeWarehouseId, bool $canHpp): array
+    private function stockReportRow($p, ?int $activeWarehouseId, bool $canHpp, bool $hppLocked = false): array
     {
         $stock = (float) $p->stock_qty;
 
-        return [
+        $row = [
             'id'               => $p->id,
             'sku'              => $p->sku,
             'barcode'          => $p->barcodes->pluck('barcode')->join('; '),
@@ -2352,7 +2354,17 @@ class WarehouseController extends Controller
             // C31/D8: both cost and selling value
             'cost_value'       => round((float) $p->stock_cost, 2),
             'sell_value'       => round($stock * ($p->price_tier_1 ?? 0), 2),
-        ] + ($canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []); // K74: modal asli hanya peran berhak
+        ];
+        if ($canHpp) {
+            $row['hpp'] = $p->hpp !== null ? (float) $p->hpp : null;
+            if (Product::hppRequiresAdminUnlock(auth()->user())) {
+                $row['hpp_locked'] = false;
+            }
+        } elseif ($hppLocked) {
+            $row['hpp_locked'] = true;
+        }
+
+        return $row;
     }
 
     // ── GET: dashboard stats ──
@@ -2451,11 +2463,15 @@ class WarehouseController extends Controller
         if ($request->filled('rack_id')) {
             $query->inRack((int) $request->input('rack_id'));
         }
-        if ($request->filled('category_id')) {
-            $query->where('category_id', (int) $request->input('category_id'));
+        if ($request->input('category_id') === 'none') {
+            $query->missingMeta('category');
+        } elseif ($request->filled('category_id')) {
+            $query->where('products.category_id', (int) $request->input('category_id'));
         }
-        if ($request->filled('brand_id')) {
-            $query->where('brand_id', (int) $request->input('brand_id'));
+        if ($request->input('brand_id') === 'none') {
+            $query->missingMeta('brand');
+        } elseif ($request->filled('brand_id')) {
+            $query->where('products.brand_id', (int) $request->input('brand_id'));
         }
     }
 
@@ -2498,7 +2514,13 @@ class WarehouseController extends Controller
             $products->search($query);
         }
         $this->applyCatalogFilters($products, $request);
-        $withComponents = ['bundle.components.componentProduct.barcodes', 'bundle.components.componentProduct.brand', 'bundle.components.componentProduct.rackLocation'];
+        $withComponents = [
+            'bundle.components.componentProduct.barcodes',
+            'bundle.components.componentProduct.brand',
+            'bundle.components.componentProduct.rackLocation',
+            'bundle.components.componentProduct.racks.rack',
+            'bundle.components.componentProduct.racks.warehouse',
+        ];
         if ($request->filled('ids')) { // K31b: detail satu produk tanpa katalog (jenis apa pun)
             $products->whereIn('id', array_slice(array_map('intval', (array) $request->input('ids')), 0, 50))->with($withComponents); // K155: Detail paket butuh komponen
         } elseif ($type === 'bundle') {
@@ -2514,7 +2536,8 @@ class WarehouseController extends Controller
         $products = $products->orderBy('name')->limit(50)->get();
         // K46: stok+rak semua gudang tanpa query per produk.
         Product::preloadPageContext($products->pluck('id')->all());
-        $canHpp = Product::hppVisibleTo($request->user());
+        $canHpp = Product::hppRevealedTo($request->user());
+        $needsHppUnlock = Product::hppRequiresAdminUnlock($request->user());
         // K103c: paket tidak punya stok sendiri; tersedia dihitung dari komponen (sama dengan /api/products).
         $bundleCtl = app(\App\Http\Controllers\Api\ProductController::class);
         $compQty = $bundleCtl->componentQtyMap($products);
@@ -2552,7 +2575,7 @@ class WarehouseController extends Controller
                 'product_type'     => $p->product_type,
                 'is_bundle'        => $p->isBundle(),
             ], $p->isBundle() ? $this->bundleStockFields($p, $bundleCtl, $compQty, $whs) : [],
-              $canHpp ? ['hpp' => $p->hpp !== null ? (float) $p->hpp : null] : []))->all(); // K74: modal asli hanya peran berhak
+              $canHpp ? (['hpp' => $p->hpp !== null ? (float) $p->hpp : null] + ($needsHppUnlock ? ['hpp_locked' => false] : [])) : ($needsHppUnlock ? ['hpp_locked' => true] : [])))->all(); // K74/K178: modal asli hanya admin / sesi terbuka
         } finally {
             Product::$pageCtx = null;
         }
@@ -3407,7 +3430,7 @@ class WarehouseController extends Controller
         $processedRows = 0;
         $berhasilRows = 0;
         $gagalRows = 0;
-        $canHpp = (bool) Auth::user()?->hasPermission('ubah_hpp_produk'); // K143
+        $canHpp = (bool) Auth::user()?->isSuperAdmin(); // K178: hanya admin yang bisa mengisi Harga Modal manual via impor
 
         foreach ($slice as $group) {
             $sku = $group['sku'];

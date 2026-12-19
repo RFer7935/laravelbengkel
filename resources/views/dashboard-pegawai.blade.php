@@ -187,7 +187,7 @@
             label.textContent = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
 
             const firstDay = new Date(year, month, 1);
-            const startDay = (firstDay.getDay() + 6) % 7; // Monday-start adjustment not needed; Sunday(0)=Min
+            const startDay = firstDay.getDay(); // Header dimulai dari MIN (Minggu = 0)
             const daysInMonth = new Date(year, month + 1, 0).getDate();
 
             // Leading blanks

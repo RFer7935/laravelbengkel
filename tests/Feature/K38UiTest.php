@@ -61,8 +61,9 @@ class K38UiTest extends K26SellFromLocationTest
         $row = collect($this->actingAs($u)->getJson('/api/warehouse/search-products?q=AKI+LIST')->assertOk()->json())->firstWhere('id', $p->id);
         $this->assertEquals(124201, $row['het_price']);
         $this->assertEquals(130000, $row['price']);
-        // K74: gudang kini berhak melihat modal asli (null bila produk belum punya HPP)
-        $this->assertArrayHasKey('hpp', $row);
+        // K74/K178: gudang melihat HPP terkunci (hpp_locked=true) sebelum password admin dimasukkan
+        $this->assertTrue($row['hpp_locked']);
+        $this->assertArrayNotHasKey('hpp', $row);
     }
 
     public function test_receipt_print_has_page_size_for_58_and_80mm(): void

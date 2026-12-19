@@ -15,14 +15,15 @@ class RegresiAPosBayarTest extends TestCase
         return file_get_contents(resource_path('views/pos-transaction.blade.php'));
     }
 
-    /** Koko 29 Nov [c]: pilihan pajak bawaan harus "Tanpa Pajak" (K56). */
+    /** Koko 29 Nov [c] + K178: pilihan pajak bawaan adalah defaultTaxMode ("none" saat admin tidak mengubahnya), bukan "exclude". */
     public function test_pajak_bawaan_tanpa_pajak(): void
     {
         $html = $this->pos();
         $this->assertStringContainsString('<option value="none" selected>Tanpa Pajak</option>', $html);
+        $this->assertStringContainsString('let defaultTaxMode = "none";', $html);
         $this->assertStringContainsString('let taxMode = "none";', $html);
-        // tab/keranjang baru dan reset keranjang juga mulai dari "none", tidak pernah "exclude"
-        $this->assertStringContainsString('taxMode: "none"', $html);
+        // tab/keranjang baru dan reset keranjang mulai dari defaultTaxMode ("none"), tidak pernah "exclude"
+        $this->assertStringContainsString('taxMode: defaultTaxMode', $html);
         $this->assertStringNotContainsString('taxMode: "exclude"', $html);
         $this->assertStringNotContainsString('<option value="exclude" selected>', $html);
     }

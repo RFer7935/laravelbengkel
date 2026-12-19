@@ -177,12 +177,19 @@ class HideCostFromCashierTest extends TestCase
 
         $data = $response->json();
 
-        // K74: modal asli (hpp tingkat atas) boleh untuk kasir; biaya batch/pembelian tetap tersembunyi
-        $this->assertEquals(80000, $data['hpp']);
-        unset($data['hpp']);
+        // K74/K178: sebelum password admin dimasukkan, kasir tidak melihat hpp maupun biaya batch/pembelian
+        $this->assertTrue($data['hpp_locked']);
+        $this->assertArrayNotHasKey('hpp', $data);
         $costKeys = ['hpp', 'hpp_at_sale', 'purchase_price', 'unit_cost', 'last_purchase_price'];
         $found = $this->hasKeysRecursive($data, $costKeys);
-        $this->assertFalse($found, 'kasir should NOT see any other cost key in product show response');
+        $this->assertFalse($found, 'kasir should NOT see any cost key before unlock');
+
+        // Setelah verifikasi password admin: modal asli tampil, namun biaya batch/pembelian tetap tersembunyi
+        $this->actingAs($this->kasir)->postJson('/api/hpp/unlock', ['password' => 'password'])->assertOk();
+        $unlocked = $this->actingAs($this->kasir)->getJson('/api/products/' . $this->product->id)->assertOk()->json();
+        $this->assertEquals(80000, $unlocked['hpp']);
+        unset($unlocked['hpp']);
+        $this->assertFalse($this->hasKeysRecursive($unlocked, $costKeys), 'kasir should NOT see any other cost key in product show response');
     }
 
     /**

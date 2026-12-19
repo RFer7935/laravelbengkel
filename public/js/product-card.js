@@ -8,8 +8,10 @@
         // K51: jasa = lencana JASA, tanpa stok/rak per gudang
         if (o.isNonInventory) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">NON-INVENTARIS</span>' }); }
         if (o.isService) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">JASA</span>' }); }
-        // K74: modal = angka (Rp) atau teks sandi; kosong -> '-'. Pemanggil hanya mengisi sesuai peran (kasir/gudang: kosong).
-        const modal = o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal));
+        // K74/K178: untuk kasir/gudang yang dilindungi, Harga Modal memakai eye-toggle HppAccess (tersembunyi sampai password admin dimasukkan).
+        const modal = (window.HppAccess && window.HppAccess.isProtected())
+            ? window.HppAccess.renderCell(o.modal, { compact: true, locked: Boolean(o.modalLocked) })
+            : (o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal)));
         const chips = (o.chips || []).map(c => {
             const rack = c.rack && c.rack !== '-' ? esc(c.rack) : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${c.active ? 'text-emerald-800' : 'text-emerald-700'}">${esc(c.name)}:</span> ${esc(c.qty)} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;

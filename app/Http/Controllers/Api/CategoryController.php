@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -45,7 +47,26 @@ class CategoryController extends Controller
 
     public function destroy(Category $category): JsonResponse
     {
-        $category->delete();
+        $activeCount = Product::where('category_id', $category->id)->count();
+        if ($activeCount > 0) {
+            return response()->json([
+                'message' => "Kategori \"{$category->name}\" tidak dapat dihapus karena masih digunakan oleh {$activeCount} produk.",
+            ], 422);
+        }
+
+        if (Product::onlyTrashed()->where('category_id', $category->id)->exists()) {
+            return response()->json([
+                'message' => "Kategori \"{$category->name}\" tidak dapat dihapus karena masih dirujuk data produk.",
+            ], 422);
+        }
+
+        try {
+            $category->delete();
+        } catch (QueryException) {
+            return response()->json([
+                'message' => "Kategori \"{$category->name}\" tidak dapat dihapus karena masih digunakan.",
+            ], 422);
+        }
 
         return response()->json(['message' => 'Kategori berhasil dihapus.']);
     }

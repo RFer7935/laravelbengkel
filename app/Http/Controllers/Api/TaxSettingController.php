@@ -11,6 +11,15 @@ use Illuminate\Http\Request;
 
 class TaxSettingController extends Controller
 {
+    public const POS_TAX_MODES = ['none', 'include', 'exclude'];
+
+    private function posDefaultTaxMode(): string
+    {
+        $mode = (string) Setting::get('pos_default_tax_mode', 'none');
+
+        return in_array($mode, self::POS_TAX_MODES, true) ? $mode : 'none';
+    }
+
     public function index(): JsonResponse
     {
         return response()->json([
@@ -19,6 +28,7 @@ class TaxSettingController extends Controller
             'service_revenue_split' => IntercompanyService::serviceSplit(),
             'non_inventory_revenue_split' => IntercompanyService::nonInventorySplit(),
             'all_pkp' => PkpService::allPkp(), // K97c: false = POS meminta pratinjau PPN per baris
+            'pos_default_tax_mode' => $this->posDefaultTaxMode(), // K178: bawaan indikator PPN bon kasir
         ]);
     }
 
@@ -29,6 +39,7 @@ class TaxSettingController extends Controller
             'intercompany_basis' => 'nullable|in:sale_price,hpp', // K95d: hanya berlaku untuk transaksi baru
             'service_revenue_split' => 'nullable|in:equal_owners,abc', // K95h
             'non_inventory_revenue_split' => 'nullable|in:per_product,equal_owners', // K151: hanya penjualan sesudah disimpan
+            'pos_default_tax_mode' => 'nullable|in:none,include,exclude', // K178
         ]);
 
         Setting::set('tax_rate', $validated['tax_rate']);
@@ -44,6 +55,9 @@ class TaxSettingController extends Controller
             }
             Setting::set(IntercompanyService::NI_SPLIT_KEY, $validated['non_inventory_revenue_split']);
         }
+        if (! empty($validated['pos_default_tax_mode'])) {
+            Setting::set('pos_default_tax_mode', $validated['pos_default_tax_mode']);
+        }
         Setting::flushCache();
 
         return response()->json([
@@ -53,6 +67,7 @@ class TaxSettingController extends Controller
             'intercompany_basis' => IntercompanyService::basis(),
             'service_revenue_split' => IntercompanyService::serviceSplit(),
             'non_inventory_revenue_split' => IntercompanyService::nonInventorySplit(),
+            'pos_default_tax_mode' => $this->posDefaultTaxMode(),
         ]);
     }
 }

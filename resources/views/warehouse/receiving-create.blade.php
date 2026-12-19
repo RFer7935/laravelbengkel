@@ -1,5 +1,5 @@
 @include('partials.head', ['title' => 'Tambah Bon Masuk - Bengkel Pro'])
-@php $PT = \App\Support\PriceTiers::all(); $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); @endphp
+@php $PT = \App\Support\PriceTiers::all(); $canEditHpp = (bool) auth()->user()?->isSuperAdmin(); @endphp
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR -->
@@ -1643,7 +1643,7 @@
                     const t3 = document.getElementById('swal-new-t3').value;
                     const t4 = document.getElementById('swal-new-t4').value;
                     const het = document.getElementById('swal-new-het').value;
-                    const hpp = document.getElementById('swal-new-hpp')?.value ?? ''; // K159: kolom hanya ada bila punya hak ubah_hpp_produk
+                    const hpp = document.getElementById('swal-new-hpp')?.value ?? ''; // K159/K178: kolom hanya ada untuk admin
 
                     // Validation
                     if (!name) { Swal.showValidationMessage('Nama produk wajib diisi'); return false; }

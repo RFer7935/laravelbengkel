@@ -616,9 +616,54 @@ class Product extends Model
         return $user !== null && $user->hasRole(self::HPP_ROLES);
     }
 
+    /** Role gudang & kasir harus memasukkan password admin untuk membuka tampilan Harga Modal. */
+    public static function hppRequiresAdminUnlock(?User $user): bool
+    {
+        return $user !== null && ! $user->isSuperAdmin() && $user->hasRole(['kasir', 'gudang']);
+    }
+
+    /** Harga Modal asli dikirim ke super_admin atau ke gudang/kasir yang sudah lolos verifikasi password admin di sesi ini. */
+    public static function hppRevealedTo(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if (! self::hppRequiresAdminUnlock($user)) {
+            return false;
+        }
+
+        return (int) session('hpp_unlocked_until', 0) > time();
+    }
+
     public function getHppForRole(?string $roleName): ?string
     {
         return in_array($roleName, self::HPP_ROLES, true) ? $this->hpp : null;
+    }
+
+    /** K178: saring produk yang belum punya kategori dan/atau merk (NULL, yatim, kosong, atau "-"). */
+    public function scopeMissingMeta($query, string $mode): void
+    {
+        $missingCategory = function ($q) {
+            $q->whereNull('products.category_id')
+                ->orWhereDoesntHave('category', fn ($c) => $c->whereRaw("TRIM(COALESCE(name, '')) NOT IN ('', '-')"));
+        };
+        $missingBrand = function ($q) {
+            $q->whereNull('products.brand_id')
+                ->orWhereDoesntHave('brand', fn ($b) => $b->whereRaw("TRIM(COALESCE(name, '')) NOT IN ('', '-')"));
+        };
+
+        if ($mode === 'category') {
+            $query->where($missingCategory);
+        } elseif ($mode === 'brand') {
+            $query->where($missingBrand);
+        } elseif ($mode === 'both') {
+            $query->where($missingCategory)->where($missingBrand);
+        } elseif ($mode === 'any') {
+            $query->where(fn ($q) => $q->where($missingCategory)->orWhere($missingBrand));
+        }
     }
 
     // ========== Scopes ==========

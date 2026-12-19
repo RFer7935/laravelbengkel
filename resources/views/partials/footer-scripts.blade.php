@@ -188,3 +188,4 @@
 
 <!-- Paginasi tabel bersama: tabel bertanda data-paginate (public/js/table-pagination.js) -->
 <script src="{{ asset('js/table-pagination.js') }}?v={{ filemtime(public_path('js/table-pagination.js')) }}"></script>
+<script src="{{ asset('js/hpp-toggle.js') }}?v={{ filemtime(public_path('js/hpp-toggle.js')) }}"></script>

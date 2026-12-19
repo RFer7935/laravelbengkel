@@ -33,7 +33,9 @@
         window.BengkelPro = {
             user: @json(auth()->user()->only(['id', 'name', 'username'])),
             role: '{{ auth()->user()->role ? auth()->user()->role->name : "" }}',
-            csrfToken: '{{ csrf_token() }}'
+            csrfToken: '{{ csrf_token() }}',
+            hppCanUnlock: @json(\App\Models\Product::hppRequiresAdminUnlock(auth()->user())),
+            hppUnlocked: @json(\App\Models\Product::hppRevealedTo(auth()->user()))
         };
         localStorage.setItem("bengkel_role", window.BengkelPro.role);
         localStorage.setItem("bengkel_current_user", JSON.stringify({

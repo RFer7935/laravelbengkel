@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\Product;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -64,7 +66,26 @@ class BrandController extends Controller
 
     public function destroy(Brand $brand): JsonResponse
     {
-        $brand->delete();
+        $activeCount = Product::where('brand_id', $brand->id)->count();
+        if ($activeCount > 0) {
+            return response()->json([
+                'message' => "Merk \"{$brand->name}\" tidak dapat dihapus karena masih digunakan oleh {$activeCount} produk.",
+            ], 422);
+        }
+
+        if (Product::onlyTrashed()->where('brand_id', $brand->id)->exists()) {
+            return response()->json([
+                'message' => "Merk \"{$brand->name}\" tidak dapat dihapus karena masih dirujuk data produk.",
+            ], 422);
+        }
+
+        try {
+            $brand->delete();
+        } catch (QueryException) {
+            return response()->json([
+                'message' => "Merk \"{$brand->name}\" tidak dapat dihapus karena masih digunakan.",
+            ], 422);
+        }
 
         return response()->json(['message' => 'Merk berhasil dihapus.']);
     }

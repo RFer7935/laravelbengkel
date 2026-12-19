@@ -121,7 +121,8 @@ class K31ProductsPagedTest extends TestCase
             ['warehouse_id' => $this->w1->id, 'name' => 'Gudang A', 'qty' => 5.0, 'rack_code' => null, 'rack_image_url' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
             ['warehouse_id' => $this->w2->id, 'name' => 'Gudang B', 'qty' => 10.0, 'rack_code' => null, 'rack_image_url' => null, 'is_active' => true], // K95: baris stok kini memuat is_active
         ], $row['stock_by_warehouse']);
-        $this->assertArrayHasKey('hpp', $row); // K74: kasir berhak melihat modal asli
+        $this->assertTrue($row['hpp_locked']); // K178: kasir melihat HPP terkunci sampai password admin dimasukkan
+        $this->assertArrayNotHasKey('hpp', $row);
         $this->assertArrayNotHasKey('hpp_encrypted', $row);
         $this->assertStringNotContainsString('unit_cost', json_encode($r->json('data')));
     }

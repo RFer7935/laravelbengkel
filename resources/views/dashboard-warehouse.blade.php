@@ -459,9 +459,9 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
-                    @php $canEditHpp = (bool) auth()->user()?->hasPermission('ubah_hpp_produk'); @endphp
+                    @php $canEditHpp = (bool) auth()->user()?->isSuperAdmin(); @endphp
                     <input type="number" data-rupiah id="quick-edit-prod-hpp" min="0" step="any" placeholder="Kosongkan bila tidak diubah" @disabled(!$canEditHpp) class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
-                    @unless($canEditHpp)<p class="mt-1 text-[11px] text-slate-400">Butuh hak Ubah Harga Modal</p>@endunless
+                    @unless($canEditHpp)<p class="mt-1 text-[11px] text-slate-400">Hanya admin yang dapat mengubah harga modal</p>@endunless
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeQuickEditProductModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -725,8 +725,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             if (!r.ok) return;
             const o = await r.json();
             whRack = fillWhFilter('wh-f-rack', o.racks.map(x => ({ id: x.id, t: x.code })), whRack, 'Semua Rak');
-            whCategory = fillWhFilter('wh-f-category', o.categories.map(x => ({ id: x.id, t: x.name })), whCategory, 'Semua Jenis');
-            whBrand = fillWhFilter('wh-f-brand', o.brands.map(x => ({ id: x.id, t: x.name })), whBrand, 'Semua Merek');
+            whCategory = fillWhFilter('wh-f-category', [{ id: 'none', t: 'Tanpa Jenis / Kategori' }].concat(o.categories.map(x => ({ id: x.id, t: x.name }))), whCategory, 'Semua Jenis');
+            whBrand = fillWhFilter('wh-f-brand', [{ id: 'none', t: 'Tanpa Merk' }].concat(o.brands.map(x => ({ id: x.id, t: x.name }))), whBrand, 'Semua Merek');
         } catch (e) { /* filter kosong; pencarian tetap jalan */ }
     };
 
@@ -827,7 +827,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 max-w-[180px] break-words ${spec ? 'text-slate-700' : 'text-slate-400'}">${escText(spec || '-')}</td>
                 <td class="px-3 py-2 max-w-[180px] break-words ${aliases ? 'text-slate-700' : 'text-slate-400'}">${escText(aliases || '-')}</td>
                 <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
-                <td class="px-3 py-2 text-right whitespace-nowrap">${p.hpp != null ? fmtRp(p.hpp) : '-'}</td><!-- K74: Harga Modal asli -->
+                <td class="px-3 py-2 text-right whitespace-nowrap">${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td><!-- K74/K178: Harga Modal asli / masked eye-toggle -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
                 <td class="px-3 py-2 whitespace-nowrap space-x-2">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline')}${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] font-bold text-emerald-700 hover:underline">Ubah</a>` : ''}</td>
@@ -895,8 +895,23 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
     window.clearSearch = function() {
         document.getElementById('search-input').value = '';
+        whRack = '';
+        whCategory = '';
+        whBrand = '';
+        ['wh-f-rack', 'wh-f-category', 'wh-f-brand'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.value = '';
+            if (typeof el.__searchableRefresh === 'function') el.__searchableRefresh();
+        });
+        try {
+            localStorage.removeItem('wh_catalog_rack');
+            localStorage.removeItem('wh_catalog_category');
+            localStorage.removeItem('wh_catalog_brand');
+        } catch (e) { /* abaikan */ }
         performSearch();
     };
+    window.addEventListener('hpp:changed', () => performSearch());
 
     let detailModalWasOpen = false;
 
@@ -951,7 +966,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return `<div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer" onclick="showProductDetail(${p.id})">
             ${renderProductSummary({
                 imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brand_image,
-                barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, price: p.price, stockLine,
+                barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, modalLocked: Boolean(p.hpp_locked), price: p.price, stockLine,
                 specification: p.specification, aliases: p.aliases, showSpecMeta: true,
                 chips: productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId),
             })}
@@ -972,14 +987,17 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         const rp = v => (v === null || v === undefined) ? '-' : fmtRp(v);
         const th = (t, r) => `<th class="px-2 py-1.5 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
         const whRows = (p.stock_by_warehouse || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${e(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${n(w.qty)}</b> paket</span></div>`).join('');
+        const compRacksHtml = c => (Array.isArray(c.racks) && c.racks.length)
+            ? `<div class="space-y-0.5 leading-tight text-[10px] whitespace-nowrap">${c.racks.map(r => `<div><span class="text-slate-400 font-medium">${e(r.warehouse_name)}:</span> <span class="font-mono font-semibold text-slate-700">${e(r.rack_code || '-')}</span></div>`).join('')}</div>`
+            : e(c.rack || '-');
         const rows = p.bundle_detail || [];
         const comp = rows.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Daftar komponen paket: baris hanya baca.">
                 <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Barcode')}${th('Nama')}${th('Merk')}${th('Rak')}${th('Stok', true)}${th('HET', true)}${th('Harga Jual', true)}${th('Qty/Paket', true)}</tr></thead>
-                <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr>
+                <tbody class="divide-y divide-slate-100">${rows.map(c => `<tr class="align-top">
                     <td class="px-2 py-1.5 font-mono barcode-text barcode-dense">${e(c.barcode || '-')}</td>
                     <td class="px-2 py-1.5 font-bold text-slate-800">${e(c.name || '-')}</td>
                     <td class="px-2 py-1.5">${e(c.brand || '-')}</td>
-                    <td class="px-2 py-1.5">${e(c.rack || '-')}</td>
+                    <td class="px-2 py-1.5">${compRacksHtml(c)}</td>
                     <td class="px-2 py-1.5 text-right">${n(c.stock)}</td>
                     <td class="px-2 py-1.5 text-right">${rp(c.het_price)}</td>
                     <td class="px-2 py-1.5 text-right">${rp(c.price)}</td>

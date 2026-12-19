@@ -461,6 +461,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
         Route::get('me/void-pin', [\App\Http\Controllers\Api\VoidPinController::class, 'status']);
     });
 
+    Route::get('hpp/status', [\App\Http\Controllers\Api\HppAccessController::class, 'status']);
+    Route::post('hpp/unlock', [\App\Http\Controllers\Api\HppAccessController::class, 'unlock'])->middleware('throttle:10,1');
+    Route::post('hpp/lock', [\App\Http\Controllers\Api\HppAccessController::class, 'lock']);
+
         // Employees — GET routes for attendance lists (kasir), write routes for HR (super_admin only)
     Route::middleware('role:permission:module_karyawan')->group(function () {
         Route::get('employees', [\App\Http\Controllers\Api\EmployeeController::class, 'index']);
