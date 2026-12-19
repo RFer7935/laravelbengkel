@@ -393,14 +393,14 @@ class K103bStockDocumentTest extends TestCase
         $this->assertAllJournalsBalanced();
     }
 
-    public function test_pages_mount_the_document_component_and_keep_opname_form(): void
+    public function test_pages_mount_the_document_component(): void
     {
         $dash = $this->actingAs($this->gudang)->get('/dashboard-warehouse')->assertOk()->getContent();
         $this->assertStringContainsString('id="sd-in"', $dash);
         $this->assertStringContainsString('id="sd-out"', $dash);
         $this->assertStringContainsString('id="sd-transfer"', $dash);
         $this->assertStringContainsString('js/stock-document.js', $dash);
-        $this->assertStringContainsString('id="mv-form-fields"', $dash); // formulir satu barang tinggal untuk Stock Opname
+        $this->assertStringNotContainsString('id="mv-form-fields"', $dash); // K202: formulir satu barang (Stock Opname) dihapus dari beranda
         $tr = $this->actingAs($this->gudang)->get('/warehouse/transfer')->assertOk()->getContent();
         $this->assertStringContainsString("StockDocument.mount(document.getElementById('sd-transfer'), { type: 'transfer' })", $tr);
     }

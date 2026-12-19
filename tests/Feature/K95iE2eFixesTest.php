@@ -102,7 +102,8 @@ class K95iE2eFixesTest extends TestCase
         $this->assertStringContainsString('data-tab="gudang"', $html);
         $this->assertStringContainsString('id="warehouse-table-body"', $html);
 
+        // K202: formulir satu-barang beranda dihapus; Item Keluar kini dokumen (js/stock-document.js).
         $wh = $this->actingAs($this->admin)->get('/dashboard-warehouse')->assertOk()->getContent();
-        $this->assertStringContainsString("'mv-to-entity-wrap').classList.toggle('hidden', type === 'out')", $wh);
+        $this->assertStringNotContainsString('mv-to-entity-wrap', $wh);
     }
 }

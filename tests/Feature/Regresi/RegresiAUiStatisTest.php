@@ -111,7 +111,7 @@ class RegresiAUiStatisTest extends TestCase
         $this->assertStringContainsString('position:fixed', $js);
 
         $dash = $this->sumber('dashboard-warehouse.blade.php');
-        $this->assertStringContainsString('id="mv-product-picker"', $dash); // item masuk/keluar: kotak cari, bukan <select> produk
+        $this->assertStringContainsString('js/product-picker.js', $dash); // item masuk/keluar (dokumen): kotak cari, bukan <select> produk
         $this->assertStringNotContainsString('<select id="mv-product"', $dash);
 
         foreach (['dashboard-warehouse.blade.php', 'warehouse/stock-opname.blade.php', 'warehouse/stock-report.blade.php', 'admin/catalog.blade.php'] as $blade) {

@@ -57,8 +57,8 @@ class K44FindingsTest extends K19StockMoveTest
     public function test_dashboard_filters_rack_options_and_uses_active_warehouse_stock(): void
     {
         $html = file_get_contents(resource_path('views/dashboard-warehouse.blade.php'));
-        $this->assertStringContainsString('function refreshToRackOptions()', $html);
-        $this->assertStringContainsString("getElementById('mv-to-warehouse').addEventListener('change', refreshToRackOptions)", $html);
+        // K202: formulir satu-barang (Ke Rak) hanya dipakai Stock Opname dan sudah dihapus dari beranda.
+        $this->assertStringNotContainsString('function refreshToRackOptions()', $html);
         $this->assertStringContainsString('function shownStock(p)', $html);
         $this->assertStringContainsString('Stok: ${shownStock(p)}', $html);
     }

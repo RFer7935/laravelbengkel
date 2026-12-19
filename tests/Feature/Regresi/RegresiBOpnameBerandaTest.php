@@ -159,12 +159,12 @@ class RegresiBOpnameBerandaTest extends TestCase
         $this->assertSame(0, StockOpname::count());
     }
 
-    public function test_gudang_bawaan_opname_adalah_gudang_akun_di_kedua_layar(): void
+    public function test_gudang_bawaan_opname_adalah_gudang_akun_di_halaman_opname(): void
     {
         $this->actingAs($this->admin);
+        // K202: opname dari beranda gudang dihapus; gudang bawaan = gudang akun tinggal di halaman Stock Opname.
         $beranda = file_get_contents(base_path('resources/views/dashboard-warehouse.blade.php'));
-        $this->assertStringContainsString("auth()->user()->warehouse_id ?? 0", $beranda);
-        $this->assertStringContainsString("type === 'opname'", $beranda);
+        $this->assertStringNotContainsString("type === 'opname'", $beranda);
         $halaman = file_get_contents(base_path('resources/views/warehouse/stock-opname.blade.php'));
         $this->assertStringContainsString('@json(auth()->user()->warehouse_id)', $halaman);
         $this->get('/warehouse/stock-opname')->assertOk()->assertSee('const mine = ' . $this->whB->id . ';', false);
