@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.42',
+        'date' => '2026-12-19',
+        'items' => [
+            'Dashboard Gudang (K192): modal Detail Produk kini turut menampilkan kolom Kata Kunci di bawah Spesifikasi dan Persamaan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.41',
         'date' => '2026-12-19',
         'items' => [
