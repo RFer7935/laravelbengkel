@@ -9,10 +9,17 @@ use ZipArchive;
 /**
  * K136: "Ekspor untuk Saldo Awal" = file template impor Data Master (kolom persis template) yang sudah berisi
  * stok akhir per gudang dan harga modal rata-rata tertimbang. Ditulis sebagai xlsx mentah per baris (ZipArchive),
- * bukan PhpSpreadsheet, agar ~15 ribu produk tidak menghabiskan memori. Satu sheet "Template", sel angka murni.
+ * bukan PhpSpreadsheet, agar ~15 ribu produk tidak menghabiskan memori. Satu sheet "Template", sel angka murni; K201: kolom harga berformat akuntansi, KODE ITEM/BARCODE teks (hanya tampilan).
  */
 class SaldoAwalExport
 {
+    // K201: sama dengan StockReportXlsx (K164): teks '@' (numFmtId 49) dan akuntansi tanpa desimal (numFmtId 41). Hanya tampilan, nilai sel tidak berubah.
+    private const NUM_FMT_41 = '_-* #,##0_-;\-* #,##0_-;_-* "-"_-;_-@_-';
+    private const STYLE_TEXT = 1;
+    private const STYLE_ACCOUNTING = 2;
+    private const TEXT_COLUMNS = ['KODE ITEM', 'BARCODE'];
+    private const PRICE_COLUMNS = ['HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER'];
+
     /** Judul kolom template impor Data Master; dipakai juga oleh WarehouseController::importTemplate. */
     public static function headers(array $codes): array
     {
@@ -30,15 +37,19 @@ class SaldoAwalExport
         $headers = self::headers($codes);
         $col = array_flip($headers);
         $n = count($headers);
+        $styles = []; // indeks kolom => id gaya
+        foreach (self::TEXT_COLUMNS as $h) $styles[$col[$h]] = self::STYLE_TEXT;
+        foreach (self::PRICE_COLUMNS as $h) $styles[$col[$h]] = self::STYLE_ACCOUNTING;
+        ksort($styles);
 
         $sheetPath = tempnam(sys_get_temp_dir(), 'saldo_sheet_');
         $out = fopen($sheetPath, 'w');
-        fwrite($out, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
+        fwrite($out, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' . $this->colsXml($styles) . '<sheetData>');
         $r = 1;
         $this->writeRow($out, $r++, $headers);
 
         Product::query()->notBundle()->with(['details', 'barcodes', 'aliases', 'brand:id,name', 'category:id,name', 'racks.rack'])
-            ->chunkById(500, function ($products) use ($out, &$r, $warehouses, $col, $n) {
+            ->chunkById(500, function ($products) use ($out, &$r, $warehouses, $col, $n, $styles) {
                 $ids = $products->pluck('id')->all();
                 $stock = []; // [product_id][warehouse_id] => qty
                 $cost = [];  // product_id => [sum qty, sum qty*unit_cost] semua gudang
@@ -103,7 +114,7 @@ class SaldoAwalExport
                                 }
                             }
                         }
-                        $this->writeRow($out, $r++, $c);
+                        $this->writeRow($out, $r++, $c, $styles);
                     }
                 }
             });
@@ -114,10 +125,11 @@ class SaldoAwalExport
         $path = tempnam(sys_get_temp_dir(), 'saldo_awal_');
         $zip = new ZipArchive();
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Template" sheetId="1" r:id="rId1"/></sheets></workbook>');
-        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+        $zip->addFromString('xl/styles.xml', $this->stylesXml());
         $zip->addFile($sheetPath, 'xl/worksheets/sheet1.xml');
         $zip->close();
         @unlink($sheetPath);
@@ -125,21 +137,52 @@ class SaldoAwalExport
         return $path;
     }
 
-    private function writeRow($out, int $r, array $cells): void
+    /** @param array<int,int> $styles indeks kolom => id gaya; hanya sel berisi nilai yang diberi gaya, header dan kolom lain polos */
+    private function writeRow($out, int $r, array $cells, array $styles = []): void
     {
         $xml = "<row r=\"{$r}\">";
         foreach ($cells as $i => $v) {
             if ($v === null || $v === '') continue;
             $ref = $this->colName($i) . $r;
+            $st = isset($styles[$i]) ? " s=\"{$styles[$i]}\"" : '';
             if (is_int($v) || is_float($v)) {
                 $num = rtrim(rtrim(number_format($v, 6, '.', ''), '0'), '.');
-                $xml .= "<c r=\"{$ref}\"><v>" . ($num === '' || $num === '-0' ? '0' : $num) . '</v></c>';
+                $xml .= "<c r=\"{$ref}\"{$st}><v>" . ($num === '' || $num === '-0' ? '0' : $num) . '</v></c>';
             } else {
                 $s = htmlspecialchars(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $v), ENT_XML1 | ENT_QUOTES, 'UTF-8');
-                $xml .= "<c r=\"{$ref}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{$s}</t></is></c>";
+                $xml .= "<c r=\"{$ref}\"{$st} t=\"inlineStr\"><is><t xml:space=\"preserve\">{$s}</t></is></c>";
             }
         }
         fwrite($out, $xml . '</row>');
+    }
+
+    /** Lebar kolom + gaya bawaan kolom (sel kosong yang diisi pengguna ikut berformat). Kolom lain tanpa <col>. */
+    private function colsXml(array $styles): string
+    {
+        $xml = '<cols>';
+        foreach ($styles as $i => $st) {
+            $idx = $i + 1;
+            $w = $st === self::STYLE_ACCOUNTING ? 16 : 22;
+            $xml .= "<col min=\"{$idx}\" max=\"{$idx}\" width=\"{$w}\" style=\"{$st}\" customWidth=\"1\"/>";
+        }
+        return $xml . '</cols>';
+    }
+
+    private function stylesXml(): string
+    {
+        $fmt = htmlspecialchars(self::NUM_FMT_41, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<numFmts count="1"><numFmt numFmtId="41" formatCode="' . $fmt . '"/></numFmts>'
+            . '<fonts count="1"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>'
+            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+            . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            . '<cellXfs count="3">'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+            . '<xf numFmtId="41" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+            . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     }
 
     private function colName(int $i): string
