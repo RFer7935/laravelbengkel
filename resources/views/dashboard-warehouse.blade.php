@@ -133,51 +133,6 @@
                         <button onclick="selectMovement('in')" id="mv-in" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-emerald-600 bg-emerald-50 text-emerald-800">Item Masuk</button>
                         <button onclick="selectMovement('out')" id="mv-out" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Item Keluar</button>
                         <button onclick="selectMovement('transfer')" id="mv-transfer" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Pindah Gudang</button>
-                        <button onclick="selectMovement('opname')" id="mv-opname" class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500 hover:border-slate-300">Stock Opname</button>
-                    </div>
-
-                    <!-- Form Fields -->
-                    <div class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="mv-form-fields">
-                        <!-- Product -->
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Produk</label>
-                            <div id="mv-product-picker"></div>
-                            <input type="hidden" id="mv-product" value="">
-                        </div>
-                        <!-- Quantity -->
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah</label>
-                            <input type="number" id="mv-qty" value="1" min="0.0001" step="1" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <!-- From Warehouse (hidden by default) -->
-                        <div id="mv-from-entity-wrap" class="hidden">
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dari Gudang</label>
-                            <select id="mv-from-warehouse" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        </div>
-                        <!-- To Warehouse -->
-                        <div id="mv-to-entity-wrap">
-                            <label id="mv-to-warehouse-label" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Gudang</label>
-                            <select id="mv-to-warehouse" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        </div>
-                        <!-- To Rack -->
-                        <div id="mv-to-rack-wrap">
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ke Rak</label>
-                            <select id="mv-to-rack" data-searchable class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"></select>
-                        </div>
-                        <!-- Price (for 'in') -->
-                        <div id="mv-price-wrap" class="hidden">
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Harga Beli</label>
-                            <input type="text" inputmode="numeric" data-rupiah id="mv-price" value="0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <!-- Notes -->
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Catatan</label>
-                            <input type="text" id="mv-notes" placeholder="Opsional" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-emerald-600">
-                        </div>
-                        <!-- Submit -->
-                        <div class="flex items-end">
-                            <button onclick="submitStockMove()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all">Proses</button>
-                        </div>
                     </div>
                 </div>
                 <!-- K103b: Item Masuk / Item Keluar / Pindah Gudang = dokumen berisi banyak barang (js/stock-document.js) -->
@@ -583,11 +538,6 @@
             if (valEl) valEl.innerText = stats.total_value != null ? 'Rp ' + new Intl.NumberFormat('id-ID', {maximumFractionDigits: 0}).format(stats.total_value) : '--';
 
             // ── Populate selects ──
-            mvPicker = ProductPicker.mount(document.getElementById('mv-product-picker'), { onChange: p => { document.getElementById('mv-product').value = p ? p.id : ''; } });
-            populateSelect('mv-from-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
-            populateSelect('mv-to-warehouse', warehouses, 'Pilih Gudang', w => w.name + ' (' + w.code + ')');
-            refreshToRackOptions();
-            document.getElementById('mv-to-warehouse').addEventListener('change', refreshToRackOptions);
 
 populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             populateSelect('tr-hf-supplier', suppliers, 'Semua Supplier');
@@ -620,7 +570,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             const urlEditDoc = parseInt(urlParams.get('edit_doc') || '0', 10) || null;
             if (urlTab === 'pindah' || urlTab === 'movement') {
                 switchWarehouseTab('pindah');
-                selectMovement(['in', 'out', 'transfer', 'opname'].includes(urlSdType) ? urlSdType : 'in', urlEditDoc);
+                selectMovement(['in', 'out', 'transfer'].includes(urlSdType) ? urlSdType : 'in', urlEditDoc);
             } else {
                 selectMovement('in'); // K103b: tab awal Item Masuk = dokumen (daftar barang), bukan formulir satu barang
             }
@@ -631,12 +581,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         } catch(e) { console.error('Init error:', e); }
     });
 
-    // D1: "Ke Rak" hanya berisi rak milik gudang tujuan (rak tanpa gudang tetap tampil).
-    function refreshToRackOptions() {
-        const wh = document.getElementById('mv-to-warehouse')?.value;
-        const list = wh ? rackLocations.filter(r => r.warehouse_id == null || String(r.warehouse_id) === String(wh)) : rackLocations;
-        populateSelect('mv-to-rack', list, 'Pilih Rak', r => r.code + (r.description ? ' - '+r.description : ''));
-    }
     function populateSelect(id, data, placeholder, labelFn) {
         const sel = document.getElementById(id); if (!sel) return;
         sel.innerHTML = '<option value="">-- ' + placeholder + ' --</option>';
@@ -1132,34 +1076,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
     // ══════════════════════════════════════════════
     //  TAB 2: PERPINDAHAN STOK
     // ══════════════════════════════════════════════
-    let mvPicker = null;
+    // K202: Stock Opname tidak ada lagi di sini; opname hanya lewat menu samping Stock Opname (/warehouse/stock-opname).
     window.selectMovement = function(type, initialEditId = null) {
-        ['in','out','transfer','opname'].forEach(t => {
+        ['in','out','transfer'].forEach(t => {
             document.getElementById('mv-' + t).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-slate-200 text-slate-500';
         });
         document.getElementById('mv-' + type).className = 'px-4 py-2 rounded-lg text-xs font-bold border-2 transition-all border-emerald-600 bg-emerald-50 text-emerald-800';
 
-        // Show/hide fields
-        document.getElementById('mv-from-entity-wrap').classList.toggle('hidden', type !== 'transfer' && type !== 'out');
-        if (type === 'out') { // K97b: gudang asal Item Keluar, bawaan = gudang aktif pengguna
-            const fromSel = document.getElementById('mv-from-warehouse');
-            if (fromSel && !fromSel.value) {
-                const def = warehouses.find(w => String(w.id) === String(activeWarehouseId)) || warehouses[0];
-                if (def) { fromSel.value = def.id; fromSel.dispatchEvent(new Event('change', { bubbles: true })); }
-            }
-        }
-        document.getElementById('mv-to-entity-wrap').classList.toggle('hidden', type === 'out');
-        document.getElementById('mv-to-warehouse-label').textContent = type === 'opname' ? 'Gudang Opname' : 'Ke Gudang';
-        if (type === 'opname') { // K138: gudang opname bawaan = gudang akun pengguna, tetap bisa diganti
-            const toSel = document.getElementById('mv-to-warehouse');
-            const mine = {{ (int) (auth()->user()->warehouse_id ?? 0) }};
-            if (toSel && !toSel.value && mine && warehouses.some(w => w.id == mine)) { toSel.value = mine; toSel.dispatchEvent(new Event('change', { bubbles: true })); }
-        }
-        document.getElementById('mv-price-wrap').classList.toggle('hidden', type !== 'in');
-        document.getElementById('mv-to-rack-wrap').classList.toggle('hidden', type !== 'in');
-        document.querySelector('#mv-form-fields .flex.items-end').dataset.mvType = type;
-        // K103b: in/out/transfer = dokumen berisi banyak barang; formulir satu-barang lama hanya untuk Stock Opname.
-        document.getElementById('mv-form-fields').classList.toggle('hidden', type !== 'opname');
         ['in', 'out', 'transfer'].forEach(t => {
             const box = document.getElementById('sd-' + t);
             box.classList.toggle('hidden', t !== type);
@@ -1168,32 +1091,6 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 StockDocument.mount(box, { type: t, defaultWarehouseId: () => (t === 'transfer' ? null : activeWarehouseId), initialEditId: t === type ? initialEditId : null });
             }
         });
-    };
-
-    window.submitStockMove = async function() {
-        const type = document.querySelector('#mv-form-fields .flex.items-end')?.dataset?.mvType || 'in';
-        const payload = {
-            type: type,
-            product_id: document.getElementById('mv-product').value,
-            quantity: document.getElementById('mv-qty').value,
-            from_warehouse_id: document.getElementById('mv-from-warehouse')?.value || null,
-            to_warehouse_id: document.getElementById('mv-to-warehouse')?.value || null,
-            to_rack_id: document.getElementById('mv-to-rack')?.value || null,
-            purchase_price: document.getElementById('mv-price')?.value || 0,
-            notes: document.getElementById('mv-notes').value,
-        };
-        if (!payload.product_id) return showToast('Pilih produk dulu', 'warning');
-        if (type === 'out' && !payload.from_warehouse_id) return showToast('Pilih gudang asal dulu', 'warning');
-        if (type !== 'out' && type !== 'transfer') payload.from_warehouse_id = null; // field asal hanya dipakai Item Keluar / Pindah Gudang
-        try {
-            const res = await fetch('/api/warehouse/stock-move', {
-                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
-                body: JSON.stringify(payload),
-            });
-            const data = await res.json();
-            if (data.success) { document.getElementById('mv-notes').value = ''; mvPicker?.clear(); }
-            showToast(data.message || (data.success ? 'Stok berhasil diperbarui' : 'Gagal memproses pergerakan stok'), data.success ? 'success' : 'error');
-        } catch(e) { showToast('Error: ' + e.message, 'error'); }
     };
 
     // ══════════════════════════════════════════════
