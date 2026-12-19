@@ -226,6 +226,13 @@
 // ── Global state ──
 let products = [];
 
+// K200: semua barcode produk di bawah nama (kelas .barcode-text sama dengan layar gudang lain), dibungkus bukan dipotong.
+// Spasi di depan sengaja: "Salin tabel" memakai textContent sehingga barcode tidak menempel ke SKU/Rak.
+function barcodeLine(list) {
+    const b = (list || []).filter(Boolean).map(x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+    return b.length ? '<div class="barcode-text barcode-dense font-mono break-all"> ' + b.join(' ; ') + '</div>' : '';
+}
+
 // ── Load warehouses for the header select ──
 async function loadWarehouses() {
     try {
@@ -351,7 +358,7 @@ function renderTable() {
         tr.id = rowId;
         tr.innerHTML =
             '<td class="px-6 py-3 text-slate-400">' + (offset + i + 1) + '</td>' +
-            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + (p.rack_location && p.rack_location !== '-' ? ' &middot; ' + (/^rak\b/i.test(p.rack_location) ? '' : 'Rak ') + p.rack_location : '') + '</div></td>' +
+            '<td class="px-6 py-3 min-w-[200px] break-keep"><div class="font-medium text-slate-800 break-keep">' + (p.name || '-') + '</div><div class="text-xs text-slate-400 break-keep">' + (p.sku || '') + (p.rack_location && p.rack_location !== '-' ? ' &middot; ' + (/^rak\b/i.test(p.rack_location) ? '' : 'Rak ') + p.rack_location : '') + '</div>' + barcodeLine(p.barcodes) + '</td>' +
             '<td class="px-6 py-3 text-slate-500">' + (p.brand || '-') + '</td>' +
             '<td class="px-6 py-3 font-semibold text-slate-800" id="sys_' + p.id + '">' + sysStock + ' ' + unit + '</td>' +
             '<td class="px-6 py-3"><input type="text" id="fisik_' + p.id + '" value="' + fisik + '" inputmode="decimal" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" onchange="calcRow(' + p.id + ')">' +
@@ -525,6 +532,7 @@ function renderOpnameItemRow(item, isCorrection = false) {
             <td class="px-3 py-2.5">
                 <div class="font-bold text-slate-800">${indent}${item.product_name}</div>
                 <div class="text-slate-400">${item.sku}</div>
+                ${barcodeLine(item.barcodes)}
                 ${item.corrected_by ? `<div class="text-[10px] text-amber-700">Dikoreksi oleh ${String(item.corrected_by).replace(/&/g, '&amp;').replace(/</g, '&lt;')} · ${item.corrected_at || ''}</div>` : ''}
             </td>
             <td data-label="Stok Sistem" class="px-3 py-2.5 text-center font-semibold text-slate-700">${item.system_stock}</td>
@@ -700,7 +708,7 @@ function renderImportPreview(items) {
 
         tr.innerHTML = `
             <td class="p-2 font-mono text-slate-600">${it.sku}</td>
-            <td class="p-2 font-medium text-slate-800">${it.name}</td>
+            <td class="p-2 font-medium text-slate-800">${it.name}${barcodeLine(it.barcodes)}</td>
             <td class="p-2 text-center text-slate-600">${it.system_stock}</td>
             <td class="p-2 text-center font-bold text-slate-900">${it.actual_stock}</td>
             <td class="p-2 text-center ${diffClass}">${it.difference > 0 ? '+' + it.difference : it.difference}</td>

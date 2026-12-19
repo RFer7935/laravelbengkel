@@ -1534,7 +1534,7 @@ class WarehouseController extends Controller
                 // K98a: barang Non-Inventaris tidak ikut opname
                 $product = Product::where('product_type', '!=', 'non_inventory')->notBundle() // K102a
                     ->where(fn ($w) => $w->where('sku', $code)->orWhereHas('barcodes', fn($q) => $q->where('barcode', $code)))
-                    ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code'])
+                    ->with(['baseUnit:id,name,abbreviation', 'rackLocation:id,code', 'barcodes:id,product_id,barcode'])
                     ->first();
 
                 if ($product) {
@@ -1547,6 +1547,7 @@ class WarehouseController extends Controller
                         'valid'        => true,
                         'product_id'   => $product->id,
                         'sku'          => $product->sku,
+                        'barcodes'     => $product->barcodes->pluck('barcode')->values(), // K200
                         'name'         => $product->name,
                         'rack'         => $product->rackLocation?->code ?? '-',
                         'unit'         => $product->baseUnit?->abbreviation ?? 'pcs',
@@ -1931,7 +1932,7 @@ class WarehouseController extends Controller
     {
         $items = $opname->items()
             ->whereNull('parent_item_id')
-            ->with(['product:id,name,sku', 'corrector:id,name', 'corrections.product:id,name,sku', 'corrections.corrector:id,name'])
+            ->with(['product:id,name,sku', 'product.barcodes:id,product_id,barcode', 'corrector:id,name', 'corrections.product:id,name,sku', 'corrections.product.barcodes:id,product_id,barcode', 'corrections.corrector:id,name']) // K200: barcode tampil di detail
             ->get()
             ->map(fn($item) => $this->mapOpnameItem($item));
 
@@ -1956,6 +1957,7 @@ class WarehouseController extends Controller
             'product_id'     => $item->product_id,
             'product_name'   => $item->product?->name ?? '-',
             'sku'            => $item->product?->sku ?? '-',
+            'barcodes'       => $item->product ? $item->product->barcodes->pluck('barcode')->values() : [], // K200
             'system_stock'   => (float) $item->system_stock,
             'physical_stock' => (float) $item->physical_stock,
             'difference'     => (float) $item->difference,
