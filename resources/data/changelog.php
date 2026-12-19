@@ -3,6 +3,22 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.41',
+        'date' => '2026-12-19',
+        'items' => [
+            'Master Data (K178): rumus persen harga Umum, Bengkel, Tier 3, dan Tier 4 diubah menjadi % di atas HET (positif markup), sementara Harga Modal tetap % diskon HET.',
+            'Master Data (K179-K180): form produk memisahkan input Persamaan dan Kata Kunci, serta kolom Keterangan pada tabel hanya menampilkan Spesifikasi (tidak lagi menyalin Persamaan saat spesifikasi kosong).',
+            'Bon Penjualan & Kasir (K181): catatan retur pada riwayat penjualan kasir tidak lagi terpotong dan seluruh pratinjau/cetak/PDF bon kini menyertakan tanggal sekaligus alasan retur.',
+            'Katalog POS (K182): kartu dan tampilan daftar katalog POS kini ikut menampilkan informasi Spesifikasi dan Persamaan.',
+            'Kalender Absensi (K183): perbaikan pergeseran kolom hari pada Kalender Absensi Pegawai (Admin & Pegawai) agar tanggal cocok dengan header hari MIN-SAB.',
+            'Dashboard Gudang (K184): tombol Reset kini ikut mengosongkan ketiga filter dropdown (Rak, Jenis, Merek) beserta penyimpanannya.',
+            'Detail Paket Bundling (K185): kolom Rak pada tabel Komponen Penyusun di POS & Gudang kini menampilkan rak seluruh 3 gudang secara bertumpuk vertikal.',
+            'Keamanan Harga Modal (K186-K188): Harga Modal untuk role Gudang & Kasir kini disembunyikan default dengan ikon mata dan hanya terbuka setelah verifikasi password akun Admin; hak ubah Harga Modal dibatasi khusus Admin.',
+            'Pengaturan PPN POS (K189): admin dapat menetapkan indikator PPN bawaan bon kasir (Non PPN, Include PPN, atau Exclude PPN) di Pengaturan > Pajak.',
+            'Referensi Lookup & Filter Kelengkapan Produk (K190-K191): penghapusan Kategori, Merk, dan Satuan (satuan maupun Hapus semua) diblokir/dilewati jika masih dipakai produk walau stok 0; Data Master & Gudang menambahkan filter produk yang belum memiliki Kategori atau Merk.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.40',
         'date' => '2026-12-18',
         'items' => [
