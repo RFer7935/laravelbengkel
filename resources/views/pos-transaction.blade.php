@@ -417,6 +417,8 @@
                             <span id="cart-tax-label">Pajak (11%)</span>
                             <span id="cart-tax" class="text-slate-800 font-bold">Rp0</span>
                         </div>
+                        <!-- K203b: PPN nol padahal mode Include/Exclude dipilih: jelaskan, bukan diam -->
+                        <div id="cart-tax-hint" class="hidden text-[10px] font-semibold text-amber-600 leading-snug"></div>
 
                         <!-- K100a: saklar PPN jasa per transaksi; tampil hanya bila keranjang berisi item Jasa (atau bon lama ber-Biaya Jasa) -->
                         <div id="pos-service-taxable-row" class="flex items-center gap-2" style="display:none;">
@@ -1672,9 +1674,12 @@
             const discVal = parseFloat(document.getElementById('cart-global-discount').value) || 0;
             const payload = {
                 customer_id: selectedCustomer ? selectedCustomer.id : null,
-                // K122b: nama/telepon ketikan layar ikut dikirim; server memakainya hanya bila bon belum punya pelanggan
+                // K122b/K203a: nama/telepon ketikan layar ikut dikirim; customer_id null = pelanggan dikosongkan di layar
                 customer_name: document.getElementById('pos-customer-name').value.trim() || null,
                 customer_phone: document.getElementById('pos-phone').value.trim() || null,
+                // K203a: plat & jenis motor ketikan layar ikut dikirim (dulu dibuang sehingga motor lama tetap)
+                plate_number: document.getElementById('pos-plate-number').value.trim() || null,
+                motorcycle_type: document.getElementById('pos-motor-type').value.trim() || null,
                 items: cart.map(item => ({
                     product_id: item.product.id,
                     quantity: item.qty,
@@ -2300,7 +2305,7 @@
                 <table style="width:100%;border-collapse:collapse"><tbody>
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
                     ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td style="text-align:right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
-                    ${Number(sale.tax_amount) > 0 ? `<tr><td>Pajak (${sale.tax_rate || 11}%):</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
+                    ${Number(sale.tax_amount) > 0 ? `<tr><td>${ppnLabel(sale.tax_mode, sale.tax_rate)}</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
                     <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     ${payMethodRowsHtml(sale.split_payments, PAY_LABELS[sale.payment_method] || sale.payment_method || '-')}
@@ -3916,9 +3921,14 @@
             return Math.round(taxableAmount * (taxRate / 100));
         }
 
+        // K203b: label baris PPN memuat mode ("PPN Include (11%):"); dipakai keranjang, struk pratinjau, nota riwayat/cetak.
+        function ppnLabel(mode, rate) {
+            const r = Number(rate) || 11;
+            return mode === 'include' ? `PPN Include (${r}%):` : mode === 'exclude' ? `PPN Exclude (${r}%):` : `PPN (${r}%):`;
+        }
         function taxLabelText() {
             if (taxMode === 'none') return 'Pajak:';
-            return `Pajak (${taxRate}%):`;
+            return ppnLabel(taxMode, taxRate);
         }
 
         // Helper function to calculate all totals from cart
@@ -4026,6 +4036,12 @@
             if (txRow) txRow.style.display = (cart.some(i => i.product.isService) || window.posServiceFee > 0) ? 'flex' : 'none';
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
             document.getElementById("cart-tax").innerText = formatRp(taxAmt + serviceTax);
+            const taxHint = document.getElementById("cart-tax-hint");
+            if (taxHint) {
+                const zeroTax = taxMode !== 'none' && cart.length > 0 && taxAmt + serviceTax === 0 && subtotal > 0;
+                taxHint.innerText = zeroTax ? 'PPN Rp0: barang di keranjang bebas PPN atau milik entitas non-PKP (tidak dipungut PPN).' : '';
+                taxHint.classList.toggle('hidden', !zeroTax);
+            }
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("cart-service-row").classList.remove("hidden");
                 document.getElementById("cart-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "Pasang") + "):";
@@ -4516,7 +4532,8 @@
                 t.cart = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.slice() : [];
                 t.mode = posMode || "purchase";
                 t.activeTier = activeTier;
-                t.taxMode = (window.POS && window.POS.taxMode) || defaultTaxMode;
+                // K203b: sinkron pertama setelah muat ulang halaman belum punya window.POS; pakai mode tab yang tersimpan, bukan bawaan "none"
+                t.taxMode = (window.POS && window.POS.taxMode) || t.taxMode || defaultTaxMode;
                 t.serviceFee = parseFloat(window.posServiceFee) || 0;
                 t.serviceName = window.posServiceName || "";
                 t.serviceTaxable = window.posServiceTaxable !== false;

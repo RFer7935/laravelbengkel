@@ -123,11 +123,19 @@
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <div class="flex flex-wrap items-center gap-3">
                             <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Penjualan</h3>
-                            <select id="sales-recap-group" onchange="loadSalesRecap()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
-                                <option value="day">Harian</option>
-                                <option value="week">Mingguan</option>
-                                <option value="month">Bulanan</option>
+                            <select id="sales-recap-group" onchange="loadSalesRecap()" title="Kelompokkan per" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="day">Per Tanggal</option>
+                                <option value="week">Per Minggu</option>
+                                <option value="month">Per Bulan</option>
+                                <option value="year">Per Tahun</option>
                             </select>
+                            <select id="sales-recap-cashier" onchange="loadSalesRecap()" title="Akun kasir" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-emerald-600">
+                                <option value="">Semua Kasir</option>
+                            </select>
+                            <label class="flex items-center gap-1 text-xs font-semibold text-slate-600"><span>Dari:</span>
+                                <input type="date" id="sales-recap-from" onchange="loadSalesRecap()" title="Kosong = ikut periode di atas" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-xs focus:outline-none focus:border-emerald-600"></label>
+                            <label class="flex items-center gap-1 text-xs font-semibold text-slate-600"><span>Sampai:</span>
+                                <input type="date" id="sales-recap-to" onchange="loadSalesRecap()" title="Kosong = ikut periode di atas" class="max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-xs focus:outline-none focus:border-emerald-600"></label>
                         </div>
                         <button type="button" onclick="loadSalesRecap()"
                             class="px-3 py-1.5 max-sm:py-2.5 max-lg:min-h-8 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
@@ -873,18 +881,24 @@
             if (!tbody) return;
 
             const params = new URLSearchParams();
-            const from = document.getElementById('lr-from')?.value;
-            const to = document.getElementById('lr-to')?.value;
+            // K203c: rentang di kartu ini menang; kosong = ikut periode Laba/Rugi di atas.
+            const from = document.getElementById('sales-recap-from')?.value || document.getElementById('lr-from')?.value;
+            const to = document.getElementById('sales-recap-to')?.value || document.getElementById('lr-to')?.value;
             if (from) params.append('from', from);
             if (to) params.append('to', to);
             const group = document.getElementById('sales-recap-group')?.value || 'day';
             params.append('group', group);
+            const cashierSel = document.getElementById('sales-recap-cashier');
+            if (cashierSel && cashierSel.value) params.append('cashier_id', cashierSel.value);
 
             try {
                 const res = await fetch('/api/reports/sales-recap?' + params.toString());
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 const rows = data.recap || [];
+                if (cashierSel && cashierSel.options.length <= 1) { // daftar akun kasir dimuat sekali
+                    (data.cashiers || []).forEach(c => cashierSel.add(new Option(c.name, c.id)));
+                }
 
                 tbody.innerHTML = '';
                 if (rows.length === 0) {
