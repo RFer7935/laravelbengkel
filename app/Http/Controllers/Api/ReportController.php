@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalesReturn;
 use App\Models\StockBatch;
+use App\Models\User;
 use App\Services\FinancialStatementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -301,14 +302,16 @@ class ReportController extends Controller
      * Net of returns: subtract refunded cash (from SalesReturn journal entries)
      * from both gross and net columns. Both columns include service_fee.
      * Returns rows: period, transactions, gross, discount, tax, returns, net.
+     * K203c: group juga year (per tahun); cashier_id menyaring bon (dan retur bon itu) per akun kasir, kosong = semua.
      */
     public function salesRecap(Request $request): JsonResponse
     {
         $group = $request->input('group', 'day');
-        $validGroups = ['day', 'week', 'month'];
+        $validGroups = ['day', 'week', 'month', 'year'];
         if (!in_array($group, $validGroups, true)) {
             $group = 'day';
         }
+        $cashierId = ctype_digit((string) $request->input('cashier_id', '')) ? (int) $request->input('cashier_id') : null;
 
         $from = $request->filled('from')
             ? Carbon::parse($request->input('from'))->startOfDay()
@@ -325,10 +328,12 @@ class ReportController extends Controller
             'day'   => '%Y-%m-%d',
             'week'  => '%Y-%u',
             'month' => '%Y-%m',
+            'year'  => '%Y',
         };
 
         $rows = DB::table('sales')
             ->where('status', Sale::STATUS_COMPLETED)
+            ->when($cashierId, fn ($q) => $q->where('cashier_id', $cashierId))
             ->whereBetween('created_at', [$from, $to])
             ->select(
                 DB::raw("DATE_FORMAT(created_at, '{$dateFormat}') as period"),
@@ -349,6 +354,7 @@ class ReportController extends Controller
             ->join('chart_of_accounts as coa', 'coa.id', '=', 'jl.account_id')
             ->join('returns as r', 'r.id', '=', 'je.reference_id')
             ->whereNull('r.deleted_at') // K162: retur yang dihapus tidak dihitung
+            ->when($cashierId, fn ($q) => $q->join('sales as rs', 'rs.id', '=', 'r.sale_id')->where('rs.cashier_id', $cashierId)) // K203c
             // K95d/K95g: sisi pemilik retur (basis harga jual) ada di jurnal return_ic_<entitas>
             ->where(fn ($w) => $w->where('je.reference_type', SalesReturn::class)->orWhere('je.reference_type', 'like', 'return_ic_%'))
             ->whereDate('je.entry_date', '>=', $from->format('Y-m-d'))
@@ -366,7 +372,7 @@ class ReportController extends Controller
             $label = match ($group) {
                 'day'   => $r->period,
                 'week'  => 'Week ' . $r->period,
-                'month' => $r->period,
+                'month', 'year' => $r->period,
             };
             $returned = (float) ($refundRows[$r->period] ?? 0);
             return [
@@ -380,10 +386,18 @@ class ReportController extends Controller
             ];
         })->values()->all();
 
+        // K203c: isi dropdown akun kasir = peran kasir + siapa pun yang pernah jadi kasir sebuah bon.
+        $cashiers = User::query()
+            ->where(fn ($q) => $q->whereHas('role', fn ($r) => $r->where('name', 'kasir'))
+                ->orWhereIn('id', DB::table('sales')->whereNotNull('cashier_id')->select('cashier_id')))
+            ->orderBy('name')->get(['id', 'name']);
+
         return response()->json([
-            'group'  => $group,
-            'recap'  => $recap,
-            'period' => [
+            'group'      => $group,
+            'cashier_id' => $cashierId,
+            'cashiers'   => $cashiers,
+            'recap'      => $recap,
+            'period'     => [
                 'from' => $from->format('Y-m-d'),
                 'to'   => $to->format('Y-m-d'),
             ],
