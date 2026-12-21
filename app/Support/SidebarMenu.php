@@ -14,7 +14,7 @@ class SidebarMenu
     /** Urutan menu dasar tiap peran (kunci = kunci `active` halaman). */
     private const BASE = [
         'kasir' => ['dasbor', 'pos', 'pelanggan', 'master-data', 'pengeluaran', 'absensi', 'piutang', 'setoran'],
-        'gudang' => ['dasbor', 'penerimaan', 'rak', 'stock-opname', 'stock-report', 'barang-rusak', 'master-data'],
+        'gudang' => ['dasbor', 'penerimaan', 'rak', 'stock-opname', 'stock-report', 'mutation-report', 'barang-rusak', 'master-data'],
         'pegawai' => ['dasbor', 'antrean', 'riwayat', 'stok'],
     ];
 
@@ -35,6 +35,7 @@ class SidebarMenu
         'rak' => ['route' => 'warehouse.transfer', 'label' => 'Transfer Item Antar Gudang', 'perm' => ['module_rak', 'transfer_stok'], 'roles' => null, 'icon' => ['M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5']],
         'stock-opname' => ['route' => 'warehouse.stock-opname', 'label' => 'Stock Opname', 'perm' => 'module_stok_opname', 'roles' => null, 'icon' => ['M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.03 0 1.9.693 2.166 1.638m-7.377 12.408-.077.077c-.3.3-.777.285-1.07-.034l-2.25-2.25a.75.75 0 1 1 1.06-1.06l1.72 1.72 8.28-8.28a.75.75 0 1 1 1.06 1.06l-9.13 9.13Z']],
         'stock-report' => ['route' => 'warehouse.stock-report', 'label' => 'Laporan Stok', 'perm' => 'module_laporan_stok', 'roles' => null, 'icon' => ['M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z']],
+        'mutation-report' => ['route' => 'warehouse.mutation-report', 'label' => 'Laporan Mutasi Stok', 'perm' => 'module_laporan_stok', 'roles' => null, 'icon' => ['M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z']],
         'barang-rusak' => ['route' => 'warehouse.barang-rusak', 'label' => 'Barang Rusak (Retur)', 'perm' => 'module_barang_rusak', 'roles' => null, 'icon' => ['M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z']],
         'item-stok' => ['route' => 'warehouse.item-stok', 'label' => 'Item Masuk / Keluar', 'perm' => ['item_masuk', 'item_keluar'], 'roles' => null, 'icon' => ['M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5']],
         'pengeluaran' => ['route' => 'cashier.expense', 'label' => 'Pengeluaran', 'perm' => 'module_expense', 'roles' => null, 'icon' => ['M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-5.625-12h14.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125H4.125c-.621 0-1.125-.504-1.125-1.125V3.375c0-.621.504-1.125 1.125-1.125Z']],

@@ -103,6 +103,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/warehouse/stock-report', function () {
             return view('warehouse.stock-report');
         })->name('warehouse.stock-report');
+        // K205: Laporan Mutasi Stok (Item Masuk / Item Keluar / Transfer Item / Stock Opname); izin sama dengan Laporan Stok.
+        Route::get('/warehouse/laporan-mutasi', [\App\Http\Controllers\StockMutationReportController::class, 'index'])->name('warehouse.mutation-report');
+        Route::get('/warehouse/laporan-mutasi/export', [\App\Http\Controllers\StockMutationReportController::class, 'export'])->name('warehouse.mutation-report.export');
     });
 
 // ═════ M6 Warehouse API ═════
