@@ -1101,8 +1101,9 @@ class WarehouseController extends Controller
     // ── GET: detail item penerimaan (untuk modal koreksi) ──
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
+        $modalRows = app(\App\Services\InvoiceCostService::class)->forReceiving($receiving); // K204: Modal Produk per pcs
         $items = $receiving->items()->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name', 'product.barcodes:id,product_id,barcode', 'unit:id,name,abbreviation'])->get()
-            ->map(function ($item) use ($receiving) {
+            ->map(function ($item) use ($receiving, $modalRows) {
                 $batch = StockBatch::where('receiving_id', $receiving->id)
                     ->where('product_id', $item->product_id)
                     ->first();
@@ -1134,6 +1135,7 @@ class WarehouseController extends Controller
                     'batch_code'              => $batch?->batch_code,
                     'batch_id'                => $batch?->id,
                     'unit_cost'               => $ni ? (float) $item->unit_cost : ($batch ? (float) ($batch->unit_cost ?? $batch->purchase_price) : (float) $item->purchase_price),
+                    'modal_per_pcs'           => $modalRows[$item->id]['modal'] ?? null, // K204
                 ];
             });
 
@@ -2101,7 +2103,10 @@ class WarehouseController extends Controller
                 $w->where('receipt_number', 'like', $kw)
                   ->orWhere('no_faktur', 'like', $kw)
                   ->orWhere('notes', 'like', $kw)
-                  ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $kw));
+                  ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $kw))
+                  // K204: cari faktur lewat nama produk / barcode produk di barisnya
+                  ->orWhereHas('items.product', fn ($p) => $p->where('name', 'like', $kw)
+                      ->orWhereHas('barcodes', fn ($b) => $b->where('barcode', 'like', $kw)));
             });
         }
 
@@ -2540,6 +2545,7 @@ class WarehouseController extends Controller
         Product::preloadPageContext($products->pluck('id')->all());
         $canHpp = Product::hppRevealedTo($request->user());
         $needsHppUnlock = Product::hppRequiresAdminUnlock($request->user());
+        $modalFaktur = $canHpp ? app(\App\Services\InvoiceCostService::class)->activeCosts($products->pluck('id')->all()) : []; // K204: ikut buka-tutup Harga Modal
         // K103c: paket tidak punya stok sendiri; tersedia dihitung dari komponen (sama dengan /api/products).
         $bundleCtl = app(\App\Http\Controllers\Api\ProductController::class);
         $compQty = $bundleCtl->componentQtyMap($products);
@@ -2578,7 +2584,7 @@ class WarehouseController extends Controller
                 'product_type'     => $p->product_type,
                 'is_bundle'        => $p->isBundle(),
             ], $p->isBundle() ? $this->bundleStockFields($p, $bundleCtl, $compQty, $whs) : [],
-              $canHpp ? (['hpp' => $p->hpp !== null ? (float) $p->hpp : null] + ($needsHppUnlock ? ['hpp_locked' => false] : [])) : ($needsHppUnlock ? ['hpp_locked' => true] : [])))->all(); // K74/K178: modal asli hanya admin / sesi terbuka
+              $canHpp ? (['hpp' => $p->hpp !== null ? (float) $p->hpp : null, 'harga_modal_faktur' => $modalFaktur[$p->id] ?? null] + ($needsHppUnlock ? ['hpp_locked' => false] : [])) : ($needsHppUnlock ? ['hpp_locked' => true] : [])))->all(); // K74/K178: modal asli hanya admin / sesi terbuka
         } finally {
             Product::$pageCtx = null;
         }

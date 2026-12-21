@@ -12,6 +12,10 @@
         const modal = (window.HppAccess && window.HppAccess.isProtected())
             ? window.HppAccess.renderCell(o.modal, { compact: true, locked: Boolean(o.modalLocked) })
             : (o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal)));
+        // K204: Harga Modal Faktur (hanya halaman yang meneruskan showModalFaktur); ikut buka-tutup Harga Modal.
+        const fakturRow = o.showModalFaktur && window.HppAccess
+            ? `<div class="mt-1 text-[11px] text-slate-500"><span class="text-[10px] uppercase tracking-wider text-slate-400">Harga Modal Faktur</span> <strong class="text-slate-700 text-[10px]">${window.HppAccess.renderFaktur(o.modalFaktur, { locked: Boolean(o.modalLocked), productId: o.productId })}</strong></div>`
+            : '';
         const chips = (o.chips || []).map(c => {
             const rack = c.rack && c.rack !== '-' ? esc(c.rack) : '&ndash;';
             return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${c.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-600'}"><span class="${c.active ? 'text-emerald-800' : 'text-emerald-700'}">${esc(c.name)}:</span> ${esc(c.qty)} <span class="font-mono text-slate-500">&middot; ${/^rak\b/i.test(c.rack) ? '' : 'Rak '}${rack}</span></span>`;
@@ -39,6 +43,7 @@
                     <span class="text-slate-500 min-w-0"><span class="block text-[10px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
                     <span class="text-slate-500 min-w-0"><span class="block text-[10px] uppercase tracking-wider text-slate-400">Harga Jual</span><strong class="text-emerald-700 whitespace-nowrap text-[10px]">${rp(o.price)}</strong></span>
                 </div>
+                ${fakturRow}
                 <div class="flex items-center gap-2 mt-2 text-[11px]">${o.stockLine || ''}</div>
                 ${chips ? `<div class="flex flex-wrap gap-1 mt-1.5">${chips}</div>` : ''}
                 ${specBlock}

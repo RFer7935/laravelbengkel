@@ -252,11 +252,12 @@
                                 <th class="px-1 py-4 text-right w-14">Pot 3 %</th>
                                 <th class="px-1 py-4 text-right w-14">Pot 4 %</th>
                                 <th class="px-3 py-4 text-right">Total</th>
+                                <th class="px-3 py-4 text-right" title="Harga Modal Faktur per pcs (otomatis): harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal / pcs</th>
                                 <th class="px-3 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50 font-medium" id="items_tbody">
-                            <tr><td colspan="14" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
+                            <tr><td colspan="15" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -883,8 +884,9 @@
         function renderTable() {
             const tbody = document.getElementById('items_tbody');
             tbody.innerHTML = '';
+            modalPreviewVals = []; // susunan baris berubah: nilai lama tak berlaku, diisi lagi oleh hitungan server
             if (addedItems.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="14" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="15" class="px-6 py-8 text-center text-slate-400">Belum ada item</td></tr>';
                 document.getElementById('item_count').innerText = '0 Item';
             } else {
                 addedItems.forEach((item, index) => {
@@ -912,6 +914,7 @@
                     <td class="px-1 py-3 text-right">${inp('thirdDiscountPercent', item.thirdDiscountPercent ?? 0, 'w-12', '0.01', 100)}</td>
                     <td class="px-1 py-3 text-right">${inp('fourthDiscountPercent', item.fourthDiscountPercent ?? 0, 'w-12', '0.01', 100)}</td>
                     <td class="px-3 py-3 text-right font-bold text-emerald-800" id="row_total_${index}">${fmtNum(itemTotal(item))}</td>
+                    <td class="px-3 py-3 text-right font-bold text-slate-700 whitespace-nowrap" id="row_modal_${index}" title="Modal per pcs (otomatis)">${modalCellText(index)}</td>
                     <td class="px-3 py-3 text-center">
                         <div class="flex items-center justify-center gap-1.5">
                             <button type="button" onclick="moveItemUp(${index})" title="Pindah Atas" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold">▲</button>
@@ -1101,6 +1104,36 @@
             else if (!(t.mode === 'exclude' && pajakManual)) document.getElementById('pajak_nominal').value = t.pajak;
             document.getElementById('subtotal_items').value = fmtNum(t.subtotal);
             document.getElementById('total_akhir').value = fmtNum(t.total);
+            scheduleModalPreview(t);
+        }
+
+        // K204: kolom "Modal / pcs" = Harga Modal Faktur per pcs, dihitung server (rumus yang sama dengan Detail Bon dan kartu produk).
+        // Tertunda 250 ms supaya ketikan tidak membanjiri server; hasil lama dibuang bila ada hitungan yang lebih baru.
+        var modalPreviewTimer = null, modalPreviewSeq = 0, modalPreviewVals = []; // var: renderTable bisa jalan sebelum baris ini dieksekusi
+        function modalCellText(index) {
+            const v = modalPreviewVals[index];
+            return (v === null || v === undefined) ? '-' : fmtNum(v);
+        }
+        function scheduleModalPreview(t) {
+            clearTimeout(modalPreviewTimer);
+            modalPreviewTimer = setTimeout(() => runModalPreview(t), 250);
+        }
+        async function runModalPreview(t) {
+            const seq = ++modalPreviewSeq;
+            if (!addedItems.length) { modalPreviewVals = []; return; }
+            try {
+                const res = await fetch('/api/warehouse/receiving-modal-preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
+                    body: JSON.stringify({
+                        lines: addedItems.map(i => ({ total: itemTotal(i), pcs: parseFloat(i.conversionQty) || 0 })),
+                        pot_faktur: t.potFaktur, biaya_lain: t.biayaLain, tax_mode: t.mode, pajak_nominal: t.pajak,
+                    }),
+                });
+                if (!res.ok || seq !== modalPreviewSeq) return;
+                modalPreviewVals = (await res.json()).modal || [];
+                modalPreviewVals.forEach((v, i) => { const el = document.getElementById('row_modal_' + i); if (el) el.textContent = modalCellText(i); });
+            } catch (e) { /* kolom hanya informasi; simpan bon tidak bergantung padanya */ }
         }
 
         // ── K92c: foto bon ──

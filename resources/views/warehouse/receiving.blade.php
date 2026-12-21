@@ -31,7 +31,7 @@
                     <div class="col-span-2">
                         <label for="hf_q" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Kata Kunci</label>
                         <div class="flex gap-2">
-                            <input type="search" id="hf_q" placeholder="No transaksi, no faktur, keterangan, supplier" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
+                            <input type="search" id="hf_q" placeholder="No transaksi, no faktur, keterangan, supplier, nama produk, barcode" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600">
                             <button type="button" onclick="loadReceivingHistory()" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Cari</button>
                         </div>
                     </div>
@@ -232,6 +232,7 @@
                                         <th class="px-3 py-3 text-right">Pot 3 %</th>
                                         <th class="px-3 py-3 text-right">Pot 4 %</th>
                                         <th class="px-3 py-3 text-right">Total</th>
+                                        <th class="px-3 py-3 text-right" title="Harga Modal Faktur per pcs: harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal Produk / pcs</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="detail_items"></tbody>
@@ -530,6 +531,7 @@
                         <td class="px-3 py-2 text-right">${i.third_discount_percent}</td>
                         <td class="px-3 py-2 text-right">${i.fourth_discount_percent}</td>
                         <td class="px-3 py-2 text-right font-bold text-emerald-800">${n(i.total_price)}</td>
+                        <td class="px-3 py-2 text-right font-bold text-slate-700">${i.modal_per_pcs == null ? '-' : n(i.modal_per_pcs)}</td><!-- K204 -->
                     </tr>`).join('');
                 renderDetailPhotos(r);
                 const editLink = document.getElementById('detail_edit_link');

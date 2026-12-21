@@ -337,6 +337,17 @@
         </div>
     </div>
 
+    <!-- K204: Harga Modal Faktur: riwayat lapisan faktur + langkah perhitungan -->
+    <div id="mf-modal" class="fixed inset-0 z-[9992] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeModalFaktur()">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl relative" onclick="event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3 z-10">
+                <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider min-w-0 break-words" id="mf-title">Harga Modal Faktur</h3>
+                <button type="button" onclick="closeModalFaktur()" aria-label="Tutup" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            </div>
+            <div class="p-6 space-y-5" id="mf-content"></div>
+        </div>
+    </div>
+
     <!-- 2. Image Preview Modal (Popup Foto Rak / Gudang) -->
     <div id="image-preview-modal" class="fixed inset-0 z-[9999] hidden bg-slate-900/70 flex items-center justify-center p-4" style="-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" onclick="if(event.target===this)closeImagePreviewModal()">
         <div class="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
@@ -772,6 +783,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 max-w-[180px] break-words ${aliases ? 'text-slate-700' : 'text-slate-400'}">${escText(aliases || '-')}</td>
                 <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td><!-- K74/K178: Harga Modal asli / masked eye-toggle -->
+                <td class="px-3 py-2 text-right whitespace-nowrap">${window.HppAccess ? window.HppAccess.renderFaktur(p.harga_modal_faktur, { locked: Boolean(p.hpp_locked), productId: p.id }) : '-'}</td><!-- K204: Harga Modal Faktur (ikut buka-tutup Harga Modal) -->
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
                 <td class="px-3 py-2 whitespace-nowrap space-x-2">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline')}${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] font-bold text-emerald-700 hover:underline">Ubah</a>` : ''}</td>
@@ -786,7 +798,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
                     <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Merk</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
                     <th class="px-3 py-2">Spesifikasi</th><th class="px-3 py-2">Persamaan</th>
-                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
+                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right" title="Modal per pcs dari faktur pembelian tertua yang stoknya masih ada">Harga Modal Faktur</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;
@@ -814,9 +826,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             p.sku || '', (p.barcodes || []).join('; '), p.name || '', (p.brand && p.brand !== '-') ? p.brand : '',
             (p.specification || '').trim(), Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '',
             isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
-            n(p.hpp), n(p.het_price), n(p.price),
+            n(p.hpp), n(p.harga_modal_faktur), n(p.het_price), n(p.price),
         ]);
-        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Merk', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'HET', 'Harga Jual'], rows)
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Merk', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'Harga Modal Faktur', 'HET', 'Harga Jual'], rows)
             .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
     };
 
@@ -911,6 +923,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             ${renderProductSummary({
                 imgHtml, name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brand_image,
                 barcode: barcodes[0], barcodeExtra: barcodes.length - 1, het: p.het_price, modal: p.hpp != null ? Number(p.hpp) : null, modalLocked: Boolean(p.hpp_locked), price: p.price, stockLine,
+                showModalFaktur: true, modalFaktur: p.harga_modal_faktur, productId: p.id, // K204
                 specification: p.specification, aliases: p.aliases, showSpecMeta: true,
                 chips: productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId),
             })}
@@ -1043,6 +1056,64 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 </div>`;
             loadProductNotes(productId);
         } catch(e) { document.getElementById('detail-content').innerHTML = '<div class="text-center py-8 text-rose-500">Gagal: ' + e.message + '</div>'; }
+    };
+
+    // K204: popup Harga Modal Faktur (klik angkanya di kartu/tabel). Data dari server; terkunci seperti Harga Modal.
+    window.closeModalFaktur = function() {
+        document.getElementById('mf-modal').classList.add('hidden');
+        if (document.getElementById('product-detail-modal').classList.contains('hidden')) document.body.classList.remove('modal-open');
+    };
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !document.getElementById('mf-modal').classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); closeModalFaktur(); }
+    }, true);
+
+    window.openModalFaktur = async function(productId) {
+        const modal = document.getElementById('mf-modal');
+        const box = document.getElementById('mf-content');
+        const rp2 = v => (v === null || v === undefined) ? '-' : 'Rp ' + Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        const qty = v => Number(v || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+        const known = (typeof lastSearchData !== 'undefined' ? lastSearchData : []).find(x => String(x.id) === String(productId));
+        document.getElementById('mf-title').textContent = 'Harga Modal Faktur' + (known ? ' - ' + known.name : '');
+        box.innerHTML = '<div class="text-center py-8 text-slate-400">Memuat...</div>';
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+        try {
+            const res = await fetch('/api/warehouse/products/' + encodeURIComponent(productId) + '/harga-modal-faktur', { headers: { 'Accept': 'application/json' } });
+            const d = await res.json().catch(() => ({}));
+            if (res.status === 403) { box.innerHTML = '<div class="text-center py-8 text-amber-700 font-bold">' + escText(d.message || 'Harga Modal terkunci.') + '</div>'; return; }
+            if (!res.ok) throw new Error(d.message || ('HTTP ' + res.status));
+
+            const calc = d.calculation;
+            const steps = calc && calc.available ? calc.steps.map(st => {
+                const last = st.sign === '=';
+                return `<div class="flex items-start justify-between gap-3 py-1.5 ${last ? 'border-t-2 border-slate-300 mt-1 pt-2' : 'border-b border-slate-100'}">
+                    <div class="min-w-0"><div class="${last ? 'font-extrabold text-slate-900' : 'font-bold text-slate-700'} text-xs">${escText(st.label)}</div>${st.note ? `<div class="text-[10px] text-slate-400 break-words">${escText(st.note)}</div>` : ''}</div>
+                    <div class="shrink-0 text-right font-mono text-xs ${last ? 'font-extrabold text-emerald-800' : 'text-slate-800'}">${last ? '= ' : (st.sign ? st.sign + ' ' : '')}${rp2(st.value)}</div>
+                </div>`;
+            }).join('') : '';
+            const layerRows = (d.layers || []).map(l => `<tr class="${l.active ? 'bg-emerald-50 font-bold' : (l.qty_left > 0 ? '' : 'text-slate-400')}">
+                    <td class="px-2 py-1.5 whitespace-nowrap">${escText(l.received_date || '-')}</td>
+                    <td class="px-2 py-1.5">${escText(l.no_faktur || '-')}${l.active ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold">AKTIF</span>' : ''}</td>
+                    <td class="px-2 py-1.5">${escText(l.supplier)}</td>
+                    <td class="px-2 py-1.5">${escText(l.warehouse)}</td>
+                    <td class="px-2 py-1.5 text-right">${qty(l.qty_in)}</td>
+                    <td class="px-2 py-1.5 text-right">${l.qty_left > 0 ? qty(l.qty_left) : 'habis'}</td>
+                    <td class="px-2 py-1.5 text-right font-mono">${rp2(l.modal)}</td></tr>`).join('');
+            const th = (t, r) => `<th class="px-2 py-1.5 ${r ? 'text-right' : 'text-left'}">${t}</th>`;
+            box.innerHTML = `
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Harga Modal Faktur (per pcs)</div>
+                    <div class="text-2xl font-extrabold text-emerald-900 mt-1">${rp2(d.cost)}</div>
+                    <div class="text-[11px] text-emerald-800 mt-1">${d.cost === null ? 'Belum ada faktur pembelian dengan stok yang masih tersisa untuk produk ini.' : 'Diambil dari faktur tertua yang stoknya masih ada.'}</div>
+                </div>
+                ${steps ? `<div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Cara menghitung${calc.no_faktur ? ' - faktur ' + escText(calc.no_faktur) : ''}</div>${steps}</div>` : ''}
+                <div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Riwayat faktur pembelian</div>
+                ${layerRows ? `<div class="overflow-x-auto"><table class="w-full text-[11px]" data-readonly-table="Riwayat lapisan faktur: baris hanya baca."><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><tr>${th('Tgl Faktur')}${th('No Faktur')}${th('Supplier')}${th('Gudang')}${th('Masuk (pcs)', true)}${th('Sisa (pcs)', true)}${th('Modal / pcs', true)}</tr></thead><tbody class="divide-y divide-slate-100">${layerRows}</tbody></table></div>` : '<div class="text-xs text-slate-400">Tidak ada faktur pembelian untuk produk ini.</div>'}
+                </div>
+                <p class="text-[10px] text-slate-400">Hanya dihitung dari faktur pembelian (Bon Masuk). Saldo awal dan Item Masuk tanpa faktur tidak ikut. Angka ini tidak mengubah stok maupun Harga Modal biasa.</p>`;
+        } catch (e) {
+            box.innerHTML = '<div class="text-center py-8 text-rose-500">Gagal: ' + escText(e.message) + '</div>';
+        }
     };
 
     window.closeProductDetail = function() {
