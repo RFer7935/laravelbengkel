@@ -94,7 +94,8 @@ class K205LaporanMutasiStokTest extends TestCase
         $rows = $res->viewData('rows');
 
         $this->assertCount(3, $rows);
-        $this->assertSame(['number', 'warehouse', 'at', 'barcode', 'name', 'qty', 'hpp', 'note'], array_keys($rows[0]));
+        $this->assertSame(['number', 'warehouse', 'at', 'barcode', 'name', 'qty', 'hpp', 'note'], array_keys($res->viewData('columns'))); // urutan kolom di layar
+        $this->assertEqualsCanonicalizing(array_keys($res->viewData('columns')), array_keys($rows[0]));
         $this->assertSame($this->no['in2'], $rows[0]['number']); // terbaru dulu
         $this->assertSame('Gudang B', $rows[0]['warehouse']);
         $this->assertStringStartsWith('10/12/2026 ', $rows[0]['at']);
@@ -148,7 +149,8 @@ class K205LaporanMutasiStokTest extends TestCase
         $res->assertSeeInOrder(['NO TRANSAKSI', 'DARI', 'TUJUAN', 'TANGGAL & WAKTU', 'BARCODE', 'NAMA ITEM', 'JUMLAH', 'KETERANGAN']);
         $rows = $res->viewData('rows');
         $this->assertCount(2, $rows);
-        $this->assertSame(['number', 'warehouse', 'to_warehouse', 'at', 'barcode', 'name', 'qty', 'note'], array_keys($rows[0]));
+        $this->assertSame(['number', 'warehouse', 'to_warehouse', 'at', 'barcode', 'name', 'qty', 'note'], array_keys($res->viewData('columns')));
+        $this->assertEqualsCanonicalizing(array_keys($res->viewData('columns')), array_keys($rows[0]));
         $this->assertSame([$this->no['tr2'], 'Gudang B', 'Gudang A', 'Oli Mesin'], [$rows[0]['number'], $rows[0]['warehouse'], $rows[0]['to_warehouse'], $rows[0]['name']]);
         $this->assertSame([$this->no['tr1'], 'Gudang A', 'Gudang B', 'Ban Luar'], [$rows[1]['number'], $rows[1]['warehouse'], $rows[1]['to_warehouse'], $rows[1]['name']]);
         $this->assertEquals(3, $res->viewData('total'));
@@ -169,7 +171,8 @@ class K205LaporanMutasiStokTest extends TestCase
         $res->assertDontSee('No Transaksi'); // opname tak punya nomor transaksi
         $rows = $res->viewData('rows');
         $this->assertCount(2, $rows);
-        $this->assertSame(['warehouse', 'at', 'barcode', 'name', 'before', 'physical', 'diff', 'unit'], array_keys($rows[0]));
+        $this->assertSame(['warehouse', 'at', 'barcode', 'name', 'before', 'physical', 'diff', 'unit'], array_keys($res->viewData('columns')));
+        $this->assertEqualsCanonicalizing(array_keys($res->viewData('columns')), array_keys($rows[0]));
         $byName = array_column($rows, null, 'name');
         $this->assertEquals(['Gudang A', 8, 5, -3, 'pcs'], [$byName['Oli Mesin']['warehouse'], $byName['Oli Mesin']['before'], $byName['Oli Mesin']['physical'], $byName['Oli Mesin']['diff'], $byName['Oli Mesin']['unit']]);
         $this->assertEquals(['Gudang B', 2, 4, 2], [$byName['Ban Luar']['warehouse'], $byName['Ban Luar']['before'], $byName['Ban Luar']['physical'], $byName['Ban Luar']['diff']]);
