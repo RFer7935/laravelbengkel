@@ -1672,9 +1672,12 @@
             const discVal = parseFloat(document.getElementById('cart-global-discount').value) || 0;
             const payload = {
                 customer_id: selectedCustomer ? selectedCustomer.id : null,
-                // K122b: nama/telepon ketikan layar ikut dikirim; server memakainya hanya bila bon belum punya pelanggan
+                // K122b/K203a: nama/telepon ketikan layar ikut dikirim; customer_id null = pelanggan dikosongkan di layar
                 customer_name: document.getElementById('pos-customer-name').value.trim() || null,
                 customer_phone: document.getElementById('pos-phone').value.trim() || null,
+                // K203a: plat & jenis motor ketikan layar ikut dikirim (dulu dibuang sehingga motor lama tetap)
+                plate_number: document.getElementById('pos-plate-number').value.trim() || null,
+                motorcycle_type: document.getElementById('pos-motor-type').value.trim() || null,
                 items: cart.map(item => ({
                     product_id: item.product.id,
                     quantity: item.qty,

@@ -1371,6 +1371,8 @@ class SaleController extends Controller
             'customer_id' => 'nullable|exists:customers,id',
             'customer_name' => 'nullable|string|max:255', // K122b: ketikan layar Ubah Bon; dipakai hanya bila bon belum punya pelanggan
             'customer_phone' => 'nullable|string|max:50',
+            'plate_number' => 'nullable|string|max:50', // K203a: plat & jenis motor ketikan layar Ubah Bon (dulu dibuang server)
+            'motorcycle_type' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
@@ -1436,6 +1438,29 @@ class SaleController extends Controller
                 $typedPhone = trim((string) ($validated['customer_phone'] ?? $sale->customer_phone));
                 $hasTypedName = ! Customer::isGenericName($typedName);
                 $noCustomerYet = ! $customerId;
+
+                // K203a: layar Ubah Bon selalu mengirim customer_id (null = pelanggan dikosongkan), jadi isinya menang:
+                // nama ketikan jadi nama di bon walau bon punya pelanggan terdaftar; pelanggan dikosongkan + nama baru = ganti pelanggan.
+                $customerSent = array_key_exists('customer_id', $validated);
+                $sentName = trim((string) ($validated['customer_name'] ?? ''));
+                if ($customerSent && ! $validated['customer_id'] && $sale->customer_id && ! Customer::isGenericName($sentName)) {
+                    $oldPhone = trim((string) $sale->customer?->phone);
+                    $customerId = $creditOrigin // bon yang sudah punya piutang wajib tetap punya pelanggan
+                        ? Customer::findOrCreateFromTyped($sentName, $typedPhone === $oldPhone ? '' : $typedPhone, (int) ($validated['items'][0]['price_tier_used'] ?? 1))->id
+                        : null;
+                }
+                // K203a: plat & jenis motor; bon pengerjaan tak boleh dikosongkan (sama dengan aturan checkout).
+                $motorCols = [];
+                foreach (['plate_number' => 'nomor plat', 'motorcycle_type' => 'jenis motor'] as $col => $label) {
+                    if (! array_key_exists($col, $validated)) {
+                        continue;
+                    }
+                    $v = trim((string) $validated[$col]);
+                    if ($v === '' && $sale->mode === Sale::MODE_INSTALL) {
+                        return $fail('Bon pengerjaan wajib ' . $label . '.', 'motor_required');
+                    }
+                    $motorCols[$col] = $v !== '' ? $v : null;
+                }
 
                 $customerTier = $customerId ? (($c = Customer::find($customerId)) ? (int) $c->price_tier : null) : null;
 
@@ -1573,9 +1598,14 @@ class SaleController extends Controller
                     'service_tax_amount' => $serviceTax,
                     'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $sale->notes,
                 ];
-                if ($noCustomerYet && $hasTypedName) { // K122b: simpan nama ketikan di bon tanpa pelanggan
+                if ($customerSent && ! Customer::isGenericName($sentName)) { // K203a: nama ketikan layar = nama di bon (dibaca Riwayat/Pending/nota)
+                    $update['customer_name'] = $sentName;
+                } elseif ($customerSent && $customerId && (int) $customerId !== (int) $sale->customer_id) {
+                    $update['customer_name'] = Customer::find($customerId)?->name; // pelanggan terdaftar baru tanpa ketikan nama
+                } elseif (! $customerSent && $noCustomerYet && $hasTypedName) { // K122b: simpan nama ketikan di bon tanpa pelanggan
                     $update['customer_name'] = $typedName;
                 }
+                $update += $motorCols;
                 // No. telepon berdiri sendiri dari pilihan/perubahan pelanggan agar tidak hilang saat nama pelanggan berubah.
                 if (array_key_exists('customer_phone', $validated)) {
                     $update['customer_phone'] = $typedPhone !== '' ? $typedPhone : null;
