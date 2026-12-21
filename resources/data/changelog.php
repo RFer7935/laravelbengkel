@@ -3,6 +3,18 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.45',
+        'date' => '2026-12-21',
+        'items' => [
+            'Harga Modal Faktur (K204): di kartu produk (Dashboard Gudang > Cari Barang) muncul harga modal per pcs yang dihitung hanya dari faktur pembelian (stok Saldo Awal tidak ikut). Angkanya ikut buka-tutup password Harga Modal; klik angkanya untuk melihat riwayat faktur dan cara hitungnya.',
+            'Penerimaan Barang (K204): kolom baru Modal / pcs (otomatis) di sebelah Total, kolom Modal Produk / pcs di Detail Bon, dan pencarian bon masuk kini juga mencari nama produk dan barcode di dalam faktur.',
+            'Laporan Mutasi Stok (K205): laporan Item Masuk, Item Keluar, Transfer Item, dan Stock Opname dengan filter periode, nomor transaksi, gudang, jenis, dan merek, plus ekspor Excel.',
+            'Ubah bon pengerjaan/pending (K203): nama pelanggan, nama motor, dan plat yang diganti kasir sekarang benar-benar tersimpan dan tampil di riwayat.',
+            'Nota (K203): preview, cetak, dan PDF menampilkan baris PPN sendiri dengan keterangan Include/Exclude; pilihan PPN di kasir tidak lagi kembali ke Tanpa Pajak setelah halaman dimuat ulang.',
+            'Rekap Penjualan (K203): bisa disaring per akun kasir dan dikelompokkan per tanggal, minggu, bulan, atau tahun.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.44',
         'date' => '2026-12-19',
         'items' => [
