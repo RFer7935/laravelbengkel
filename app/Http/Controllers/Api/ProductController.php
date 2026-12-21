@@ -209,6 +209,9 @@ class ProductController extends Controller
         $product->loadMissing(['suppliers', 'bundle', 'serviceBom']);
 
         $data = $this->safeProduct($product, $request);
+        if (Product::hppRevealedTo($request->user())) { // K204: Harga Modal Faktur ikut buka-tutup Harga Modal
+            $data['harga_modal_faktur'] = app(\App\Services\InvoiceCostService::class)->activeCosts([$product->id])[$product->id] ?? null;
+        }
         if ($product->isBundle()) { // K102a: komponen + tersedia paket juga di detail satu produk
             $wh = \App\Models\Warehouse::orderBy('code')->orderBy('id')->get(['id', 'name', 'is_active']);
             $data = array_merge($data, $this->bundleExtras($product, $this->componentQtyMap(collect([$product])), $wh, $request->user()?->warehouse_id ? (int) $request->user()->warehouse_id : null));

@@ -55,6 +55,20 @@
         return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span>${formatValue(val, opts)}</span>${toggleBtnHtml(true, compact)}</span>`;
     }
 
+    // K204: Harga Modal Faktur ikut buka-tutup Harga Modal yang sama (satu mata untuk dua angka); tersembunyi = titik-titik tanpa tombol sendiri.
+    // Angka bisa diklik -> popup riwayat + perhitungan (openModalFaktur milik halaman pemanggil). Kosong (null) = "-" tanpa tautan.
+    function renderFaktur(val, opts) {
+        const protectedUser = isProtected();
+        if (protectedUser && ((opts && opts.locked === true) || !isUnlocked())) {
+            return '<span class="font-mono tracking-wider text-slate-400 select-none">••••••</span>';
+        }
+        if (val === null || val === undefined || val === '') return '<span title="Belum ada faktur pembelian dengan stok tersisa">-</span>';
+        const money = 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(val) || 0);
+        const id = Number(opts && opts.productId);
+        if (!id) return esc(money);
+        return `<button type="button" onclick="event.stopPropagation();window.openModalFaktur&&window.openModalFaktur(${id})" onkeydown="if(event.key!=='Escape')event.stopPropagation()" class="font-bold text-emerald-700 underline decoration-dotted underline-offset-2 hover:text-emerald-900 cursor-pointer whitespace-nowrap" title="Lihat asal angka ini">${esc(money)}</button>`;
+    }
+
     async function promptUnlock() {
         if (!isProtected()) return true;
         if (typeof Swal === 'undefined') return false;
@@ -139,6 +153,7 @@
         isProtected,
         isUnlocked,
         renderCell,
+        renderFaktur,
         promptUnlock,
         lock,
         icons: { open: EYE_OPEN_SVG, off: EYE_OFF_SVG },

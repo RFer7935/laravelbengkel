@@ -111,6 +111,7 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(\App\Http\Middleware\EnsureRole::READ_STOK_ITEM)->prefix('api/warehouse')->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
+            Route::get('/products/{product}/harga-modal-faktur', [\App\Http\Controllers\Api\InvoiceCostController::class, 'productHistory']); // K204: terkunci sama seperti Harga Modal
             Route::get('/stock-documents',  [\App\Http\Controllers\StockDocumentController::class, 'index']);
             Route::get('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'show']);
         });
@@ -128,6 +129,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/dashboard-stats', [\App\Http\Controllers\WarehouseController::class, 'getDashboardStats']);
             Route::get('/stock-card',      [\App\Http\Controllers\WarehouseController::class, 'getStockCard'])->middleware('role:permission:lihat_kartu_stok'); // K100c
             Route::get('/receiving-detail/{receiving}', [\App\Http\Controllers\WarehouseController::class, 'getReceivingDetail']);
+            Route::post('/receiving-modal-preview', [\App\Http\Controllers\Api\InvoiceCostController::class, 'receivingPreview']); // K204: hanya hitung, tidak menyimpan
             Route::get('/product-warehouse-stock', [\App\Http\Controllers\WarehouseController::class, 'getProductWarehouseStock']);
             Route::get('/product-filters', [\App\Http\Controllers\WarehouseController::class, 'getProductFilters']);
             Route::get('/transfer-history', [\App\Http\Controllers\WarehouseController::class, 'getTransferHistory']);
