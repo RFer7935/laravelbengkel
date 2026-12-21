@@ -184,9 +184,9 @@ class RegresiBTampilanTest extends TestCase
         foreach (['prod-t1', 'prod-t2', 'prod-t3', 'prod-t4'] as $id) {
             $this->assertLessThan(strpos($blade, 'id="' . $id . '"'), $het, "HET harus sebelum $id");
         }
-        $this->assertMatchesRegularExpression('#<input type="number" id="pct-hpp" data-het-pct min="-1000" max="100" step="0.01"#', $blade);
+        $this->assertMatchesRegularExpression('#<input type="number" id="pct-hpp" data-het-pct step="any"#', $blade); // K207: tanpa min/max, tak memblokir Simpan
         foreach (['pct-t1', 'pct-t2'] as $id) {
-            $this->assertMatchesRegularExpression('#<input type="number" id="' . $id . '" data-het-pct min="-100" max="1000" step="0.01"#', $blade);
+            $this->assertMatchesRegularExpression('#<input type="number" id="' . $id . '" data-het-pct step="any"#', $blade);
         }
         $this->assertStringContainsString('% diskon HET', $blade);
         $this->assertStringContainsString('% di atas HET', $blade);
