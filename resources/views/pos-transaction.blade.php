@@ -909,6 +909,7 @@
 
     <!-- SweetAlert duplikasi item harus di atas modal Detail Produk (z-9990) -->
     <style>.swal-pos-top { z-index: 10000 !important; }</style>
+    @include('partials.modal-faktur') {{-- K208: popup Harga Modal Faktur --}}
     <!-- K96b: modal Detail / Riwayat / Kartu Stok produk (kasir tidak punya akses halaman gudang) -->
     <div id="pos-product-modal" class="fixed inset-0 z-[9990] hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this)closePosProductModal()">
         <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
@@ -1098,6 +1099,7 @@
                     buyPrice: 0, // dipakai hitungan lain; modal tampilan ada di `modal`
                     modal: (p.hpp !== undefined && p.hpp !== null && p.hpp !== '') ? (parseFloat(p.hpp) || 0) : null, // K74: Harga Modal asli (kasir berhak)
                     modalLocked: !!p.hpp_locked,
+                    modalFaktur: p.harga_modal_faktur, // K208: hanya dikirim server bila Harga Modal terbuka
                     t1: parseFloat(p.price_tier_1) || 0,
                     linkUrl: /^https?:\/\//i.test(p.link_url || '') ? p.link_url : '', // K137: link produk (sebelah Kartu Stok)
                     t2: parseFloat(p.price_tier_2) || 0,
@@ -2815,6 +2817,7 @@
                 || (!document.getElementById("receipt-modal").classList.contains("hidden"))
                 || (!document.getElementById("void-modal").classList.contains("hidden"))
                 || (!document.getElementById("pos-product-modal").classList.contains("hidden"))
+                || (!document.getElementById("mf-modal").classList.contains("hidden"))
                 || (!document.getElementById("sale-preview-modal").classList.contains("hidden"))
                 || (!document.getElementById("pending-pay-modal").classList.contains("hidden"))
                 || (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains("swal2-toast")); // R4: dialog SweetAlert terbuka (toast tidak dihitung)
@@ -2995,6 +2998,9 @@
             }
         }
 
+        function catalogFakturLine(p) { // K208
+            return window.HppAccess ? `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal Faktur</span> ${window.HppAccess.renderFaktur(p.modalFaktur, { locked: Boolean(p.modalLocked), productId: p.id })}</div>` : '';
+        }
         function catalogModalLine(p, numFn) {
             if (window.HppAccess && window.HppAccess.isProtected()) {
                 return `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal</span> ${window.HppAccess.renderCell(p.modal, { compact: true, locked: Boolean(p.modalLocked) })}</div>`;
@@ -3042,7 +3048,7 @@
                     </td>
                     <td class="px-2 py-2 align-top"><div class="flex flex-col items-start gap-1">${chips}</div></td>
                     <td class="px-2 py-2 text-right align-top">
-                        ${catalogModalLine(p, num)}${price('HET', p.hetPrice, '')}${price('Jual', p.t1, 'font-bold text-emerald-700')}
+                        ${catalogModalLine(p, num)}${catalogFakturLine(p)}${price('HET', p.hetPrice, '')}${price('Jual', p.t1, 'font-bold text-emerald-700')}
                     </td>
                     <td class="px-1 py-1 align-top">${catalogActionsHtml(p, 'flex flex-col items-start')}</td>
                 </tr>`;
@@ -3166,6 +3172,7 @@
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
                         ${ppmRow('Stok Minimum', p.noStock ? '-' : escHtml(p.min || 0))}
                         ${(window.HppAccess && window.HppAccess.isProtected()) ? ppmRow('Harga Modal', window.HppAccess.renderCell(p.modal, { locked: Boolean(p.modalLocked) })) : (p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : '')}
+                        ${window.HppAccess && (window.HppAccess.isProtected() || p.modalFaktur !== undefined) ? ppmRow('Harga Modal Faktur', window.HppAccess.renderFaktur(p.modalFaktur, { locked: Boolean(p.modalLocked), productId: p.id })) : ''}
                         ${p.hetPrice !== null && p.hetPrice !== undefined ? ppmRow('HET', rpPlain(p.hetPrice)) : ''}
                         ${tiers}
                     </div>
@@ -3395,7 +3402,7 @@
             return renderProductSummary({
                 imgHtml: `<img src="${escHtml(imgUrl)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="${escHtml(p.name)}" class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0">`,
                 name: p.name, sku: p.sku, category: p.category, brand: p.brand, brandImage: p.brandImage, barcode: p.barcode,
-                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, modalLocked: Boolean(p.modalLocked), price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
+                barcodeExtra: (p.barcodesList || []).length - 1, het: p.hetPrice, modal: p.modal, modalLocked: Boolean(p.modalLocked), showModalFaktur: true, modalFaktur: p.modalFaktur, productId: p.id, price: p.t1, stockLine, chips, isService: p.isService, isNonInventory: p.isNonInv,
                 specification: p.specification, aliases: p.alias ? p.alias.split(',').map(s => s.trim()).filter(Boolean) : [], showSpecMeta: true,
             }) + catalogActionsHtml(p, 'flex gap-2 mt-3 pt-3 border-t border-slate-50');
         }
@@ -4774,7 +4781,7 @@
             // K96f: Esc menutup HANYA satu modal teratas (paling atas lebih dulu: z-index tertinggi); dialog SweetAlert menangani Esc-nya sendiri.
             if (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return false;
             // K129: modal terbuka dengan z-index tertinggi ditutup lebih dulu (seri sama = yang lebih akhir di DOM); tepat satu per Esc.
-            const m = [['pos-product-modal', closePosProductModal], ['sale-preview-modal', closeSalePreview], ['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal],
+            const m = [['mf-modal', () => closeModalFaktur()], ['pos-product-modal', closePosProductModal], ['sale-preview-modal', closeSalePreview], ['split-modal', closeSplitPayment], ['receipt-modal', closeReceiptModal],
                 ['pending-pay-modal', () => document.getElementById('pending-pay-modal').classList.add('hidden')], ['void-modal', closeVoidModal], ['return-modal', closeReturnModal]]
                 .map(([id, fn]) => ({ el: document.getElementById(id), fn }))
                 .filter(x => x.el && !x.el.classList.contains('hidden'));

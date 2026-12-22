@@ -798,12 +798,17 @@ class ProductController extends Controller
             ->groupBy('product_id');
         $myWarehouse = $request?->user()?->warehouse_id;
         $compQty = $this->componentQtyMap($products);
+        // K208: Harga Modal Faktur ikut buka-tutup Harga Modal; satu hitungan untuk seluruh halaman.
+        $faktur = Product::hppRevealedTo($request?->user()) ? app(\App\Services\InvoiceCostService::class)->activeCosts($products->pluck('id')->all()) : null;
 
-        return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse, $compQty) {
+        return $products->map(function ($product) use ($request, $warehouses, $qtyMap, $myWarehouse, $compQty, $faktur) {
             // K99b: daftar tidak memakai rincian stok per gudang/satuan (stock_by_warehouse sudah ada); accessor-nya
             // mahal (~6 ms/produk) dan hanya dibutuhkan endpoint detail.
             $product->makeHidden('stock_breakdown');
             $data = $this->safeProduct($product, $request);
+            if ($faktur !== null) {
+                $data['harga_modal_faktur'] = $faktur[$product->id] ?? null;
+            }
             $rows = $qtyMap->get($product->id, collect());
             $data['het_price'] = $product->het_price !== null ? (float) $product->het_price : null;
             $data['sale_units'] = $product->saleUnits(); // K96b: pemilih satuan keranjang kasir

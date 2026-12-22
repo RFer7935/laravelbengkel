@@ -18,7 +18,7 @@ class InvoiceCostController extends Controller
             return response()->json(['message' => 'Harga Modal terkunci. Masukkan password admin untuk melihatnya.', 'hpp_locked' => true], 403);
         }
 
-        return response()->json($svc->productHistory($product->id));
+        return response()->json($svc->productHistory($product->id) + ['name' => $product->name]);
     }
 
     /** Pratinjau live: rumus yang sama dengan penyimpanan; baris dikirim sebagai total (setelah potongan item) + pcs. */

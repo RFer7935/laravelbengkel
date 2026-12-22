@@ -114,9 +114,12 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(\App\Http\Middleware\EnsureRole::READ_STOK_ITEM)->prefix('api/warehouse')->group(function () {
             Route::get('/products',        [\App\Http\Controllers\WarehouseController::class, 'getProducts']);
             Route::get('/search-products', [\App\Http\Controllers\WarehouseController::class, 'searchProducts']);
-            Route::get('/products/{product}/harga-modal-faktur', [\App\Http\Controllers\Api\InvoiceCostController::class, 'productHistory']); // K204: terkunci sama seperti Harga Modal
             Route::get('/stock-documents',  [\App\Http\Controllers\StockDocumentController::class, 'index']);
             Route::get('/stock-documents/{stockDocument}', [\App\Http\Controllers\StockDocumentController::class, 'show']);
+        });
+        // K208: popup Harga Modal Faktur juga dibuka dari kasir (module_produk); isinya dikunci di controller seperti Harga Modal.
+        Route::middleware(str_replace('role:', 'role:permission:module_produk,', \App\Http\Middleware\EnsureRole::READ_STOK_ITEM))->prefix('api/warehouse')->group(function () {
+            Route::get('/products/{product}/harga-modal-faktur', [\App\Http\Controllers\Api\InvoiceCostController::class, 'productHistory']); // K204: terkunci sama seperti Harga Modal
         });
         Route::middleware(\App\Http\Middleware\EnsureRole::READ_GUDANG)->prefix('api/warehouse')->group(function () {
             Route::get('/suppliers',       [\App\Http\Controllers\WarehouseController::class, 'getSuppliers']);
