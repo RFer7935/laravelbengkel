@@ -8,6 +8,7 @@ return [
         'items' => [
             'Harga Modal Faktur (K208): sekarang tampil juga di Data Master dan layar kasir, ikut buka-tutup password Harga Modal. Klik angkanya untuk melihat riwayat faktur dan cara hitungnya.',
             'Harga Modal Faktur (K208): angka yang tampil kini harga modal tertinggi di antara faktur yang stoknya masih ada.',
+            'Excel Data Master (K209): ada kolom baru PANTAU STOK (Ya/Tidak) di ekspor dan template, dan bisa diubah lewat impor. File lama tanpa kolom ini tetap bisa diimpor dan pengaturan produk tidak berubah.',
         ],
     ],
     [
