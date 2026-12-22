@@ -123,6 +123,29 @@ class InvoiceCostService
     }
 
     /**
+     * K210: urutan potong stok lapisan faktur di antara $batchIds: modal per pcs tertinggi dulu, seri = yang tertua
+     * (sama dengan activeLayer). Batch tanpa faktur / modal tak terhitung tidak ikut. Sisa stok tidak disaring:
+     * pemanggil (FifoStockService) sudah memilih batchnya, termasuk yang 0 saat simulasi ubah bon.
+     *
+     * @return array<int, float> batch_id => modal, sudah berurutan
+     */
+    public function modalByBatch(int $productId, array $batchIds): array
+    {
+        $layers = $this->layers([$productId], false, $batchIds);
+        $ctx = $this->context($layers);
+        $out = [];
+        foreach ($layers as $l) {
+            $modal = $this->layerRow($l, $ctx)['modal'] ?? null;
+            if ($modal !== null) {
+                $out[$l['batch_id']] = $modal;
+            }
+        }
+        arsort($out); // stabil: modal sama tetap urut tertua
+
+        return $out;
+    }
+
+    /**
      * Riwayat + perhitungan satu produk untuk popup.
      * layers = lapisan faktur (yang masih ada stok dulu, lalu paling baru yang habis); calculation = langkah hitung lapisan aktif.
      */
@@ -197,12 +220,13 @@ class InvoiceCostService
      *
      * @return Collection<int, array>
      */
-    private function layers(array $productIds, bool $withExhausted): Collection
+    private function layers(array $productIds, bool $withExhausted, ?array $onlyIds = null): Collection
     {
         $cols = ['id', 'product_id', 'warehouse_id', 'entity_id', 'receiving_id', 'batch_code', 'quantity_received', 'quantity_remaining', 'received_at'];
         $mine = StockBatch::whereIn('product_id', $productIds)
             ->where(fn ($q) => $q->whereNotNull('receiving_id')->orWhere('batch_code', 'like', 'TRF-%'))
-            ->when(! $withExhausted, fn ($q) => $q->where('quantity_remaining', '>', 0))
+            ->when($onlyIds !== null, fn ($q) => $q->whereIn('id', $onlyIds))
+            ->when($onlyIds === null && ! $withExhausted, fn ($q) => $q->where('quantity_remaining', '>', 0))
             ->get($cols);
 
         // Telusuri rantai pindah gudang: ambil batch sumbernya (maks MAX_HOPS tingkat).
