@@ -1665,6 +1665,7 @@
         async function saveEditedSale() {
             if (!isEditingSale()) return;
             if (cart.length === 0) { showToast('Bon harus berisi minimal satu barang. Untuk membatalkan bon pakai Void.'); return; }
+            await ensurePkpFresh(); // K211: total & PPN di dialog = yang disimpan; pratinjau gagal tidak menghalangi simpan
             const total = hitungTotal().recTotal;
             const rp = 'Rp' + Math.round(total).toLocaleString('id-ID');
             const ok = await Swal.fire({
@@ -1769,7 +1770,7 @@
 
                     tbody.innerHTML = sales.map(s => {
                         const keterangan = [s.order_label, s.plate_number].filter(Boolean).join(' · ') || s.notes || '-';
-                        const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : 'Non';
+                        const ppn = (s.tax_mode && s.tax_mode !== 'none' && parseFloat(s.tax_amount || 0) > 0) ? formatRp(s.tax_amount) : (s.ppn_included ? 'Include' : 'Non'); // K211
                         return `
                         <tr class="border-b border-slate-50 hover:bg-slate-50/50" data-sale-id="${s.id}" data-id="${s.id}">
                             <td class="py-3 pr-3 font-bold text-slate-800 min-w-[14rem] max-w-md">${esc(s.invoice_number || s.id)}${s.has_returns ? ' <span class="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Ada retur</span>' : ''}${(s.return_notes || []).map(n => `<span class="block text-[10px] font-semibold text-amber-700 whitespace-normal break-words leading-snug mt-0.5">${esc(n.text)}</span>`).join('')}</td>
@@ -2228,7 +2229,7 @@
                 <table data-readonly-table="Tabel di dalam struk cetak (window popup terpisah via window.open/document.write), bukan bagian DOM halaman utama -- tidak pernah diklik user.">
                     <tr><td>Subtotal</td><td class="text-right">${document.getElementById('rec-subtotal').innerText}</td></tr>
                     <tr><td>${document.getElementById('rec-discount-label').innerText}</td><td class="text-right">${document.getElementById('rec-discount').innerText}</td></tr>
-                    ${document.getElementById('rec-tax-row').classList.contains('hidden') ? '' : `<tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>`}
+                    ${document.getElementById('rec-tax-row').classList.contains('hidden') ? '' : (document.getElementById('rec-tax').innerText ? `<tr><td>${document.getElementById('rec-tax-label').innerText}</td><td class="text-right">${document.getElementById('rec-tax').innerText}</td></tr>` : `<tr><td colspan="2">${document.getElementById('rec-tax-label').innerText}</td></tr>`)}
                     ${window.posServiceFee > 0 ? `<tr><td>Biaya Jasa (${window.posServiceName || 'Pasang'})</td><td class="text-right">${document.getElementById('rec-service').innerText}</td></tr>` : ''}
                     <tr class="font-bold"><td>TOTAL</td><td class="text-right">${document.getElementById('rec-total').innerText}</td></tr>
                     ${payMethodRowsHtml(splitPaymentAmounts, document.getElementById('rec-payment-method').innerText)}
@@ -2308,6 +2309,7 @@
                     <tr><td>Subtotal</td><td style="text-align:right">${formatRp(sale.subtotal || 0)}</td></tr>
                     ${sale.discount_amount > 0 ? `<tr><td>Diskon</td><td style="text-align:right">-${formatRp(sale.discount_amount)}</td></tr>` : ''}
                     ${Number(sale.tax_amount) > 0 ? `<tr><td>${ppnLabel(sale.tax_mode, sale.tax_rate)}</td><td style="text-align:right">${formatRp(sale.tax_amount)}</td></tr>` : ''}
+                    ${sale.ppn_included ? '<tr><td colspan="2">Harga sudah termasuk PPN</td></tr>' : ''}
                     <tr style="font-weight:bold"><td>TOTAL</td><td style="text-align:right">${formatRp(sale.grand_total || 0)}</td></tr>
                     ${sale.service_fee > 0 ? `<tr><td>Biaya Jasa (${sale.service_name || 'Pasang'})</td><td style="text-align:right">${formatRp(sale.service_fee)}</td></tr>` : ''}
                     ${payMethodRowsHtml(sale.split_payments, PAY_LABELS[sale.payment_method] || sale.payment_method || '-')}
@@ -3941,16 +3943,20 @@
         // Helper function to calculate all totals from cart
         // Returns object with subtotal, discountAmt, taxAmt, grandTotal, recTotal
         function pkpSig() {
-            return JSON.stringify(cart.map(i => [i.product.id, i.qty, cartFactor(i) > 1 ? i.unitId : 0]));
+            return JSON.stringify([isEditingSale() ? editSale.id : 0, cart.map(i => [i.product.id, i.qty, cartFactor(i) > 1 ? i.unitId : 0])]);
         }
-        function pkpFresh() { return !pkpAll && !isEditingSale() && cart.length > 0 && pkpPrev.sig === pkpSig(); }
+        // K211: bon Include tanpa PPN padahal ada baris kena pajak = entitas non-PKP (cermin Sale::priceIncludesPpn).
+        function ppnIncludedCart(tax) {
+            return taxMode === 'include' && tax === 0 && (cart.some(lineTaxable) || (window.posServiceTaxable !== false && window.posServiceFee > 0));
+        }
+        function pkpFresh() { return !pkpAll && cart.length > 0 && pkpPrev.sig === pkpSig(); }
         async function fetchPkpPreview() {
             const sig = pkpSig();
             try {
                 const r = await fetch('/api/sales/pkp-preview', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-                    body: JSON.stringify({ items: cart.map(i => ({ product_id: i.product.id, quantity: i.qty, ...(cartFactor(i) > 1 ? { unit_id: i.unitId } : {}) })) }),
+                    body: JSON.stringify({ ...(isEditingSale() ? { sale_id: editSale.id } : {}), items: cart.map(i => ({ product_id: i.product.id, quantity: i.qty, ...(cartFactor(i) > 1 ? { unit_id: i.unitId } : {}) })) }),
                 });
                 if (!r.ok) return;
                 const j = await r.json();
@@ -3961,12 +3967,12 @@
         }
         // Dipanggil dari updateTotals: debounce 350 ms; tak ada permintaan bila semua entitas PKP.
         function schedulePkpPreview() {
-            if (pkpAll || !cart.length || isEditingSale() || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
+            if (pkpAll || !cart.length || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
             clearTimeout(pkpTimer);
             pkpTimer = setTimeout(fetchPkpPreview, 350);
         }
         async function ensurePkpFresh() {
-            if (pkpAll || !cart.length || isEditingSale() || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
+            if (pkpAll || !cart.length || cart.some(i => !(i.qty > 0)) || pkpPrev.sig === pkpSig()) return;
             clearTimeout(pkpTimer);
             await fetchPkpPreview();
         }
@@ -4042,10 +4048,11 @@
             const txRow = document.getElementById("pos-service-taxable-row");
             if (txRow) txRow.style.display = (cart.some(i => i.product.isService) || window.posServiceFee > 0) ? 'flex' : 'none';
             document.getElementById("cart-subtotal").innerText = formatRp(subtotal);
-            document.getElementById("cart-tax").innerText = formatRp(taxAmt + serviceTax);
+            const included = ppnIncludedCart(taxAmt + serviceTax);
+            document.getElementById("cart-tax").innerText = included ? '' : formatRp(taxAmt + serviceTax);
             const taxHint = document.getElementById("cart-tax-hint");
             if (taxHint) {
-                const zeroTax = taxMode !== 'none' && cart.length > 0 && taxAmt + serviceTax === 0 && subtotal > 0;
+                const zeroTax = !included && taxMode !== 'none' && cart.length > 0 && taxAmt + serviceTax === 0 && subtotal > 0;
                 taxHint.innerText = zeroTax ? 'PPN Rp0: barang di keranjang bebas PPN atau milik entitas non-PKP (tidak dipungut PPN).' : '';
                 taxHint.classList.toggle('hidden', !zeroTax);
             }
@@ -4057,7 +4064,7 @@
                 document.getElementById("cart-service-row").classList.add("hidden");
             }
             const taxLabel = document.getElementById("cart-tax-label");
-            if (taxLabel) taxLabel.innerText = taxLabelText();
+            if (taxLabel) taxLabel.innerText = included ? 'Harga sudah termasuk PPN' : taxLabelText();
             document.getElementById("cart-total").innerText = formatRp(recTotal);
             const topTotal = document.getElementById("pos-topbar-total");
             if (topTotal) topTotal.innerText = formatRp(recTotal);
@@ -4176,9 +4183,10 @@
             document.getElementById("rec-subtotal").innerText = formatRp(subtotal);
             document.getElementById("rec-discount-label").innerText = discount_type === 'percentage' ? `Diskon (${globalDiscountPct}%):` : `Diskon (Rp):`;
             document.getElementById("rec-discount").innerText = `-${formatRp(discountAmt)}`;
-            document.getElementById("rec-tax-label").innerText = taxLabelText();
-            document.getElementById("rec-tax").innerText = formatRp(taxAmt + serviceTax);
-            document.getElementById("rec-tax-row").classList.toggle('hidden', !(taxAmt + serviceTax > 0)); // K92i D4: bon tanpa PPN tidak menampilkan baris Pajak
+            const included = ppnIncludedCart(taxAmt + serviceTax); // K211
+            document.getElementById("rec-tax-label").innerText = included ? 'Harga sudah termasuk PPN' : taxLabelText();
+            document.getElementById("rec-tax").innerText = included ? '' : formatRp(taxAmt + serviceTax);
+            document.getElementById("rec-tax-row").classList.toggle('hidden', !(included || taxAmt + serviceTax > 0)); // K92i D4: bon tanpa PPN tidak menampilkan baris Pajak
             if (window.posServiceFee && window.posServiceFee > 0) {
                 document.getElementById("rec-service-row").classList.remove("hidden");
                 document.getElementById("rec-service-label").innerText = "Biaya Jasa (" + (window.posServiceName || "") + "):";

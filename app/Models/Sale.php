@@ -152,6 +152,16 @@ class Sale extends Model
         return null;
     }
 
+    /**
+     * K211: bon Include tanpa nominal PPN (entitas non-PKP) padahal ada baris yang tidak bebas PPN = harga sudah termasuk PPN.
+     * sale_items.tax_rate = 0 untuk baris bebas PPN / jasa dengan saklar PPN mati, jadi tak perlu memuat produk.
+     */
+    public function priceIncludesPpn(): bool
+    {
+        return $this->tax_mode === 'include' && (float) $this->tax_amount <= 0
+            && ($this->items->contains(fn ($i) => (float) $i->tax_rate > 0) || ($this->service_taxable && (float) $this->service_fee > 0));
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class)->withDefault([

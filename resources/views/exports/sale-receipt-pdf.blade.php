@@ -97,7 +97,7 @@
     <table class="plain">
         <tr><td>Subtotal</td><td class="r">{{ $rp($sale->subtotal) }}</td></tr>
         @if ($sale->discount_amount > 0)<tr><td>Diskon</td><td class="r">-{{ $rp($sale->discount_amount) }}</td></tr>@endif
-        @if ((float) $sale->tax_amount > 0)<tr><td>{{ ['include' => 'PPN Include', 'exclude' => 'PPN Exclude'][$sale->tax_mode] ?? 'PPN' }} ({{ (float) ($sale->tax_rate ?: 11) }}%):</td><td class="r">{{ $rp($sale->tax_amount) }}</td></tr>@endif
+        @if ((float) $sale->tax_amount > 0)<tr><td>{{ ['include' => 'PPN Include', 'exclude' => 'PPN Exclude'][$sale->tax_mode] ?? 'PPN' }} ({{ (float) ($sale->tax_rate ?: 11) }}%):</td><td class="r">{{ $rp($sale->tax_amount) }}</td></tr>@elseif ($sale->priceIncludesPpn())<tr><td colspan="2">Harga sudah termasuk PPN</td></tr>@endif
         <tr><td><b>TOTAL</b></td><td class="r"><b>{{ $rp($sale->grand_total) }}</b></td></tr>
         @if ($sale->service_fee > 0)<tr><td>Biaya Jasa ({{ $sale->service_name ?: 'Pasang' }})</td><td class="r">{{ $rp($sale->service_fee) }}</td></tr>@endif
         @if ($splits->count() >= 2)
