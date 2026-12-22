@@ -416,7 +416,7 @@
                                     @endif
                                 </div>
                                 @if($canEditHpp)
-                                    <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct min="-1000" max="100" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
+                                    <div class="mt-2 flex items-center gap-1"><input type="number" id="pct-hpp" data-het-pct step="any" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% diskon HET</span></div>
                                 @else
                                     <p class="mt-1 text-[11px] text-slate-400">Hanya admin yang dapat mengubah harga modal</p>
                                 @endif
@@ -448,22 +448,22 @@
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[1]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t1" placeholder="Contoh: 165.000" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t1" data-het-pct step="any" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[2]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[2]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t2" placeholder="Contoh: 155.000" @if($PT[2]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t2" data-het-pct step="any" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[3]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[3]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t3" placeholder="Contoh: 145.000" @if($PT[3]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t3" data-het-pct step="any" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div @unless($PT[4]['active']) class="hidden" @endunless>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{{ $PT[4]['label'] }} (Rp)</label>
                                     <input type="number" data-rupiah id="prod-t4" placeholder="Contoh: 135.000" @if($PT[4]['active']) required @endif class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600">
-                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct min="-100" max="1000" step="0.01" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
+                                    <div class="mt-1 flex items-center gap-1"><input type="number" id="pct-t4" data-het-pct step="any" placeholder="%" disabled class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600 disabled:bg-slate-100"><span class="text-[10px] text-slate-400">% di atas HET</span></div>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Produk (opsional)</label>
@@ -3272,11 +3272,12 @@
         }
         function priceFromHetPct(het, v, mode = 'discount') {
             if (!(het > 0) || !isFinite(v)) return null;
+            // K207: tanpa batas atas % (harga 10.000 vs HET 600 = 1566,67%); hanya tolak % yang membuat harga negatif.
             if (mode === 'markup') {
-                if (v < -100 || v > 1000) return null;
+                if (v < -100) return null;
                 return Math.round(het * (1 + v / 100));
             }
-            if (v < -1000 || v > 100) return null;
+            if (v > 100) return null;
             return Math.round(het * (1 - v / 100));
         }
         // harga -> % dari HET (dua desimal); dipakai saat form dibuka/diisi agar harga tersimpan TIDAK dihitung ulang.
