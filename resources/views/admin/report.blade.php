@@ -166,6 +166,7 @@
                 <div class="shrink-0 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-slate-100 flex justify-between items-center">
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rekap Pembelian per Supplier</h3>
+                        <a href="{{ route('admin.purchase-report', ['tab' => 'supplier']) }}" class="ml-auto mr-3 text-[11px] font-bold text-emerald-700 hover:underline">Laporan lengkap</a>
                         <button type="button" onclick="loadPurchaseSummary()"
                             class="px-3 py-1.5 max-sm:py-2.5 max-lg:min-h-8 rounded-lg text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">
                             Refresh
