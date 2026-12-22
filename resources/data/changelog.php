@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.48',
+        'date' => '2026-12-22',
+        'items' => [
+            'Laporan Pembelian (K206): menu baru dengan tab Detail, Harian, Rekap per Entitas, dan Rekap per Supplier. Bisa disaring per periode, nomor transaksi, supplier, gudang, entitas, dan hanya yang kena pajak, lalu diekspor ke Excel atau PDF.',
+            'Stok keluar (K210): penjualan, item keluar, dan pindah gudang sekarang memotong dulu stok faktur dengan Harga Modal Faktur yang aktif (tertinggi), lalu tertinggi berikutnya. Aturan Saldo Awal tidak berubah dan bon lama tidak ikut berubah.',
+            'PPN di bon (K211): untuk toko Non-PKP, bon Include menampilkan "Include" di riwayat dan tulisan "Harga sudah termasuk PPN" di preview, nota cetak, dan PDF. Layar Ubah Bon tidak lagi menampilkan nominal PPN yang tidak tersimpan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.47',
         'date' => '2026-12-22',
         'items' => [
