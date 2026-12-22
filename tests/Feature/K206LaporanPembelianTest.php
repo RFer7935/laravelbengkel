@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Entity;
 use App\Models\GoodsReceiving;
 use App\Models\GoodsReceivingItem;
@@ -41,7 +42,7 @@ class K206LaporanPembelianTest extends TestCase
         $this->s2 = Supplier::create(['name' => 'Supplier Dua']);
         [$this->e1, $this->e2] = Entity::where('kind', 'owner')->orderBy('id')->take(2)->get()->all();
         $this->unit = Unit::firstOrCreate(['name' => 'Pcs'], ['abbreviation' => 'pcs']);
-        $this->product = Product::create(['name' => 'Oli Mesin', 'sku' => 'OLI-1', 'base_unit_id' => $this->unit->id, 'price_tier_1' => 50000, 'is_tax_exempt' => false, 'product_type' => 'product']);
+        $this->product = Product::create(['name' => 'Oli Mesin', 'sku' => 'OLI-1', 'category_id' => Category::firstOrCreate(['name' => 'Oli'])->id, 'base_unit_id' => $this->unit->id, 'price_tier_1' => 50000, 'is_tax_exempt' => false, 'product_type' => 'product']);
         ProductBarcode::create(['product_id' => $this->product->id, 'barcode' => '8991234567890']);
     }
 
