@@ -257,6 +257,10 @@ Route::get('/cashier/receivables', function () {
             return view('admin.report');
         })->name('admin.report');
 
+        // K206: Laporan Pembelian (layar, Excel, PDF); izin sama dengan halaman Laporan.
+        Route::get('/admin/laporan-pembelian', [\App\Http\Controllers\PurchaseReportController::class, 'index'])->name('admin.purchase-report');
+        Route::get('/admin/laporan-pembelian/export', [\App\Http\Controllers\PurchaseReportController::class, 'export'])->name('admin.purchase-report.export');
+
         Route::get('/admin/entity-report', function () {
             return view('admin.entity-report');
         })->name('admin.entity-report');
