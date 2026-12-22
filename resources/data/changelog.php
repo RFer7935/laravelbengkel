@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.46',
+        'date' => '2026-12-22',
+        'items' => [
+            'Form produk (K207): produk dengan harga jual jauh di atas HET (lebih dari 1000%) sekarang bisa disimpan. Kolom bantu persen terhadap HET tidak lagi menghalangi tombol Simpan, termasuk di tingkat harga yang tersembunyi.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.45',
         'date' => '2026-12-21',
         'items' => [
