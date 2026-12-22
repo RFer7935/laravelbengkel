@@ -100,8 +100,8 @@ class InvoiceCostService
     }
 
     /**
-     * Harga Modal Faktur beberapa produk sekaligus: modal per pcs lapisan faktur TERTUA (tanggal faktur, lalu id batch)
-     * yang stoknya masih ada. null = tidak ada (belum pernah difaktur, hanya Saldo Awal / Item Masuk, atau lapisan faktur habis).
+     * Harga Modal Faktur beberapa produk sekaligus: modal per pcs TERTINGGI (K208) di antara
+     * lapisan faktur yang stoknya masih ada. null = tidak ada (belum pernah difaktur, hanya Saldo Awal / Item Masuk, atau lapisan faktur habis).
      *
      * @return array<int, float|null>
      */
@@ -113,10 +113,10 @@ class InvoiceCostService
             return $out;
         }
 
-        $first = $this->layers($productIds, false)->groupBy('product_id')->map(fn ($g) => $g->first());
-        $ctx = $this->context($first->values());
-        foreach ($first as $pid => $layer) {
-            $out[$pid] = $this->layerRow($layer, $ctx)['modal'] ?? null;
+        $layers = $this->layers($productIds, false);
+        $ctx = $this->context($layers);
+        foreach ($layers->groupBy('product_id') as $pid => $group) {
+            $out[$pid] = $this->layerRow($this->activeLayer($group, $ctx), $ctx)['modal'] ?? null;
         }
 
         return $out;
@@ -130,7 +130,7 @@ class InvoiceCostService
     {
         $layers = $this->layers([$productId], true);
         $ctx = $this->context($layers);
-        $active = $layers->first(fn ($l) => $l['qty_left'] > 0);
+        $active = $this->activeLayer($layers, $ctx);
         $warehouses = \App\Models\Warehouse::whereIn('id', $layers->pluck('warehouse_id')->filter()->unique())->pluck('name', 'id');
 
         $rows = $layers->map(function ($l) use ($ctx, $active, $warehouses) {
@@ -160,6 +160,25 @@ class InvoiceCostService
     }
 
     // ───────────────────────── internal ─────────────────────────
+
+    /** K208: lapisan aktif = modal per pcs tertinggi di antara yang masih ada stok; seri = yang tertua ($layers sudah urut tertua). */
+    private function activeLayer(Collection $layers, array $ctx): ?array
+    {
+        $best = null;
+        $bestModal = -INF;
+        foreach ($layers as $l) {
+            if ($l['qty_left'] <= 0) {
+                continue;
+            }
+            $modal = $this->layerRow($l, $ctx)['modal'] ?? null;
+            if ($best === null || ($modal !== null && $modal > $bestModal)) {
+                $best = $l;
+                $bestModal = $modal ?? -INF;
+            }
+        }
+
+        return $best;
+    }
 
     private function pcs(GoodsReceivingItem $it): float
     {

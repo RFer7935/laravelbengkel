@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Entity;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\StockBatch;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * K208: Harga Modal Faktur tampil di Data Master dan kasir (ikut buka-tutup Harga Modal).
+ * K208: Harga Modal Faktur tampil di Data Master dan kasir (ikut buka-tutup Harga Modal), angkanya = modal faktur tertinggi yang stoknya masih ada.
  */
 class K208ModalFakturMasterKasirTest extends TestCase
 {
@@ -105,6 +106,29 @@ class K208ModalFakturMasterKasirTest extends TestCase
         $this->actingAs(User::factory()->create(['role_id' => Role::where('name', 'pegawai')->first()->id, 'is_active' => true]));
         $this->assertStringNotContainsString('harga_modal_faktur', $this->getJson('/api/products?per_page=50')->getContent());
         $this->getJson($popup)->assertForbidden();
+    }
+
+    public function test_highest_in_stock_invoice_cost_wins_and_opening_stock_is_ignored(): void
+    {
+        // Contoh Ko: 10/12 modal 51.745 sisa 16, 17/12 modal 47.200 sisa 9; juga tanggal ditukar.
+        foreach ([['2026-12-10', '2026-12-17'], ['2026-12-17', '2026-12-10']] as $i => [$dHigh, $dLow]) {
+            $p = $this->product("Kasus $i", "SKU-K$i");
+            $this->bon($p, 16, 51745, $dHigh);
+            $this->bon($p, 9, 47200, $dLow);
+            StockBatch::create([ // Saldo Awal lebih mahal: tetap tidak ikut
+                'product_id' => $p->id, 'entity_id' => Entity::opening()->id, 'warehouse_id' => $this->wh->id, 'purchase_price' => 90000,
+                'unit_cost' => 90000, 'quantity_received' => 5, 'quantity_remaining' => 5, 'unit_id' => $this->pcs->id, 'received_at' => now(),
+            ]);
+            $svc = app(InvoiceCostService::class);
+            $this->assertSame(51745.0, $svc->activeCosts([$p->id])[$p->id]);
+            $h = $svc->productHistory($p->id);
+            $this->assertEquals(51745, $h['cost']);
+            $this->assertEquals([51745], collect($h['layers'])->where('active', true)->pluck('modal')->values()->all());
+            $this->assertEquals(51745, collect($h['calculation']['steps'])->last()['value']);
+
+            StockBatch::where('product_id', $p->id)->where('unit_cost', 51745)->update(['quantity_remaining' => 0]);
+            $this->assertSame(47200.0, $svc->activeCosts([$p->id])[$p->id]);
+        }
     }
 
     public function test_query_count_does_not_grow_with_the_number_of_products(): void

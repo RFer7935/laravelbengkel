@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * K204: "Harga Modal Faktur" = modal per pcs dari faktur pembelian saja (lapisan faktur tertua yang masih ada stok),
+ * K204: "Harga Modal Faktur" = modal per pcs dari faktur pembelian saja (tertinggi di antara lapisan faktur yang masih ada stok, K208),
  * ikut buka-tutup Harga Modal; kolom Modal / pcs di form + Detail Bon; cari faktur lewat nama produk / barcode.
  */
 class K204HargaModalFakturTest extends TestCase
@@ -132,17 +132,17 @@ class K204HargaModalFakturTest extends TestCase
         $this->assertSame(10000.0, $this->cost());
     }
 
-    public function test_oldest_invoice_date_wins_then_next_layer_when_sold_out_then_null(): void
+    public function test_highest_cost_wins_then_next_layer_when_sold_out_then_null(): void
     {
         $newer = $this->bon([['quantity' => 5, 'purchase_price' => 12000]], ['received_date' => '2026-12-05']);
         $older = $this->bon([['quantity' => 5, 'purchase_price' => 10000]], ['received_date' => '2026-12-01']); // id lebih besar, tanggal faktur lebih lama
 
-        $this->assertSame(10000.0, $this->cost()); // tertua menurut tanggal faktur, bukan id
-
-        $this->batches($older)->first()->update(['quantity_remaining' => 0]);
-        $this->assertSame(12000.0, $this->cost());
+        $this->assertSame(12000.0, $this->cost()); // K208: modal tertinggi
 
         $this->batches($newer)->first()->update(['quantity_remaining' => 0]);
+        $this->assertSame(10000.0, $this->cost());
+
+        $this->batches($older)->first()->update(['quantity_remaining' => 0]);
         $this->assertNull($this->cost()); // semua habis: bukan faktur lama yang sudah habis
     }
 
@@ -152,10 +152,10 @@ class K204HargaModalFakturTest extends TestCase
             ['quantity' => 5, 'purchase_price' => 10000],
             ['quantity' => 5, 'purchase_price' => 20000],
         ]);
-        $this->assertSame(10000.0, $this->cost());
-
-        $this->batches($id)->first()->update(['quantity_remaining' => 0]);
         $this->assertSame(20000.0, $this->cost());
+
+        $this->batches($id)->last()->update(['quantity_remaining' => 0]);
+        $this->assertSame(10000.0, $this->cost());
     }
 
     public function test_transferred_invoice_stock_keeps_its_invoice_layer(): void
@@ -332,10 +332,10 @@ class K204HargaModalFakturTest extends TestCase
         $this->bon([['quantity' => 6, 'purchase_price' => 12000]], ['received_date' => '2026-12-05', 'no_faktur' => 'FK-B']);
 
         $d = $this->actingAs($this->admin)->getJson("/api/warehouse/products/{$this->p->id}/harga-modal-faktur")->assertOk()->json();
-        $this->assertEquals(10000, $d['cost']);
+        $this->assertEquals(12000, $d['cost']);
         $this->assertCount(2, $d['layers']);
-        $this->assertTrue($d['layers'][0]['active']);
-        $this->assertFalse($d['layers'][1]['active']);
+        $this->assertFalse($d['layers'][0]['active']);
+        $this->assertTrue($d['layers'][1]['active']);
         $this->assertSame('FK-A', $d['layers'][0]['no_faktur']);
         $this->assertSame('01/12/2026', $d['layers'][0]['received_date']);
         $this->assertSame('Supplier Satu', $d['layers'][0]['supplier']);
@@ -343,7 +343,7 @@ class K204HargaModalFakturTest extends TestCase
         $this->assertEquals(12000, $d['layers'][1]['modal']);
         $last = end($d['calculation']['steps']);
         $this->assertSame('=', $last['sign']);
-        $this->assertEquals(10000, $last['value']);
+        $this->assertEquals(12000, $last['value']);
     }
 
     public function test_figure_does_not_touch_stock_batches_or_manual_modal(): void

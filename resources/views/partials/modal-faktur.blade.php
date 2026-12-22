@@ -60,7 +60,7 @@
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Harga Modal Faktur (per pcs)</div>
                     <div class="text-2xl font-extrabold text-emerald-900 mt-1">${rp2(d.cost)}</div>
-                    <div class="text-[11px] text-emerald-800 mt-1">${d.cost === null ? 'Belum ada faktur pembelian dengan stok yang masih tersisa untuk produk ini.' : 'Diambil dari faktur tertua yang stoknya masih ada.'}</div>
+                    <div class="text-[11px] text-emerald-800 mt-1">${d.cost === null ? 'Belum ada faktur pembelian dengan stok yang masih tersisa untuk produk ini.' : 'Diambil dari harga modal tertinggi di antara faktur yang stoknya masih ada.'}</div>
                 </div>
                 ${steps ? `<div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Cara menghitung${calc.no_faktur ? ' - faktur ' + escText(calc.no_faktur) : ''}</div>${steps}</div>` : ''}
                 <div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Riwayat faktur pembelian</div>
