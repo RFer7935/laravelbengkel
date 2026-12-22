@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.47',
+        'date' => '2026-12-22',
+        'items' => [
+            'Harga Modal Faktur (K208): sekarang tampil juga di Data Master dan layar kasir, ikut buka-tutup password Harga Modal. Klik angkanya untuk melihat riwayat faktur dan cara hitungnya.',
+            'Harga Modal Faktur (K208): angka yang tampil kini harga modal tertinggi di antara faktur yang stoknya masih ada.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.46',
         'date' => '2026-12-22',
         'items' => [
