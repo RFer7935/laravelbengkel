@@ -3497,6 +3497,9 @@ class WarehouseController extends Controller
                     $product->hpp_method    = 'lifo';
                     $product->min_stock_threshold = $first['stok_minimum'] ?? 0;
                     $product->is_sellable   = $first['is_sellable'];
+                    if (($first['pantau_stok'] ?? null) !== null) {
+                        $product->is_flagged_for_alert = $first['pantau_stok']; // K209: kolom/sel kosong tidak mengubah
+                    }
                     $product->keywords      = $first['kata_kunci'];
                     if (($first['link_url'] ?? null) !== null) {
                         $product->link_url  = $first['link_url']; // K137: kolom kosong tidak menghapus link lama
@@ -3519,7 +3522,7 @@ class WarehouseController extends Controller
                         'hpp_method'         => 'lifo',
                         'min_stock_threshold'=> $first['stok_minimum'] ?? 0,
                         'is_sellable'        => $first['is_sellable'],
-                        'is_flagged_for_alert' => true,
+                        'is_flagged_for_alert' => $first['pantau_stok'] ?? true,
                         'keywords'           => $first['kata_kunci'],
                         'link_url'           => $first['link_url'] ?? null,
                         'base_unit_id'       => $baseUnitId,
@@ -4012,6 +4015,9 @@ class WarehouseController extends Controller
                 $v = trim((string) ($row[$pos] ?? ''));
                 if ($v !== '') $rakWh[$code] = $v;
             }
+            // K209: ketikan "false" di Excel jadi boolean FALSE, yang lewat val() terbaca kosong
+            $pantau = $row[$idx['pantau_stok'] ?? -1] ?? '';
+            $pantau = is_bool($pantau) ? ($pantau ? 'true' : 'false') : trim((string) $pantau);
             $stokAwal = [];
             $stokAwalRaw = [];
             foreach ($whCols['stok'] as $code => $pos) {
@@ -4037,6 +4043,8 @@ class WarehouseController extends Controller
                 'stok_minimum'      => $this->parseIntLocalized($this->val($row, $idx, 'stok_minimum')),
                 'stok_minimum_raw'  => $this->val($row, $idx, 'stok_minimum'),
                 'is_sellable'       => $this->parseSellable($this->val($row, $idx, 'status_jual')),
+                'pantau_stok'       => $this->parsePantauStok($pantau),
+                'pantau_stok_raw'   => $pantau,
                 'persamaan'         => trim((string) $this->val($row, $idx, 'persamaan')),
                 'kata_kunci'        => trim((string) $this->val($row, $idx, 'kata_kunci')),
                 'link_url'          => $this->parseLinkUrl($this->val($row, $idx, 'link')),
@@ -4120,10 +4128,10 @@ class WarehouseController extends Controller
         $codes = array_keys($this->importWarehouses());
         $first = $codes[0] ?? null;
         $headers = \App\Services\SaldoAwalExport::headers($codes);
-        $barang = ['SKU-CONTOH-001', 'Busi Contoh', 'Sparepart', 'NGK', 'Barang', 'lifo', 5, 'Dijual', 'busi; spark plug', 'busi', 'Busi Contoh',
+        $barang = ['SKU-CONTOH-001', 'Busi Contoh', 'Sparepart', 'NGK', 'Barang', 'lifo', 5, 'Ya', 'Dijual', 'busi; spark plug', 'busi', 'Busi Contoh',
             '8991234567890;8991234567891', 'Pcs', ...array_map(fn($c) => "{$c}-A1", $codes),
             15000, 25000, 25000, 22000, 21000, 20000, ...array_map(fn($c) => $c === $first ? 10 : '', $codes), 'https://contoh.com/busi'];
-        $nonInv = ['', 'Ongkos Kirim Contoh', 'Sparepart', '', 'Non Inventaris', 'lifo', '', 'Dijual', '', '', '',
+        $nonInv = ['', 'Ongkos Kirim Contoh', 'Sparepart', '', 'Non Inventaris', 'lifo', '', '', 'Dijual', '', '', '',
             '', '', ...array_map(fn() => '', $codes), '', '', 10000, '', '', '', ...array_map(fn() => '', $codes), ''];
         $rows = [$headers, $barang, $nonInv];
 
@@ -4156,6 +4164,7 @@ class WarehouseController extends Controller
             ['6. STATUS JUAL: Dijual (default) atau Tidak Dijual. STOK AWAL dipakai sekali untuk barang baru.'],
             ['7. Simpan sebagai .xlsx atau .csv lalu unggah di halaman Master Data > Import.'],
             ['8. LINK (opsional): tautan http/https per produk (muncul di sebelah Kartu Stok). Kosong = link lama tidak diubah.'],
+            ['9. PANTAU STOK: Ya atau Tidak (pantau stok minimum). Kosong = produk lama tidak diubah, produk baru Ya.'],
         ]);
         $help->getColumnDimension('A')->setWidth(110);
         $help->getStyle('A1')->getFont()->setBold(true);
@@ -4207,6 +4216,7 @@ class WarehouseController extends Controller
             'tipe_item'       => ['TIPE ITEM', 'TIPE', 'TYPE'],
             'sistem_hpp'      => ['SISTEM HPP', 'METODE HPP', 'HPP METHOD'],
             'stok_minimum'    => ['STOK MINIMUM', 'STOK MIN', 'MIN STOCK'],
+            'pantau_stok'     => ['PANTAU STOK', 'PANTAU STOK MINIMUM', 'PANTAU STOCK', 'PANTAU'],
             'status_jual'     => ['STATUS JUAL', 'STATUS_JUAL', 'STATUS'],
             'persamaan'       => ['PERSAMAAN', 'ALIAS', 'ALIAS PRODUK'],
             'kata_kunci'      => ['KATA KUNCI', 'KATA_KUNCI', 'KEYWORD'],
@@ -4442,6 +4452,17 @@ class WarehouseController extends Controller
                 $newBrands[] = $first['merk'];
             }
 
+            // K209: PANTAU STOK tidak dikenali -> peringatan saja, nilai produk tidak diubah
+            $pantauRaw = (string) ($first['pantau_stok_raw'] ?? '');
+            if ($pantauRaw !== '' && $first['pantau_stok'] === null) {
+                $masalah[] = [
+                    'baris' => $first['row_number'],
+                    'kolom' => 'pantau_stok',
+                    'pesan' => "PANTAU STOK baris {$first['row_number']}: '{$pantauRaw}' tidak dikenali (isi Ya atau Tidak); Pantau Stok produk ini tidak diubah.",
+                    'fatal' => false,
+                ];
+            }
+
             // RAK (product-level): jika diisi harus ditemukan (non-fatal jika tidak, RAK diabaikan)
             $rak = trim((string) ($first['rak'] ?? ''));
             if ($rak !== '' && !isset($existingRaks[$rak])) {
@@ -4608,7 +4629,7 @@ class WarehouseController extends Controller
                 'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
             ]);
             // Hapus raw fields dari output (hanya untuk validasi)
-            foreach (['harga_modal_raw','harga_het_raw','harga_jual_raw','harga_langganan_raw','harga_dealer_raw','harga_bengkel_raw','stok_minimum_raw'] as $rawField) {
+            foreach (['harga_modal_raw','harga_het_raw','harga_jual_raw','harga_langganan_raw','harga_dealer_raw','harga_bengkel_raw','stok_minimum_raw','pantau_stok_raw'] as $rawField) {
                 unset($rowsOut[count($rowsOut) - 1][$rawField]);
             }
         }
@@ -4744,6 +4765,19 @@ class WarehouseController extends Controller
             return false;
         }
         return true;
+    }
+
+    /** K209: null = kosong atau tidak dikenali (nilai produk tidak diubah). */
+    private function parsePantauStok(string $value): ?bool
+    {
+        $v = strtolower(trim($value));
+        if (in_array($v, ['ya', 'y', '1', 'true', 'aktif'], true)) {
+            return true;
+        }
+        if (in_array($v, ['tidak', 't', '0', 'false', 'nonaktif', 'non-aktif'], true)) {
+            return false;
+        }
+        return null;
     }
 
     /**

@@ -24,7 +24,7 @@ class SaldoAwalExport
     public static function headers(array $codes): array
     {
         return ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP',
-            'STOK MINIMUM', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
+            'STOK MINIMUM', 'PANTAU STOK', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
             'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
             'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
             ...array_map(fn($c) => "STOK AWAL {$c}", $codes), 'LINK'];
@@ -86,6 +86,7 @@ class SaldoAwalExport
                         $c[$col['TIPE ITEM']] = $type;
                         $c[$col['SISTEM HPP']] = 'lifo';
                         $c[$col['STOK MINIMUM']] = (int) $p->min_stock_threshold;
+                        $c[$col['PANTAU STOK']] = $p->is_flagged_for_alert ? 'Ya' : 'Tidak';
                         $c[$col['STATUS JUAL']] = $p->is_sellable ? 'Dijual' : 'Tidak Dijual';
                         $c[$col['JUDUL ITEM']] = $d?->title ?: $p->name;
                         $c[$col['KEMASAN']] = $d?->kemasan;
