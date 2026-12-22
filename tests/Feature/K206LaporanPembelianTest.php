@@ -169,8 +169,8 @@ class K206LaporanPembelianTest extends TestCase
         $this->seedBons();
         $sheet = $this->xlsx('detail');
         $this->assertSame(8, $sheet->getHighestRow()); // judul + 3 x (1 barang + subtotal) + total
-        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('G2')->getDataType());
-        $this->assertSame('8991234567890', $sheet->getCell('G2')->getValue());
+        $this->assertSame(DataType::TYPE_INLINE, $sheet->getCell('G2')->getDataType());
+        $this->assertSame('8991234567890', (string) $sheet->getCell('G2')->getValue());
         $this->assertStringContainsString('_-', $sheet->getStyle('M2')->getNumberFormat()->getFormatCode());
         $this->assertEquals(213280, $sheet->getCell('Q8')->getValue());
 
