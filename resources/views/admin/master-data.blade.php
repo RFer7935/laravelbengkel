@@ -626,6 +626,7 @@
                                     <th class="px-4 py-3" data-field="brand_id" data-sort="brand" data-type="select" data-options="brands">Merk</th>
                                     <!-- K74: Harga Modal, HET, Harga Jual (tier 1) dan tier lain aktif masing-masing satu kolom, tidak digabung -->
                                     <th class="px-4 py-3 text-right" data-readonly>Harga Modal</th>
+                                    <th class="px-4 py-3 text-right" data-readonly>Harga Modal Faktur</th>
                                     <th class="px-4 py-3 text-right" data-field="het_price" data-type="number" data-money>HET</th>
                                     <th class="px-4 py-3 text-right" data-field="price_tier_1" data-sort="price_tier_1" data-type="number" data-money>Harga Jual</th>
                                     @foreach([2,3,4] as $n)
@@ -2857,6 +2858,7 @@
                     <td class="px-4 py-3 text-xs text-slate-600" data-field="brand_id" data-value="${brandId}">${brandName}</td>
                     <!-- K74/K178. Harga Modal (eye-toggle untuk gudang/kasir), HET, Harga Jual (tier 1), tier lain -->
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-600">${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : hppText}</td>
+                    <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-600">${window.HppAccess ? window.HppAccess.renderFaktur(p.harga_modal_faktur, { locked: Boolean(p.hpp_locked), productId: p.id }) : '-'}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700" data-field="het_price" data-value="${rpVal(p.het_price)}">${rpCell(p.het_price)}</td>
                     <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-800" data-field="price_tier_1" data-value="${rpVal(p.price_tier_1)}">${rpCell(p.price_tier_1)}</td>
                     ${tierCells}
@@ -3092,6 +3094,7 @@
                     imgHtml: `<img src="${imgSrc}" alt="${escapeHtmlProduct(p.name)}" data-img-preview class="w-16 h-16 object-cover rounded-xl border border-slate-100 bg-slate-100 shrink-0 cursor-pointer ${p.image_url ? '' : 'opacity-70'}">`,
                     name: p.name, sku: p.sku, category: p.category && p.category.name, brand: p.brand && p.brand.name, brandImage: p.brand && p.brand.image_url,
                     barcode: bcs[0], barcodeExtra: bcs.length - 1, het: p.het_price, modal: CAN_SEE_HPP && p.hpp ? parseFloat(p.hpp) : null, modalLocked: Boolean(p.hpp_locked), price: p.price_tier_1,
+                    showModalFaktur: true, modalFaktur: p.harga_modal_faktur, productId: p.id, // K208
                     isService: p.product_type === 'service',
                     isNonInventory: p.product_type === 'non_inventory', // K98a
                     specification: p.specification,
@@ -4545,6 +4548,7 @@
             });
         });
     </script>
+    @include('partials.modal-faktur') {{-- K208: popup Harga Modal Faktur --}}
     @include('partials.footer-scripts')
 </body>
 </html>
