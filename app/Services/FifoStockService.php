@@ -12,13 +12,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Pemilih batch tunggal untuk SEMUA potongan stok. Walau namanya FifoStockService (nama dipertahankan agar tidak
- * ada churn), sistem HPP-nya LIFO: batch non-saldo-awal terbaru keluar dulu, saldo awal paling akhir (K95b).
- * Tes penjaga: tests/Feature/K124LifoGuardTest.php.
+ * ada churn), urutan keluarnya (K210): lapisan faktur bermodal tertinggi dulu, lalu batch tanpa faktur secara LIFO;
+ * saldo awal paling akhir (K95b) kecuali alur non-faktur (K126).
+ * Tes penjaga: tests/Feature/K124LifoGuardTest.php, tests/Feature/K210PotongModalTertinggiTest.php.
  */
 class FifoStockService
 {
     /**
-     * Deduct stock for a product using LIFO (K129: $warehouseId ada = hanya gudang itu, kosong = semua gudang; lihat consumeBatches).
+     * Deduct stock for a product (urutan K210, lihat orderedBatches; K129: $warehouseId ada = hanya gudang itu, kosong = semua gudang; lihat consumeBatches).
      * Throws an exception if the aggregated stock is insufficient.
      * Automatically handles Virtual Bundles (M2-C2) and Service BOMs (M2-C3).
      */
@@ -60,7 +61,7 @@ class FifoStockService
     }
 
     /**
-     * K97c: simulasi potongan LIFO penjualan TANPA menulis apa pun (urutan sama dengan consumeBatches).
+     * K97c: simulasi potongan stok penjualan TANPA menulis apa pun (urutan sama dengan consumeBatches).
      * $lines = [['product_id' => id, 'quantity' => qty satuan dasar], ...]; $credit = [batchId => qty] stok
      * yang dianggap sudah kembali (ubah bon). $lock = kunci baris batch (dipakai di dalam transaksi simpan).
      * Stok kurang tidak dilempar di sini; potongan nyata yang menolaknya. K129: $warehouseId = hanya batch gudang itu.
@@ -108,7 +109,10 @@ class FifoStockService
         return in_array($flow, ['out', 'opname', 'adjust'], true) ? 'opening_first' : 'auto';
     }
 
-    /** Batch urut pakai (K95b): non-saldo-awal terbaru dulu, saldo awal terakhir; $creditIds ikut walau sisanya 0. */
+    /**
+     * Batch urut pakai. Non-saldo-awal (K210): lapisan faktur dengan Harga Modal Faktur tertinggi dulu (seri = tertua),
+     * lalu batch tanpa faktur terbaru dulu (LIFO). Saldo awal sesuai $openingMode. $creditIds ikut walau sisanya 0.
+     */
     protected function orderedBatches(int $productId, ?int $warehouseId, string $openingMode, bool $lock = true, array $creditIds = [])
     {
         $batches = StockBatch::where('product_id', $productId)
@@ -122,6 +126,11 @@ class FifoStockService
         $openingIds = Entity::where('kind', Entity::KIND_OPENING)->pluck('id')->all();
         [$opening, $regular] = $batches->partition(fn ($b) => in_array($b->entity_id, $openingIds, true));
 
+        if ($regular->count() > 1) {
+            $rank = array_flip(array_keys(app(InvoiceCostService::class)->modalByBatch($productId, $regular->pluck('id')->all())));
+            $regular = $regular->sortBy(fn ($b) => $rank[$b->id] ?? PHP_INT_MAX)->values(); // stabil: sisanya tetap LIFO
+        }
+
         return match ($openingMode) {
             'opening_first' => $opening->concat($regular),
             default => $regular->concat($opening),
@@ -129,7 +138,7 @@ class FifoStockService
     }
 
     /**
-     * Deduct standard product stock (LIFO lintas gudang, K95b).
+     * Deduct standard product stock (lintas gudang, urutan orderedBatches).
      */
     protected function deductProductStock(Product $product, float $quantity, SaleItem $saleItem, ?int $warehouseId = null): void
     {
@@ -148,9 +157,8 @@ class FifoStockService
     }
 
     /**
-     * Satu-satunya pemilih batch (K95b). Urutan: batch non-saldo-awal terbaru dulu
-     * (received_at DESC, id DESC), batch saldo awal paling akhir. Pemilik batch
-     * (entitas) dan gudang tidak mempengaruhi urutan.
+     * Satu-satunya pemilih batch (K95b). Urutan: lihat orderedBatches (K210). Pemilik batch
+     * (entitas) dan gudang tidak mempengaruhi urutan. HPP tiap potongan = unit_cost batch yang diambil.
      *
      * $openingMode: 'auto' (non-saldo-awal lalu saldo awal) atau 'opening_first' (saldo awal
      * dulu, sisanya non-saldo-awal). Pemanggil non-faktur memakai modeFor().
