@@ -539,6 +539,7 @@
                         <div class="flex justify-between"><span>Subtotal</span><span>${rp(s.subtotal)}</span></div>
                         ${s.discount_amount > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon</span><span>-${rp(s.discount_amount)}</span></div>` : ''}
                         ${s.tax_amount > 0 ? `<div class="flex justify-between"><span>Pajak (${Number(s.tax_rate) || 11}%)</span><span>${rp(s.tax_amount)}</span></div>` : ''}
+                        ${s.ppn_included ? '<div>Harga sudah termasuk PPN</div>' : ''}
                         <div class="flex justify-between font-extrabold text-sm pt-1 border-t border-slate-200"><span>TOTAL</span><span>${rp(s.grand_total)}</span></div>
                     </div>
                     ${(s.return_notes || []).length ? `<div class="mt-3 pt-2 border-t border-amber-200/70 space-y-1">${s.return_notes.map(n => `<div class="text-[11px] font-semibold text-amber-700 break-words">${escHtml(n.text)}</div>`).join('')}</div>` : ''}`;

@@ -195,6 +195,7 @@ class SaleController extends Controller
                 'discount_amount' => (float) $sale->discount_amount,
                 'tax_mode' => $sale->tax_mode,
                 'tax_amount' => (float) $sale->tax_amount,
+                'ppn_included' => $sale->priceIncludesPpn(), // K211
                 'grand_total' => (float) $sale->grand_total,
                 'payment_method' => $sale->payment_method,
                 'cash_received' => (float) $sale->cash_received,
@@ -282,6 +283,8 @@ class SaleController extends Controller
             $data['items'][$i]['rack_code'] = $rackCode;
         }
 
+        $data['ppn_included'] = $sale->priceIncludesPpn(); // K211
+
         // K162: catatan "Diretur: ..." untuk detail dan nota.
         $data['return_notes'] = $sale->returnNotes();
         $data['has_returns'] = $data['return_notes'] !== [];
@@ -341,6 +344,7 @@ class SaleController extends Controller
             'discount_amount' => (float) $sale->discount_amount,
             'tax_rate' => (float) $sale->tax_rate,
             'tax_amount' => (float) $sale->tax_amount,
+            'ppn_included' => $sale->priceIncludesPpn(), // K211
             'grand_total' => (float) $sale->grand_total,
             'items' => $sale->items->map(fn ($i) => [
                 'product_name' => $i->custom_print_name ?: ($i->product?->name ?? 'Produk Dihapus'),
@@ -419,22 +423,55 @@ class SaleController extends Controller
      */
     public function pkpPreview(Request $request): JsonResponse
     {
-        if ($b = \App\Models\ClosedPeriod::blocked(now())) { // K97d: tahun tertutup ditolak sebelum hitungan PPN
-            return $b;
-        }
         $validated = $request->validate([
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.0001',
             'items.*.unit_id' => 'nullable|integer|exists:units,id',
+            'sale_id' => 'nullable|integer|exists:sales,id', // K211: Ubah Bon, stok bon itu dianggap kembali
         ]);
-        $shares = $this->pkpShares($validated['items']);
+        $sale = empty($validated['sale_id']) ? null : Sale::with('items.itemBatches')->findOrFail($validated['sale_id']);
+        if ($b = \App\Models\ClosedPeriod::blocked($sale?->created_at ?? now())) { // K97d: tahun tertutup ditolak sebelum hitungan PPN
+            return $b;
+        }
+        if ($sale && ($deny = $this->editDenied($request, $sale))) {
+            return $deny;
+        }
+        $shares = $this->pkpShares($validated['items'], $sale ? $this->stockCredit($sale) : []);
 
         return response()->json([
             'all_pkp' => $shares === [],
             'shares' => array_map(fn ($i) => $shares[$i] ?? 1.0, array_keys($validated['items'])),
             'service_share' => $shares === [] ? 1.0 : app(PkpService::class)->serviceShare(),
         ]);
+    }
+
+    /** K211: boleh tidaknya pengguna mengubah bon ini (dipakai Ubah Bon dan pratinjau PPN-nya). */
+    private function editDenied(Request $request, Sale $sale): ?JsonResponse
+    {
+        if ($block = $sale->editBlock()) { // K122: aturan Ubah Bon satu tempat (Sale::editBlock), sama dengan tombol di POS
+            return response()->json(['message' => $block[0], 'error_code' => $block[1]], 422);
+        }
+        // Bon pengerjaan yang masih dikerjakan boleh diubah pemegang izin bon_pengerjaan; selain itu wajib ubah_bon_penjualan.
+        $openJob = $sale->mode === Sale::MODE_INSTALL && $sale->status === Sale::STATUS_IN_PROGRESS;
+        if (! $request->user()->hasAnyPermission($openJob ? ['bon_pengerjaan', 'ubah_bon_penjualan'] : ['ubah_bon_penjualan'])) {
+            return response()->json(['message' => 'Anda tidak punya izin mengubah bon ini.', 'error_code' => 'forbidden'], 403);
+        }
+
+        return null;
+    }
+
+    /** K97c: stok batch yang dipakai bon lama (dianggap kembali saat simulasi bagian PKP). @return array<int, float> */
+    private function stockCredit(Sale $sale): array
+    {
+        $credit = [];
+        foreach ($sale->items as $item) {
+            foreach ($item->itemBatches as $ib) {
+                $credit[$ib->stock_batch_id] = ($credit[$ib->stock_batch_id] ?? 0) + (float) $ib->quantity_deducted;
+            }
+        }
+
+        return $credit;
     }
 
     /** K102b: penanda kelompok paket bundling pada baris komponen (kosong = baris biasa). */
@@ -1399,13 +1436,8 @@ class SaleController extends Controller
 
         $fail = fn (string $msg, string $code) => response()->json(['message' => $msg, 'error_code' => $code], 422);
 
-        if ($block = $sale->editBlock()) { // K122: aturan Ubah Bon satu tempat (Sale::editBlock), sama dengan tombol di POS
-            return $fail(...$block);
-        }
-        // Bon pengerjaan yang masih dikerjakan boleh diubah pemegang izin bon_pengerjaan; selain itu wajib ubah_bon_penjualan.
-        $openJob = $sale->mode === Sale::MODE_INSTALL && $sale->status === Sale::STATUS_IN_PROGRESS;
-        if (! $request->user()->hasAnyPermission($openJob ? ['bon_pengerjaan', 'ubah_bon_penjualan'] : ['ubah_bon_penjualan'])) {
-            return response()->json(['message' => 'Anda tidak punya izin mengubah bon ini.', 'error_code' => 'forbidden'], 403);
+        if ($deny = $this->editDenied($request, $sale)) {
+            return $deny;
         }
 
         try {
@@ -1468,13 +1500,7 @@ class SaleController extends Controller
                 $taxableBase = 0;
                 $itemsData = [];
                 // K97c: stok bon lama dianggap kembali (dilepas di bawah) saat simulasi bagian PKP.
-                $credit = [];
-                foreach ($sale->items as $oldItem) {
-                    foreach ($oldItem->itemBatches as $ib) {
-                        $credit[$ib->stock_batch_id] = ($credit[$ib->stock_batch_id] ?? 0) + (float) $ib->quantity_deducted;
-                    }
-                }
-                $pkpShares = $this->pkpShares($validated['items'], $credit, true);
+                $pkpShares = $this->pkpShares($validated['items'], $this->stockCredit($sale), true);
                 $serviceShare = $pkpShares ? app(PkpService::class)->serviceShare() : 1.0;
                 // posisi tanggal pengambilan item lama dipetakan by product_id+qty agar tidak tertimpa saat re-create.
                 $oldItemDates = collect($sale->items)

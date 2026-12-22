@@ -306,7 +306,7 @@ class ExportController extends Controller
         $sheet->fromArray($headers, null, 'A1');
         $this->applyHeaderStyle($sheet, 'A1:K1');
 
-        $query = Sale::with(['customer', 'cashier'])->orderByDesc('created_at');
+        $query = Sale::with(['customer', 'cashier', 'items'])->orderByDesc('created_at');
 
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
@@ -322,7 +322,7 @@ class ExportController extends Controller
             $sheet->fromArray([
                 $i + 1, $s->invoice_number, Tanggal::fmtJam($s->created_at), // teks dd/mm/yyyy HH:mm
                 $s->customer?->name ?? 'Umum', $s->cashier?->name ?? '-',
-                $s->subtotal, $s->discount_amount, $s->tax_amount, $s->grand_total,
+                $s->subtotal, $s->discount_amount, $s->priceIncludesPpn() ? 'Include' : $s->tax_amount, $s->grand_total,
                 $s->payment_method ?? 'cash', $s->status ?? 'completed',
             ], null, "A{$row}");
             $row++;
