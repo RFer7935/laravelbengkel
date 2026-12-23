@@ -208,7 +208,7 @@ class BundleController extends Controller
         try {
             DB::transaction(function () use ($bundle) {
                 $bundle->components()->delete();
-                $bundle->product()->delete(); // soft delete
+                $bundle->product?->delete(); // soft delete; lewat model agar kodenya dilepas (K213)
                 $bundle->delete();
             });
         } catch (\Throwable $e) {

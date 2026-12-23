@@ -3579,6 +3579,7 @@
                 for (const [k, v] of Object.entries(body)) {
                     if (v !== undefined && v !== null) {
                         if (Array.isArray(v)) {
+                            if (k === 'barcodes' && !v.length) fd.append(k, ''); // K213: semua barcode dihapus
                             v.forEach((item, i) => {
                                 if (item && typeof item === 'object') {
                                     Object.entries(item).forEach(([ik, iv]) => { if (iv !== null && iv !== undefined) fd.append(`${k}[${i}][${ik}]`, iv); }); // null jadi teks "null" di FormData (D2)

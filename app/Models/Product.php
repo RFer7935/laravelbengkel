@@ -713,6 +713,35 @@ class Product extends Model
         // later ->orderBy('name') calls append after the relevance rank
     }
 
+    // ========== K213: kode produk terhapus ==========
+
+    /** Kode produk terhapus diberi akhiran ini + id, supaya barcode & kode item aslinya bisa dipakai lagi. */
+    public const DELETED_CODE_MARK = '~dihapus-';
+
+    /** Kode seperti sebelum dihapus, untuk ditampilkan di dokumen lama. */
+    public static function displayCode(?string $code): ?string
+    {
+        return $code === null ? null : preg_replace('/' . self::DELETED_CODE_MARK . '\d+$/', '', $code);
+    }
+
+    public function getSkuAttribute(?string $value): ?string
+    {
+        return static::displayCode($value);
+    }
+
+    /** Aman diulang. Query builder: kolom asli (bukan accessor), tanpa event. Hanya untuk produk yang sudah dihapus. */
+    public static function releaseCodes(int $id): void
+    {
+        $suffix = self::DELETED_CODE_MARK . $id;
+        foreach ([['products', 'sku', 'id'], ['product_barcodes', 'barcode', 'product_id']] as [$table, $column, $key]) {
+            foreach (DB::table($table)->where($key, $id)->pluck($column, 'id') as $rowId => $code) {
+                if (! str_ends_with($code, $suffix)) {
+                    DB::table($table)->where('id', $rowId)->update([$column => mb_substr($code, 0, 255 - strlen($suffix)) . $suffix]);
+                }
+            }
+        }
+    }
+
     // ========== Boot ==========
 
     public static function generateSku(): string
@@ -733,6 +762,9 @@ class Product extends Model
         static::updating(function (Product $product) {
             $product->rebuildSearchText();
         });
+
+        // K213: hapus lewat model saja; $relasi->delete() (query) tidak memicu event ini.
+        static::deleted(fn (Product $product) => static::releaseCodes($product->id));
     }
 
     /**

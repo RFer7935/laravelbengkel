@@ -460,6 +460,8 @@ class ProductController extends Controller
             $request->merge(['barcodes' => array_values(array_filter(array_map('trim', explode(',', $barcodeRaw))))]);
         } elseif (is_string($barcodeRaw) && $barcodeRaw === '' && $request->has('barcode')) {
             $request->merge(['barcodes' => []]);
+        } elseif ($request->has('barcodes') && $request->input('barcodes') === null) {
+            $request->merge(['barcodes' => []]); // K213: FormData mengirim daftar kosong sebagai teks kosong
         }
 
         $this->normalizeBooleans($request);
@@ -641,7 +643,7 @@ class ProductController extends Controller
 
     public function destroy(Product $product): JsonResponse
     {
-        $product->delete();
+        \Illuminate\Support\Facades\DB::transaction(fn () => $product->delete()); // K213: hapus + lepas kode sekaligus
 
         return response()->json(['message' => 'Produk berhasil dihapus (soft delete).']);
     }

@@ -70,7 +70,7 @@ class EntityMutationReportService
             foreach ($s['buckets'] as &$b) {
                 foreach ($b['rows'] as &$row) {
                     $p = $products[$row['product_id']] ?? null;
-                    $row['sku'] = $p->sku ?? '';
+                    $row['sku'] = \App\Models\Product::displayCode($p->sku ?? ''); // K213
                     $row['name'] = $p->name ?? ('#' . $row['product_id']);
                 }
                 unset($row);

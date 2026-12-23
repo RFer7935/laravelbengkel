@@ -2723,6 +2723,7 @@ class WarehouseController extends Controller
         $page->getCollection()->transform(function ($r) {
             $r->notes = explode(' | ', (string) $r->notes, 2)[1] ?? '-';
             $r->quantity = (float) $r->quantity;
+            $r->sku = Product::displayCode($r->sku); // K213
             return $r;
         });
 
