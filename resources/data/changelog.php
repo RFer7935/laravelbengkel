@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.49',
+        'date' => '2026-12-23',
+        'items' => [
+            'Duplikasi item (K212): gambar, foto rak, dan link item asal tidak lagi ikut tersalin. Barcode asal ikut terisi, tetapi wajib diganti sebelum bisa disimpan. Berlaku di Data Master dan layar kasir.',
+            'Ubah produk (K212): gambar produk saat ini sekarang tampil di form, dan ada pilihan "Hapus gambar produk".',
+        ],
+    ],
+    [
         'version' => 'v2026.12.48',
         'date' => '2026-12-22',
         'items' => [
