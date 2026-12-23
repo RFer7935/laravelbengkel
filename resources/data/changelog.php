@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.50',
+        'date' => '2026-12-23',
+        'items' => [
+            'Barcode dan kode item (K213): kode milik produk atau paket bundling yang sudah dihapus sekarang bisa dipakai lagi, termasuk yang dihapus sebelum pembaruan ini. Kode milik produk yang masih aktif tetap ditolak.',
+            'Ubah produk (K213): mengosongkan semua barcode sambil mengganti gambar sekarang tersimpan.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.49',
         'date' => '2026-12-23',
         'items' => [
