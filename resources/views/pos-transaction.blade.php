@@ -3202,26 +3202,34 @@
             const res = await Swal.fire({
                 title: 'Duplikasi Item',
                 html: `<div class="text-sm text-left space-y-2">
-                    <div class="text-[11px] text-slate-500">Seluruh data item asal disalin (kategori, satuan, harga, konversi, alias). Wajib diganti: nama &amp; barcode.</div>
+                    <div class="text-[11px] text-slate-500">Data item asal disalin (kategori, satuan, harga, konversi, alias), tanpa gambar dan link. Barcode wajib diganti.</div>
                     <label class="block">Nama item<br><input id="dup-name" value="${escHtml(full.name || '')}" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
                     <label class="block">SKU <span class="text-slate-400">(kosong = otomatis)</span><br><input id="dup-sku" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
-                    <label class="block">Barcode <b class="text-rose-500">*</b><br><input id="dup-barcode" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
+                    <label class="block">Barcode <b class="text-rose-500">*</b><br><input id="dup-barcode" value="${escHtml(full.barcodes?.[0]?.barcode || '')}" class="mt-1 w-full border rounded px-2 py-1.5 text-xs"></label>
                 </div>`,
                 showCancelButton: true,
                 confirmButtonText: 'Simpan Item Baru',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#005D3F',
                 customClass: { container: 'swal-pos-top' }, // di atas modal Detail Produk (z-9990)
-                preConfirm: () => ({
-                    name: document.getElementById('dup-name').value.trim(),
-                    sku: document.getElementById('dup-sku').value.trim(),
-                    barcode: document.getElementById('dup-barcode').value.trim(),
-                }),
+                preConfirm: () => {
+                    const v = {
+                        name: document.getElementById('dup-name').value.trim(),
+                        sku: document.getElementById('dup-sku').value.trim(),
+                        barcode: document.getElementById('dup-barcode').value.trim(),
+                    };
+                    // K212: pesan tampil di dialog, isian tidak hilang.
+                    const asal = (full.barcodes || []).map(b => String(b.barcode || '').trim().toLowerCase());
+                    const error = !v.name ? 'Nama item wajib diisi.'
+                        : !v.barcode ? 'Barcode baru wajib diisi.'
+                        : asal.includes(v.barcode.toLowerCase()) ? 'Barcode masih sama dengan item asal. Ganti dengan barcode baru.'
+                        : null;
+                    if (error) { Swal.showValidationMessage(error); return false; }
+                    return v;
+                },
             });
             if (!res.isConfirmed) return;
             const v = res.value;
-            if (!v.name) { showToast('Nama item wajib diisi.'); return; }
-            if (!v.barcode) { showToast('Barcode baru wajib diisi (item asal tidak boleh disalin persis).'); return; }
 
             const body = {
                 name: v.name,
@@ -3250,7 +3258,6 @@
                 aliases: (full.aliases || []).map(a => a.alias),
                 unit_conversions: (full.unit_conversions || []).map(uc => ({ from_unit_id: uc.from_unit_id, to_unit_id: uc.to_unit_id, conversion_factor: uc.conversion_factor })),
                 motorcycle_type_ids: (full.motorcycle_types || []).map(m => m.id),
-                image_path: full.image_path || null, // file fisik dipakai ulang, tanpa upload ulang
             };
             if (full.hpp) body.hpp = parseFloat(full.hpp);
 

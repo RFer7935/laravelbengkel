@@ -234,7 +234,7 @@ class ProductController extends Controller
     /** K154: multipart (unggah foto) mengirim boolean sebagai teks "true"/"false"; aturan boolean Laravel menolaknya. */
     private function normalizeBooleans(Request $request): void
     {
-        foreach (['owner_split', 'is_flagged_for_alert', 'is_sellable', 'is_original', 'remove_rack_image'] as $f) {
+        foreach (['owner_split', 'is_flagged_for_alert', 'is_sellable', 'is_original', 'remove_image', 'remove_rack_image'] as $f) {
             $v = $request->input($f);
             if (is_string($v) && in_array($v = strtolower(trim($v)), ['true', 'false', 'on', 'off'], true)) {
                 $request->merge([$f => in_array($v, ['true', 'on'], true) ? 1 : 0]);
@@ -498,6 +498,7 @@ class ProductController extends Controller
             'rack_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048', // K134: foto rak per produk
             'rack_image_path' => 'nullable|string|max:500',
             'link_url' => 'nullable|url:http,https|max:1000', // K137: tautan per produk
+            'remove_image' => 'nullable|boolean', // K212
             'remove_rack_image' => 'nullable|boolean',
             'barcodes' => 'nullable|array',
             // barcode unik; barcode milik produk yang sama diabaikan (tidak dianggap bentrok).
@@ -523,6 +524,8 @@ class ProductController extends Controller
         if ($request->hasFile('image')) {
             $path = \App\Services\ImageUploadService::uploadAsWebp($request->file('image'), 'products');
             $validated['image_path'] = '/storage/' . $path;
+        } elseif ($request->boolean('remove_image')) {
+            $validated['image_path'] = null; // K212: file tidak dihapus, hasil duplikasi lama memakai path yang sama
         }
         if ($request->hasFile('rack_image')) {
             $validated['rack_image_path'] = '/storage/' . \App\Services\ImageUploadService::uploadAsWebp($request->file('rack_image'), 'products');
@@ -549,7 +552,7 @@ class ProductController extends Controller
             $racks = [['warehouse_id' => (int) $activeWh, 'rack_location_id' => $validated['active_rack_location_id']]];
         }
         unset($validated['active_rack_location_id']);
-        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['rack_image'], $validated['remove_rack_image'], $validated['title']);
+        unset($validated['racks'], $validated['barcodes'], $validated['aliases'], $validated['motorcycle_type_ids'], $validated['unit_conversions'], $validated['hpp'], $validated['is_original'], $validated['image'], $validated['remove_image'], $validated['rack_image'], $validated['remove_rack_image'], $validated['title']);
 
         if ($unitConversions !== null) {
             $this->assertNoConversionDuplicatesOrCycles($unitConversions);

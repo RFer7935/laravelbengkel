@@ -490,6 +490,7 @@
                             <div class="flex items-center gap-3">
                                 <img id="prod-image-preview" src="" alt="" class="hidden w-16 h-16 object-cover rounded-lg border border-slate-200">
                                 <input type="file" id="prod-image" accept="image/*" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                                <label id="prod-image-remove-wrap" class="hidden items-center gap-1.5 text-xs text-rose-600 cursor-pointer"><input type="checkbox" id="prod-image-remove" class="w-3.5 h-3.5"> Hapus gambar produk</label>
                             </div>
                         </div>
 
@@ -1769,6 +1770,17 @@
             }
         }
 
+        // K212: pratinjau + centang hapus gambar produk; sekaligus mengosongkan pilihan file produk sebelumnya.
+        function paintProductImage(url) {
+            const img = document.getElementById('prod-image-preview');
+            img.src = url || '';
+            img.classList.toggle('hidden', !url);
+            document.getElementById('prod-image-remove-wrap').classList.toggle('hidden', !url);
+            document.getElementById('prod-image-remove-wrap').classList.toggle('flex', !!url);
+            document.getElementById('prod-image-remove').checked = false;
+            document.getElementById('prod-image').value = '';
+            document.getElementById('prod-rack-image').value = '';
+        }
         // K134: pratinjau foto rak milik produk di form (kosong untuk produk baru).
         function paintProductRackImage(url) {
             const img = document.getElementById('prod-rack-image-preview');
@@ -1786,6 +1798,7 @@
             const card = document.getElementById('add-product-card');
             card.classList.toggle('hidden');
             if (!card.classList.contains('hidden')) {
+                paintProductImage(null);
                 paintProductRackImage(null);
                 refreshRackOptions();
                 document.getElementById('prod-type').value = productType; // K100b: tipe awal = tab aktif
@@ -3205,8 +3218,8 @@
         }
 
         // duplikasi item (ala iPOS "Duplikasi") — prefill form item baru dari item A.
-        // sku & barcode dikosongkan (sku kosong = auto-generate, barcode wajib diisi baru),
-        // simpan tetap POST /api/products; guard "identik" dicek di saveProduct.
+        // sku dikosongkan (auto-generate); K212: gambar/foto rak/link tidak ikut, barcode pertama ikut tapi wajib diganti.
+        // simpan tetap POST /api/products; guard "identik" + barcode asal dicek di saveProduct.
         async function duplicateProduct(id) {
             let p = products.find(prod => prod.id == id);
             if (!p) {
@@ -3221,17 +3234,22 @@
             editId = null; // tetap mode create: simpan = POST
             originalBarcodes = [];
             document.getElementById('prod-sku').value = '';
-            document.getElementById('prod-barcode-0').value = '';
             document.querySelectorAll('#barcode-list .barcode-input').forEach(el => { el.value = ''; });
-            const imageInput = document.getElementById('prod-image');
-            if (imageInput) imageInput.value = '';
-            document.getElementById('prod-image-preview').innerHTML = p.image_url
-                ? `<img src="${escapeHtml(p.image_url)}" alt="" class="w-16 h-16 object-cover rounded-lg border border-slate-200">`
-                : '';
+            paintProductImage(null);
+            paintProductRackImage(null);
+            document.getElementById('prod-link').value = '';
 
-            duplicateSource = { id: p.id, name: p.name, imagePath: p.image_path || null, rackImagePath: p.rack_image_path || null, snapshot: JSON.stringify(collectProductPayload().body) };
+            duplicateSource = {
+                id: p.id,
+                name: p.name,
+                barcodes: (p.barcodes || []).map(b => String(b.barcode || '').trim().toLowerCase()),
+                snapshot: JSON.stringify(collectProductPayload().body),
+            };
             setProductFormTitle('Duplikasi Item: ' + (p.name || ''));
-            showToast('Data item "' + (p.name || '') + '" disalin. Ubah minimal satu data (sku/barcode/nama) sebelum menyimpan.');
+            const barcodeEl = document.getElementById('prod-barcode-0');
+            barcodeEl.focus({ preventScroll: true });
+            barcodeEl.select();
+            showToast('Data item "' + (p.name || '') + '" disalin tanpa gambar dan link. Ganti barcode sebelum menyimpan.');
         }
 
         // K51: jasa tidak punya stok -> sembunyikan rak/stok minimum
@@ -3348,6 +3366,7 @@
             originalBarcodes = [];
             duplicateSource = null; // keluar dari mode duplikasi bila pernah aktif
             setProductFormTitle();
+            paintProductImage(p.image_url);
             paintProductRackImage(p.rack_image_url);
 
             document.getElementById('prod-name').value = p.name || '';
@@ -3523,6 +3542,7 @@
 
             const imageFile = document.getElementById('prod-image')?.files[0];
             const rackImageFile = document.getElementById('prod-rack-image')?.files[0];
+            if (document.getElementById('prod-image-remove')?.checked) body.remove_image = 1;
             if (document.getElementById('prod-rack-image-remove')?.checked) body.remove_rack_image = 1;
             return { isEdit, name, barcodes, body, imageFile, rackImageFile };
         }
@@ -3544,12 +3564,10 @@
                 return;
             }
 
-            // gambar item asal dipakai ulang via path (tanpa upload ulang) bila tidak ada file baru.
-            if (duplicateSource && !imageFile && duplicateSource.imagePath) {
-                body.image_path = duplicateSource.imagePath;
-            }
-            if (duplicateSource && !rackImageFile && duplicateSource.rackImagePath) {
-                body.rack_image_path = duplicateSource.rackImagePath;
+            // K212: barcode item asal hanya terisi sebagai contoh, tidak boleh disimpan.
+            if (duplicateSource && barcodes.some(b => duplicateSource.barcodes.includes(b.toLowerCase()))) {
+                SwalError('Barcode Belum Diganti', 'Barcode masih sama dengan item asal (' + duplicateSource.name + '). Ganti dengan barcode baru sebelum menyimpan.');
+                return;
             }
 
             const url = editId ? `/api/products/${editId}` : '/api/products';
