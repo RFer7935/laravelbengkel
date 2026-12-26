@@ -3976,11 +3976,26 @@ class WarehouseController extends Controller
         if (!$isCsv) {
             // K107: nilai MENTAH (bukan teks berformat '1,170,000'); bilangan bulat dijadikan int agar
             // barcode/kode angka tetap berupa digit biasa. shortcut: desimal non-bulat 3 digit (1.234) dibaca ribuan, tak ada di template.
-            $raw = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath())->getActiveSheet()->toArray(null, true, false, false);
-            return array_map(fn ($row) => array_map(
-                fn ($c) => is_float($c) && $c == floor($c) && abs($c) < 1e15 ? (int) $c : $c,
-                $row
-            ), $raw);
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath());
+            $sheet = $book->getActiveSheet();
+            // K222: sama dengan toArray(null, true, false, false), tapi per baris agar tidak ada dua salinan penuh
+            $sheet->garbageCollect();
+            $sheet->calculateArrays(true);
+            $rows = [];
+            foreach ($sheet->rangeToArrayYieldRows('A1:' . $sheet->getHighestColumn() . $sheet->getHighestRow(), null, true, false) as $row) {
+                $rows[] = array_map(
+                    fn ($c) => is_float($c) && $c == floor($c) && abs($c) < 1e15 ? (int) $c : $c,
+                    $row
+                );
+            }
+            // K222: objek sel saling merujuk; tanpa ini ~280 MB (15 ribu baris) tetap hidup selama analisis.
+            // Baris disalin lewat satu teks: tanpa itu string di $rows menahan blok memori workbook (fragmentasi).
+            $packed = serialize($rows);
+            $book->disconnectWorksheets();
+            unset($book, $sheet, $rows, $row);
+            gc_collect_cycles();
+            gc_mem_caches();
+            return unserialize($packed, ['allowed_classes' => false]);
         }
 
         $text = (string) file_get_contents($file->getRealPath());
