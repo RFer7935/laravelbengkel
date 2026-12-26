@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\StockBatch;
+use App\Support\VariantMatch;
 use ZipArchive;
 
 /**
@@ -73,10 +74,14 @@ class SaldoAwalExport
                     $details = $p->details->sortBy([['is_default', 'desc'], ['id', 'asc']])->values();
                     $detailIds = $details->pluck('id')->all();
                     $bcs = $p->barcodes->sortBy('id')->groupBy(fn($b) => in_array($b->product_detail_id, $detailIds) ? $b->product_detail_id : 0);
-                    // satu baris per varian; tanpa varian tetap satu baris dari harga produk
-                    $variants = $details->isEmpty() ? [null] : $details->all();
+                    $title = fn($d) => VariantMatch::clean($d?->title) === '' ? $p->name : $d->title;
+                    // satu baris per judul+kemasan (K218: dua baris sama akan saling menimpa saat diimpor; varian utama menang,
+                    // barcode ikut digabung); tanpa varian tetap satu baris dari harga produk
+                    $variants = $details->isEmpty() ? [[null]]
+                        : $details->groupBy(fn($d) => VariantMatch::key($title($d), $d->kemasan))->values()->map->all()->all();
 
-                    foreach ($variants as $i => $d) {
+                    foreach ($variants as $i => $same) {
+                        $d = $same[0];
                         $first = $i === 0;
                         $c = array_fill(0, $n, null);
                         $c[$col['KODE ITEM']] = $p->sku;
@@ -88,10 +93,11 @@ class SaldoAwalExport
                         $c[$col['STOK MINIMUM']] = (int) $p->min_stock_threshold;
                         $c[$col['PANTAU STOK']] = $p->is_flagged_for_alert ? 'Ya' : 'Tidak';
                         $c[$col['STATUS JUAL']] = $p->is_sellable ? 'Dijual' : 'Tidak Dijual';
-                        $c[$col['JUDUL ITEM']] = $d?->title ?: $p->name;
+                        $c[$col['JUDUL ITEM']] = $title($d);
                         $c[$col['KEMASAN']] = $d?->kemasan;
                         $c[$col['BARCODE']] = implode(';', array_merge(
-                            ($bcs[$d?->id ?? 0] ?? collect())->pluck('barcode')->all(),
+                            $d ? collect($same)->flatMap(fn($v) => ($bcs[$v->id] ?? collect())->pluck('barcode'))->all()
+                                : ($bcs[0] ?? collect())->pluck('barcode')->all(),
                             $first && $d ? ($bcs[0] ?? collect())->pluck('barcode')->all() : []
                         )) ?: null;
                         $price = $first ? $p : $d; // K217: baris utama = harga kasir (produk), varian lain = harganya sendiri
