@@ -3558,7 +3558,8 @@ class WarehouseController extends Controller
                     $stats['created']++;
                 }
 
-                // K215: varian default produk lama tidak dipindah oleh impor; products.price_tier_* mengikuti varian default
+                // K215: varian default produk lama hanya dipindah oleh baris pertama lengkap yang membuat varian baru;
+                // products.price_tier_* mengikuti varian default
                 $details = \App\Models\ProductDetail::where('product_id', $product->id)->orderBy('id')->get();
                 $default = $details->firstWhere('is_default', true) ?? $details->first();
                 // K32: varian dikenali lewat judul+kemasan agar impor ulang memperbarui, bukan menggandakan
@@ -3607,9 +3608,16 @@ class WarehouseController extends Controller
                             $setProductTiers($isNewProduct ? $cascade : $given);
                         }
                     } elseif (!$unnamed) {
-                        $isDefault = $default === null; // produk belum punya varian
+                        $hadNoVariant = $default === null;
+                        // seperti dulu: baris pertama (ada NAMA ITEM + HARGA JUAL) yang membuat varian baru menjadi default
+                        $takesOver = !$hadNoVariant && !$isNewProduct && $vRow['row_number'] === $first['row_number']
+                            && $first['nama_item'] !== '' && $vRow['harga_jual'] !== null;
+                        $isDefault = $hadNoVariant || $takesOver;
+                        if ($takesOver) {
+                            \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
+                        }
                         // produk lama tanpa varian: harganya ada di produk, sel kosong memakai harga itu
-                        $tiers = $isDefault && !$isNewProduct
+                        $tiers = $hadNoVariant && !$isNewProduct
                             ? $given + array_map('floatval', $product->only(array_keys($cascade)))
                             : $cascade;
                         $detail = $detailByKey[$dKey] = \App\Models\ProductDetail::create($tiers + [

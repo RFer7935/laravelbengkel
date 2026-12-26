@@ -179,6 +179,16 @@ class K215ImporSebagianTest extends TestCase
         $this->assertSame(25000.0, (float) $this->p->fresh()->price_tier_1);
     }
 
+    public function test_full_row_creating_a_new_variant_still_becomes_default(): void
+    {
+        $this->import($this->csv(['KODE ITEM', 'NAMA ITEM', 'JENIS', 'JUDUL ITEM', 'HARGA JUAL'],
+            ['ABC-1', 'Oli Baru', 'Oli', 'Oli Baru', '31000']));
+
+        $default = ProductDetail::where('product_id', $this->p->id)->where('is_default', true)->sole();
+        $this->assertSame('Oli Baru', $default->title);
+        $this->assertSame(31000.0, (float) $this->p->fresh()->price_tier_4);
+    }
+
     public function test_product_without_variant_gets_none_from_blank_row(): void
     {
         ProductDetail::query()->delete();
