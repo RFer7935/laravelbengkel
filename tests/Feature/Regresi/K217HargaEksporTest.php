@@ -65,7 +65,7 @@ class K217HargaEksporTest extends TestCase
         return ProductDetail::where('product_id', $this->p->id)->where('kemasan', $kemasan)->sole();
     }
 
-    private function put(array $data): void
+    private function putProduct(array $data): void
     {
         $this->putJson("/api/products/{$this->p->id}", $data)->assertOk();
     }
@@ -94,7 +94,7 @@ class K217HargaEksporTest extends TestCase
     public function test_price_change_reaches_main_variant_export_and_reimport(): void
     {
         $this->variants();
-        $this->put($this->tiers(self::NEW_PRICE));
+        $this->putProduct($this->tiers(self::NEW_PRICE));
 
         $this->assertSame(self::NEW_PRICE, $this->prices($this->detail('Pcs')));
         $this->assertSame(self::DUS_PRICE, $this->prices($this->detail('Dus')));
@@ -111,7 +111,7 @@ class K217HargaEksporTest extends TestCase
     public function test_price_survives_export_reset_import(): void
     {
         $this->variants();
-        $this->put($this->tiers(self::NEW_PRICE));
+        $this->putProduct($this->tiers(self::NEW_PRICE));
         [$xlsx] = $this->export();
 
         Schema::disableForeignKeyConstraints();
@@ -129,7 +129,7 @@ class K217HargaEksporTest extends TestCase
 
     public function test_variant_created_by_title_takes_product_price(): void
     {
-        $this->put(['title' => 'Oli Judul']);
+        $this->putProduct(['title' => 'Oli Judul']);
 
         $this->assertSame([25000.0, 24000.0, 23000.0, 22000.0], $this->prices(ProductDetail::where('product_id', $this->p->id)->sole()));
         $this->assertSame([25000.0, 24000.0, 23000.0, 22000.0], $this->export()[1]['']);
