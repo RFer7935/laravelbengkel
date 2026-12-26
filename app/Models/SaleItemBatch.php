@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaleItemBatch extends Model
 {
+    use \App\Models\Concerns\HidesCost;
+
+    public const COST_ATTRIBUTES = ['hpp_at_sale'];
+
     protected $fillable = [
         'sale_item_id',
         'stock_batch_id',

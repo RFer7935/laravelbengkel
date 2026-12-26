@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockBatch extends Model
 {
+    use \App\Models\Concerns\HidesCost;
+
+    public const COST_ATTRIBUTES = ['purchase_price', 'unit_cost'];
+
     use Auditable;
 
     protected $fillable = [

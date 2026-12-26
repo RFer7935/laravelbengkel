@@ -88,6 +88,7 @@ class SaleReturnController extends Controller
         }
 
         $sale->load(['customer', 'cashier', 'items.product', 'items.itemBatches']);
+        $seesCost = \App\Models\Product::hppVisibleTo(auth()->user()); // K214
 
         return response()->json([
             'id' => $sale->id,
@@ -113,12 +114,12 @@ class SaleReturnController extends Controller
             'down_payment' => (float) $sale->down_payment,
             'notes' => $sale->notes,
             'created_at' => $sale->created_at->format('Y-m-d H:i:s'),
-            'items' => $sale->items->map(function ($item) {
+            'items' => $sale->items->map(function ($item) use ($seesCost) {
                 $alreadyReturned = $this->returnService->getAlreadyReturnedQuantity($item->id);
                 $remainReturnable = $this->returnService->getRemainReturnable($item);
                 $itemHpp = $this->returnService->calculateItemHpp($item);
 
-                return [
+                return ($seesCost ? ['hpp' => $itemHpp] : []) + [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product?->name ?? $item->custom_print_name ?? 'Produk',
@@ -132,15 +133,13 @@ class SaleReturnController extends Controller
                     'subtotal' => (float) $item->subtotal,
                     'tax_amount' => (float) $item->tax_amount,
                     'tax_rate' => (float) $item->tax_rate,
-                    'hpp' => $itemHpp,
                     'already_returned' => $alreadyReturned,
                     'remain_returnable' => $remainReturnable,
-                    'itemBatches' => $item->itemBatches->map(function ($batch) {
-                        return [
+                    'itemBatches' => $item->itemBatches->map(function ($batch) use ($seesCost) {
+                        return ($seesCost ? ['hpp_at_sale' => (float) $batch->hpp_at_sale] : []) + [
                             'id' => $batch->id,
                             'stock_batch_id' => $batch->stock_batch_id,
                             'quantity_deducted' => (float) $batch->quantity_deducted,
-                            'hpp_at_sale' => (float) $batch->hpp_at_sale,
                             'batch_code' => $batch->stockBatch?->batch_code,
                         ];
                     }),
@@ -174,7 +173,7 @@ class SaleReturnController extends Controller
                 'data' => [
                     'return' => $result['return'],
                     'journal_entry_id' => $result['journal']->id,
-                    'total_returned_hpp' => $result['total_returned_hpp'],
+                ] + (\App\Models\Product::hppVisibleTo($request->user()) ? ['total_returned_hpp' => $result['total_returned_hpp']] : []) + [
                     'total_returned_sales_value' => $result['total_returned_sales_value'],
                     'total_returned_tax' => $result['total_returned_tax'],
                 ],

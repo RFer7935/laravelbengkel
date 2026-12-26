@@ -327,6 +327,9 @@ class StockCardService
 
         // 3. Sort Chronologically & Calculate Running Balance (Saldo Akhir)
         $sortedMovements = $movements->sortBy('date')->values();
+        if (auth()->user() !== null && ! \App\Models\Product::hppVisibleTo(auth()->user())) { // K214
+            $sortedMovements = $sortedMovements->map(fn ($m) => \Illuminate\Support\Arr::except($m, ['hpp']));
+        }
         $runningBalance  = $beginningStock;
 
         $ledger = [];

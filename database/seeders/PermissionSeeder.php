@@ -54,6 +54,9 @@ class PermissionSeeder extends Seeder
             // K100c: saklar lihat Kartu Stok; default kasir + gudang (perilaku lama), pegawai tidak
             ['name' => 'lihat_kartu_stok',         'label' => 'Lihat Kartu Stok',                     'group' => 'Hak Ubah & Batal'],
 
+            // K214: saklar lihat Harga Modal & Modal Faktur; default kasir + gudang (perilaku lama)
+            ['name' => 'lihat_harga_modal',        'label' => 'Lihat Harga Modal & Modal Faktur (buka-tutup sandi)', 'group' => 'Hak Ubah & Batal'],
+
             // K110: hapus data referensi (lookup & rak); bawaan hanya super_admin
             ['name' => 'hapus_data_referensi',     'label' => 'Hapus Data Referensi (Lookup & Rak)',  'group' => 'Hak Ubah & Batal'],
 
@@ -93,6 +96,7 @@ class PermissionSeeder extends Seeder
         if ($kasir) {
             $kasirPerms = Permission::whereIn('name', [
                 'lihat_kartu_stok',
+                'lihat_harga_modal',
                 'module_dashboard_kasir',
                 'module_pos',
                 'module_expense',
@@ -113,6 +117,7 @@ class PermissionSeeder extends Seeder
         if ($gudang) {
             $gudangPerms = Permission::whereIn('name', [
                 'lihat_kartu_stok',
+                'lihat_harga_modal',
                 'module_dashboard_gudang',
                 'module_gudang',
                 'module_penerimaan',

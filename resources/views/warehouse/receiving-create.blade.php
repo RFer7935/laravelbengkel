@@ -235,6 +235,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
+                    @unless(\App\Models\Product::hppVisibleTo(auth()->user())) <style>#th_modal_pcs, [id^="row_modal_"] { display: none; }</style> @endunless {{-- K214 --}}
                     <table class="w-full border-collapse text-left text-xs text-slate-600"
                            data-readonly-table="Jumlah, harga dan potongan diubah lewat kolom input di tabel ini (dihitung ulang seketika); bon yang sudah tersimpan diubah lewat tombol Ubah di Daftar Bon Masuk.">
                         <thead>
@@ -252,7 +253,7 @@
                                 <th class="px-1 py-4 text-right w-14">Pot 3 %</th>
                                 <th class="px-1 py-4 text-right w-14">Pot 4 %</th>
                                 <th class="px-3 py-4 text-right">Total</th>
-                                <th class="px-3 py-4 text-right" title="Harga Modal Faktur per pcs (otomatis): harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal / pcs</th>
+                                <th id="th_modal_pcs" class="px-3 py-4 text-right" title="Harga Modal Faktur per pcs (otomatis): harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal / pcs</th>
                                 <th class="px-3 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>

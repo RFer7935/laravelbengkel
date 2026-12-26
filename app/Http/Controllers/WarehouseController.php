@@ -222,11 +222,12 @@ class WarehouseController extends Controller
         }
         $products->orderBy('name');
         $total = !$paged ? null : (clone $products)->toBase()->getCountForPagination();
+        $seesCost = Product::hppVisibleTo($request->user()); // K214
         $products = $products
             ->when($paged, fn ($q) => $q->offset((max(1, (int) $request->input('page', 1)) - 1) * $perPage))
             ->limit($limit)
             ->get()
-            ->map(function ($p) use ($stockByProduct, &$globalRules) {
+            ->map(function ($p) use ($stockByProduct, $seesCost, &$globalRules) {
                 // Harga beli terakhir per satuan dasar; aturan konversi sama dengan UnitConversionService::factorToBase.
                 $lastPriceBase = 0.0;
                 if ($p->last_purchase_price !== null) {
@@ -252,7 +253,7 @@ class WarehouseController extends Controller
                     }
                 }
 
-                return [
+                $row = [
                     'id'               => $p->id,
                     'name'             => $p->name,
                     'sku'              => $p->sku,
@@ -277,6 +278,11 @@ class WarehouseController extends Controller
                         'factor'       => (float) $uc->conversion_factor,
                     ])->values(),
                 ];
+                if (! $seesCost) {
+                    unset($row['last_unit_cost'], $row['last_purchase_price_base']);
+                }
+
+                return $row;
             });
 
         $resp = response()->json($products);
@@ -1138,6 +1144,9 @@ class WarehouseController extends Controller
                     'modal_per_pcs'           => $modalRows[$item->id]['modal'] ?? null, // K204
                 ];
             });
+        if (! Product::hppVisibleTo(auth()->user())) { // K214: harga bon tetap (data faktur), modal olahan tidak
+            $items = $items->map(fn ($r) => \Illuminate\Support\Arr::except($r, ['unit_cost', 'modal_per_pcs']));
+        }
 
         return response()->json([
             'receiving' => [
@@ -2370,6 +2379,9 @@ class WarehouseController extends Controller
         } elseif ($hppLocked) {
             $row['hpp_locked'] = true;
         }
+        if (! Product::hppVisibleTo(auth()->user())) {
+            unset($row['cost_value']); // K214: nilai stok modal = modal x qty
+        }
 
         return $row;
     }
@@ -2569,6 +2581,7 @@ class WarehouseController extends Controller
                 'aliases'          => $p->aliases->pluck('alias')->values(),
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
+                'price_tier_2'     => (float) $p->price_tier_2, // K214: Harga Bengkel di Detail Produk gudang
                 'het_price'        => (float) ($p->het_price ?? 0),
                 'total_stock'      => (float) $p->total_stock,
                 'stock_per_entity' => $p->stockBatches
@@ -2678,6 +2691,9 @@ class WarehouseController extends Controller
                 'unit_cost'        => (float) ($sb->unit_cost ?? $sb->purchase_price),
                 'received_at'      => $sb->received_at?->format('d/m/Y'),
             ]);
+        if (! Product::hppVisibleTo($request->user())) { // K214
+            $batches = $batches->map(fn ($r) => \Illuminate\Support\Arr::except($r, ['purchase_price', 'unit_cost']));
+        }
 
         return response()->json($batches);
     }
@@ -2822,7 +2838,7 @@ class WarehouseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Pergerakan stok berhasil' . ($request->type === 'in' ? ' (harga modal Rp ' . number_format($this->resolvedStockInCost, 0, ',', '.') . ')' : ''),
+                'message' => 'Pergerakan stok berhasil' . ($request->type === 'in' && Product::hppVisibleTo($user) ? ' (harga modal Rp ' . number_format($this->resolvedStockInCost, 0, ',', '.') . ')' : ''),
             ]);
         } catch (JournalException $e) {
             DB::rollBack();
@@ -4181,6 +4197,7 @@ class WarehouseController extends Controller
     /** K136: "Ekspor untuk Saldo Awal" — template master berisi stok akhir per gudang + modal rata-rata, siap diimpor setelah Reset Data. */
     public function exportSaldoAwal()
     {
+        abort_unless(Product::hppVisibleTo(auth()->user()), 403); // K214: isi file = harga modal
         @set_time_limit(0);
         $path = (new \App\Services\SaldoAwalExport())->build(array_map(fn($w) => $w->id, $this->importWarehouses()));
         return response()->download($path, 'saldo-awal-' . now()->format('Ymd-Hi') . '.xlsx', [

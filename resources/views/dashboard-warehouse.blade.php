@@ -344,7 +344,7 @@
         <div class="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
                 <h4 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide" id="image-preview-title">Gambar Rak / Gudang</h4>
-                <button onclick="closeImagePreviewModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                <button type="button" id="image-preview-close" aria-label="Tutup" onclick="closeImagePreviewModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
             </div>
             <div class="flex justify-center items-center bg-slate-50 rounded-2xl p-2 border border-slate-200/80 min-h-[250px]">
                 <img id="image-preview-img" src="" class="max-h-[65vh] w-auto object-contain rounded-xl shadow-sm">
@@ -414,7 +414,7 @@
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kode Barcode / SKU</label>
                     <input type="text" id="quick-edit-prod-sku" placeholder="Misal: BRG-001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                 </div>
-                <div>
+                <div @class(['hidden' => ! \App\Models\Product::hppVisibleTo(auth()->user())])>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Modal (HPP)</label>
                     @php $canEditHpp = (bool) auth()->user()?->isSuperAdmin(); @endphp
                     <input type="number" data-rupiah id="quick-edit-prod-hpp" min="0" step="any" placeholder="Kosongkan bila tidak diubah" @disabled(!$canEditHpp) class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
@@ -464,6 +464,9 @@
     <script src="{{ asset('js/stock-document.js') }}?v={{ filemtime(public_path('js/stock-document.js')) }}"></script>
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
+    const SEES_COST = @json(\App\Models\Product::hppVisibleTo(auth()->user())); // K214: saklar Lihat Harga Modal
+    const PRICE_TIERS = @json(\App\Support\PriceTiers::all());
+    const PLACEHOLDER_ITEM = @json(asset('images/placeholder-item.svg'));
     const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
     const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false); // K92i: PATCH receiving-item butuh ubah_bon_masuk
     const CAN_EDIT_PRODUCT = @json(auth()->user()?->hasPermission('module_master_data') ?? false);
@@ -759,6 +762,24 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return `<a href="${u.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="${cls}">Link</a>`;
     }
 
+    // K74/K178/K204: Harga Modal & Modal Faktur, tampilan sama di daftar dan Detail Produk.
+    function modalHtml(p) {
+        return (window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-');
+    }
+    function fakturHtml(p) {
+        return window.HppAccess ? window.HppAccess.renderFaktur(p.harga_modal_faktur, { locked: Boolean(p.hpp_locked), productId: p.id }) : '-';
+    }
+
+    // K214: blok harga di Detail Produk; di-render ulang saat modal dibuka/ditutup.
+    function detailPricesHtml(p) {
+        const row = (label, html) => `<div><span class="text-slate-400 block text-[10px] font-bold uppercase">${escText(label)}</span><p class="font-bold text-slate-800 break-words">${html}</p></div>`;
+        const money = v => Number(v) > 0 ? fmtRp(v) : '-';
+        return (SEES_COST ? row('Harga Modal', modalHtml(p)) + row('Harga Modal Faktur', fakturHtml(p)) : '')
+            + row('HET', money(p.het_price))
+            + row('Harga Jual ' + PRICE_TIERS[1].label, money(p.price))
+            + (PRICE_TIERS[2].active ? row('Harga Jual ' + PRICE_TIERS[2].label, money(p.price_tier_2)) : '');
+    }
+
     function renderProductListRows(data) {
         const rows = data.map(p => {
             const bc = (p.barcodes || [])[0] || '-';
@@ -773,8 +794,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <td class="px-3 py-2 max-w-[180px] break-words ${spec ? 'text-slate-700' : 'text-slate-400'}">${escText(spec || '-')}</td>
                 <td class="px-3 py-2 max-w-[180px] break-words ${aliases ? 'text-slate-700' : 'text-slate-400'}">${escText(aliases || '-')}</td>
                 <td class="px-3 py-2 min-w-[240px]">${isStocked(p) ? `<div class="flex items-start gap-2"><div class="flex flex-col items-start gap-1">${stockChipsHtml(p)}</div>${rackThumbsHtml(p) || ''}</div>` : `<span class="font-bold text-slate-600">${nonStockText(p)}</span>`}</td>
-                <td class="px-3 py-2 text-right whitespace-nowrap">${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td><!-- K74/K178: Harga Modal asli / masked eye-toggle -->
-                <td class="px-3 py-2 text-right whitespace-nowrap">${window.HppAccess ? window.HppAccess.renderFaktur(p.harga_modal_faktur, { locked: Boolean(p.hpp_locked), productId: p.id }) : '-'}</td><!-- K204: Harga Modal Faktur (ikut buka-tutup Harga Modal) -->
+                ${SEES_COST ? `<td class="px-3 py-2 text-right whitespace-nowrap">${modalHtml(p)}</td>
+                <td class="px-3 py-2 text-right whitespace-nowrap">${fakturHtml(p)}</td>` : ''}
                 <td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(p.het_price)}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-700">${fmtRp(p.price)}</td>
                 <td class="px-3 py-2 whitespace-nowrap space-x-2">${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:underline">Kartu Stok</a>` : ''}${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:underline')}${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] font-bold text-emerald-700 hover:underline">Ubah</a>` : ''}</td>
@@ -789,7 +810,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
                     <th class="px-3 py-2"><input type="checkbox" id="wh-check-all" class="cursor-pointer" aria-label="Pilih semua baris" onchange="toggleWhCheckAll(this)"></th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Merk</th><th class="px-3 py-2">SKU</th><th class="px-3 py-2">Barcode</th>
                     <th class="px-3 py-2">Spesifikasi</th><th class="px-3 py-2">Persamaan</th>
-                    <th class="px-3 py-2">Stok per Gudang</th><th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right" title="Modal per pcs dari faktur pembelian tertua yang stoknya masih ada">Harga Modal Faktur</th><th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
+                    <th class="px-3 py-2">Stok per Gudang</th>${SEES_COST ? '<th class="px-3 py-2 text-right">Harga Modal</th><th class="px-3 py-2 text-right" title="Modal per pcs dari faktur pembelian tertua yang stoknya masih ada">Harga Modal Faktur</th>' : ''}<th class="px-3 py-2 text-right">HET</th><th class="px-3 py-2 text-right">Harga Jual</th><th class="px-3 py-2"></th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-50">${rows}</tbody>
             </table></div>`;
@@ -817,9 +838,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             p.sku || '', (p.barcodes || []).join('; '), p.name || '', (p.brand && p.brand !== '-') ? p.brand : '',
             (p.specification || '').trim(), Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '',
             isStocked(p) ? productChipsFromBreakdown(p.stock_breakdown, activeWarehouseId).map(c => `${c.name}: ${c.qty}${c.rack && c.rack !== '-' ? ' (' + c.rack + ')' : ''}`).join('; ') : nonStockText(p),
-            n(p.hpp), n(p.harga_modal_faktur), n(p.het_price), n(p.price),
+            ...(SEES_COST ? [n(p.hpp), n(p.harga_modal_faktur)] : []), n(p.het_price), n(p.price),
         ]);
-        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Merk', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', 'Harga Modal', 'Harga Modal Faktur', 'HET', 'Harga Jual'], rows)
+        TableRowTools.copyRowsTSV(['SKU', 'Barcode', 'Nama', 'Merk', 'Spesifikasi', 'Persamaan', 'Stok per Gudang', ...(SEES_COST ? ['Harga Modal', 'Harga Modal Faktur'] : []), 'HET', 'Harga Jual'], rows)
             .then(() => showToast(`${rows.length} baris disalin (format TSV, siap tempel ke Excel/Sheets).`, 'success'));
     };
 
@@ -858,9 +879,20 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         } catch (e) { /* abaikan */ }
         performSearch();
     };
-    window.addEventListener('hpp:changed', () => performSearch());
+    window.addEventListener('hpp:changed', async () => {
+        performSearch();
+        // K214: Detail Produk yang sedang terbuka ikut diperbarui (hanya blok harga; isian catatan tak hilang).
+        const box = document.getElementById('detail-prices');
+        if (!box || document.getElementById('product-detail-modal').classList.contains('hidden')) return;
+        try {
+            const res = await fetch('/api/warehouse/search-products?ids[]=' + encodeURIComponent(box.dataset.productId));
+            const p = (await res.json())[0];
+            if (p) box.innerHTML = detailPricesHtml(p);
+        } catch (e) { /* biarkan apa adanya */ }
+    });
 
     let detailModalWasOpen = false;
+    let imagePreviewOpener = null;
 
     window.openImagePreviewModal = function(src, title, ev) {
         if (ev) {
@@ -876,10 +908,12 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
 
         const modal = document.getElementById('image-preview-modal');
         if (!modal) return;
+        imagePreviewOpener = document.activeElement;
         document.getElementById('image-preview-title').textContent = title || 'Gambar Rak / Gudang';
         document.getElementById('image-preview-img').src = src;
         modal.classList.remove('hidden');
         document.body.classList.add('modal-open');
+        document.getElementById('image-preview-close').focus(); // a11y
     };
 
     window.closeImagePreviewModal = function() {
@@ -893,7 +927,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         } else {
             document.body.classList.remove('modal-open');
         }
+        if (imagePreviewOpener && imagePreviewOpener.isConnected) imagePreviewOpener.focus();
+        imagePreviewOpener = null;
     };
+    document.addEventListener('keydown', e => {
+        const m = document.getElementById('image-preview-modal');
+        if (e.key === 'Escape' && m && !m.classList.contains('hidden')) closeImagePreviewModal();
+    });
 
     window.showRackImage = function(src) {
         window.openImagePreviewModal(src, 'Foto Rak Physical');
@@ -1015,7 +1055,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             breakdownHtml += `</div>`;
             }
 
-            const imgHtml = p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-xl border">` : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>';
+            // K214: foto bisa diklik untuk diperbesar; gagal dimuat = tombol mati.
+            const imgHtml = p.image_url
+                ? `<button type="button" data-src="${escText(p.image_url)}" data-t="${escText(p.name)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.t, event)" aria-label="Perbesar gambar ${escText(p.name)}" class="shrink-0 rounded-xl cursor-pointer hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"><img src="${escText(p.image_url)}" alt="" onerror="this.onerror=null;this.parentElement.disabled=true;this.parentElement.classList.remove('cursor-pointer','hover:opacity-80');this.src=PLACEHOLDER_ITEM" class="w-32 h-32 object-cover rounded-xl border"></button>`
+                : '<div class="w-32 h-32 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>';
 
             const specText = (p.specification || '').trim();
             const aliasText = Array.isArray(p.aliases) ? p.aliases.filter(Boolean).join(', ') : '';
@@ -1036,6 +1079,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         </div>
                     </div>
                 </div>
+                <div id="detail-prices" data-product-id="${p.id}" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">${detailPricesHtml(p)}</div>
                 ${breakdownHtml}
                 <div class="border-t border-slate-100 pt-4">
                     <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">CATATAN / KOMENTAR PRODUK</h4>

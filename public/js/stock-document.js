@@ -37,6 +37,7 @@
     function mount(root, opts) {
         const type = opts.type;
         const hasPrice = type === 'in';
+        const seesCost = !(window.BengkelPro && window.BengkelPro.hppVisible === false); // K214
         const st = { editingId: null, rows: [], errors: {}, warehouses: [], hist: 1 };
 
         root.innerHTML = `
@@ -146,7 +147,7 @@
             }
             st.rows.push({
                 product_id: p.id, name: p.name, sku: p.sku, barcode: (p.barcodes || []).join(' ; '), unit: p.base_unit || 'Pcs', qty: 1,
-                price: Math.round(num(p.last_unit_cost) || num(p.last_purchase_price_base) || 0), stock: num(p.stock),
+                price: Math.round(num(p.last_unit_cost) || num(p.last_purchase_price_base) || 0) || (seesCost ? 0 : ''), stock: num(p.stock), // kosong = server pakai modal terakhir
             });
             renderRows();
             flash(st.rows.length - 1, true);
@@ -372,9 +373,9 @@
             const batches = `<div class="text-left text-[10px] font-bold uppercase text-slate-400 mb-1">Riwayat batch</div>
                 <div class="max-h-60 overflow-auto border border-slate-100 rounded-lg"><table class="w-full text-left text-xs"><thead class="bg-slate-50 sticky top-0"><tr>
                 <th class="px-2 py-1.5">Batch</th><th class="px-2 py-1.5">Barang</th><th class="px-2 py-1.5">Jenis</th><th class="px-2 py-1.5 text-right">Jumlah</th>
-                <th class="px-2 py-1.5 text-right">HPP</th><th class="px-2 py-1.5">Pemilik</th><th class="px-2 py-1.5">Gudang</th><th class="px-2 py-1.5 text-right">Sisa batch</th></tr></thead><tbody>
+                ${seesCost ? '<th class="px-2 py-1.5 text-right">HPP</th>' : ''}<th class="px-2 py-1.5">Pemilik</th><th class="px-2 py-1.5">Gudang</th><th class="px-2 py-1.5 text-right">Sisa batch</th></tr></thead><tbody>
                 ${d.batches.length ? d.batches.map(b => `<tr class="border-t border-slate-50"><td class="px-2 py-1">#${b.batch_id}</td><td class="px-2 py-1">${esc(b.product)}</td><td class="px-2 py-1">${esc(MOVE[b.type] || b.type)}</td>
-                <td class="px-2 py-1 text-right ${b.qty < 0 ? 'text-rose-600' : 'text-emerald-700'}">${b.qty > 0 ? '+' : ''}${fmt(b.qty)}</td><td class="px-2 py-1 text-right">${rp(b.unit_cost)}</td>
+                <td class="px-2 py-1 text-right ${b.qty < 0 ? 'text-rose-600' : 'text-emerald-700'}">${b.qty > 0 ? '+' : ''}${fmt(b.qty)}</td>${seesCost ? `<td class="px-2 py-1 text-right">${rp(b.unit_cost)}</td>` : ''}
                 <td class="px-2 py-1">${esc(b.owner || '-')}</td><td class="px-2 py-1">${esc(b.warehouse || '-')}</td><td class="px-2 py-1 text-right">${b.batch_remaining == null ? '-' : fmt(b.batch_remaining) + ' / ' + fmt(b.batch_received)}</td></tr>`).join('')
                     : '<tr><td colspan="8" class="px-2 py-3 text-center text-slate-400">Tidak ada riwayat batch.</td></tr>'}</tbody></table></div>`;
             const res = await Swal.fire({

@@ -139,7 +139,8 @@ class StockDocumentController extends Controller
             ])->values(),
             'batches' => $moves->map(fn ($m) => [
                 'batch_id' => $m->stock_batch_id, 'product' => $names[$m->reference_id] ?? null, 'type' => $m->type,
-                'qty' => $m->qty, 'unit_cost' => $m->unit_cost, 'owner' => $entities[$m->entity_id] ?? null,
+                'qty' => $m->qty] + (\App\Models\Product::hppVisibleTo(Auth::user()) ? ['unit_cost' => $m->unit_cost] : []) + [ // K214
+                'owner' => $entities[$m->entity_id] ?? null,
                 'warehouse' => $whs[$m->warehouse_id] ?? null, 'batch_received' => isset($received[$m->stock_batch_id]) ? (float) $received[$m->stock_batch_id] : null,
                 'batch_remaining' => isset($remaining[$m->stock_batch_id]) ? (float) $remaining[$m->stock_batch_id] : null,
             ])->values(),

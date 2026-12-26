@@ -3000,10 +3000,13 @@
             }
         }
 
+        const SEES_COST = @json(\App\Models\Product::hppVisibleTo(auth()->user())); // K214: saklar Lihat Harga Modal
         function catalogFakturLine(p) { // K208
+            if (!SEES_COST) return '';
             return window.HppAccess ? `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal Faktur</span> ${window.HppAccess.renderFaktur(p.modalFaktur, { locked: Boolean(p.modalLocked), productId: p.id })}</div>` : '';
         }
         function catalogModalLine(p, numFn) {
+            if (!SEES_COST) return '';
             if (window.HppAccess && window.HppAccess.isProtected()) {
                 return `<div class="whitespace-nowrap"><span class="text-[9px] uppercase tracking-wider text-slate-400">Modal</span> ${window.HppAccess.renderCell(p.modal, { compact: true, locked: Boolean(p.modalLocked) })}</div>`;
             }
@@ -3141,9 +3144,9 @@
         function ppmRow(label, valueHtml) {
             return `<div><span class="text-slate-400 block text-[10px] font-bold uppercase">${label}</span><p class="font-bold text-slate-800 break-words">${valueHtml}</p></div>`;
         }
-        // K154: foto rak di Detail Produk kasir, klik untuk memperbesar
-        function showPosRackImage(url, title) {
-            Swal.fire({ imageUrl: url, imageAlt: 'Foto Rak', title: 'Foto Rak', text: title || '', showConfirmButton: false, showCloseButton: true, imageWidth: 520, customClass: { container: 'swal-pos-top' } });
+        // K154/K214: foto rak & gambar produk di Detail Produk kasir, klik untuk memperbesar (judul = teks, bukan HTML)
+        function showPosImage(url, heading, text) {
+            Swal.fire({ imageUrl: url, imageAlt: heading, titleText: heading, text: text || '', showConfirmButton: false, showCloseButton: true, imageWidth: 520, customClass: { container: 'swal-pos-top' } });
         }
         function openPosDetail(id) {
             const p = productById.get(id);
@@ -3155,7 +3158,7 @@
             const units = (p.saleUnits || []).filter(u => u.factor > 1).map(u => `1 ${String(u.name).toUpperCase()} = ${fmtQty(u.factor)} ${escHtml(String(p.unit).toUpperCase())}`).join(' · ');
             const tiers = [1, 2, 3, 4].map(t => ({ t, v: p['t' + t] })).filter(x => x.t === 1 || x.v > 0)
                 .map(x => ppmRow('Harga Jual ' + escHtml((TIER_LABEL && TIER_LABEL[x.t]) || ('Tier ' + x.t)), rpPlain(x.v))).join('');
-            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}${w.rack_image_url ? ` <img src="${escHtml(w.rack_image_url)}" alt="Foto rak" title="Foto rak - klik untuk perbesar" onclick="showPosRackImage(this.src, this.dataset.t)" data-t="${escHtml(w.name)}" onerror="this.remove()" class="inline-block align-middle w-8 h-8 ml-1 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80">` : ''}</span></div>`).join('');
+            const wh = (p.stockByWh || []).map(w => `<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs"><span class="font-bold text-slate-700">${escHtml(w.name)}</span><span class="text-slate-600"><b class="text-slate-800">${escHtml(w.qty)}</b> ${escHtml(p.unit)} &middot; ${rackLabel(w.rack_code)}${w.rack_image_url ? ` <img src="${escHtml(w.rack_image_url)}" alt="Foto rak" title="Foto rak - klik untuk perbesar" onclick="showPosImage(this.src, 'Foto Rak', this.dataset.t)" data-t="${escHtml(w.name)}" onerror="this.remove()" class="inline-block align-middle w-8 h-8 ml-1 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80">` : ''}</span></div>`).join('');
             const specText = (p.specification || '').trim();
             const aliasText = (p.alias || '').trim();
             const brandValueHtml = p.brandImage
@@ -3163,7 +3166,9 @@
                 : `<span class="font-extrabold text-black">${escHtml(p.brand || '-')}</span>`;
             document.getElementById('ppm-body').innerHTML = `
                 <div class="flex gap-5 items-start flex-wrap">
-                    <img src="${escHtml(img)}" onerror="this.onerror=null;this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">
+                    ${img !== placeholderImg
+                        ? `<button type="button" onclick="showPosImage(this.firstElementChild.src, this.dataset.t)" data-t="${escHtml(p.name)}" aria-label="Perbesar gambar ${escHtml(p.name)}" class="shrink-0 rounded-xl cursor-pointer hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"><img src="${escHtml(img)}" onerror="this.onerror=null;this.parentElement.disabled=true;this.parentElement.classList.remove('cursor-pointer','hover:opacity-80');this.src='${placeholderImg}'" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100"></button>`
+                        : `<img src="${placeholderImg}" alt="" class="w-28 h-28 object-cover rounded-xl border border-slate-100 bg-slate-100">`}
                     <div class="flex-1 min-w-[220px] grid grid-cols-2 gap-3 text-xs">
                         ${ppmRow('Kode Item (SKU)', escHtml(p.sku || '-'))}
                         ${ppmRow('Barcode', '<span class="barcode-text">' + escHtml((p.barcodesList || []).join(', ') || '-') + '</span>')}
@@ -3173,8 +3178,8 @@
                         ${ppmRow('Persamaan', aliasText ? '<span class="font-semibold">' + escHtml(aliasText) + '</span>' : '<span class="text-slate-400 font-normal">-</span>')}
                         ${ppmRow('Satuan', escHtml(p.unit || 'pcs') + (units ? '<br><span class="text-[10px] text-slate-500 font-semibold">' + units + '</span>' : ''))}
                         ${ppmRow('Stok Minimum', p.noStock ? '-' : escHtml(p.min || 0))}
-                        ${(window.HppAccess && window.HppAccess.isProtected()) ? ppmRow('Harga Modal', window.HppAccess.renderCell(p.modal, { locked: Boolean(p.modalLocked) })) : (p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : '')}
-                        ${window.HppAccess && (window.HppAccess.isProtected() || p.modalFaktur !== undefined) ? ppmRow('Harga Modal Faktur', window.HppAccess.renderFaktur(p.modalFaktur, { locked: Boolean(p.modalLocked), productId: p.id })) : ''}
+                        ${!SEES_COST ? '' : (window.HppAccess && window.HppAccess.isProtected()) ? ppmRow('Harga Modal', window.HppAccess.renderCell(p.modal, { locked: Boolean(p.modalLocked) })) : (p.modal !== null && p.modal !== undefined ? ppmRow('Harga Modal', rpPlain(p.modal)) : '')}
+                        ${SEES_COST && window.HppAccess && (window.HppAccess.isProtected() || p.modalFaktur !== undefined) ? ppmRow('Harga Modal Faktur', window.HppAccess.renderFaktur(p.modalFaktur, { locked: Boolean(p.modalLocked), productId: p.id })) : ''}
                         ${p.hetPrice !== null && p.hetPrice !== undefined ? ppmRow('HET', rpPlain(p.hetPrice)) : ''}
                         ${tiers}
                     </div>

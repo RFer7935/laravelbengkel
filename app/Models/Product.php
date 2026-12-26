@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class Product extends Model
 {
+    use \App\Models\Concerns\HidesCost;
+
+    public const COST_ATTRIBUTES = ['hpp', 'hpp_encrypted', 'price_code'];
+
     use SoftDeletes, Auditable;
 
     protected $fillable = [
@@ -608,18 +612,19 @@ class Product extends Model
         return $value ? Crypt::decryptString($value) : null;
     }
 
-    /** Keputusan pemilik 30 Nov: modal asli boleh dilihat super_admin, kasir, dan gudang; pegawai dll tidak. */
-    public const HPP_ROLES = ['super_admin', 'kasir', 'gudang'];
-
+    /**
+     * K214: satu-satunya penentu siapa yang boleh melihat modal = izin `lihat_harga_modal` (super_admin selalu).
+     * moduleNames() di-cache per request, jadi tak ada query per baris produk.
+     */
     public static function hppVisibleTo(?User $user): bool
     {
-        return $user !== null && $user->hasRole(self::HPP_ROLES);
+        return $user !== null && ($user->isSuperAdmin() || in_array('lihat_harga_modal', $user->moduleNames(), true));
     }
 
-    /** Role gudang & kasir harus memasukkan password admin untuk membuka tampilan Harga Modal. */
+    /** Selain super_admin, pemegang izin harus memasukkan password admin untuk membuka tampilan Harga Modal. */
     public static function hppRequiresAdminUnlock(?User $user): bool
     {
-        return $user !== null && ! $user->isSuperAdmin() && $user->hasRole(['kasir', 'gudang']);
+        return $user !== null && ! $user->isSuperAdmin() && self::hppVisibleTo($user);
     }
 
     /** Harga Modal asli dikirim ke super_admin atau ke gudang/kasir yang sudah lolos verifikasi password admin di sesi ini. */
@@ -636,11 +641,6 @@ class Product extends Model
         }
 
         return (int) session('hpp_unlocked_until', 0) > time();
-    }
-
-    public function getHppForRole(?string $roleName): ?string
-    {
-        return in_array($roleName, self::HPP_ROLES, true) ? $this->hpp : null;
     }
 
     /** K178: saring produk yang belum punya kategori dan/atau merk (NULL, yatim, kosong, atau "-"). */

@@ -232,7 +232,7 @@
                                         <th class="px-3 py-3 text-right">Pot 3 %</th>
                                         <th class="px-3 py-3 text-right">Pot 4 %</th>
                                         <th class="px-3 py-3 text-right">Total</th>
-                                        <th class="px-3 py-3 text-right" title="Harga Modal Faktur per pcs: harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal Produk / pcs</th>
+                                        @if(\App\Models\Product::hppVisibleTo(auth()->user()))<th class="px-3 py-3 text-right" title="Harga Modal Faktur per pcs: harga setelah potongan + porsi potongan faktur + biaya lain + PPN">Modal Produk / pcs</th>@endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50" id="detail_items"></tbody>
@@ -531,7 +531,7 @@
                         <td class="px-3 py-2 text-right">${i.third_discount_percent}</td>
                         <td class="px-3 py-2 text-right">${i.fourth_discount_percent}</td>
                         <td class="px-3 py-2 text-right font-bold text-emerald-800">${n(i.total_price)}</td>
-                        <td class="px-3 py-2 text-right font-bold text-slate-700">${i.modal_per_pcs == null ? '-' : n(i.modal_per_pcs)}</td><!-- K204 -->
+                        ${@json(\App\Models\Product::hppVisibleTo(auth()->user())) ? `<td class="px-3 py-2 text-right font-bold text-slate-700">${i.modal_per_pcs == null ? '-' : n(i.modal_per_pcs)}</td>` : ''}
                     </tr>`).join('');
                 renderDetailPhotos(r);
                 const editLink = document.getElementById('detail_edit_link');

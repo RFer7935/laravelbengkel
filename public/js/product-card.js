@@ -8,12 +8,13 @@
         // K51: jasa = lencana JASA, tanpa stok/rak per gudang
         if (o.isNonInventory) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">NON-INVENTARIS</span>' }); }
         if (o.isService) { o = Object.assign({}, o, { chips: [], stockLine: '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">JASA</span>' }); }
+        const seesCost = !(window.BengkelPro && window.BengkelPro.hppVisible === false); // K214
         // K74/K178: untuk kasir/gudang yang dilindungi, Harga Modal memakai eye-toggle HppAccess (tersembunyi sampai password admin dimasukkan).
         const modal = (window.HppAccess && window.HppAccess.isProtected())
             ? window.HppAccess.renderCell(o.modal, { compact: true, locked: Boolean(o.modalLocked) })
             : (o.modal === null || o.modal === undefined || o.modal === '' ? '-' : (typeof o.modal === 'number' ? rp(o.modal) : esc(o.modal)));
         // K204: Harga Modal Faktur (hanya halaman yang meneruskan showModalFaktur); ikut buka-tutup Harga Modal.
-        const fakturRow = o.showModalFaktur && window.HppAccess
+        const fakturRow = seesCost && o.showModalFaktur && window.HppAccess
             ? `<div class="mt-1 text-[11px] text-slate-500"><span class="text-[10px] uppercase tracking-wider text-slate-400">Harga Modal Faktur</span> <strong class="text-slate-700 text-[10px]">${window.HppAccess.renderFaktur(o.modalFaktur, { locked: Boolean(o.modalLocked), productId: o.productId })}</strong></div>`
             : '';
         const chips = (o.chips || []).map(c => {
@@ -39,7 +40,7 @@
                 </div>
                 <div class="mt-1.5 text-xs text-slate-500 break-all">Barcode: <strong class="font-mono barcode-text">${esc(o.barcode || '-')}</strong>${o.barcodeExtra > 0 ? ` <span class="text-slate-400">+${o.barcodeExtra}</span>` : ''}</div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-2 gap-y-1 mt-1 text-[11px]">
-                    <span class="text-slate-500 min-w-0 col-span-2 sm:col-span-1"><span class="block text-[10px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${modal}</strong></span>
+                    ${seesCost ? `<span class="text-slate-500 min-w-0 col-span-2 sm:col-span-1"><span class="block text-[10px] uppercase tracking-wider text-slate-400">Harga Modal</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${modal}</strong></span>` : ''}
                     <span class="text-slate-500 min-w-0"><span class="block text-[10px] uppercase tracking-wider text-slate-400">HET</span><strong class="text-slate-700 whitespace-nowrap text-[10px]">${o.het !== null && o.het !== undefined ? rp(o.het) : '-'}</strong></span>
                     <span class="text-slate-500 min-w-0"><span class="block text-[10px] uppercase tracking-wider text-slate-400">Harga Jual</span><strong class="text-emerald-700 whitespace-nowrap text-[10px]">${rp(o.price)}</strong></span>
                 </div>

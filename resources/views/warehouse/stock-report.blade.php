@@ -1,3 +1,4 @@
+@php $seesCost = \App\Models\Product::hppVisibleTo(auth()->user()); @endphp {{-- K214: saklar Lihat Harga Modal --}}
 @include('partials.head', ['title' => 'Laporan Stok - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
@@ -170,10 +171,10 @@
                                 <th class="px-5 py-4 text-right" data-readonly>Stok</th>
                                 <th class="px-5 py-4 text-right" data-field="min_stock_threshold" data-type="number">Min. Stok</th>
                                 <!-- K74: Harga Modal, HET, Harga Jual berdampingan. Modal asli untuk super_admin/kasir/gudang, lainnya "-" -->
-                                <th class="px-5 py-4 text-right" data-readonly>Harga Modal</th>
+                                @if($seesCost)<th class="px-5 py-4 text-right" data-readonly>Harga Modal</th>@endif
                                 <th class="px-5 py-4 text-right" data-readonly>HET</th>
                                 <th class="px-5 py-4 text-right" data-field="price_tier_1" data-type="number" data-money>Harga Jual</th>
-                                <th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>
+                                @if($seesCost)<th class="px-5 py-4 text-right" data-readonly>Nilai Stok (HPP)</th>@endif
                                 <th class="px-5 py-4" data-field="active_rack_location_id" data-type="select" data-options="srRackOptions">Lokasi Rak</th>
                                 <th class="px-5 py-3 text-center" data-readonly>Status</th>
                                 <th class="px-5 py-4 text-center" data-readonly>Aksi</th>
@@ -297,6 +298,7 @@
         // Hak ubah dokumen sumber (K92e membuat izinnya; tombol Ubah disembunyikan bila tidak punya)
         const CAN_EDIT_SALE = @json(auth()->user()?->hasPermission('ubah_bon_penjualan') ?? false);
         const CAN_EDIT_RECEIVING = @json(auth()->user()?->hasPermission('ubah_bon_masuk') ?? false);
+        const SEES_COST = @json($seesCost);
         const CAN_STOCK_CARD = @json(auth()->user()?->canViewStockCard() ?? false); // K100c: saklar Lihat Kartu Stok
         const CAN_POS = @json(auth()->user()?->hasPermission('module_pos') ?? false); // Ubah bon penjualan = deep link ke POS, perlu akses POS
         const CAN_GUDANG = @json(auth()->user()?->hasPermission('module_gudang') ?? false);
@@ -663,10 +665,10 @@
                     <td class="px-5 py-3 text-slate-500" data-field="brand_id" data-value="${p.brand_id ?? ''}">${escHtml(p.brand)}</td>
                     <td class="px-5 py-3 text-right font-extrabold ${stok === 0 ? 'text-red-600' : 'text-slate-800'}" data-manual-field="stock">${Math.round(stok)}</td>
                     <td class="px-5 py-3 text-right text-slate-500" data-field="min_stock_threshold" data-value="${minStok}">${minStok}</td>
-                    <td class="px-5 py-3 text-right text-slate-600" data-readonly>${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td>
+                    ${SEES_COST ? `<td class="px-5 py-3 text-right text-slate-600" data-readonly>${(window.HppAccess && window.HppAccess.isProtected()) ? window.HppAccess.renderCell(p.hpp, { locked: Boolean(p.hpp_locked) }) : (p.hpp != null ? fmtRp(p.hpp) : '-')}</td>` : ''}
                     <td class="px-5 py-3 text-right text-slate-600" data-readonly>${p.het_price != null ? fmtRp(p.het_price) : '-'}</td>
                     <td class="px-5 py-3 text-right text-slate-600" data-field="price_tier_1" data-value="${p.price}">${fmtRp(p.price)}</td>
-                    <td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>
+                    ${SEES_COST ? `<td class="px-5 py-3 text-right font-semibold text-slate-700" data-nilai-stok>${fmtRp(nilai)}</td>` : ''}
                     <td class="px-5 py-3 text-slate-500" ${srActiveWarehouseId ? `data-field="active_rack_location_id" data-value="${p.rack_location_id ?? ''}"` : 'data-readonly'}>${escHtml(p.rack)}</td>
                     <td class="px-5 py-3 text-center" data-status-badge>${statusBadge(stok, minStok)}</td>
                     <td class="px-5 py-3 text-center">

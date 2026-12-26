@@ -34,6 +34,7 @@
             user: @json(auth()->user()->only(['id', 'name', 'username'])),
             role: '{{ auth()->user()->role ? auth()->user()->role->name : "" }}',
             csrfToken: '{{ csrf_token() }}',
+            hppVisible: @json(\App\Models\Product::hppVisibleTo(auth()->user())),
             hppCanUnlock: @json(\App\Models\Product::hppRequiresAdminUnlock(auth()->user())),
             hppUnlocked: @json(\App\Models\Product::hppRevealedTo(auth()->user()))
         };

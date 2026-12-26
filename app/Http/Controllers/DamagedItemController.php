@@ -47,8 +47,14 @@ class DamagedItemController extends Controller
             ->orderByRaw("status = 'menunggu_retur' desc")->orderByDesc('id')
             ->paginate(50);
 
+        $items = collect($page->items());
+        if (! \App\Models\Product::hppVisibleTo($request->user())) { // K214
+            $items->each->makeHidden(['unit_cost', 'total_cost']);
+            $totals = array_map(fn ($t) => \Illuminate\Support\Arr::except($t, ['value']), $totals);
+        }
+
         return response()->json([
-            'data' => $page->items(),
+            'data' => $items,
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
             'totals' => $totals,
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),

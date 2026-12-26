@@ -1,3 +1,4 @@
+@php $seesCost = \App\Models\Product::hppVisibleTo(auth()->user()); @endphp {{-- K214 --}}
 @include('partials.head', ['title' => 'Barang Rusak (Retur) - Bengkel Pro'])
 <body class="h-full bg-slate-50 flex overflow-hidden">
 
@@ -41,7 +42,7 @@
                             <th class="p-3 w-8"><input type="checkbox" id="chk-all"></th>
                             <th class="p-3 text-left">Tanggal</th><th class="p-3 text-left">Bon</th><th class="p-3 text-left">Produk</th>
                             <th class="p-3 text-left">Gudang</th><th class="p-3 text-left">Supplier</th>
-                            <th class="p-3 text-right">Qty</th><th class="p-3 text-right">HPP</th><th class="p-3 text-right">Nilai</th>
+                            <th class="p-3 text-right">Qty</th>@if($seesCost)<th class="p-3 text-right">HPP</th><th class="p-3 text-right">Nilai</th>@endif
                             <th class="p-3 text-left">Status</th><th class="p-3 text-left">Keterangan</th>
                         </tr>
                     </thead>
@@ -58,6 +59,7 @@
 
     @include('partials.footer-scripts')
     <script>
+        const SEES_COST = @json($seesCost);
         const rp = v => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(v || 0));
         const qtyFmt = v => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(v || 0);
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -80,7 +82,7 @@
             $('br-cards').innerHTML = Object.entries(LABEL).map(([k, [t, c]]) => {
                 const x = j.totals[k];
                 return `<div class="bg-white border border-slate-100 rounded-2xl p-4"><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ${c}">${t}</span>
-                    <p class="text-xl font-extrabold text-slate-800 mt-2">${rp(x.value)}</p>
+                    ${SEES_COST ? `<p class="text-xl font-extrabold text-slate-800 mt-2">${rp(x.value)}</p>` : ''}
                     <p class="text-xs text-slate-400">${qtyFmt(x.qty)} unit &middot; ${x.count} baris</p></div>`;
             }).join('');
             $('br-body').innerHTML = rows.length ? rows.map(r => {
@@ -93,8 +95,8 @@
                     <td class="p-3 text-slate-500">${esc(r.warehouse?.name || '-')}</td>
                     <td class="p-3 text-slate-500">${esc(r.supplier?.name || '-')}</td>
                     <td class="p-3 text-right font-bold">${qtyFmt(r.quantity)}</td>
-                    <td class="p-3 text-right text-slate-500">${rp(r.unit_cost)}</td>
-                    <td class="p-3 text-right font-bold">${rp(r.total_cost)}</td>
+                    ${SEES_COST ? `<td class="p-3 text-right text-slate-500">${rp(r.unit_cost)}</td>
+                    <td class="p-3 text-right font-bold">${rp(r.total_cost)}</td>` : ''}
                     <td class="p-3"><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ${c}">${t}</span></td>
                     <td class="p-3 text-xs text-slate-500">${ket}${r.note ? `<div class="italic">${esc(r.note)}</div>` : ''}</td></tr>`;
             }).join('') : '<tr><td colspan="11" class="p-6 text-center text-slate-400">Tidak ada barang rusak untuk filter ini.</td></tr>';

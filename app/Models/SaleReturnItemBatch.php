@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaleReturnItemBatch extends Model
 {
+    use \App\Models\Concerns\HidesCost;
+
+    public const COST_ATTRIBUTES = ['hpp_at_return'];
+
     protected $table = 'return_item_batches';
     protected $fillable = [
         'return_item_id',
