@@ -187,7 +187,17 @@ class K215ImporSebagianTest extends TestCase
 
         $default = ProductDetail::where('product_id', $this->p->id)->where('is_default', true)->sole();
         $this->assertSame('Oli Baru', $default->title);
-        $this->assertSame(31000.0, (float) $this->p->fresh()->price_tier_4);
+        $tiers = fn ($m) => array_map('floatval', array_values($m->only('price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4')));
+        // K216: sel harga kosong tetap harga tersimpan, bukan ikut HARGA JUAL
+        $this->assertSame([31000.0, 24000.0, 23000.0, 22000.0], $tiers($this->p->fresh()));
+        $this->assertSame([31000.0, 24000.0, 23000.0, 22000.0], $tiers($default));
+
+        // KEMASAN baru, hanya HARGA JUAL
+        $this->import($this->csv(['KODE ITEM', 'NAMA ITEM', 'KEMASAN', 'HARGA JUAL'], ['ABC-1', 'Oli K215', 'Botol', '26000']));
+        $default = ProductDetail::where('product_id', $this->p->id)->where('is_default', true)->sole();
+        $this->assertSame('Botol', $default->kemasan);
+        $this->assertSame([26000.0, 24000.0, 23000.0, 22000.0], $tiers($this->p->fresh()));
+        $this->assertSame([26000.0, 24000.0, 23000.0, 22000.0], $tiers($default));
     }
 
     public function test_product_without_variant_gets_none_from_blank_row(): void

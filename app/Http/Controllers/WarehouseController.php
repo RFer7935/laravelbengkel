@@ -3591,7 +3591,7 @@ class WarehouseController extends Controller
                         'price_tier_3' => $vRow['harga_langganan'],
                         'price_tier_4' => $vRow['harga_dealer'],
                     ], fn($v) => $v !== null && $v !== ''));
-                    // default produk baru: kosong jatuh ke tier sebelumnya (poin 2: boleh 0)
+                    // untuk produk baru dan varian tambahan: tier kosong ikut tier sebelumnya (boleh 0)
                     $cascade = [];
                     $prev = 0.0;
                     foreach (['price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4'] as $column) {
@@ -3631,8 +3631,8 @@ class WarehouseController extends Controller
                         if ($takesOver) {
                             \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
                         }
-                        // produk lama tanpa varian: harganya ada di produk, sel kosong memakai harga itu
-                        $tiers = $hadNoVariant && !$isNewProduct
+                        // varian utama produk lama (menulis harga produk): sel kosong memakai harga tersimpan
+                        $tiers = $isDefault && !$isNewProduct
                             ? $given + array_map('floatval', $product->only(array_keys($cascade)))
                             : $cascade;
                         $detail = $detailByKey[$dKey] = \App\Models\ProductDetail::create($tiers + [
@@ -4246,7 +4246,7 @@ class WarehouseController extends Controller
             ['8. Simpan sebagai .xlsx atau .csv lalu unggah di halaman Master Data > Import.'],
             ['9. LINK (opsional): tautan http/https per produk (muncul di sebelah Kartu Stok). Kosong = link lama tidak diubah.'],
             ['10. PANTAU STOK: Ya atau Tidak (pantau stok minimum). Kosong = produk lama tidak diubah, produk baru Ya.'],
-            ['11. Hanya mengubah informasi produk: kosongkan semua STOK AWAL, maka stok, riwayat stok, dan jurnal tidak berubah. STOK AWAL yang diisi pada produk lama dilewati untuk gudang yang sudah pernah punya stok produk itu, tetapi MENAMBAH stok di gudang lain.'],
+            ['11. Hanya mengubah informasi produk: kosongkan semua STOK AWAL, maka stok, riwayat stok, dan jurnal tidak berubah. STOK AWAL yang diisi pada produk lama dilewati untuk gudang yang sudah pernah punya stok produk itu, tetapi MENAMBAH stok di gudang lain. STOK AWAL yang diisi tanpa HARGA MODAL masuk dengan nilai Rp 0.'],
             ['12. BARCODE yang diisi DITAMBAHKAN, barcode lama tetap ada. Menghapus atau mengganti barcode dilakukan lewat form produk.'],
             ['13. HARGA MODAL mengubah harga modal (acuan) produk; modal stok yang sudah diterima tidak berubah. Hanya admin utama yang bisa mengisinya lewat impor.'],
             ['14. Baris tanpa JUDUL ITEM dan KEMASAN mengubah varian utama. JUDUL ITEM atau KEMASAN yang belum ada membuat varian baru.'],
