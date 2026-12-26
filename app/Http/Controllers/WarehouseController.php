@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\VariantMatch;
 use App\Models\BatchMovement;
 use App\Models\Entity;
 use App\Models\GoodsReceiving;
@@ -3467,7 +3468,7 @@ class WarehouseController extends Controller
 
             try {
                 DB::beginTransaction();
-                $g = ['dibuat' => 0, 'dilewati' => 0, 'tanpa_modal' => 0, 'qty' => 0.0, 'qty_dilewati' => 0.0]; // digabung ke $stats hanya bila grup commit
+                $g = ['varian_baru' => 0, 'dibuat' => 0, 'dilewati' => 0, 'tanpa_modal' => 0, 'qty' => 0.0, 'qty_dilewati' => 0.0]; // digabung ke $stats hanya bila grup commit
 
                 // Existing product? K215: untuk produk lama sel kosong / kolom hilang = nilai tersimpan tidak diubah
                 $product = \App\Models\Product::where('sku', $sku)->lockForUpdate()->first();
@@ -3496,6 +3497,8 @@ class WarehouseController extends Controller
                 $rackLocationId = $legacyRack?->id;
 
                 $hppDilewati = false; // K143: harga modal produk lama yang ditolak karena tanpa hak
+
+                $oldName = $product?->name; // K218: judul kosong dikenali lewat nama lama juga
 
                 if ($product) {
                     if ($categoryId) $product->category_id = $categoryId;
@@ -3561,27 +3564,17 @@ class WarehouseController extends Controller
                 // K215: varian default produk lama hanya dipindah oleh baris pertama lengkap yang membuat varian baru;
                 // products.price_tier_* mengikuti varian default
                 $details = \App\Models\ProductDetail::where('product_id', $product->id)->orderBy('id')->get();
-                $default = $details->firstWhere('is_default', true) ?? $details->first();
-                // K32: varian dikenali lewat judul+kemasan agar impor ulang memperbarui, bukan menggandakan
-                $detailByKey = [];
-                foreach ($details as $d) {
-                    $detailByKey[mb_strtolower(trim((string) $d->title)) . '|' . mb_strtolower(trim((string) $d->kemasan))] ??= $d;
-                }
+                // K32/K218: varian dikenali lewat judul+kemasan agar impor ulang memperbarui, bukan menggandakan
+                $match = new VariantMatch($details, $isNewProduct, $itemRows, $isNewProduct ? [$product->name] : [$oldName, $product->name]);
                 $setProductTiers = function (array $tiers) use ($product) {
                     foreach ($tiers as $column => $value) {
                         $product->{$column} = $value;
                     }
                 };
 
-                // K216: produk lama tanpa varian + ada baris bernama -> baris tanpa judul/kemasan jadi varian utama (diproses dulu),
-                // supaya harga varian tambahan (mis. Dus) tidak menimpa harga jual produk
-                $isNamed = fn($r) => $r['judul_item'] !== '' || ($r['kemasan'] ?? '') !== '';
-                $asMain = !$isNewProduct && !$default && collect($itemRows)->contains($isNamed);
-                $variantRows = $asMain ? collect($itemRows)->sortBy(fn($r) => (int) $isNamed($r))->all() : $itemRows;
-
                 // Process each variant row
-                foreach ($variantRows as $vRow) {
-                    if ($vRow['harga_jual'] === null && trim((string) ($vRow['harga_jual_raw'] ?? '')) !== '') { // tidak terbaca, aman: lewati varian ini
+                foreach ($match->rows as $vRow) {
+                    if ($this->unreadableSellPrice($vRow)) { // tidak terbaca, aman: lewati varian ini
                         $stats['skipped']++;
                         continue;
                     }
@@ -3600,49 +3593,39 @@ class WarehouseController extends Controller
 
                     $judul = $vRow['judul_item'];
                     $kemasan = $vRow['kemasan'] ?? '';
-                    $unnamed = !$isNewProduct && !$asMain && $judul === '' && $kemasan === ''; // = varian default produk lama
-                    $title = $judul ?: ($first['nama_item'] ?: $product->name);
-                    $dKey = mb_strtolower(trim((string) $title)) . '|' . mb_strtolower(trim((string) $kemasan));
-                    $detail = $unnamed ? $default : ($detailByKey[$dKey] ?? null);
-                    // K216: produk lama, hanya salah satu JUDUL ITEM / KEMASAN terisi -> cocokkan yang terisi saja
-                    // (default dulu); >1 non-default = ambigu
-                    if (!$detail && !$isNewProduct && ($judul === '') !== ($kemasan === '')) {
-                        [$field, $wanted] = $judul === '' ? ['kemasan', $kemasan] : ['title', $judul];
-                        $same = $details->filter(fn($d) => mb_strtolower(trim((string) $d->{$field})) === mb_strtolower(trim((string) $wanted)));
-                        $detail = $default && $same->contains($default) ? $default : ($same->count() === 1 ? $same->first() : null);
-                    }
+                    $unnamed = $match->unnamed($vRow); // = varian default produk lama
+                    $title = $match->title($vRow);
+                    $detail = $match->find($vRow);
 
                     if ($detail) {
                         $data = $isNewProduct
                             // baris ulang (satu baris per barcode): tanpa HARGA JUAL hanya sel terisi yang ditulis, bukan 0
                             ? ($vRow['harga_jual'] !== null ? $cascade : $given) + ['title' => $title, 'kemasan' => $kemasan ?: null]
-                            : $given + array_filter(['title' => $judul, 'kemasan' => $kemasan], 'strlen');
+                            : $given + array_filter(['title' => $match->keepsBlankTitle($detail, $judul) ? '' : $judul, 'kemasan' => $kemasan], 'strlen');
                         $detail->update($data);
                         // produk baru: harga produk hanya dari baris pertama (saat varian default dibuat)
-                        if (!$isNewProduct && $default && $detail->is($default)) {
+                        if (!$isNewProduct && $match->default && $detail->is($match->default)) {
                             $setProductTiers($given);
                         }
                     } elseif (!$unnamed) {
-                        $hadNoVariant = $default === null;
                         // seperti dulu: baris pertama (ada NAMA ITEM + HARGA JUAL) yang membuat varian baru menjadi default
-                        $takesOver = !$hadNoVariant && !$isNewProduct && $vRow['row_number'] === $first['row_number']
-                            && $first['nama_item'] !== '' && $vRow['harga_jual'] !== null;
-                        $isDefault = $hadNoVariant || $takesOver;
-                        if ($takesOver) {
+                        $isDefault = $match->becomesDefault($vRow);
+                        if ($isDefault && $match->default) {
                             \App\Models\ProductDetail::where('product_id', $product->id)->update(['is_default' => false]);
                         }
                         // varian utama produk lama (menulis harga produk): sel kosong memakai harga tersimpan
                         $tiers = $isDefault && !$isNewProduct
                             ? $given + array_map('floatval', $product->only(array_keys($cascade)))
                             : $cascade;
-                        $detail = $detailByKey[$dKey] = \App\Models\ProductDetail::create($tiers + [
+                        $detail = \App\Models\ProductDetail::create($tiers + [
                             'product_id' => $product->id,
                             'is_default' => $isDefault,
                             'title'      => $title,
                             'kemasan'    => $kemasan ?: null,
                         ]);
+                        $match->add($vRow, $detail);
+                        $g['varian_baru']++;
                         if ($isDefault) {
-                            $default = $detail;
                             $setProductTiers($tiers);
                         }
                     } else {
@@ -3680,7 +3663,6 @@ class WarehouseController extends Controller
                                 'product_detail_id' => $detail?->id,
                                 'barcode'           => $bc,
                             ]);
-                            $stats['varian_baru']++;
                         }
                     }
                 }
@@ -3771,6 +3753,7 @@ class WarehouseController extends Controller
                 $product->saveQuietly();
 
                 DB::commit();
+                $stats['varian_baru'] += $g['varian_baru'];
                 $stats['stok_awal_dibuat'] += $g['dibuat'];
                 $stats['stok_awal_dilewati'] += $g['dilewati'];
                 $stats['stok_awal_tanpa_modal'] += $g['tanpa_modal'];
@@ -4400,7 +4383,7 @@ class WarehouseController extends Controller
                 $groups[$r['kode_item']][] = $r;
             }
         }
-        $norm = fn(string $n) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $n)));
+        $norm = fn(string $n) => mb_strtolower(VariantMatch::clean($n));
 
         $auto = array_filter($groups, fn($g) => !empty($g[0]['kode_otomatis']));
         if (!$auto) {
@@ -4490,6 +4473,39 @@ class WarehouseController extends Controller
         return ['groups' => $final, 'map' => $map, 'masalah' => $masalah];
     }
 
+    /** HARGA JUAL terisi tapi tidak terbaca: varian di baris itu dilewati. */
+    private function unreadableSellPrice(array $row): bool
+    {
+        return $row['harga_jual'] === null && trim((string) ($row['harga_jual_raw'] ?? '')) !== '';
+    }
+
+    /**
+     * K218: nomor baris yang akan membuat varian (product_details) baru, dengan pencocokan yang sama seperti impor.
+     * @param array<string,array{0:int,1:string}> $stored sku huruf kecil => [id, nama] produk lama
+     * @return array<int,true>
+     */
+    private function newVariantRows(array $groups, array $stored): array
+    {
+        $details = \App\Models\ProductDetail::whereIn('product_id', array_column($stored, 0))
+            ->get(['id', 'product_id', 'is_default', 'title', 'kemasan'])->groupBy('product_id'); // satu query untuk semua
+
+        $created = [];
+        foreach ($groups as $sku => $itemRows) {
+            $first = $itemRows[0];
+            [$id, $oldName] = $stored[mb_strtolower((string) $sku)] ?? [null, null];
+            if ($id === null && ($first['nama_item'] === '' || $first['jenis'] === '')) continue; // grup ini ditolak
+            $name = $first['nama_item'] ?: ($oldName ?? (string) $sku);
+            $match = new VariantMatch($id === null ? [] : ($details[$id] ?? []), $id === null, $itemRows, $id === null ? [$name] : [$oldName, $name]);
+            foreach ($match->rows as $r) {
+                if ($this->unreadableSellPrice($r) || $match->unnamed($r) || $match->find($r)) continue;
+                $match->add($r, new \App\Models\ProductDetail());
+                $created[$r['row_number']] = true;
+            }
+        }
+
+        return $created;
+    }
+
     /**
      * Group, validate and enrich parsed MASTER_BARU rows before preview or import.
      * Returns problems (with `fatal` flag), aggregate stats, per-row flags and
@@ -4518,8 +4534,10 @@ class WarehouseController extends Controller
 
         // K215: kunci huruf kecil (MySQL tak peka huruf); kode angka jadi int sebagai kunci array, kirim sebagai teks
         $existing = [];
-        foreach (\App\Models\Product::whereIn('sku', array_map('strval', $skus))->get(['id', 'sku', 'product_type']) as $p) {
+        $stored = []; // sku => [id, nama] produk lama
+        foreach (\App\Models\Product::whereIn('sku', array_map('strval', $skus))->get(['id', 'sku', 'name', 'product_type']) as $p) {
             $existing[mb_strtolower((string) $p->sku)] = $p->product_type ?: 'product';
+            $stored[mb_strtolower((string) $p->sku)] = [$p->id, (string) $p->name];
         }
         $storedType         = fn ($sku) => $existing[mb_strtolower((string) $sku)] ?? null;
         $existingBarcodes   = \App\Models\ProductBarcode::whereIn('barcode', $barcodes)
@@ -4531,12 +4549,11 @@ class WarehouseController extends Controller
         $existingBarcodes   = array_combine(array_map($norm, array_keys($existingBarcodes)), array_values($existingBarcodes)) ?: [];
         $existingJenis      = array_map($norm, \App\Models\Category::whereIn('name', $jenis)->pluck('name')->all());
         $existingMerk       = array_map($norm, \App\Models\Brand::whereIn('name', $merks)->pluck('name')->all());
-        $seenNewBarcodes    = [];
         $existingRaks       = $raks ? \App\Models\RackLocation::whereIn('code', $raks)->pluck('id', 'code')->all() : [];
 
         $produkBaru    = 0;
         $produkDiperb  = 0;
-        $varianBaru    = 0;
+        $barisVarianBaru = $this->newVariantRows($groups, $stored); // K218: sama dengan yang dibuat saat impor
         $newCategories = [];
         $newBrands     = [];
 
@@ -4648,7 +4665,6 @@ class WarehouseController extends Controller
             if ($cocok === 'kode') {
                 $cocok = $isProductNew ? 'baru' : 'kode';
             }
-            $isVarianNew  = false;
 
             if ($sku === '') {
                 $masalah[] = ['baris' => $r['row_number'], 'kolom' => 'kode_item', 'pesan' => 'kode_item dan nama_item sama-sama kosong; isi salah satunya (kode_item kosong akan dibuat otomatis).', 'fatal' => true];
@@ -4668,15 +4684,6 @@ class WarehouseController extends Controller
                             'pesan'  => "Barcode {$bc} sudah dipakai oleh produk lain ({$owningSku}).",
                             'fatal'  => false,
                         ];
-                    }
-                }
-                // K34: sama seperti apply — satu per barcode baru (tanpa hitung ulang barcode yang sama)
-                foreach ($rowBarcodes as $bc) {
-                    $nbc = $norm($bc);
-                    if (!isset($existingBarcodes[$nbc]) && !isset($seenNewBarcodes[$nbc])) {
-                        $seenNewBarcodes[$nbc] = true;
-                        $isVarianNew = true;
-                        $varianBaru++;
                     }
                 }
             }
@@ -4771,7 +4778,7 @@ class WarehouseController extends Controller
                 'produk_baru'   => $isProductNew,
                 'cocok'         => $cocok,
                 'kode_final'    => $sku,
-                'varian_baru'   => $isVarianNew,
+                'varian_baru'   => isset($barisVarianBaru[$r['row_number']]),
                 'baru_kategori' => ($r['jenis'] !== '' && !in_array($r['jenis'], $existingJenis)),
                 'baru_brand'    => ($r['merk'] !== '' && !in_array($r['merk'], $existingMerk)),
             ]);
@@ -4861,7 +4868,7 @@ class WarehouseController extends Controller
             'masalah'           => $masalah,
             'produk_baru'       => $produkBaru,
             'produk_diperbarui' => $produkDiperb,
-            'varian_baru'       => $varianBaru,
+            'varian_baru'       => count($barisVarianBaru),
             'dilewati_baris'    => count(array_filter($rowsOut, fn($r) => $r['cocok'] === 'dilewati')),
             'rows'              => $rowsOut,
             'new_categories'    => $newCategories,
