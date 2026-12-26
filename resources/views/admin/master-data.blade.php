@@ -390,7 +390,7 @@
                             <!-- Min Stok Alert -->
                             <div class="prod-stock-only">
                                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Stok Minimum Alert</label>
-                                <input type="number" id="prod-min-stock" value="2" min="1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
+                                <input type="number" id="prod-min-stock" value="2" min="0" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-600 focus:bg-white transition-all">
                             </div>
                             <!-- Pantau Stok Minimum -->
                             <div class="prod-stock-only">
@@ -3413,7 +3413,7 @@
             }
             const kwEl = document.getElementById('prod-keywords');
             if (kwEl) kwEl.value = p.keywords || '';
-            document.getElementById('prod-min-stock').value = p.min_stock_threshold || 2;
+            document.getElementById('prod-min-stock').value = p.min_stock_threshold ?? 0;
             document.getElementById('prod-alert-flag').checked = !!p.is_flagged_for_alert;
             document.getElementById('prod-type').value = ['service', 'non_inventory'].includes(p.product_type) ? p.product_type : 'product';
             toggleProdType();
