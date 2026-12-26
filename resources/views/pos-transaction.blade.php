@@ -398,8 +398,8 @@
                              <span>Diskon Global</span>
                              <div class="flex items-center gap-1.5">
                                  <span class="text-slate-400 font-medium">-</span>
-                                 <input type="number" id="cart-global-discount" autocomplete="off" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
-                                 <select id="cart-global-discount-type" autocomplete="off" oninput="updateTotals()" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                 <input type="number" id="cart-global-discount" autocomplete="off" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-24 max-lg:min-h-8 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
+                                 <select id="cart-global-discount-type" autocomplete="off" oninput="document.getElementById('cart-global-discount').value = 0; updateTotals()" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                      <option value="percentage">%</option>
                                      <option value="fixed">Rp</option>
                                  </select>
@@ -3473,6 +3473,7 @@
         function removeBundle(key) {
             const lines = bundleLines(key);
             for (let i = cart.length - 1; i >= 0; i--) { if (cart[i].bundle && cart[i].bundle.key === key) cart.splice(i, 1); }
+            if (!cart.length) setGlobalDiscount(); // K221
             renderCart();
             if (lines.length) showToast(`Paket "${lines[0].bundle.name}" dihapus dari keranjang.`);
         }
@@ -3661,7 +3662,7 @@
                     <div class="flex items-end gap-2 flex-wrap">
                         <label class="flex-1 min-w-[110px]">
                             <span class="block text-[10px] text-slate-400 font-semibold mb-0.5">Harga Satuan</span>
-                            <input type="text" data-rupiah data-cart-price="${index}" inputmode="numeric" value="${item.price}" oninput="updateItemPrice(${index}, this)"
+                            <input type="text" data-rupiah data-cart-price="${index}" inputmode="numeric" value="${item.price}" oninput="updateItemPrice(${index}, this)" onblur="fitGlobalDiscount(); updateTotals()"
                                 class="w-full max-lg:min-h-8 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-slate-800 text-xs font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                         </label>
                         <div class="flex-1 min-w-[110px] text-right">
@@ -3675,7 +3676,7 @@
                     <div class="flex items-center justify-between pl-13 text-[10px] gap-2 flex-wrap">
                          <div class="flex items-center gap-1">
                              <span class="text-slate-400 font-semibold">Diskon:</span>
-                             <input type="${(item.discountType || 'fixed') === 'percentage' ? 'number' : 'text'}" ${(item.discountType || 'fixed') === 'percentage' ? '' : 'data-rupiah inputmode="numeric"'} data-cart-discount="${index}" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
+                             <input type="${(item.discountType || 'fixed') === 'percentage' ? 'number' : 'text'}" ${(item.discountType || 'fixed') === 'percentage' ? '' : 'data-rupiah inputmode="numeric"'} data-cart-discount="${index}" value="${item.discount}" oninput="updateItemDiscount(${index}, this)" onblur="fitGlobalDiscount(); updateTotals()" min="0" max="${(item.discountType || 'fixed') === 'percentage' ? 100 : item.price * item.qty}"
                                  class="w-20 max-lg:min-h-8 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white text-right">
                              <select onchange="updateItemDiscountType(${index}, this.value)"
                                  class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
@@ -3702,6 +3703,7 @@
             
             // K77: nama penuh selalu terlihat, tinggi mengikuti isi
             container.querySelectorAll('textarea[data-cart-name]').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+            fitGlobalDiscount();
             updateTotals();
         }
 
@@ -3856,6 +3858,7 @@
         function removeFromCart(index) {
             const itemName = cart[index].product.name;
             cart.splice(index, 1);
+            if (!cart.length) setGlobalDiscount(); // K221
             renderCart();
             showToast(`"${itemName}" dihapus dari keranjang.`);
         }
@@ -4012,7 +4015,7 @@
                 globalDiscountPct = Math.max(0, Math.min(100, discInput));
                 discountAmt = Math.round(subtotal * (globalDiscountPct / 100));
             } else {
-                discountAmt = Math.max(0, discInput);
+                discountAmt = Math.min(Math.max(0, discInput), subtotal); // K221: total tidak pernah minus
                 globalDiscountPct = 0;
             }
             const afterDiscount = subtotal - discountAmt;
@@ -4043,6 +4046,15 @@
             document.getElementById("cart-global-discount-type").value = type || 'percentage';
         }
 
+        // K221: subtotal turun di bawah diskon Rp -> kolom ikut diturunkan (yang tampil = dihitung = dikirim).
+        // Keranjang kosong dilewati: ganti tab / muat bon tidak boleh menghapus diskon.
+        function fitGlobalDiscount() {
+            if (!cart.length || document.getElementById("cart-global-discount-type").value !== 'fixed') return;
+            const field = document.getElementById("cart-global-discount");
+            const { subtotal } = hitungTotal();
+            if ((parseFloat(field.value) || 0) > subtotal) field.value = Math.floor(subtotal);
+        }
+
         // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
         function clampGlobalDiscount(input) {
             const type = document.getElementById("cart-global-discount-type")?.value || 'percentage';
@@ -4051,8 +4063,7 @@
                 val = Math.max(0, Math.min(100, val));
             } else {
                 // For fixed discount, clamp to 0-subtotal range
-                const subtotal = document.getElementById("cart-subtotal")?.innerText?.replace(/[^0-9]/g, '');
-                val = Math.max(0, Math.min(parseInt(subtotal) || 0, val));
+                val = Math.max(0, Math.min(Math.floor(hitungTotal().subtotal), val));
             }
             input.value = val;
         }
@@ -4110,6 +4121,7 @@
         }
 
         async function processCheckout() {
+            fitGlobalDiscount(); // K221: F9 membayar tanpa keluar dari kolom harga
             if (isEditingSale()) { saveEditedSale(); return; } // K92b: Mode Ubah Bon menyimpan lewat PUT, bukan bon baru
             if (isAppendActive()) { submitAppendItems(); return; } // Mode Tambah Bon Langganan lewat POST append, tanpa pembayaran
             if (cart.length === 0) {
@@ -4607,7 +4619,13 @@
                 window.POS = { cart: [], mode: "purchase", taxMode: defaultTaxMode, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
             }
-            function _counter() { return tabs.length + 1; }
+            // K221: nama bawaan "Order N" tidak boleh sama dengan tab yang masih terbuka
+            function _counter() {
+                const used = tabs.map(t => String(t.name).trim().toLowerCase());
+                let n = tabs.length + 1;
+                while (used.includes("order " + n)) n++;
+                return n;
+            }
 
             function openTab(label) {
                 if (tabs.length >= MAX_TABS) {
