@@ -13,6 +13,7 @@ return [
             'Impor Data Master (K215): untuk mengubah sebagian data, misalnya HET saja, cukup isi KODE ITEM dan kolom yang diubah. Sel kosong atau kolom yang tidak ada tidak mengubah data produk lama; angka 0 yang diketik tetap ditulis 0.',
             'Template Data Master (K215): ada kolom baru SPESIFIKASI, ikut terisi di Ekspor untuk Saldo Awal dan bisa diimpor.',
             'Template Data Master (K216): judul kolom diberi warna dan catatan. KODE ITEM wajib diisi, STOK AWAL dikosongkan jika hanya mengubah informasi barang, kolom lain boleh kosong. Penjelasan tiap kolom ada di sheet Petunjuk.',
+            'Ekspor untuk Saldo Awal (K217): Harga Jual, Bengkel, Langganan, dan Dealer di file sekarang sama dengan harga yang dipakai kasir. Sebelumnya harga yang diubah lewat Ubah produk bisa keluar sebagai harga lama, lalu ikut terbawa saat file itu diimpor lagi. Harga di kasir tidak berubah.',
         ],
     ],
     [
