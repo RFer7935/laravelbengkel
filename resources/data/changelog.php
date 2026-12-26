@@ -14,6 +14,10 @@ return [
             'Template Data Master (K215): ada kolom baru SPESIFIKASI, ikut terisi di Ekspor untuk Saldo Awal dan bisa diimpor.',
             'Template Data Master (K216): judul kolom diberi warna dan catatan. KODE ITEM wajib diisi, STOK AWAL dikosongkan jika hanya mengubah informasi barang, kolom lain boleh kosong. Penjelasan tiap kolom ada di sheet Petunjuk.',
             'Ekspor untuk Saldo Awal (K217): Harga Jual, Bengkel, Langganan, dan Dealer di file sekarang sama dengan harga yang dipakai kasir. Sebelumnya harga yang diubah lewat Ubah produk bisa keluar sebagai harga lama, lalu ikut terbawa saat file itu diimpor lagi. Harga di kasir tidak berubah.',
+            'Impor Data Master (K218): mengimpor ulang file ekspor tidak lagi membuat varian ganda pada produk yang Judul Item-nya kosong, dan tidak mengubah harga kasir. Angka "Varian Baru" di pratinjau sekarang sama dengan varian yang benar-benar dibuat. File yang diekspor sebelum pembaruan ini sebaiknya diekspor ulang.',
+            'Kasir (K219): Diskon Global sekarang milik tab order masing-masing. Bon baru selalu mulai dari 0 dan %, dan diskon bon lain atau bon yang sudah di-pending tidak lagi terbawa.',
+            'Dashboard Gudang > Detail Produk (K220): Stok Minimum menampilkan angka produk itu. Sebelumnya selalu tertulis 10.',
+            'Laporan Stok (K220): file ekspor tidak lagi memuat kolom Harga Modal yang kosong jika hak lihat harga modal dimatikan.',
         ],
     ],
     [
