@@ -398,8 +398,8 @@
                              <span>Diskon Global</span>
                              <div class="flex items-center gap-1.5">
                                  <span class="text-slate-400 font-medium">-</span>
-                                 <input type="number" id="cart-global-discount" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
-                                 <select id="cart-global-discount-type" oninput="updateTotals()" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
+                                 <input type="number" id="cart-global-discount" autocomplete="off" oninput="clampGlobalDiscount(this); updateTotals()" value="0" min="0" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-100 text-slate-700 text-center rounded py-1 px-1 border-0 focus:outline-none focus:ring-1 focus:ring-emerald-600 font-bold">
+                                 <select id="cart-global-discount-type" autocomplete="off" oninput="updateTotals()" class="w-12 max-lg:w-14 max-lg:min-h-8 bg-slate-50 border border-slate-200 rounded text-slate-700 text-[10px] font-bold focus:outline-none focus:border-emerald-600 focus:bg-white">
                                      <option value="percentage">%</option>
                                      <option value="fixed">Rp</option>
                                  </select>
@@ -1648,6 +1648,7 @@
                 appendBon = null;
                 refreshAppendBanner();
                 cart = [];
+                setGlobalDiscount();
                 renderCart();
                 closeReceiptModal();
                 resetHistoryFilter();
@@ -4036,6 +4037,12 @@
             return { subtotal, discountAmt, taxAmt, grandTotal, recTotal, serviceFee, serviceTax, globalDiscountPct, discount_type: discType };
         }
 
+        // K219: diskon global milik tab order; tanpa argumen = bon baru (0 %)
+        function setGlobalDiscount(value, type) {
+            document.getElementById("cart-global-discount").value = value || 0;
+            document.getElementById("cart-global-discount-type").value = type || 'percentage';
+        }
+
         // U5: Clamp global discount input to valid range (0-100 for %, 0-subtotal for fixed)
         function clampGlobalDiscount(input) {
             const type = document.getElementById("cart-global-discount-type")?.value || 'percentage';
@@ -4455,6 +4462,7 @@
                 return;
             }
             cart = [];
+            setGlobalDiscount();
             renderCart();
             showToast("Transaksi dibatalkan.");
         }
@@ -4467,6 +4475,7 @@
         // (SweetAlert hanya bisa menampilkan satu popup). Tombol "Bersihkan" memanggil tanpa argumen -> tetap toast.
         function clearCart(silent) {
             cart = [];
+            setGlobalDiscount();
             renderCart();
             // E-27: also clear service fee/name + reset PPN-jasa checkbox
             resetServiceState();
@@ -4544,6 +4553,7 @@
                 taxMode = normalizeTaxMode(t.taxMode || defaultTaxMode);
                 const taxSel = document.getElementById('cart-tax-mode');
                 if (taxSel) taxSel.value = taxMode;
+                setGlobalDiscount(t.globalDiscount, t.globalDiscountType); // K219: sebelum renderCart
                 window.POS = Object.assign(window.POS || {}, {
                     cart: cart, mode: t.mode, taxMode: taxMode,
                     serviceFee: t.serviceFee, serviceName: t.serviceName,
@@ -4569,6 +4579,8 @@
                 t.selectedMechanic = selectedMechanic || null;
                 t.cashierId = selectedCashierId || null;
                 t.notes = (window.POS && window.POS.notes) || "";
+                t.globalDiscount = document.getElementById('cart-global-discount').value;
+                t.globalDiscountType = document.getElementById('cart-global-discount-type').value;
                 _collectCustomer(t);
             }
             function _persist() {
@@ -4591,6 +4603,7 @@
                 taxMode = defaultTaxMode;
                 const taxSel = document.getElementById('cart-tax-mode');
                 if (taxSel) taxSel.value = defaultTaxMode;
+                setGlobalDiscount();
                 window.POS = { cart: [], mode: "purchase", taxMode: defaultTaxMode, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum };
                 if (typeof renderCart === "function") renderCart();
             }
@@ -4602,7 +4615,7 @@
                     return null;
                 }
                 const id = "tab_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum,
+                const t = { id, name: label || ("Order " + _counter()), cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", serviceTaxable: true, selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum, globalDiscount: 0, globalDiscountType: "percentage",
                     selectedCustomer: null, customerName: "", customerPhone: "", plate: "", motor: "" };
                 tabs.push(t);
                 switchTab(id);
@@ -4641,7 +4654,7 @@
             function resetActiveTab(silent) {
                 const t = tabs.find(x => x.id === activeTabId);
                 if (!t) return;
-                t.cart = []; t.mode = "purchase"; t.taxMode = defaultTaxMode; t.taxModeTouched = false; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum;
+                t.cart = []; t.mode = "purchase"; t.taxMode = defaultTaxMode; t.taxModeTouched = false; t.serviceFee = 0; t.serviceName = ""; t.serviceTaxable = true; t.selectedMechanic = null; t.cashierId = null; t.notes = ""; t.activeTier = TAB_TIER.umum; t.globalDiscount = 0; t.globalDiscountType = "percentage";
                 t.selectedCustomer = null; t.customerName = ""; t.customerPhone = ""; t.plate = ""; t.motor = "";
                 _resetGlobals();
                 renderTabHeaders();
@@ -4755,7 +4768,7 @@
             }
 
             _load();
-            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum });
+            if (!tabs.length) tabs.push({ id: "default", name: "Order 1", cart: [], mode: "purchase", taxMode: defaultTaxMode, taxModeTouched: false, serviceFee: 0, serviceName: "", selectedMechanic: null, notes: "", activeTier: TAB_TIER.umum, globalDiscount: 0, globalDiscountType: "percentage" });
             if (!activeTabId) activeTabId = tabs[0].id;
             switchTab(activeTabId);
 
