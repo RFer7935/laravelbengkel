@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature\Regresi;
+
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Entity;
+use App\Models\Product;
+use App\Models\ProductBarcode;
+use App\Models\ProductDetail;
+use App\Models\Role;
+use App\Models\StockBatch;
+use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\SaldoAwalExport;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
+use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Tests\TestCase;
+
+/** K215: impor Data Master sebagian (sel kosong = tidak diubah) + kolom SPESIFIKASI. */
+class K215ImporSebagianTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Product $p;
+    private Warehouse $wh;
+
+    protected function setUp(): void
+    {
+        parent::setUp(); // TestCase menjalankan RoleSeeder + PermissionSeeder
+        $this->login('super_admin');
+        $e = Entity::create(['name' => 'MSY', 'is_active' => true, 'kind' => 'owner']);
+        $this->wh = Warehouse::create(['entity_id' => $e->id, 'name' => 'Gudang A', 'code' => 'K215', 'is_active' => true]);
+        $unit = Unit::create(['name' => 'Pcs', 'abbreviation' => 'Pcs']);
+
+        // jasa + tidak dijual + tidak dipantau: kebalikan semua bawaan impor, jadi sel kosong yang menimpa ketahuan
+        $this->p = Product::create([
+            'sku' => 'ABC-1', 'name' => 'Oli K215', 'category_id' => Category::create(['name' => 'Oli'])->id,
+            'brand_id' => Brand::create(['name' => 'Honda'])->id, 'base_unit_id' => $unit->id,
+            'product_type' => 'product', 'hpp_method' => 'lifo', 'min_stock_threshold' => 9, 'is_sellable' => false,
+            'is_flagged_for_alert' => false, 'keywords' => 'pelumas', 'specification' => '10W-40', 'het_price' => 30000,
+            'price_tier_1' => 25000, 'price_tier_2' => 24000, 'price_tier_3' => 23000, 'price_tier_4' => 22000,
+        ]);
+        $this->p->hpp = 6000; // bukan fillable
+        $this->p->save();
+        // varian default sengaja BUKAN yang id-nya terkecil
+        $box = $this->variant('Oli K215 Box', 'Box', false, 90000);
+        $pcs = $this->variant('Oli K215', 'Pcs', true, 25000);
+        ProductBarcode::create(['product_id' => $this->p->id, 'product_detail_id' => $box->id, 'barcode' => '8990000000001']);
+        ProductBarcode::create(['product_id' => $this->p->id, 'product_detail_id' => $pcs->id, 'barcode' => '8990000000002']);
+        StockBatch::create([
+            'product_id' => $this->p->id, 'entity_id' => $e->id, 'warehouse_id' => $this->wh->id, 'unit_id' => $unit->id,
+            'quantity_received' => 7, 'quantity_remaining' => 7, 'purchase_price' => 6000, 'unit_cost' => 6000, 'received_at' => now(),
+        ]);
+    }
+
+    private function login(string $role): void
+    {
+        $this->actingAs(User::factory()->create(['role_id' => Role::where('name', $role)->first()->id, 'is_active' => true]));
+    }
+
+    private function variant(string $title, string $kemasan, bool $default, int $price): ProductDetail
+    {
+        return ProductDetail::create(['product_id' => $this->p->id, 'is_default' => $default, 'title' => $title, 'kemasan' => $kemasan,
+            'price_tier_1' => $price, 'price_tier_2' => $price - 1000, 'price_tier_3' => $price - 2000, 'price_tier_4' => $price - 3000]);
+    }
+
+    private function snapshot(): array
+    {
+        $strip = fn ($row) => array_diff_key((array) $row, ['updated_at' => 1, 'search_text' => 1, 'hpp_encrypted' => 1]);
+        $rows = fn (string $t) => DB::table($t)->orderBy('id')->get()->map($strip)->all();
+
+        return [
+            'products' => $rows('products'), 'hpp' => Product::orderBy('id')->get()->map(fn ($p) => (float) $p->hpp)->all(),
+            'details' => $rows('product_details'), 'barcodes' => $rows('product_barcodes'), 'batches' => $rows('stock_batches'),
+            'aliases' => $rows('product_aliases'), 'racks' => $rows('product_racks'),
+        ];
+    }
+
+    private function csv(array $header, array ...$rows): string
+    {
+        return implode("\n", array_map(fn ($r) => implode(';', $r), [$header, ...$rows])) . "\n";
+    }
+
+    /** Pratinjau lalu terapkan lewat token, seperti layar. Mengembalikan [pratinjau, hasil]. */
+    private function import(string $content, string $name = 'a.csv'): array
+    {
+        $prev = $this->postJson('/api/warehouse/import-excel-preview', ['file' => File::createWithContent($name, $content)])->assertOk();
+        $this->assertSame([], array_values(array_filter($prev->json('masalah'), fn ($m) => $m['fatal'])));
+        $res = $this->postJson('/api/warehouse/import-excel', ['import_token' => $prev->json('import_token')])
+            ->assertOk()->assertJsonPath('summary.gagal', 0);
+
+        return [$prev, $res];
+    }
+
+    public function test_code_and_het_only_changes_nothing_else(): void
+    {
+        $short = $this->csv(['KODE ITEM', 'HARGA HET'], ['ABC-1', '41000']);
+        $header = SaldoAwalExport::headers(['K215']);
+        $blank = array_fill(0, count($header), '');
+        $blank[0] = 'ABC-1';
+        $blank[array_search('HARGA HET', $header)] = '42000';
+
+        foreach (['super_admin' => [$short, 41000.0], 'gudang' => [$this->csv($header, $blank), 42000.0]] as $role => [$file, $het]) {
+            $this->login($role);
+            $expected = $this->snapshot();
+            $expected['products'][0]['het_price'] = number_format($het, 2, '.', '');
+
+            [$prev, $res] = $this->import($file);
+
+            $this->assertSame($expected, $this->snapshot(), $role);
+            $this->assertSame([], $res->json('errors'), $role);
+            $this->assertSame([0, 1], [$prev->json('produk_baru'), $prev->json('produk_diperbarui')]);
+            $this->assertSame([], $prev->json('new_categories'));
+            $this->assertSame([], $prev->json('new_brands'));
+            $this->assertNull($prev->json('rows.0.harga_jual'));
+        }
+    }
+
+    public function test_explicit_zero_is_written_and_blank_tiers_kept(): void
+    {
+        $this->import($this->csv(['KODE ITEM', 'HARGA JUAL', 'HARGA MODAL', 'STOK MINIMUM', 'HARGA HET'], ['ABC-1', '0', '0', '0', '0']));
+
+        $p = $this->p->fresh();
+        $this->assertSame([0.0, 0.0, 0.0, 24000.0], [(float) $p->price_tier_1, (float) $p->hpp, (float) $p->het_price, (float) $p->price_tier_2]);
+        $this->assertSame(0, (int) $p->min_stock_threshold);
+        $default = ProductDetail::where('product_id', $p->id)->where('is_default', true)->sole();
+        $this->assertSame(['Oli K215', 0.0, 24000.0], [$default->title, (float) $default->price_tier_1, (float) $default->price_tier_2]);
+    }
+
+    public function test_code_in_other_case_is_the_existing_product(): void
+    {
+        [$prev] = $this->import($this->csv(['KODE ITEM', 'HARGA HET'], ['abc-1', '41000']));
+
+        $this->assertSame(0, $prev->json('produk_baru'));
+        $this->assertSame(1, Product::count());
+        $this->assertSame('ABC-1', $this->p->fresh()->sku);
+        $this->assertSame(41000.0, (float) $this->p->fresh()->het_price);
+    }
+
+    public function test_unknown_code_with_blank_name_is_fatal(): void
+    {
+        $csv = $this->csv(['KODE ITEM', 'HARGA HET'], ['TIDAK-ADA', '41000']);
+        $prev = $this->postJson('/api/warehouse/import-excel-preview', ['file' => File::createWithContent('a.csv', $csv)])->assertOk();
+        $m = collect($prev->json('masalah'))->firstWhere('kolom', 'nama_item');
+        $this->assertTrue($m['fatal']);
+        $this->assertStringContainsString("'TIDAK-ADA' tidak ditemukan", $m['pesan']);
+
+        $this->postJson('/api/warehouse/import-excel', ['file' => File::createWithContent('a.csv', $csv)])->assertStatus(422);
+        // lewat token pun tidak boleh membuat produk
+        $this->postJson('/api/warehouse/import-excel', ['import_token' => $prev->json('import_token')])->assertJsonPath('summary.gagal', 1);
+        $this->assertSame(1, Product::count());
+    }
+
+    public function test_new_product_keeps_old_defaults_and_file_without_spesifikasi_imports(): void
+    {
+        $this->import($this->csv(['KODE ITEM', 'NAMA ITEM', 'JENIS', 'HARGA JUAL'], ['NEW-1', 'Busi', 'Sparepart', '500']));
+
+        $p = Product::where('sku', 'NEW-1')->sole();
+        $this->assertSame([500.0, 500.0, 500.0, 500.0], array_map('floatval', array_values($p->only('price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4'))));
+        $this->assertSame(['product', true, true, 0], [$p->product_type, $p->is_sellable, $p->is_flagged_for_alert, (int) $p->min_stock_threshold]);
+        $this->assertNull($p->specification);
+        $this->assertTrue((bool) ProductDetail::where('product_id', $p->id)->sole()->is_default);
+    }
+
+    public function test_variant_rows_do_not_move_the_default(): void
+    {
+        $this->import($this->csv(['KODE ITEM', 'JUDUL ITEM', 'KEMASAN', 'HARGA JUAL'],
+            ['ABC-1', 'Oli K215 Box', 'Box', '99000'], ['ABC-1', 'Oli K215 Dus', 'Dus', '500000']));
+
+        $d = ProductDetail::where('product_id', $this->p->id)->get()->keyBy('kemasan');
+        $this->assertCount(3, $d);
+        $this->assertSame([false, true, false], [$d['Box']->is_default, $d['Pcs']->is_default, $d['Dus']->is_default]);
+        $this->assertSame([99000.0, 89000.0], [(float) $d['Box']->price_tier_1, (float) $d['Box']->price_tier_2]);
+        $this->assertSame(500000.0, (float) $d['Dus']->price_tier_4); // varian baru: bawaan lama
+        $this->assertSame(25000.0, (float) $this->p->fresh()->price_tier_1);
+    }
+
+    public function test_product_without_variant_gets_none_from_blank_row(): void
+    {
+        ProductDetail::query()->delete();
+        $this->import($this->csv(['KODE ITEM', 'HARGA JUAL'], ['ABC-1', '27000']));
+
+        $this->assertSame(0, ProductDetail::count());
+        $this->assertSame([27000.0, 24000.0], [(float) $this->p->fresh()->price_tier_1, (float) $this->p->fresh()->price_tier_2]);
+    }
+
+    public function test_spesifikasi_round_trip_template_and_reimport_of_export(): void
+    {
+        $path = $this->get(route('warehouse.export-saldo-awal'))->assertOk()->baseResponse->getFile()->getPathname();
+        $xlsx = file_get_contents($path);
+        $rows = IOFactory::load($path)->getSheet(0)->toArray();
+        $h = array_flip($rows[0]);
+        $this->assertSame($h['MERK'] + 1, $h['SPESIFIKASI']);
+        $this->assertSame('10W-40', $rows[1][$h['SPESIFIKASI']]);
+
+        $before = $this->snapshot();
+        $this->import($xlsx, 'saldo.xlsx');
+        $this->assertSame($before, $this->snapshot());
+
+        $this->p->update(['specification' => null]);
+        $this->import($xlsx, 'saldo.xlsx');
+        $this->assertSame('10W-40', $this->p->fresh()->specification);
+
+        $this->import($this->csv(['KODE ITEM', 'KETERANGAN'], ['ABC-1', '1 liter']));
+        $this->assertSame('1 liter', $this->p->fresh()->specification);
+
+        $tpl = $this->get(route('warehouse.import-template'))->assertOk();
+        $t = IOFactory::load($tpl->baseResponse->getFile()->getPathname())->getSheet(0)->toArray();
+        $th = array_flip($t[0]);
+        $this->assertSame($th['MERK'] + 1, $th['SPESIFIKASI']);
+        $this->assertSame(['Busi motor bebek', 'Barang', 'Dijual'], [$t[1][$th['SPESIFIKASI']], $t[1][$th['TIPE ITEM']], $t[1][$th['STATUS JUAL']]]);
+    }
+}

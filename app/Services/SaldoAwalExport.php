@@ -23,7 +23,7 @@ class SaldoAwalExport
     /** Judul kolom template impor Data Master; dipakai juga oleh WarehouseController::importTemplate. */
     public static function headers(array $codes): array
     {
-        return ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'TIPE ITEM', 'SISTEM HPP',
+        return ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'MERK', 'SPESIFIKASI', 'TIPE ITEM', 'SISTEM HPP',
             'STOK MINIMUM', 'PANTAU STOK', 'STATUS JUAL', 'PERSAMAAN', 'KATA KUNCI', 'JUDUL ITEM',
             'BARCODE', 'KEMASAN', ...array_map(fn($c) => "RAK {$c}", $codes),
             'HARGA MODAL', 'HARGA HET', 'HARGA JUAL', 'HARGA BENGKEL', 'HARGA LANGGANAN', 'HARGA DEALER',
@@ -101,6 +101,7 @@ class SaldoAwalExport
                         if ($first) { // kolom tingkat produk dibaca importer dari baris pertama saja
                             $c[$col['PERSAMAAN']] = $p->aliases->pluck('alias')->implode('; ') ?: null;
                             $c[$col['KATA KUNCI']] = $p->keywords;
+                            $c[$col['SPESIFIKASI']] = $p->specification;
                             $c[$col['LINK']] = $p->link_url;
                             if ($modal > 0) $c[$col['HARGA MODAL']] = $modal;
                             if ($p->het_price !== null) $c[$col['HARGA HET']] = (float) $p->het_price;

@@ -244,9 +244,10 @@ class ImportMasterTest extends TestCase
         // Verify UPDATED tier values
         $this->assertEquals(20000, (float) $product->hpp, 'hpp should be updated from HARGA MODAL');
         $this->assertEquals(35000, (float) $product->price_tier_1, 'price_tier_1 should be updated from HARGA JUAL');
-        $this->assertEquals(35000, (float) $product->price_tier_2, 'price_tier_2 should be updated from HARGA JUAL');
+        // K215: produk lama, kolom bengkel/dealer tidak ada di file = harga tersimpan tidak diubah
+        $this->assertEquals(9000, (float) $product->price_tier_2, 'price_tier_2 unchanged');
         $this->assertEquals(30000, (float) $product->price_tier_3, 'price_tier_3 should be updated from HARGA LANGGANAN');
-        $this->assertEquals(30000, (float) $product->price_tier_4, 'price_tier_4 should be updated from HARGA LANGGANAN');
+        $this->assertEquals(7000, (float) $product->price_tier_4, 'price_tier_4 unchanged');
     }
 
     /**
