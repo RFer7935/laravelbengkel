@@ -23,7 +23,7 @@ class K219DiskonPerTabTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function blade(): string
+    private function bladeKasir(): string
     {
         return file_get_contents(resource_path('views/pos-transaction.blade.php'));
     }
@@ -31,7 +31,7 @@ class K219DiskonPerTabTest extends TestCase
     /** Badan fungsi JS: dari "function nama(" sampai kurung tutup pada indentasi yang sama. */
     private function fn(string $name): string
     {
-        preg_match('/^( +)(?:async )?function ' . $name . '\(.*?^\1\}$/ms', $this->blade(), $m);
+        preg_match('/^( +)(?:async )?function ' . $name . '\(.*?^\1\}$/ms', $this->bladeKasir(), $m);
         $this->assertNotEmpty($m, "fungsi $name tidak ditemukan");
 
         return $m[0];
@@ -49,7 +49,7 @@ class K219DiskonPerTabTest extends TestCase
         $this->assertStringContainsString('t.globalDiscount = 0; t.globalDiscountType = "percentage"', $this->fn('resetActiveTab'));
         // muat ulang halaman: browser tak boleh mengembalikan isian lama ke tab lain
         foreach (['cart-global-discount', 'cart-global-discount-type'] as $id) {
-            $this->assertStringContainsString('id="' . $id . '" autocomplete="off"', $this->blade());
+            $this->assertStringContainsString('id="' . $id . '" autocomplete="off"', $this->bladeKasir());
         }
     }
 
@@ -60,7 +60,7 @@ class K219DiskonPerTabTest extends TestCase
         if (! $node) {
             $this->markTestSkipped('node tidak tersedia');
         }
-        preg_match('/^ +\(function \(\) \{\s+const MAX_TABS.*?^ +\}\)\(\);$/ms', $this->blade(), $engine);
+        preg_match('/^ +\(function \(\) \{\s+const MAX_TABS.*?^ +\}\)\(\);$/ms', $this->bladeKasir(), $engine);
         $this->assertNotEmpty($engine, 'mesin multi-tab tidak ditemukan');
         $functions = implode("\n", array_map(fn ($f) => $this->fn($f), ['setGlobalDiscount', 'clearCart', 'triggerVoid']));
 
