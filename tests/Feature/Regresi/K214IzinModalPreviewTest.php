@@ -37,8 +37,11 @@ class K214IzinModalPreviewTest extends TestCase
             'category_id' => Category::create(['name' => 'Sparepart'])->id,
             'brand_id' => Brand::create(['name' => 'Honda'])->id,
             'base_unit_id' => $unit->id, 'product_type' => 'product',
-            'price_tier_1' => 90000, 'price_tier_2' => 85000, 'hpp' => self::HPP,
+            'price_tier_1' => 90000, 'price_tier_2' => 85000,
         ]);
+        $this->p->hpp = self::HPP; // `hpp` bukan fillable: Product::create membuangnya diam-diam
+        $this->p->save();
+        $this->assertEquals(self::HPP, $this->p->fresh()->hpp);
         StockBatch::create([
             'product_id' => $this->p->id, 'entity_id' => $e->id, 'warehouse_id' => $wh->id, 'unit_id' => $unit->id,
             'quantity_received' => 7, 'quantity_remaining' => 7,
