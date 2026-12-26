@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.51',
+        'date' => '2026-12-26',
+        'items' => [
+            'Hak Akses (K214): saklar baru "Lihat Harga Modal & Modal Faktur (buka-tutup sandi)". Jika dimatikan untuk kasir atau gudang, Harga Modal tidak tampil dan tidak bisa dibuka. Bawaannya menyala, jadi tidak ada yang berubah sebelum diatur.',
+            'Dashboard Gudang > Detail Produk (K214): gambar produk bisa diklik untuk diperbesar, dan Harga Modal, Harga Modal Faktur, HET, Harga Jual, serta Harga Bengkel sekarang tampil.',
+            'Kasir > Detail Produk (K214): gambar produk bisa diklik untuk diperbesar.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.50',
         'date' => '2026-12-23',
         'items' => [
