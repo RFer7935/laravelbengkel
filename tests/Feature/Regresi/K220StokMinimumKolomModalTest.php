@@ -123,7 +123,7 @@ class K220StokMinimumKolomModalTest extends TestCase
         $this->assertSame(self::HEADERS, $csv[0]);
         $this->assertCount(13, $csv[1]);
         [$sheet] = $this->xlsx();
-        $this->assertSame('Harga Modal', $sheet->getCell('H1')->getValue());
+        $this->assertSame('Harga Modal', (string) $sheet->getCell('H1')->getValue());
         if ($hpp === null) {
             $this->assertSame('', $csv[1][7]);
             $this->assertNull($sheet->getCell('H2')->getValue());
