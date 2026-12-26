@@ -23,6 +23,17 @@ class ProductDetail extends Model
         'price_tier_4' => 'decimal:2',
     ];
 
+    protected static function booted(): void
+    {
+        // K217: varian default menyimpan harga produknya, bukan harga sendiri (varian lain tetap bebas).
+        static::saving(function (ProductDetail $detail) {
+            if ($detail->is_default && (!$detail->exists || $detail->isDirty(['is_default', ...Product::PRICE_TIERS]))
+                && ($product = $detail->product()->first())) {
+                $detail->forceFill(array_intersect_key($product->getAttributes(), array_flip(Product::PRICE_TIERS)));
+            }
+        });
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

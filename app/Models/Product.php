@@ -744,6 +744,14 @@ class Product extends Model
 
     // ========== Boot ==========
 
+    public const PRICE_TIERS = ['price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4'];
+
+    /** Varian utama: yang is_default, kalau tidak ada id terkecil. */
+    public function mainDetail(): ?ProductDetail
+    {
+        return $this->details()->orderByDesc('is_default')->orderBy('id')->first();
+    }
+
     public static function generateSku(): string
     {
         return 'SKU-' . strtoupper(uniqid());
@@ -761,6 +769,14 @@ class Product extends Model
 
         static::updating(function (Product $product) {
             $product->rebuildSearchText();
+        });
+
+        // K217: harga varian utama selalu ikut harga produk (harga yang dipakai kasir).
+        static::updated(function (Product $product) {
+            if ($product->wasChanged(self::PRICE_TIERS) && ($detail = $product->mainDetail())) {
+                // query builder: tanpa event, jadi tidak berbalik ke ProductDetail::saving
+                ProductDetail::whereKey($detail->id)->update(array_intersect_key($product->getAttributes(), array_flip(self::PRICE_TIERS)));
+            }
         });
 
         // K213: hapus lewat model saja; $relasi->delete() (query) tidak memicu event ini.

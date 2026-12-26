@@ -94,10 +94,11 @@ class SaldoAwalExport
                             ($bcs[$d?->id ?? 0] ?? collect())->pluck('barcode')->all(),
                             $first && $d ? ($bcs[0] ?? collect())->pluck('barcode')->all() : []
                         )) ?: null;
-                        $c[$col['HARGA JUAL']] = (float) ($d?->price_tier_1 ?? $p->price_tier_1);
-                        $c[$col['HARGA BENGKEL']] = (float) ($d?->price_tier_2 ?? $p->price_tier_2);
-                        $c[$col['HARGA LANGGANAN']] = (float) ($d?->price_tier_3 ?? $p->price_tier_3);
-                        $c[$col['HARGA DEALER']] = (float) ($d?->price_tier_4 ?? $p->price_tier_4);
+                        $price = $first ? $p : $d; // K217: baris utama = harga kasir (produk), varian lain = harganya sendiri
+                        $c[$col['HARGA JUAL']] = (float) $price->price_tier_1;
+                        $c[$col['HARGA BENGKEL']] = (float) $price->price_tier_2;
+                        $c[$col['HARGA LANGGANAN']] = (float) $price->price_tier_3;
+                        $c[$col['HARGA DEALER']] = (float) $price->price_tier_4;
                         if ($first) { // kolom tingkat produk dibaca importer dari baris pertama saja
                             $c[$col['PERSAMAAN']] = $p->aliases->pluck('alias')->implode('; ') ?: null;
                             $c[$col['KATA KUNCI']] = $p->keywords;
