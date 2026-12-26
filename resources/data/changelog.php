@@ -3,6 +3,17 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.52',
+        'date' => '2026-12-27',
+        'items' => [
+            'Kasir (K221): total bon tidak bisa lagi minus karena Diskon Global. Jika barang dihapus, jumlah dikurangi, atau harga diturunkan sampai subtotal di bawah diskon Rp, diskonnya ikut turun menjadi sebesar subtotal.',
+            'Kasir (K221): kolom Diskon Global dilebarkan supaya angka jutaan terbaca utuh. Mengganti pilihan % atau Rp mengembalikan diskon ke 0, jadi angkanya perlu diketik ulang.',
+            'Kasir (K221): tab order baru tidak lagi memakai nama yang sama dengan tab yang masih terbuka.',
+            'Impor Data Master (K222): pratinjau dan penerapan file besar memakai memori server lebih sedikit. Isi dan hasil impor tidak berubah.',
+            'Ubah produk (K223): Stok Minimum 0 sekarang tampil dan tersimpan sebagai 0. Sebelumnya form menampilkan 2 dan angka itu ikut tersimpan. Produk yang terlanjur menjadi 2 perlu diubah sendiri.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.51',
         'date' => '2026-12-26',
         'items' => [
