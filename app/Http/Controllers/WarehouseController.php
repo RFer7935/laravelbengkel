@@ -3598,6 +3598,11 @@ class WarehouseController extends Controller
                     $title = $judul ?: ($first['nama_item'] ?: $product->name);
                     $dKey = mb_strtolower(trim((string) $title)) . '|' . mb_strtolower(trim((string) $kemasan));
                     $detail = $unnamed ? $default : ($detailByKey[$dKey] ?? null);
+                    // K216: JUDUL ITEM kosong di produk lama -> varian berkemasan sama (default dulu); >1 non-default = ambigu
+                    if (!$detail && !$isNewProduct && $judul === '' && $kemasan !== '') {
+                        $same = $details->filter(fn($d) => mb_strtolower(trim((string) $d->kemasan)) === mb_strtolower(trim((string) $kemasan)));
+                        $detail = $default && $same->contains($default) ? $default : ($same->count() === 1 ? $same->first() : null);
+                    }
 
                     if ($detail) {
                         $data = $isNewProduct
@@ -3872,8 +3877,11 @@ class WarehouseController extends Controller
             foreach ($choices as $choice) {
                 $barcode = $choice['barcode'] ?? null;
                 $decision = $choice['choice'] ?? null;
-                $rowProductId = $choice['row_product_id'] ?? null;
-                $rowProductDetailId = $choice['row_product_detail_id'] ?? null;
+                // K216: layar mengirim null sebagai teks "null"; produk tanpa varian tidak punya detail id
+                [$rowProductId, $rowProductDetailId] = array_map(
+                    fn($v) => in_array($v, ['', 'null'], true) ? null : $v,
+                    [$choice['row_product_id'] ?? null, $choice['row_product_detail_id'] ?? null]
+                );
 
                 if (!$barcode || !$decision) {
                     continue;
@@ -3887,7 +3895,7 @@ class WarehouseController extends Controller
                 $oldProductId = $productBarcode->product_id;
                 $oldDetailId = $productBarcode->product_detail_id;
 
-                if ($decision === 'move_new' && $rowProductId && $rowProductDetailId) {
+                if ($decision === 'move_new' && $rowProductId) {
                     // Move barcode to the row's product
                     $productBarcode->update([
                         'product_id' => $rowProductId,
@@ -4206,6 +4214,14 @@ class WarehouseController extends Controller
         $sheet->setCellValueExplicit([$bc, 2], $barang[$bc - 1], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sheet->getStyle([1, 1, count($headers), 1])->getFont()->setBold(true);
         foreach (range(1, count($headers)) as $c) $sheet->getColumnDimensionByColumn($c)->setAutoSize(true);
+        // K216: warna + catatan per judul kolom (teks judul tidak boleh berubah, dipakai importir)
+        $solid = \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID;
+        foreach ($headers as $i => $h) {
+            [$group, $baru, $lama] = $this->templateColumnRule($h);
+            $sheet->getStyle([$i + 1, 1])->getFill()->setFillType($solid)->getStartColor()->setRGB(self::TEMPLATE_GROUPS[$group][0]);
+            $sheet->getComment([$i + 1, 1])->setWidth('260pt')->setHeight('90pt')->getText()
+                ->createText("Produk baru: {$baru}\nUbah produk lama: {$lama}");
+        }
 
         $help = $book->createSheet()->setTitle('Petunjuk');
         $help->fromArray([
@@ -4216,13 +4232,37 @@ class WarehouseController extends Controller
             ['4. Produk LAMA (KODE ITEM sudah ada): cukup isi KODE ITEM dan kolom yang mau diubah. Sel kosong atau kolom yang dihapus = tidak diubah; angka 0 tetap ditulis 0. Untuk mengosongkan nilai, pakai form produk.'],
             ['5. TIPE ITEM: Barang, Jasa, atau Non Inventaris (tanpa stok); produk baru kosong = Barang. SISTEM HPP isi lifo.'],
             ['6. BARCODE lebih dari satu dipisah titik koma (;). PERSAMAAN (alias) dipisah koma atau titik koma.'],
-            ['7. STATUS JUAL: Dijual atau Tidak Dijual; produk baru kosong = Dijual. STOK AWAL dipakai sekali per gudang.'],
+            ['7. STATUS JUAL: Dijual atau Tidak Dijual; produk baru kosong = Dijual.'],
             ['8. Simpan sebagai .xlsx atau .csv lalu unggah di halaman Master Data > Import.'],
             ['9. LINK (opsional): tautan http/https per produk (muncul di sebelah Kartu Stok). Kosong = link lama tidak diubah.'],
             ['10. PANTAU STOK: Ya atau Tidak (pantau stok minimum). Kosong = produk lama tidak diubah, produk baru Ya.'],
+            ['11. Hanya mengubah informasi produk: kosongkan semua STOK AWAL, maka stok, riwayat stok, dan jurnal tidak berubah. STOK AWAL yang diisi pada produk lama dilewati untuk gudang yang sudah pernah punya stok produk itu, tetapi MENAMBAH stok di gudang lain.'],
+            ['12. BARCODE yang diisi DITAMBAHKAN, barcode lama tetap ada. Menghapus atau mengganti barcode dilakukan lewat form produk.'],
+            ['13. HARGA MODAL mengubah harga modal (acuan) produk; modal stok yang sudah diterima tidak berubah. Hanya admin utama yang bisa mengisinya lewat impor.'],
+            ['14. Baris tanpa JUDUL ITEM dan KEMASAN mengubah varian utama. JUDUL ITEM atau KEMASAN yang belum ada membuat varian baru.'],
         ]);
         $help->getColumnDimension('A')->setWidth(110);
         $help->getStyle('A1')->getFont()->setBold(true);
+        $help->getStyle('A2:A' . $help->getHighestRow())->getAlignment()->setWrapText(true);
+
+        // K216: keterangan warna + tabel semua kolom, dari daftar judul yang sama dengan sheet Template
+        $r = $help->getHighestRow() + 2;
+        foreach (self::TEMPLATE_GROUPS as [$rgb, $label]) {
+            $help->setCellValue("A{$r}", $label);
+            $help->getStyle("A{$r}")->getFill()->setFillType($solid)->getStartColor()->setRGB($rgb);
+            $r++;
+        }
+        $r++;
+        $help->fromArray(['Kolom', 'Produk baru', 'Ubah produk lama'], null, "A{$r}");
+        $help->getStyle("A{$r}:C{$r}")->getFont()->setBold(true);
+        foreach ($headers as $h) {
+            [$group, $baru, $lama] = $this->templateColumnRule($h);
+            $help->fromArray([$h, $baru, $lama], null, 'A' . ++$r);
+            $help->getStyle("A{$r}")->getFill()->setFillType($solid)->getStartColor()->setRGB(self::TEMPLATE_GROUPS[$group][0]);
+            $help->getStyle("B{$r}:C{$r}")->getAlignment()->setWrapText(true);
+        }
+        $help->getColumnDimension('B')->setWidth(45);
+        $help->getColumnDimension('C')->setWidth(55);
         $book->setActiveSheetIndex(0);
 
         $path = tempnam(sys_get_temp_dir(), 'master_tpl_');
@@ -4230,6 +4270,34 @@ class WarehouseController extends Controller
         return response()->download($path, 'template_master_produk.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ])->deleteFileAfterSend(true);
+    }
+
+    /** K216: kelompok kolom saat mengubah produk lama: warna judul => arti. */
+    private const TEMPLATE_GROUPS = [
+        'wajib'    => ['F4B183', 'Oranye: WAJIB diisi untuk mengubah produk lama'],
+        'boleh'    => ['C6E0B4', 'Hijau: boleh kosong (kosong = tidak diubah)'],
+        'kosongkan' => ['BFBFBF', 'Abu-abu: KOSONGKAN bila stok tidak boleh bertambah'],
+    ];
+
+    /** K216: [kelompok, aturan produk baru, aturan ubah produk lama] per judul kolom template. */
+    private function templateColumnRule(string $header): array
+    {
+        if (str_starts_with($header, 'STOK AWAL ')) {
+            return ['kosongkan', 'Boleh kosong (tanpa stok awal)', 'Kosongkan (bila diisi bisa menambah stok)'];
+        }
+        if ($header === 'KODE ITEM') {
+            return ['wajib', 'Boleh kosong (dibuatkan otomatis)', 'Wajib'];
+        }
+        $baru = [
+            'NAMA ITEM' => 'Wajib', 'JENIS' => 'Wajib',
+            'TIPE ITEM' => 'Boleh kosong (Barang)', 'SISTEM HPP' => 'Boleh kosong (lifo)',
+            'STOK MINIMUM' => 'Boleh kosong (0)', 'PANTAU STOK' => 'Boleh kosong (Ya)', 'STATUS JUAL' => 'Boleh kosong (Dijual)',
+            'JUDUL ITEM' => 'Boleh kosong (sama dengan NAMA ITEM)', 'HARGA MODAL' => 'Boleh kosong (0; hanya admin utama)',
+            'HARGA JUAL' => 'Boleh kosong (0)', 'HARGA BENGKEL' => 'Boleh kosong (ikut HARGA JUAL)',
+            'HARGA LANGGANAN' => 'Boleh kosong (ikut HARGA BENGKEL)', 'HARGA DEALER' => 'Boleh kosong (ikut HARGA LANGGANAN)',
+        ][$header] ?? 'Boleh kosong';
+
+        return ['boleh', $baru, 'Boleh kosong (tidak diubah)'];
     }
 
     /** K136: "Ekspor untuk Saldo Awal" — template master berisi stok akhir per gudang + modal rata-rata, siap diimpor setelah Reset Data. */

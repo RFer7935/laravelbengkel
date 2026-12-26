@@ -77,6 +77,7 @@ class K215ImporSebagianTest extends TestCase
             'products' => $rows('products'), 'hpp' => Product::orderBy('id')->get()->map(fn ($p) => (float) $p->hpp)->all(),
             'details' => $rows('product_details'), 'barcodes' => $rows('product_barcodes'), 'batches' => $rows('stock_batches'),
             'aliases' => $rows('product_aliases'), 'racks' => $rows('product_racks'),
+            'movements' => $rows('batch_movements'), 'journals' => $rows('journal_entries'), 'journal_lines' => $rows('journal_lines'),
         ];
     }
 
@@ -223,5 +224,74 @@ class K215ImporSebagianTest extends TestCase
         $th = array_flip($t[0]);
         $this->assertSame($th['MERK'] + 1, $th['SPESIFIKASI']);
         $this->assertSame(['Busi motor bebek', 'Barang', 'Dijual'], [$t[1][$th['SPESIFIKASI']], $t[1][$th['TIPE ITEM']], $t[1][$th['STATUS JUAL']]]);
+    }
+
+    public function test_blank_title_with_kemasan_updates_that_variant(): void
+    {
+        $this->p->update(['name' => 'Oli K215 Ganti Nama']); // judul varian tidak ikut berganti
+        $expected = $this->snapshot();
+        $expected['products'][0]['het_price'] = '41000.00';
+        $this->import($this->csv(['KODE ITEM', 'KEMASAN', 'HARGA HET'], ['ABC-1', 'Pcs', '41000']));
+        $this->assertSame($expected, $this->snapshot());
+
+        // varian non-default yang sendirian dengan kemasan itu, huruf besar/kecil diabaikan
+        $this->import($this->csv(['KODE ITEM', 'KEMASAN', 'HARGA JUAL'], ['ABC-1', 'box', '91000']));
+        $d = ProductDetail::where('product_id', $this->p->id)->get();
+        $this->assertCount(2, $d);
+        $this->assertSame(91000.0, (float) $d->firstWhere('title', 'Oli K215 Box')->price_tier_1);
+        $this->assertSame('Oli K215', $d->firstWhere('is_default', true)->title);
+    }
+
+    public function test_barcode_clash_moves_to_product_without_variant(): void
+    {
+        $other = Product::create(['sku' => 'TANPA-VARIAN', 'name' => 'Busi', 'category_id' => $this->p->category_id,
+            'base_unit_id' => $this->p->base_unit_id, 'product_type' => 'product']);
+        [, $res] = $this->import($this->csv(['KODE ITEM', 'BARCODE'], ['TANPA-VARIAN', '8990000000001']));
+        $clash = $res->json('clashes.0');
+        $this->assertNull($clash['row_product_detail_id']);
+
+        $this->postJson('/api/warehouse/import-excel-clashes', ['choices' => [['barcode' => '8990000000001', 'choice' => 'move_new',
+            'row_product_id' => (string) $clash['row_product_id'], 'row_product_detail_id' => 'null']]])
+            ->assertOk()->assertJsonPath('moved', 1);
+
+        $bc = ProductBarcode::where('barcode', '8990000000001')->sole();
+        $this->assertSame([$other->id, null], [(int) $bc->product_id, $bc->product_detail_id]);
+
+        // tanpa produk tujuan: tidak dipindah
+        $this->postJson('/api/warehouse/import-excel-clashes', ['choices' => [['barcode' => '8990000000001', 'choice' => 'move_new',
+            'row_product_id' => 'null', 'row_product_detail_id' => 'null']]])->assertOk()->assertJsonPath('moved', 0);
+    }
+
+    public function test_template_marks_every_column_and_petunjuk_lists_them(): void
+    {
+        $book = IOFactory::load($this->get(route('warehouse.import-template'))->assertOk()->baseResponse->getFile()->getPathname());
+        $sheet = $book->getSheetByName('Template');
+        $headers = SaldoAwalExport::headers(['K215']);
+        $this->assertSame($headers, $sheet->toArray()[0]);
+
+        $color = fn (string $h) => $sheet->getStyle([array_search($h, $headers) + 1, 1])->getFill()->getStartColor()->getRGB();
+        $this->assertSame(['F4B183', 'BFBFBF', 'C6E0B4'], [$color('KODE ITEM'), $color('STOK AWAL K215'), $color('HARGA HET')]);
+        foreach ($headers as $i => $h) {
+            $this->assertStringContainsString('Ubah produk lama:', $sheet->getComment([$i + 1, 1])->getText()->getPlainText(), $h);
+        }
+
+        $help = $book->getSheetByName('Petunjuk')->toArray();
+        $start = array_search('Kolom', array_column($help, 0), true);
+        $this->assertSame($headers, array_column(array_slice($help, $start + 1), 0));
+    }
+
+    public function test_initial_stock_blank_touches_no_stock_and_filled_only_adds_to_warehouse_without_batch(): void
+    {
+        $b = Warehouse::create(['entity_id' => $this->wh->entity_id, 'name' => 'Gudang B', 'code' => 'K216', 'is_active' => true]);
+        $header = ['KODE ITEM', 'HARGA HET', 'STOK AWAL K215', 'STOK AWAL K216'];
+        $stock = fn () => array_intersect_key($this->snapshot(), ['batches' => 1, 'movements' => 1, 'journals' => 1, 'journal_lines' => 1]);
+
+        $before = $stock();
+        $this->import($this->csv($header, ['ABC-1', '41000', '', '']));
+        $this->assertSame($before, $stock());
+
+        $this->import($this->csv($header, ['ABC-1', '41000', '5', '3']));
+        $this->assertSame(7.0, (float) StockBatch::where('product_id', $this->p->id)->where('warehouse_id', $this->wh->id)->sum('quantity_remaining'));
+        $this->assertSame(3.0, (float) StockBatch::where('product_id', $this->p->id)->where('warehouse_id', $b->id)->sum('quantity_remaining'));
     }
 }

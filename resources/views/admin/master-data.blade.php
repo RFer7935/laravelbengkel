@@ -4205,7 +4205,7 @@
                 const cocokLabel = { kode: 'Kode', barcode: 'Barcode', nama: 'Nama', baru: 'Baru', dilewati: 'Dilewati' };
                 const cocokRows = (data.rows || []).slice(0, 200).map(r =>
                     '<tr><td class="px-2 py-1 border border-slate-100">' + (r.row_number ?? '') + '</td><td class="px-2 py-1 border border-slate-100">' +
-                    String(r.nama_item || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) +
+                    String(r.nama_item || r.kode_final || r.kode_item || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) +
                     '</td><td class="px-2 py-1 border border-slate-100 font-semibold">' + (cocokLabel[r.cocok] || '-') + '</td></tr>').join('');
                 const cocokHtml = cocokRows ? '<div class="p-4"><div class="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Pencocokan Produk' +
                     ((data.rows || []).length > 200 ? ' (200 baris pertama)' : '') + '</div><table class="w-full text-left text-xs text-slate-600 border-collapse"><thead><tr class="bg-slate-100"><th class="px-2 py-1 border border-slate-200">Baris</th><th class="px-2 py-1 border border-slate-200">Nama</th><th class="px-2 py-1 border border-slate-200">Cocok</th></tr></thead><tbody>' + cocokRows + '</tbody></table></div>' : '';
