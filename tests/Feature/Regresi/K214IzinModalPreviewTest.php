@@ -202,4 +202,23 @@ class K214IzinModalPreviewTest extends TestCase
         $pos = file_get_contents(resource_path('views/pos-transaction.blade.php'));
         $this->assertStringContainsString('showPosImage(this.firstElementChild.src, this.dataset.t)', $pos);
     }
+
+    /** K216: buka/tutup modal di Detail Produk kasir tak boleh menimpa stok gudang & satuan jual data katalog. */
+    public function test_buka_modal_di_detail_kasir_hanya_memperbarui_modal(): void
+    {
+        $lain = Warehouse::create(['entity_id' => Entity::first()->id, 'name' => 'Gudang B', 'code' => 'WH-B', 'is_active' => true]);
+        $this->actingAs($this->user('kasir', ['warehouse_id' => $lain->id]));
+        $katalog = $this->getJson('/api/products?q=SKU-K214')->assertOk()->json('data.0');
+        $this->assertEquals(0, $katalog['saleable_stock']); // stok 7 ada di gudang lain
+        $detail = $this->getJson("/api/products/{$this->p->id}")->assertOk()->json();
+        foreach (['saleable_stock', 'stock_by_warehouse', 'sale_units'] as $k) {
+            $this->assertArrayHasKey($k, $katalog);
+            $this->assertArrayNotHasKey($k, $detail); // sebab respons ini tak boleh jadi data katalog
+        }
+
+        $pos = file_get_contents(resource_path('views/pos-transaction.blade.php'));
+        $this->assertSame(1, preg_match("/addEventListener\\('hpp:changed'.*?\\n        }\\);/s", $pos, $m));
+        $this->assertStringNotContainsString('registerProduct', $m[0]);
+        $this->assertStringContainsString('Object.assign(productById.get(id), { modal, modalLocked, modalFaktur });', $m[0]);
+    }
 }

@@ -3371,13 +3371,15 @@
         window.addEventListener('hpp:changed', async () => {
             await reloadCatalog();
             const m = document.getElementById('pos-product-modal');
-            if (currentPosDetailId && m && !m.classList.contains('hidden')) {
+            const id = currentPosDetailId;
+            if (id && m && !m.classList.contains('hidden')) {
                 try {
-                    const r = await fetch(`/api/products/${currentPosDetailId}`, { headers: { 'Accept': 'application/json' } });
+                    const r = await fetch(`/api/products/${id}`, { headers: { 'Accept': 'application/json' } });
                     if (r.ok) {
-                        const updated = mapPosProduct(await r.json());
-                        registerProduct(updated);
-                        openPosDetail(currentPosDetailId);
+                        // K216: endpoint detail tak membawa stok gudang kasir, stok per gudang, dan satuan jual -> ambil modalnya saja
+                        const { modal, modalLocked, modalFaktur } = mapPosProduct(await r.json());
+                        Object.assign(productById.get(id), { modal, modalLocked, modalFaktur });
+                        if (currentPosDetailId === id) openPosDetail(id);
                     }
                 } catch (e) { /* biarkan modal apa adanya */ }
             }

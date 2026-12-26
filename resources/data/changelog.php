@@ -9,6 +9,7 @@ return [
             'Hak Akses (K214): saklar baru "Lihat Harga Modal & Modal Faktur (buka-tutup sandi)". Jika dimatikan untuk kasir atau gudang, Harga Modal tidak tampil dan tidak bisa dibuka. Bawaannya menyala, jadi tidak ada yang berubah sebelum diatur.',
             'Dashboard Gudang > Detail Produk (K214): gambar produk bisa diklik untuk diperbesar, dan Harga Modal, Harga Modal Faktur, HET, Harga Jual, serta Harga Bengkel sekarang tampil.',
             'Kasir > Detail Produk (K214): gambar produk bisa diklik untuk diperbesar.',
+            'Kasir > Detail Produk (K216): membuka atau menutup Harga Modal tidak lagi mengubah angka stok, rincian gudang, dan pilihan satuan produk itu. Sebelumnya stok gudang lain ikut terhitung sampai katalog dimuat ulang.',
             'Impor Data Master (K215): untuk mengubah sebagian data, misalnya HET saja, cukup isi KODE ITEM dan kolom yang diubah. Sel kosong atau kolom yang tidak ada tidak mengubah data produk lama; angka 0 yang diketik tetap ditulis 0.',
             'Template Data Master (K215): ada kolom baru SPESIFIKASI, ikut terisi di Ekspor untuk Saldo Awal dan bisa diimpor.',
             'Template Data Master (K216): judul kolom diberi warna dan catatan. KODE ITEM wajib diisi, STOK AWAL dikosongkan jika hanya mengubah informasi barang, kolom lain boleh kosong. Penjelasan tiap kolom ada di sheet Petunjuk.',
