@@ -3573,8 +3573,14 @@ class WarehouseController extends Controller
                     }
                 };
 
+                // K216: produk lama tanpa varian + ada baris bernama -> baris tanpa judul/kemasan jadi varian utama (diproses dulu),
+                // supaya harga varian tambahan (mis. Dus) tidak menimpa harga jual produk
+                $isNamed = fn($r) => $r['judul_item'] !== '' || ($r['kemasan'] ?? '') !== '';
+                $asMain = !$isNewProduct && !$default && collect($itemRows)->contains($isNamed);
+                $variantRows = $asMain ? collect($itemRows)->sortBy(fn($r) => (int) $isNamed($r))->all() : $itemRows;
+
                 // Process each variant row
-                foreach ($itemRows as $vRow) {
+                foreach ($variantRows as $vRow) {
                     if ($vRow['harga_jual'] === null && trim((string) ($vRow['harga_jual_raw'] ?? '')) !== '') { // tidak terbaca, aman: lewati varian ini
                         $stats['skipped']++;
                         continue;
@@ -3594,7 +3600,7 @@ class WarehouseController extends Controller
 
                     $judul = $vRow['judul_item'];
                     $kemasan = $vRow['kemasan'] ?? '';
-                    $unnamed = !$isNewProduct && $judul === '' && $kemasan === ''; // = varian default produk lama
+                    $unnamed = !$isNewProduct && !$asMain && $judul === '' && $kemasan === ''; // = varian default produk lama
                     $title = $judul ?: ($first['nama_item'] ?: $product->name);
                     $dKey = mb_strtolower(trim((string) $title)) . '|' . mb_strtolower(trim((string) $kemasan));
                     $detail = $unnamed ? $default : ($detailByKey[$dKey] ?? null);
@@ -3606,11 +3612,13 @@ class WarehouseController extends Controller
 
                     if ($detail) {
                         $data = $isNewProduct
-                            ? $cascade + ['title' => $title, 'kemasan' => $kemasan ?: null]
+                            // baris ulang (satu baris per barcode): tanpa HARGA JUAL hanya sel terisi yang ditulis, bukan 0
+                            ? ($vRow['harga_jual'] !== null ? $cascade : $given) + ['title' => $title, 'kemasan' => $kemasan ?: null]
                             : $given + array_filter(['title' => $judul, 'kemasan' => $kemasan], 'strlen');
                         $detail->update($data);
-                        if ($default && $detail->is($default)) {
-                            $setProductTiers($isNewProduct ? $cascade : $given);
+                        // produk baru: harga produk hanya dari baris pertama (saat varian default dibuat)
+                        if (!$isNewProduct && $default && $detail->is($default)) {
+                            $setProductTiers($given);
                         }
                     } elseif (!$unnamed) {
                         $hadNoVariant = $default === null;

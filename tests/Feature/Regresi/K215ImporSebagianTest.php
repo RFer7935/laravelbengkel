@@ -199,6 +199,39 @@ class K215ImporSebagianTest extends TestCase
         $this->assertSame([27000.0, 24000.0], [(float) $this->p->fresh()->price_tier_1, (float) $this->p->fresh()->price_tier_2]);
     }
 
+    public function test_new_product_repeated_row_per_barcode_keeps_first_row_price(): void
+    {
+        $header = ['KODE ITEM', 'NAMA ITEM', 'JENIS', 'BARCODE', 'HARGA JUAL'];
+        $tiers = fn ($m) => array_map('floatval', array_values($m->only('price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4')));
+
+        $this->import($this->csv($header, ['NEW-1', 'Busi', 'Sparepart', '111', '25000'], ['NEW-1', '', '', '222', '']));
+        $p = Product::where('sku', 'NEW-1')->sole();
+        $this->assertSame(array_fill(0, 4, 25000.0), $tiers($p));
+        $this->assertSame(array_fill(0, 4, 25000.0), $tiers(ProductDetail::where('product_id', $p->id)->sole()));
+
+        // baris ulang berharga lain: harga produk tetap dari baris pertama
+        $this->import($this->csv($header, ['NEW-2', 'Karet', 'Sparepart', '333', '25000'], ['NEW-2', '', '', '333', '30000']));
+        $this->assertSame(array_fill(0, 4, 25000.0), $tiers(Product::where('sku', 'NEW-2')->sole()));
+    }
+
+    public function test_added_variant_does_not_take_over_price_of_product_without_variant(): void
+    {
+        $header = ['KODE ITEM', 'JUDUL ITEM', 'KEMASAN', 'HARGA JUAL'];
+        $main = ['ABC-1', '', '', '27000'];
+        $dus = ['ABC-1', 'Busi Dus', 'Dus', '270000'];
+        foreach ([[$main, $dus], [$dus, $main]] as $rows) {
+            ProductDetail::query()->delete();
+            $this->p->fresh()->update(['price_tier_1' => 25000]);
+            $this->import($this->csv($header, ...$rows));
+
+            $d = ProductDetail::where('product_id', $this->p->id)->get()->keyBy('kemasan');
+            $this->assertCount(2, $d);
+            $this->assertSame([true, 27000.0, 24000.0], [$d['']->is_default, (float) $d['']->price_tier_1, (float) $d['']->price_tier_2]);
+            $this->assertSame([false, 270000.0], [$d['Dus']->is_default, (float) $d['Dus']->price_tier_1]);
+            $this->assertSame(27000.0, (float) $this->p->fresh()->price_tier_1);
+        }
+    }
+
     public function test_spesifikasi_round_trip_template_and_reimport_of_export(): void
     {
         $path = $this->get(route('warehouse.export-saldo-awal'))->assertOk()->baseResponse->getFile()->getPathname();
