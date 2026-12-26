@@ -48,8 +48,16 @@ class StockReportXlsx
     /** @var int[] */
     private const MAX_WIDTHS = [24, 30, 70, 32, 28, 14, 12, 18, 18, 18, 20, 45, 14];
 
-    private function __construct(string $sheetTitle)
+    /** @var int[] indeks HEADERS yang ditulis, urut kolom di sheet (K220) */
+    private array $columns;
+
+    private function __construct(string $sheetTitle, bool $withHpp)
     {
+        $this->columns = array_keys(self::HEADERS);
+        if (! $withHpp) {
+            array_splice($this->columns, 7, 1);
+        }
+
         $this->sheetTitle = $this->sanitizeSheetTitle($sheetTitle);
         $this->sheetDataPath = tempnam(sys_get_temp_dir(), 'sr_rows_') ?: sys_get_temp_dir() . '/sr_rows_' . uniqid('', true);
 
@@ -75,9 +83,10 @@ class StockReportXlsx
         }
     }
 
-    public static function open(string $sheetTitle): self
+    /** $withHpp=false: kolom Harga Modal tidak ditulis; addRow tetap menerima 13 sel. */
+    public static function open(string $sheetTitle, bool $withHpp = true): self
     {
-        return new self($sheetTitle);
+        return new self($sheetTitle, $withHpp);
     }
 
     public function addRow(array $cells): void
@@ -85,11 +94,11 @@ class StockReportXlsx
         $this->rowNumber++;
         $this->writer->startElement('row');
         $this->writer->writeAttribute('r', (string) $this->rowNumber);
-        $this->writer->writeAttribute('spans', '1:13');
+        $this->writer->writeAttribute('spans', '1:' . count($this->columns));
 
-        for ($col = 0; $col < 13; $col++) {
+        foreach ($this->columns as $pos => $col) {
             $val = $cells[$col] ?? null;
-            $ref = chr(65 + $col) . $this->rowNumber;
+            $ref = chr(65 + $pos) . $this->rowNumber;
 
             if ($col === 0 || $col === 1) {
                 $str = $this->cleanText((string) ($val ?? ''));
@@ -174,10 +183,11 @@ class StockReportXlsx
         $this->rowNumber++;
         $this->writer->startElement('row');
         $this->writer->writeAttribute('r', '1');
-        $this->writer->writeAttribute('spans', '1:13');
+        $this->writer->writeAttribute('spans', '1:' . count($this->columns));
 
-        foreach (self::HEADERS as $col => $title) {
-            $ref = chr(65 + $col) . '1';
+        foreach ($this->columns as $pos => $col) {
+            $title = self::HEADERS[$col];
+            $ref = chr(65 + $pos) . '1';
             $style = ($col === 0 || $col === 1) ? 1 : (($col >= 7 && $col <= 10) ? 2 : null);
             $this->writeInlineString($ref, $title, $style);
         }
@@ -246,8 +256,8 @@ class StockReportXlsx
     private function buildColsXml(): string
     {
         $cols = '<cols>';
-        for ($i = 0; $i < 13; $i++) {
-            $idx = $i + 1;
+        foreach ($this->columns as $pos => $i) {
+            $idx = $pos + 1;
             $raw = ($this->maxLens[$i] ?? 0) + 3;
             $width = max(self::MIN_WIDTHS[$i], min(self::MAX_WIDTHS[$i], $raw));
             $styleAttr = ($i === 0 || $i === 1) ? ' style="1"' : (($i >= 7 && $i <= 10) ? ' style="2"' : '');

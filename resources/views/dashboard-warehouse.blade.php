@@ -994,7 +994,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         return `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
                 <div class="font-extrabold text-sm text-slate-800 pb-2 mb-1 border-b border-slate-200">TERSEDIA: ${n(p.bundle_available ?? 0)} paket</div>
                 ${whRows || '<div class="text-xs text-slate-400 py-2">Belum ada stok di gudang.</div>'}
-                <div class="text-slate-700 font-bold text-xs pt-2">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>
+                <div class="text-slate-700 font-bold text-xs pt-2">STOK MINIMUM : ${p.min_stock_threshold ?? 0}</div>
             </div>
             <div><span class="text-slate-400 block text-[10px] font-bold uppercase mb-1">Komponen penyusun</span>${comp}</div>`;
     }
@@ -1051,7 +1051,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityFromList.toUpperCase()}</span> : ${totalPcs} ${baseUnit} (${activeRack(p).code}) ${imgLink}</div>`;
             }
 
-            breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold || 10}</div>`;
+            breakdownHtml += `<div class="text-slate-700 font-bold pt-2 border-t border-slate-200">STOK MINIMUM : ${p.min_stock_threshold ?? 0}</div>`;
             breakdownHtml += `</div>`;
             }
 

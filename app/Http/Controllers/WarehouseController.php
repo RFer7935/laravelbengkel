@@ -2228,19 +2228,29 @@ class WarehouseController extends Controller
             ->with(['category:id,name', 'brand:id,name', 'baseUnit:id,name,abbreviation', 'barcodes:id,product_id,barcode', 'racks.rack:id,code', 'racks.warehouse:id,code'])
             ->orderBy('products.name')->orderBy('products.id');
 
-        return response()->streamDownload(function () use ($query, $activeWarehouseId, $canHpp) {
+        $showHpp = Product::hppVisibleTo(auth()->user()); // K220: izin mati = kolom Harga Modal tidak ditulis
+
+        return response()->streamDownload(function () use ($query, $activeWarehouseId, $canHpp, $showHpp) {
             $out = fopen('php://output', 'w');
             // K146: `;` + BOM + angka polos agar terbuka rapi di Excel Indonesia; SKU/barcode angka panjang jadi teks.
-            fwrite($out, \App\Support\CsvExcel::BOM . \App\Support\CsvExcel::line(['SKU', 'Barcode', 'Nama Produk', 'Kategori', 'Merek', 'Stok', 'Min Stok', 'Harga Modal', 'HET', 'Harga Jual', 'Nilai Stok', 'Lokasi Rak', 'Status']));
-            $query->chunk(1000, function ($chunk) use ($out, $activeWarehouseId, $canHpp) {
+            $header = \App\Support\StockReportXlsx::HEADERS;
+            if (! $showHpp) {
+                array_splice($header, 7, 1);
+            }
+            fwrite($out, \App\Support\CsvExcel::BOM . \App\Support\CsvExcel::line($header));
+            $query->chunk(1000, function ($chunk) use ($out, $activeWarehouseId, $canHpp, $showHpp) {
                 foreach ($chunk as $p) {
                     $r = $this->stockReportRow($p, $activeWarehouseId, $canHpp);
                     $stok = $r['stock'];
                     $status = $stok == 0 ? 'Kosong' : (($r['min_stock'] > 0 && $stok <= $r['min_stock']) ? 'Menipis' : 'Tersedia');
-                    fwrite($out, \App\Support\CsvExcel::line([
+                    $cells = [
                         $r['sku'] ?? '', $r['barcode'], $r['name'], $r['category'], $r['brand'], round($stok), $r['min_stock'],
                         $r['hpp'] ?? '', $r['het_price'] ?? '', $r['price'], round($stok * $r['price']), $r['rack'], $status,
-                    ], [0, 1]));
+                    ];
+                    if (! $showHpp) {
+                        array_splice($cells, 7, 1);
+                    }
+                    fwrite($out, \App\Support\CsvExcel::line($cells, [0, 1]));
                 }
             });
             fclose($out);
@@ -2257,7 +2267,7 @@ class WarehouseController extends Controller
             ->orderBy('products.name')->orderBy('products.id');
 
         $filenameBase = 'laporan-stok-' . now()->format('Y-m-d');
-        $xlsx = \App\Support\StockReportXlsx::open($filenameBase);
+        $xlsx = \App\Support\StockReportXlsx::open($filenameBase, Product::hppVisibleTo(auth()->user())); // K220
 
         $query->chunk(1000, function ($chunk) use ($xlsx, $activeWarehouseId, $canHpp) {
             foreach ($chunk as $p) {
@@ -2580,6 +2590,7 @@ class WarehouseController extends Controller
                 'keywords'         => $p->keywords,
                 'aliases'          => $p->aliases->pluck('alias')->values(),
                 'barcodes'         => $p->barcodes->pluck('barcode')->values(),
+                'min_stock_threshold' => (int) $p->min_stock_threshold,
                 'price'            => (float) $p->price_tier_1, // Tier 1 = harga jual pelanggan umum
                 'price_tier_2'     => (float) $p->price_tier_2, // K214: Harga Bengkel di Detail Produk gudang
                 'het_price'        => (float) ($p->het_price ?? 0),

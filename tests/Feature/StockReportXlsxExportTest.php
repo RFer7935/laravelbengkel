@@ -182,7 +182,7 @@ class StockReportXlsxExportTest extends TestCase
         $pegawai = User::factory()->create(['role_id' => $pegawaiRole->id, 'is_active' => true]);
         $this->actingAs($pegawai)->get('/api/warehouse/stock-report-xlsx')->assertStatus(403);
 
-        // Pegawai dengan izin module_laporan_stok -> 200 tetapi Harga Modal (H) kosong
+        // Pegawai dengan izin module_laporan_stok saja -> 200, kolom Harga Modal tidak ada (H = HET)
         $perm = Permission::firstOrCreate(['name' => 'module_laporan_stok'], ['label' => 'Laporan Stok']);
         $pegawaiRole->permissions()->syncWithoutDetaching([$perm->id]);
         $pegawai->refresh();
@@ -199,8 +199,8 @@ class StockReportXlsxExportTest extends TestCase
         file_put_contents($tmp2, $res2->getFile()->getContent());
         try {
             $sheet2 = IOFactory::load($tmp2)->getActiveSheet();
-            $this->assertNull($sheet2->getCell('H2')->getValue());
-            $this->assertSame(85500, (int) $sheet2->getCell('I2')->getValue());
+            $this->assertSame('HET', (string) $sheet2->getCell('H1')->getValue());
+            $this->assertSame(85500, (int) $sheet2->getCell('H2')->getValue());
         } finally {
             @unlink($tmp2);
         }
