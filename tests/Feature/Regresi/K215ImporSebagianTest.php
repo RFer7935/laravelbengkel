@@ -275,6 +275,30 @@ class K215ImporSebagianTest extends TestCase
         $this->assertSame('Oli K215', $d->firstWhere('is_default', true)->title);
     }
 
+    public function test_title_with_blank_kemasan_updates_that_variant(): void
+    {
+        $state = fn () => [
+            ProductDetail::where('product_id', $this->p->id)->count(),
+            ProductDetail::where('product_id', $this->p->id)->where('is_default', true)->sole()->kemasan,
+            array_map('floatval', array_values($this->p->fresh()->only('price_tier_1', 'price_tier_2', 'price_tier_3', 'price_tier_4'))),
+        ];
+        $expected = [2, 'Pcs', [26000.0, 24000.0, 23000.0, 22000.0]];
+
+        // tanpa kolom KEMASAN, dengan dan tanpa NAMA ITEM
+        $this->import($this->csv(['KODE ITEM', 'NAMA ITEM', 'JUDUL ITEM', 'HARGA JUAL'], ['ABC-1', 'Oli K215', 'Oli K215', '26000']));
+        $this->assertSame($expected, $state());
+
+        $this->p->update(['price_tier_1' => 25000]);
+        ProductDetail::where('product_id', $this->p->id)->where('is_default', true)->update(['price_tier_1' => 25000]);
+        $this->import($this->csv(['KODE ITEM', 'JUDUL ITEM', 'HARGA JUAL'], ['ABC-1', 'Oli K215', '26000']));
+        $this->assertSame($expected, $state());
+
+        // hanya HET; varian non-default yang sendirian dengan judul itu
+        $this->import($this->csv(['KODE ITEM', 'NAMA ITEM', 'JUDUL ITEM', 'HARGA HET'],
+            ['ABC-1', 'Oli K215', 'oli k215 box', '41000']));
+        $this->assertSame($expected, $state());
+    }
+
     public function test_barcode_clash_moves_to_product_without_variant(): void
     {
         $other = Product::create(['sku' => 'TANPA-VARIAN', 'name' => 'Busi', 'category_id' => $this->p->category_id,

@@ -3604,9 +3604,11 @@ class WarehouseController extends Controller
                     $title = $judul ?: ($first['nama_item'] ?: $product->name);
                     $dKey = mb_strtolower(trim((string) $title)) . '|' . mb_strtolower(trim((string) $kemasan));
                     $detail = $unnamed ? $default : ($detailByKey[$dKey] ?? null);
-                    // K216: JUDUL ITEM kosong di produk lama -> varian berkemasan sama (default dulu); >1 non-default = ambigu
-                    if (!$detail && !$isNewProduct && $judul === '' && $kemasan !== '') {
-                        $same = $details->filter(fn($d) => mb_strtolower(trim((string) $d->kemasan)) === mb_strtolower(trim((string) $kemasan)));
+                    // K216: produk lama, hanya salah satu JUDUL ITEM / KEMASAN terisi -> cocokkan yang terisi saja
+                    // (default dulu); >1 non-default = ambigu
+                    if (!$detail && !$isNewProduct && ($judul === '') !== ($kemasan === '')) {
+                        [$field, $wanted] = $judul === '' ? ['kemasan', $kemasan] : ['title', $judul];
+                        $same = $details->filter(fn($d) => mb_strtolower(trim((string) $d->{$field})) === mb_strtolower(trim((string) $wanted)));
                         $detail = $default && $same->contains($default) ? $default : ($same->count() === 1 ? $same->first() : null);
                     }
 
