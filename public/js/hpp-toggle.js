@@ -66,8 +66,8 @@
         const text = empty ? '-' : 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(val) || 0);
         const id = Number(opts && opts.productId);
         if (!id) return empty ? '<span title="Belum ada faktur pembelian dengan stok tersisa">-</span>' : esc(text);
-        // "-" hanya selebar beberapa piksel: bidang sentuh diperlebar, margin negatif menjaga tinggi baris.
-        const extra = empty ? ' style="padding:6px 10px;margin:-6px -10px" aria-label="Lihat riwayat faktur"' : '';
+        // "-" hanya selebar beberapa piksel: bidang sentuh diperlebar ke samping dan bawah saja (di atasnya ada tombol mata Harga Modal), margin negatif menjaga tinggi baris.
+        const extra = empty ? ' style="padding:0 10px 8px;margin:0 -10px -8px" aria-label="Lihat riwayat faktur"' : '';
         return `<button type="button" onclick="event.stopPropagation();window.openModalFaktur&&window.openModalFaktur(${id})" onkeydown="if(event.key!=='Escape')event.stopPropagation()" class="font-bold text-emerald-700 underline decoration-dotted underline-offset-2 hover:text-emerald-900 cursor-pointer whitespace-nowrap" title="${empty ? 'Lihat riwayat faktur' : 'Lihat asal angka ini'}"${extra}>${esc(text)}</button>`;
     }
 

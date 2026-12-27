@@ -40,6 +40,8 @@ for (const state of [{}, { hppCanUnlock: true, hppUnlocked: true }]) {
         assert.ok(html.includes("onkeydown=\"if(event.key!=='Escape')event.stopPropagation()\""), html);
         assert.ok(html.includes('title="Lihat riwayat faktur"') && html.includes('aria-label="Lihat riwayat faktur"'), html);
         assert.strictEqual(teks(html), '-');
+        // tanpa perluasan ke atas: di daftar kasir tombol mata Harga Modal tepat di atas "-"
+        assert.ok(html.includes('style="padding:0 10px 8px;margin:0 -10px -8px"'), html);
         assert.ok(!f(val, {}).includes('<button'));
         assert.strictEqual(teks(f(val, {})), '-');
     }
