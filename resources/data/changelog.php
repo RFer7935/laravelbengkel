@@ -3,6 +3,13 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.53',
+        'date' => '2026-12-27',
+        'items' => [
+            'Harga Modal Faktur (K224): tanda "-" sekarang bisa diklik untuk membuka riwayat faktur produk itu, termasuk faktur yang stoknya sudah habis. Berlaku di Data Master, Kasir, dan Dashboard Gudang saat Harga Modal sedang dibuka. Angka Harga Modal Faktur tidak berubah.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.52',
         'date' => '2026-12-27',
         'items' => [
