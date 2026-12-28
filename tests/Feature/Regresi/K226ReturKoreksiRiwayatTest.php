@@ -353,6 +353,34 @@ class K226ReturKoreksiRiwayatTest extends TestCase
         $this->assertUtang();
     }
 
+    /** Payload lengkap popup Koreksi: nilai tersimpan dikirim balik walau tidak diubah. */
+    public function test_simpan_popup_tanpa_perubahan_pada_bon_lunas_tidak_menghitung_ulang_nilai(): void
+    {
+        $biaya = $this->makeBon([[$this->makeProduct('Seal Biaya Lain'), 10, 1000]], ['biaya_lain' => 500]);
+        $p = $this->makeProduct('Seal Diskon Bertingkat');
+        $diskon = $this->makeBon([[$p, 8, 12500]], ['items' => [[
+            'product_id' => $p->id, 'quantity' => 8, 'unit_id' => $this->unit->id, 'purchase_price' => 12500,
+            'discount_percent' => 25, 'second_discount_percent' => 10, 'third_discount_percent' => 5, 'fourth_discount_percent' => 2,
+        ]]]);
+
+        foreach ([[$biaya, 10500], [$diskon, 62842.5]] as [$bon, $total]) {
+            $this->bayar($bon, $total)->assertStatus(201);
+            $row = $this->detail($bon)[0];
+            $sebelum = $this->jejak();
+
+            $this->koreksi($this->item($bon), [
+                'delta_quantity' => 0, 'purchase_price' => $row['purchase_price'], 'discount_percent' => $row['discount_percent'],
+                'second_discount_percent' => $row['second_discount_percent'], 'batch_code' => 'KODE-POPUP',
+            ])->assertOk();
+
+            $this->assertSame($sebelum, $this->jejak());
+            $this->assertSame('KODE-POPUP', StockBatch::where('receiving_id', $bon->id)->value('batch_code'));
+            $this->assertEqualsWithDelta($total, (float) $bon->fresh()->total_akhir, 0.005);
+            $this->assertEqualsWithDelta(0, $this->sisa($bon)['outstanding'], 0.005);
+        }
+        $this->assertUtang();
+    }
+
     public function test_koreksi_di_bawah_nilai_retur_ditolak(): void
     {
         $bon = $this->makeBon([[$this->makeProduct('Gir Bayar'), 10, 1000]]);

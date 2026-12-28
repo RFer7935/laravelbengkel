@@ -1246,8 +1246,12 @@ class WarehouseController extends Controller
             $disc3 = $request->filled('third_discount_percent') ? (float) $request->third_discount_percent : (float) ($item->third_discount_percent ?? 0);
             $disc4 = $request->filled('fourth_discount_percent') ? (float) $request->fourth_discount_percent : (float) ($item->fourth_discount_percent ?? 0);
 
-            $priceOrDiscountChanged = $request->filled('purchase_price') || $request->filled('discount_percent') || $request->filled('second_discount_percent')
-                || $request->filled('third_discount_percent') || $request->filled('fourth_discount_percent');
+            // K226: popup Koreksi selalu mengirim harga dan diskon; dianggap berubah hanya bila berbeda dari yang tersimpan,
+            // supaya Simpan tanpa perubahan (mis. isi Kode batch) tidak menghitung ulang nilai bon.
+            $priceOrDiscountChanged = [$price, $disc1, $disc2, $disc3, $disc4] !== array_map(
+                fn ($column) => (float) $item->{$column},
+                ['purchase_price', 'discount_percent', 'second_discount_percent', 'third_discount_percent', 'fourth_discount_percent']
+            );
 
             // Capture pre-correction stock value so we can journal the delta.
             // Per defect C6 + D10: corrections must post an adjustment journal;
