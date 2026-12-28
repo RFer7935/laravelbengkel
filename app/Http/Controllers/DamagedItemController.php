@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\JournalException;
 use App\Models\DamagedItem;
+use App\Models\GoodsReturnItem;
 use App\Models\Supplier;
 use App\Services\DamagedItemService;
 use Illuminate\Http\JsonResponse;
@@ -58,6 +59,33 @@ class DamagedItemController extends Controller
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
             'totals' => $totals,
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    /** K225: daftar retur dari bon penerimaan (hanya baca); terpisah dari barang rusak dan kartu totalnya. */
+    public function returBon(Request $request): JsonResponse
+    {
+        $request->validate([
+            'from' => 'nullable|date', 'to' => 'nullable|date',
+            'supplier_id' => 'nullable|integer', 'q' => 'nullable|string|max:100',
+        ]);
+
+        $page = GoodsReturnItem::returnRows()
+            ->when($request->from, fn ($q, $v) => $q->whereDate('r.return_date', '>=', $v))
+            ->when($request->to, fn ($q, $v) => $q->whereDate('r.return_date', '<=', $v))
+            ->when($request->supplier_id, fn ($q, $v) => $q->where('r.supplier_id', $v))
+            ->when($request->filled('q'), function ($q) use ($request) {
+                $like = '%' . $request->q . '%';
+                $q->where(fn ($w) => $w->where('p.name', 'like', $like)
+                    ->orWhere('p.sku', 'like', $like)
+                    ->orWhere('gr.receipt_number', 'like', $like));
+            })
+            ->paginate(50);
+        $seesCost = \App\Models\Product::hppVisibleTo($request->user()); // K214
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn ($r) => GoodsReturnItem::toReturnRow($r, $seesCost)),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
         ]);
     }
 

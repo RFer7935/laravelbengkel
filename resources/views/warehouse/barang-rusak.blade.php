@@ -8,12 +8,18 @@
         @include('partials.header-warehouse', ['title' => 'Barang Rusak (Retur)'])
 
         <div class="p-4 sm:p-8 space-y-4 shrink-0">
-            <p class="text-slate-500 text-sm">Barang dari void bon yang ditandai Rusak. Tidak kembali ke stok; nilainya (HPP) menunggu diretur ke supplier atau dibuang.</p>
+            <p class="text-slate-500 text-sm">Dua sumber barang di halaman ini. Barang Rusak (Void): barang dari void bon penjualan yang ditandai Rusak; tidak kembali ke stok dan menunggu diretur ke supplier atau dibuang. Retur dari Bon: barang yang diretur lewat tombol Retur di Penerimaan Barang; hanya untuk dilihat.</p>
+
+            {{-- K225 --}}
+            <div class="flex flex-wrap gap-2" role="tablist">
+                <button type="button" role="tab" id="tab-void" aria-selected="true" class="px-4 py-2 rounded-lg text-xs font-bold border-2 border-emerald-600 bg-emerald-50 text-emerald-800 cursor-pointer">Barang Rusak (Void)</button>
+                <button type="button" role="tab" id="tab-retur" aria-selected="false" class="px-4 py-2 rounded-lg text-xs font-bold border-2 border-slate-200 text-slate-500 cursor-pointer">Retur dari Bon</button>
+            </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="br-cards"></div>
 
             <div class="bg-white border border-slate-100 rounded-2xl p-4 flex flex-wrap items-end gap-3">
-                <label class="text-[10px] font-bold text-slate-400 uppercase">Status
+                <label id="f-status-wrap" class="text-[10px] font-bold text-slate-400 uppercase">Status
                     <select id="f-status" class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700">
                         <option value="">Semua</option>
                         <option value="menunggu_retur" selected>Menunggu Retur</option>
@@ -29,12 +35,13 @@
                 <label class="text-[10px] font-bold text-slate-400 uppercase">Produk / No. Bon
                     <input type="search" id="f-q" placeholder="Cari..." class="block mt-1 bg-[#EFF2F6] rounded-lg px-3 py-2 text-sm text-slate-700"></label>
                 <button type="button" id="btn-filter" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold">Terapkan</button>
-                <div class="ml-auto flex gap-2">
+                <div id="br-actions" class="ml-auto flex gap-2">
                     <button type="button" id="btn-retur" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-40" disabled>Retur ke Supplier</button>
                     <button type="button" id="btn-buang" class="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold disabled:opacity-40" disabled>Buang (Tidak Bisa Diretur)</button>
                 </div>
             </div>
 
+            <div id="pane-void" class="space-y-4">
             <div class="bg-white border border-slate-100 rounded-2xl overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-[10px] uppercase text-slate-400 font-bold">
@@ -53,6 +60,28 @@
                 <span id="br-info"></span>
                 <span><button type="button" id="pg-prev" class="px-3 py-1 rounded bg-white border">Sebelumnya</button>
                     <button type="button" id="pg-next" class="px-3 py-1 rounded bg-white border">Berikutnya</button></span>
+            </div>
+            </div>
+
+            <div id="pane-retur" class="space-y-4 hidden">
+                <div class="bg-white border border-slate-100 rounded-2xl overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-slate-50 text-[10px] uppercase text-slate-400 font-bold">
+                            <tr>
+                                <th class="p-3 text-left">Tanggal</th><th class="p-3 text-left">No. Bon</th><th class="p-3 text-left">Produk</th>
+                                <th class="p-3 text-left">Gudang</th><th class="p-3 text-left">Supplier</th>
+                                <th class="p-3 text-right">Jumlah</th>@if($seesCost)<th class="p-3 text-right" title="Nilai barang yang diretur (jumlah x modal bon), belum termasuk PPN">Nilai</th>@endif
+                                <th class="p-3 text-left">Alasan</th><th class="p-3 text-left">Pengguna</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rt-body" class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500">
+                    <span id="rt-info"></span>
+                    <span><button type="button" id="rt-prev" class="px-3 py-1 rounded bg-white border">Sebelumnya</button>
+                        <button type="button" id="rt-next" class="px-3 py-1 rounded bg-white border">Berikutnya</button></span>
+                </div>
             </div>
         </div>
     </main>
@@ -140,7 +169,49 @@
             });
             if (r.isConfirmed) send('/api/warehouse/damaged-items/buang', { ids, note: r.value || null });
         };
-        $('btn-filter').onclick = () => { page = 1; load(); };
+        // K225: tab "Retur dari Bon" (hanya baca); tiap tab menulis ke elemennya sendiri.
+        let tab = 'void', rtPage = 1, rtLast = 1, rtSeq = 0;
+        async function loadReturns() {
+            const seq = ++rtSeq;
+            const p = new URLSearchParams({ page: rtPage });
+            [['from', 'f-from'], ['to', 'f-to'], ['supplier_id', 'f-supplier'], ['q', 'f-q']].forEach(([k, id]) => { if ($(id).value) p.set(k, $(id).value); });
+            const res = await fetch('/api/warehouse/damaged-items/retur-bon?' + p);
+            const j = await res.json();
+            if (seq !== rtSeq) return;
+            if (!res.ok) { SwalError('Gagal', j.message || 'Gagal memuat data.'); return; }
+            rtLast = j.meta.last_page;
+            $('rt-body').innerHTML = j.data.length ? j.data.map(r => `<tr>
+                    <td class="p-3 whitespace-nowrap text-slate-500">${dmy(r.return_date)}</td>
+                    <td class="p-3 font-mono font-bold text-slate-700">${esc(r.receipt_number || '-')}</td>
+                    <td class="p-3 text-slate-800">${esc(r.product_name)}<div class="text-[10px] text-slate-400">${esc(r.sku)}</div></td>
+                    <td class="p-3 text-slate-500">${esc(r.warehouse || '-')}</td>
+                    <td class="p-3 text-slate-500">${esc(r.supplier || '-')}</td>
+                    <td class="p-3 text-right font-bold whitespace-nowrap">${qtyFmt(r.quantity)} ${esc(r.base_unit)}</td>
+                    ${SEES_COST ? `<td class="p-3 text-right font-bold whitespace-nowrap">${rp(r.value)}</td>` : ''}
+                    <td class="p-3 text-xs text-slate-500"><div class="min-w-[12rem] break-all">${esc(r.reason || '-')}</div></td>
+                    <td class="p-3 text-slate-500">${esc(r.user_name || '-')}</td></tr>`).join('')
+                : `<tr><td colspan="${SEES_COST ? 9 : 8}" class="p-6 text-center text-slate-400">Tidak ada retur dari bon untuk filter ini.</td></tr>`;
+            $('rt-info').textContent = `Halaman ${j.meta.current_page} dari ${rtLast} (${j.meta.total} baris)`;
+        }
+
+        const reload = () => tab === 'void' ? load() : loadReturns();
+        function setTab(name) {
+            tab = name;
+            ['void', 'retur'].forEach(t => {
+                const on = t === name, b = $('tab-' + t);
+                b.setAttribute('aria-selected', on);
+                ['border-emerald-600', 'bg-emerald-50', 'text-emerald-800'].forEach(c => b.classList.toggle(c, on));
+                ['border-slate-200', 'text-slate-500'].forEach(c => b.classList.toggle(c, !on));
+                $('pane-' + t).classList.toggle('hidden', !on);
+            });
+            ['br-cards', 'f-status-wrap', 'br-actions'].forEach(id => $(id).classList.toggle('hidden', name !== 'void'));
+            reload();
+        }
+        $('tab-void').onclick = () => setTab('void');
+        $('tab-retur').onclick = () => setTab('retur');
+        $('rt-prev').onclick = () => { if (rtPage > 1) { rtPage--; loadReturns(); } };
+        $('rt-next').onclick = () => { if (rtPage < rtLast) { rtPage++; loadReturns(); } };
+        $('btn-filter').onclick = () => { page = 1; rtPage = 1; reload(); };
         $('pg-prev').onclick = () => { if (page > 1) { page--; load(); } };
         $('pg-next').onclick = () => { if (page < last) { page++; load(); } };
         document.addEventListener('DOMContentLoaded', load);

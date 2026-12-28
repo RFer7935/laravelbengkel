@@ -1781,8 +1781,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                                 <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">
                                     <span class="text-slate-700">${fmtTanggal(row.date)}</span>
                                     <span class="text-slate-500">·</span>
-                                    <span class="text-emerald-700">${row.type || 'Masuk'}</span>
-                                    <span class="text-slate-500 ml-auto">${row.entity_name || '-'}</span>
+                                    <span class="text-emerald-700">${escText(row.type || 'Masuk')}</span>
+                                    <span class="text-slate-500 ml-auto">${escText(row.entity_name || '-')}</span>
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-1">
                                     <span class="text-emerald-600 font-medium">Masuk: ${row.qty_in > 0 ? row.qty_in : '-'}</span>
@@ -1790,7 +1790,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                                     <span class="text-rose-600 font-medium">Keluar: ${row.qty_out > 0 ? row.qty_out : '-'}</span>
                                     <span class="text-slate-400 mx-2">·</span>
                                     <span class="font-bold text-slate-800">Saldo: ${row.balance}</span>
-                                    ${row.description ? `<span class="text-slate-400 ml-2">(${row.description})</span>` : ''}
+                                    ${row.description ? `<span class="text-slate-400 ml-2">(${escText(row.description)})</span>` : ''}
                                 </div>
                             </div>
                         </div>

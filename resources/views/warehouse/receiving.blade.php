@@ -238,6 +238,25 @@
                                 <tbody class="divide-y divide-slate-50" id="detail_items"></tbody>
                             </table>
                         </div>
+                        {{-- K225: hanya tampil bila bon ini pernah diretur --}}
+                        <div id="detail_returns_wrap" class="hidden">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase mb-2">Riwayat Retur</div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse text-left text-xs text-slate-600">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase">
+                                            <th class="px-3 py-3">Tanggal</th>
+                                            <th class="px-3 py-3">Barang</th>
+                                            <th class="px-3 py-3 text-right">Jumlah</th>
+                                            @if(\App\Models\Product::hppVisibleTo(auth()->user()))<th class="px-3 py-3 text-right" title="Nilai barang yang diretur (jumlah x modal bon), belum termasuk PPN">Nilai</th>@endif
+                                            <th class="px-3 py-3">Alasan</th>
+                                            <th class="px-3 py-3">Pengguna</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-50" id="detail_returns"></tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -533,6 +552,7 @@
                         <td class="px-3 py-2 text-right font-bold text-emerald-800">${n(i.total_price)}</td>
                         ${@json(\App\Models\Product::hppVisibleTo(auth()->user())) ? `<td class="px-3 py-2 text-right font-bold text-slate-700">${i.modal_per_pcs == null ? '-' : n(i.modal_per_pcs)}</td>` : ''}
                     </tr>`).join('');
+                renderDetailReturns(d.returns || []);
                 renderDetailPhotos(r);
                 const editLink = document.getElementById('detail_edit_link');
                 editLink.classList.toggle('hidden', !CAN_EDIT_RECEIVING);
@@ -542,6 +562,21 @@
                 console.error('openDetailModal:', e);
                 Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal membuka detail bon' });
             }
+        }
+
+        // K225
+        function renderDetailReturns(list) {
+            const n = x => (parseFloat(x) || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+            document.getElementById('detail_returns_wrap').classList.toggle('hidden', list.length === 0);
+            document.getElementById('detail_returns').innerHTML = list.map(x => `
+                <tr>
+                    <td class="px-3 py-2 whitespace-nowrap">${esc(x.return_date.split('-').reverse().join('/'))}</td>
+                    <td class="px-3 py-2 font-bold text-slate-800">${esc(x.product_name)}</td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap">${n(x.quantity)} ${esc(x.base_unit)}</td>
+                    ${@json(\App\Models\Product::hppVisibleTo(auth()->user())) ? `<td class="px-3 py-2 text-right whitespace-nowrap">${formatRupiah(x.value)}</td>` : ''}
+                    <td class="px-3 py-2"><div class="min-w-[12rem] break-all">${esc(x.reason || '-')}</div></td>
+                    <td class="px-3 py-2">${esc(x.user_name || '-')}</td>
+                </tr>`).join('');
         }
 
         // K92c: foto bon: gambar kecil, klik untuk memperbesar; hapus butuh ubah_bon_masuk

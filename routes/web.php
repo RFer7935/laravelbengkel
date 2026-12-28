@@ -94,6 +94,7 @@ Route::middleware(['auth'])->group(function () {
         })->name('warehouse.barang-rusak');
         Route::prefix('api/warehouse/damaged-items')->group(function () {
             Route::get('/', [\App\Http\Controllers\DamagedItemController::class, 'index']);
+            Route::get('/retur-bon', [\App\Http\Controllers\DamagedItemController::class, 'returBon']); // K225
             Route::post('/retur', [\App\Http\Controllers\DamagedItemController::class, 'retur']);
             Route::post('/buang', [\App\Http\Controllers\DamagedItemController::class, 'buang']);
         });

@@ -73,6 +73,48 @@ class StockCardService
     }
 
     /**
+     * K225: alasan retur ke supplier per baris log, dibaca dari goods_return_items (berlaku juga untuk retur lama).
+     * storeReturn menulis item berbatch dan lognya berurutan, jadi log ke-n = item ke-n per retur + produk.
+     * Bila jumlah/qty tak cocok, alasan hanya dipakai kalau semua item retur itu beralasan sama; tak pernah menebak.
+     *
+     * @return array<int,string> id log => alasan
+     */
+    private function returnReasons(int $productId, \Illuminate\Support\Collection $logs): array
+    {
+        $isReturn = fn ($l) => $l->event_type === 'purchase_return' && $l->reference_type === \App\Models\GoodsReturn::class;
+        $ids = $logs->filter($isReturn)->pluck('reference_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $items = DB::table('goods_return_items')
+            ->whereIn('goods_return_id', $ids)->where('product_id', $productId)->whereNotNull('stock_batch_id')
+            ->orderBy('id')->get(['goods_return_id', 'quantity', 'reason'])->groupBy('goods_return_id');
+        // Tanpa filter gudang/tanggal: saudara log yang tersaring tak boleh menggeser pasangan.
+        $allLogs = DB::table('physical_stock_logs')
+            ->where('product_id', $productId)->where('event_type', 'purchase_return')
+            ->where('reference_type', \App\Models\GoodsReturn::class)->whereIn('reference_id', $ids)
+            ->orderBy('id')->get(['id', 'reference_id', 'qty_change'])->groupBy('reference_id');
+
+        $out = [];
+        foreach ($allLogs as $returnId => $returnLogs) {
+            $rows = $items->get($returnId, collect())->values();
+            $reasons = $rows->map(fn ($r) => trim((string) $r->reason));
+            $paired = $rows->count() === $returnLogs->count()
+                && $returnLogs->values()->every(fn ($l, $i) => abs(abs((float) $l->qty_change) - (float) $rows[$i]->quantity) < 0.0001);
+            $same = $reasons->unique()->count() === 1 ? $reasons->first() : '';
+            foreach ($returnLogs->values() as $i => $log) {
+                $reason = $paired ? $reasons[$i] : $same;
+                if ($reason !== '') {
+                    $out[$log->id] = $reason;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Get stock card ledger entries for a product.
      *
      * @param int $productId
@@ -258,7 +300,10 @@ class StockCardService
         if ($dateFrom)  $logQuery->where('psl.created_at', '>=', $dateFrom);
         if ($dateTo)    $logQuery->where('psl.created_at', '<=', $dateTo);
 
-        foreach ($logQuery->get() as $item) {
+        $logs = $logQuery->get();
+        $returnReasons = $this->returnReasons($productId, $logs); // K225
+
+        foreach ($logs as $item) {
             $qtyChange = (float) $item->qty_change;
             if ($qtyChange == 0.0 && !in_array($item->event_type, self::INFO_EVENTS, true)) {
                 continue; // log tanpa perubahan jumlah bukan gerakan stok
@@ -286,7 +331,8 @@ class StockCardService
                 'qty_in'       => $qtyIn,
                 'qty_out'      => $qtyOut,
                 'hpp'          => 0,
-                'description'  => $item->notes ?? $typeLabel,
+                'description'  => ($item->notes ?? $typeLabel)
+                    . (isset($returnReasons[$item->id]) ? ' | Alasan: ' . $returnReasons[$item->id] : ''),
             ]);
         }
 

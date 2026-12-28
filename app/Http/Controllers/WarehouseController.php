@@ -1177,6 +1177,8 @@ class WarehouseController extends Controller
                 'attachments'     => \App\Http\Controllers\ReceivingEditController::attachmentRows($receiving),
             ],
             'items' => $items,
+            'returns' => GoodsReturnItem::returnRows()->where('r.receiving_id', $receiving->id)->get() // K225
+                ->map(fn ($r) => GoodsReturnItem::toReturnRow($r, Product::hppVisibleTo(auth()->user()))),
         ]);
     }
 
