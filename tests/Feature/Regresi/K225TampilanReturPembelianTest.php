@@ -246,6 +246,39 @@ class K225TampilanReturPembelianTest extends TestCase
         }
     }
 
+    public function test_popup_retur_mengenali_non_inventaris_dan_sisanya_berkurang(): void
+    {
+        $p = $this->makeProduct('Ban J');
+        $ni = $this->makeProduct('Baut J', 'non_inventory');
+        $bon = $this->makeBon([[$p, 10, 1500], [$ni, 100, 500]]);
+        $bon->items()->where('product_id', $ni->id)->update(['quantity' => 1]); // seperti 1 dus isi 100: jumlah bon beda dari satuan dasar
+        $detail = fn () => collect($this->actingAs($this->admin)->getJson('/api/warehouse/receiving-detail/' . $bon->id)->assertOk()->json('items'))->keyBy('product_name');
+
+        $rows = $detail();
+        $this->assertFalse($rows['Ban J']['non_inventory']);
+        $this->assertTrue($rows['Baut J']['non_inventory']);
+        $this->assertEquals([100, 100], [$rows['Baut J']['quantity_received'], $rows['Baut J']['quantity_remaining']]);
+
+        // isi kiriman disusun dari JSON itu, sama seperti submitReturn di receiving.blade.php
+        $line = fn (array $r, float $qty) => $r['non_inventory']
+            ? ['receiving_item_id' => $r['id'], 'quantity' => $qty, 'reason' => 'Rusak']
+            : ['stock_batch_id' => $r['batch_id'], 'quantity' => $qty, 'reason' => 'Rusak'];
+        $send = fn (array $items) => $this->actingAs($this->admin)->postJson('/api/warehouse/retur', [
+            'receipt_number' => 'RET-' . uniqid(), 'receiving_id' => $bon->id, 'items' => $items,
+        ]);
+        $send([$line($rows['Baut J'], 1)])->assertOk();
+        $send([$line($rows['Ban J'], 2), $line($rows['Baut J'], 39)])->assertOk();
+
+        $rows = $detail();
+        $this->assertEquals(8, $rows['Ban J']['quantity_remaining']);
+        $this->assertEquals([100, 60], [$rows['Baut J']['quantity_received'], $rows['Baut J']['quantity_remaining']]);
+        $send([$line($rows['Baut J'], 61)])->assertStatus(422);
+        $this->assertEquals(
+            (float) DB::table('journal_lines')->sum('debit'),
+            (float) DB::table('journal_lines')->sum('credit')
+        );
+    }
+
     public function test_daftar_retur_dari_bon_filter_dan_halaman(): void
     {
         $p = $this->makeProduct('Lampu F');
@@ -306,6 +339,16 @@ class K225TampilanReturPembelianTest extends TestCase
         $this->assertStringNotContainsString('(${row.description})', $view('dashboard-warehouse'));
         $this->assertStringContainsString("esc(x.reason || '-')", $view('warehouse/receiving'));
         $this->assertStringContainsString("esc(r.reason || '-')", $view('warehouse/barang-rusak'));
+
+        // alasan panjang dipatahkan antar kata, bukan di tengah kata
+        $this->assertStringContainsString("break-words\">\${esc(x.reason || '-')}", $view('warehouse/receiving'));
+        $this->assertStringContainsString("break-words\">\${esc(r.reason || '-')}", $view('warehouse/barang-rusak'));
+
+        // Kartu Stok meng-escape, bukan membuang tanda baca; judul Swal dirender sebagai HTML jadi ikut di-escape
+        $report = $view('warehouse/stock-report');
+        $this->assertMatchesRegularExpression("/function escHtml\\(t\\).*'&': '&amp;'.*'<': '&lt;'.*'\"': '&quot;'/", $report);
+        $this->assertStringContainsString('${escHtml(row.description)}', $report);
+        $this->assertStringNotContainsString('${docNo', $report);
     }
 
     public function test_membaca_tidak_mengubah_data(): void

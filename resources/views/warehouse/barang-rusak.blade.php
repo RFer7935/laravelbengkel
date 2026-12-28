@@ -188,7 +188,7 @@
                     <td class="p-3 text-slate-500">${esc(r.supplier || '-')}</td>
                     <td class="p-3 text-right font-bold whitespace-nowrap">${qtyFmt(r.quantity)} ${esc(r.base_unit)}</td>
                     ${SEES_COST ? `<td class="p-3 text-right font-bold whitespace-nowrap">${rp(r.value)}</td>` : ''}
-                    <td class="p-3 text-xs text-slate-500"><div class="min-w-[12rem] break-all">${esc(r.reason || '-')}</div></td>
+                    <td class="p-3 text-xs text-slate-500"><div class="min-w-[12rem] max-w-xs break-words">${esc(r.reason || '-')}</div></td>
                     <td class="p-3 text-slate-500">${esc(r.user_name || '-')}</td></tr>`).join('')
                 : `<tr><td colspan="${SEES_COST ? 9 : 8}" class="p-6 text-center text-slate-400">Tidak ada retur dari bon untuk filter ini.</td></tr>`;
             $('rt-info').textContent = `Halaman ${j.meta.current_page} dari ${rtLast} (${j.meta.total} baris)`;

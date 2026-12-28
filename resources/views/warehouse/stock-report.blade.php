@@ -417,7 +417,7 @@
 
         async function deleteCardReceiving(id, docNo) {
             const ok = await Swal.fire({
-                title: `Hapus Bon Masuk ${docNo || ''}?`,
+                title: `Hapus Bon Masuk ${escHtml(docNo)}?`,
                 text: 'Stok batch dan jurnal penerimaan ini akan dihapus/dibalik. Hanya bisa dilakukan jika stok belum keluar dan belum ada pembayaran/retur.',
                 icon: 'warning',
                 showCancelButton: true,
@@ -443,7 +443,7 @@
 
         async function deleteCardStockDoc(id, docNo) {
             const ok = await Swal.fire({
-                title: `Hapus / Batalkan Dokumen ${docNo || ''}?`,
+                title: `Hapus / Batalkan Dokumen ${escHtml(docNo)}?`,
                 text: 'Stok, batch, dan jurnal dokumen ini akan dibalik.',
                 icon: 'warning',
                 showCancelButton: true,
@@ -469,7 +469,7 @@
 
         async function deleteCardSale(id, docNo) {
             const res = await Swal.fire({
-                title: `Hapus / Void Bon ${docNo || ''}?`,
+                title: `Hapus / Void Bon ${escHtml(docNo)}?`,
                 html: `<div class="text-left space-y-3 text-xs">
                     <p class="text-slate-600">Stok bon akan dikembalikan dan transaksi ditandai batal (void). Diperlukan PIN otorisasi Super Admin.</p>
                     <div><label for="sc-void-reason" class="block font-bold text-slate-700 mb-1">Alasan Pembatalan</label>
@@ -831,7 +831,7 @@
         };
 
         // ── Helpers ──
-        function escHtml(t) { return (t ?? '').replace(/[&<>"']/g, ''); }
+        function escHtml(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
         function fmtRp(v) {
             const n = Math.round(v ?? 0);
             return n ? n.toLocaleString('id-ID') : '0';

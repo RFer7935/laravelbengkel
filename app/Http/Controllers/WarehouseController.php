@@ -1109,7 +1109,7 @@ class WarehouseController extends Controller
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
         $modalRows = app(\App\Services\InvoiceCostService::class)->forReceiving($receiving); // K204: Modal Produk per pcs
-        $items = $receiving->items()->with(['product:id,name,sku,base_unit_id', 'product.baseUnit:id,name', 'product.barcodes:id,product_id,barcode', 'unit:id,name,abbreviation'])->get()
+        $items = $receiving->items()->with(['product:id,name,sku,base_unit_id,product_type', 'product.baseUnit:id,name', 'product.barcodes:id,product_id,barcode', 'unit:id,name,abbreviation'])->get()
             ->map(function ($item) use ($receiving, $modalRows) {
                 $batch = StockBatch::where('receiving_id', $receiving->id)
                     ->where('product_id', $item->product_id)
@@ -1137,7 +1137,7 @@ class WarehouseController extends Controller
                     'fourth_discount_percent' => (float) ($item->fourth_discount_percent ?? 0),
                     'discount_amount'         => (float) ($item->discount_amount ?? 0),
                     'total_price'             => (float) ($item->total_price ?? ($item->quantity * $item->purchase_price)),
-                    'quantity_received'       => $batch ? (float) $batch->quantity_received : (float) $item->quantity,
+                    'quantity_received'       => $ni ? (float) $item->quantity_in_base_unit : ($batch ? (float) $batch->quantity_received : (float) $item->quantity),
                     'quantity_remaining'      => $ni ? $niLeft : ($batch ? (float) $batch->quantity_remaining : (float) $item->quantity),
                     'batch_code'              => $batch?->batch_code,
                     'batch_id'                => $batch?->id,

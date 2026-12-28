@@ -574,7 +574,7 @@
                     <td class="px-3 py-2 font-bold text-slate-800">${esc(x.product_name)}</td>
                     <td class="px-3 py-2 text-right whitespace-nowrap">${n(x.quantity)} ${esc(x.base_unit)}</td>
                     ${@json(\App\Models\Product::hppVisibleTo(auth()->user())) ? `<td class="px-3 py-2 text-right whitespace-nowrap">${formatRupiah(x.value)}</td>` : ''}
-                    <td class="px-3 py-2"><div class="min-w-[12rem] break-all">${esc(x.reason || '-')}</div></td>
+                    <td class="px-3 py-2"><div class="min-w-[12rem] max-w-xs break-words">${esc(x.reason || '-')}</div></td>
                     <td class="px-3 py-2">${esc(x.user_name || '-')}</td>
                 </tr>`).join('');
         }
