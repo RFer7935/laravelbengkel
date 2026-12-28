@@ -219,10 +219,15 @@ class K225TampilanReturPembelianTest extends TestCase
 
         $this->assertSame([], $this->actingAs($this->admin)->getJson($url)->assertOk()->json('returns'));
         $this->makeReturn($bon, [[$p, 2, 'Sobek'], [$ni, 40, 'Ulir rusak']]);
+        $sku = $p->sku;
         $p->delete();
+        $this->assertStringContainsString('~dihapus-', DB::table('products')->where('id', $p->id)->value('sku'));
 
         $rows = collect($this->actingAs($this->admin)->getJson($url)->assertOk()->json('returns'))->keyBy('product_name');
         $this->assertCount(2, $rows);
+        $this->assertSame($sku, $rows['Ban E']['sku']);
+        $tab = $this->actingAs($this->admin)->getJson('/api/warehouse/damaged-items/retur-bon?q=' . $sku)->assertOk()->json('data');
+        $this->assertSame([$sku], array_column($tab, 'sku'));
         $this->assertSame(now()->toDateString(), $rows['Ban E']['return_date']);
         $this->assertEquals(2, $rows['Ban E']['quantity']);
         $this->assertSame('Pcs', $rows['Ban E']['base_unit']);

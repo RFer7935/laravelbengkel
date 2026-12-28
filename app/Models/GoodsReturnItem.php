@@ -58,7 +58,7 @@ class GoodsReturnItem extends Model
             'receipt_number' => $r->receipt_number,
             'return_number'  => $r->return_number,
             'product_name'   => $r->product_name,
-            'sku'            => $r->sku,
+            'sku'            => Product::displayCode($r->sku), // K213: tanpa akhiran produk terhapus
             'non_inventory'  => $r->stock_batch_id === null,
             'warehouse'      => $r->warehouse,
             'supplier'       => $r->supplier,
