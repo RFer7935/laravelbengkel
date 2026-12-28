@@ -3,6 +3,15 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.54',
+        'date' => '2026-12-28',
+        'items' => [
+            'Kartu Stok (K225): keterangan retur ke supplier sekarang memuat alasan returnya, termasuk retur lama yang alasannya sudah diisi. Berlaku juga di Detail Mutasi Stok dan riwayat produk di Dashboard Gudang.',
+            'Penerimaan Barang > Detail Bon (K225): ada bagian Riwayat Retur jika barang di bon itu pernah diretur, berisi tanggal, barang, jumlah, nilai, alasan, dan pengguna.',
+            'Barang Rusak (Retur) (K225): tab baru "Retur dari Bon" menampilkan barang yang diretur lewat tombol Retur di Penerimaan Barang. Tab ini hanya untuk dilihat; daftar dan total barang rusak dari void bon penjualan tidak berubah.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.53',
         'date' => '2026-12-27',
         'items' => [
