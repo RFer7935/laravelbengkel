@@ -638,6 +638,12 @@
                 selectedReceiving = data.receiving;
                 document.getElementById('return_modal_title').innerText = 'Retur Barang - Bon #' + (selectedReceiving.receipt_number ?? '');
 
+                // Produk sama di dua baris bon: baris dibedakan lewat harga beli masing-masing (K226).
+                const lineCount = data.items.reduce((n, i) => (n[i.product_id] = (n[i.product_id] || 0) + 1, n), {});
+                const priceHint = item => lineCount[item.product_id] > 1
+                    ? `<div class="text-[10px] font-normal text-slate-500">Harga beli ${esc(formatRupiah(item.purchase_price))} / ${esc(item.unit)}</div>`
+                    : '';
+
                 // Build item rows with return qty input (max = quantity_remaining)
                 const container = document.getElementById('return_items_container');
                 container.innerHTML = `
@@ -654,7 +660,7 @@
                         <tbody class="divide-y divide-slate-50">
                             ${data.items.map(item => `
                                 <tr>
-                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}${item.non_inventory ? ' <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">Non-inventaris</span>' : ''}</td>
+                                    <td class="px-4 py-3 font-bold text-slate-800">${item.product_name ?? '-'}${item.non_inventory ? ' <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">Non-inventaris</span>' : ''}${priceHint(item)}</td>
                                     <td class="px-4 py-3 font-mono barcode-text barcode-dense">${barcodeCell(item.barcodes)}</td>
                                     <td class="px-4 py-3 text-center text-slate-600 font-bold">${item.quantity_remaining ?? 0}</td>
                                     <td class="px-4 py-3 text-center">

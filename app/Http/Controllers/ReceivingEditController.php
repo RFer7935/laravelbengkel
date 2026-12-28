@@ -90,12 +90,7 @@ class ReceivingEditController extends Controller
             $old = $receiving->only(['supplier_id', 'warehouse_id', 'received_date', 'arrival_date', 'no_faktur', 'pot_faktur', 'biaya_lain', 'tax_mode', 'total_akhir']);
 
             $oldItems = $receiving->items()->orderBy('id')->get()->keyBy('id');
-            // Pasangan item ↔ batch: item ke-n sebuah produk memakai batch ke-n produk itu (dibuat berurutan saat simpan).
-            $batchPool = StockBatch::where('receiving_id', $receiving->id)->orderBy('id')->get()->groupBy('product_id');
-            $batchOf = [];
-            foreach ($oldItems as $it) {
-                $batchOf[$it->id] = $batchPool->get($it->product_id)?->shift();
-            }
+            $batchOf = $receiving->batchesByItem();
 
             // ── Gudang ──
             $warehouseId = $request->filled('warehouse_id') ? (int) $request->warehouse_id : (int) $receiving->warehouse_id;
@@ -200,6 +195,9 @@ class ReceivingEditController extends Controller
                 $totalAkhir = $taxable + $pajakNominal;
             }
             $totalAkhir = round($totalAkhir, 2);
+
+            // Jurnal lama dibalik SEBELUM item dibuang: jurnal koreksi item yang dibuang ikut terbalik (K226).
+            $this->journal->supersedeForEdit($receiving);
 
             // Buang item yang dihapus (batch belum terpakai).
             foreach ($oldItems as $id => $it) {
@@ -341,14 +339,11 @@ class ReceivingEditController extends Controller
             ]);
 
             // Jurnal: batalkan yang lama, posting ulang sesuai bon baru (satu transaksi; gagal = semua batal).
-            $this->journal->supersedeForEdit($receiving);
             $this->journal->createForReceiving($receiving->fresh());
 
             // Pembayaran/retur yang sudah ada tetap; total baru tidak boleh lebih kecil dari itu.
-            $os = $this->payments->outstandingFor($receiving->fresh());
-            if ((float) $os['outstanding'] < -0.01) {
-                $this->fail('Total baru (Rp ' . number_format($totalAkhir, 0, ',', '.') . ') lebih kecil dari yang sudah dibayar/diretur (Rp '
-                    . number_format((float) $os['paid'] + (float) $os['returned'], 0, ',', '.') . ').');
+            if ($msg = $this->payments->shortfallMessage($receiving->fresh())) {
+                $this->fail($msg);
             }
 
             DB::commit();

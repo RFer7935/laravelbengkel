@@ -6,6 +6,7 @@ use App\Models\Entity;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\GoodsReceiving;
+use App\Models\GoodsReceivingItem;
 use App\Models\GoodsReturn;
 use App\Models\SupplierPayment;
 use App\Exceptions\JournalException;
@@ -87,6 +88,7 @@ class SupplierPaymentJournalService
      *
      * Outstanding = Σcredit(2-1101) - Σdebit(2-1101)
      * - Σcredit dari jurnal penerimaan (2-1101 = total_akhir)
+     * - selisih (Cr atau Dr) dari jurnal Koreksi item bon (K226; yang sudah ":diganti" Ubah Bon tidak ikut)
      * - Σdebit dari jurnal retur pembelian
      * - Σdebit dari jurnal pembayaran supplier
      */
@@ -96,6 +98,10 @@ class SupplierPaymentJournalService
         $receivingEntryId = JournalEntry::where('reference_type', GoodsReceiving::class)
             ->where('reference_id', $receiving->id)
             ->value('id');
+
+        $correctionEntryIds = JournalEntry::where('reference_type', GoodsReceivingItem::class)
+            ->whereIn('reference_id', GoodsReceivingItem::where('receiving_id', $receiving->id)->pluck('id'))
+            ->pluck('id');
 
         $returnEntryIds = JournalEntry::where('reference_type', GoodsReturn::class)
             ->whereIn('reference_id', GoodsReturn::where('receiving_id', $receiving->id)->pluck('id'))
@@ -117,7 +123,9 @@ class SupplierPaymentJournalService
             ->where('code', '2-1101')
             ->value('id');
 
-        $allEntryIds = collect([$receivingEntryId])
+        $payableEntryIds = collect([$receivingEntryId])->merge($correctionEntryIds)->filter()->values();
+
+        $allEntryIds = $payableEntryIds
             ->merge($returnEntryIds)
             ->merge($paymentEntryIds)
             ->filter()
@@ -133,6 +141,13 @@ class SupplierPaymentJournalService
                 COALESCE(SUM(journal_lines.debit), 0) as total_debit
             ")
             ->first();
+
+        // Utang bon neto = jurnal penerimaan + koreksi (koreksi turun berupa debit).
+        $payable = round((float) JournalLine::join('chart_of_accounts as coa', 'journal_lines.account_id', '=', 'coa.id')
+            ->whereIn('journal_lines.journal_entry_id', $payableEntryIds)
+            ->where('coa.code', '2-1101')
+            ->selectRaw('COALESCE(SUM(journal_lines.credit - journal_lines.debit), 0) as net')
+            ->value('net'), 2);
 
         $totalCredit = (float) ($sums->total_credit ?? 0);
         $totalDebit = (float) ($sums->total_debit ?? 0);
@@ -177,12 +192,24 @@ class SupplierPaymentJournalService
 
         return [
             'receiving_id' => $receiving->id,
-            'total_payable'=> $totalCredit,
+            'total_payable'=> $payable,
             'paid'         => $paid,
             'returned'     => $returned,
             'outstanding'  => $outstanding,
             'payments'     => $payments,
         ];
+    }
+
+    /** Pesan 422 bila total bon sudah lebih kecil dari yang dibayar/diretur (Ubah Bon dan Koreksi); null = aman. */
+    public function shortfallMessage(GoodsReceiving $receiving, ?array $os = null): ?string
+    {
+        $os ??= $this->outstandingFor($receiving);
+        if ((float) $os['outstanding'] >= -0.01) {
+            return null;
+        }
+
+        return 'Total baru (Rp ' . number_format((float) $receiving->total_akhir, 0, ',', '.') . ') lebih kecil dari yang sudah dibayar/diretur (Rp '
+            . number_format((float) $os['paid'] + (float) $os['returned'], 0, ',', '.') . ').';
     }
 
     protected function dLine(string $code, float $amount, string $memo, int $sort): array

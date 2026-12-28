@@ -960,7 +960,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             })}
             <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-50">
                 <button onclick="event.stopPropagation();showProductDetail(${p.id})" class="text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Detail</button>
-                ${CAN_STOCK_CARD && isStocked(p) ? `<button onclick="event.stopPropagation();showProductLogWh(${p.id},'${p.name.replace(/'/g,"\\'")}')" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
+                ${CAN_STOCK_CARD && isStocked(p) ? `<button data-name="${escText(p.name)}" onclick="event.stopPropagation();showProductLogWh(${p.id},this.dataset.name)" class="text-[10px] font-bold text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Riwayat</button>` : ''}
                 ${CAN_STOCK_CARD && isStocked(p) ? `<a href="{{ route('warehouse.stock-report') }}?tab=kartu&product_id=${p.id}" onclick="event.stopPropagation()" class="text-[10px] font-bold text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Kartu Stok</a>` : ''}
                 ${productLinkHtml(p, 'text-[10px] font-bold text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg transition-all cursor-pointer')}
                 ${CAN_EDIT_PRODUCT ? `<a href="${MASTER_DATA_URL}?edit=${p.id}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="ml-auto text-[10px] font-bold text-slate-700 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg transition-all cursor-pointer">Ubah</a>` : ''}
@@ -1038,7 +1038,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     const rackLabel  = s.rack_code || '-';
                     const rackImgSrc = s.image_url; // K81: foto rak gudang itu saja; tanpa rak/foto -> "Tidak ada foto"
                     const imgLink = rackImgSrc
-                        ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityName} - ${rackLabel})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
+                        ? `<a href="javascript:void(0)" data-src="${escText(rackImgSrc)}" data-t="${escText(`Foto Rak (${entityName} - ${rackLabel})`)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.t, event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
                         : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
                     breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityName.toUpperCase()}</span> : ${fmtStockWithConversions(s.base_qty || 0, baseUnit, s.conversions || [])} (${rackLabel}) ${imgLink}</div>`;
                 });
@@ -1046,7 +1046,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 const rackImgSrc = activeRack(p).img;
                 const entityFromList = (p.stock_per_entity && p.stock_per_entity[0]) ? p.stock_per_entity[0].entity : '-';
                 const imgLink = rackImgSrc
-                    ? `<a href="javascript:void(0)" onclick="openImagePreviewModal('${rackImgSrc}', 'Foto Rak (${entityFromList} - ${activeRack(p).code})', event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
+                    ? `<a href="javascript:void(0)" data-src="${escText(rackImgSrc)}" data-t="${escText(`Foto Rak (${entityFromList} - ${activeRack(p).code})`)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.t, event)" class="text-emerald-600 hover:underline font-bold ml-1 cursor-pointer">(GAMBAR/LINK)</a>`
                     : `<span class="text-xs text-slate-400">Tidak ada foto</span>`;
                 breakdownHtml += `<div class="text-slate-700 font-bold"><span class="text-slate-900">${entityFromList.toUpperCase()}</span> : ${totalPcs} ${baseUnit} (${activeRack(p).code}) ${imgLink}</div>`;
             }

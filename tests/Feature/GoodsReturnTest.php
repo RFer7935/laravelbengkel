@@ -273,7 +273,7 @@ class GoodsReturnTest extends TestCase
 
         $response->assertStatus(422);
         $response->assertJson(['success' => false]);
-        $response->assertJsonFragment(['message' => "Kuantitas retur melebihi stok tersisa pada batch #{$batch->id}."]);
+        $response->assertJsonFragment(['message' => "Kuantitas retur {$this->product->name} melebihi stok tersisa (diminta 15, sisa 10)."]);
 
         // Verify no return was created
         $this->assertEquals(0, GoodsReturn::count());

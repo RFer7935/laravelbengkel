@@ -909,7 +909,10 @@ class WarehouseController extends Controller
         try {
             DB::beginTransaction();
 
-            $receiving = GoodsReceiving::findOrFail($request->receiving_id);
+            // K226: kunci bon (antre retur/Ubah Bon pada bon yang sama) lalu batch yang diminta, sebelum membaca sisa.
+            $receiving = GoodsReceiving::whereKey($request->receiving_id)->lockForUpdate()->firstOrFail();
+            $batches = StockBatch::whereIn('id', collect($request->items)->pluck('stock_batch_id')->filter()->unique()->values())
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $userId = Auth::id();
 
             // Resolve warehouse from receiving
@@ -923,18 +926,23 @@ class WarehouseController extends Controller
             // Calculate total return value and validate quantities against batch stock
             $totalReturnValue = 0.0;
             $validatedItems = [];
+            // K226: jumlah semua baris per batch / per item Non-Inventaris; dua baris tidak boleh melewati sisa bersama.
+            $askedBatch = [];
+            $askedItem = [];
 
             foreach ($request->items as $item) {
                 // K98a: baris Non-Inventaris diretur lewat item bon, tanpa batch/stok; nilai = unit_cost item.
                 if (empty($item['stock_batch_id'])) {
                     $ri = GoodsReceivingItem::where('receiving_id', $receiving->id)->findOrFail($item['receiving_item_id']);
                     if (! $ri->product?->isNonInventory()) {
-                        return response()->json(['success' => false, 'message' => 'Barang ini punya stok; pilih lewat batch stok.'], 422);
+                        throw new \InvalidArgumentException('Barang ini punya stok; pilih lewat batch stok.');
                     }
                     $qty = (float) $item['quantity'];
                     $left = (float) $ri->quantity_in_base_unit - (float) GoodsReturnItem::where('receiving_item_id', $ri->id)->sum('quantity');
-                    if ($qty > $left + 0.0001) {
-                        return response()->json(['success' => false, 'message' => 'Kuantitas retur melebihi sisa yang belum diretur untuk ' . $ri->product->name . '.'], 422);
+                    $asked = $askedItem[$ri->id] = ($askedItem[$ri->id] ?? 0) + $qty;
+                    if (round($asked - $left, 4) > 0) {
+                        throw new \InvalidArgumentException('Kuantitas retur melebihi sisa yang belum diretur untuk ' . $ri->product->name
+                            . ' (diminta ' . round($asked, 4) . ', sisa ' . round($left, 4) . ').');
                     }
                     $unitCost = round((float) $ri->unit_cost, 2);
                     $totalReturnValue += $qty * $unitCost;
@@ -943,33 +951,28 @@ class WarehouseController extends Controller
                     continue;
                 }
 
-                $batch = StockBatch::findOrFail($item['stock_batch_id']);
+                $batch = $batches->get((int) $item['stock_batch_id']) ?? StockBatch::findOrFail($item['stock_batch_id']);
 
                 // Batch must belong to the receiving
                 if ($batch->receiving_id !== $receiving->id) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Batch #' . $batch->id . ' tidak ada di bon penerimaan ini.',
-                    ], 422);
+                    throw new \InvalidArgumentException('Batch #' . $batch->id . ' tidak ada di bon penerimaan ini.');
                 }
 
                 $qty = (float) $item['quantity'];
                 $unitCost = (float) ($batch->unit_cost ?? $batch->purchase_price);
 
                 // Validate: return quantity cannot exceed remaining batch stock
-                if ($qty > $batch->quantity_remaining + 0.0001) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Kuantitas retur melebihi stok tersisa pada batch #{$batch->id}.",
-                    ], 422);
+                $asked = $askedBatch[$batch->id] = ($askedBatch[$batch->id] ?? 0) + $qty;
+                if (round($asked - (float) $batch->quantity_remaining, 4) > 0) {
+                    throw new \InvalidArgumentException('Kuantitas retur ' . ($batch->product?->name ?? 'batch #' . $batch->id)
+                        . ' melebihi stok tersisa (diminta ' . round($asked, 4) . ', sisa ' . round((float) $batch->quantity_remaining, 4) . ').');
                 }
 
                 $totalReturnValue += $qty * $unitCost;
-                $product = $batch->product;
 
                 $validatedItems[] = [
                     'batch'            => $batch,
-                    'product_id'       => $product->id,
+                    'product_id'       => $batch->product_id,
                     'quantity'         => $qty,
                     'unit_cost'        => $unitCost,
                     'reason'           => $item['reason'] ?? null,
@@ -997,6 +1000,14 @@ class WarehouseController extends Controller
                 'seller_npwp'        => $request->seller_npwp,
             ]);
 
+            // Item bon pemilik tiap batch (kebalikan dari pasangan item => batch).
+            $itemOfBatch = [];
+            foreach ($receiving->batchesByItem() as $itemId => $b) {
+                if ($b) {
+                    $itemOfBatch[$b->id] = $itemId;
+                }
+            }
+
             // Create return items and reduce batch stock
             foreach ($validatedItems as $item) {
                 $batch = $item['batch'];
@@ -1014,15 +1025,9 @@ class WarehouseController extends Controller
                     continue;
                 }
 
-                // Try to find the source GoodsReceivingItem (1:1 by receiving + product).
-                // Nullable karena pencocokan bisa ambigu bila ada banyak item product yang sama.
-                $receivingItem = GoodsReceivingItem::where('receiving_id', $batch->receiving_id)
-                    ->where('product_id', $batch->product_id)
-                    ->first();
-
                 GoodsReturnItem::create([
                     'goods_return_id'  => $return->id,
-                    'receiving_item_id' => $receivingItem?->id,
+                    'receiving_item_id' => $itemOfBatch[$batch->id] ?? null,
                     'stock_batch_id'    => $batch->id,
                     'product_id'        => $item['product_id'],
                     'quantity'          => $item['quantity'],
@@ -1095,6 +1100,9 @@ class WarehouseController extends Controller
                 'error_code'     => 'journal_failed',
                 'details'        => $e->getMessage(),
             ], 500);
+        } catch (\InvalidArgumentException $e) { // penolakan aturan retur; JournalException ditangkap di atas
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('storeReturn: ' . $e->getMessage());
@@ -1109,11 +1117,10 @@ class WarehouseController extends Controller
     public function getReceivingDetail(GoodsReceiving $receiving)
     {
         $modalRows = app(\App\Services\InvoiceCostService::class)->forReceiving($receiving); // K204: Modal Produk per pcs
+        $batchOf = $receiving->batchesByItem(); // K226: tiap baris memakai batch miliknya sendiri
         $items = $receiving->items()->with(['product:id,name,sku,base_unit_id,product_type', 'product.baseUnit:id,name', 'product.barcodes:id,product_id,barcode', 'unit:id,name,abbreviation'])->get()
-            ->map(function ($item) use ($receiving, $modalRows) {
-                $batch = StockBatch::where('receiving_id', $receiving->id)
-                    ->where('product_id', $item->product_id)
-                    ->first();
+            ->map(function ($item) use ($batchOf, $modalRows) {
+                $batch = $batchOf[$item->id] ?? null;
 
                 $ni = (bool) $item->product?->isNonInventory(); // K98a: tanpa batch; sisa retur = qty bon - yang sudah diretur
                 $niLeft = $ni ? max(0.0, (float) $item->quantity_in_base_unit - (float) GoodsReturnItem::where('receiving_item_id', $item->id)->sum('quantity')) : null;
@@ -1202,9 +1209,7 @@ class WarehouseController extends Controller
             return response()->json(['success' => false, 'message' => 'Barang Non-Inventaris tidak punya stok. Ubah jumlah/harganya lewat Ubah Bon.'], 422);
         }
 
-        $batch = StockBatch::where('receiving_id', $item->receiving_id)
-            ->where('product_id', $item->product_id)
-            ->first();
+        $batch = $item->receiving?->batchesByItem()[$item->id] ?? null;
 
         if (!$batch) {
             // K92c/K92d: bon dalam perjalanan belum punya batch; jelas 422, bukan 404
@@ -1316,6 +1321,15 @@ class WarehouseController extends Controller
                 $receiving->update([
                     'total_akhir' => round($oldTotalAkhir + $valueDiff, 2),
                 ]);
+
+                // K226: aturan yang sama dengan Ubah Bon; hanya saat total turun dan sudah ada bayar/retur.
+                if ($valueDiff < 0) {
+                    $payments = app(\App\Services\SupplierPaymentJournalService::class);
+                    $os = $payments->outstandingFor($receiving);
+                    if (((float) $os['paid'] > 0 || (float) $os['returned'] > 0) && ($msg = $payments->shortfallMessage($receiving, $os))) {
+                        throw new \InvalidArgumentException($msg);
+                    }
+                }
             }
 
             DB::commit();
@@ -1328,6 +1342,13 @@ class WarehouseController extends Controller
                     'batch' => $batch->fresh(),
                 ],
             ]);
+        } catch (JournalException $e) { // turunan InvalidArgumentException: harus sebelum penolakan 422
+            DB::rollBack();
+            Log::error('updateReceivingItem journal failed: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('updateReceivingItem: ' . $e->getMessage());

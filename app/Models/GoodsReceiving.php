@@ -93,6 +93,23 @@ class GoodsReceiving extends Model
     }
 
     /**
+     * K226: pasangan item bon dan batch stoknya. Tidak ada kolom penghubung: item ke-n sebuah produk (urut id)
+     * memakai batch ke-n produk itu (dibuat berurutan saat simpan). Item tanpa pasangan = null.
+     *
+     * @return array<int, ?StockBatch> id item => batch
+     */
+    public function batchesByItem(): array
+    {
+        $pool = $this->stockBatches()->orderBy('id')->get()->groupBy('product_id');
+        $pairs = [];
+        foreach ($this->items()->orderBy('id')->get(['id', 'product_id']) as $item) {
+            $pairs[$item->id] = $pool->get($item->product_id)?->shift();
+        }
+
+        return $pairs;
+    }
+
+    /**
      * Jurnal akuntansi yang mereferensi penerimaan ini (poly reference).
      */
     public function journalEntries(): MorphMany

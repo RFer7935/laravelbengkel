@@ -1880,7 +1880,7 @@
                 if (listId === 'list-rak') {
                     if (item.image_url || (item.image_path && item.image_path.startsWith('http'))) {
                         const imgUrl = item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '');
-                        imgHtml = `<button onclick="openImagePreviewModal('${imgUrl}', 'Foto Rak: ${item.code}')" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`;
+                        imgHtml = `<button data-src="${escapeHtmlProduct(imgUrl)}" data-t="Foto Rak: ${escapeHtmlProduct(item.code)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.t)" type="button" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline mr-1 cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`;
                     }
                     editHtml = `<button onclick="openRackEditModal(${item.id})" type="button" class="text-sky-600 hover:text-sky-800 text-xs font-semibold hover:underline max-lg:min-h-8 max-lg:px-2 mr-1 cursor-pointer">Ubah</button>`;
                 } else if (listId === 'list-brand') {
@@ -1925,7 +1925,7 @@
                 } else if (tableId === 'table-rak') {
                     const entityName = item.entity?.name || item.entity?.code || 'Gudang Umum';
                     const photoBtn = item.image_url || (item.image_path && item.image_path.startsWith('http'))
-                        ? `<button onclick="openImagePreviewModal('${item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : '')}', 'Foto Rak: ${item.code}')" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`
+                        ? `<button data-src="${escapeHtmlProduct(item.image_url || (item.image_path && item.image_path.startsWith('http') ? item.image_path : ''))}" data-t="Foto Rak: ${escapeHtmlProduct(item.code)}" onclick="openImagePreviewModal(this.dataset.src, this.dataset.t)" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold hover:underline cursor-pointer max-lg:min-h-8 max-lg:px-2" title="Lihat Foto Rak">Foto</button>`
                         : '<span class="text-slate-400 text-xs">–</span>';
                     const descText = item.description || '-';
                     // K137: kolom Link = foto rak yang berupa tautan http(s); unggahan tidak punya link.
