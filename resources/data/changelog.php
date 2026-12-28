@@ -11,6 +11,7 @@ return [
             'Barang Rusak (Retur) (K225): tab baru "Retur dari Bon" menampilkan barang yang diretur lewat tombol Retur di Penerimaan Barang. Tab ini hanya untuk dilihat; daftar dan total barang rusak dari void bon penjualan tidak berubah.',
             'Penerimaan Barang > Retur (K225): barang Non-Inventaris sekarang bisa diretur, sendiri atau bersama barang stok. Kolom Tersedia untuk barang itu sudah dikurangi retur sebelumnya.',
             'Laporan Stok dan Kartu Stok (K225): tanda petik, &, < dan > di nama barang dan keterangan tidak hilang lagi, misalnya ring 17".',
+            'Barang Rusak (Retur) (K225): daftar tidak lagi tampil kosong saat filter diganti dari halaman 2 dan seterusnya, padahal datanya ada.',
         ],
     ],
     [

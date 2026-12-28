@@ -103,7 +103,9 @@
             const res = await fetch('/api/warehouse/damaged-items?' + p);
             const j = await res.json();
             if (!res.ok) { SwalError('Gagal', j.message || 'Gagal memuat data.'); return; }
-            rows = j.data; last = j.meta.last_page;
+            last = j.meta.last_page;
+            if (page > last) { page = last; return load(); } // K225: filter berubah saat berada di halaman belakang
+            rows = j.data;
             if (!suppliers.length) {
                 suppliers = j.suppliers;
                 $('f-supplier').innerHTML = '<option value="">Semua</option>' + suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -180,6 +182,7 @@
             if (seq !== rtSeq) return;
             if (!res.ok) { SwalError('Gagal', j.message || 'Gagal memuat data.'); return; }
             rtLast = j.meta.last_page;
+            if (rtPage > rtLast) { rtPage = rtLast; return loadReturns(); }
             $('rt-body').innerHTML = j.data.length ? j.data.map(r => `<tr>
                     <td class="p-3 whitespace-nowrap text-slate-500">${dmy(r.return_date)}</td>
                     <td class="p-3 font-mono font-bold text-slate-700">${esc(r.receipt_number || '-')}</td>
@@ -196,7 +199,7 @@
 
         const reload = () => tab === 'void' ? load() : loadReturns();
         function setTab(name) {
-            tab = name;
+            tab = name; page = 1; rtPage = 1;
             ['void', 'retur'].forEach(t => {
                 const on = t === name, b = $('tab-' + t);
                 b.setAttribute('aria-selected', on);

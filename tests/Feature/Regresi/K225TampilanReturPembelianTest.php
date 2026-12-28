@@ -344,6 +344,11 @@ class K225TampilanReturPembelianTest extends TestCase
         $this->assertStringContainsString("break-words\">\${esc(x.reason || '-')}", $view('warehouse/receiving'));
         $this->assertStringContainsString("break-words\">\${esc(r.reason || '-')}", $view('warehouse/barang-rusak'));
 
+        // pindah tab kembali ke halaman 1; halaman yang melewati batas filter tidak tampil sebagai tabel kosong
+        $this->assertStringContainsString('tab = name; page = 1; rtPage = 1;', $view('warehouse/barang-rusak'));
+        $this->assertStringContainsString('if (page > last) { page = last; return load(); }', $view('warehouse/barang-rusak'));
+        $this->assertStringContainsString('if (rtPage > rtLast) { rtPage = rtLast; return loadReturns(); }', $view('warehouse/barang-rusak'));
+
         // Kartu Stok meng-escape, bukan membuang tanda baca; judul Swal dirender sebagai HTML jadi ikut di-escape
         $report = $view('warehouse/stock-report');
         $this->assertMatchesRegularExpression("/function escHtml\\(t\\).*'&': '&amp;'.*'<': '&lt;'.*'\"': '&quot;'/", $report);
