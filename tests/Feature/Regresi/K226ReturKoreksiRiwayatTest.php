@@ -447,4 +447,24 @@ class K226ReturKoreksiRiwayatTest extends TestCase
         $this->assertSame(2, substr_count($wh, 'data-t="${escText(`Foto Rak ('));
         $this->assertSame(2, substr_count(File::get(resource_path('views/admin/master-data.blade.php')), 'data-t="Foto Rak: ${escapeHtmlProduct(item.code)}"'));
     }
+
+    // ── Pesan penolakan Koreksi terbaca di atas popup ──
+
+    public function test_pesan_sweetalert_di_atas_semua_popup_dan_penolakan_koreksi_berupa_dialog(): void
+    {
+        $head = File::get(resource_path('views/partials/head.blade.php'));
+        $this->assertSame(1, preg_match('/\.swal2-container \{\s*z-index: (\d+);/', $head, $m));
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            preg_match_all('/\bz-\[(\d+)\]/', $file->getContents(), $z);
+            foreach ($z[1] as $lapisan) {
+                $this->assertLessThan((int) $m[1], (int) $lapisan, $file->getRelativePathname());
+            }
+        }
+
+        $wh = File::get(resource_path('views/dashboard-warehouse.blade.php'));
+        $awal = strpos($wh, 'window.saveReceivingItemCorrection');
+        $fungsi = substr($wh, $awal, strpos($wh, "\n    };", $awal) - $awal);
+        $this->assertSame(2, substr_count($fungsi, "SwalError('Koreksi tidak tersimpan'"));
+        $this->assertStringNotContainsString("'error')", $fungsi);
+    }
 }

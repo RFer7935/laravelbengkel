@@ -25,6 +25,10 @@
         body.swal2-toast-shown {
             padding-right: 0 !important;
         }
+        /* K226: pesan dan dialog SweetAlert selalu di atas popup aplikasi (z-index tertinggi 9999). */
+        .swal2-container {
+            z-index: 10000;
+        }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="user-name" content="{{ auth()->user()->name ?? '' }}">

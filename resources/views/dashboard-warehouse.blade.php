@@ -1548,10 +1548,11 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                     openReceivingCorrectionModal(modal.dataset.currentReceivingId);
                 }
             } else {
-                showToast('Gagal: ' + (data.message || 'Unknown'), 'error');
+                // K226: dialog, bukan toast 2 detik: angka di kolom masih yang baru, jadi penolakan harus sempat dibaca.
+                SwalError('Koreksi tidak tersimpan', data.message || 'Terjadi kesalahan di server.');
             }
         } catch (e) {
-            showToast('Error: ' + e.message, 'error');
+            SwalError('Koreksi tidak tersimpan', e.message);
         } finally {
             btn.disabled = false;
             btn.textContent = originalText;
