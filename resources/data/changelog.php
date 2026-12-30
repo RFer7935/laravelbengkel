@@ -3,6 +3,16 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2026.12.56',
+        'date' => '2026-12-30',
+        'items' => [
+            'Penerimaan Barang (K227): pada bon PPN Include yang berisi beberapa barang, harga modal tiap barang sekarang dipisah PPN-nya sesuai harganya masing-masing. Sebelumnya barang terakhir tercatat terlalu murah dan barang lain terlalu mahal. Total bon, utang, dan PPN tidak berubah. Bon lama tidak diubah.',
+            'Dashboard Gudang > Koreksi (K227): koreksi pada bon PPN Include sekarang ikut memisahkan PPN, sehingga modal dan total bonnya sama dengan bon baru dan Ubah Bon.',
+            'Dashboard Gudang > Koreksi (K228): barang yang sama di satu bon sekarang bisa dikoreksi berkali-kali. Sebelumnya koreksi kedua yang mengubah nilai ditolak.',
+            'Dashboard Gudang > Koreksi (K228): menekan Simpan dua kali tidak lagi mencatat koreksi jumlah dua kali. Jika barisnya sudah berubah sejak popup dibuka, muncul pesan untuk membuka ulang popup.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.55',
         'date' => '2026-12-30',
         'items' => [
