@@ -4,12 +4,13 @@
 return [
     [
         'version' => 'v2026.12.55',
-        'date' => '2026-12-28',
+        'date' => '2026-12-30',
         'items' => [
             'Penerimaan Barang > Retur (K226): produk yang sama di dua baris satu bon sekarang mengambil stok dan harga dari barisnya masing-masing. Harga beli tampil di bawah nama supaya kedua baris bisa dibedakan. Retur ditolak jika jumlahnya melebihi sisa.',
             'Penerimaan Barang (K226): Sisa Utang bon sekarang ikut berubah setelah harga atau jumlah dikoreksi lewat Koreksi di Dashboard Gudang, termasuk untuk bon yang sudah dikoreksi sebelumnya.',
             'Dashboard Gudang > Koreksi (K226): koreksi ditolak jika total bon menjadi lebih kecil dari yang sudah dibayar atau diretur, sama seperti Ubah Bon. Alasan penolakannya tampil di atas popup sampai ditutup. Menyimpan tanpa mengubah harga, diskon, atau jumlah tidak lagi menggeser nilai bon.',
             'Dashboard Gudang dan Data Master (K226): tombol Riwayat dan foto rak sekarang bisa dibuka untuk nama yang memakai tanda petik, misalnya ring 17".',
+            'Dashboard Gudang > Koreksi (K226): barang yang dibeli per dus, box, atau set sekarang dihitung benar saat harga atau jumlahnya dikoreksi. Sebelumnya total bon dan utangnya bisa berlipat. Selisih jumlah diisi dalam satuan stok, misalnya Pcs, dan satuannya sekarang tampil di popup.',
         ],
     ],
     [
