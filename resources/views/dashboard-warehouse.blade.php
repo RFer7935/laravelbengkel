@@ -439,7 +439,7 @@
                 <button onclick="closeReceivingCorrectionModal()" class="p-1.5 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-slate-600">&times;</button>
             </div>
             <div class="px-6 py-3 text-[11px] text-slate-500 bg-amber-50 border-b border-amber-100">
-                Perubahan Qty bersifat <b>delta</b> (tambah/kurang dari nilai saat ini), bukan menimpa. Untuk pindah rak, gunakan menu Pindah Rak.
+                Perubahan Qty bersifat <b>delta</b> (tambah/kurang dari nilai saat ini), bukan menimpa. Selisih dihitung dalam satuan stok yang tertulis di kolom Qty (mis. Pcs), bukan dus/box. Untuk pindah rak, gunakan menu Pindah Rak.
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-[11px] text-slate-600"
@@ -1481,19 +1481,26 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                 return;
             }
 
-            body.innerHTML = data.items.map(it => `
+            body.innerHTML = data.items.map(it => {
+                const stockUnit = it.base_unit || it.unit; // satuan Diterima/Sisa/selisih
+                const factor = it.quantity > 0 && it.base_qty > 0 ? it.base_qty / it.quantity : 1;
+                const converted = Math.abs(factor - 1) > 0.000001;
+                return `
                 <tr class="border-b border-slate-50" data-item-id="${it.id}">
                     <td class="px-3 py-2.5">
                         <div class="font-bold text-slate-800">${it.product_name}</div>
                         <div class="text-slate-400">${it.sku} · ${it.unit}</div>
+                        ${converted ? `<div class="text-amber-700 font-bold">1 ${escText(it.unit)} = ${Math.round(factor * 100) / 100} ${escText(stockUnit)}</div>` : ''}
                     </td>
                     <td class="px-3 py-2.5 text-center">
-                        <div class="text-slate-500">Diterima: <b>${it.quantity_received}</b></div>
-                        <div class="text-slate-500">Sisa: <b>${it.quantity_remaining}</b></div>
+                        <div class="text-slate-500">Diterima: <b>${it.quantity_received}</b> ${escText(stockUnit)}</div>
+                        <div class="text-slate-500">Sisa: <b>${it.quantity_remaining}</b> ${escText(stockUnit)}</div>
                         <input type="number" step="0.0001" placeholder="+/- delta" class="rc-delta w-24 mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="0">
+                        <div class="text-slate-400">selisih dalam ${escText(stockUnit)}</div>
                     </td>
                     <td class="px-3 py-2.5 text-center">
                         <input type="number" step="0.01" class="rc-price w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.purchase_price}">
+                        ${converted ? `<div class="text-slate-400">per ${escText(it.unit)}</div>` : ''}
                     </td>
                     <td class="px-3 py-2.5 text-center">
                         <input type="number" step="0.01" min="0" max="100" class="rc-disc1 w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.discount_percent}">
@@ -1508,7 +1515,8 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <button onclick="saveReceivingItemCorrection(${it.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
                     </td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
         } catch (e) {
             body.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-rose-500">Gagal memuat: ' + e.message + '</td></tr>';
         }

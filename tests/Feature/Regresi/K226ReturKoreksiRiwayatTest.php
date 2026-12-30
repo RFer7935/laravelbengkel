@@ -64,13 +64,13 @@ class K226ReturKoreksiRiwayatTest extends TestCase
         ]);
     }
 
-    /** @param list<array{0:Product,1:float,2:float}> $lines */
+    /** @param list<array{0:Product,1:float,2:float,3?:int}> $lines elemen ke-4: satuan beli (default Pcs) */
     private function makeBon(array $lines, array $over = []): GoodsReceiving
     {
         $res = $this->postJson('/api/warehouse/receiving', $over + [
             'receipt_number' => 'GR-' . uniqid(), 'supplier_id' => $this->supplier->id, 'entity_id' => $this->entity->id,
             'warehouse_id' => $this->warehouse->id, 'received_date' => now()->toDateString(), 'tax_mode' => 'non',
-            'items' => array_map(fn ($l) => ['product_id' => $l[0]->id, 'quantity' => $l[1], 'unit_id' => $this->unit->id, 'purchase_price' => $l[2]], $lines),
+            'items' => array_map(fn ($l) => ['product_id' => $l[0]->id, 'quantity' => $l[1], 'unit_id' => $l[3] ?? $this->unit->id, 'purchase_price' => $l[2]], $lines),
         ])->assertOk();
 
         return GoodsReceiving::findOrFail($res->json('data.receiving_id'));
@@ -430,6 +430,182 @@ class K226ReturKoreksiRiwayatTest extends TestCase
 
         $this->assertEqualsWithDelta(12000, $this->sisa($bon)['outstanding'], 0.005);
         $this->assertUtang();
+    }
+
+    // ── (4) Koreksi barang satuan konversi ──
+
+    private function box(): Unit
+    {
+        return Unit::firstOrCreate(['name' => 'Box'], ['abbreviation' => 'BX']);
+    }
+
+    /** Produk dengan 1 Box = 12 Pcs. */
+    private function produkBox(string $name): Product
+    {
+        $p = $this->makeProduct($name);
+        $p->unitConversions()->create(['from_unit_id' => $this->box()->id, 'to_unit_id' => $this->unit->id, 'conversion_factor' => 12]);
+
+        return $p;
+    }
+
+    private function bonBox(string $name, float $qty, array $over = [], float $harga = 12000): GoodsReceiving
+    {
+        return $this->makeBon([[$this->produkBox($name), $qty, $harga, $this->box()->id]], $over);
+    }
+
+    private function batch(GoodsReceiving $bon): StockBatch
+    {
+        return StockBatch::where('receiving_id', $bon->id)->firstOrFail();
+    }
+
+    private function assertBaris(GoodsReceiving $bon, float $qty, float $pcs, float $modal, float $total): void
+    {
+        $item = $this->item($bon);
+        $batch = $this->batch($bon);
+        $this->assertEqualsWithDelta($qty, (float) $item->quantity, 0.00001, 'jumlah satuan beli');
+        $this->assertEqualsWithDelta($pcs, (float) $item->quantity_in_base_unit, 0.00001, 'jumlah satuan dasar');
+        $this->assertEqualsWithDelta($pcs, (float) $batch->quantity_received, 0.00001, 'batch diterima');
+        $this->assertEqualsWithDelta($pcs, (float) $batch->quantity_remaining, 0.00001, 'batch sisa');
+        $this->assertEqualsWithDelta($modal, (float) $batch->unit_cost, 0.0000005, 'modal per satuan dasar');
+        $this->assertEqualsWithDelta($total, (float) $item->total_price, 0.005, 'total baris');
+        $this->assertEqualsWithDelta($total, (float) $bon->fresh()->total_akhir, 0.005, 'total bon');
+    }
+
+    /** @return array<string, array{0:float,1:float}> kode akun => [debit, kredit] jurnal Koreksi item */
+    private function jurnalKoreksi(GoodsReceivingItem $item): array
+    {
+        return JournalLine::join('journal_entries as e', 'e.id', '=', 'journal_lines.journal_entry_id')
+            ->join('chart_of_accounts as c', 'c.id', '=', 'journal_lines.account_id')
+            ->where('e.reference_type', GoodsReceivingItem::class)->where('e.reference_id', $item->id)
+            ->get(['c.code', 'journal_lines.debit', 'journal_lines.credit'])
+            ->mapWithKeys(fn ($l) => [$l->code => [(float) $l->debit, (float) $l->credit]])->all();
+    }
+
+    public function test_koreksi_harga_satu_box_menghitung_modal_per_pcs(): void
+    {
+        foreach ([[13000, 1083.333333, 1083.33, [1000.0, 0.0], [0.0, 1000.0]], [11000, 916.666667, 916.67, [0.0, 1000.0], [1000.0, 0.0]]] as [$harga, $modal, $beli, $persediaan, $utang]) {
+            $bon = $this->bonBox("Busi Box $harga", 1);
+
+            $this->koreksi($this->item($bon), ['purchase_price' => $harga])->assertOk();
+
+            $this->assertBaris($bon, 1, 12, $modal, $harga);
+            $this->assertEqualsWithDelta($beli, (float) $this->batch($bon)->purchase_price, 0.005);
+            $this->assertEqualsWithDelta($harga, (float) $this->item($bon)->purchase_price, 0.005);
+            $jurnal = $this->jurnalKoreksi($this->item($bon));
+            $this->assertEquals($persediaan, $jurnal['1-2010']);
+            $this->assertEquals($utang, $jurnal['2-1101']);
+            $os = $this->getJson("/api/warehouse/receivings/{$bon->id}/outstanding")->assertOk()->json('data');
+            $this->assertEqualsWithDelta($harga, $os['outstanding'], 0.005);
+        }
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_jumlah_dalam_pcs_mengikuti_faktor_baris(): void
+    {
+        foreach ([[12, 4, 48, 48000], [-12, 2, 24, 24000]] as [$delta, $qty, $pcs, $total]) {
+            $bon = $this->bonBox("Lampu Box $delta", 3);
+
+            $this->koreksi($this->item($bon), ['delta_quantity' => $delta])->assertOk();
+
+            $this->assertBaris($bon, $qty, $pcs, 1000, $total);
+            $this->assertEquals([(float) $delta], DB::table('batch_movements')->where('stock_batch_id', $this->batch($bon)->id)
+                ->where('type', 'adjust')->pluck('qty')->map(fn ($v) => (float) $v)->all());
+        }
+
+        // Tidak habis dibagi: 1 box kurang 1 pcs.
+        $bon = $this->bonBox('Lampu Ganjil', 1);
+        $this->koreksi($this->item($bon), ['delta_quantity' => -1])->assertOk();
+        $this->assertBaris($bon, 0.9167, 11, 1000, 11000);
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_box_hasilnya_sama_dengan_bon_baru_dan_ubah_bon(): void
+    {
+        $p = $this->produkBox('Kampas Box');
+        $baris = fn (float $qty, float $harga) => ['items' => [[
+            'product_id' => $p->id, 'quantity' => $qty, 'unit_id' => $this->box()->id, 'purchase_price' => $harga,
+            'discount_percent' => 10, 'second_discount_percent' => 5,
+        ]]];
+        $lines = [[$p, 3, 12000]];
+
+        $dikoreksi = $this->makeBon($lines, $baris(3, 12000));
+        $this->koreksi($this->item($dikoreksi), ['delta_quantity' => 12, 'purchase_price' => 13000])->assertOk();
+        $baru = $this->makeBon($lines, $baris(4, 13000));
+        $diubah = $this->makeBon($lines, $baris(3, 12000));
+        $this->ubahBon($diubah, fn ($items) => [['quantity' => 4, 'purchase_price' => 13000, 'discount_percent' => 10, 'second_discount_percent' => 5] + $items[0]])->assertOk();
+
+        foreach ([$dikoreksi, $baru, $diubah] as $bon) {
+            $this->assertBaris($bon, 4, 48, 926.25, 44460);
+            $this->assertEqualsWithDelta(7540, (float) $this->item($bon)->discount_amount, 0.005);
+            $this->assertEqualsWithDelta(1083.33, (float) $this->batch($bon)->purchase_price, 0.005);
+            $this->assertEqualsWithDelta(44460, $this->sisa($bon)['outstanding'], 0.005);
+        }
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_box_terjual_sebagian_hanya_menilai_sisa_stok(): void
+    {
+        $bon = $this->bonBox('Aki Box Terjual', 1);
+        $this->batch($bon)->update(['quantity_remaining' => 9]);
+
+        $this->koreksi($this->item($bon), ['purchase_price' => 13200])->assertOk();
+
+        $this->assertEqualsWithDelta(1100, (float) $this->batch($bon)->unit_cost, 0.0000005);
+        $this->assertEqualsWithDelta(12900, (float) $bon->fresh()->total_akhir, 0.005);
+        $this->assertEquals([0.0, 900.0], $this->jurnalKoreksi($this->item($bon))['2-1101']);
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_box_pada_bon_dibayar_sebagian_dan_lunas(): void
+    {
+        $sebagian = $this->bonBox('Oli Box Cicil', 1);
+        $this->bayar($sebagian, 4000)->assertStatus(201);
+        $this->koreksi($this->item($sebagian), ['purchase_price' => 13000])->assertOk();
+        $this->bayar($sebagian, 9100)->assertStatus(422);
+        $this->bayar($sebagian, 9000)->assertStatus(201);
+
+        $lunas = $this->bonBox('Oli Box Lunas', 1);
+        $this->bayar($lunas, 12000)->assertStatus(201);
+        $sebelum = $this->jejak();
+        foreach ([['purchase_price' => 11000], ['delta_quantity' => -1]] as $data) {
+            $this->koreksi($this->item($lunas), $data)->assertStatus(422)
+                ->assertJsonPath('message', 'Total baru (Rp 11.000) lebih kecil dari yang sudah dibayar/diretur (Rp 12.000).');
+            $this->assertSame($sebelum, $this->jejak());
+        }
+        $this->koreksi($this->item($lunas), ['purchase_price' => 13000])->assertOk();
+        $this->assertEqualsWithDelta(1000, $this->sisa($lunas)['outstanding'], 0.005);
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_harga_memakai_faktor_bon_walau_master_konversi_berubah(): void
+    {
+        $bon = $this->bonBox('Rantai Box Lama', 1);
+        DB::table('product_unit_conversions')->update(['conversion_factor' => 10]);
+
+        $this->koreksi($this->item($bon), ['purchase_price' => 13000])->assertOk();
+
+        $this->assertBaris($bon, 1, 12, 1083.333333, 13000);
+        $this->assertUtang();
+    }
+
+    public function test_koreksi_satuan_tanpa_konversi_tetap_dua_desimal(): void
+    {
+        $bon = $this->makeBon([[$this->makeProduct('Mur Satuan'), 3, 1000.01]]);
+        $this->koreksi($this->item($bon), ['discount_percent' => 33.33])->assertOk();
+        $this->assertEqualsWithDelta(666.71, (float) $this->batch($bon)->unit_cost, 0.0000005);
+        $this->assertEqualsWithDelta(1000.01, (float) $this->batch($bon)->purchase_price, 0.005);
+
+        $bon = $this->makeBon([[$this->makeProduct('Ring Satuan'), 3, 1000]]);
+        $this->koreksi($this->item($bon), ['delta_quantity' => 2])->assertOk();
+        $this->assertBaris($bon, 5, 5, 1000, 5000);
+        $this->assertUtang();
+    }
+
+    public function test_popup_koreksi_menampilkan_satuan_selisih(): void
+    {
+        $wh = File::get(resource_path('views/dashboard-warehouse.blade.php'));
+        $this->assertStringContainsString('const stockUnit = it.base_unit || it.unit;', $wh);
+        $this->assertStringContainsString('selisih dalam ${escText(stockUnit)}', $wh);
     }
 
     // ── (3) handler inline ──

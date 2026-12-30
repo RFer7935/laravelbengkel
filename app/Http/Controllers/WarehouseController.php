@@ -1219,8 +1219,14 @@ class WarehouseController extends Controller
 
         $delta = (float) ($request->input('delta_quantity', 0));
 
-        $newQuantity        = (float) $item->quantity + $delta;
-        $newQuantityBase    = (float) $item->quantity_in_base_unit + $delta;
+        // Kolom selisih memakai satuan dasar (sama dengan Diterima/Sisa di popup); jumlah satuan beli mengikuti
+        // faktor yang tersimpan di baris ini, bukan aturan konversi master yang bisa sudah berubah.
+        $qty     = (float) $item->quantity;
+        $baseQty = (float) $item->quantity_in_base_unit;
+        $factor  = ($qty > 0 && $baseQty > 0) ? $baseQty / $qty : 1.0;
+
+        $newQuantity        = $qty + $delta / $factor;
+        $newQuantityBase    = $baseQty + $delta;
         $newReceived        = (float) $batch->quantity_received + $delta;
         $newRemaining       = (float) $batch->quantity_remaining + $delta;
 
@@ -1288,8 +1294,11 @@ class WarehouseController extends Controller
                 $itemUpdate['discount_amount']          = round($discountAmount, 2);
                 $itemUpdate['total_price']              = round($totalPrice, 2);
 
-                $batchUpdate['purchase_price']  = $price;
-                $batchUpdate['unit_cost']       = $newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price;
+                // Batch memakai satuan dasar, sama dengan bon baru dan Ubah Bon; faktor 1 tetap 2 desimal seperti semula.
+                $batchUpdate['purchase_price']  = $price / $factor;
+                $batchUpdate['unit_cost']       = $factor == 1.0
+                    ? ($newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price)
+                    : ($newQuantityBase > 0 ? round(round($totalPrice, 2) / $newQuantityBase, 6) : $price / $factor);
                 $batchUpdate['discount_amount'] = round($discountAmount, 2);
             }
 
