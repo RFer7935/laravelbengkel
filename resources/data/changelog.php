@@ -21,7 +21,7 @@ return [
             'Dashboard Gudang > Koreksi (K226): koreksi ditolak jika total bon menjadi lebih kecil dari yang sudah dibayar atau diretur, sama seperti Ubah Bon. Alasan penolakannya tampil di atas popup sampai ditutup. Menyimpan tanpa mengubah harga, diskon, atau jumlah tidak lagi menggeser nilai bon.',
             'Dashboard Gudang dan Data Master (K226): tombol Riwayat dan foto rak sekarang bisa dibuka untuk nama yang memakai tanda petik, misalnya ring 17".',
             'Dashboard Gudang > Koreksi (K226): barang yang dibeli per dus, box, atau set sekarang dihitung benar saat harga atau jumlahnya dikoreksi. Sebelumnya total bon dan utangnya bisa berlipat. Selisih jumlah diisi dalam satuan stok, misalnya Pcs, dan satuannya sekarang tampil di popup.',
-            'Kalender absensi (K226): tanda kasbon dan tanggal gajian tidak lagi salah bulan saat kalender bulan yang lebih pendek, misalnya Februari, dibuka pada tanggal 29 sampai 31.',
+            'Kalender Absensi (K226): saat dibuka pada tanggal 29 sampai 31, tombol panah tidak lagi melewati bulan yang lebih pendek, misalnya Februari, dan tanda kasbon serta tanggal gajian tampil di bulan yang benar. Panah bulan berikutnya di Pegawai & Payroll sekarang terlihat.',
         ],
     ],
     [

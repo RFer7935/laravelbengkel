@@ -238,6 +238,23 @@ class K96cKepegawaianTest extends TestCase
         $this->assertSame(['2026-02-10'], array_column($res->json('kasbons'), 'date'));
     }
 
+    /** Panah kalender memakai setMonth(); dari tanggal 29-31 bulan pendek terlewati bila tanggal awalnya bukan 1. */
+    public function test_kalender_absensi_berpindah_bulan_dari_tanggal_1_dan_panahnya_tergambar(): void
+    {
+        foreach (['dashboard-pegawai' => 'pegawaiCurrentMonth', 'admin/employee' => 'attendanceCurrentMonth'] as $view => $var) {
+            $isi = file_get_contents(resource_path("views/$view.blade.php"));
+            $this->assertStringContainsString("let $var = new Date(new Date().setDate(1));", $isi);
+            $this->assertSame(1, preg_match_all("/\\b$var = /", $isi), "$var hanya diisi sekali di $view");
+        }
+
+        foreach (['admin/employee' => 'calendar', 'dashboard-pegawai' => 'pegawai-cal'] as $view => $id) {
+            $isi = file_get_contents(resource_path("views/$view.blade.php"));
+            foreach (['prev', 'next'] as $arah) {
+                $this->assertMatchesRegularExpression('/id="' . $id . '-' . $arah . '"[^>]*>\s*<svg[^>]*stroke="currentColor"[^>]*>\s*<path /', $isi, "$view $arah");
+            }
+        }
+    }
+
     public function test_pegawai_calendar_only_sees_own_kasbon(): void
     {
         $other = Employee::create(['name' => 'Lain', 'position' => 'Kasir', 'base_salary' => 2000000, 'commission_percent' => 0, 'is_active' => true]);

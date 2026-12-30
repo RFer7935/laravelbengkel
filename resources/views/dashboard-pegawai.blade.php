@@ -127,7 +127,8 @@
 
     <script src="{{ asset('js/inline-table-tools.js') }}?v={{ filemtime(public_path('js/inline-table-tools.js')) }}"></script>
     <script>
-        let pegawaiCurrentMonth = new Date();
+        // Tanggal 1, bukan hari ini: setMonth() dari tanggal 29-31 melompati bulan yang lebih pendek.
+        let pegawaiCurrentMonth = new Date(new Date().setDate(1));
         let pegawaiEmployeeId = null;
         let pegawaiExtras = { kasbons: [], payday: null }; // K96c: kasbon + tanggal gajian untuk kalender
 

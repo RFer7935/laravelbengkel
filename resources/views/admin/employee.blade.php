@@ -298,7 +298,7 @@
                                     </button>
                                     <span id="calendar-month-year" class="text-sm font-semibold text-slate-700"></span>
                                     <button id="calendar-next" class="p-2 rounded-lg hover:bg-slate-100 transition-colors">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                     </button>
                                 </div>
                             </div>
@@ -1784,7 +1784,8 @@ window.openSlipModal = async function() {
         }
 
         // ========== Attendance Calendar ==========
-        let attendanceCurrentMonth = new Date();
+        // Tanggal 1, bukan hari ini: setMonth() dari tanggal 29-31 melompati bulan yang lebih pendek.
+        let attendanceCurrentMonth = new Date(new Date().setDate(1));
         let attendanceExtras = { kasbons: [], payday: null };
         let attendanceEmployees = {};
         let attendanceMapCache = {};
