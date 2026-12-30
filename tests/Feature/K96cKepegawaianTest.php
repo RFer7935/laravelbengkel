@@ -226,6 +226,18 @@ class K96cKepegawaianTest extends TestCase
         $this->assertEquals('2026-02-28', $this->getJson('/api/kasbons/calendar?month=2026-02')->json('payday'));
     }
 
+    public function test_calendar_bulan_pendek_benar_saat_dibuka_tanggal_30(): void
+    {
+        $k = $this->approvedKasbon(250000);
+        $k->update(['approved_at' => '2026-02-10 10:00:00']);
+        $this->travelTo('2026-12-30 10:00:00');
+
+        $res = $this->actingAs($this->admin)->getJson('/api/kasbons/calendar?month=2026-02')->assertOk();
+
+        $this->assertEquals('2026-02-28', $res->json('payday'));
+        $this->assertSame(['2026-02-10'], array_column($res->json('kasbons'), 'date'));
+    }
+
     public function test_pegawai_calendar_only_sees_own_kasbon(): void
     {
         $other = Employee::create(['name' => 'Lain', 'position' => 'Kasir', 'base_salary' => 2000000, 'commission_percent' => 0, 'is_active' => true]);

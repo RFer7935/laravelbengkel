@@ -200,7 +200,8 @@ class KasbonController extends Controller
             'employee_id' => 'nullable|integer',
         ]);
 
-        $start = Carbon::createFromFormat('Y-m', $request->input('month'))->startOfMonth();
+        // '-01' wajib: tanpa hari, Carbon memakai tanggal hari ini, sehingga Februari jadi Maret pada tanggal 29-31.
+        $start = Carbon::parse($request->input('month') . '-01')->startOfMonth();
         $end = $start->copy()->endOfMonth();
 
         $query = Kasbon::with('employee:id,name')
